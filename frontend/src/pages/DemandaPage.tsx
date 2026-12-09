@@ -9,7 +9,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardList, Plus } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, Tabs, Input, Modal, PieDeModal, ProjectSelect, Pulsable, Select, Spinner, TablaSimple } from '../components/ui'
+import { AvisoDeConfiguracion, Buscador, Button, Checkbox, Chip, EmptyState, Tabs, Input, Modal, PieDeModal, ProjectSelect, Select, Spinner, TablaSimple } from '../components/ui'
 import DetalleDemanda from '../components/demanda/DetalleDemanda'
 import { EstadoDeDemandaBadge, SlaBadge, etiquetaDe, opcionesDe, useCatalogoDemanda } from '../components/demanda/comunes'
 import { EntradaDeCampo } from '../components/demanda/PestanasDemanda'
@@ -198,7 +198,7 @@ export function ListaDeDemandas({ onAbrir, mias }: { onAbrir: (id: string) => vo
               {filas.map(x => (
                 <tr key={x.id}>
                   <td className="dem-mono">{x.code}</td>
-                  <td><Pulsable type="button" className="plan-chip" onClick={() => onAbrir(x.id)}>{x.title}</Pulsable></td>
+                  <td><Chip alternable={false} onClick={() => onAbrir(x.id)}>{x.title}</Chip></td>
                   <td>{x.type_name}</td>
                   <td><EstadoDeDemandaBadge estado={x.status} /></td>
                   <td>{x.current_phase_name ?? '—'}</td>

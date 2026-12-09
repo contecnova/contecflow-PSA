@@ -95,7 +95,7 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
             {ficha.compliance.expiring.length > 0 && (
               <p className="u-text2-sm">{t('proveedores.caducan_n', { docs: ficha.compliance.expiring.map(d => `${etiquetaDe(t, 'doc_', d.doc_type)} (${fmtDate(d.expires_at)})`).join(', ') })}</p>
             )}
-            {ficha.compliance.missing.length === 0 && ficha.compliance.expiring.length === 0 && <p className="u-text2-sm">{t('proveedores.cumplimiento_al_dia')}</p>}
+            {ficha.compliance.missing.length === 0 && ficha.compliance.expiring.length === 0 && <Aviso tono="exito">{t('proveedores.cumplimiento_al_dia')}</Aviso>}
           </Card>
           <Card className="prv-bloque">
             <div className="prv-bloque-titulo"><Gauge size={16} aria-hidden />{t('proveedores.tab_rendimiento')}</div>

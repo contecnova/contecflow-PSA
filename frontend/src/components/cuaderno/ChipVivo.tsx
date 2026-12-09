@@ -9,7 +9,7 @@ import { NodeViewWrapper } from '@tiptap/react'
 import { useNavigate } from 'react-router-dom'
 import { AtSign, Calendar, CheckSquare, FolderOpen, Hash, Lightbulb, Lock, Ticket, UserCheck, ClipboardList } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { Pulsable } from '../ui'
+import { Chip as ChipDelKit } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import type { Chip } from '../../services/api/cuaderno'
@@ -41,20 +41,19 @@ export default function ChipVivo({ node, extension }: NodeViewProps) {
   const ir = () => { if (!oculto && chip?.url) navigate(chip.url) }
   const cuerpo = (
     <>
-      <Icono size={12} aria-hidden />
       <span className="cdn-chip__texto">{tipo === 'user' && !oculto ? `@${etiqueta}` : etiqueta}</span>
       {estado && <span className="cdn-chip__estado">{estado}</span>}
     </>
   )
+  // Chip del kit, compacto (va dentro de una línea de texto). Color: acento; persona, morado; sin acceso, neutro.
+  const color = oculto ? undefined : tipo === 'user' ? 'var(--purple)' : 'var(--accent)'
 
   return (
     <NodeViewWrapper as="span" className={`cdn-chip cdn-chip--${tipo}${oculto ? ' cdn-chip--oculto' : ''}`}
       data-tipo={tipo} contentEditable={false}>
-      {chip?.url && !oculto ? (
-        <Pulsable className="cdn-chip__cuerpo" title={etiqueta} onClick={ir}>{cuerpo}</Pulsable>
-      ) : (
-        <span className="cdn-chip__cuerpo" title={oculto ? t('cuaderno.chip_sin_acceso_ayuda') : etiqueta}>{cuerpo}</span>
-      )}
+      <ChipDelKit compacta color={color} icon={<Icono size={12} />} alternable={false}
+        onClick={chip?.url && !oculto ? ir : undefined}
+        title={oculto ? t('cuaderno.chip_sin_acceso_ayuda') : etiqueta}>{cuerpo}</ChipDelKit>
     </NodeViewWrapper>
   )
 }

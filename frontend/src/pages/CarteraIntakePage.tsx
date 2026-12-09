@@ -22,7 +22,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRightCircle, CheckCircle2, FolderPlus, Inbox, Plus, XCircle } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { Button, EmptyState, Input, Modal, PieDeModal, Spinner, StatusBadge, Pulsable, Select, TablaSimple, useErroresDeCampo, Textarea, Aviso } from '../components/ui'
+import { Button, EmptyState, Input, Modal, PieDeModal, Spinner, StatusBadge, Select, TablaSimple, useErroresDeCampo, Textarea, Aviso, Chip } from '../components/ui'
 import { carteraApi, type Propuesta } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
@@ -108,7 +108,7 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
                 <Fragment key={p.id}>
                   <tr>
                     <td>
-                      <Pulsable type="button" className="plan-chip" onClick={() => setAbierta(a => a === p.id ? '' : p.id)}>{p.title}</Pulsable>
+                      <Chip activo={abierta === p.id} onClick={() => setAbierta(a => a === p.id ? '' : p.id)}>{p.title}</Chip>
                       {p.client_name && <div className="plan-muted">{p.client_name}{p.client_kind === 'interno' ? ` · ${t('internos.filtro_internos')}` : ''}</div>}
                     </td>
                     <td className="plan-num">{p.score ?? '—'}</td>

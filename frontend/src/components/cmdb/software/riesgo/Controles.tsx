@@ -145,7 +145,7 @@ export function ControlModal({ inicial, onClose, onSaved }: { inicial: HallazgoB
       <div className="u-stack-12">
         <div className="u-stack-6">
           <div className="ds-eyebrow">{t('swr.hallazgos_elegidos', { n: elegidos.length })}</div>
-          {elegidos.length === 0 ? <div className="u-text3-xs">{t('swr.elige_hallazgos')}</div> : (
+          {elegidos.length === 0 ? <EmptyState compacto title={t('swr.elige_hallazgos')} /> : (
             <div className="u-wrap-6">{elegidos.map(h => (
               <Checkbox key={h.id} checked onChange={() => setElegidos(elegidos.filter(x => x.id !== h.id))}
                 label={`${h.vuln_id ?? '—'} · ${h.product_name ?? ''}${h.ci_name ? ` · ${h.ci_name}` : ''}`} />

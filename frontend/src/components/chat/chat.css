@@ -230,21 +230,6 @@
   padding: 0 var(--space-1-5);
   position: relative;
 }
-.chat-reaction {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--text-1);
-  box-shadow: var(--shadow-sm);
-}
-.chat-reaction[aria-pressed="true"] { border-color: var(--accent); }
 /* Barra de acciones: horizontal y junto a la burbuja (a la izquierda en las propias, a la derecha
    en las ajenas). Si no cabe al lado, FilaDeMensaje la sube encima (`--arriba`) y la mete hacia
    dentro: nunca tapa el texto ni desborda la ventana. */
@@ -285,18 +270,7 @@
   justify-content: center;
   margin: var(--space-3) 0 var(--space-1);
 }
-.chat-sistema__pastilla,
-.chat-dia__pastilla {
-  max-width: 80%;
-  padding: var(--space-0-5) var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  color: var(--text-2);
-  font-size: var(--text-xs);
-  text-align: center;
-}
-.chat-dia__pastilla { font-weight: 600; }
+.chat-sistema .ui-chip, .chat-dia .ui-chip { max-width: 80%; }
 /* Indicador «pensando…» de los asistentes (burbuja ajena). */
 .chat-msg__pensando { color: var(--text-2); font-style: italic; font-size: var(--text-sm); }
 @media (prefers-reduced-motion: no-preference) {

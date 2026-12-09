@@ -4,13 +4,13 @@
  * D-36 (duplicados, 30-11-2026): los dos diálogos son el `Modal` del kit (antes
  * `role="dialog"` propios con su capa, su X y su Esc).
  */
-import { type CSSProperties, useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { Search, FileText, AlertCircle, Headphones, ListChecks, type LucideIcon } from 'lucide-react'
 import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
-import { Modal, Pulsable, Input, EmptyState } from '../../components/ui'
+import { Chip, Modal, Pulsable, Input, EmptyState } from '../../components/ui'
 import { CHAT_SEARCH_LIMIT } from '../../constants/pagination'
 import { type LinkCandidate, type Msg, type SearchHit } from './compartido'
 
@@ -67,10 +67,7 @@ export function LinkedEntityChips({ msg }: { msg: Msg }) {
   return (
     <div className="chat-linked">
       {chips.map((c, i) => (
-        <a key={i} href={c.href} target="_blank" rel="noopener noreferrer"
-          className="chat-linked__chip" style={{ '--chip-color': c.color } as CSSProperties}>
-          <c.icon size={11} aria-hidden="true" /> {c.label}
-        </a>
+        <Chip key={i} href={c.href} target="_blank" color={c.color} icon={<c.icon size={12} />}>{c.label}</Chip>
       ))}
     </div>
   )

@@ -137,8 +137,8 @@ export default function EditorDePolitica({ id, nuevoDominio, onVolver, onAbrir }
               <section key={i} className={`ds-card ds-card--compacto pol-tarjeta${r.activa ? '' : ' pol-tarjeta--inactiva'}`} aria-label={t('pol.regla_n', { n: i + 1 })}>
                 <div className="pol-fila">
                   <Input label={t('pol.regla_n', { n: i + 1 })} aria-label={t('pol.nombre_de_la_regla')} placeholder={t('pol.nombre_de_la_regla')} value={r.nombre} onChange={e => setRegla(i, { ...r, nombre: e.target.value })} />
-                  <Checkbox className="pol-chip" label={t('pol.activa')} checked={r.activa} onChange={m => setRegla(i, { ...r, activa: m })} />
-                  <span title={t('pol.detener_ayuda')}><Checkbox className="pol-chip" label={t('pol.detener')} checked={r.detener} onChange={m => setRegla(i, { ...r, detener: m })} /></span>
+                  <Checkbox chip label={t('pol.activa')} checked={r.activa} onChange={m => setRegla(i, { ...r, activa: m })} />
+                  <span title={t('pol.detener_ayuda')}><Checkbox chip label={t('pol.detener')} checked={r.detener} onChange={m => setRegla(i, { ...r, detener: m })} /></span>
                   <Button size="sm" variant="ghost" icon={<ArrowUp />} disabled={i === 0} onClick={() => mover(i, -1)} title={t('pol.subir')}><span className="u-sr-only">{t('pol.subir')}</span></Button>
                   <Button size="sm" variant="ghost" icon={<ArrowDown />} disabled={i === doc.reglas.length - 1} onClick={() => mover(i, 1)} title={t('pol.bajar')}><span className="u-sr-only">{t('pol.bajar')}</span></Button>
                   <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => set('reglas', doc.reglas.filter((_, j) => j !== i))} title={t('pol.quitar_regla')}><span className="u-sr-only">{t('pol.quitar_regla')}</span></Button>

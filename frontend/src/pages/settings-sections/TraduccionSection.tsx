@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, BookA, CheckCircle2, Coins, FileClock, KeyRound, Languages, Lock, Pencil, Plus, Save, Sparkles, Trash2, Trash, XCircle, FlaskConical, Gauge } from 'lucide-react'
-import { Button, Checkbox, DataTable, IconButton, KpiCard, Modal, PieDeModal, Section, Select, StatusBadge, Switch, Tabs, Spinner, EmptyState, type ColumnaDeTabla, useErroresDeCampo, Textarea, Input } from '../../components/ui'
+import { Button, Checkbox, DataTable, IconButton, KpiCard, Modal, PieDeModal, Section, Select, StatusBadge, Switch, Tabs, Spinner, EmptyState, type ColumnaDeTabla, useErroresDeCampo, Textarea, Input, Aviso } from '../../components/ui'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -123,7 +123,7 @@ function IaQueTraduce() {
             {modelos.map(m => <option key={m} value={m}>{m}</option>)}
           </Select>
       </div>
-      {elegibles.length === 0 && <p className="ds-field__hint">{t('traduccion_admin.ia_sin_proveedores')}</p>}
+      {elegibles.length === 0 && <Aviso tono="aviso">{t('traduccion_admin.ia_sin_proveedores')}</Aviso>}
       <div>
         <Button icon={<Save />} onClick={() => guardar.mutate()} disabled={!cambiado} loading={guardar.isPending}>
           {t('traduccion_admin.guardar')}

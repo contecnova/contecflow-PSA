@@ -116,10 +116,10 @@ vacío = `<EmptyState />` (`compacto` dentro de tarjetas y paneles); aviso o err
 
 | Regla | Incumplimientos | Ficheros |
 |---|---:|---:|
-| `pastillaPropia` | 12 | 8 |
-| `cargaAMano` | 2 | 2 |
-| `vacioAMano` | 7 | 7 |
-| `avisoPropio` | 1 | 1 |
+| `pastillaPropia` | 0 | 0 |
+| `cargaAMano` | 0 | 0 |
+| `vacioAMano` | 0 | 0 |
+| `avisoPropio` | 0 | 0 |
 
 ## Ritmo de página (vigilante `ritmo`)
 

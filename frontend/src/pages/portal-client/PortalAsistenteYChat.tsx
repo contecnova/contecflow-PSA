@@ -21,7 +21,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AlertTriangle, Bot, BookOpen, Check, MessagesSquare, Pencil, Phone, PhoneIncoming, PhoneOff, Reply, UserRound, Video, X } from 'lucide-react'
 import { CLIENT_API, useClientAuth, useErrorDelPortal, useIdiomaDelPortal, useLang } from './portalClientContext'
-import { Button } from '../../components/ui'
+import { Button, EmptyState } from '../../components/ui'
 import { AvisoDelEditor, CabeceraDeConversacion, EditorDeChat, Escribiendo, FilaDeMensaje, MensajeDeSistema, PanelDeChat, PantallaDeChat, SeparadorDeDia, ZonaDeMensajes, cambiaDeDia } from '../../components/chat'
 import { confirmar } from '../../context/ConfirmContext'
 import { chatEnVivoApi } from '../../components/portal/chatEnVivoApi'
@@ -423,7 +423,7 @@ export function PortalChatEnVivo() {
               ? <PortalButton variant="secondary" size="sm" onClick={() => { setMensajes([]); ultimo.current = null; empezar() }}>{tr('sdm_nueva_conversacion')}</PortalButton>
               : null} />
         <ZonaDeMensajes etiqueta={tr('sdm_chat')}>
-          {mensajes.length === 0 && <div className="u-text3-xs">{tr('sdm_chat_bienvenida')}</div>}
+          {mensajes.length === 0 && <EmptyState compacto title={tr('sdm_chat_bienvenida')} />}
           {mensajes.map((m, i) => {
             // 24-11-2026 (burbujas): separador de día; sistema en pastilla centrada; lo del cliente a la derecha.
             const prev = mensajes[i - 1]

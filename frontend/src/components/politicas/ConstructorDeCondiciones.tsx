@@ -43,7 +43,7 @@ function Grupo({ dominio, grupo, onChange, onQuitar, profundidad }: {
     <div className={`pol-grupo${grupo.op === 'or' ? ' pol-grupo--o' : ''}${grupo.negar ? ' pol-grupo--negado' : ''}`}
       role="group" aria-label={t('pol.grupo_de_condiciones')}>
       <div className="pol-grupo-cabecera">
-        <Checkbox className="pol-chip" label={t('pol.no_se_cumple')} checked={!!grupo.negar} onChange={m => onChange({ ...grupo, negar: m })} />
+        <Checkbox chip label={t('pol.no_se_cumple')} checked={!!grupo.negar} onChange={m => onChange({ ...grupo, negar: m })} />
         <Select suelto className="pol-campo" aria-label={t('pol.modo_del_grupo')} value={grupo.op}
           onChange={e => onChange({ ...grupo, op: e.target.value as 'and' | 'or' })} placeholder={false}>
           <option value="and">{t('pol.todas')}</option>

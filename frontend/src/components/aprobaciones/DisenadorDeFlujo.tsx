@@ -190,8 +190,8 @@ function Propiedades({ nodo, dominio, onChange }: { nodo: NodoAp; dominio: strin
                 <UserSelect label={t('pol.escalar_a')} value={d.escalate_to_user_id ?? ''} onChange={id => onChange({ escalate_to_user_id: id || null })} placeholder={t('pol.elige_persona')} />
               )}
               <Input label={t('pol.recordar_cada')} type="number" min={0} value={d.reminder_hours ?? ''} onChange={e => onChange({ reminder_hours: e.target.value ? Number(e.target.value) : null })} />
-              <label className="pol-chip"><Checkbox checked={!!d.requires_attachment}
-                onChange={(_, e) => onChange({ requires_attachment: e.target.checked })} />{t('pol.exige_adjunto')}</label>
+              <Checkbox chip checked={!!d.requires_attachment} label={t('pol.exige_adjunto')}
+                onChange={marcado => onChange({ requires_attachment: marcado })} />
             </>
           )}
         </>

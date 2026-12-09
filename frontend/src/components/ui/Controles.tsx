@@ -84,20 +84,31 @@ export interface ChipProps {
   disabled?: boolean
   title?: string
   className?: string
+  /** (09-12-2026) Enlace: el chip lleva a otra pantalla (`<a>`); con `target="_blank"` añade `rel="noopener noreferrer"`. */
+  href?: string
+  target?: string
+  /** Nombre accesible del botón o enlace cuando el texto visible no basta (p. ej. una reacción «👍 3»). */
+  ariaLabel?: string
+  /** `false` = el `onClick` hace una acción (navegar, abrir) y no alterna nada: sin `aria-pressed`. Por defecto alterna. */
+  alternable?: boolean
+  /** Dentro de una línea de texto (nota, editor): sin alto mínimo de control (`ui-chip--compacta`). */
+  compacta?: boolean
 }
 
 /** Chip de filtro o etiqueta de texto libre (sin mayúsculas). */
-export function Chip({ children, activo = false, onClick, onQuitar, etiquetaQuitar, icon, cuenta, color, disabled, title, className }: ChipProps) {
+export function Chip({ children, activo = false, onClick, onQuitar, etiquetaQuitar, icon, cuenta, color, disabled, title, className, href, target, ariaLabel, alternable = true, compacta = false }: ChipProps) {
   const t = useTextoUi()
-  const clases = `ui-chip${activo ? ' ui-chip--activo' : ''}${color ? ' ui-chip--color' : ''}${className ? ` ${className}` : ''}`
+  const clases = `ui-chip${activo ? ' ui-chip--activo' : ''}${color ? ' ui-chip--color' : ''}${compacta ? ' ui-chip--compacta' : ''}${className ? ` ${className}` : ''}`
   const estilo = color ? ({ '--chip-color': color } as CSSProperties) : undefined
   const textoChip = typeof children === 'string' || typeof children === 'number' ? String(children) : ''
   const interior = <>{icon && <span className="ui-chip__icono" aria-hidden>{icon}</span>}{children}{cuenta != null && <span className="ui-chip__cuenta">{cuenta}</span>}</>
-  if (!onClick && !onQuitar) return <span className={clases} style={estilo} title={title}>{interior}</span>
+  if (!onClick && !onQuitar && !href) return <span className={clases} style={estilo} title={title}>{interior}</span>
   return (
     <span className={`${clases} ui-chip--accion`} style={estilo}>
-      {onClick
-        ? <button type="button" className="ui-chip__boton" aria-pressed={activo} onClick={onClick} disabled={disabled} title={title}>{interior}</button>
+      {href
+        ? <a className="ui-chip__boton" href={href} target={target} rel={target === '_blank' ? 'noopener noreferrer' : undefined} title={title} aria-label={ariaLabel} onClick={onClick}>{interior}</a>
+        : onClick
+        ? <button type="button" className="ui-chip__boton" aria-pressed={alternable ? activo : undefined} aria-label={ariaLabel} onClick={onClick} disabled={disabled} title={title}>{interior}</button>
         : <span className="ui-chip__boton" title={title}>{interior}</span>}
       {onQuitar && (
         <button type="button" className="ui-chip__quitar" onClick={onQuitar} disabled={disabled}

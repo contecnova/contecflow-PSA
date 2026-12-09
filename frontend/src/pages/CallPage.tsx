@@ -40,7 +40,7 @@ import { extractErr } from '../utils/helpers'
 import StatusBadge from '../components/ui/StatusBadge'
 import { CLOCK_TICK_MS } from '../constants/timings'
 import './CallPage.css'
-import { Pulsable, EmptyState } from '../components/ui'
+import { Pulsable, EmptyState, Aviso } from '../components/ui'
 import { EditorDeChat, FilaDeMensaje, GrabacionDeLlamada, MensajeDeSistema } from '../components/chat'
 import apiHttp from '../services/api'
 import { useGrabacionPorTrozos } from '../components/reuniones/grabacionPorTrozos'
@@ -406,7 +406,7 @@ export default function CallPage(): JSX.Element {
           <span aria-label={t('call.duracion')}>{fmtDuration(duration)}</span>
         </div>
       </header>
-      {errorDeCredenciales && <div role="alert" className="call-error">{errorDeCredenciales}</div>}
+      {errorDeCredenciales && <Aviso tono="peligro" className="call-error">{errorDeCredenciales}</Aviso>}
 
       {/* 24-11-2026 (migración 214): con clientes del portal en la conversación, grabar
           solo con su consentimiento (no pinta nada si no hay clientes). */}
@@ -618,7 +618,7 @@ function ParticipantsPanel({ onClose, participants, t }: {
         <h2 className="call-side__title">{t('call.participants')} ({participants.length})</h2>
         <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: videollamada: paleta oscura propia (--call-*) */ type="button" onClick={onClose} className="call-side__close" aria-label={t('call.cerrar_participantes')} title={t('call.cerrar_participantes')}><X size={14} aria-hidden="true" /></Pulsable>
       </div>
-      {participants.length === 0 && <div className="call-side__body call-side__empty">{t('call.waiting_participants')}</div>}
+      {participants.length === 0 && <div className="call-side__body"><EmptyState compacto title={t('call.waiting_participants')} /></div>}
       {participants.length > 0 && (
         <ul className="call-people">
           {participants.map(p => (

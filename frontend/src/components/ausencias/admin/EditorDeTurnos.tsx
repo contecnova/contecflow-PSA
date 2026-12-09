@@ -134,7 +134,7 @@ function Formulario({ id, inicial, oficinas, onCerrar }: { id: string | null; in
           <legend className="ausadm-etiqueta">{ta('dias_que_opera')}</legend>
           <div className="ausadm-fila">
             {DIAS_SEMANA.map(dia => (
-              <Checkbox key={dia} className="ausadm-chip ausadm-chip--seleccionable" label={ta(`dia_corto_${dia}`)} checked={d.dias_semana.includes(dia)}
+              <Checkbox key={dia} chip label={ta(`dia_corto_${dia}`)} checked={d.dias_semana.includes(dia)}
                 onChange={m => cambiar({ dias_semana: m ? [...d.dias_semana, dia].sort() : d.dias_semana.filter(x => x !== dia) })} />
             ))}
           </div>

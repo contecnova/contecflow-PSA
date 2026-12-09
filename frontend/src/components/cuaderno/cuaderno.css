@@ -87,15 +87,13 @@ svg.cdn-color--teal, svg.cdn-color--pink, svg.cdn-color--gray, svg.cdn-color--or
 .cdn-editor__texto ul[data-type="taskList"] li > label { margin-top: var(--space-1); flex: none; }
 .cdn-editor__texto ul[data-type="taskList"] li > div { flex: 1; min-width: 0; }
 .cdn-editor__texto ul[data-type="taskList"] li[data-checked="true"] > div { color: var(--text-3); text-decoration: line-through; }
-.cdn-editor__texto li[data-due]::after { content: attr(data-due); flex: none; margin-left: var(--space-2); padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--surface-3); color: var(--text-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+/* Fecha de la tarea: texto apagado al final de la línea (un pseudoelemento no puede ser un Chip del kit). */
+.cdn-editor__texto li[data-due]::after { content: attr(data-due); flex: none; margin-left: var(--space-2); color: var(--text-3); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
 .cdn-editor__texto li[data-remind] > label::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: var(--space-0-5); border-radius: var(--radius-full); background: var(--warning); vertical-align: top; }
 .cdn-editor__texto p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--text-3); float: left; height: 0; pointer-events: none; }
 
 /* ── Chips vivos y etiquetas ─────────────────────────────────────────────── */
 .cdn-chip { display: inline-flex; vertical-align: baseline; }
-.cdn-chip__cuerpo { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-full); background: var(--accent-muted); color: var(--accent); font-size: var(--text-sm); cursor: pointer; }
-.cdn-chip--user .cdn-chip__cuerpo { background: var(--purple-bg); color: var(--purple); }
-.cdn-chip--oculto .cdn-chip__cuerpo { background: var(--surface-3); color: var(--text-3); cursor: default; }
 .cdn-chip__texto { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cdn-chip__estado { padding-left: var(--space-1); border-left: 1px solid currentcolor; font-size: var(--text-xs); opacity: 0.8; }
 .cdn-etiqueta { display: inline-flex; align-items: center; gap: var(--space-1); padding: 0 var(--space-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--cdn-color, var(--text-3)) 15%, transparent); color: var(--cdn-color, var(--text-2)); font-size: var(--text-xs); font-weight: var(--font-semibold); white-space: nowrap; }

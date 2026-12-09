@@ -28,6 +28,8 @@ interface BaseCasilla {
   className?: string
   /** Como tarjeta (`ds-opcion`) en vez de en línea. */
   tarjeta?: boolean
+  /** (09-12-2026) Como chip: pastilla compacta que se marca entera (días de la semana, canales, modos). */
+  chip?: boolean
   /** Marcas para tours y pruebas. */
   [atributoData: `data-${string}`]: string | undefined
 }
@@ -37,7 +39,7 @@ export interface CheckboxProps extends BaseCasilla {
   indeterminado?: boolean
 }
 
-function Casilla({ tipo, checked, onChange, label, ayuda, disabled, name, value, id, className, tarjeta, indeterminado, rol, ...resto }:
+function Casilla({ tipo, checked, onChange, label, ayuda, disabled, name, value, id, className, tarjeta, chip, indeterminado, rol, ...resto }:
   BaseCasilla & { tipo: 'checkbox' | 'radio'; indeterminado?: boolean; rol?: 'switch' }) {
   const ref = useRef<HTMLInputElement>(null)
   const generado = useId()
@@ -50,7 +52,7 @@ function Casilla({ tipo, checked, onChange, label, ayuda, disabled, name, value,
       onChange={e => onChange?.(e.target.checked, e)} {...resto} />
   )
   if (!label && !ayuda) return <span className={`ui-casilla ui-casilla--sola${className ? ` ${className}` : ''}`}>{control}</span>
-  const base = tarjeta ? 'ds-opcion' : rol === 'switch' ? 'ui-casilla ui-switch' : 'ui-casilla'
+  const base = tarjeta ? 'ds-opcion' : rol === 'switch' ? 'ui-casilla ui-switch' : chip ? 'ui-casilla ui-casilla--chip' : 'ui-casilla'
   return (
     <label htmlFor={idFinal} className={`${base}${disabled ? ' ui-casilla--desactivada' : ''}${className ? ` ${className}` : ''}`}>
       {control}
@@ -73,7 +75,7 @@ export function Radio(props: BaseCasilla) {
 }
 
 /** Interruptor encendido / apagado (`role="switch"`): para ajustes que se aplican al momento. */
-export function Switch(props: Omit<BaseCasilla, 'tarjeta'>) {
+export function Switch(props: Omit<BaseCasilla, 'tarjeta' | 'chip'>) {
   return <Casilla tipo="checkbox" rol="switch" {...props} />
 }
 

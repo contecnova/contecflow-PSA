@@ -39,8 +39,10 @@
 .call-avatar--lg { width: 96px; height: 96px; font-size: var(--text-3xl-em); }
 .call-avatar--sm { width: 22px; height: 22px; font-size: var(--text-2xs); }
 .call-tile__hand { position: absolute; top: 10px; right: 10px; font-size: var(--text-xl-em); }
-.call-tile__quality { position: absolute; top: 10px; left: 10px; padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-full); background: color-mix(in srgb, var(--warning) 85%, transparent); color: var(--on-accent-dark); font-size: var(--text-2xs); font-weight: 800; }
-.call-tile__name { position: absolute; bottom: 10px; left: 12px; padding: var(--space-1) var(--space-3); border-radius: var(--radius-full); background: var(--call-overlay-soft); font-size: var(--text-sm); font-weight: 600; }
+/* Rótulos sobre el vídeo (09-12-2026): fondo opaco para leerse sobre cualquier imagen; esquina del kit (`--radius-sm`),
+   no pastilla de estado (las pastillas de estado son StatusBadge). */
+.call-tile__quality { position: absolute; top: 10px; left: 10px; padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warning) 85%, transparent); color: var(--on-accent-dark); font-size: var(--text-2xs); font-weight: 800; }
+.call-tile__name { position: absolute; bottom: 10px; left: 12px; padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm); background: var(--call-overlay-soft); font-size: var(--text-sm); font-weight: 600; }
 
 /* Paneles laterales */
 /* 24-11-2026 (burbujas): el chat lateral usa la fila y el editor de todos los chats; aquí se
@@ -66,7 +68,6 @@
 .call-side__title { font-weight: 700; font-size: var(--text-base); margin: 0; }
 .call-side__close { background: none; border: none; cursor: pointer; color: var(--call-text-soft); display: inline-flex; padding: var(--space-1); border-radius: var(--radius-sm); }
 .call-side__body { flex: 1; overflow-y: auto; padding: var(--space-3) var(--space-4); }
-.call-side__empty { font-size: var(--text-sm); color: var(--call-text-muted); }
 .call-people { padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); margin: 0; list-style: none; }
 .call-person { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-base); }
 .call-person__audio { color: var(--call-text-muted); }
@@ -76,4 +77,4 @@
 }
 
 /* 23-11-2026: no se pudieron pedir las credenciales de la sala al servidor. */
-.call-error { padding: var(--space-2) var(--space-6); color: var(--danger); background: var(--danger-bg); border-bottom: 1px solid var(--danger-border); font-size: var(--text-sm); }
+.call-error { margin: var(--space-2) var(--space-6) 0; }

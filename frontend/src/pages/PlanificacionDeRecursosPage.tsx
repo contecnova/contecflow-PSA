@@ -18,7 +18,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellRing, CalendarRange, FolderOpen, History, Scale, Sparkles } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { Button, Checkbox, EmptyState, Pulsable, Select, Spinner, StatusBadge, Tabs, TablaSimple, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Checkbox, Chip, EmptyState, Select, Spinner, StatusBadge, Tabs, TablaSimple, Input, SelectorDeContexto } from '../components/ui'
 import { recursosApi, skillsApi, usersApi } from '../services/api'
 import VistasDeTrabajo from '../components/planificador/VistasDeTrabajo'
 import PanelDeNivelacion from '../components/planificador/PanelDeNivelacion'
@@ -106,7 +106,7 @@ function PanelDeSkills({ selector, proyecto }: { selector: JSX.Element; proyecto
           {faltan.length > 0 && (
             <>
               <h3 className="plan-card__titulo">{t('planificador.skills_que_faltan')}</h3>
-              <div className="plan-row">{faltan.map(c => <Pulsable key={c.id} className="plan-chip" onClick={() => setSkill(c.id)}>{c.name}</Pulsable>)}</div>
+              <div className="plan-row">{faltan.map(c => <Chip key={c.id} alternable={false} onClick={() => setSkill(c.id)}>{c.name}</Chip>)}</div>
             </>
           )}
         </div>

@@ -29,9 +29,9 @@ export default function Simulador({ documento }: { documento: DocumentoDePolitic
     <div className="u-stack-14">
       <p className="pol-ayuda">{t('pol.simulador_ayuda')}</p>
       <div className="pol-fila" role="group" aria-label={t('pol.que_simular')}>
-        <Radio className="pol-chip" name="modo-sim" label={t('pol.ultimos')} checked={modo === 'ultimos'} onChange={() => setModo('ultimos')} />
+        <Radio chip name="modo-sim" label={t('pol.ultimos')} checked={modo === 'ultimos'} onChange={() => setModo('ultimos')} />
         {modo === 'ultimos' && <Input type="number" min={1} aria-label={t('pol.cuantos')} placeholder={t('pol.por_defecto')} value={ultimos} onChange={e => setUltimos(e.target.value ? Number(e.target.value) : '')} className="pol-campo--corto" />}
-        <Radio className="pol-chip" name="modo-sim" label={t('pol.rango')} checked={modo === 'rango'} onChange={() => setModo('rango')} />
+        <Radio chip name="modo-sim" label={t('pol.rango')} checked={modo === 'rango'} onChange={() => setModo('rango')} />
         {modo === 'rango' && <>
           <DateInput className="pol-campo" aria-label={t('pol.desde')} value={desde} onChange={e => setDesde(e.target.value)} />
           <DateInput className="pol-campo" aria-label={t('pol.hasta')} value={hasta} onChange={e => setHasta(e.target.value)} />
@@ -59,7 +59,7 @@ function Resultados({ s, soloCambios, setSoloCambios }: { s: Simulacion; soloCam
         <KpiCard label={t('pol.nuevos_bloqueos')} value={c.nuevos_bloqueos} danger={c.nuevos_bloqueos > 0} />
         <KpiCard label={t('pol.auto_aprobadas')} value={c.auto_aprobadas} />
       </div>
-      <Checkbox className="pol-chip" label={t('pol.solo_cambios')} checked={soloCambios} onChange={m => setSoloCambios(m)} />
+      <Checkbox chip label={t('pol.solo_cambios')} checked={soloCambios} onChange={m => setSoloCambios(m)} />
       {items.length === 0 ? <EmptyState title={s.evaluadas ? t('pol.nada_cambia') : t('pol.sin_historicos')} /> : (
         <div role="table" aria-label={t('pol.resultados_simulacion')} className="pol-mt">
           <div role="row" className="pol-diff pol-ayuda">

@@ -127,7 +127,7 @@ function DatosDeResultado({ dominio, r, onChange }: { dominio: DominioDePolitica
           <Destinatarios valor={r.destinatarios ?? []} onChange={d => onChange({ ...r, destinatarios: d })} />
           <div className="pol-fila" role="group" aria-label={t('pol.canales')}>
             {(catalogo?.canales ?? []).map((c: Canal) => (
-              <Checkbox key={c} className="pol-chip" label={t(`pol.canal_${c}`)} checked={(r.canales ?? []).includes(c)}
+              <Checkbox key={c} chip label={t(`pol.canal_${c}`)} checked={(r.canales ?? []).includes(c)}
                 onChange={m => onChange({ ...r, canales: m ? [...(r.canales ?? []), c] : (r.canales ?? []).filter(x => x !== c) })} />
             ))}
           </div>
@@ -173,7 +173,7 @@ function Parametro({ dominio, propio, p, valor, onChange }: {
       )
     case 'booleano':
       return (
-        <Checkbox className="pol-fila pol-chip" label={etiqueta} checked={Boolean(valor)} onChange={m => onChange(m)} />
+        <Checkbox chip className="pol-fila" label={etiqueta} checked={Boolean(valor)} onChange={m => onChange(m)} />
       )
     case 'enum':
       return (
@@ -207,7 +207,7 @@ function Parametro({ dominio, propio, p, valor, onChange }: {
         <div className="pol-fila" role="group" aria-label={etiqueta}>
           <span className="pol-ayuda">{etiqueta}</span>
           {(catalogo?.canales ?? []).map((c: Canal) => (
-            <Checkbox key={c} className="pol-chip" label={t(`pol.canal_${c}`)} checked={lista.includes(c)}
+            <Checkbox key={c} chip label={t(`pol.canal_${c}`)} checked={lista.includes(c)}
                 onChange={m => onChange(m ? [...lista, c] : lista.filter(x => x !== c))} />
           ))}
         </div>

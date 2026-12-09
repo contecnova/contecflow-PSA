@@ -72,6 +72,9 @@
   cursor: pointer;
 }
 span.ui-chip__boton { cursor: default; }
+a.ui-chip__boton { text-decoration: none; }
+a.ui-chip__boton:hover { text-decoration: underline; }
+.ui-chip--compacta .ui-chip__boton { min-height: 0; padding: 0 var(--space-2); }
 .ui-chip__boton:disabled { cursor: default; opacity: 0.6; }
 .ui-chip__boton + .ui-chip__quitar { margin-left: -6px; }
 .ui-chip__quitar {

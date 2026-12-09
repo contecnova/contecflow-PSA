@@ -23,7 +23,7 @@
  */
 import { type CSSProperties, type ReactNode, useLayoutEffect, useRef, useState } from 'react'
 import { Bot, Check, CheckCheck } from 'lucide-react'
-import { Pulsable } from '../ui'
+import { Chip, Pulsable } from '../ui'
 import { fmtDateTime, formateadorDeFecha, localeActivo } from '../../utils/helpers'
 import { BotonDeChat, fmtHora } from './BotonDeChat'
 import './chat.css'
@@ -189,8 +189,8 @@ export function FilaDeMensaje({
         {(reacciones?.length ?? 0) > 0 && (
           <div className="chat-msg__reactions">
             {reacciones!.map(r => (
-              <Pulsable type="button" key={r.emoji} onClick={() => onReaccionar?.(r.emoji)} className="chat-reaction"
-                aria-pressed={r.mia} aria-label={textos.reaccion?.(r.emoji, r.n) ?? `${r.emoji} ${r.n}`}>{r.emoji} <span>{r.n}</span></Pulsable>
+              <Chip key={r.emoji} onClick={() => onReaccionar?.(r.emoji)} activo={r.mia} cuenta={r.n}
+                ariaLabel={textos.reaccion?.(r.emoji, r.n) ?? `${r.emoji} ${r.n}`}>{r.emoji}</Chip>
             ))}
           </div>
         )}
@@ -218,7 +218,7 @@ export function EstadoDeEntrega({ leido, textoLeido, textoEnviado }: { leido: bo
 
 /** Mensaje de sistema («El cliente pide hablar con una persona»…): pastilla discreta centrada. */
 export function MensajeDeSistema({ children }: { children: ReactNode }) {
-  return <div className="chat-sistema" role="note"><span className="chat-sistema__pastilla">{children}</span></div>
+  return <div className="chat-sistema" role="note"><Chip>{children}</Chip></div>
 }
 
 /** Día de calendario local de una fecha ISO (para los separadores). */
@@ -257,7 +257,7 @@ export function SeparadorDeDia({ fecha }: { fecha: string | null | undefined }) 
   if (!fecha || !claveDeDia(fecha)) return null
   return (
     <div className="chat-dia">
-      <time className="chat-dia__pastilla" dateTime={fecha}>{etiquetaDeDia(fecha)}</time>
+      <Chip><time dateTime={fecha}>{etiquetaDeDia(fecha)}</time></Chip>
     </div>
   )
 }

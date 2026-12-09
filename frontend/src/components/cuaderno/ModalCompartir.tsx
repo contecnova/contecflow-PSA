@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { Button, FormField, IconButton, Modal, Segmentado, Select, Spinner, Switch, UserSelect, EmptyState } from '../ui'
+import { Button, FormField, IconButton, Modal, Segmentado, Select, Spinner, Switch, UserSelect, EmptyState, Aviso } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -65,7 +65,7 @@ export default function ModalCompartir({ cuaderno, seccionId, permitido, onClose
     <Modal open onClose={onClose} title={t('cuaderno.compartir_titulo', { cuaderno: cuaderno.title })} size="lg" avisarSinGuardar={false}>
       <div className="cdn-form">
         <p className="cdn-ayuda">{t('cuaderno.compartir_ayuda')}</p>
-        {tipos.length === 0 ? <p className="cdn-ayuda">{t('cuaderno.compartir_desactivado')}</p> : (
+        {tipos.length === 0 ? <Aviso tono="info">{t('cuaderno.compartir_desactivado')}</Aviso> : (
           <>
             <Segmentado aria-label={t('cuaderno.compartir_con')} valor={tipo} onChange={v => { setTipo(v as Destino); setDestino('') }}
               opciones={tipos.map(x => ({ valor: x, etiqueta: t(`cuaderno.destino_${x}`) }))} />

@@ -24,6 +24,22 @@
 .ui-casilla__titulo { color: var(--text-1); }
 .ui-casilla__ayuda { font-size: var(--text-xs); color: var(--text-3); overflow-wrap: anywhere; }
 
+/* Casilla o radio como chip (09-12-2026, PENDIENTE 56): la pastilla del kit, se marca entera. */
+.ui-casilla--chip {
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--surface-4);
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+.ui-casilla--chip .ui-casilla__titulo { color: inherit; }
+.ui-casilla--chip .ui-casilla__control { margin: 0; }
+.ui-casilla--chip:has(.ui-casilla__control:checked) { background: var(--accent-muted); color: var(--accent); border-color: var(--accent-border); }
+.ui-casilla--chip:has(.ui-casilla__control:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
 /* Interruptor: el mismo input, dibujado como pista con botón. */
 .ui-switch { align-items: center; }
 .ui-switch__control {

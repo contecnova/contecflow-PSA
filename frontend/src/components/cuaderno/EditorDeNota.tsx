@@ -19,7 +19,7 @@ import {
   Bold, Brain, CalendarClock, CheckSquare, CloudOff, Download, Heading1, Heading2, Heading3, Highlighter, Italic, Link2,
   List, ListOrdered, Mic, Paperclip, PenTool, Redo2, Square, Strikethrough, Table2, Tag, Trash2, Underline, Undo2, Users, Zap,
 } from 'lucide-react'
-import { Button, CampoFecha, IconButton, Input, Modal, PieDeModal, Spinner } from '../ui'
+import { Button, CampoFecha, Cargando, IconButton, Input, Modal, PieDeModal, Spinner } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
@@ -369,7 +369,7 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
     try { await cuadernoApi.borrarPagina(pageId); onBorrada?.(); void qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.arbol }) } catch (e) { toast.error(extractErr(e)) }
   }
 
-  if (!editor || estado === 'cargando') return <div className="ds-card cdn-editor cdn-editor--cargando"><Spinner /></div>
+  if (!editor || estado === 'cargando') return <div className="ds-card cdn-editor cdn-editor--cargando"><Cargando /></div>
 
   const B = BotonDeBarra
   const apagado = !editable

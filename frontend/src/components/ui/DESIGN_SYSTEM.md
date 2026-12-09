@@ -41,11 +41,11 @@ Fuera de `components/ui` no se escribe marcado propio para lo que resuelve el ki
 | Solo un icono | `IconButton ariaLabel="…"`; en tarjetas, filas y cabeceras, `IconButton variante="caja"` dentro de `.ui-acciones` (ver «Acciones de solo icono») | `<button><X/></button>`, `<Pulsable><Pencil/></Pulsable>`, `<Button icon={<X/>} />` sin texto, clases `*-icon-btn` |
 | Tarjeta, elemento de lista o zona entera pulsable | `Pulsable className="tu-clase"` (botón sin aspecto, foco visible) | `<div onClick>` / `<button>` con reset propio |
 | Elegir entre 2–5 vistas o modos | `Segmentado` (`ds-segmented`); con contenido por pestaña, `Tabs` | botones sueltos con `aria-pressed` |
-| Filtro rápido conmutable o quitable | `Chip` (`activo`, `onClick`, `onQuitar`, `cuenta`, `color`) | `<button className="pill">` |
+| Filtro rápido conmutable o quitable | `Chip` (`activo`, `onClick`, `onQuitar`, `cuenta`, `color`; `href`/`target` enlace, `alternable={false}` acción sin `aria-pressed`, `ariaLabel`, `compacta` en línea de texto) | `<button className="pill">`, `<a className="x-chip">` |
 | Etiqueta de un dato (cuaderno, wiki, documentos; D-26) | `Etiqueta` (`color` de la paleta o CSS, `icono`, `onQuitar`, `compacta` dentro de texto) | `<span className="cdn-etiqueta">`, punto de color a mano |
 | Barra de filtros bajo la cabecera | `BarraDeFiltros acciones={…}` (`ds-toolbar`) | `<div className="mi-toolbar">` |
 | Desplegable | `Select` (con `label` en formularios; `suelto` en barras y celdas; `tamano="sm"`; opciones por `options` o como hijos) | `<select>` (tampoco `<select className="ds-input">`) |
-| Casilla / interruptor | `Checkbox` (`indeterminado`, `ayuda`, `tarjeta`), `Switch` (ajuste que se aplica al momento) | `<input type="checkbox">` |
+| Casilla / interruptor | `Checkbox` (`indeterminado`, `ayuda`, `tarjeta`, `chip`), `Radio chip`, `Switch` (ajuste que se aplica al momento) | `<input type="checkbox">`, `.x-chip` sobre una casilla, interruptor dibujado a mano |
 | Varias opciones con leyenda | `GrupoDeOpciones` (`tipo` `radio` o `checkbox`; `forma` `tarjetas`, `lista` o `fila`) | `<fieldset>` + `<input type="radio">` |
 | Estado / etiqueta | `StatusBadge kind="…"`, o `Badge label="approved"` / `<Badge tono="warning">…</Badge>` (la misma pastilla `ds-pill`) | `.mi-badge`, `.pill`, `.chip` propios |
 | Tabla de datos | `Tabla` | `<table>` |
@@ -202,6 +202,10 @@ Regla completa: `docs/GUIA_DE_DISENO.md` §8.1.1 y §11.
 - **`EmptyState compacto`** (prop nueva): el vacío de una lista o panel dentro de una tarjeta, sección o pestaña (`--space-5`, mismo icono de 28 px). Nunca un `<p>{t('…sin_…')}</p>` suelto.
 - **`Aviso`** (nuevo, `Aviso.tsx`): aviso o error en línea. `tono` `info` (def) / `aviso` / `peligro` (`role="alert"`) / `exito`, `titulo`, `icono` (14 px), `accion`. Es la caja de `AvisoDeConfiguracion`, que ahora la usa por dentro (fuera las clases `ui-aviso-config`/`--tono`/`__texto`; quedan `__enlace` y `__pedir`). Clases `ui-aviso*`. No sustituye a `useToast`, a la prop `error` de los campos ni a `EstadoDeError`.
 - **`Chip etiquetaQuitar`** (prop nueva): nombre accesible de la aspa cuando el chip no es un filtro (un valor, una persona, una palabra clave); por defecto «Quitar filtro».
+- **09-12-2026 (PENDIENTE 56, deuda del kit a cero)**: `Chip` gana `href`/`target` (enlace a otra pantalla, con `rel` seguro),
+  `alternable={false}` (el `onClick` navega o abre: sin `aria-pressed`), `ariaLabel` (reacción «👍 3») y `compacta` (dentro de
+  un texto, p. ej. el chip vivo del cuaderno). `Checkbox`/`Radio` ganan `chip` (`ui-casilla--chip`: días de la semana,
+  canales, modos; marcada en acento). Tests en `src/__tests__/kitPiezasNuevas.test.tsx`.
 - **Pastillas**: toda pastilla de estado es `StatusBadge` (`kind`, `color` para el color de un dato, `outline`, `caps={false}` para etiquetas de texto); filtro o etiqueta con aspa, `Chip`; contador, `Contador`.
 - Lo vigila `scripts/kit/comprobarEstados.mjs` (sección `estados`: `pastillaPropia`, `cargaAMano`, `vacioAMano`, `avisoPropio`). Regla completa: `docs/GUIA_DE_DISENO.md` §8.4 y §8.6.
 

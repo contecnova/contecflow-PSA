@@ -8,7 +8,8 @@ import { paginaDeInicio, puedeAbrir } from './permisos/navegacion'
 import Layout from './components/layout/Layout'
 import { GuardaDeSeguridadDeCuenta } from './components/security/EstadoDeCuenta'
 import AppShell from './components/layout/AppShell'
-import { Button, Spinner } from './components/ui'
+import { AlertTriangle } from 'lucide-react'
+import { Button, Cargando, EmptyState } from './components/ui'
 import TopProgressBar from './components/layout/TopProgressBar'
 import { useAppLang } from './i18n/AppLangContext'
 import useOfflineSync from './hooks/useOfflineSync'
@@ -246,33 +247,31 @@ class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErrorBound
     const isChunk = this.state.error?.message?.includes('Failed to fetch dynamically imported module')
       || this.state.error?.message?.includes('Loading chunk')
     return (
-      <div className="app-e3">
-        <div className="u-empty-icon">⚠️</div>
-        <h3 className="app-e4">
-          {isChunk ? this.props.t('app_errors.page_load_outdated') : this.props.t('app_errors.page_load_failed')}
-        </h3>
-        <p className="app-e5">
-          {isChunk
-            ? this.props.t('app_errors.page_outdated_desc')
-            : this.props.t('app_errors.page_unexpected_desc')}
-        </p>
-        <div className="app-e6">
-          <Button
-            onClick={() => { this.setState({ error: null }); window.location.href = '/' }}
-          >
-            {/* Auditoría 22-11-2026 (B4 del 04): con sesión abierta, «Ir al login» confundía. */}
-            {this.props.t('app_errors.go_home')}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              if ('caches' in window) caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
-              window.location.reload()
-            }}
-          >
-            {this.props.t('app_errors.reload')}
-          </Button>
-        </div>
+      <div className="app-e3" role="alert">
+        <EmptyState
+          svgIcon={<AlertTriangle strokeWidth={1.5} aria-hidden />}
+          title={isChunk ? this.props.t('app_errors.page_load_outdated') : this.props.t('app_errors.page_load_failed')}
+          description={isChunk ? this.props.t('app_errors.page_outdated_desc') : this.props.t('app_errors.page_unexpected_desc')}
+          action={
+            <div className="app-e6">
+              <Button
+                onClick={() => { this.setState({ error: null }); window.location.href = '/' }}
+              >
+                {/* Auditoría 22-11-2026 (B4 del 04): con sesión abierta, «Ir al login» confundía. */}
+                {this.props.t('app_errors.go_home')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if ('caches' in window) caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+                  window.location.reload()
+                }}
+              >
+                {this.props.t('app_errors.reload')}
+              </Button>
+            </div>
+          }
+        />
       </div>
     )
   }
@@ -304,7 +303,7 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { user, loading, puede, canOpen = () => true } = useAuth()
   if (loading) return (
     <div className="app-e1">
-      <Spinner size={32} />
+      <Cargando />
     </div>
   )
   if (!user) {

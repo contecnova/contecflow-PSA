@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare, X, ExternalLink, Plus, User, Minus, Volume2, VolumeX, Hash, Users } from 'lucide-react'
-import { Buscador, Checkbox, Contador, EmptyState, IconButton, Pulsable, Select, TextoConEnlaces } from '../ui'
+import { Button, Buscador, Checkbox, Contador, EmptyState, IconButton, Pulsable, Select, TextoConEnlaces } from '../ui'
 import { EditorDeChat, Escribiendo, FilaDeMensaje, SeparadorDeDia, cambiaDeDia } from '../chat'
 import { collabApi } from '../../services/collaborationApi'
 import { useToast } from '../../context/ToastContext'
@@ -449,16 +449,17 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
   if (minimized) {
     return (
-      <Pulsable className={`glchpa-row-14 globalch-sx1 ${visible ? 'global-chat-panel-m1' : 'global-chat-panel-m2'}`}
-        onClick={() => setMinimized(false)}
-        aria-label={t('globalchat.abrir_chat')}
-        title={t('globalchat.abrir_chat')}
-      >
-        <MessageSquare size={16} aria-hidden="true" />
-        <span className="u-sm-700">{t('nav.chat')}</span>
-        {/* 24-11-2026: el contador del kit. */}
-        <Contador n={unread} tono="acento" />
-      </Pulsable>
+      <div className={`glchpa-row-14 ${visible ? 'global-chat-panel-m1' : 'global-chat-panel-m2'}`}>
+        <Button variant="secondary" className="globalch-sx1" icon={<MessageSquare />}
+          onClick={() => setMinimized(false)}
+          aria-label={t('globalchat.abrir_chat')}
+          title={t('globalchat.abrir_chat')}
+        >
+          {t('nav.chat')}
+          {/* 24-11-2026: el contador del kit. */}
+          <Contador n={unread} tono="acento" />
+        </Button>
+      </div>
     )
   }
 

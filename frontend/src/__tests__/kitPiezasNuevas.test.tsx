@@ -131,6 +131,37 @@ describe('controles del kit', () => {
     expect(screen.getByRole('button', { name: 'Tarjeta' }).className).toBe('ui-pulsable mi-tarjeta')
   })
 
+  // 09-12-2026 (PENDIENTE 56): piezas que faltaban para dejar la deuda del kit a cero.
+  it('Chip enlace, acción sin aria-pressed, reacción con nombre accesible y compacta', () => {
+    const onIr = vi.fn()
+    const { container } = render(<>
+      <Chip href="/tasks?id=1" target="_blank" color="var(--success)">Tarea</Chip>
+      <Chip alternable={false} onClick={onIr}>Abrir propuesta</Chip>
+      <Chip activo cuenta={3} onClick={() => {}} ariaLabel="Reaccionar con pulgar (3)">👍</Chip>
+      <Chip compacta>En línea</Chip>
+    </>)
+    const enlace = screen.getByRole('link', { name: 'Tarea' })
+    expect(enlace.getAttribute('href')).toBe('/tasks?id=1')
+    expect(enlace.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(enlace.closest('.ui-chip')?.classList.contains('ui-chip--color')).toBe(true)
+    const accion = screen.getByRole('button', { name: 'Abrir propuesta' })
+    expect(accion.hasAttribute('aria-pressed')).toBe(false)
+    fireEvent.click(accion)
+    expect(onIr).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Reaccionar con pulgar (3)' }).getAttribute('aria-pressed')).toBe('true')
+    expect(container.querySelector('.ui-chip--compacta')?.textContent).toBe('En línea')
+  })
+
+  it('Checkbox y Radio como chip: la pastilla del kit con su etiqueta', () => {
+    const onC = vi.fn()
+    const { container } = render(<><Checkbox chip label="Lun" checked={false} onChange={onC} /><Checkbox label="Normal" checked onChange={() => {}} /></>)
+    const casilla = screen.getByRole('checkbox', { name: 'Lun' })
+    expect(casilla.closest('label')?.classList.contains('ui-casilla--chip')).toBe(true)
+    expect(container.querySelectorAll('.ui-casilla--chip')).toHaveLength(1)
+    fireEvent.click(casilla)
+    expect(onC).toHaveBeenCalledWith(true, expect.anything())
+  })
+
   it('Badge es la pastilla del kit con tono', () => {
     const { container } = render(<><Badge label="approved" /><Badge tono="warning">Pendiente</Badge></>)
     expect(container.querySelector('.ds-pill--success')).not.toBeNull()

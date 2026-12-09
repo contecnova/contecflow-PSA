@@ -167,7 +167,7 @@ export function EntradaDeValor({ dominio, campo, operador, valor, onChange, opci
     return (
       <span className="pol-fila" role="group" aria-label={etiqueta}>
         {DIAS.map(d => (
-          <Checkbox key={d} className="pol-chip" label={t(`pol.dia_${d}`)} checked={dias.includes(d)}
+          <Checkbox key={d} chip label={t(`pol.dia_${d}`)} checked={dias.includes(d)}
             onChange={m => onChange(m ? [...dias, d].sort() : dias.filter(x => x !== d))} />
         ))}
       </span>
