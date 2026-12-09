@@ -13,6 +13,8 @@ import ast
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 RAIZ = Path(__file__).resolve().parents[1]
 
 
@@ -138,3 +140,59 @@ def test_nadie_rotula_un_estado_de_tarea_sin_su_catalogo():
     front = (RAIZ / "frontend" / "src" / "pages" / "tareas" / "compartido.tsx").read_text(encoding="utf-8")
     assert "deCatalogo: (clave: string) => string" in front, "nombreDeEstado debe exigir el catálogo de la empresa"
     assert not malos, malos
+
+
+# ── 36: asientos para el ERP y versión legible ───────────────────────────────
+
+def _cargo_emitido(db):
+    from app.services.clientes_internos import cargos as K
+    from app.services.settings_service import set_runtime_value
+    from tests.test_clientes_internos import _con_coste, _usuario
+    admin = _usuario(db, "admin")
+    u = _con_coste(db)
+    c = K.generar(db, admin, u.id, "2026-03")
+    K.emitir(db, admin, c["id"])
+    set_runtime_value(db, "presupuestos", "INTERNAL_IT_ERP_ACCOUNT", "7050000", "1")
+    return K, admin, c
+
+
+def test_el_legible_no_cambia_nada_y_sale_en_el_idioma_de_quien_lo_pide(db):
+    K, admin, c = _cargo_emitido(db)
+    csv = K.exportar(db, admin, "2026-03", formato="legible", idioma="en")
+    cabecera = csv.splitlines()[0]
+    assert cabecera.startswith("Journal entry,") and "Debit" in cabecera and "entry" not in cabecera.split(",")
+    assert "Internal charge" in csv and "Issued" in csv
+    assert K.cargo_dict(db, K.cargo_o_404(db, c["id"]))["status"] == "emitido"  # solo lectura
+
+
+def test_el_de_intercambio_sigue_igual_y_luego_el_legible_lleva_el_asiento(db):
+    K, admin, c = _cargo_emitido(db)
+    csv = K.exportar(db, admin, "2026-03")
+    lineas = csv.splitlines()
+    assert lineas[0] == "entry;date;document;unit;cost_center;account;debit;credit;currency;description"
+    assert len(lineas) == 3 and "500.00" in csv and "Cargo interno" in csv
+    asiento = lineas[1].split(";")[0]
+    cargo = K.cargo_dict(db, K.cargo_o_404(db, c["id"]))
+    assert cargo["status"] == "exportado"
+    legible = K.exportar(db, admin, "2026-03", formato="legible", idioma="zh")
+    assert legible.splitlines()[0].startswith("分录号,") and asiento in legible and "已导出" in legible
+
+
+def test_formato_desconocido_se_rechaza(db):
+    from app.core.codigos_de_error import ErrorDeDominio
+    K, admin, _ = _cargo_emitido(db)
+    with pytest.raises(ErrorDeDominio):
+        K.exportar(db, admin, "2026-03", formato="xml")
+
+
+def test_la_ruta_ofrece_los_dos_formatos(client, db, admin_token):
+    from tests.conftest import auth
+    _cargo_emitido(db)
+    r = client.get("/api/v1/internal-clients/charges/export", params={"period": "2026-03", "formato": "legible"},
+                   headers={**auth(admin_token), "X-Idioma": "en"})
+    assert r.status_code == 200, r.text
+    assert r.text.splitlines()[0].startswith("Journal entry,")
+    assert "legible" in r.headers["content-disposition"]
+    r = client.get("/api/v1/internal-clients/charges/export", params={"period": "2026-03", "formato": "otro"},
+                   headers=auth(admin_token))
+    assert r.status_code == 422

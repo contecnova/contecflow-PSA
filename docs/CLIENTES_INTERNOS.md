@@ -119,7 +119,19 @@ mes con sus líneas. Estados: `borrador` → (`por_aprobar`) → `emitido` →
 - Showback: el documento es un informe (no se exporta al ERP).
 - Chargeback: nota de cargo interna **sin IVA ni serie legal** (número
   `NC-AAAAMM-NNN`); exportable a CSV de asiento (debe: cuenta de la unidad;
-  haber: cuenta de TI).
+  haber: cuenta de TI). **Dos formatos (PENDIENTE 36, 09-12-2026)**, botones
+  «Asientos para el ERP» y «Exportar legible» de la pestaña Cargos:
+  - `formato=intercambio` (por defecto, el de siempre): el fichero que importa
+    el ERP, columnas técnicas `entry;date;document;unit;cost_center;account;
+    debit;credit;currency;description` (delimitador `;`, importes `0.00`).
+    Numera los asientos y marca los emitidos como `exportado`. El concepto
+    («Cargo interno {número} {periodo}») sale del catálogo en el idioma de la
+    empresa (antes castellano fijo; en una empresa en castellano no cambia).
+  - `formato=legible`: los mismos apuntes para leerlos, con cabecera, fecha del
+    asiento, concepto y estado en el idioma de quien descarga (es/en/zh;
+    delimitador `,`). Lleva los emitidos y los exportados del mes; **no numera
+    ni marca nada** (un emitido sale sin asiento y como «Emitido»).
+  Las dos descargas dejan `EXPORT` en la auditoría con el formato.
 - Intercompañía: al emitir crea una factura en `invoices` con
   `create_invoice` (IVA de la empresa, cliente = la unidad) y la enlaza.
 
@@ -221,7 +233,7 @@ POST   /charges/{id}/issue                      interno.cargos
 POST   /charges/{id}/approve {note}             responsable de la unidad (SoD)
 POST   /charges/{id}/reject  {note}             responsable de la unidad
 POST   /charges/{id}/cancel  {note}             interno.cargos
-GET    /charges/export?period=                  CSV de asientos (interno.cargos)
+GET    /charges/export?period=&reexport=&formato=intercambio|legible   CSV de asientos (interno.cargos)
 GET|POST /shared-costs  PATCH|DELETE /shared-costs/{id}   interno.cargos
 GET    /shared-costs/{id}/allocation?period=
 ```

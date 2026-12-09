@@ -275,8 +275,41 @@ def cuenta_de_ti(db: Session, org_id) -> str:
     return str(ajuste_de_empresa(db, "INTERNAL_IT_ERP_ACCOUNT", org_id) or "").strip()
 
 
-def exportar(db: Session, actor, periodo: str, reexportar: bool = False) -> str:
-    """CSV de asientos de los chargebacks emitidos del mes; los marca como exportados.
+#: Formatos de la exportación de asientos (PENDIENTE 36, 09-12-2026). `intercambio`: el fichero que importa el
+#: ERP, con sus columnas técnicas de siempre (`COLUMNAS_DE_INTERCAMBIO`, delimitador `;`) y marca los cargos como
+#: exportados. `legible`: el mismo asiento para que lo lea una persona, con cabecera, fechas y estado en su idioma;
+#: no cambia nada (ni marca ni numera): lo que aún no se exportó sale sin asiento y como «Emitido».
+FORMATOS_DE_EXPORTACION = ("intercambio", "legible")
+COLUMNAS_DE_INTERCAMBIO = ["entry", "date", "document", "unit", "cost_center", "account", "debit", "credit",
+                           "currency", "description"]
+#: Cabecera de la versión legible (`export.col.<clave>`), en el mismo orden más el estado del cargo.
+COLUMNAS_LEGIBLES = ("asiento", "fecha", "documento", "unidad", "centro_de_coste", "cuenta", "debe", "haber",
+                     "moneda", "descripcion", "estado")
+
+
+def _siguiente_asiento(periodo: str, usados: set, n: int) -> tuple[str, int]:
+    """El primer número de asiento libre del periodo (`AAAAMM-NNNN`) a partir de `n`."""
+    while True:
+        n += 1
+        asiento = f"{periodo.replace('-', '')}-{n:04d}"
+        if asiento not in usados:
+            usados.add(asiento)
+            return asiento, n
+
+
+def _cuentas_del_cargo(db: Session, c: InternalCharge) -> tuple[str, str, str]:
+    """(unidad, centro de coste, cuenta) del apunte de debe: `erp_account` de la unidad o el código de su centro."""
+    from app.models.alm import ALMCostCenter
+    from app.models.clients import Client
+    unidad = db.get(Client, c.client_id)
+    centro = db.get(ALMCostCenter, unidad.cost_center_id) if unidad and unidad.cost_center_id else None
+    cuenta = (unidad.erp_account if unidad else None) or (centro.code if centro else "")
+    return (unidad.name if unidad else ""), (centro.code if centro else ""), cuenta
+
+
+def exportar(db: Session, actor, periodo: str, reexportar: bool = False, formato: str = "intercambio",
+             idioma: Optional[str] = None) -> str:
+    """CSV de asientos de los chargebacks emitidos del mes.
 
     M12 (auditoría 22-11-2026): con `reexportar`, también los ya exportados del
     mes con su MISMO asiento (`erp_reference`), sin volver a marcarlos: si la
@@ -285,49 +318,79 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False) -> str:
     Dos apuntes por cargo: debe en la cuenta/centro de la unidad (`erp_account`,
     o el código de su centro de coste) y haber en la cuenta de TI de la empresa
     (ajuste `INTERNAL_IT_ERP_ACCOUNT`; sin él, 409 `interno_sin_cuenta_ti`). Sin IVA.
+
+    PENDIENTE 36: `formato` (`FORMATOS_DE_EXPORTACION`). El de intercambio es el de siempre y marca los
+    cargos como exportados; el legible (en `idioma`, el de quien descarga) solo lee: emitidos y exportados
+    del mes, cada uno con su asiento si ya lo tiene. El concepto del apunte sale del catálogo en el idioma
+    de la empresa (intercambio) o de quien lee (legible); antes era castellano fijo.
     """
-    from app.models.alm import ALMCostCenter
-    from app.models.clients import Client
+    if formato not in FORMATOS_DE_EXPORTACION:
+        raise error(422, "valor_no_valido", valor=formato)
     C.periodo(periodo)
-    cuenta_ti = cuenta_de_ti(db, getattr(actor, "organization_id", None))
+    org_id = getattr(actor, "organization_id", None)
+    cuenta_ti = cuenta_de_ti(db, org_id)
     if not cuenta_ti:
         raise error(409, "interno_sin_cuenta_ti")
-    estados = ("emitido", "exportado") if reexportar else ("emitido",)
+    legible = formato == "legible"
+    estados = ("emitido", "exportado") if (reexportar or legible) else ("emitido",)
     filas = db.query(InternalCharge).filter(InternalCharge.period == periodo, InternalCharge.status.in_(estados),
                                             InternalCharge.mode == "chargeback").order_by(InternalCharge.number).all()
+    from app.services.formato_regional import idioma_de_salida
+    idioma = idioma_de_salida(db, org_id=org_id, preferido=idioma if legible else None)
+    apuntes = (_apuntes_legibles if legible else _apuntes_de_intercambio)(db, filas, periodo, cuenta_ti, idioma)
+    audit_log(db, actor, "EXPORT", "internal_charge", None, f"asientos {periodo}",
+              metadata={"period": periodo, "charges": [c.number for c in filas], "reexport": reexportar,
+                        "format": formato})
+    db.commit()
+    from app.services.analitica.salida.exportar import csv_texto
+    if legible:
+        from app.services.textos_de_salida import texto
+        return csv_texto([texto(f"export.col.{k}", idioma) for k in COLUMNAS_LEGIBLES], apuntes)
+    # Delimitador `;` (lo espera el ERP). Las columnas de texto ya van neutralizadas arriba y los
+    # importes son texto con signo ("-12.00" de un abono): el común no debe ponerles comilla.
+    return csv_texto(COLUMNAS_DE_INTERCAMBIO, apuntes, delimitador=";", neutralizar=False)
+
+
+def _concepto(c: InternalCharge, periodo: str, idioma: Optional[str]) -> str:
+    from app.services.textos_de_salida import texto
+    return texto("interno.asiento.concepto", idioma, numero=c.number, periodo=periodo)
+
+
+def _apuntes_de_intercambio(db: Session, filas: list, periodo: str, cuenta_ti: str, idioma: Optional[str]) -> list:
+    """Los apuntes del ERP (columnas `COLUMNAS_DE_INTERCAMBIO`); numera y marca como exportados los emitidos."""
     usados = {c.erp_reference for c in filas if c.erp_reference}
-    cabecera = ["entry", "date", "document", "unit", "cost_center", "account", "debit", "credit", "currency",
-                "description"]
     apuntes: list[list] = []
     hoy = timeutil.today().isoformat()
     n = 0
     for c in filas:
-        unidad = db.get(Client, c.client_id)
-        centro = db.get(ALMCostCenter, unidad.cost_center_id) if unidad and unidad.cost_center_id else None
-        cuenta = (unidad.erp_account if unidad else None) or (centro.code if centro else "")
+        unidad, centro, cuenta = _cuentas_del_cargo(db, c)
         if c.status == "exportado" and c.erp_reference:
             asiento = c.erp_reference
         else:
-            n += 1
-            asiento = f"{periodo.replace('-', '')}-{n:04d}"
-            while asiento in usados:
-                n += 1
-                asiento = f"{periodo.replace('-', '')}-{n:04d}"
-            usados.add(asiento)
-        texto = f"Cargo interno {c.number} {periodo}"
-        apuntes.append([asiento, hoy, c.number, neutralizar_formula(unidad.name if unidad else ""),
-                    neutralizar_formula(centro.code if centro else ""), neutralizar_formula(cuenta),
-                    f"{c.total:.2f}", "0.00", neutralizar_formula(c.currency or ""), texto])
+            asiento, n = _siguiente_asiento(periodo, usados, n)
+        concepto = neutralizar_formula(_concepto(c, periodo, idioma))
+        moneda = neutralizar_formula(c.currency or "")
+        apuntes.append([asiento, hoy, c.number, neutralizar_formula(unidad), neutralizar_formula(centro),
+                        neutralizar_formula(cuenta), f"{c.total:.2f}", "0.00", moneda, concepto])
         apuntes.append([asiento, hoy, c.number, "", "", neutralizar_formula(cuenta_ti), "0.00", f"{c.total:.2f}",
-                    neutralizar_formula(c.currency or ""), texto])
+                        moneda, concepto])
         if c.status != "exportado":
             c.status = "exportado"
             c.exported_at = _ahora()
             c.erp_reference = asiento
-    audit_log(db, actor, "EXPORT", "internal_charge", None, f"asientos {periodo}",
-              metadata={"period": periodo, "charges": [c.number for c in filas], "reexport": reexportar})
-    db.commit()
-    # Delimitador `;` (lo espera el ERP). Las columnas de texto ya van neutralizadas arriba y los
-    # importes son texto con signo ("-12.00" de un abono): el común no debe ponerles comilla.
-    from app.services.analitica.salida.exportar import csv_texto
-    return csv_texto(cabecera, apuntes, delimitador=";", neutralizar=False)
+    return apuntes
+
+
+def _apuntes_legibles(db: Session, filas: list, periodo: str, cuenta_ti: str, idioma: Optional[str]) -> list:
+    """Los mismos apuntes para una persona (columnas `COLUMNAS_LEGIBLES`); no cambia ningún cargo."""
+    from app.services.formato_regional import formatear_fecha
+    from app.services.textos_de_salida import rotulo
+    apuntes: list[list] = []
+    for c in filas:
+        unidad, centro, cuenta = _cuentas_del_cargo(db, c)
+        fecha = formatear_fecha(c.exported_at, idioma) if c.exported_at else ""
+        comunes = [c.erp_reference or "", fecha, c.number]
+        cola = [c.currency or "", _concepto(c, periodo, idioma), rotulo("interno.cargo_estado", c.status, idioma)]
+        apuntes.append([*comunes, unidad, centro, cuenta, round(float(c.total or 0), 2), 0, *cola])
+        apuntes.append([*comunes, "", "", cuenta_ti, 0, round(float(c.total or 0), 2), *cola])
+    return apuntes

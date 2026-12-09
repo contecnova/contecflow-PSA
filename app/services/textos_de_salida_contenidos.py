@@ -283,7 +283,18 @@ TEXTOS_CONTENIDOS: dict[str, dict[str, str]] = {
         ("mfa", "Doble factor", "Two-factor", "双重验证"), ("ultimo_acceso", "Último acceso", "Last sign-in", "最近登录"),
         ("revisor", "Revisor", "Reviewer", "审核人"), ("decision", "Decisión", "Decision", "决定"),
         ("comentario", "Comentario", "Comment", "备注"), ("decidido_por", "Decidido por", "Decided by", "决定人"),
-        ("decidido_el", "Decidido el", "Decided on", "决定时间"), ("aplicado_el", "Aplicado el", "Applied on", "执行时间"))),
+        ("decidido_el", "Decidido el", "Decided on", "决定时间"), ("aplicado_el", "Aplicado el", "Applied on", "执行时间"),
+        # PENDIENTE 36 (09-12-2026): versión legible de los asientos de cargos internos para el ERP.
+        ("asiento", "Asiento", "Journal entry", "分录号"), ("documento", "Documento", "Document", "单据"),
+        ("unidad", "Unidad", "Unit", "单位"), ("centro_de_coste", "Centro de coste", "Cost centre", "成本中心"),
+        ("cuenta", "Cuenta", "Account", "科目"), ("debe", "Debe", "Debit", "借方"), ("haber", "Haber", "Credit", "贷方"))),
+    # PENDIENTE 36: concepto del apunte (antes «Cargo interno {número} {periodo}» fijo) y estado del cargo.
+    "interno.asiento.concepto": {"es": "Cargo interno {numero} {periodo}", "en": "Internal charge {numero} {periodo}",
+                                 "zh": "内部结算 {numero} {periodo}"},
+    **_g("interno.cargo_estado", (
+        ("borrador", "Borrador", "Draft", "草稿"), ("por_aprobar", "Por aprobar", "Pending approval", "待审批"),
+        ("emitido", "Emitido", "Issued", "已开具"), ("exportado", "Exportado", "Exported", "已导出"),
+        ("anulado", "Anulado", "Cancelled", "已作废"))),
     "export.si": {"es": "Sí", "en": "Yes", "zh": "是"},
     "export.no": {"es": "No", "en": "No", "zh": "否"},
     **_g("etiqueta.recertificacion_decision", (

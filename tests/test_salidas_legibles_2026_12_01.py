@@ -21,7 +21,8 @@ FRONT = RAIZ / "frontend" / "src"
 #: Exportaciones con cabecera técnica a propósito, (fichero) -> motivo.
 CABECERAS_TECNICAS_PERMITIDAS = {
     "app/services/clientes_internos/cargos.py": "asientos para importar en el ERP: las columnas son el formato de "
-                                                "intercambio, no un informe para personas",
+                                                "intercambio, no un informe para personas (su versión legible, "
+                                                "`formato=legible`, sale del catálogo: PENDIENTE 36)",
 }
 #: Campos de una fila de métrica que son un código (su rótulo sale del catálogo, nunca en crudo).
 CAMPOS_DE_CODIGO = {"status", "priority", "severity", "type", "alert_type", "breach_type", "environment",

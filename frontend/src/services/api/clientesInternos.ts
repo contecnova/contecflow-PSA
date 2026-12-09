@@ -23,6 +23,8 @@ export type MetodoDeCoste = 'horas_coste' | 'tarifa_interna' | 'precio_cerrado' 
 export type RolEnUnidad = 'responsable' | 'finanzas' | 'usuario_clave' | 'miembro' | 'direccion'
 export type RolDesignable = 'usuario_clave' | 'finanzas' | 'delegado'
 export type EstadoDeCargo = 'borrador' | 'por_aprobar' | 'emitido' | 'exportado' | 'anulado'
+/** Formato de la exportación de asientos (PENDIENTE 36). */
+export type FormatoDeAsientos = 'intercambio' | 'legible'
 export type FuenteDeCoste = 'horas' | 'precio_cerrado' | 'catalogo' | 'licencias' | 'activos' | 'software' | 'reparto'
 export type TipoDeEncuesta = 'nps' | 'csat'
 export type TipoDeAdopcion = 'formacion' | 'comunicacion' | 'soporte' | 'hito'
@@ -176,9 +178,10 @@ export const clientesInternosApi = {
   aprobarCargo: (id: string, note: string | null) => datos<CargoDetalle>(api.post(`${G}/charges/${id}/approve`, { note })),
   rechazarCargo: (id: string, note: string | null) => datos<CargoDetalle>(api.post(`${G}/charges/${id}/reject`, { note })),
   anularCargo: (id: string, note: string | null) => datos<CargoDetalle>(api.post(`${G}/charges/${id}/cancel`, { note })),
-  /** CSV de asientos del periodo (descarga). */
-  exportarCargos: (period: string): Promise<Blob> =>
-    api.get(`${G}/charges/export`, { params: { period }, responseType: 'blob' }).then(r => r.data as Blob),
+  /** CSV de asientos del periodo (descarga). PENDIENTE 36: `intercambio` = columnas del ERP (marca los cargos como
+   *  exportados); `legible` = cabecera en el idioma de la interfaz, solo lectura. */
+  exportarCargos: (period: string, formato: FormatoDeAsientos = 'intercambio'): Promise<Blob> =>
+    api.get(`${G}/charges/export`, { params: { period, formato }, responseType: 'blob' }).then(r => r.data as Blob),
   serviciosCompartidos: () => lista<ServicioCompartido>(api.get(`${G}/shared-costs`)),
   crearServicioCompartido: (d: ServicioCompartidoIn) => datos<ServicioCompartido>(api.post(`${G}/shared-costs`, d)),
   editarServicioCompartido: (id: string, d: Partial<ServicioCompartidoIn>) => datos<ServicioCompartido>(api.patch(`${G}/shared-costs/${id}`, d)),

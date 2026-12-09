@@ -8,7 +8,7 @@ comprueba el servicio, con segregación). Lógica en `app/services/clientes_inte
 from __future__ import annotations
 
 from datetime import date
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
@@ -111,14 +111,19 @@ def generar(payload: GenerarIn, db: Session = Depends(get_db), u: User = Depends
     return APIResponse.ok(data=K.generar(db, u, payload.client_id, payload.period))
 
 
-@router.get("/charges/export", summary="CSV de asientos de los chargebacks emitidos del mes (los marca exportados)")
+@router.get("/charges/export", summary="CSV de asientos de los chargebacks del mes: para el ERP (los marca exportados) o legible")
 def exportar(period: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
              reexport: bool = Query(False, description="Incluir los ya exportados con su mismo asiento (M12)"),
+             formato: Literal["intercambio", "legible"] = Query(
+                 "intercambio", description="PENDIENTE 36: `intercambio` (columnas del ERP, marca exportados) o "
+                                            "`legible` (cabecera en el idioma de quien descarga; no cambia nada)"),
              db: Session = Depends(get_db),
              u: User = Depends(requiere_capacidad("interno.cargos"))):
-    contenido = K.exportar(db, u, period, reexportar=reexport)
+    from app.core.idioma_de_la_peticion import actual
+    contenido = K.exportar(db, u, period, reexportar=reexport, formato=formato, idioma=actual())
+    sufijo = "-legible" if formato == "legible" else ""
     return Response(content=contenido, media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="cargos-internos-{period}.csv"'})
+                    headers={"Content-Disposition": f'attachment; filename="cargos-internos-{period}{sufijo}.csv"'})
 
 
 @router.get("/charges/{chid}", summary="Cargo con sus líneas")

@@ -81,7 +81,7 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   GUIA_DE_DISENO.md (enlace a un documento borrado), REFERENCIA_DE_AJUSTES.md (`.env.example` ya define 30) y
   pruebas_de_conexion.md.
 
-## Rótulos de métricas en su idioma y estados de tarea con nombre (PENDIENTE 35, 09-12-2026; sin migración)
+## Rótulos de métricas en su idioma, estados de tarea con nombre y asientos legibles (PENDIENTES 35 y 36, 09-12-2026; sin migración)
 
 - **Antes (35):** las métricas calculadas fuera de una petición (informes programados, entregas de informes, Nexus en
   los bots) rotulaban sus filas en castellano aunque el PDF o el informe fuera en inglés o chino; el PDF programado se
@@ -95,7 +95,13 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   la clave de caché lleva el idioma. `rotulos.nombres_de_estados_de_tarea` (backend) y `useNombreDeEstado` (interfaz)
   dan el nombre del catálogo de la empresa o del flujo del proyecto. Slack responde en el idioma de la empresa.
   Detalle: [docs/MOTOR_ANALITICO.md §20](docs/MOTOR_ANALITICO.md).
-- Tests: `tests/test_rotulos_y_asientos_2026_12_09.py` (parte del 35, con dos vigilantes: handler de métrica sin `en_idioma` y estado
+- **Antes (36):** la exportación de asientos de cargos internos solo tenía las columnas técnicas del ERP.
+- **Ahora (36):** `GET /api/v1/internal-clients/charges/export?formato=intercambio|legible`. `intercambio` (por
+  defecto) es el fichero de siempre (mismas columnas, `;`, marca exportados); su concepto sale del catálogo en el
+  idioma de la empresa (en castellano, igual que antes). `legible`: cabecera, fecha, concepto y estado en el idioma de
+  quien descarga, solo lectura. En la pestaña Cargos, botones «Asientos para el ERP» y «Exportar legible». Detalle:
+  [docs/CLIENTES_INTERNOS.md §4](docs/CLIENTES_INTERNOS.md).
+- Tests: `tests/test_rotulos_y_asientos_2026_12_09.py` (con dos vigilantes: handler de métrica sin `en_idioma` y estado
   de tarea rotulado sin catálogo).
 
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)

@@ -16,7 +16,7 @@ import { useToast } from '../../context/ToastContext'
 import { usePermiso } from '../../permisos/usePermiso'
 import { clientesInternosApi } from '../../services/api/clientesInternos'
 import type { AccionDeCargo } from './logica'
-import type { Cargo } from '../../services/api/clientesInternos'
+import type { Cargo, FormatoDeAsientos } from '../../services/api/clientesInternos'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { downloadBlob, extractErr, fmtDate, fmtNumber } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -147,20 +147,24 @@ export default function PestanaCargos({ unidades }: { unidades: Unidad[] }) {
   const [f, setF] = useState({ client_id: '', period: '', status: '' })
   const [abierto, setAbierto] = useState<string | null>(null)
   const [generando, setGenerando] = useState(false)
-  const [exportando, setExportando] = useState(false)
+  const [exportando, setExportando] = useState<FormatoDeAsientos | null>(null)
+  const qc = useQueryClient()
   const { data: cargos = [], isLoading } = useQuery({
     queryKey: ['internal-clients', 'charges', f],
     queryFn: () => clientesInternosApi.cargos(f),
   })
-  const exportar = async () => {
+  // PENDIENTE 36: el fichero del ERP (columnas técnicas; marca los cargos como exportados) o el legible (solo lectura).
+  const exportar = async (formato: FormatoDeAsientos) => {
     const periodo = f.period || mesActual()
-    setExportando(true)
+    setExportando(formato)
     try {
-      downloadBlob(await clientesInternosApi.exportarCargos(periodo), `cargos-internos-${periodo}.csv`)
+      const sufijo = formato === 'legible' ? '-legible' : ''
+      downloadBlob(await clientesInternosApi.exportarCargos(periodo, formato), `cargos-internos-${periodo}${sufijo}.csv`)
+      if (formato === 'intercambio') qc.invalidateQueries({ queryKey: ['internal-clients', 'charges'] })
     } catch (e) {
       toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
     } finally {
-      setExportando(false)
+      setExportando(null)
     }
   }
   return (
@@ -175,8 +179,12 @@ export default function PestanaCargos({ unidades }: { unidades: Unidad[] }) {
         </div>
         <div className="u-row-6">
           {puedeCargos && (
-            <Button size="sm" variant="secondary" icon={<Download />} loading={exportando} disabled={exportando} onClick={exportar}
-              title={t('internos.exportar_csv_d')}>{t('internos.exportar_csv')}</Button>
+            <>
+              <Button size="sm" variant="secondary" icon={<Download />} loading={exportando === 'intercambio'} disabled={!!exportando}
+                onClick={() => exportar('intercambio')} title={t('internos.exportar_csv_d')}>{t('internos.exportar_csv')}</Button>
+              <Button size="sm" variant="secondary" icon={<Download />} loading={exportando === 'legible'} disabled={!!exportando}
+                onClick={() => exportar('legible')} title={t('internos.exportar_legible_d')}>{t('internos.exportar_legible')}</Button>
+            </>
           )}
           <Button size="sm" icon={<Plus />} onClick={() => setGenerando(true)}>{t('internos.generar_borrador')}</Button>
         </div>

@@ -190,6 +190,12 @@ sin cambios (mismas rutas y guardas). Auditoría: la consulta de métricas del c
 empresa (`TenantSession`, filas de fábrica incluidas por `_tenant_filter_include_global`); la caché de
 `/analytics/query` separa ahora por idioma además de por empresa. BPM: sin cambios de flujo.
 
+**Asientos de cargos internos: intercambio y legible (PENDIENTE 36, 09-12-2026, sin migración).** Proceso
+`internal_charge` sin cambios: solo el formato de intercambio marca los cargos como exportados (como antes); el legible
+es de solo lectura. Auditoría: toda descarga deja `EXPORT` de `internal_charge` en la cadena con su formato
+(`metadata.format`). Privilegios: la misma capacidad `interno.cargos` para los dos formatos. RGPD: el legible lleva lo
+mismo que el de intercambio (unidad, centro, cuenta e importes; ningún dato de personas).
+
 **Un solo programador de envíos (PENDIENTE 31, 07-12-2026, D-12, sin migración).** Revisado: sin cambios de datos
 personales, retención ni privilegios (programas con `informes.*`/BI como antes; altas, cambios y bajas auditados
 igual). Seguridad: Slack y Teams siguen por la API única con la URL validada contra SSRF; el resumen de programas deja

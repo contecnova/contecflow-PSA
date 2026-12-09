@@ -1146,7 +1146,9 @@ ids y enumeraciones no veían:
 - **Exportaciones (CSV/Excel)**: la cabecera sale del catálogo (`export.col.*`) en
   el idioma de quien descarga, y los valores con su rótulo (`Sí/No`, tipo y estado,
   rol, decisión), nunca `Yes/No` ni el código. Solo un formato de intercambio con
-  otra máquina (asientos para el ERP) lleva columnas técnicas, con su motivo.
+  otra máquina (asientos para el ERP) lleva columnas técnicas, con su motivo, y
+  junto a él se ofrece su versión legible (PENDIENTE 36, 09-12-2026:
+  `formato=legible`, cabecera en el idioma de quien descarga).
 - **Métricas de informes**: el rótulo de una fila nunca es un código en crudo
   (`r.status`) ni un identificador (`str(r.client_id)`); la tabla y los gráficos de
   una métrica (`graficos.tsx`) pintan `reports.col_<clave>` como cabecera y como
