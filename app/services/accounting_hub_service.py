@@ -87,9 +87,12 @@ def commit(db: Session) -> None:
     db.commit()
 
 
-def import_xero_contacts(db: Session, contacts: list) -> int:
-    """Crea clientes desde contactos Xero; omite duplicados por nombre. Devuelve el número importado."""
+def import_xero_contacts(db: Session, contacts: list, actor=None) -> int:
+    """Crea clientes desde contactos Xero; omite duplicados por nombre. Devuelve el número importado.
 
+    PENDIENTE 55 [A2]: cada alta deja rastro en la cadena de auditoría (antes, ninguno)."""
+    from app.services.audit import audit_log
+    from app.services.textos_de_salida import texto
     imported = 0
     for c in contacts:
         existing = db.query(Client).filter(Client.name == c["name"]).first()
@@ -103,9 +106,12 @@ def import_xero_contacts(db: Session, contacts: list) -> int:
                 email=c.get("email"),
                 phone=c.get("phone"),
                 tax_id=c.get("vat"),
-                notes=f"Importado desde Xero (ID: {c.get('xero_id')})",
+                notes=texto("contabilidad.importado_de_xero", id=c.get("xero_id")),
             )
             db.add(client)
+            db.flush()
+            audit_log(db, actor, "CREATE", "client", client.id, client.name,
+                      new_values={"name": client.name}, metadata={"origen": "xero"})
             imported += 1
     db.commit()
     return imported

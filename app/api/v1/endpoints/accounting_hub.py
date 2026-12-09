@@ -7,7 +7,8 @@ Endpoints:
   POST /accounting/qb/test            — Verificar conexión QuickBooks
   POST /accounting/push-invoice       — Enviar factura a Xero/QB
   POST /accounting/push-invoices-bulk — Enviar facturas pendientes en lote
-  GET  /accounting/xero/contacts      — Importar clientes desde Xero
+  GET  /accounting/xero/contacts      — Ver los contactos de Xero
+  POST /accounting/xero/contacts/import — Importarlos como clientes (PENDIENTE 55 [A2]: antes con el GET)
   GET  /accounting/sync-status        — Estado de sincronización
 """
 from fastapi import APIRouter, Depends, Body, Query
@@ -164,28 +165,33 @@ def push_invoices_bulk(
 
 # ── Pull de contactos ──────────────────────────────────────────────────────────
 
-@router.get("/xero/contacts", summary="Importar contactos/clientes desde Xero")
+@router.get("/xero/contacts", summary="Ver los contactos/clientes de Xero")
 def pull_xero_contacts(
-    import_to_contecflow: bool = Query(False),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
 ):
-    """
-    Obtiene los contactos de Xero.
-    Si import_to_contecflow=true, los crea como Clients en Contecflow.
-    """
-    from app.services.integrations import pull_contacts_from_xero
+    """Obtiene los contactos de Xero (solo lectura)."""
+    return APIResponse.ok(data=_contactos_de_xero(db))
 
-    cfg    = _get_cfg("xero", db)
-    result = pull_contacts_from_xero(cfg)
+
+@router.post("/xero/contacts/import", summary="Importar los contactos de Xero como clientes")
+def import_xero_contacts(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
+):
+    """PENDIENTE 55 [A2]: antes `GET /xero/contacts?import_to_contecflow=true` creaba clientes con un GET (sin la
+    comprobación CSRF y repetible con un simple enlace)."""
+    result = _contactos_de_xero(db)
+    result["imported_to_contecflow"] = accounting_hub_service.import_xero_contacts(db, result["contacts"], actor=current_user)
+    return APIResponse.ok(data=result)
+
+
+def _contactos_de_xero(db: Session) -> dict:
+    from app.services.integrations import pull_contacts_from_xero
+    result = pull_contacts_from_xero(_get_cfg("xero", db))
     if not result["ok"]:
         raise error_http(400, "servicio_externo_fallo", detail=f"Error Xero: {result.get('error')}", servicio="Xero")
-
-    if import_to_contecflow:
-        imported = accounting_hub_service.import_xero_contacts(db, result["contacts"])
-        result["imported_to_contecflow"] = imported
-
-    return APIResponse.ok(data=result)
+    return result
 
 
 # ── Estado de sincronización ───────────────────────────────────────────────────

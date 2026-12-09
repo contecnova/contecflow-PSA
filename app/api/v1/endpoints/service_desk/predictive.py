@@ -6,7 +6,7 @@ Severity prediction, resolution time estimation, and SLA breach probability.
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.core.deps import get_current_user
+from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIResponse
 from app.core.tenancy import org_scoped_or_404
 from app.db.session import get_db
@@ -26,12 +26,15 @@ router = APIRouter(prefix="/predictive", tags=["Predictive Analytics ITSM"])
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
 
-@router.get("/scan", summary="Ejecutar escaneo predictivo de todos los tickets abiertos")
+@router.post("/scan", summary="Ejecutar escaneo predictivo de todos los tickets abiertos")
 def predictive_scan(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
-    """Re-score all open tickets with predictive models. Same logic as Celery task."""
+    """Re-score all open tickets with predictive models. Same logic as Celery task.
+
+    PENDIENTE 55 [A2]: era un GET al alcance de cualquier usuario que reescribía las predicciones de todos los
+    tickets abiertos de la empresa (y un GET no pasa por la comprobación CSRF). Ahora POST y `sd.gestionar`."""
     return APIResponse.ok(data=run_predictive_scan(db))
 
 

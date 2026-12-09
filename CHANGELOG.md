@@ -40,7 +40,12 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
   al antiguo; se confirma con la sesión de la misma persona (`POST /users/me/confirmar-correo`), una sola vez, deja
   rastro en la cadena de auditoría y cierra las demás sesiones. Un administrador sigue cambiando el correo de otra
   persona desde Ajustes › Usuarios, pero ya no el suyo sin enlace.
-- **Avisos al actualizar**: en las búsquedas, `%` y `_` ahora son texto literal (antes comodines). El correo propio ya
+- GET sin efectos de negocio (un GET no pasa por la comprobación CSRF y basta un enlace): `GET /sd/predictive/scan`
+  (cualquier usuario reescribía las predicciones de todos los tickets abiertos) pasa a `POST` con `sd.gestionar`;
+  la importación de contactos de Xero sale de `GET /accounting/xero/contacts?import_to_contecflow=true` a
+  `POST /accounting/xero/contacts/import` y cada cliente creado deja rastro en la cadena de auditoría.
+- **Avisos al actualizar**: `GET /sd/predictive/scan` y `GET /accounting/xero/contacts?import_to_contecflow=true` ya no
+  escriben (405 y solo lectura); usar los POST nuevos. En las búsquedas, `%` y `_` ahora son texto literal (antes comodines). El correo propio ya
   no cambia al guardar el perfil (tampoco el de un administrador): hay que abrir el enlace que llega al correo nuevo;
   `PATCH /users/{id}` con el correo propio responde 403 `correo_propio_por_enlace`.
 
