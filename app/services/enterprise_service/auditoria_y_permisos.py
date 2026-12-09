@@ -6,6 +6,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.enterprise import AuditLog
 from app.models.enterprise import ProjectPermission
@@ -30,24 +31,23 @@ def compute_audit_stats(db: Session, days: float, desde: datetime | None = None,
     sin ellos, los ultimos `days` dias. `period_days` es la duracion en dias.
     """
     since = desde or datetime.now(timezone.utc) - timedelta(days=days)
-    q = db.query(AuditLog).filter(AuditLog.created_at >= since)
-    if hasta is not None:
-        q = q.filter(AuditLog.created_at < hasta)
-    logs = q.all()
-    by_action: dict = {}
-    by_resource: dict = {}
-    by_user: dict = {}
-    for l in logs:
-        by_action[l.action] = by_action.get(l.action, 0) + 1
-        by_resource[l.resource] = by_resource.get(l.resource, 0) + 1
-        if l.user_name:
-            by_user[l.user_name] = by_user.get(l.user_name, 0) + 1
+    ventana = [AuditLog.created_at >= since, *([AuditLog.created_at < hasta] if hasta is not None else [])]
+
+    # PENDIENTE 60 (caso 10): contado en SQL (`GROUP BY`, 4 consultas de pocas filas). Antes se cargaban
+    # todas las filas del periodo con sus valores antiguos y nuevos: 60 000 objetos y 2,7 s en un año de
+    # una empresa mediana. Empates: por nombre (antes, en el orden en que llegaban, que no era fijo).
+    def _top(columna, *filtro) -> dict:
+        n = func.count(AuditLog.id)
+        filas = (db.query(columna, n).filter(*ventana, *filtro).group_by(columna)
+                 .order_by(n.desc(), columna).limit(10).all())
+        return {k: c for k, c in filas}
+
     return {
-        "total_events": len(logs),
+        "total_events": db.query(func.count(AuditLog.id)).filter(*ventana).scalar() or 0,
         "period_days": days,
-        "by_action": dict(sorted(by_action.items(), key=lambda x: -x[1])[:10]),
-        "by_resource": dict(sorted(by_resource.items(), key=lambda x: -x[1])[:10]),
-        "top_users": dict(sorted(by_user.items(), key=lambda x: -x[1])[:10]),
+        "by_action": _top(AuditLog.action),
+        "by_resource": _top(AuditLog.resource),
+        "top_users": _top(AuditLog.user_name, AuditLog.user_name.isnot(None), AuditLog.user_name != ""),
     }
 
 

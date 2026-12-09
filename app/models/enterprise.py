@@ -63,7 +63,9 @@ class AuditLog(Base):
     entry_hash   = Column(String(64), nullable=True)
     chain_key_id = Column(String(16), nullable=True)
 
-    __table_args__ = (Index("ix_audit_logs_org_seq", "organization_id", "seq"),)
+    # PENDIENTE 60 (migración 287): lecturas por recurso de una empresa ordenadas por fecha.
+    __table_args__ = (Index("ix_audit_logs_org_seq", "organization_id", "seq"),
+                      Index("ix_audit_logs_org_resource_created", "organization_id", "resource", "created_at"))
 
     user = relationship("User", foreign_keys=[user_id])
 

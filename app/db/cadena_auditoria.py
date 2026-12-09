@@ -39,6 +39,7 @@ import base64
 import hashlib
 import hmac
 import json
+from collections import deque
 from datetime import datetime, timezone
 from typing import Iterable, Optional
 
@@ -212,25 +213,39 @@ def olvidar_cabezas(sesion) -> None:
 # ── Verificar ─────────────────────────────────────────────────────────────────
 
 def _filas(db, org) -> Iterable:
+    """La cadena en su orden: primero las filas sin encadenar (por fecha), luego por `seq`.
+
+    PENDIENTE 60 (caso 10): solo las columnas que se usan (tuplas, sin objetos del ORM) y en dos
+    consultas en vez de un `ORDER BY seq NULLS FIRST`, que el índice `(organization_id, seq)` no sirve:
+    PostgreSQL leía la tabla entera y ordenaba en disco. Mismo orden que antes.
+    """
     from app.db.session import sin_filtro_de_tenant
     from app.models.enterprise import AuditLog
+    columnas = [AuditLog.id, AuditLog.seq, AuditLog.prev_hash, AuditLog.entry_hash, AuditLog.chain_key_id,
+                AuditLog.user_id, *(AuditLog.metadata_.label("metadata_") if c == "metadata" else getattr(AuditLog, c)
+                                    for c in CAMPOS)]
+    de_la_empresa = AuditLog.organization_id == org if org else AuditLog.organization_id.is_(None)
     with sin_filtro_de_tenant(db):
-        q = db.query(AuditLog).filter(
-            AuditLog.organization_id == org if org else AuditLog.organization_id.is_(None))
-        yield from q.order_by(AuditLog.seq.asc().nullsfirst(), AuditLog.created_at, AuditLog.id).yield_per(1000)
+        sin_encadenar = db.query(*columnas).filter(de_la_empresa, AuditLog.seq.is_(None))
+        yield from sin_encadenar.order_by(AuditLog.created_at, AuditLog.id).yield_per(1000)
+        encadenadas = db.query(*columnas).filter(de_la_empresa, AuditLog.seq.isnot(None))
+        yield from encadenadas.order_by(AuditLog.seq, AuditLog.created_at, AuditLog.id).yield_per(1000)
 
 
-def verificar(db, org, cabeza_esperada: Optional[dict] = None) -> dict:
+def verificar(db, org, cabeza_esperada: Optional[dict] = None, ultimas: Optional[deque] = None) -> dict:
     """Recorre TODA la cadena de la empresa y dice cuántas filas miró y dónde se rompe.
 
     `cabeza_esperada` ({seq, entry_hash}, de una exportación anterior) comprueba
     además que esa fila sigue ahí, que es lo que delata un borrado del final.
+    `ultimas` (una `deque` con `maxlen`): se queda con las últimas filas de la misma pasada (la exportación).
     """
     disponibles = claves()
     recorridas, esperado, anterior = 0, 1, CERO
     roturas: list[dict] = []
     for f in _filas(db, org):
         recorridas += 1
+        if ultimas is not None:
+            ultimas.append(f)
         if f.seq is None:
             roturas.append({"id": f.id, "seq": None, "reason": "unchained"})
             continue
@@ -278,10 +293,11 @@ canonico = _canon
 
 def exportar(db, org, limite: int) -> dict:
     """La cadena entera (hasta `limite` filas, las últimas) con su verificación, firmada."""
-    verificacion = verificar(db, org)
-    filas = list(_filas(db, org))
-    recortada = len(filas) > limite
-    filas = filas[-limite:] if recortada else filas
+    # PENDIENTE 60 (caso 10): una sola pasada; antes se recorría la cadena dos veces y se guardaba entera.
+    ultimas: deque = deque(maxlen=max(1, int(limite)))
+    verificacion = verificar(db, org, ultimas=ultimas)
+    recortada = verificacion["rows_checked"] > limite
+    filas = list(ultimas)
     doc = {
         "format": "contecflow-audit-chain/v1",
         "organization_id": org,
