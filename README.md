@@ -2046,7 +2046,7 @@ certificación», «Auditoría, hallazgo y acción correctiva», «Incidente not
 Exportación del registro de auditoría a un SIEM: `GET /api/v1/enterprise/audit-log/siem?formato=ecs|cef`
 (administración de la empresa; incremental por `seq`).
 
-### 15.10 Auditorías de todo tipo (en construcción)
+### 15.10 Auditorías de todo tipo
 
 **Estado (30-11-2026):** fases F0 a F7 hechas y probado en la prueba general del 01-12-2026. F0: datos, migración `225_auditorias`, semillas,
 capacidades, GRC y BPM base. F1: **formularios de auditoría** (`/auditorias/formularios`). F2: menú **Auditorías**
@@ -2631,7 +2631,7 @@ Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** c
 8. **Enlaces**: un documento se enlaza con proyectos, clientes, hitos, tareas, tickets, contratos, lecciones, gastos, presupuestos o artículos.
 9. **Reservar** bloquea el documento para ti: nadie más puede subir versión, cambiar sus datos, moverlo, mandarlo a la papelera ni archivarlo hasta que lo **Liberes** o caduque la reserva (24 h por defecto, `DOCUMENT_CHECKOUT_HOURS`). Quien administra el documento puede **Forzar liberación**.
 10. **Resumen con IA**: solo con texto extraíble y un proveedor configurado, y si la clasificación lo permite.
-11. **Buscar y preguntar a los documentos (F2, 30-11-2026).** Cada versión vigente (o la última) se indexa sola al subirla: texto de PDF (y OCR de páginas escaneadas), Word, Excel, PowerPoint, OpenDocument, HTML y texto, en fragmentos que saben su página, párrafo u hoja. `GET /api/v1/conocimiento/buscar` busca por palabras y por significado **solo en lo que puedes leer** (el permiso se aplica antes de ordenar); `POST /api/v1/conocimiento/preguntar` responde **con cita exacta** (documento, versión, página o párrafo) o dice que no tiene información suficiente. Lo **confidencial o restringido nunca va a un proveedor de IA externo**: se responde con una IA local (Ollama) o se dan solo los extractos con su cita. Capacidad `conocimiento.preguntar` (personal interno). Sin pgvector la búsqueda sigue funcionando por texto completo. Detalle: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §15-§24.
+11. **Buscar y preguntar a los documentos (F2, 30-11-2026).** Cada versión vigente (o la última) se indexa sola al subirla: texto de PDF (y OCR de páginas escaneadas), Word, Excel, PowerPoint, OpenDocument, HTML y texto, en fragmentos que saben su página, párrafo u hoja. `GET /api/v1/conocimiento/buscar` busca por palabras y por significado **solo en lo que puedes leer** (el permiso se aplica antes de ordenar); `POST /api/v1/conocimiento/preguntar` responde **con cita exacta** (documento, versión, página o párrafo) o dice que no tiene información suficiente. Lo **confidencial o restringido nunca va a un proveedor de IA externo**: se responde con una IA local (Ollama) o se dan solo los extractos con su cita. Capacidad `conocimiento.preguntar` (personal interno). «Por significado» son vectores: los del modelo local (`requirements-ml.txt`, que instala `setup`; la imagen Docker no lo trae) o los del proveedor de IA que elija la empresa (`CONOCIMIENTO_VECTORES_PROVEEDOR`); sin pgvector se comparan en Python, y sin ningún modelo de vectores la búsqueda queda en texto completo y la respuesta lo dice (`modo: "texto"`). Detalle: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §15-§24.
 
 **F4 (30-11-2026): una sola búsqueda para todo el conocimiento.**
 

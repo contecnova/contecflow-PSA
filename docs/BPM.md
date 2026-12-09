@@ -416,9 +416,9 @@ Código: `bpmn_process_service.sincronizar_catalogo_sembrado` y `app/main.py::_s
 ## 12. Flujos de otros editores en el BPM (30-11-2026, migración 227)
 
 Paso 1 de 2 aprobado por el usuario: **todo flujo de trabajo definido en cualquier editor del sistema
-aparece solo en el BPM como proceso, siempre sincronizado**. No cambia cómo se ejecuta cada flujo
-(cada uno sigue en su motor). El paso 2 —unificar motores— está propuesto, sin implementar, en
-[propuestas/FLUJOS_EN_BPM.md](propuestas/FLUJOS_EN_BPM.md).
+aparece solo en el BPM como proceso, siempre sincronizado**. Este paso no cambiaba cómo se ejecuta cada
+flujo. El paso 2 —unificar motores— se hizo el 30-11-2026 (§14 y §15; plan y estado en
+[propuestas/FLUJOS_EN_BPM.md](propuestas/FLUJOS_EN_BPM.md)).
 
 ### 12.1 Qué se registra y qué no (medido el 30-11-2026)
 

@@ -159,7 +159,7 @@ la de su carpeta (propia o heredada), la mínima de su tipo y la de la empresa (
   IA externo: el resumen con IA responde 409 `documento_clasificacion_impide_ia`. En F1 todo proveedor cuenta como
   externo; F2 distingue el local (§18: la pregunta con cita usa solo IA local o da extractos).
 - Cambiarla: administrador del documento (o de la carpeta); queda en la auditoría (`CLASSIFY`) con la efectiva.
-- Pendiente: marca de agua en vista previa y descarga para ≥ confidencial (F3/F5).
+- Marca de agua en vista previa y descarga para ≥ confidencial: hecha (§26.7; imágenes y ofimática, §27.3).
 
 ## 8. Enganches para el índice de conocimiento (contrato con F2)
 
@@ -260,7 +260,7 @@ Probada en la prueba general del 01-12-2026: `test_EL_HALLAZGO_la_migracion_pone
 ## 14. Lo que queda (F2–F5)
 
 - **F2** (índice y preguntas): hecha el 30-11-2026 (§15-§24).
-- **F3** (pantallas): hecha el 30-11-2026 (§25); queda la marca de agua y lo de §25.7.
+- **F3** (pantallas): hecha el 30-11-2026 (§25); la marca de agua, en §26.7 y §27.3, y lo de §25.7, en F4–F5.
 - **F4** (fusión): hecha el 30-11-2026 (§26).
 - **F5** (portal, medios y cierre): hecha el 30-11-2026 (§27).
 - **Abierto**: favoritos (no entran en F1). `documentos.ver` en las rutas de siempre: cerrado el 06-12-2026 (§10).
@@ -310,8 +310,8 @@ efectiva sale de `documentos.servicio.clasificacion_efectiva` (F1).
    filas de tabla numerados; sin la librería, el lector XML de ofimática); Excel con `openpyxl` (hoja y fila);
    PowerPoint con `python-pptx` (diapositiva = página, más notas); OpenDocument con el lector XML; HTML con
    `html.parser` (sin `script`/`style`); texto; imágenes por OCR. Nunca lanza: aviso `formato_no_soportado`,
-   `extraccion_fallida`, `fichero_demasiado_grande`, `paginas_truncadas`. **Pendiente (D4)**: medir con 20
-   documentos reales si las tablas complejas de PDF piden docling como extra opcional.
+   `extraccion_fallida`, `fichero_demasiado_grande`, `paginas_truncadas`. docling (D4) medido el 01-12-2026 con 21
+   PDF públicos (§27.5.1): opcional y no de serie.
 2. **Troceado** (`trocear.py`): párrafos juntos hasta `CONOCIMIENTO_FRAGMENTO_CARACTERES`, con solape; **un
    fragmento no cruza página ni hoja**; un párrafo largo se parte por frases. Tope `CONOCIMIENTO_FRAGMENTOS_MAX`.
 3. **Vectores** (§22) y **reemplazo atómico**: en la misma transacción se borran los fragmentos viejos de la fuente
@@ -486,8 +486,9 @@ escritura con guarda en `tests/test_guardas_deniegan.py`.
 - **F4** (fusión): hecha el 30-11-2026 (§26).
 - **F5**: preguntas en el portal (solo lo publicado, acotado a empresa y cliente; canal `portal`); medios transcritos
   con cita por segundo (`segundo_ini/fin` ya existen).
-- **Abierto**: cola Celery propia `documentos`; medir docling (D4); texto completo con configuración por idioma
-  (hoy `simple`, sin raíces); coste de los vectores por proveedor en `AIUsageLog`.
+- ~~Cola Celery propia `documentos`; medir docling (D4); texto completo con configuración por idioma; coste de los
+  vectores por proveedor en `AIUsageLog`~~: hechos (§27.5, §27.5.1, §27.4 y `conocimiento/vectores.py`, módulo
+  `vectores`).
 
 ## 25. Pantallas (F3, 30-11-2026)
 
@@ -726,8 +727,8 @@ Si un día se quiere una tabla, la vía es una vista `documentos_concesiones` (U
   (`/documents/file/...`). Otros formatos salen tal cual con `X-Marca-De-Agua: no-aplicable` (la pantalla lo avisa).
   Un PDF que no se puede marcar (cifrado, roto) **no se entrega**: 409 `documento_sin_marca`.
 - **Vista previa**: capa semitransparente con el mismo texto (no bloquea la interacción).
-- Pendiente (F5): marcar imágenes y ofimática (convertir a PDF) y la descarga directa presignada de S3 (hoy la
-  pantalla usa la ruta marcada para lo confidencial; el enlace presignado de la lista sigue existiendo).
+- ~~Pendiente (F5): marcar imágenes y ofimática (convertir a PDF) y la descarga directa presignada de S3~~: hecho en
+  F5 (§27.3).
 
 ## 26.8 Pantallas (F4)
 
@@ -1093,8 +1094,8 @@ en SQL (antes funcionaba solo gracias al híbrido). RGPD y privilegios: sin camb
 ## 27.8 Limitaciones conocidas
 
 - Probado en la prueba general del 01-12-2026 con dobles (sin un servidor de STT real). La transcripción local necesita `faster-whisper`, el binario `whisper` o un servidor
-  local; la imagen Docker trae `ffmpeg` (`CON_MEDIOS=1`) pero no esos extras (`CON_EXTRAS_DOCUMENTOS=1`) ni LibreOffice
-  (`CON_OFIMATICA=1`) por su peso.
+  local; la imagen Docker (`deploy/Dockerfile.backend`) trae de serie `ffmpeg` (`CON_MEDIOS=1`), LibreOffice
+  (`CON_OFIMATICA=1`) y `faster-whisper` (`CON_EXTRAS_DOCUMENTOS=1`); con `=0` en el build se quitan por su peso.
 - La duración de los medios sin `ffprobe` queda vacía y los tiempos del STT externo son aproximados.
 - El vídeo no lleva marca de agua (formato sin marca posible: lo decide `DOCUMENTOS_MARCA_SIN_CONVERSOR`).
 

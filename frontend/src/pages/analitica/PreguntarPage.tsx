@@ -130,7 +130,7 @@ export default function PreguntarPage(): JSX.Element {
     try {
       const r = await analiticaApi.preguntarEnFlujo({
         pregunta: limpia, conversacion_id: conversacionId, preferencia, canal: 'pantalla',
-        // «Contesta igual»: el servidor aún no lee `sin_aclarar` (F2); la aclaración de texto le pide no repreguntar.
+        // «Contesta igual»: el servidor lee `sin_aclarar` y no repregunta; la aclaración de texto lo refuerza.
         ...(opciones.sinAclarar ? { sin_aclarar: true, aclaraciones: [t('analitica.aclarar_sin_precisar')] }
           : opciones.aclaraciones?.length ? { aclaraciones: opciones.aclaraciones } : {}),
       }, e => {

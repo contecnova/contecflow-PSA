@@ -169,8 +169,8 @@ export interface DetalleDeConversacion extends Conversacion { turnos: Turno[] }
 
 /**
  * Entrada de `/preguntar` (F2, `PreguntaIn`): las opciones elegidas tras una aclaración van en `aclaraciones`
- * (se pegan a la pregunta). `sin_aclarar` («Contesta igual») aún no lo lee el servidor: se manda además una
- * aclaración que pide contestar con la interpretación más probable (pendiente de F2, ver docs/MOTOR_ANALITICO.md §12).
+ * (se pegan a la pregunta). `sin_aclarar` («Contesta igual»): el servidor no vuelve a aclarar (desde el 29-11-2026);
+ * va además una aclaración que pide contestar con la interpretación más probable (docs/MOTOR_ANALITICO.md §12).
  */
 export interface CuerpoDePregunta {
   pregunta: string; conversacion_id?: string | null; aclaraciones?: string[]; sin_aclarar?: boolean

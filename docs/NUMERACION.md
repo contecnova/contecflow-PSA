@@ -66,10 +66,9 @@ Ordinales dentro de su padre (orden de páginas del cuaderno, versión de un doc
 formulario, paso de una aprobación, segmento de una reunión) siguen con `max()+1` local. El número de asiento del
 fichero que se exporta al ERP (`clientes_internos/cargos.py`) es una referencia dentro del propio fichero.
 
-**Pendiente:** `app/services/auditorias/datos.py::siguiente_codigo` (AUD, HAL, PRA, PLA) sigue contando filas y
-probando huecos. Es zona del trabajo de Auditorías F1 en curso; Certificaciones ya delega en ella (antes contaba
-solo las filas de su subclase y podía repetir códigos de Auditorías). Pasarla a `numbering.siguiente_codigo` es un
-cambio de pocas líneas (ver D-05 en DUPLICADOS.md).
+Auditorías (AUD, HAL, PRA, PLA) y Certificaciones ya usan la numeración común:
+`app/services/auditorias/datos.py::siguiente_codigo` delega en `numbering.siguiente_codigo` (secuencia por empresa y
+entidad `auditorias_<prefijo>`, que arranca en el mayor código usado y salta los ocupados; D-05 en DUPLICADOS.md).
 
 ## 6. Vigilante
 

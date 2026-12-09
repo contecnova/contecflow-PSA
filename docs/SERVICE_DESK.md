@@ -1055,8 +1055,9 @@ Cambios visibles de los hallazgos medios y bajos del informe 03:
 - **Informe de cumplimiento**: la muestra de cuentas inactivas lleva ids, no correos.
 - **Formularios dinámicos**: leerlos ya no guarda las reglas por defecto.
 
-Pendiente: las sesiones del agente de voz siguen en `AppSetting` (falta la tabla `sd_voice_sessions` con
-retención; ver el informe 03).
+Las sesiones del agente de voz están en su tabla `sd_voice_sessions` (migración 200,
+`service_desk/voice_agent_service.py`), con retención y bloqueo legal (`app/db/bloqueo_legal.py`); en
+`AppSetting` solo queda la configuración.
 
 ### Catálogo de cambios estándar (23-11-2026, A-SD19)
 

@@ -500,8 +500,9 @@ servidor decide «tabla», no se deduce otro. Verificación `{nombre, estado, co
 
 **Aclaraciones:** «Preguntar con esto» manda la pregunta original con las respuestas elegidas en
 `aclaraciones` (§11.4). **«Contesta igual»** manda `sin_aclarar: true` y una aclaración de texto
-(`analitica.aclarar_sin_precisar`) que pide contestar con la interpretación más probable. **Pendiente de
-F2:** que el servidor lea `sin_aclarar` y no vuelva a aclarar.
+(`analitica.aclarar_sin_precisar`) que pide contestar con la interpretación más probable. El servidor lee
+`sin_aclarar` desde el 29-11-2026 y no vuelve a aclarar (`pregunta/flujo.py`, test
+`test_motor_analitico_f2.py::test_sin_aclarar_llega_hasta_el_flujo_29_11`).
 
 ### 12.4 i18n
 

@@ -1216,8 +1216,9 @@ ids y enumeraciones no veían:
   que sigue al elemento; el desplegable del menú contraído se abre con el foco
   y se recorre con flechas (`components/ui/DESIGN_SYSTEM.md`, «Menú lateral»).
 
-**Lo que queda** está en el apartado 15. La auditoría completa es
-`docs/A11Y_WCAG_AUDIT.md`.
+**Lo que queda** está en el apartado 15. La revisión automática es `npm run lint:a11y` en `frontend/`
+(`scripts/a11y_audit.mjs` para el informe y `lint:a11y:strict:core`, sin avisos, sobre los ficheros núcleo); el
+antiguo `docs/A11Y_WCAG_AUDIT.md` se retiró.
 
 ---
 

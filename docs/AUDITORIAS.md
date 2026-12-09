@@ -386,10 +386,10 @@ Ajustados: `tests/test_bpm_catalogo_traducible.py` (53 lineales), `pages/bpm/cat
 
 ### 10.12 Lo que no entra en F1
 
-La imagen del estándar se guarda y se valida (documento de la empresa), pero subirla desde el constructor llega
-con el ejecutor (F2). Las etiquetas de riesgo se conservan si vienen (semillas, importación) pero no se editan en
-pantalla todavía. La IA para redactar o sugerir preguntas es de F7 (D11); en F1 solo la traducción opcional por el
-servicio común.
+Lo que en F1 quedaba fuera ya está hecho: la imagen del estándar se sube desde el constructor (F2, §11.3;
+`EditorDePregunta.tsx`, `POST /auditorias/imagenes`); las etiquetas de riesgo se editan en pantalla
+(`EditorDePregunta.tsx`, `EtiquetasDeRiesgo`), y la IA para redactar o sugerir preguntas llegó en F7 (D11, §16;
+`POST /auditorias/ia/preguntas`).
 
 ## 11. F2 — ejecución web, puntuación, hallazgos y acciones, informe, bandeja única, API y menú
 

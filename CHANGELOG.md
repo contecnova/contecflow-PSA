@@ -64,15 +64,22 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Ojo:** `agenda` y `muestras` enviadas por la API ya no admiten cualquier objeto: campos conocidos (lo demás se
   descarta), `tema`/`descripcion` obligatorios y estado de muestra `pedida|entregada|revisada` (422 si no).
 
-## Conectores que no prometen lo que no hacen (PENDIENTE 42, 09-12-2026; migración 277)
+## Conectores que no prometen lo que no hacen y documentación al día (PENDIENTE 42 y 43, 09-12-2026)
 
-- **Antes:** el marketplace ofrecía 22 conectores (17 `is_certified`); 7 sin una línea de código (medido con grep del slug en `app/`),
+- **42, antes:** el marketplace ofrecía 22 conectores (17 `is_certified`); 7 sin una línea de código (medido con grep del slug en `app/`),
   cinco con `is_certified`; Salesforce se anunciaba «bidireccional» y aceptaba `outbound`/`bidirectional` sin hacer
   nada; `GET /labels` respondía 501. **Ahora:** 15 (12 `is_certified`); los 7 fuera del catálogo y de los textos es/en/zh,
   desactivados y sin `is_certified` en las bases ya sembradas (migración 277, con vuelta atrás probada); la
   descripción de Salesforce dice «solo entrada» (es/en/zh) y la salida da 422 (`campo_no_valido_opciones`); `/labels`
   retirado (y de los registros ABAC, GRC y de procesos). Implementar los conectores o la salida de Salesforce es
   decisión del usuario. Test: `tests/test_conectores_que_no_prometen_2026_12_09.py`.
+- **43:** frases desfasadas corregidas tras comprobar el código: `sin_aclarar` ya lo lee el servidor
+  (MOTOR_ANALITICO.md y dos comentarios del frontend); en DOCUMENTOS.md la imagen sí trae LibreOffice y
+  faster-whisper de serie, docling ya medido, marca de agua hecha y lo «abierto» de §24 hecho; SERVICE_DESK.md
+  (sesiones de voz en su tabla), NUMERACION.md (Auditorías ya usa la numeración común), BPM.md (paso 2 hecho),
+  AUDITORIAS.md §10.12, README (Auditorías ya no «en construcción»; qué es «por significado» y cuándo cae a texto),
+  GUIA_DE_DISENO.md (enlace a un documento borrado), REFERENCIA_DE_AJUSTES.md (`.env.example` ya define 30) y
+  pruebas_de_conexion.md.
 
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 
