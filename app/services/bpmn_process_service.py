@@ -428,6 +428,11 @@ PROCESS_CATALOGUE: list[dict] = [
      "description": "Un responsable cierra un mes por ámbito (imputaciones, gastos, facturas, ingresos). Desde ese momento nada de ese mes se crea, cambia ni borra, venga de donde venga (solo el cobro de una factura). Para corregir se pide la reapertura con motivo; la aprueba otra persona (quien la pide no aprueba) y todo queda en la cadena de auditoría.",
      "steps": ["Cierre del mes por ámbito", "Bloqueo: nada se crea, cambia ni borra en el periodo", "Petición de reapertura con motivo", "Aprobación por otra persona (SoD) o rechazo", "Reapertura con rastro y nuevo cierre"]},
     # PENDIENTE 54 (09-12-2026): zonas y conductos de la CMDB (IEC 62443-3-2), docs/CMDB_ZONAS_Y_CONDUCTOS.md.
+    # PENDIENTE 54 (09-12-2026): prueba de recuperación ante desastres, docs/seguridad/plan_de_dr.md.
+    {"key": "dr_drill", "category": "admin", "icon": "🛟",
+     "name": "Prueba de recuperación ante desastres",
+     "description": "Una vez al año como mínimo (y tras cada cambio de infraestructura) se restaura la última copia en un entorno limpio y desechable, sin tocar la base real: se verifican las huellas de la copia, se restauran la base y los ficheros, se comprueba que la revisión, las tablas, los ficheros y la cadena de auditoría cuadran y se miden el RTO y el RPO frente a sus objetivos. El acta con su huella es la evidencia del control de continuidad.",
+     "steps": ["Elección de la copia más reciente e íntegra (huellas del manifiesto)", "Entorno limpio y desechable (base y volúmenes propios)", "Restauración de la base y los ficheros", "Comprobaciones: revisión, filas, ficheros y cadena de auditoría", "RTO y RPO medidos frente a sus objetivos", "Acta con huella adjunta como evidencia; si no es apta, acción correctiva"]},
     {"key": "cmdb_zones_conduits", "category": "servicedesk", "icon": "🧱",
      "name": "Zonas y conductos (IEC 62443-3-2)",
      "description": "La red se divide en zonas con su nivel de seguridad objetivo por requisito fundamental (SL-T) y el alcanzado (SL-A); cada elemento de la CMDB pertenece a una zona y los conductos unen zonas con sus protocolos y su cifrado. La brecha entre objetivo y alcanzado guía las medidas y es la evidencia para IEC 62443.",

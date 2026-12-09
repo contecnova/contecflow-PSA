@@ -56,7 +56,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "budgets": ("budget_management",),
     "cab": ("cab_review", "change_management"),
     "capacity": ("resource_forecast",),
-    "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident"),
+    "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident", "dr_drill"),  # PENDIENTE 54: DR
     "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clasificacion": ("information_classification",),  # PENDIENTE 54: clasificación de la información
     "changes": ("scope_change",),
@@ -206,7 +206,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "cab": ("cab_review", "integration_connection"),
     "cambios": ("scope_change",),
     "cartera": ("portfolio_review",),
-    "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident"),
+    "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident", "dr_drill"),  # PENDIENTE 54: DR
     "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clasificacion": ("information_classification",),  # PENDIENTE 54: clasificación de la información
     "clientes": ("churn_prediction", "portal_conversation"),

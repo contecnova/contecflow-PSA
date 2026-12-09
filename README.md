@@ -1496,7 +1496,11 @@ volumen S3 y los vuelve a arrancar.
 
 ### 10.5 Prueba de restauración
 
-Las copias locales contienen datos personales: mismo control de acceso que la base, y bórralas cuando dejen de hacer falta (la supresión RGPD no llega a ellas). Haz una prueba periódica en otro proyecto de compose o en otra máquina:
+Las copias locales contienen datos personales: mismo control de acceso que la base, y bórralas cuando dejen de hacer falta (la supresión RGPD no llega a ellas).
+
+**Automática con acta (09-12-2026, PENDIENTE 54):** `./setup.sh prueba-recuperacion [<copia>]` o `setup.bat prueba-recuperacion [<copia>]` restaura la última copia en un PostgreSQL y volúmenes desechables (no toca nada tuyo), comprueba revisión, filas, ficheros y la cadena HMAC de auditoría, mide RTO y RPO frente a `DR_RTO_OBJETIVO_MIN` / `DR_RPO_OBJETIVO_HORAS` y deja el acta con huella en `backups/actas-dr/` ([docs/seguridad/plan_de_dr.md](docs/seguridad/plan_de_dr.md)). Hazla al menos una vez al año y adjunta el acta en Certificaciones.
+
+A mano, en otro proyecto de compose o en otra máquina:
 
 1. `./scripts/backup.sh` en producción y copia la carpeta a la máquina de pruebas (con su `.env`).
 2. Crea los volúmenes externos y levanta `docker compose up -d` (solo infraestructura).

@@ -16,6 +16,7 @@ setlocal EnableDelayedExpansion
 ::   setup.bat check    - solo los controles previos (Docker, WSL2, Compose, memoria, disco, puertos)
 ::   setup.bat backup   - copia de la base y los ficheros del stack en backups\
 ::   setup.bat restore ^<carpeta^> - restaura una copia (verifica integridad antes)
+::   setup.bat prueba-recuperacion [^<carpeta^>] - prueba de recuperacion en entorno limpio (RTO/RPO, acta)
 ::   setup.bat docker-clean - borra los volumenes regenerables (conserva PostgreSQL y S3)
 ::   setup.bat dev [install^|demo^|clean^|start^|stop^|update^|backup^|restore] - modo programador
 ::   setup.bat test-postgres / cobertura / lint-css - calidad a mano (ver README)
@@ -93,6 +94,7 @@ if defined DS_ORDEN goto :docker_orden
 if /I "%CMD%"=="actualizar"    goto :docker_actualizar
 if /I "%CMD%"=="backup"        goto :docker_backup
 if /I "%CMD%"=="restore"       goto :docker_restore
+if /I "%CMD%"=="prueba-recuperacion" goto :docker_dr
 
 echo [ERROR] Opcion desconocida: %CMD%
 echo.
@@ -130,6 +132,7 @@ echo   setup.bat actualizar [aplicar^|vigilar^|estado] -^> aplica la version apr
 echo   setup.bat check              -^> solo controles: Docker, WSL2, Compose, memoria, disco y puertos
 echo   setup.bat backup             -^> copia de la base y los ficheros en backups
 echo   setup.bat restore ^<carpeta^>  -^> verifica la copia, para la app y la restaura ^(pide confirmacion^)
+echo   setup.bat prueba-recuperacion [^<carpeta^>] -^> restaura en un entorno limpio, mide RTO/RPO y deja el acta
 echo   setup.bat docker-clean       -^> borra los volumenes regenerables ^(conserva PostgreSQL y S3^)
 echo.
 echo Modo programador ^(API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker^):
@@ -279,6 +282,14 @@ REM Copias del stack Docker (02-12-2026): scripts\copia_docker.py, el mismo que 
 call :docker_stack_python
 if errorlevel 1 goto :error
 "!DS_PY!" "%SCRIPT_DIR%\scripts\copia_docker.py" backup
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
+
+REM Prueba de recuperacion ante desastres (PENDIENTE 54): entorno desechable, mide RTO/RPO.
+:docker_dr
+call :docker_stack_python
+if errorlevel 1 goto :error
+"!DS_PY!" "%SCRIPT_DIR%\scripts\prueba_recuperacion.py" %ARG%
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 

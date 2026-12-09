@@ -114,6 +114,21 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - `frontend/.npmrc`: más reintentos y margen para `npm ci` (la imagen web no se construía con una red lenta).
 - Al actualizar: `setup start` recrea la API con el montaje nuevo; no hay que hacer nada más.
 
+## Prueba de recuperación ante desastres con acta medida (PENDIENTE 54, 09-12-2026; sin migración)
+
+- **`setup prueba-recuperacion [<copia>]`** (`setup.sh` y `setup.bat`; `scripts/prueba_recuperacion.py`,
+  [docs/seguridad/plan_de_dr.md](docs/seguridad/plan_de_dr.md)): restaura la última copia de `setup backup` en un
+  PostgreSQL y unos volúmenes **desechables** (nunca toca la base ni los volúmenes del usuario y los borra al acabar),
+  comprueba la revisión de Alembic, las tablas y filas, los ficheros y bytes y la **cadena HMAC de auditoría** de cada
+  empresa, mide **RTO** (restauración completa y comprobada) y **RPO** (antigüedad de la copia) frente a
+  `DR_RTO_OBJETIVO_MIN` (60) y `DR_RPO_OBJETIVO_HORAS` (24) y deja el acta JSON + Markdown con su SHA-256 en
+  `backups/actas-dr/` como evidencia del control `preparacion-tic-continuidad`. Sale con 1 si no es apta.
+- Probado de verdad en Docker (`tests/docker/test_recuperacion_dr_docker.py`, 2/2): origen con el esquema real, una
+  empresa, 25 entradas encadenadas y 2 ficheros; copia; **borrado del origen**; restauración en limpio: apta, RTO
+  0,163 min, 585 tablas idénticas fila a fila, ficheros iguales y cadena sin roturas; una copia alterada no se restaura.
+- Certificación: `recuperacion-desastres` pasa a implementada (el acta anual de producción es del operador). BPM:
+  proceso `dr_drill` (es/en/zh).
+
 ## Certificar contecflow: elevación temporal, clasificación, cifrado con KMS, cierre de periodos, zonas y conductos (PENDIENTE 54, 09-12-2026; migraciones 288-289)
 
 - **Elevación temporal de privilegios (JIT)** ([docs/seguridad/elevacion_temporal.md](docs/seguridad/elevacion_temporal.md)):

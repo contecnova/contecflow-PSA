@@ -52,3 +52,17 @@ docker compose -f tests/docker/docker-compose.gitlab.yml down -v && rm -f tests/
 Resultado del 09-12-2026 (entorno del agente, GitLab CE 17.11.7): 2/2; merge rechazado con borrador y estado
 pendiente, permitido con `success` sin borrador; archivo 24,1 MB en ~1 s; clonado parcial con rutas `src` 0,54 MB
 en 0,55 s (45 veces menos).
+
+## Prueba de recuperación ante desastres (PENDIENTE 54)
+
+No usa el compose: `tests/docker/test_recuperacion_dr_docker.py` crea su propio PostgreSQL (`pgvector/pgvector:pg16`)
+y volúmenes `contecflow-dr-<hex>` y los borra al acabar. Necesita las dependencias de la app (`.venv`) y la imagen
+`alpine`. Con el límite de Docker Hub: `docker pull mirror.gcr.io/pgvector/pgvector:pg16` y `docker tag` al nombre de
+arriba (igual con `alpine`).
+
+```bash
+python -m pytest tests/docker/test_recuperacion_dr_docker.py -q -s   # ~1 min; imprime el acta
+```
+
+Medido el 09-12-2026: 2/2, apto, RTO 0,163 min (585 tablas, 2 ficheros, cadena de 25 filas sin roturas).
+Detalle: [docs/seguridad/plan_de_dr.md](../../docs/seguridad/plan_de_dr.md).

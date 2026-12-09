@@ -514,6 +514,13 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
   empresa no se abre). `audit_tenant_isolation.py --strict`: 0 nuevas.
 - **BPM:** procesos `pam_elevacion`, `information_classification`, `encryption_key_rotation`, `period_close` y
   `cmdb_zones_conduits` (es/en/zh).
+- **Prueba de recuperación (DR)** ([seguridad/plan_de_dr.md](seguridad/plan_de_dr.md)): `setup prueba-recuperacion`
+  restaura la copia en un entorno desechable y deja un acta con huella (RTO/RPO medidos, filas, ficheros y cadena HMAC
+  verificada) como evidencia de `preparacion-tic-continuidad`. **Auditoría:** no escribe en ninguna base (el entorno
+  se borra); verifica la cadena de cada empresa con `cadena_auditoria.verificar`. **RGPD:** la copia restaurada
+  contiene datos personales: vive solo en el contenedor desechable (datos en tmpfs) y el acta lleva solo recuentos,
+  ni datos ni identificadores. **Privilegios:** lo ejecuta el operador del servidor (acceso a Docker y a las
+  copias); no hay ruta de API. **Multitenant:** la cadena se verifica empresa a empresa. **BPM:** `dr_drill`.
 
 ## 7.8 «Del ticket al PR» con GitLab y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

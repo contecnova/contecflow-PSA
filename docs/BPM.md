@@ -789,7 +789,7 @@ y `tests/test_actualizaciones_ejecutor_pendiente53.py`.
 
 ## 17. Certificar contecflow (09-12-2026, PENDIENTE 54)
 
-Cinco procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`), enlazados en
+Seis procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`), enlazados en
 `app/core/procesos_de_modulo.py`. Todos dejan rastro en la cadena HMAC de la empresa y separan funciones.
 
 | Proceso | Pasos | Módulos | Documento |
@@ -799,6 +799,7 @@ Cinco procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
 | `encryption_key_rotation` | alta con su KMS → rotación (anterior retirada) → recifrado → comprobación → informe firmado | `cifrado` | [seguridad/cifrado_en_reposo.md](seguridad/cifrado_en_reposo.md) |
 | `period_close` | cierre del mes por ámbito → bloqueo de escritura → petición de reapertura → aprobación por otra persona o rechazo → reapertura con rastro y nuevo cierre | `cierre`, `revenue-recognition`, `finanzas` | [CIERRE_DE_PERIODOS.md](CIERRE_DE_PERIODOS.md) |
 | `cmdb_zones_conduits` | zonas con SL objetivo por requisito → CI en su zona → conductos → SL alcanzado y brecha → evidencia 62443-3-2 | `cmdb` | [CMDB_ZONAS_Y_CONDUCTOS.md](CMDB_ZONAS_Y_CONDUCTOS.md) |
+| `dr_drill` | copia íntegra más reciente → entorno limpio desechable → restauración de base y ficheros → comprobaciones (revisión, filas, ficheros, cadena HMAC) → RTO/RPO frente a objetivo → acta con huella como evidencia (o acción correctiva) | `certificaciones` | [seguridad/plan_de_dr.md](seguridad/plan_de_dr.md) |
 
 ## Sin ids a la vista (30-11-2026)
 

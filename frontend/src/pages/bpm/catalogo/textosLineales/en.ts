@@ -964,6 +964,18 @@ const textos: TextosLineales = {
       "Completed or automatic rollback; every step in the audit chain"
     ]
   },
+  "dr_drill": {
+    "name": "Disaster recovery test",
+    "description": "At least once a year (and after every infrastructure change) the latest backup is restored into a clean, disposable environment without touching the real database: the backup checksums are verified, the database and files are restored, the revision, tables, files and audit chain are checked, and RTO and RPO are measured against their targets. The report with its checksum is the evidence for the continuity control.",
+    "steps": [
+      "Choose the latest intact backup (manifest checksums)",
+      "Clean, disposable environment (own database and volumes)",
+      "Restore the database and files",
+      "Checks: revision, rows, files and audit chain",
+      "RTO and RPO measured against their targets",
+      "Report with checksum attached as evidence; if not passed, corrective action"
+    ]
+  },
   "pam_elevacion": {
     "name": "Temporary privilege elevation (JIT)",
     "description": "Nobody holds extra privileges permanently. A person requests specific capabilities their role does not grant, with a reason and minutes; another person allowed to approve approves or rejects it (the requester cannot approve). The window expires on its own and every read or change made with the elevation is recorded in the audit chain with its code.",

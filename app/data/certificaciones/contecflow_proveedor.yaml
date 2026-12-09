@@ -226,8 +226,8 @@ cobertura:
     evidencia: [scripts/copia_local.py, scripts/backup.sh, scripts/restore.sh]
   preparacion-tic-continuidad:
     estado: parcial
-    nota: Copias y despliegue reproducible; falta la prueba de recuperación ante desastres registrada.
-    evidencia: [docs/DESPLIEGUE.md]
+    nota: Copias, despliegue reproducible y prueba de recuperación con acta medida (RTO/RPO) en entorno limpio; falta el acta anual de producción.
+    evidencia: [docs/DESPLIEGUE.md, scripts/prueba_recuperacion.py, docs/seguridad/plan_de_dr.md]
   uso-criptografia:
     estado: implementado
     nota: Cifrado de sobres por empresa con KMS conectable (local, AWS, Azure, GCP) para secretos y ficheros locales, SSE en S3, rotación y recifrado, e informe firmado verificable (09-12-2026). La base de datos se cifra en el volumen o servicio y se declara como evidencia. Prueba con un KMS real pendiente del usuario.
@@ -417,7 +417,13 @@ carencias:
   descripcion: Contratar una prueba de intrusión anual (SaaS y paquete instalado) y gestionar sus hallazgos como CAPA.
 - clave: recuperacion-desastres
   titulo: Prueba de recuperación ante desastres registrada
-  estado: pendiente
+  estado: implementada
   tamano: pequena
   controles: [preparacion-tic-continuidad, copias-seguridad]
-  descripcion: Restaurar una copia en un entorno limpio una vez al año, medir RTO/RPO y guardar el acta como evidencia.
+  descripcion: >-
+    Restaurar una copia en un entorno limpio una vez al año, medir RTO/RPO y guardar el acta como evidencia.
+    Implementada el 09-12-2026 (PENDIENTE 54): `setup prueba-recuperacion` (scripts/prueba_recuperacion.py)
+    restaura en PostgreSQL y volumen desechables, comprueba Alembic, filas, ficheros y cadena HMAC, mide
+    RTO/RPO contra DR_RTO_OBJETIVO_MIN y DR_RPO_OBJETIVO_HORAS y deja el acta con huella; probada en Docker
+    con copia, borrado y restauración (docs/seguridad/plan_de_dr.md). La ejecución anual en
+    producción y su acta son del operador.

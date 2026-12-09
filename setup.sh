@@ -105,6 +105,7 @@ usage() {
   echo "  ./setup.sh check              → solo controles: Docker, WSL2, Compose, memoria, disco y puertos"
   echo "  ./setup.sh backup             → copia de la base y los ficheros en backups"
   echo "  ./setup.sh restore <carpeta>  → verifica la copia, para la app y la restaura (pide confirmación)"
+  echo "  ./setup.sh prueba-recuperacion [<carpeta>] → restaura la copia en un entorno limpio, mide RTO/RPO y deja el acta"
   echo "  ./setup.sh docker-clean       → borra los volúmenes regenerables (conserva PostgreSQL y S3)"
   echo ""
   echo "Modo programador (API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker):"
@@ -843,6 +844,11 @@ case "$CMD" in
   restore)
     [ -n "${2:-}" ] || { error "Uso: ./setup.sh restore <carpeta de la copia en backups, o su MANIFIESTO>"; exit 1; }
     docker_copia restore "$2"
+    ;;
+  prueba-recuperacion)
+    # Prueba de recuperación ante desastres (PENDIENTE 54): entorno desechable, nunca toca la base del usuario.
+    cd "$SCRIPT_DIR"
+    "$(docker_stack_python)" scripts/prueba_recuperacion.py "${@:2}"
     ;;
   test-postgres|cobertura)
     # Calidad a mano (24-11-2026): nunca en hooks ni CI y sin umbrales. La lógica vive en

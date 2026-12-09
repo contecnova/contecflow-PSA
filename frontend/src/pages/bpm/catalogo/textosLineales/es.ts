@@ -965,6 +965,18 @@ const textos: TextosLineales = {
       "Completada o vuelta atrás automática; cada paso en la cadena de auditoría"
     ]
   },
+  "dr_drill": {
+    "name": "Prueba de recuperación ante desastres",
+    "description": "Una vez al año como mínimo (y tras cada cambio de infraestructura) se restaura la última copia en un entorno limpio y desechable, sin tocar la base real: se verifican las huellas de la copia, se restauran la base y los ficheros, se comprueba que la revisión, las tablas, los ficheros y la cadena de auditoría cuadran y se miden el RTO y el RPO frente a sus objetivos. El acta con su huella es la evidencia del control de continuidad.",
+    "steps": [
+      "Elección de la copia más reciente e íntegra (huellas del manifiesto)",
+      "Entorno limpio y desechable (base y volúmenes propios)",
+      "Restauración de la base y los ficheros",
+      "Comprobaciones: revisión, filas, ficheros y cadena de auditoría",
+      "RTO y RPO medidos frente a sus objetivos",
+      "Acta con huella adjunta como evidencia; si no es apta, acción correctiva"
+    ]
+  },
   "pam_elevacion": {
     "name": "Elevación temporal de privilegios (JIT)",
     "description": "Nadie tiene privilegios de más de forma permanente. Una persona pide capacidades concretas que su rol no le da, con motivo y minutos; otra persona con permiso de aprobar la aprueba o la rechaza (quien pide no aprueba). La ventana caduca sola y cada lectura o cambio hecho con la elevación queda en la cadena de auditoría con su código.",
