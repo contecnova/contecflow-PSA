@@ -654,6 +654,28 @@ Informe: [auditoria/55_CALIDAD_Y_DEUDA.md](auditoria/55_CALIDAD_Y_DEUDA.md). Lo 
 - RGPD: sin datos personales nuevos ni retención nueva. Privilegios: sin rutas ni capacidades nuevas
   (`RUTAS_ESPERADAS` igual); dos parámetros de consulta ignorados, retirados.
 
+## 7.13 Seguridad y arquitectura (PENDIENTE 55 [A2], 09-12-2026; sin migración)
+
+Informe: [auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md](auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md). Lo que toca procesos,
+GRC, RGPD o privilegios:
+
+- **Alta y datos de la persona (BPM `user_onboarding`).** El correo propio ya no cambia al guardar el perfil: paso
+  nuevo «confirmar el correo nuevo» con enlace firmado de un solo uso al buzón nuevo, aviso al antiguo, auditoría
+  (`cambio_de_correo_solicitado` y `campos_sensibles` con `verificado`) y cierre de las demás sesiones. El de otra
+  persona lo sigue cambiando un administrador (auditado); el suyo propio, solo por enlace.
+- **Ciclo del ticket (`ciclo_ticket`).** Toda transición automática (pausa de SLA, fusión, CSAT, asignación
+  automática, primera respuesta, respuesta del cliente, cierre automático de la IA, automatizaciones) pasa por la
+  máquina de estados: historial, ciclo de vida, SLA y entrada en la cadena con su `origen`.
+- **Auditoría.** Nuevas entradas encadenadas: caducidad de solicitudes de seguridad, sincronización de la matriz GRC
+  global con las rutas, clientes importados de Xero.
+- **Privilegios.** `RUTAS_ESPERADAS` 1587 → 1590: `POST /sd/predictive/scan` (`sd.gestionar`; era GET sin
+  capacidad), `POST /accounting/xero/contacts/import` (`finanzas.responsables`), `POST /analytics/narrative/refresh`
+  (`analitica.gestionar`). `GET /currency/convert` pide `divisas.usar`; el estado de rotación de secretos,
+  `integraciones.administrar`. `POST /users/me/confirmar-correo` es de la propia persona.
+- **RGPD.** Sin datos personales nuevos fuera de la cadena; el enlace solo lleva la huella del correo actual; los logs
+  de correo no llevan direcciones (también el modo simulado del CAB). Retención y bloqueo legal sin cambios.
+- **Proveedores.** SMTP de la empresa (respaldo de plataforma) en informes, BI, resumen del chat y CAB.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

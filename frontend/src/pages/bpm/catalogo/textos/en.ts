@@ -131,8 +131,8 @@ const textos: TextosCatalogo = {
     description: 'Creation of a person from their record or via SCIM: validation (unique values, password policy, plan quota), role and companies, equipment and licence kit proposed by ALM, and audited creation.',
     owner: 'IT / HR',
     diagrama: 'User Onboarding',
-    steps: ['Request creation (record or SCIM)', 'Validate (unique values, password, plan quota)', 'Assign role, manager and companies', 'Equipment and licence kit (ALM)', 'Audited creation', 'Audited role or manager changes'],
-    nodes: { st: 'Request creation (record or SCIM)', t1: 'Validate (unique values, password, plan quota)', gw1: 'Valid?', t2: 'Assign role, manager and companies', t3: 'Equipment and licence kit (ALM)', t4: 'Audited creation', t5: 'Audited role or manager changes', en1: 'Person active', en2: 'Creation rejected with reason' },
+    steps: ['Request creation (record or SCIM)', 'Validate (unique values, password, plan quota)', 'Assign role, manager and companies', 'Equipment and licence kit (ALM)', 'Audited creation', 'Audited role, manager or email changes (own email confirmed by link)'],
+    nodes: { st: 'Request creation (record or SCIM)', t1: 'Validate (unique values, password, plan quota)', gw1: 'Valid?', t2: 'Assign role, manager and companies', t3: 'Equipment and licence kit (ALM)', t4: 'Audited creation', t5: 'Audited role, manager or email changes (own email confirmed by link)', en1: 'Person active', en2: 'Creation rejected with reason' },
     flows: ['Yes', 'No'],
   },
   document_approval: {

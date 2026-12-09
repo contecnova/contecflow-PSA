@@ -821,6 +821,15 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
 - **Informes programados**: si la consulta de una métrica o un KPI falla, la entrega queda en error (y se reintenta)
   en vez de enviar un informe vacío. Detalle: [auditoria/55_CALIDAD_Y_DEUDA.md](auditoria/55_CALIDAD_Y_DEUDA.md).
 
+## 19. Seguridad en los procesos (09-12-2026, PENDIENTE 55 [A2])
+
+- `user_onboarding`: el paso «Cambios de rol, responsable o correo auditados» incluye que el correo propio solo cambia
+  con el enlace firmado que llega al correo nuevo (aviso al antiguo, auditado, cierra las demás sesiones).
+- `ciclo_ticket` y `incident_management`/`service_request`: las transiciones automáticas (pausa de SLA, fusión, CSAT,
+  asignación automática, primera respuesta, respuesta del cliente, cierre automático de la IA y automatizaciones)
+  pasan por la máquina de estados, con historial, ciclo de vida, SLA y auditoría con su `origen`.
+- Informe: [auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md](auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md).
+
 ## Sin ids a la vista (30-11-2026)
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

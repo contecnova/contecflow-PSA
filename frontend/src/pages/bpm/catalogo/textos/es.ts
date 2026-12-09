@@ -131,8 +131,8 @@ const textos: TextosCatalogo = {
     description: 'Alta de una persona desde la ficha o por SCIM: validación (únicos, política de contraseña, cupo del plan), rol y empresas, kit de equipos y licencias propuesto por ALM y alta auditada.',
     owner: 'IT / RRHH',
     diagrama: 'Onboarding de Usuario',
-    steps: ['Solicitar alta (ficha o SCIM)', 'Validar (únicos, contraseña, cupo del plan)', 'Asignar rol, responsable y empresas', 'Kit de equipos y licencias (ALM)', 'Alta auditada', 'Cambios de rol o responsable auditados'],
-    nodes: { st: 'Solicitar alta (ficha o SCIM)', t1: 'Validar (únicos, contraseña, cupo del plan)', gw1: '¿Válida?', t2: 'Asignar rol, responsable y empresas', t3: 'Kit de equipos y licencias (ALM)', t4: 'Alta auditada', t5: 'Cambios de rol o responsable auditados', en1: 'Persona activa', en2: 'Alta rechazada con motivo' },
+    steps: ['Solicitar alta (ficha o SCIM)', 'Validar (únicos, contraseña, cupo del plan)', 'Asignar rol, responsable y empresas', 'Kit de equipos y licencias (ALM)', 'Alta auditada', 'Cambios de rol, responsable o correo auditados (el correo propio, confirmado por enlace)'],
+    nodes: { st: 'Solicitar alta (ficha o SCIM)', t1: 'Validar (únicos, contraseña, cupo del plan)', gw1: '¿Válida?', t2: 'Asignar rol, responsable y empresas', t3: 'Kit de equipos y licencias (ALM)', t4: 'Alta auditada', t5: 'Cambios de rol, responsable o correo auditados (el correo propio, confirmado por enlace)', en1: 'Persona activa', en2: 'Alta rechazada con motivo' },
     flows: ['Sí', 'No'],
   },
   document_approval: {

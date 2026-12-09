@@ -477,7 +477,7 @@ PROCESS_CATALOGUE: list[dict] = [
     {"key": "user_onboarding", "category": "admin", "icon": "👤",
      "name": "Onboarding de Usuario (Alta)",
      "description": "Alta de una persona desde la ficha o por SCIM: validación (únicos, política de contraseña, cupo del plan), rol y empresas, kit de equipos y licencias propuesto por ALM y alta auditada.",
-     "steps": ["Solicitar alta (ficha o SCIM)", "Validar (únicos, contraseña, cupo del plan)", "Asignar rol, responsable y empresas", "Kit de equipos y licencias (ALM)", "Alta auditada", "Cambios de rol o responsable auditados"]},
+     "steps": ["Solicitar alta (ficha o SCIM)", "Validar (únicos, contraseña, cupo del plan)", "Asignar rol, responsable y empresas", "Kit de equipos y licencias (ALM)", "Alta auditada", "Cambios de rol, responsable o correo auditados (el correo propio, confirmado por enlace)"]},
     {"key": "user_offboarding", "category": "admin", "icon": "🚪",
      "name": "Offboarding de Usuario (Baja)",
      "description": "Desactivación de una persona: se revocan sesiones y dispositivos de confianza, se abre la baja en ALM (licencias y devoluciones), se aplica la política de cuadernos y, si se borra, se anonimiza lo que tiene historial protegido.",

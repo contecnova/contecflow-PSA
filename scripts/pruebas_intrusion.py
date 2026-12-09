@@ -65,11 +65,26 @@ def docker_disponible() -> bool:
         return False
 
 
-def _docker_run(imagen: str, volumenes: dict, *args: str) -> subprocess.CompletedProcess:
+def _docker_run(imagen: str, volumenes: dict, *args: str, entorno: Optional[dict] = None) -> subprocess.CompletedProcess:
     orden = ["docker", "run", "--rm", "--network", "host"]
     for origen, destino in volumenes.items():
         orden += ["-v", f"{origen}:{destino}"]
-    return subprocess.run(orden + [imagen, *args], capture_output=True, text=True)
+    # Las variables se pasan por nombre (`-e NOMBRE`) y su valor por el entorno del proceso: el token no
+    # aparece en la línea de órdenes ni en `ps`.
+    for nombre in (entorno or {}):
+        orden += ["-e", nombre]
+    return subprocess.run(orden + [imagen, *args], capture_output=True, text=True,
+                          env={**os.environ, **(entorno or {})} if entorno else None)
+
+
+def entorno_de_autenticacion() -> dict:
+    """PENDIENTE 55 [A2]: escaneo autenticado. Con `INTRUSION_TOKEN` (un token de acceso de una persona de
+    pruebas, solo en el entorno, nunca en el `.env` versionado) ZAP manda `Authorization: Bearer <token>` en cada
+    petición y llega detrás de las guardas. Sin él, el escaneo es anónimo como antes."""
+    token = os.environ.get("INTRUSION_TOKEN", "").strip()
+    if not token:
+        return {}
+    return {"ZAP_AUTH_HEADER": "Authorization", "ZAP_AUTH_HEADER_VALUE": f"Bearer {token}"}
 
 
 # ── Lectura de resultados (sin Docker; probada con salidas reales guardadas) ──────────────────────────────
@@ -150,7 +165,8 @@ def ejecutar_zap(guion: str, objetivo: list, salida: Path, nombre: str, env: Env
     opciones = (f"-config scanner.maxScanDurationInMins={minutos} -config scanner.maxRuleDurationInMins=1 "
                 "-config scanner.threadPerHost=6")
     r = _docker_run(ajuste("INTRUSION_IMAGEN_ZAP", env), {str(salida): "/zap/wrk:rw"}, guion, *objetivo,
-                    "-J", f"{nombre}.json", "-r", f"{nombre}.html", "-I", "-z", opciones)
+                    "-J", f"{nombre}.json", "-r", f"{nombre}.html", "-I", "-z", opciones,
+                    entorno=entorno_de_autenticacion())
     (salida / f"{nombre}.log").write_text(r.stdout + r.stderr, encoding="utf-8")
     informe = salida / f"{nombre}.json"
     if not informe.exists():
@@ -193,7 +209,7 @@ def pruebas(url: str, openapi: Optional[str], con_zap: bool, con_nuclei: bool) -
             (salida / "openapi.json").write_bytes(especificacion.read_bytes())
         hallazgos += ejecutar_zap("zap-api-scan.py", ["-t", "/zap/wrk/openapi.json", "-f", "openapi", "-O", url],
                                   salida, "zap-api", env)
-        herramientas += ["ZAP baseline", "ZAP API scan"]
+        herramientas += ["ZAP baseline", "ZAP API scan" + (" (autenticado)" if entorno_de_autenticacion() else "")]
     desde = ajuste("INTRUSION_FALLA_DESDE", env)
     resumen = {"fecha": datetime.now().isoformat(timespec="seconds"), "objetivo": url, "herramientas": herramientas,
                "recuento": recuento(hallazgos), "falla_desde": desde, "falla": falla(hallazgos, desde),
