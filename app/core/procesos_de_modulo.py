@@ -59,6 +59,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident", "dr_drill"),  # PENDIENTE 54: DR
     "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clasificacion": ("information_classification",),  # PENDIENTE 54: clasificación de la información
+    "cierre": ("period_close",),                       # PENDIENTE 54: cierre de periodos común
     "changes": ("scope_change",),
     "clients": ("churn_prediction",),
     "cmdb": ("change_impact_analysis", "software_vulnerability_management", "software_license_compliance",
@@ -209,6 +210,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident", "dr_drill"),  # PENDIENTE 54: DR
     "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clasificacion": ("information_classification",),  # PENDIENTE 54: clasificación de la información
+    "cierre": ("period_close",),                       # PENDIENTE 54: cierre de periodos común
     "clientes": ("churn_prediction", "portal_conversation"),
     "cmdb": ("change_impact_analysis", "cmdb_zones_conduits"),  # PENDIENTE 54
     "colaboracion": ("legal_hold_ediscovery",),

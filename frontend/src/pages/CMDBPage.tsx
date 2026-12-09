@@ -7,7 +7,7 @@ import { cmdbApi } from '../services/api'
 import { Buscador, Button, Spinner, Tabs, KpiCard, EmptyState, IconButton, Pulsable, Select, TablaSimple } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Bot, Box, Database, Gauge, History, Link2, ListTree, Network, Package, Pencil, Plus, Radar, Search, Server, ShieldAlert, Shapes, Trash2, X, Zap } from 'lucide-react'
+import { Bot, Box, Database, Gauge, History, Layers, Link2, ListTree, Network, Package, Pencil, Plus, Radar, Search, Server, ShieldAlert, Shapes, Trash2, X, Zap } from 'lucide-react'
 import { IconoCi } from '../components/cmdb/iconosCi'
 import { useAppT } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
@@ -27,6 +27,8 @@ const DondeSeUsaTab = lazy(() => import('../components/cmdb/software/SoftwareTab
 const PorMaquinaTab = lazy(() => import('../components/cmdb/software/SoftwareTabs').then(m => ({ default: m.PorMaquinaTab })))
 const VulnerabilidadesTab = lazy(() => import('../components/cmdb/software/SoftwareTabs').then(m => ({ default: m.VulnerabilidadesTab })))
 // Índice de riesgo y gestión de vulnerabilidades (22-11-2026, §11 del mismo documento).
+// PENDIENTE 54 (docs/CMDB_ZONAS_Y_CONDUCTOS.md): zonas y conductos IEC 62443-3-2.
+const ZonasYConductosTab = lazy(() => import('../components/cmdb/ZonasYConductos').then(m => ({ default: m.ZonasYConductosTab })))
 const RiesgoTab = lazy(() => import('../components/cmdb/software/riesgo/RiesgoTab').then(m => ({ default: m.RiesgoTab })))
 // Auditoría 2026-08 (hallazgo 19). Este import era ESTÁTICO, y
 // CMDBTopologyGraph depende de react-plotly.js → plotly.js. Medido sobre el
@@ -142,6 +144,7 @@ export default function CMDBPage(): JSX.Element {
           { id: 'topology', label: t('cmdb.tab_topology'), icon: <Network size={14} /> },
           { id: '3d',       label: t('cmdb.tab_3d'), icon: <Box size={14} /> },
           { id: 'impact',   label: t('sd_mercado.tab_impacto'), icon: <Zap size={14} /> },
+          ...(puede('cmdb.zonas') ? [{ id: 'zonas', label: t('zonas.tab'), icon: <Layers size={14} /> }] : []),
           ...(puede('software.ver') ? [
             { id: 'software', label: t('sw.tab_software'), icon: <Package size={14} /> },
             { id: 'where', label: t('sw.tab_donde'), icon: <Search size={14} /> },
@@ -378,6 +381,7 @@ export default function CMDBPage(): JSX.Element {
           {tab === 'risk' && <RiesgoTab />}
         </Suspense>
       )}
+      {tab === 'zonas' && puede('cmdb.zonas') && <Suspense fallback={<Spinner />}><ZonasYConductosTab /></Suspense>}
       </div>
     </PageShell>
   )

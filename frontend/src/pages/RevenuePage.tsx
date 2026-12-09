@@ -25,7 +25,7 @@ import { BarChart3, BookOpen, CheckCircle2, Circle, ClipboardList, Clock, FileTe
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
-import { openConfirmGlobal } from '../context/ConfirmContext'
+import { openConfirmGlobal, pedirTexto } from '../context/ConfirmContext'
 import DateInput from '../components/ui/DateInput'
 import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -295,8 +295,14 @@ export default function RevenuePage() {
     onError: e => toast.error(extractErr(e, t('revenue_page.error_cerrar_periodo'))),
   })
   const { mutate: reopenPeriodMut } = useMutation({
-    mutationFn: ({ year, month }: { year: number; month: number }) => revenueRecognitionApi.reopenPeriod(year, month),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['asc606-period-closes'] }); toast.success(t('revenue_page.periodo_reabierto')) },
+    // PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): reabrir se pide con motivo y lo aprueba otra persona.
+    mutationFn: async ({ year, month }: { year: number; month: number }) => {
+      const motivo = await pedirTexto({ title: t('revenue_page.reabrir_titulo'), message: t('revenue_page.reabrir_d'),
+        label: t('revenue_page.reabrir_motivo'), required: true, multiline: true })
+      if (motivo === null) return null
+      return revenueRecognitionApi.reopenPeriod(year, month, motivo).then(r => r.data)
+    },
+    onSuccess: r => { if (r) { qc.invalidateQueries({ queryKey: ['asc606-period-closes'] }); toast.success(t('revenue_page.reapertura_pedida', { codigo: r.reapertura ?? '' })) } },
     onError: e => toast.error(extractErr(e, t('revenue_page.error_generico'))),
   })
   const { mutate: runMonthly, isPending: runningMonthly } = useMutation({

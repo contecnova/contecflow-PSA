@@ -106,6 +106,9 @@ router.include_router(collaboration_portal.router, prefix="/portal/collaboration
 # /cmdb: módulo GRC `cmdb` y prefijo ABAC `/api/v1/cmdb` (abac_registry).
 from app.api.v1.endpoints import cmdb_software  # noqa: E402
 router.include_router(cmdb_software.router, prefix="/cmdb/software", tags=["CMDB de software y vulnerabilidades"])
+# PENDIENTE 54 (docs/CMDB_ZONAS_Y_CONDUCTOS.md): zonas y conductos IEC 62443-3-2.
+from app.api.v1.endpoints import cmdb_zonas  # noqa: E402
+router.include_router(cmdb_zonas.router, prefix="/cmdb/zonas", tags=["CMDB: zonas y conductos"])
 # Índice de riesgo y gestión de vulnerabilidades (rev. 194, 22-11-2026).
 from app.api.v1.endpoints import cmdb_riesgo  # noqa: E402
 router.include_router(cmdb_riesgo.router, prefix="/cmdb/software/risk", tags=["Índice de riesgo y vulnerabilidades"])

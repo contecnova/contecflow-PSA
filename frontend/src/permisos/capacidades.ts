@@ -94,6 +94,7 @@ export const CAPACIDADES = [
   'conocimiento.preguntar',
   // Certificar contecflow (PENDIENTE 54): elevación temporal (pedir, aprobar con SoD) y cifrado en reposo con KMS.
   'pam.pedir', 'pam.aprobar', 'cifrado.administrar', 'clasificacion.administrar', 'clasificacion.asignar',
+  'cierre.gestionar', 'cierre.aprobar', 'cmdb.zonas',
 ] as const
 
 export type Capacidad = typeof CAPACIDADES[number]

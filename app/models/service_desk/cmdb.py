@@ -36,6 +36,9 @@ class ConfigurationItem(Base):
 
     sla_policy_id = Column(String(36), ForeignKey("sd_sla_policies.id", ondelete="SET NULL"), nullable=True, index=True)
 
+    # PENDIENTE 54 (migración 289): zona de seguridad IEC 62443-3-2 (`cmdb_zonas`); una sola por CI.
+    zona_id = Column(String(36), ForeignKey("cmdb_zonas.id", ondelete="SET NULL"), nullable=True, index=True)
+
     criticality = Column(String(20), default="medium")
     notes = Column(Text, nullable=True)
 

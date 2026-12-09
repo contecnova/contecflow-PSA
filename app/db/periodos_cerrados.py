@@ -1,0 +1,116 @@
+"""Guarda: nada se crea, cambia ni borra en un periodo cerrado, venga de donde venga (PENDIENTE 54).
+
+Docs: docs/CIERRE_DE_PERIODOS.md. Enganche de `before_flush` que mira las filas nuevas, cambiadas o borradas de
+imputaciones (`imputations.date`), gastos (`expenses.expense_date`), facturas (`invoices.issue_date`) y líneas de
+factura (la fecha de su factura). Si el mes (el de antes o el de después del cambio) está cerrado en
+`periodos_cerrados` para su ámbito, corta con 409 `periodo_cerrado`. En una factura de periodo cerrado se dejan los
+campos de `CIERRE_FACTURAS_CAMPOS_LIBRES` (el cobro: estado y fecha de pago).
+
+Lo que no ve (un `UPDATE` masivo con `query().update()`, SQL a mano) queda fuera, como en la guarda de formularios
+congelados; los servicios de estos módulos escriben por el ORM. La reapertura con SoD (`cierre_de_periodos.decidir`)
+borra la fila del cierre: a partir de ahí la guarda deja pasar.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Iterable, Optional
+
+from sqlalchemy import event, inspect
+from sqlalchemy.orm import Session
+
+_CACHE = "periodos_cerrados_flush"
+
+
+def _modelos():
+    from app.models.billing_reports import Invoice, InvoiceLine
+    from app.models.expenses import Expense
+    from app.models.imputation import Imputation
+    return {Imputation: ("imputaciones", "date"), Expense: ("gastos", "expense_date"),
+            Invoice: ("facturas", "issue_date"), InvoiceLine: ("facturas", None)}
+
+
+def _fechas(obj, campo: str, nombre: str) -> list:
+    """La fecha actual y, si cambió en este flush, la anterior."""
+    actual = getattr(obj, campo, None)
+    fechas = [actual]
+    if nombre == "dirty":
+        historia = inspect(obj).attrs[campo].history
+        fechas += list(historia.deleted or ())
+    elif nombre == "deleted":
+        historia = inspect(obj).attrs[campo].history
+        fechas = list(historia.deleted or ()) or [actual]
+    return [f for f in fechas if isinstance(f, date)]
+
+
+def _campos_libres(session: Session, org) -> set[str]:
+    from app.core.config import settings
+    try:
+        from app.services.settings_service import get_runtime_str
+        with session.no_autoflush:
+            valor = get_runtime_str(session, "CIERRE_FACTURAS_CAMPOS_LIBRES", org)
+    except Exception:
+        valor = None
+    valor = valor if valor is not None else settings.CIERRE_FACTURAS_CAMPOS_LIBRES
+    return {c.strip() for c in (valor or "").split(",") if c.strip()}
+
+
+def _solo_libres(session: Session, obj) -> bool:
+    cambiados = {a.key for a in inspect(obj).attrs if a.history.has_changes()}
+    return bool(cambiados) and cambiados <= _campos_libres(session, getattr(obj, "organization_id", None))
+
+
+def _cerrados(session: Session, org: str, ambito: str) -> set:
+    cache = session.info.setdefault(_CACHE, {})
+    if (org, ambito) not in cache:
+        from app.models.cierre_de_periodos import PeriodoCerrado as P
+        with session.no_autoflush:
+            filas = session.query(P.anio, P.mes).filter(P.organization_id == org, P.ambito == ambito).all()
+        cache[(org, ambito)] = {(int(a), int(m)) for a, m in filas}
+    return cache[(org, ambito)]
+
+
+def _factura_de(session: Session, linea) -> Optional[object]:
+    from app.models.billing_reports import Invoice
+    factura = getattr(linea, "invoice", None)
+    if factura is None and getattr(linea, "invoice_id", None):
+        with session.no_autoflush:
+            factura = session.get(Invoice, linea.invoice_id)
+    return factura
+
+
+def _comprobar(session: Session, org: Optional[str], ambito: str, fechas: Iterable[date]) -> None:
+    if not org:
+        return
+    cerrados = _cerrados(session, org, ambito)
+    for f in fechas:
+        if (f.year, f.month) in cerrados:
+            from app.core.codigos_de_error import error
+            raise error(409, "periodo_cerrado", ambito=ambito, periodo=f"{f.year}-{f.month:02d}")
+
+
+def antes_de_guardar(session: Session, flush_context, instances) -> None:
+    session.info.pop(_CACHE, None)
+    modelos = _modelos()
+    from app.models.billing_reports import Invoice, InvoiceLine
+    for nombre, grupo in (("new", session.new), ("dirty", session.dirty), ("deleted", session.deleted)):
+        for obj in grupo:
+            tipo = type(obj)
+            if tipo not in modelos:
+                continue
+            if nombre == "dirty" and not session.is_modified(obj):
+                continue
+            ambito, campo = modelos[tipo]
+            if tipo is InvoiceLine:
+                factura = _factura_de(session, obj)
+                fechas = [getattr(factura, "issue_date", None)] if factura is not None else []
+                fechas = [f for f in fechas if isinstance(f, date)]
+            else:
+                if tipo is Invoice and nombre == "dirty" and _solo_libres(session, obj):
+                    continue
+                fechas = _fechas(obj, campo, nombre)
+            _comprobar(session, getattr(obj, "organization_id", None), ambito, fechas)
+
+
+def registrar() -> None:
+    if not event.contains(Session, "before_flush", antes_de_guardar):
+        event.listen(Session, "before_flush", antes_de_guardar)

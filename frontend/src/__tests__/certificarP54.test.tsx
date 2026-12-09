@@ -4,14 +4,16 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 
-const { pam, cifrado, clasif, permisos } = vi.hoisted(() => ({
+const { pam, cifrado, clasif, cierre, zonas, permisos } = vi.hoisted(() => ({
   pam: { estado: vi.fn(), pedir: vi.fn(), aprobar: vi.fn(), rechazar: vi.fn(), terminar: vi.fn() },
   cifrado: { estado: vi.fn(), crear: vi.fn(), comprobar: vi.fn(), recifrar: vi.fn(), informe: vi.fn() },
   clasif: { niveles: vi.fn(), admin: vi.fn(), guardar: vi.fn(), borrar: vi.fn(), asignar: vi.fn() },
+  cierre: { estado: vi.fn(), cerrar: vi.fn(), pedirReapertura: vi.fn(), aprobar: vi.fn(), rechazar: vi.fn() },
+  zonas: { estado: vi.fn(), guardarZona: vi.fn(), borrarZona: vi.fn(), guardarConducto: vi.fn(), borrarConducto: vi.fn(), asignarCi: vi.fn() },
   permisos: { caps: new Set<string>(['pam.pedir']) },
 }))
 
-vi.mock('../services/api/certificar', () => ({ pamApi: pam, cifradoApi: cifrado, clasificacionApi: clasif }))
+vi.mock('../services/api/certificar', () => ({ pamApi: pam, cifradoApi: cifrado, clasificacionApi: clasif, cierreApi: cierre, zonasApi: zonas }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('../context/ConfirmContext', () => ({ pedirTexto: vi.fn(async () => 'ok'), confirmar: vi.fn(async () => true) }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'admin' }, puede: (c: string) => permisos.caps.has(c) }) }))
@@ -25,6 +27,8 @@ import CifradoSection from '../pages/settings-sections/CifradoSection'
 import ClasificacionSection from '../pages/settings-sections/ClasificacionSection'
 import SelectorDeClasificacion from '../components/clasificacion/SelectorDeClasificacion'
 import { MarcaDeClasificacion } from '../components/ui'
+import CierreDePeriodosSection from '../pages/settings-sections/CierreDePeriodosSection'
+import { ZonasYConductosTab } from '../components/cmdb/ZonasYConductos'
 
 const envolver = (n: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{n}</QueryClientProvider>)
 
@@ -100,5 +104,38 @@ describe('Clasificación', () => {
     await screen.findByRole('option', { name: 'Prototipo TISAX' })
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'prototipo' } })
     await waitFor(() => expect(clasif.asignar).toHaveBeenCalledWith('proyecto', 'PRJ-001', 'prototipo'))
+  })
+})
+
+describe('Cierre de periodos', () => {
+  it('cierra un mes y el aprobador decide la reapertura de otra persona', async () => {
+    cierre.estado.mockResolvedValue({ ambitos: ['imputaciones', 'gastos', 'facturas', 'ingresos'], puede_aprobar: true,
+      periodos: [{ ambito: 'gastos', periodo: '2026-11', cerrado_por: 'Ana Pérez', cerrado_el: '2026-12-01T08:00:00Z', notas: null }],
+      reaperturas: [{ codigo: 'RPE-0001', ambito: 'gastos', periodo: '2026-11', motivo: 'Gasto mal imputado', estado: 'pendiente',
+        pedida_por: 'Luis Gil', pedida_el: '2026-12-02T08:00:00Z', es_mia: false, decidida_por: null, decidida_el: null, comentario: null }] })
+    cierre.cerrar.mockResolvedValue({})
+    cierre.aprobar.mockResolvedValue({})
+    envolver(<CierreDePeriodosSection />)
+    expect(await screen.findByText('RPE-0001')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'cierre.cerrar' }))
+    await waitFor(() => expect(cierre.cerrar).toHaveBeenCalled())
+    fireEvent.click(screen.getByRole('button', { name: 'cierre.aprobar' }))
+    await waitFor(() => expect(cierre.aprobar).toHaveBeenCalledWith('RPE-0001', 'ok'))
+  })
+})
+
+describe('Zonas y conductos', () => {
+  it('pinta la brecha por requisito y asigna un CI por su código', async () => {
+    const sl = (n: number) => ({ iac: n, uc: n, si: n, dc: n, rdf: n, tre: n, ra: n })
+    zonas.estado.mockResolvedValue({ requisitos: ['iac', 'uc', 'si', 'dc', 'rdf', 'tre', 'ra'], objetivo_por_defecto: 2, cis_sin_zona: 3,
+      zonas: [{ code: 'Z-OT', name: 'Planta', descripcion: null, sl_objetivo: sl(3), sl_alcanzado: sl(2), brecha: { ...sl(0), iac: 1 }, cumple: false, cis: 4, responsable: null }],
+      conductos: [] })
+    zonas.asignarCi.mockResolvedValue({})
+    envolver(<ZonasYConductosTab />)
+    expect((await screen.findAllByText('Z-OT · Planta')).length).toBeGreaterThan(0)
+    expect(screen.getByText(/zonas\.fr_iac −1/)).toBeTruthy()
+    fireEvent.change(screen.getByLabelText(/zonas\.ci/), { target: { value: 'CI-PLC-1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'zonas.asignar' }))
+    await waitFor(() => expect(zonas.asignarCi).toHaveBeenCalledWith('CI-PLC-1', null))
   })
 })

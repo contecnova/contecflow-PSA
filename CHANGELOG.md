@@ -6,6 +6,12 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Reabrir un periodo ya no es inmediato y un mes cerrado no se toca (09-12-2026, PENDIENTE 54; migración 289).**
+  «Reabrir» en Reconocimiento de ingresos (`DELETE /revenue-recognition/period-closes/{año}/{mes}`) ya no reabre:
+  **pide la reapertura** y devuelve su código; la aprueba otra persona con `cierre.aprobar` en Configuración › Cierre de
+  periodos. Con un mes cerrado de imputaciones, gastos o facturas, cualquier alta, cambio o baja de ese mes responde
+  **409 `periodo_cerrado`** (integraciones e importaciones incluidas), salvo registrar el cobro de una factura.
+
 - **La exportación de proyectos deja fuera lo clasificado por encima del máximo (09-12-2026, PENDIENTE 54).** Desde
   ya, `GET /analytics/exports/projects-csv` no incluye los proyectos de un nivel no exportable ni los de base por encima
   de `CLASIFICACION_MAX_EXPORTACION` («confidencial» por defecto) y añade la columna «Clasificación». Quien consuma esa
@@ -163,6 +169,16 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `MarcaDeClasificacion`) y selector para `clasificacion.asignar`; la exportación de proyectos deja fuera lo no
   exportable o por encima de `CLASIFICACION_MAX_EXPORTACION` y lleva la columna «Clasificación»; la IA del ticket sigue
   la regla D6 (409 `clasificacion_impide_ia` sin IA local); cada lectura de algo de prototipo deja `READ_PROTOTYPE`.
+- **Cierre de periodos común** ([docs/CIERRE_DE_PERIODOS.md](docs/CIERRE_DE_PERIODOS.md)): Configuración › Finanzas ›
+  Cierre de periodos. Se cierra un mes por ámbito (imputaciones, gastos, facturas, ingresos) y desde entonces nada de
+  ese mes se crea, cambia ni borra por el ORM, venga de donde venga (409 `periodo_cerrado`; de una factura solo el
+  cobro, `CIERRE_FACTURAS_CAMPOS_LIBRES`). Reabrir se pide con motivo (`RPE-0001`) y lo aprueba otra persona con
+  `cierre.aprobar` (SoD); sin decidir caduca (tarea `cierre-caducar`).
+- **Zonas y conductos en la CMDB (IEC 62443-3-2)** ([docs/CMDB_ZONAS_Y_CONDUCTOS.md](docs/CMDB_ZONAS_Y_CONDUCTOS.md)):
+  pestaña CMDB › Zonas y conductos. Zonas con SL objetivo y alcanzado por requisito fundamental (FR1-FR7) y su brecha,
+  conductos entre zonas con protocolos y cifrado, y cada CI en su zona. API `/api/v1/cmdb/zonas` (`cmdb.zonas`).
+- Migración **289** (cuelga de 300, la del 45): `periodos_cerrados`, `reaperturas_de_periodo`, `cmdb_zonas`, `cmdb_conductos` y
+  `sd_configuration_items.zona_id`; ida y vuelta probada en SQLite.
 - Migración **288** (cuelga de 287): `pam_elevaciones`, `niveles_de_clasificacion`, `claves_de_cifrado` (empresa NOT
   NULL, RLS) y `clasificacion` en `projects` y `sd_tickets`; ida y vuelta probada en SQLite.
 - BPM: procesos `pam_elevacion`, `information_classification`, `encryption_key_rotation`, `period_close` y

@@ -447,6 +447,11 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.pam_caducar",
         "schedule": crontab(minute="*/5"),
     },
+    # PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): peticiones de reapertura de periodo sin decidir a tiempo.
+    "cierre-caducar": {
+        "task": "app.worker.cierre_caducar",
+        "schedule": crontab(minute=35),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -1244,6 +1249,13 @@ def pam_caducar():
     """PENDIENTE 54: elevaciones temporales caducadas (ventana pasada o sin decidir a tiempo), con su rastro."""
     from app.services.pam import caducar
     return _por_organizacion("pam_caducar", caducar)
+
+
+@celery_app.task(name="app.worker.cierre_caducar")
+def cierre_caducar():
+    """PENDIENTE 54: peticiones de reapertura de periodo sin decidir en CIERRE_REAPERTURA_CADUCA_HORAS, con su rastro."""
+    from app.services.cierre_de_periodos import caducar
+    return _por_organizacion("cierre_caducar", caducar)
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

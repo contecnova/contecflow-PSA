@@ -342,6 +342,9 @@ from app.db import formularios_congelados as _formularios_congelados  # noqa: E4
 # - D-16 resto completo (01-12-2026, migración 258): al borrar una conexión (o un ajuste JSON con
 #   secretos) se borran sus secretos del almacén común en la misma transacción.
 from app.db import secretos_de_conexiones as _secretos_de_conexiones  # noqa: E402
+# - PENDIENTE 54 (09-12-2026, migración 289): nada se crea, cambia ni borra en un periodo cerrado
+#   (imputaciones, gastos, facturas y sus líneas), venga de donde venga.
+from app.db import periodos_cerrados as _periodos_cerrados  # noqa: E402
 
 _revocar_al_desactivar.registrar()
 _cuaderno_baja.registrar()
@@ -350,7 +353,11 @@ _adjuntos_de_modulo.registrar()
 _flujos_en_bpm.registrar()
 _formularios_congelados.registrar()
 _secretos_de_conexiones.registrar()
+_periodos_cerrados.registrar()
 # PENDIENTE 54 (09-12-2026, migración 288): elevación temporal (JIT), catálogo de clasificación y claves de cifrado.
 from app.models.pam import ElevacionDePrivilegios  # noqa: F401,E402
 from app.models.clasificacion import NivelDeClasificacion  # noqa: F401,E402
 from app.models.claves_de_cifrado import ClaveDeCifrado  # noqa: F401,E402
+# PENDIENTE 54 (09-12-2026, migración 289): cierre de periodos común y zonas y conductos de la CMDB (IEC 62443-3-2).
+from app.models.cierre_de_periodos import PeriodoCerrado, ReaperturaDePeriodo  # noqa: F401,E402
+from app.models.cmdb_zonas import ZonaDeSeguridad, ConductoDeSeguridad  # noqa: F401,E402

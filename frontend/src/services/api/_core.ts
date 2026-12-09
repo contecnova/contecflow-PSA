@@ -817,7 +817,8 @@ export const revenueRecognitionApi = {
   reverseEntry:        (id: PathId): Promise<AxiosResponse<EntradaAsc606>> => api.post(`/revenue-recognition/entries/${id}/reverse`),
   periodCloses:        (): Promise<AxiosResponse<CierreAsc606[]>> => api.get('/revenue-recognition/period-closes'),
   closePeriod:         (data: unknown): Promise<AxiosResponse<CierreAsc606>> => api.post('/revenue-recognition/period-closes', data),
-  reopenPeriod:        (year: PathId, month: PathId): Promise<AxiosResponse<FinOk>> => api.delete(`/revenue-recognition/period-closes/${year}/${month}`),
+  // PENDIENTE 54: pide la reapertura (la aprueba otra persona en Configuración › Cierre de periodos).
+  reopenPeriod:        (year: PathId, month: PathId, motivo?: string): Promise<AxiosResponse<FinOk & { reapertura?: string; pendiente?: boolean }>> => api.delete(`/revenue-recognition/period-closes/${year}/${month}`, { params: motivo ? { motivo } : undefined }),
   runMonthly:          (data: unknown): Promise<AxiosResponse<ReconocimientoMensual>> => api.post('/revenue-recognition/run-monthly', data),
 }
 

@@ -307,7 +307,9 @@ RUTAS = _rutas_guardadas()
 # /supplier-portal/autoevaluaciones/{auditoria_id}/sin-conexion/copias y …/copias/{copia_id}/ficheros. Las del portal de
 # clientes van con su sesión y las del enlace sin sujeto (exentas en test_guardas_de_rol); las demás nuevas son GET.
 # 1544 + 1 (39) + 2 (40) + 6 (37) = 1553.
-RUTAS_ESPERADAS = 1578
+RUTAS_ESPERADAS = 1587
+# 09-12-2026 (PENDIENTE 54, cierre de periodos y zonas; MEDIDO con RUTAS): +9 = con cierre.gestionar POST /cierre/periodos y POST /cierre/reaperturas; con cierre.aprobar POST /cierre/reaperturas/{codigo}/aprobar y /rechazar; con cmdb.zonas PUT y DELETE /cmdb/zonas/{codigo}, PUT y DELETE /cmdb/zonas/conductos/{codigo} y PUT /cmdb/zonas/cis/{codigo} (los GET son sonda). Antes 1578.
+# Anterior: 1578
 # 09-12-2026 (PENDIENTE 47, integraciones sin credenciales; MEDIDO con RUTAS): +1 = con cmdb.administrar POST /sd/cmdb/discovery/providers/{provider_id}/test (prueba de conexión de un proveedor de descubrimiento: Kubernetes y conexiones de escaneo; no guarda nada). Antes 1577.
 # Anterior: 1577
 # 09-12-2026 (PENDIENTE 54, clasificación; MEDIDO con RUTAS): +4 = con clasificacion.administrar PUT y DELETE /clasificacion/niveles/{clave}; con clasificacion.asignar PUT /clasificacion/proyectos/{codigo} y PUT /clasificacion/tickets/{numero} (GET /clasificacion/niveles va con sesión y GET /niveles/admin es sonda). Antes 1573.

@@ -76,7 +76,12 @@ def test_crear_programa_contecflow_idempotente(client, admin_token, db):
     assert d["nuevo"] is True
     pid = d["programa"]["id"]
     assert {o["marco"] for o in d["programa"]["objetivos"]} >= {"iso27001", "tisax", "nis2", "iec62443", "soc1"}
-    assert d["resumen"]["filas"] > 100 and d["resumen"]["evidencias"] > 20 and d["resumen"]["tareas_creadas"] >= 5
+    # PENDIENTE 54 (09-12-2026): una tarea por carencia pendiente del yaml (antes se fijaba «>= 5»; al cerrar las
+    # carencias del 54 quedan menos). Se mide contra el propio yaml.
+    pendientes = [c for c in yaml.safe_load((RAIZ / "app/data/certificaciones/contecflow_proveedor.yaml").read_text(
+        encoding="utf-8"))["carencias"] if c["estado"] == "pendiente"]
+    assert d["resumen"]["filas"] > 100 and d["resumen"]["evidencias"] > 20
+    assert d["resumen"]["tareas_creadas"] == len(pendientes) >= 1
     assert db.query(CertMarco).filter(CertMarco.clave == "soc1").count() == 1
     filas = db.query(CertAplicabilidad).filter(CertAplicabilidad.programa_id == pid).all()
     assert all(f.justificacion for f in filas)

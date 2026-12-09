@@ -86,3 +86,60 @@ export const clasificacionApi = {
     api.put<import('../../components/ui').MarcaDeClasificacionDatos>(
       `/clasificacion/${tipo === 'proyecto' ? 'proyectos' : 'tickets'}/${encodeURIComponent(codigo)}`, { nivel }).then(r => r.data),
 }
+
+// ── Cierre de periodos (docs/CIERRE_DE_PERIODOS.md) ──
+export type AmbitoDeCierre = 'imputaciones' | 'gastos' | 'facturas' | 'ingresos'
+
+export interface PeriodoCerrado { ambito: AmbitoDeCierre; periodo: string; cerrado_por: string | null; cerrado_el: string; notas: string | null }
+
+export interface ReaperturaDePeriodo {
+  codigo: string; ambito: AmbitoDeCierre; periodo: string; motivo: string; estado: 'pendiente' | 'aprobada' | 'rechazada' | 'caducada'
+  pedida_por: string | null; pedida_el: string; es_mia: boolean; decidida_por: string | null; decidida_el: string | null
+  comentario: string | null
+}
+
+export interface EstadoDeCierre { ambitos: AmbitoDeCierre[]; periodos: PeriodoCerrado[]; reaperturas: ReaperturaDePeriodo[]; puede_aprobar: boolean }
+
+export const cierreApi = {
+  estado: () => api.get<EstadoDeCierre>('/cierre/periodos').then(r => r.data),
+  cerrar: (ambito: string, anio: number, mes: number, notas?: string | null) =>
+    api.post('/cierre/periodos', { ambito, anio, mes, notas: notas || null }).then(r => r.data),
+  pedirReapertura: (ambito: string, anio: number, mes: number, motivo: string) =>
+    api.post<{ codigo: string }>('/cierre/reaperturas', { ambito, anio, mes, motivo }).then(r => r.data),
+  aprobar: (codigo: string, comentario?: string | null) =>
+    api.post(`/cierre/reaperturas/${encodeURIComponent(codigo)}/aprobar`, { comentario: comentario || null }).then(r => r.data),
+  rechazar: (codigo: string, comentario: string) =>
+    api.post(`/cierre/reaperturas/${encodeURIComponent(codigo)}/rechazar`, { comentario }).then(r => r.data),
+}
+
+// ── Zonas y conductos de la CMDB (docs/CMDB_ZONAS_Y_CONDUCTOS.md) ──
+export type NivelesSL = Record<string, number>
+
+export interface ZonaDeSeguridad {
+  code: string; name: string; descripcion: string | null; sl_objetivo: NivelesSL; sl_alcanzado: NivelesSL; brecha: NivelesSL
+  cumple: boolean; cis: number; responsable: string | null
+}
+
+export interface ConductoDeSeguridad {
+  code: string; name: string; descripcion: string | null; origen: string; origen_nombre: string; destino: string
+  destino_nombre: string; protocolos: string | null; cifrado: boolean; sl_objetivo: NivelesSL; sl_alcanzado: NivelesSL
+  brecha: NivelesSL; cumple: boolean
+}
+
+export interface EstadoDeZonas {
+  requisitos: string[]; objetivo_por_defecto: number; zonas: ZonaDeSeguridad[]; conductos: ConductoDeSeguridad[]; cis_sin_zona: number
+}
+
+export interface ZonaIn { name: string; descripcion?: string | null; sl_objetivo?: NivelesSL; sl_alcanzado?: NivelesSL }
+export interface ConductoIn extends ZonaIn { origen: string; destino: string; protocolos?: string | null; cifrado?: boolean }
+
+const ZONAS = '/cmdb/zonas'
+export const zonasApi = {
+  estado: () => api.get<EstadoDeZonas>(ZONAS).then(r => r.data),
+  guardarZona: (codigo: string, datos: ZonaIn) => api.put(`${ZONAS}/${encodeURIComponent(codigo)}`, datos).then(r => r.data),
+  borrarZona: (codigo: string) => api.delete(`${ZONAS}/${encodeURIComponent(codigo)}`).then(r => r.data),
+  guardarConducto: (codigo: string, datos: ConductoIn) =>
+    api.put(`${ZONAS}/conductos/${encodeURIComponent(codigo)}`, datos).then(r => r.data),
+  borrarConducto: (codigo: string) => api.delete(`${ZONAS}/conductos/${encodeURIComponent(codigo)}`).then(r => r.data),
+  asignarCi: (ci: string, zona: string | null) => api.put(`${ZONAS}/cis/${encodeURIComponent(ci)}`, { zona }).then(r => r.data),
+}

@@ -297,17 +297,17 @@ cobertura:
     nota: CAPA como tareas con verificación de eficacia y SoD.
     evidencia: [app/services/certificaciones/auditorias.py]
   cierre-periodos-contables:
-    estado: parcial
-    nota: Periodos cerrados en el reconocimiento de ingresos; imputaciones, gastos y facturación sin cierre.
-    evidencia: [app/services/revenue_service.py]
+    estado: implementado
+    nota: Cierre común por ámbito (imputaciones, gastos, facturas, ingresos) con bloqueo de escritura por el ORM y reapertura con aprobación de otra persona y rastro (09-12-2026).
+    evidencia: [app/services/cierre_de_periodos.py, app/db/periodos_cerrados.py, app/services/revenue_service.py, docs/CIERRE_DE_PERIODOS.md]
   prevencion-fuga-datos:
     estado: parcial
     nota: Detección y bloqueo de datos personales hacia la IA; exportación e IA externa por nivel de clasificación (09-12-2026); sin DLP general.
     evidencia: [app/services/ai_governance.py, app/services/clasificacion.py]
   segmentacion-redes:
-    estado: parcial
-    nota: Redes separadas en docker-compose; sin zonas y conductos en la CMDB.
-    evidencia: [docker-compose.yml]
+    estado: implementado
+    nota: Redes separadas en docker-compose y, desde el 09-12-2026, zonas y conductos IEC 62443-3-2 en la CMDB con SL objetivo y alcanzado por requisito y CI asignados.
+    evidencia: [docker-compose.yml, app/services/cmdb_zonas.py, docs/CMDB_ZONAS_Y_CONDUCTOS.md]
 
 # Carencias del producto frente a la matriz (lista de partida de §5). estado: cubierta | implementada |
 # pendiente. Las pendientes se crean como tareas del proyecto del programa con su descripción.
@@ -366,7 +366,7 @@ carencias:
   descripcion: GET /api/v1/enterprise/audit-log/siem en ECS NDJSON o CEF, incremental por seq y auditada.
 - clave: cierre-periodos
   titulo: Cierre de periodos financieros sin modificación posterior
-  estado: pendiente
+  estado: implementada
   tamano: grande
   controles: [cierre-periodos-contables, controles-aplicacion]
   descripcion: >-
@@ -390,7 +390,7 @@ carencias:
     que tenga arreglo y documentar la aceptación del resto (la próxima versión lo exige).
 - clave: zonas-conductos
   titulo: Zonas y conductos en la CMDB (IEC 62443-3-2)
-  estado: pendiente
+  estado: implementada
   tamano: grande
   controles: [segmentacion-redes, seguridad-redes]
   descripcion: >-

@@ -140,6 +140,9 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
 
   // Finanzas
   { id: 'rates', grupo: 'finanzas', capacidad: 'tarifas.config', rutaAntigua: '/rate-cards', componente: pagina(() => import('../RateCardsPage')) },
+  // PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): cierre de periodos común (imputaciones, gastos, facturas, ingresos) y
+  // reapertura con aprobación de otra persona.
+  { id: 'cierre-de-periodos', grupo: 'finanzas', capacidad: 'cierre.gestionar', envolver: true, componente: pagina(() => import('../settings-sections/CierreDePeriodosSection')) },
   { id: 'user-costs', grupo: 'finanzas', capacidad: 'costes.config', rutaAntigua: '/user-costs', componente: pagina(() => import('../UserCostsPage')) },
   // 19-11-2026 (migración 189): plantillas de contrato, tipos de servicio, unidades de cobro y umbrales de proveedores.
   { id: 'proveedores', grupo: 'finanzas', capacidad: 'proveedores.config', componente: pagina(() => import('../proveedores/ConfigProveedores')) },

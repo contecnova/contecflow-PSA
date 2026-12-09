@@ -476,6 +476,11 @@ CAPACIDADES: dict[str, Capacidad] = {
     "clasificacion.asignar": _c(ADMIN_PM_JEFE, "Clasificación de la información: nivel de proyectos y tickets"),
     "cifrado.administrar": _c(ADMIN, "Cifrado en reposo: claves de la empresa, KMS, rotación e informe",
                               sonda=_get("/api/v1/cifrado/claves", True)),
+    "cierre.gestionar": _c(ADMIN_PM_RRHH, "Cierre de periodos: cerrar y pedir reapertura (imputaciones, gastos, "
+                           "facturas e ingresos)", sonda=_get("/api/v1/cierre/periodos", True)),
+    "cierre.aprobar": _c(ADMIN, "Cierre de periodos: aprobar o rechazar reaperturas de otros (SoD)"),
+    "cmdb.zonas": _c(ADMIN_PM, "CMDB: zonas y conductos (IEC 62443-3-2) con niveles de seguridad",
+                     sonda=_get("/api/v1/cmdb/zonas", True)),
     "conocimiento.preguntar": _c(INTERNOS, "Documentos: preguntar a los documentos que puedo leer (respuesta con cita)",
                                  sonda=_get("/api/v1/conocimiento/preguntas", True)),
 }

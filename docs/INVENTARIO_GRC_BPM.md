@@ -506,6 +506,12 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
   `READ_PROTOTYPE` (cada lectura de lo marcado como prototipo, TISAX) y `EXPORT` de proyectos con las filas excluidas.
   **Privilegios:** `clasificacion.administrar` (admin), `clasificacion.asignar` (admin, PM, jefe de equipo).
   **RGPD:** sin datos personales nuevos. Efectos con la base D6 (exportación e IA externa, regla única).
+- **Cierre de periodos:** auditoría `CLOSE`, `REQUEST`, `APPROVE`/`REJECT`, `REOPEN`, `EXPIRE` en
+  `periodos_cerrados`; bloqueo por `before_flush` (`app/db/periodos_cerrados.py`). **SoD:** quien pide la reapertura no
+  la aprueba; la aprobación va por rol (no se eleva). **Privilegios:** `cierre.gestionar` (admin, PM, RRHH),
+  `cierre.aprobar` (admin). **RGPD:** sin datos personales nuevos.
+- **Zonas y conductos:** auditoría `CREATE`/`UPDATE`/`DELETE` de zonas y conductos y `ZONE_ASSIGN` de CI.
+  **Privilegios:** `cmdb.zonas` (admin, PM). **RGPD:** solo el responsable de la zona.
 - **Cifrado en reposo:** auditoría `CREATE`, `ROTATE`, `REENCRYPT`, `VERIFY` y `GENERATE` en `claves_de_cifrado` (nunca
   la clave de datos, su sobre ni la clave maestra; referencia enmascarada). **Privilegios:** `cifrado.administrar`
   (admin). **RGPD:** sin datos personales nuevos; borrar las claves es borrado criptográfico (aviso en el CHANGELOG).

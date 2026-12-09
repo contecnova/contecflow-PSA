@@ -166,10 +166,10 @@ Recorrido del código frente a la matriz del programa. La tabla viva está en
 | Clasificación de la información y prototipos | **Implementada 09-12-2026** (PENDIENTE 54) | `app/services/clasificacion.py`, [clasificacion_de_la_informacion.md](clasificacion_de_la_informacion.md) |
 | Gestión de claves y cifrado en reposo demostrable | **Implementada 09-12-2026** (PENDIENTE 54); prueba con KMS real, del usuario | `app/services/cifrado/`, [cifrado_en_reposo.md](cifrado_en_reposo.md) |
 | Exportación a SIEM | **Implementada ahora** | `GET /api/v1/enterprise/audit-log/siem` (ECS NDJSON o CEF, incremental por `seq`) |
-| Cierre de periodos sin modificación posterior | Parcial; resto pendiente (tarea) | Existe en reconocimiento de ingresos; falta cierre común |
+| Cierre de periodos sin modificación posterior | **Implementada 09-12-2026** (PENDIENTE 54) | `app/services/cierre_de_periodos.py`, `app/db/periodos_cerrados.py`, [CIERRE_DE_PERIODOS.md](../CIERRE_DE_PERIODOS.md) |
 | Vulnerabilidades y aviso a clientes | **Implementada ahora** | Análisis obligatorio por versión, `SECURITY.md`, registro de avisos, `POST /certificaciones/contecflow/avisos-seguridad` |
 | Avisos de npm abiertos | Pendiente (tarea pequeña) | Revisarlos; la próxima versión no sale sin cerrarlos o aceptarlos |
-| Zonas y conductos en la CMDB | Pendiente (tarea) | Grande: modelo de zonas/conductos con SL |
+| Zonas y conductos en la CMDB | **Implementada 09-12-2026** (PENDIENTE 54) | `app/services/cmdb_zonas.py`, [CMDB_ZONAS_Y_CONDUCTOS.md](../CMDB_ZONAS_Y_CONDUCTOS.md) |
 | Desarrollo seguro (revisión, SBOM, firma) | **Implementada ahora** | Este documento y `scripts/release.py` |
 | Modelado de amenazas, pruebas de intrusión, prueba de DR | Pendiente (tareas) | Trabajo de organización y de terceros |
 

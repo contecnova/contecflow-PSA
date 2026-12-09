@@ -32,7 +32,7 @@ Routes:
   Dashboard:
     GET    /dashboard
 """
-from fastapi import APIRouter, Body, Depends, Response
+from fastapi import APIRouter, Body, Depends, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -205,12 +205,18 @@ def close_period(
 def reopen_period(
     year: int,
     month: int,
+    motivo: Optional[str] = Query(default=None, max_length=2000, description="Motivo de la reapertura (PENDIENTE 54)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
 ):
     enforce_abac(db, current_user, "revenue_period_close", f"{year}-{month}", action="delete")
-    svc.reopen_period(db, current_user.organization_id, year, month, current_user.id)
-    return APIResponse.ok(data={"ok": True})
+    # PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): ya no se reabre directo; se pide la reapertura y la aprueba otra
+    # persona con `cierre.aprobar` (SoD). Antes reabría quien lo pedía, sin segunda persona.
+    from app.services import cierre_de_periodos
+    from app.services.textos_de_salida import texto as _texto
+    pedida = cierre_de_periodos.pedir_reapertura(db, current_user, "ingresos", year, month,
+                                                 motivo or _texto("cierre.motivo_desde_ingresos"))
+    return APIResponse.ok(data={"ok": True, "pendiente": True, "reapertura": pedida["codigo"]})
 
 
 # ── Manual recognition trigger ─────────────────────────────────────────────────

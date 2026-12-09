@@ -264,3 +264,125 @@ def test_clasificacion_impide_ia_externa_en_tickets(client, db, admin_token, dev
     # Y un empleado sin `clasificacion.asignar` no cambia el nivel.
     r = client.put("/api/v1/clasificacion/tickets/TCK-CLS-1", headers=auth(dev_token), json={"nivel": "publico"})
     assert r.status_code == 403
+
+
+# ── 4. Cierre de periodos común ───────────────────────────────────────────────
+
+def _mes_pasado():
+    from datetime import date
+    hoy = date.today()
+    return (hoy.year, hoy.month - 1) if hoy.month > 1 else (hoy.year - 1, 12)
+
+
+def _gasto(db, user, dia):
+    from app.models.expenses import Expense
+    return Expense(organization_id=user.organization_id, code=f"EXP-{dia.isoformat()}", user_id=user.id,
+                   category="travel", description="Taxi", amount=10, expense_date=dia)
+
+
+def test_cierre_bloquea_escrituras_y_reabre_con_sod(client, db, admin_token, hr_token):
+    from datetime import date
+    from app.models.billing_reports import Invoice, InvoiceStatus
+    anio, mes = _mes_pasado()
+    dia = date(anio, mes, 15)
+    admin = _usuario(db, "admin")
+    db.add(_gasto(db, admin, dia))
+    factura = Invoice(organization_id=admin.organization_id, number="INV-CIERRE-1", issue_date=dia,
+                      status=InvoiceStatus.draft)
+    db.add(factura)
+    db.commit()
+    r = client.post("/api/v1/cierre/periodos", headers=auth(hr_token), json={"ambito": "gastos", "anio": anio, "mes": mes})
+    assert r.status_code == 200, r.text
+    client.post("/api/v1/cierre/periodos", headers=auth(hr_token), json={"ambito": "facturas", "anio": anio, "mes": mes})
+    assert client.post("/api/v1/cierre/periodos", headers=auth(hr_token),
+                       json={"ambito": "gastos", "anio": anio + 1, "mes": 12}).json()["code"] == "cierre_periodo_futuro"
+    # Ni alta, ni cambio, ni baja en el mes cerrado, venga de donde venga (ORM directo).
+    db.expire_all()
+    db.add(_gasto(db, admin, date(anio, mes, 20)))
+    with pytest.raises(ErrorDeDominio) as exc:
+        db.flush()
+    assert exc.value.code == "periodo_cerrado"
+    db.rollback()
+    from app.models.expenses import Expense
+    g = db.query(Expense).filter(Expense.code == f"EXP-{dia.isoformat()}").first()
+    g.amount = 99
+    with pytest.raises(ErrorDeDominio):
+        db.flush()
+    db.rollback()
+    # Cobrar una factura de un periodo cerrado sí se puede; cambiar su importe no.
+    f = db.query(Invoice).filter(Invoice.number == "INV-CIERRE-1").first()
+    f.status, f.paid_date = InvoiceStatus.paid, date.today()
+    db.commit()
+    f.total = 1000
+    with pytest.raises(ErrorDeDominio):
+        db.flush()
+    db.rollback()
+    # Reapertura: la pide RRHH; quien la pide no aprueba; la aprueba el admin.
+    r = client.post("/api/v1/cierre/reaperturas", headers=auth(hr_token),
+                    json={"ambito": "gastos", "anio": anio, "mes": mes, "motivo": "Gasto mal imputado"})
+    assert r.status_code == 200, r.text
+    codigo = r.json()["data"]["codigo"]
+    assert codigo.startswith("RPE-")
+    assert client.post(f"/api/v1/cierre/reaperturas/{codigo}/aprobar", headers=auth(hr_token), json={}).status_code == 403
+    r = client.post(f"/api/v1/cierre/reaperturas/{codigo}/aprobar", headers=auth(admin_token), json={"comentario": "ok"})
+    assert r.status_code == 200 and r.json()["data"]["estado"] == "aprobada"
+    db.expire_all()
+    db.add(_gasto(db, admin, date(anio, mes, 21)))
+    db.commit()
+    acciones = {a for (a,) in db.query(AuditLog.action).filter(AuditLog.resource == "periodos_cerrados")}
+    assert {"CLOSE", "REQUEST", "APPROVE", "REOPEN"} <= acciones
+    estado = client.get("/api/v1/cierre/periodos", headers=auth(admin_token)).json()["data"]
+    assert [p["ambito"] for p in estado["periodos"]] == ["facturas"] and estado["puede_aprobar"] is True
+
+
+def test_cierre_sod_misma_persona_e_ingresos(client, db, admin_token):
+    anio, mes = _mes_pasado()
+    r = client.post("/api/v1/cierre/periodos", headers=auth(admin_token), json={"ambito": "ingresos", "anio": anio, "mes": mes})
+    assert r.status_code == 200, r.text
+    from app.models.revenue import RevenuePeriodClose
+    assert db.query(RevenuePeriodClose).count() == 1
+    # Reabrir desde ingresos ya no reabre: pide la reapertura.
+    r = client.delete(f"/api/v1/revenue-recognition/period-closes/{anio}/{mes}", headers=auth(admin_token),
+                      params={"motivo": "Revisión del contrato"})
+    assert r.status_code == 200 and r.json()["data"]["pendiente"] is True
+    codigo = r.json()["data"]["reapertura"]
+    assert db.query(RevenuePeriodClose).count() == 1
+    r = client.post(f"/api/v1/cierre/reaperturas/{codigo}/aprobar", headers=auth(admin_token), json={})
+    assert r.status_code == 409 and r.json()["code"] == "cierre_sod_misma_persona"
+
+
+# ── 5. Zonas y conductos (IEC 62443-3-2) ──────────────────────────────────────
+
+def test_zonas_conductos_y_ci(client, db, admin_token, dev_token):
+    from app.models.service_desk._enums import CIType
+    from app.models.service_desk.cmdb import ConfigurationItem
+    admin = _usuario(db, "admin")
+    db.add(ConfigurationItem(organization_id=admin.organization_id, code="CI-PLC-1", name="PLC línea 1",
+                             ci_type=CIType.server))
+    db.commit()
+    assert client.get("/api/v1/cmdb/zonas", headers=auth(dev_token)).status_code == 403
+    r = client.put("/api/v1/cmdb/zonas/Z-OT", headers=auth(admin_token),
+                   json={"name": "Planta (OT)", "sl_objetivo": {"iac": 3, "dc": 3}, "sl_alcanzado": {"iac": 2}})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["sl_objetivo"]["iac"] == 3 and r.json()["data"]["sl_objetivo"]["uc"] == 2   # por defecto
+    client.put("/api/v1/cmdb/zonas/Z-IT", headers=auth(admin_token), json={"name": "Oficina (IT)"})
+    assert client.put("/api/v1/cmdb/zonas/Z-X", headers=auth(admin_token),
+                      json={"name": "Mal", "sl_objetivo": {"iac": 7}}).json()["code"] == "cmdb_sl_no_valido"
+    assert client.put("/api/v1/cmdb/zonas/conductos/C-1", headers=auth(admin_token),
+                      json={"name": "Mismo", "origen": "Z-OT", "destino": "Z-OT"}).json()["code"] == "cmdb_conducto_misma_zona"
+    r = client.put("/api/v1/cmdb/zonas/conductos/C-1", headers=auth(admin_token),
+                   json={"name": "OT a IT", "origen": "Z-OT", "destino": "Z-IT", "protocolos": "OPC UA/4840", "cifrado": True})
+    assert r.status_code == 200, r.text
+    assert client.put("/api/v1/cmdb/zonas/cis/CI-PLC-1", headers=auth(admin_token), json={"zona": "Z-OT"}).status_code == 200
+    d = client.get("/api/v1/cmdb/zonas", headers=auth(admin_token)).json()["data"]
+    ot = next(z for z in d["zonas"] if z["code"] == "Z-OT")
+    assert ot["cis"] == 1 and ot["brecha"]["iac"] == 1 and ot["brecha"]["dc"] == 3 and ot["cumple"] is False
+    assert d["conductos"][0]["origen"] == "Z-OT" and d["conductos"][0]["destino_nombre"] == "Oficina (IT)"
+    # Baja de la zona: el CI queda sin zona y el conducto de baja.
+    assert client.delete("/api/v1/cmdb/zonas/Z-OT", headers=auth(admin_token)).status_code == 200
+    d = client.get("/api/v1/cmdb/zonas", headers=auth(admin_token)).json()["data"]
+    assert [z["code"] for z in d["zonas"]] == ["Z-IT"] and d["conductos"] == [] and d["cis_sin_zona"] >= 1
+    acciones = {(r_, a) for r_, a in db.query(AuditLog.resource, AuditLog.action).filter(
+        AuditLog.resource.in_(("cmdb_zonas", "cmdb_conductos", "sd_configuration_items")))}
+    assert {("cmdb_zonas", "CREATE"), ("cmdb_conductos", "CREATE"), ("sd_configuration_items", "ZONE_ASSIGN"),
+            ("cmdb_zonas", "DELETE")} <= acciones

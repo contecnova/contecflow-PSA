@@ -221,12 +221,12 @@ def asignar(db, user, tipo: str, codigo: str, clave: Optional[str]) -> dict:
     if tipo == "proyecto":
         from app.models.project import Project
         from app.services.project_service import scope_projects_query
-        objeto = scope_projects_query(db.query(Project), db, user).filter(Project.code == codigo).first()
+        objeto = scope_projects_query(db.query(Project), db, user).filter(Project.organization_id == org, Project.code == codigo).first()
         recurso, nombre = "projects", lambda o: f"{o.code} · {o.name}"
     elif tipo == "ticket":
         from app.models.service_desk.tickets import Ticket
         from app.services.service_desk.scoping import scope_ticket_query
-        objeto = scope_ticket_query(db.query(Ticket), db, user).filter(Ticket.number == codigo).first()
+        objeto = scope_ticket_query(db.query(Ticket), db, user).filter(Ticket.organization_id == org, Ticket.number == codigo).first()
         recurso, nombre = "sd_tickets", lambda o: f"{o.number} · {o.title}"
     else:
         raise error(404, "no_encontrado", que=tipo)
