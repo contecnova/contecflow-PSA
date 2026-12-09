@@ -29,6 +29,16 @@
   border-radius: var(--radius-sm);
 }
 
+/* PENDIENTE 37: vista de la cámara al leer el QR del ámbito. */
+.aud-qr-video {
+  display: block;
+  width: 100%;
+  max-height: 50vh;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
 .aud-datos {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);

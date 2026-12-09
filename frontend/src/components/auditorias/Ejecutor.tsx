@@ -22,6 +22,7 @@ import { CLAVES_AUD, audApi, urlDeEvidencia, urlDeImagen } from '../../services/
 import type { FichaAud } from '../../services/api/auditorias'
 import CampoDePregunta from '../formularios/CampoDePregunta'
 import Firma from './Firma'
+import { comoFichero, prepararEvidencia } from '../../lib/auditorias/fotos'
 import { textoEn } from './comun'
 
 interface Props {
@@ -117,9 +118,11 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
   }
 
   const subir = useMutation({
-    mutationFn: ({ pregunta, fichero, tipo }: { pregunta: string; fichero: File | Blob; tipo: 'foto' | 'video' | 'adjunto' }) =>
-      audApi.subirEvidencia(ficha.id, fichero instanceof File ? fichero : new File([fichero], `${pregunta}.png`, { type: 'image/png' }),
-        { tipo, pregunta }),
+    mutationFn: async ({ pregunta, fichero, tipo, anotada }: { pregunta: string; fichero: File | Blob; tipo: 'foto' | 'video' | 'adjunto'; anotada?: boolean }) => {
+      // PENDIENTE 37: la foto sin EXIF y en su tope; el vídeo comprimido en el navegador (topes de la empresa).
+      const listo = await prepararEvidencia(fichero, tipo, ficha.politica_evidencias ?? {})
+      return audApi.subirEvidencia(ficha.id, comoFichero(listo, fichero, pregunta), { tipo, pregunta, anotada })
+    },
     onSuccess: (e, { pregunta }) => {
       // En las preguntas de foto, adjunto o firma el valor es la lista de sus evidencias.
       const p = definicion.secciones.flatMap(s => s.preguntas).find(x => x.clave === pregunta)
@@ -185,7 +188,7 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
                     disabled={!puedeEscribir} urlImagen={urlDeImagen} onChange={c => responder(p.clave, c)}
                     evidencias={{
                       lista: evidenciasDe[p.clave] ?? [], subiendo: subir.isPending && subir.variables?.pregunta === p.clave,
-                      onSubir: (fichero, tipo) => subir.mutate({ pregunta: p.clave, fichero, tipo }),
+                      onSubir: (fichero, tipo, o) => subir.mutate({ pregunta: p.clave, fichero, tipo, anotada: o?.anotada }),
                       onQuitar: editable ? id => quitar.mutate(id) : undefined, urlDe: urlDeEvidencia,
                       onFirmar: () => setFirmaDe(p.clave), ubicacionPermitida: !!ficha.ubicacion_permitida,
                     }} />

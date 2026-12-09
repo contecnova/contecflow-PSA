@@ -80,7 +80,9 @@ def politica(db: Session, org: str) -> dict:
             "dias_descarga": int(c.dias_descarga if c.dias_descarga is not None else DEFECTOS["dias_descarga"]),
             "borrar_local_al_salir": bool(c.borrar_local_al_salir),
             "fotos_max": int(c.fotos_max or 0), "foto_max_kb": int(c.foto_max_kb or 0),
-            "firma_exigida": bool(c.firma_exigida), "ubicacion_permitida": bool(c.ubicacion_permitida)}
+            "firma_exigida": bool(c.firma_exigida), "ubicacion_permitida": bool(c.ubicacion_permitida),
+            # PENDIENTE 37: tope del vídeo, que el dispositivo comprime antes de subirlo (migración 274).
+            "video_max_kb": int(c.video_max_kb if c.video_max_kb is not None else DEFECTOS["video_max_kb"])}
 
 
 def descargables(db: Session, usuario) -> dict:
@@ -109,8 +111,9 @@ def descargables(db: Session, usuario) -> dict:
 # ── El paquete que se lleva el dispositivo ───────────────────────────────────
 
 def _ambito_minimo(db: Session, a: AudAuditoria) -> Optional[dict]:
-    """Solo lo que hace falta en el sitio: nombre, código, nivel, la ruta por nombres y el QR (para comprobar el
-    lugar). Ni responsables ni enlaces a otras entidades."""
+    """Solo lo que hace falta en el sitio: nombre, código, nivel, la ruta por nombres y la HUELLA del QR (PENDIENTE
+    37: el dispositivo comprueba lo leído con la cámara sin conocer el código, y el servidor lo vuelve a comprobar al
+    empezar o enviar). Ni responsables ni enlaces a otras entidades."""
     amb = db.get(AudAmbito, a.ambito_id) if a.ambito_id else None
     if amb is None or amb.organization_id != a.organization_id:
         return None
@@ -118,7 +121,8 @@ def _ambito_minimo(db: Session, a: AudAuditoria) -> Optional[dict]:
     nombres = {x.id: x.nombre for x in db.query(AudAmbito).filter(AudAmbito.organization_id == a.organization_id,
                                                                  AudAmbito.id.in_(ids))} if ids else {}
     return {"id": amb.id, "codigo": amb.codigo, "nombre": amb.nombre, "nivel": amb.nivel,
-            "ruta": [nombres[x] for x in ids if x in nombres] or [amb.nombre], "codigo_qr": amb.codigo_qr}
+            "ruta": [nombres[x] for x in ids if x in nombres] or [amb.nombre],
+            "qr_huella": hashlib.sha256(amb.codigo_qr.encode()).hexdigest() if amb.codigo_qr else None}
 
 
 def _imagenes(defi: dict) -> list[str]:
@@ -191,13 +195,24 @@ def paquete(db: Session, usuario, auditoria_id: str, dispositivo: Optional[str] 
 def _ser_copia(db: Session, c: AudCopiaSinConexion, a: Optional[AudAuditoria] = None) -> dict:
     a = a or db.get(AudAuditoria, c.auditoria_id)
     return {"id": c.id, "auditoria_id": c.auditoria_id, "codigo": a.codigo if a else None,
-            "estado_auditoria_ahora": a.estado if a else None, "user_id": c.user_id, "autor": nombre_de(db, c.user_id),
+            "estado_auditoria_ahora": a.estado if a else None, "user_id": c.user_id,
+            # PENDIENTE 37: la copia de una persona de fuera lleva el nombre de su entidad (auditor, proveedor o
+            # cliente), nunca su clave.
+            "autor": nombre_de(db, c.user_id) if c.user_id else _autor_externo(db, c, a),
+            "de_fuera": bool(c.externo),
             "dispositivo": c.dispositivo, "motivo": c.motivo, "estado_auditoria": c.estado_auditoria,
             "bloqueada_por": nombre_de(db, c.bloqueada_por) if c.bloqueada_por else None,
             "respuestas": c.respuestas or [], "evidencias": c.evidencias or [],
             "capturado_desde": iso(c.capturado_desde), "capturado_hasta": iso(c.capturado_hasta),
             "recibida_en": iso(c.recibida_en), "estado": c.estado, "resuelta_por": nombre_de(db, c.resuelta_por),
             "resuelta_en": iso(c.resuelta_en), "resolucion": c.resolucion}
+
+
+def _autor_externo(db: Session, c: AudCopiaSinConexion, a: Optional[AudAuditoria]) -> Optional[str]:
+    if not c.externo or a is None:
+        return None
+    from app.services.auditorias.externos import _nombre_del_destino
+    return _nombre_del_destino(db, a)
 
 
 def _copia_visible(db: Session, usuario, copia_id: str) -> tuple[AudCopiaSinConexion, AudAuditoria]:
@@ -442,7 +457,9 @@ def descartar(db: Session, usuario, copia_id: str, motivo: Optional[str]) -> dic
 # ── Configuración de la empresa (auditorias.administrar) ─────────────────────
 
 CAMPOS_DE_CONFIGURACION = ("dias_copia_local", "dias_descarga", "borrar_local_al_salir", "ubicacion_permitida",
-                           "fotos_max", "foto_max_kb")
+                           "fotos_max", "foto_max_kb", "video_max_kb")
+#: Tope del vídeo (KB) que puede fijar la empresa (PENDIENTE 37).
+VIDEO_MAX_KB = 512000
 
 
 def ver_configuracion(db: Session, usuario) -> dict:
@@ -455,7 +472,7 @@ def guardar_configuracion(db: Session, usuario, datos: dict) -> dict:
     antes = politica(db, org)
     rangos = {"dias_copia_local": (DIAS_COPIA_MIN, DIAS_COPIA_MAX),
               "dias_descarga": (DIAS_DESCARGA_MIN, DIAS_DESCARGA_MAX), "fotos_max": (0, 100),
-              "foto_max_kb": (0, 51200)}
+              "foto_max_kb": (0, 51200), "video_max_kb": (0, VIDEO_MAX_KB)}
     for k in CAMPOS_DE_CONFIGURACION:
         if k not in datos or datos[k] is None:
             continue

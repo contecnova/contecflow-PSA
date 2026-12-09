@@ -4,7 +4,7 @@
  * firma en pantalla, ubicación solo si el tipo la permite). La evaluación no está aquí: es la común
  * (`lib/formularios/evaluar.ts`, gemela de la del servidor).
  */
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Camera, MapPin, Paperclip, Trash2 } from 'lucide-react'
 import {
   Aviso, Button, Checkbox, DateInput, FormField, GrupoDeOpciones, IconButton, Input, Segmentado, Select, Textarea,
@@ -12,12 +12,14 @@ import {
 import { useAppT } from '../../i18n/AppLangContext'
 import type { PreguntaDef, Respuesta } from '../../lib/formularios/evaluar'
 import { textoEn } from './comun'
+import AnotarFoto from './AnotarFoto'
 
 /** Evidencias reales (ejecutor). Sin esto, la pregunta se simula (vista previa). */
 export interface EvidenciasDeCampo {
   lista: { id: string; tipo: string }[]
   subiendo?: boolean
-  onSubir: (fichero: File, tipo: 'foto' | 'video' | 'adjunto') => void
+  /** `anotada`: la foto se revisó en `AnotarFoto` y se difuminó o marcó algo (PENDIENTE 37). */
+  onSubir: (fichero: File, tipo: 'foto' | 'video' | 'adjunto', opciones?: { anotada?: boolean }) => void
   onQuitar?: (id: string) => void
   urlDe: (id: string) => string
   /** F5: abrir la evidencia por el canal (enlace del externo o portal) cuando un `href` no lleva la sesión. */
@@ -47,6 +49,8 @@ export default function CampoDePregunta({ p, idioma, valor, obligatoria, onChang
   const t = traducir ?? appT
   const foto = useRef<HTMLInputElement>(null)
   const adjunto = useRef<HTMLInputElement>(null)
+  // PENDIENTE 37: toda foto se revisa antes de guardarla (difuminar caras y datos de más; marcar lo importante).
+  const [porAnotar, setPorAnotar] = useState<File | null>(null)
   const texto = textoEn(p.textos, idioma) || p.clave
   const ayuda = textoEn(p.ayudas ?? null, idioma) || undefined
   const v = valor?.valor
@@ -61,13 +65,18 @@ export default function CampoDePregunta({ p, idioma, valor, obligatoria, onChang
   const alElegir = (tipo: 'foto' | 'adjunto') => (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (f && evidencias) evidencias.onSubir(f, tipo === 'foto' && f.type.startsWith('video/') ? 'video' : tipo)
+    if (!f || !evidencias) return
+    if (tipo === 'foto' && f.type.startsWith('image/')) { setPorAnotar(f); return }
+    evidencias.onSubir(f, tipo === 'foto' && f.type.startsWith('video/') ? 'video' : tipo)
   }
   const entradas = evidencias ? (
     <>
       <input ref={foto} type="file" hidden accept="image/*,video/*" capture="environment" aria-hidden="true" tabIndex={-1}
         onChange={alElegir('foto')} />
       <input ref={adjunto} type="file" hidden aria-hidden="true" tabIndex={-1} onChange={alElegir('adjunto')} />
+      {porAnotar && (
+        <AnotarFoto fichero={porAnotar} traducir={t} onClose={() => setPorAnotar(null)}
+          onUsar={(foto, anotada) => { setPorAnotar(null); evidencias.onSubir(foto, 'foto', { anotada }) }} />)}
     </>) : null
   const listaDeEvidencias = evidencias && evidencias.lista.length > 0 ? (
     <ul className="frm-lista">

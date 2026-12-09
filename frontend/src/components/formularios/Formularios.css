@@ -121,3 +121,17 @@
   flex-direction: column;
   gap: var(--space-1);
 }
+
+/* PENDIENTE 37: revisar y anotar la foto antes de guardarla (difuminar caras, marcar). */
+.frm-anotar {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 60vh;
+  margin-inline: auto;
+  touch-action: none;
+  cursor: crosshair;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}

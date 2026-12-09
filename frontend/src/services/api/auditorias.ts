@@ -64,6 +64,18 @@ export interface RespuestaGuardada {
 export interface PermisosAud {
   empezar?: boolean; responder?: boolean; cambiar_tras_envio?: boolean; firmar_auditado?: boolean; editar?: boolean
   revisar?: boolean; cerrar?: boolean; anular?: boolean; hallazgos?: boolean; informe?: boolean
+  /** PENDIENTE 37: auditoría in situ desde esta autoevaluación. */
+  in_situ?: boolean
+}
+/** PENDIENTE 37 (docs/AUDITORIAS.md §17): enlace entre una autoevaluación y su auditoría in situ (código, nunca id a la vista). */
+export interface EnlaceAud { id: string; codigo: string; titulo: string | null; estado: string }
+/** Topes de evidencias de la empresa (foto y vídeo se preparan en el navegador antes de subir). */
+export interface PoliticaEvidencias { fotos_max: number; foto_max_kb: number; video_max_kb: number }
+/** Ámbito auditado (Configuración › Ámbitos). */
+export interface AmbitoGestion {
+  id: string; padre_id: string | null; padre: string | null; codigo: string | null; nombre: string; nivel: string
+  profundidad: number; responsable_id: string | null; responsable: string | null; objeto_tipo: string | null
+  activo: boolean; tiene_qr: boolean
 }
 export interface FichaAud extends ResumenAud {
   hallazgos: HallazgoAud[]
@@ -83,6 +95,13 @@ export interface FichaAud extends ResumenAud {
   evaluacion?: Evaluacion
   ubicacion_permitida?: boolean
   resultado?: string | null
+  // PENDIENTE 37: QR del ámbito leído en el sitio, política de evidencias e in situ.
+  ambito_qr_en?: string | null
+  ambito_qr_coincide?: boolean | null
+  ambito_qr_huella?: string | null
+  politica_evidencias?: PoliticaEvidencias
+  origen_auditoria?: EnlaceAud | null
+  auditorias_in_situ?: EnlaceAud[]
 }
 export interface ElementoBandeja {
   clase: string; origen: string; id: string; codigo: string; titulo: string | null; estado: string
@@ -106,6 +125,8 @@ const MULTIPART = { headers: { 'Content-Type': 'multipart/form-data' } }
 export const CLAVES_AUD = {
   todo: ['aud'] as const,
   catalogo: ['aud', 'catalogo'] as const,
+  ambitos: (todos: boolean) => ['aud', 'ambitos', todos] as const,
+  qr: (codigo: string) => ['aud', 'qr', codigo] as const,
   bandeja: (origen?: string) => ['aud', 'bandeja', origen ?? ''] as const,
   panel: (origen?: string) => ['aud', 'panel', origen ?? ''] as const,
   lista: (f: Datos) => ['aud', 'lista', f] as const,
@@ -150,6 +171,14 @@ export const audApi = {
     return D<FichaAud>(api.post(`${B}/${id}/firmas`, fd, MULTIPART))
   },
   enviar: (id: string, d: Datos = {}) => D<FichaAud>(api.post(`${B}/${id}/enviar`, d)),
+  // PENDIENTE 37 (docs/AUDITORIAS.md §17): ámbitos y su QR, leer un QR y auditoría in situ.
+  ambitos: (todos = false) => D<AmbitoGestion[]>(api.get(`${B}/ambitos`, { params: { todos } })),
+  crearAmbito: (d: Datos) => D<AmbitoGestion>(api.post(`${B}/ambitos`, d)),
+  editarAmbito: (id: string, d: Datos) => D<AmbitoGestion>(api.patch(`${B}/ambitos/${id}`, d)),
+  nuevoQr: (id: string) => D<AmbitoGestion>(api.post(`${B}/ambitos/${id}/qr`)),
+  etiquetaQr: (id: string) => api.get(`${B}/ambitos/${id}/qr`, { responseType: 'blob' }).then(r => r.data as Blob),
+  porQr: (codigo: string) => D<{ ambito: AmbitoGestion; auditorias: ResumenAud[] }>(api.get(`${B}/ambitos/qr/${encodeURIComponent(codigo)}`)),
+  inSitu: (id: string, d: Datos = {}) => D<FichaAud>(api.post(`${B}/${id}/in-situ`, d)),
   revisar: (id: string, hallazgos?: Datos[]) => D<FichaAud>(api.post(`${B}/${id}/revisar`, { hallazgos })),
   cerrar: (id: string, conclusion: string, resultado?: string) =>
     D<FichaAud>(api.post(`${B}/${id}/cerrar`, { conclusion, resultado })),

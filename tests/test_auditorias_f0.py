@@ -66,6 +66,12 @@ def test_migracion_225_encadenada_y_igual_que_los_modelos():
     spec.loader.exec_module(m241)
     for tabla, cols in m241.nombres_de_columnas().items():
         posteriores[tabla] = posteriores.get(tabla, set()) | cols
+    # En campo (migración 274, PENDIENTE 37; docs/AUDITORIAS.md §17): vídeo, in situ, QR del ámbito y copias de fuera.
+    spec = importlib.util.spec_from_file_location("m274", REPO / "alembic" / "versions" / "274_auditorias_en_campo.py")
+    m274 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m274)
+    for tabla, cols in m274.nombres_de_columnas().items():
+        posteriores[tabla] = posteriores.get(tabla, set()) | cols
     for tabla in m.TABLAS:
         cols = {c.name: c for c in definicion[tabla][0] if isinstance(c, sa.Column)}
         assert cols["organization_id"].nullable is False, tabla

@@ -629,6 +629,11 @@ Inventario medido y lo que se arregló: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_B
     Vigilante nuevo en `tests/test_bpm_catalogo_traducible.py`: `test_ningun_diagrama_propio_queda_sin_sembrar`. Un
     registro que una empresa hubiera guardado con una clave retirada no se pierde: `BPMPage` lo enseña como proceso
     propio. Los 11 sembrados entran en cada empresa al arrancar (`sincronizar_catalogo_sembrado`).
+- **Auditorías en campo (09-12-2026, PENDIENTE 37; docs/AUDITORIAS.md §17).** `supplier_audit`: el último paso es
+  ya la auditoría in situ que nace de la autoevaluación (a mano o sola si llega en rojo y la empresa lo pide; mismo
+  formulario y ámbito, por dentro). `audit_execution`: el paso de respuestas recoge la foto revisada (caras
+  difuminadas), el vídeo comprimido en el dispositivo, el QR del ámbito leído en el sitio y el trabajo sin conexión
+  también para quien la hace desde fuera. Backend y es/en/zh; mismo número de pasos.
 - **Pendiente de decisión del usuario (09-12-2026, PENDIENTE 38)**: procesos BPMN de **plantilla global**
   (`bpmn_processes.organization_id` NULL, permitido en `app/db/empresa_obligatoria.py`; `_filtro_de_claves_visibles`
   los enseña a todas las empresas) frente a `bpmn_process_versions.organization_id` NOT NULL: una global no puede tener

@@ -69,10 +69,15 @@ def _guardar_documento(db: Session, usuario, fichero, contenido: bytes, titulo: 
 
 
 def _limite_kb(db: Session, org: str, tipo: str, contenido: bytes) -> None:
-    if tipo == "foto":
-        maximo = int(config(db, org).foto_max_kb or 0)
-        if maximo and len(contenido) > maximo * 1024:
-            raise error(413, "aud_foto_demasiado_grande", kb=maximo)
+    """Topes de la empresa: la foto (`foto_max_kb`) y, desde la 274 (PENDIENTE 37), el vídeo (`video_max_kb`), que
+    el dispositivo ya comprime antes de subirlo (`frontend/src/lib/auditorias/fotos.ts`). 0 = sin tope propio (manda
+    el de subida de Documentos)."""
+    if tipo not in ("foto", "video"):
+        return
+    c = config(db, org)
+    maximo = int((c.foto_max_kb if tipo == "foto" else c.video_max_kb) or 0)
+    if maximo and len(contenido) > maximo * 1024:
+        raise error(413, "aud_foto_demasiado_grande" if tipo == "foto" else "aud_video_demasiado_grande", kb=maximo)
 
 
 def subir(db: Session, usuario, auditoria_id: str, fichero, contenido: bytes, *, tipo: str,

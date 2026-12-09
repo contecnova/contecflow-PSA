@@ -14,7 +14,7 @@
 # (sin_periodo | mes_en_curso | ultimos_3_meses | ultimos_12_meses | proximas_12_semanas),
 # `grano` (day|week|month|quarter|year), `limite` (0 = el máximo de la empresa).
 # Subir `version` cuando cambie algo.
-version: 2
+version: 3
 
 informes:
   - clave: exec_kpi_summary
@@ -223,3 +223,57 @@ informes:
     descripcion: {es: "Tickets creados y resueltos por periodo.", en: "Tickets created and resolved by period.", zh: "按期间统计的新建与已解决工单。"}
     bloques:
       - {metrica: ticket_volume_trend, periodo: ultimos_3_meses}
+
+  # ── Auditorías: paneles predefinidos (09-12-2026, PENDIENTE 37; docs/AUDITORIAS.md §17.5, propuesta §4.8) ──────
+  # Solo métricas del catálogo (`metricas.yaml`, categoría `auditorias`, capacidad `auditorias.gestionar`): quien no
+  # la tiene no ve ninguna cifra; mientras una métrica no esté certificada, el informe lo dice (camino gobernado).
+  - clave: aud_panel_direccion
+    categoria: direccion
+    grafico: kpi_card
+    nombre: {es: "Auditorías: panel de dirección", en: "Audits: management dashboard", zh: "审核：管理层看板"}
+    descripcion: {es: "Cumplimiento del plan, nota media, % en rojo, hallazgos abiertos, acciones vencidas, eficacia de las acciones y escalados sin resolver.", en: "Plan compliance, average score, % in red, open findings, overdue actions, action effectiveness and unresolved escalations.", zh: "计划完成率、平均得分、红色比例、未关闭发现项、逾期措施、措施有效性和未解决的升级。"}
+    bloques:
+      - {metrica: auditorias_cumplimiento_plan, periodo: ultimos_12_meses}
+      - {metrica: auditorias_nota_media, periodo: ultimos_12_meses}
+      - {metrica: auditorias_semaforo_rojo_pct, periodo: ultimos_12_meses}
+      - {metrica: hallazgos_auditoria_abiertos}
+      - {metrica: acciones_auditoria_vencidas}
+      - {metrica: acciones_auditoria_eficacia, periodo: ultimos_12_meses}
+      - {metrica: escalados_auditoria_abiertos}
+
+  - clave: aud_panel_calidad
+    categoria: panel
+    grafico: bar_chart
+    nombre: {es: "Auditorías: panel de calidad", en: "Audits: quality dashboard", zh: "审核：质量看板"}
+    descripcion: {es: "Hallazgos por clasificación, no conformidades repetidas, acciones abiertas por clase, eficacia por método y nota media por mes.", en: "Findings by classification, repeated nonconformities, open actions by class, effectiveness by method and average score by month.", zh: "按分类的发现项、重复不符合项、按类别的未关闭措施、按方法的有效性以及每月平均得分。"}
+    bloques:
+      - {metrica: hallazgos_auditoria_total, dimensiones: [clasificacion], periodo: ultimos_12_meses}
+      - {metrica: hallazgos_auditoria_abiertos, dimensiones: [clasificacion]}
+      - {metrica: auditorias_nc_repetidas, periodo: ultimos_12_meses}
+      - {metrica: acciones_auditoria_abiertas, dimensiones: [clase]}
+      - {metrica: acciones_auditoria_eficacia, dimensiones: [metodo], periodo: ultimos_12_meses}
+      - {metrica: auditorias_nota_media, periodo: ultimos_12_meses, grano: month}
+
+  - clave: aud_panel_planta_lpa
+    categoria: operaciones
+    grafico: bar_chart
+    nombre: {es: "Auditorías: panel de planta (LPA)", en: "Audits: plant dashboard (LPA)", zh: "审核：工厂看板（分层审核）"}
+    descripcion: {es: "Cumplimiento por capa LPA, auditorías por capa, vencidas y hallazgos abiertos por ámbito, y no conformidades repetidas.", en: "Compliance by LPA layer, audits by layer, overdue audits and open findings by area, and repeated nonconformities.", zh: "按分层审核层级的完成率、各层级审核数、按区域的逾期审核和未关闭发现项，以及重复不符合项。"}
+    bloques:
+      - {metrica: auditorias_lpa_por_capa, periodo: ultimos_3_meses}
+      - {metrica: auditorias_total, dimensiones: [nivel_lpa], periodo: ultimos_3_meses}
+      - {metrica: auditorias_vencidas, dimensiones: [ambito_id]}
+      - {metrica: hallazgos_auditoria_abiertos, dimensiones: [auditorias.ambito_id]}
+      - {metrica: auditorias_nc_repetidas, periodo: ultimos_3_meses}
+
+  - clave: aud_panel_proveedores
+    categoria: panel
+    grafico: bar_chart
+    nombre: {es: "Auditorías: panel de proveedores", en: "Audits: supplier dashboard", zh: "审核：供应商看板"}
+    descripcion: {es: "Lo que hacen fuera (autoevaluaciones y auditores externos), nota media y % en rojo por familia de tipo, hallazgos por tipo y auditorías vencidas por tipo.", en: "Work done outside (self-assessments and external auditors), average score and % in red by type family, findings by type and overdue audits by type.", zh: "外部完成的工作（自我评估和外部审核员）、按类型类别的平均得分和红色比例、按类型的发现项和逾期审核。"}
+    bloques:
+      - {metrica: auditorias_total, dimensiones: [ejecutor_externo], periodo: ultimos_12_meses}
+      - {metrica: auditorias_nota_media, dimensiones: [tipos_auditoria.familia], periodo: ultimos_12_meses}
+      - {metrica: auditorias_semaforo_rojo_pct, dimensiones: [tipos_auditoria.familia], periodo: ultimos_12_meses}
+      - {metrica: hallazgos_auditoria_total, dimensiones: [auditorias.tipo], periodo: ultimos_12_meses}
+      - {metrica: auditorias_vencidas, dimensiones: [tipo]}

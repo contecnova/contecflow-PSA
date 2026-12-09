@@ -27,7 +27,9 @@ DEFECTOS = {"proyecto_acciones_id": None, "dias_verificacion_eficacia": 30, "ubi
             "dias_copia_local": 7, "dias_descarga": 7,
             # F5 (docs/AUDITORIAS.md §14): faltaban aquí; sin fila de configuración, conceder un acceso o leer la
             # configuración de externos daba 500 (KeyError). Los mismos valores que el modelo y la migración 236.
-            "externos_codigo": False, "externos_max_dias": 30, "externos_intentos_max": 5}
+            "externos_codigo": False, "externos_max_dias": 30, "externos_intentos_max": 5,
+            # En campo (migración 274, PENDIENTE 37; docs/AUDITORIAS.md §17).
+            "video_max_kb": 51200, "in_situ_si_rojo": False, "in_situ_dias": 30}
 
 #: Prefijos de código por modelo (únicos por empresa en los DOS orígenes).
 PREFIJOS = {"AudAuditoria": "AUD", "AudHallazgo": "HAL", "AudPrograma": "PRA", "AudPlan": "PLA"}

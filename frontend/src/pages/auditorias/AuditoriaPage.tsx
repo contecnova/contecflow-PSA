@@ -8,11 +8,15 @@
  * Las de Certificaciones se ven aquí y se gestionan en Certificaciones hasta F6 (D2).
  * F4 (docs/AUDITORIAS.md §13): «Trabajar sin conexión» abre el ejecutor móvil (`/auditorias/:id/movil`) y, si hay
  * copias de trabajo sin conexión pendientes de resolver de esta auditoría, se avisa.
+ * En campo (PENDIENTE 37; docs/AUDITORIAS.md §17): leer el QR del ámbito con la cámara (o venir de la pantalla del QR
+ * con `?qr=`) antes de empezar o enviar, y la auditoría in situ desde una autoevaluación de proveedor o cliente.
  */
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
-import { Ban, CheckCheck, ClipboardCheck, CloudOff, FileDown, PenLine, Play, Plus, Send, ShieldCheck } from 'lucide-react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import {
+  Ban, CheckCheck, ClipboardCheck, CloudOff, FileDown, MapPinned, PenLine, Play, Plus, QrCode, Send, ShieldCheck,
+} from 'lucide-react'
 import {
   Aviso, Button, Card, Cargando, Checkbox, DateInput, EmptyState, EnlaceBoton, Input, Modal, Page, PieDeModal, Select, Textarea,
 } from '../../components/ui'
@@ -28,6 +32,8 @@ import Firma from '../../components/auditorias/Firma'
 import HallazgosYAcciones from '../../components/auditorias/HallazgosYAcciones'
 import { RevisionConIa } from '../../components/auditorias/PropuestasIa'
 import { ClasificacionAud, EstadoAud, OrigenAud, SemaforoAud, textoEn, useCatalogoAud } from '../../components/auditorias/comun'
+import LectorQr, { comprobarQr } from '../../components/auditorias/LectorQr'
+import type { LecturaQr } from '../../components/auditorias/LectorQr'
 
 export default function AuditoriaPage(): JSX.Element {
   const t = useAppT()
@@ -61,17 +67,36 @@ function Acciones({ a }: { a: FichaAud }) {
   const toast = useToast()
   const qc = useQueryClient()
   const { pedirTexto } = useConfirm()
-  const [modal, setModal] = useState<'revisar' | 'cerrar' | 'firma' | null>(null)
+  const [modal, setModal] = useState<'revisar' | 'cerrar' | 'firma' | 'qr' | 'in_situ' | null>(null)
   const p = a.permisos
+  // PENDIENTE 37: lo leído del QR del ámbito va con empezar o enviar; el servidor lo vuelve a comprobar.
+  const [qr, setQr] = useState<LecturaQr | null>(null)
+  const [params, setParams] = useSearchParams()
+  const leido = params.get('qr')
+  const huella = a.ambito_qr_huella
+  const tomarQr = async (texto: string) => {
+    const r = await comprobarQr(texto, huella)
+    setQr(r)
+    setModal(null)
+    if (r.coincide) toast.success(t('aud.qr_coincide')); else toast.warning(t('aud.qr_no_coincide'), 8000)
+  }
+  useEffect(() => {
+    // Desde la pantalla del QR (`/auditorias/qr/<código>`): lo leído con la cámara del sistema llega en `?qr=`.
+    if (!leido) return
+    void tomarQr(leido)
+    params.delete('qr')
+    setParams(params, { replace: true })
+  }, [leido]) // eslint-disable-line react-hooks/exhaustive-deps
+  const conQr = (d: Record<string, unknown>) => (qr ? { ...d, ambito_qr: { codigo: qr.codigo, leido_en: qr.leido_en } } : d)
   const hecho = () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.guardado')) }
   const paso = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: hecho, onError: e => toast.error(extractErr(e)) })
   const conUbicacion = (f: (d: Record<string, unknown>) => Promise<unknown>) => {
     // D8: solo si el tipo la exige y la empresa la permite; si no, ni se pide.
-    if (!a.ubicacion_permitida || !navigator.geolocation) { paso.mutate(() => f({ idioma: a.idioma })); return }
+    if (!a.ubicacion_permitida || !navigator.geolocation) { paso.mutate(() => f(conQr({ idioma: a.idioma }))); return }
     navigator.geolocation.getCurrentPosition(
-      pos => paso.mutate(() => f({ idioma: a.idioma, ubicacion: { lat: pos.coords.latitude, lon: pos.coords.longitude,
-        precision: pos.coords.accuracy } })),
-      () => paso.mutate(() => f({ idioma: a.idioma })))
+      pos => paso.mutate(() => f(conQr({ idioma: a.idioma, ubicacion: { lat: pos.coords.latitude, lon: pos.coords.longitude,
+        precision: pos.coords.accuracy } }))),
+      () => paso.mutate(() => f(conQr({ idioma: a.idioma }))))
   }
   const anular = async () => {
     const motivo = await pedirTexto({ title: t('aud.anular'), message: t('aud.anular_ayuda'), label: t('aud.motivo'),
@@ -89,6 +114,10 @@ function Acciones({ a }: { a: FichaAud }) {
         {t('aud.empezar')}</Button>}
       {(p.empezar || p.responder) && (
         <EnlaceBoton to={`/auditorias/${a.id}/movil`} variant="secondary" icon={<CloudOff />}>{t('aud.sc_trabajar_sin_conexion')}</EnlaceBoton>)}
+      {huella && (p.empezar || p.responder) && (
+        <Button variant="secondary" icon={<QrCode />} onClick={() => setModal('qr')}>
+          {qr ? t(qr.coincide ? 'aud.qr_comprobado' : 'aud.qr_otra_vez') : t('aud.qr_leer')}</Button>)}
+      {p.in_situ && <Button variant="secondary" icon={<MapPinned />} onClick={() => setModal('in_situ')}>{t('aud.in_situ')}</Button>}
       {p.responder && !a.firma_auditor && (
         <Button variant="secondary" icon={<PenLine />} onClick={() => setModal('firma')}>{t('aud.firma_auditor')}</Button>)}
       {p.responder && <Button icon={<Send />} loading={paso.isPending} onClick={() => conUbicacion(d => audApi.enviar(a.id, d))}>
@@ -102,6 +131,8 @@ function Acciones({ a }: { a: FichaAud }) {
       {p.anular && <Button variant="danger" icon={<Ban />} onClick={anular}>{t('aud.anular')}</Button>}
       {modal === 'revisar' && <Revisar a={a} onClose={() => setModal(null)} />}
       {modal === 'cerrar' && <Cerrar a={a} onClose={() => setModal(null)} />}
+      {modal === 'qr' && <LectorQr onClose={() => setModal(null)} onLeido={texto => { void tomarQr(texto) }} />}
+      {modal === 'in_situ' && <InSitu a={a} onClose={() => setModal(null)} />}
       {modal === 'firma' && (
         <Firma titulo={p.firmar_auditado ? t('aud.firma_auditado') : t('aud.firma_auditor')} enviando={firmar.isPending}
           onClose={() => setModal(null)} onFirmar={png => firmar.mutate(png)} />)}
@@ -150,6 +181,16 @@ function Cuerpo({ a }: { a: FichaAud }) {
             <dd>{t(a.firma_auditor ? 'aud.firma_auditor_si' : 'aud.firma_auditor_no')} · {t(a.firma_auditado ? 'aud.firma_auditado_si' : 'aud.firma_auditado_no')}</dd>
             {a.conclusion && (<><dt>{t('aud.conclusion')}</dt><dd>{t(`aud.conclusion_${a.conclusion}`)}</dd></>)}
             {a.tipo_def?.exige_independencia && (<><dt>{t('aud.independencia')}</dt><dd>{t('aud.independencia_exigida')}</dd></>)}
+            {a.ambito_qr_en && (
+              <><dt>{t('aud.qr_del_ambito')}</dt>
+                <dd>{t(a.ambito_qr_coincide ? 'aud.qr_leido_coincide' : 'aud.qr_leido_no_coincide', { fecha: fmtDate(a.ambito_qr_en) })}</dd></>)}
+            {a.origen_auditoria && (
+              <><dt>{t('aud.in_situ_de')}</dt>
+                <dd><Link to={`/auditorias/${a.origen_auditoria.id}`}>{a.origen_auditoria.codigo}{a.origen_auditoria.titulo ? ` · ${a.origen_auditoria.titulo}` : ''}</Link></dd></>)}
+            {(a.auditorias_in_situ ?? []).length > 0 && (
+              <><dt>{t('aud.in_situ')}</dt>
+                <dd>{(a.auditorias_in_situ ?? []).map(x => (
+                  <span key={x.id} className="frm-fila"><Link to={`/auditorias/${x.id}`}>{x.codigo}</Link> <EstadoAud valor={x.estado} /></span>))}</dd></>)}
           </dl>
         </Card>
         <Card>
@@ -274,6 +315,41 @@ function NuevoHallazgo({ a, onClose }: { a: FichaAud; onClose: () => void }) {
         <DateInput label={t('aud.fecha_limite')} value={d.fecha_limite} onChange={e => set('fecha_limite', e.target.value)} />
         <PieDeModal>
           <Button disabled={!d.tipo || !d.titulo.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('aud.crear')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}
+
+/** PENDIENTE 37: auditoría in situ desde una autoevaluación (mismo formulario, ámbito y responsable; por dentro). */
+function InSitu({ a, onClose }: { a: FichaAud; onClose: () => void }) {
+  const t = useAppT()
+  const { lang } = useAppLang()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const navegar = useNavigate()
+  const { data: catalogo } = useCatalogoAud()
+  const familia = a.ejecutor_externo === 'cliente' ? 'cliente' : 'proveedor'
+  const tipos = (catalogo?.tipos ?? []).filter(x => x.activo && x.familia === familia)
+  const [d, setD] = useState({ tipo: '', fecha_prevista: '', titulo: '' })
+  const crear = useMutation({
+    mutationFn: () => audApi.inSitu(a.id, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''))),
+    onSuccess: nueva => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.in_situ_creada', { codigo: nueva.codigo })); onClose(); navegar(`/auditorias/${nueva.id}`) },
+    onError: e => toast.error(extractErr(e)),
+  })
+  return (
+    <Modal open title={t('aud.in_situ')} subtitle={a.codigo} onClose={onClose} size="md">
+      <div className="u-stack-12">
+        <p className="frm-apagado">{t('aud.in_situ_ayuda')}</p>
+        <Select label={t('aud.tipo')} value={d.tipo} placeholder={t('aud.in_situ_tipo_por_defecto')}
+          onChange={e => setD(x => ({ ...x, tipo: e.target.value }))}
+          options={tipos.map(x => ({ value: x.clave, label: textoEn(x.nombres, lang) || x.clave }))} />
+        <DateInput label={t('aud.fecha_prevista')} value={d.fecha_prevista} title={t('aud.in_situ_fecha_ayuda')}
+          onChange={e => setD(x => ({ ...x, fecha_prevista: e.target.value }))} />
+        <Input label={t('aud.titulo_col')} value={d.titulo} maxLength={300} onChange={e => setD(x => ({ ...x, titulo: e.target.value }))} />
+        <PieDeModal>
+          <Button icon={<MapPinned />} loading={crear.isPending} onClick={() => crear.mutate()}>{t('aud.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
         </PieDeModal>
       </div>

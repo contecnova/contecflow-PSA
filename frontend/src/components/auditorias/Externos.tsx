@@ -343,6 +343,13 @@ function Configuracion() {
           <Input label={t('aud.ext_cfg_intentos')} type="number" min={1} max={20} value={actual.externos_intentos_max ?? ''}
             onChange={e => setD(x => ({ ...(x ?? {}), externos_intentos_max: Number(e.target.value || 1) }))} />
         </div>
+        {/* PENDIENTE 37 (§17.4): auditoría in situ sola cuando una autoevaluación llega en rojo. */}
+        <Switch label={t('aud.ext_cfg_in_situ_si_rojo')} checked={!!actual.in_situ_si_rojo}
+          onChange={v => setD(x => ({ ...(x ?? {}), in_situ_si_rojo: v }))} />
+        <div className="aud-rejilla">
+          <Input label={t('aud.ext_cfg_in_situ_dias')} type="number" min={1} max={365} value={actual.in_situ_dias ?? ''}
+            hint={t('aud.ext_cfg_in_situ_dias_ayuda')} onChange={e => setD(x => ({ ...(x ?? {}), in_situ_dias: Number(e.target.value || 1) }))} />
+        </div>
         <div className="frm-fila">
           <Button disabled={!d} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.guardar')}</Button>
         </div>

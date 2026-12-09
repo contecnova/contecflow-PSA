@@ -286,7 +286,12 @@ def test_migracion_234_encadenada_autonoma_e_igual_que_el_modelo():
         assert columnas <= set(Base.metadata.tables[tabla].c.keys()), tabla
     modelo = Base.metadata.tables[m.TABLA]
     congeladas = {c.name: c for c in m._columnas_de_la_tabla() if isinstance(c, sa.Column)}
-    assert set(congeladas) == set(modelo.c.keys())
+    # La 274 (PENDIENTE 37) añade `externo` a esta tabla; la 234 sigue congelada.
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("m274", REPO / "alembic/versions/274_auditorias_en_campo.py")
+    m274 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m274)
+    assert set(congeladas) | m274.nombres_de_columnas().get(m.TABLA, set()) == set(modelo.c.keys())
     assert congeladas["organization_id"].nullable is False and modelo.c.organization_id.nullable is False
     assert {i.name for i in modelo.indexes} == {n for n, _c, _u in m.INDICES}
     for nombre, cols, unico in m.INDICES:

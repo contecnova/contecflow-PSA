@@ -591,7 +591,7 @@ const textos: TextosLineales = {
       "Planned (plan, programme or by hand)",
       "Assigned (the auditor is not the scope owner if the type requires independence)",
       "In progress: one auditor locks it and answers on the frozen form version (also offline on a phone)",
-      "Answers scored as they go; photos and attachments in Documents; on-screen signature (location only if the type asks for it); offline, an encrypted queue that syncs when the network is back (conflicts saved as a copy)",
+      "Answers scored as they go; photos and attachments in Documents; on-screen signature (location only if the type asks for it); offline, an encrypted queue that syncs when the network is back (conflicts saved as a copy); photos reviewed before saving (faces blurred) and video compressed on the device; area QR scanned with the camera to check the site; also offline for whoever performs it from outside",
       "Submitted (complete, with the type’s score and traffic light)",
       "Review by another person: proposed findings become findings",
       "Auditee signature if the type asks for it and PDF report with the company branding",
@@ -714,7 +714,7 @@ const textos: TextosLineales = {
       "Submission and notice to the owner",
       "Review: proposed findings to findings and actions",
       "Supplier: risk assessment from the self-assessment (confirmed by a person)",
-      "On-site audit if needed and closure"
+      "On-site audit from the self-assessment (by hand or automatically when it comes in red; same form and area) and closure"
     ]
   },
   "audit_ai_assist": {

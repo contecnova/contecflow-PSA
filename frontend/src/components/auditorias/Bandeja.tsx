@@ -2,17 +2,20 @@
  * Bandeja única del auditor y del auditado (docs/AUDITORIAS.md §11.5): lo pendiente de la persona de las DOS
  * procedencias (módulo Auditorías y Certificaciones, que comparten las tablas `aud_*`): auditorías por hacer,
  * firmar o revisar, hallazgos por corregir o cerrar, acciones por hacer y verificaciones de eficacia.
+ * PENDIENTE 37 (§17.1): «Leer QR» lee la etiqueta de un ámbito y abre lo que hay por hacer allí.
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { Inbox } from 'lucide-react'
-import { BarraDeFiltros, KpiCard, Segmentado, Tabla } from '../ui'
+import { Inbox, QrCode } from 'lucide-react'
+import { BarraDeFiltros, Button, KpiCard, Segmentado, Tabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { fmtDate } from '../../utils/helpers'
 import { CLAVES_AUD, audApi } from '../../services/api/auditorias'
 import type { ElementoBandeja } from '../../services/api/auditorias'
 import { ClasificacionAud, EstadoAud, OrigenAud } from './comun'
+import LectorQr, { hayLectorDeQr } from './LectorQr'
+import { codigoDeQr } from '../../lib/auditorias/fotos'
 
 const CLASES = ['ejecutar', 'firmar', 'revisar', 'corregir', 'cerrar_hallazgo', 'hacer', 'verificar']
 
@@ -21,6 +24,7 @@ export default function Bandeja() {
   const navegar = useNavigate()
   const [origen, setOrigen] = useState('')
   const [clase, setClase] = useState('')
+  const [leyendo, setLeyendo] = useState(false)
   const { data, isLoading } = useQuery({ queryKey: CLAVES_AUD.bandeja(origen), queryFn: () => audApi.bandeja(origen || undefined) })
   const filas = (data?.elementos ?? []).filter(e => !clase || e.clase === clase)
   const totales = data?.totales ?? {}
@@ -35,7 +39,13 @@ export default function Bandeja() {
         <Segmentado aria-label={t('aud.origen')} valor={origen} onChange={setOrigen} opciones={[
           { valor: '', etiqueta: t('aud.origen_todos') }, { valor: 'auditorias', etiqueta: t('aud.origen_auditorias') },
           { valor: 'certificacion', etiqueta: t('aud.origen_certificacion') }]} />
+        {hayLectorDeQr() && <Button variant="secondary" icon={<QrCode />} onClick={() => setLeyendo(true)}>{t('aud.qr_leer')}</Button>}
       </BarraDeFiltros>
+      {leyendo && <LectorQr onClose={() => setLeyendo(false)} onLeido={texto => {
+        setLeyendo(false)
+        const codigo = codigoDeQr(texto)
+        if (codigo) navegar(`/auditorias/qr/${encodeURIComponent(codigo)}`)
+      }} />}
       <Tabla<ElementoBandeja> etiqueta={t('aud.bandeja')} filas={filas} cargando={isLoading} ordenable
         claveDeFila={e => `${e.clase}:${e.id}`} onFila={e => navegar(e.url)}
         vacio={{ icono: <Inbox />, titulo: t('aud.bandeja_vacia') }}

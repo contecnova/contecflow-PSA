@@ -256,7 +256,7 @@ function Configuracion() {
     onError: e => toast.error(extractErr(e)),
   })
   if (!data) return null
-  const num = (k: 'dias_copia_local' | 'dias_descarga' | 'fotos_max' | 'foto_max_kb', min: number, max: number) => (
+  const num = (k: 'dias_copia_local' | 'dias_descarga' | 'fotos_max' | 'foto_max_kb' | 'video_max_kb', min: number, max: number) => (
     <Input label={t(`aud.sc_cfg_${k}`)} type="number" min={min} max={max} value={actual[k] ?? ''} hint={t(`aud.sc_cfg_${k}_ayuda`)}
       onChange={e => set(k, Number(e.target.value || 0))} />)
   return (
@@ -268,6 +268,7 @@ function Configuracion() {
           {num('dias_descarga', 0, 60)}
           {num('fotos_max', 0, 100)}
           {num('foto_max_kb', 0, 51200)}
+          {num('video_max_kb', 0, 512000)}
         </div>
         <Switch label={t('aud.sc_cfg_borrar_local_al_salir')} checked={!!actual.borrar_local_al_salir} onChange={v => set('borrar_local_al_salir', v)} />
         <Switch label={t('aud.sc_cfg_ubicacion_permitida')} checked={!!actual.ubicacion_permitida} onChange={v => set('ubicacion_permitida', v)} />

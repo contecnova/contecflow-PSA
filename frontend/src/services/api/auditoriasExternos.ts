@@ -33,7 +33,11 @@ export interface AccesoExterno {
   token?: string; url?: string
 }
 export interface RegistroDeAcceso { recurso: string; detalle: string | null; ip: string | null; en: string | null }
-export interface ConfigExternos { externos_codigo: boolean; externos_max_dias: number; externos_intentos_max: number }
+export interface ConfigExternos {
+  externos_codigo: boolean; externos_max_dias: number; externos_intentos_max: number
+  /** PENDIENTE 37: auditoría in situ sola si la autoevaluación llega en rojo, a N días. */
+  in_situ_si_rojo: boolean; in_situ_dias: number
+}
 export interface AsignadaFuera extends ResumenAud {
   ejecutor_externo: 'auditor' | 'proveedor' | 'cliente'; externo_objeto_id: string | null; destino: string | null
 }
@@ -55,7 +59,16 @@ export interface FichaExterna extends ResumenExterno {
   definicion: Definicion; idiomas: string[]; respuestas: Respuestas
   evidencias: { id: string; tipo: string; pregunta: string | null }[]; firma_auditor: boolean
   evaluacion: Evaluacion; ubicacion_permitida: boolean; opciones?: OpcionesDeEvaluacion
-  politica: { fotos_max: number; foto_max_kb: number; firma_exigida: boolean }; permisos: PermisosExternos
+  politica: {
+    fotos_max: number; foto_max_kb: number; firma_exigida: boolean
+    /** PENDIENTE 37: vídeo comprimido en el dispositivo y copia local cifrada sin conexión. */
+    video_max_kb?: number; dias_copia_local?: number; borrar_local_al_salir?: boolean
+  }
+  permisos: PermisosExternos
+  /** PENDIENTE 37: nombre (huella) de la copia local de esta persona de fuera en esta empresa. */
+  almacen?: string
+  /** PENDIENTE 37: ámbito mínimo con la huella de su QR (comprobar el sitio sin conocer el código). */
+  ambito?: { codigo: string | null; nombre: string; ruta: string[]; qr_huella: string | null } | null
 }
 export interface InicioDeEnlace {
   auditor: string | null; hasta: string | null; modo: string; idioma: string | null; requiere_codigo: boolean
@@ -90,14 +103,19 @@ export const extApi = {
 export interface CanalExterno {
   ficha: (id: string) => Promise<FichaExterna>
   empezar: (id: string, d?: Datos) => Promise<FichaExterna>
-  responder: (id: string, respuestas: Datos[]) => Promise<{ evaluacion: Evaluacion; guardadas: number }>
-  subirEvidencia: (id: string, fichero: File, d: { tipo: string; pregunta?: string }) => Promise<Datos>
+  responder: (id: string, respuestas: Datos[], sinConexion?: Datos) => Promise<{ evaluacion: Evaluacion; guardadas: number }>
+  subirEvidencia: (id: string, fichero: File, d: {
+    tipo: string; pregunta?: string; tomada_en?: string; anotada?: boolean; sin_conexion?: Datos
+  }) => Promise<Datos>
   borrarEvidencia: (id: string, evidenciaId: string) => Promise<Datos>
   verEvidencia: (id: string, evidenciaId: string) => Promise<Blob>
   /** F6: imagen del estándar de una pregunta de esa auditoría (fichero; la ruta de cada canal comprueba que la usa). */
   verImagen: (id: string, documentId: string) => Promise<Blob>
-  firmar: (id: string, png: Blob) => Promise<FichaExterna>
+  firmar: (id: string, png: Blob, sinConexion?: Datos) => Promise<FichaExterna>
   enviar: (id: string, d?: Datos) => Promise<FichaExterna>
+  /** PENDIENTE 37: lo hecho sin conexión que no se pudo aplicar, como copia (y sus ficheros). */
+  depositar: (id: string, d: Datos) => Promise<{ id: string }>
+  subirFicheroDeCopia: (id: string, copiaId: string, localId: string, fichero: File) => Promise<Datos>
 }
 
 function canal(cliente: AxiosInstance, base: string, cabeceras: () => Record<string, string>, envuelto: boolean): CanalExterno {
@@ -107,13 +125,16 @@ function canal(cliente: AxiosInstance, base: string, cabeceras: () => Record<str
   return {
     ficha: id => L<FichaExterna>(cliente.get(`${base}/${id}`, h())),
     empezar: (id, d = {}) => L<FichaExterna>(cliente.post(`${base}/${id}/empezar`, d, h())),
-    responder: (id, respuestas) => L(cliente.put(`${base}/${id}/respuestas`, { respuestas }, h())),
+    responder: (id, respuestas, sinConexion) => L(cliente.put(`${base}/${id}/respuestas`,
+      { respuestas, ...(sinConexion ? { sin_conexion: sinConexion } : {}) }, h())),
     subirEvidencia: (id, fichero, d) => {
       const fd = new FormData()
       fd.append('fichero', fichero)
       fd.append('tipo', d.tipo)
       if (d.pregunta) fd.append('pregunta', d.pregunta)
-      fd.append('tomada_en', new Date().toISOString())
+      fd.append('tomada_en', d.tomada_en ?? new Date().toISOString())
+      if (d.anotada) fd.append('anotada', 'true')
+      if (d.sin_conexion) fd.append('sin_conexion', JSON.stringify(d.sin_conexion))
       return L<Datos>(cliente.post(`${base}/${id}/evidencias`, fd, hm()))
     },
     borrarEvidencia: (id, evidenciaId) => L<Datos>(cliente.delete(`${base}/${id}/evidencias/${evidenciaId}`, h())),
@@ -121,12 +142,20 @@ function canal(cliente: AxiosInstance, base: string, cabeceras: () => Record<str
       { ...h(), responseType: 'blob' }).then(r => r.data as Blob),
     verImagen: (id, documentId) => cliente.get(`${base}/${id}/imagenes/${encodeURIComponent(documentId)}`,
       { ...h(), responseType: 'blob' }).then(r => r.data as Blob),
-    firmar: (id, png) => {
+    firmar: (id, png, sinConexion) => {
       const fd = new FormData()
       fd.append('fichero', new File([png], 'firma.png', { type: 'image/png' }))
+      if (sinConexion) fd.append('sin_conexion', JSON.stringify(sinConexion))
       return L<FichaExterna>(cliente.post(`${base}/${id}/firmas`, fd, hm()))
     },
     enviar: (id, d = {}) => L<FichaExterna>(cliente.post(`${base}/${id}/enviar`, d, h())),
+    depositar: (id, d) => L<{ id: string }>(cliente.post(`${base}/${id}/sin-conexion/copias`, d, h())),
+    subirFicheroDeCopia: (id, copiaId, localId, fichero) => {
+      const fd = new FormData()
+      fd.append('fichero', fichero)
+      fd.append('local_id', localId)
+      return L<Datos>(cliente.post(`${base}/${id}/sin-conexion/copias/${copiaId}/ficheros`, fd, hm()))
+    },
   }
 }
 

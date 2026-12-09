@@ -178,6 +178,11 @@ class AudConfiguracion(Base):
     externos_codigo = Column(Boolean, nullable=False, default=False, server_default="0")
     externos_max_dias = Column(Integer, nullable=False, default=30, server_default="30")
     externos_intentos_max = Column(Integer, nullable=False, default=5, server_default="5")
+    # En campo (migración 274, PENDIENTE 37): tope del vídeo comprimido en el dispositivo (el servidor lo hace cumplir
+    # como el de las fotos) y auditoría in situ automática cuando una autoevaluación llega en rojo, a N días.
+    video_max_kb = Column(Integer, nullable=False, default=51200, server_default="51200")
+    in_situ_si_rojo = Column(Boolean, nullable=False, default=False, server_default="0")
+    in_situ_dias = Column(Integer, nullable=False, default=30, server_default="30")
     updated_por = _usuario()
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 
@@ -364,6 +369,12 @@ class AudAuditoria(Base):
     ejecutor_externo = Column(String(15), nullable=True)
     externo_objeto_id = Column(String(36), nullable=True)
     bloqueada_por_externo = Column(String(120), nullable=True)
+    # En campo (migración 274, PENDIENTE 37): la auditoría in situ nace de una autoevaluación (proveedor o cliente);
+    # cuándo se leyó con la cámara el QR del ámbito y si era el de esta auditoría.
+    origen_auditoria_id = Column(String(36), ForeignKey("aud_auditorias.id", ondelete="SET NULL"), nullable=True,
+                                 index=True)
+    ambito_qr_en = Column(DateTime(timezone=True), nullable=True)
+    ambito_qr_coincide = Column(Boolean, nullable=True)
     creado_por = _usuario()
     cerrada_en = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -582,6 +593,7 @@ class AudCopiaSinConexion(Base):
     auditoria_id = Column(String(36), ForeignKey("aud_auditorias.id", ondelete="CASCADE"), nullable=False, index=True)
     clave = Column(String(80), nullable=False)                 # idempotencia del depósito (la pone el dispositivo)
     user_id = _usuario()                                       # quien trabajó sin conexión
+    externo = Column(String(120), nullable=True)               # o la persona de fuera (migración 274; clave seudónima)
     dispositivo = Column(String(200), nullable=True)
     motivo = Column(String(40), nullable=False)                # MOTIVOS_DE_COPIA
     estado_auditoria = Column(String(15), nullable=True)       # estado de la auditoría al recibir la copia

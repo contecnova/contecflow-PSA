@@ -50,6 +50,7 @@ class ConfiguracionSinConexionIn(BaseModel):
     ubicacion_permitida: Optional[bool] = None
     fotos_max: Optional[int] = Field(None, ge=0, le=100)
     foto_max_kb: Optional[int] = Field(None, ge=0, le=51200)
+    video_max_kb: Optional[int] = Field(None, ge=0, le=sin_conexion.VIDEO_MAX_KB)
 
 
 # ── Lectura (rutas fijas antes que /{auditoria_id}) ──────────────────────────

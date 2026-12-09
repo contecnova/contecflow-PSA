@@ -17,11 +17,8 @@
  * - otro error (p. ej. 422 `aud_incompleta`) → esa operación queda en `error` con su código, visible; lo que va
  *   detrás en esa auditoría espera (el orden importa) hasta reintentar, guardarlo como copia o descartarlo.
  */
-import type { Operacion, TrabajoLocal } from './almacenSinConexion'
-import {
-  descripcionDelDispositivo, guardarTrabajo, leerFichero, leerTrabajo, marcar, operaciones, quitarDescarga,
-  quitarOperacion,
-} from './almacenSinConexion'
+import type { AlmacenDeAuditorias, Operacion, TrabajoLocal } from './almacenSinConexion'
+import { almacenDeSesion } from './almacenSinConexion'
 
 /** Lo que la sincronización necesita del servidor (en la app, `clienteDeSincronizacion` de abajo; en los tests, uno falso). */
 export interface ClienteDeSincronizacion {
@@ -76,21 +73,23 @@ async function bloqueSinConexion(op: Operacion, dispositivo: string): Promise<Re
   return { dispositivo, lote: `${op.auditoria_id.slice(0, 8)}:${op.id}`, capturado_desde: desde, capturado_hasta: capturado }
 }
 
-async function ejecutar(op: Operacion, cliente: ClienteDeSincronizacion, dispositivo: string): Promise<void> {
+async function ejecutar(op: Operacion, cliente: ClienteDeSincronizacion, dispositivo: string,
+  al: AlmacenDeAuditorias): Promise<void> {
   const sinConexion = await bloqueSinConexion(op, dispositivo)
   const d = op.datos
   switch (op.clase) {
     case 'empezar':
-      await cliente.empezar(op.auditoria_id, { idioma: d.idioma, ubicacion: d.ubicacion ?? undefined, sin_conexion: sinConexion })
+      await cliente.empezar(op.auditoria_id, { idioma: d.idioma, ubicacion: d.ubicacion ?? undefined,
+        ambito_qr: d.ambito_qr ?? undefined, sin_conexion: sinConexion })
       return
     case 'evidencia': {
-      const f = op.local_id ? await leerFichero(op.local_id) : null
+      const f = op.local_id ? await al.leerFichero(op.local_id) : null
       if (!f) return                                   // ya no está (se quitó): nada que subir
       const r = await cliente.subirEvidencia(op.auditoria_id, new File([f.blob], f.nombre, { type: f.blob.type }), {
         tipo: d.tipo, pregunta: d.pregunta ?? undefined, tomada_en: d.tomada_en, anotada: !!d.anotada,
         ubicacion: d.ubicacion ?? undefined, sin_conexion: sinConexion,
       })
-      const t = await leerTrabajo(op.auditoria_id)
+      const t = await al.leerTrabajo(op.auditoria_id)
       if (t && op.local_id) {
         t.mapa[op.local_id] = r.id
         t.evidencias = t.evidencias.map(e => (e.id === op.local_id ? { ...e, id: r.id, local: false } : e))
@@ -98,25 +97,26 @@ async function ejecutar(op: Operacion, cliente: ClienteDeSincronizacion, disposi
         for (const [k, resp] of Object.entries(t.respuestas)) {
           if (resp?.valor !== undefined) t.respuestas[k] = { ...resp, valor: conIdsDelServidor(resp.valor, t.mapa) }
         }
-        await guardarTrabajo(op.auditoria_id, t)
+        await al.guardarTrabajo(op.auditoria_id, t)
       }
       return
     }
     case 'respuestas': {
-      const t = await leerTrabajo(op.auditoria_id)
+      const t = await al.leerTrabajo(op.auditoria_id)
       const mapa = t?.mapa ?? {}
       const items = ((d.items as Record<string, unknown>[] | undefined) ?? []).map(x => ({ ...x, valor: conIdsDelServidor(x.valor, mapa) }))
       await cliente.responder(op.auditoria_id, items, sinConexion)
       return
     }
     case 'firma': {
-      const f = op.local_id ? await leerFichero(op.local_id) : null
+      const f = op.local_id ? await al.leerFichero(op.local_id) : null
       if (!f) return
       await cliente.firmar(op.auditoria_id, f.blob, sinConexion)
       return
     }
     case 'enviar':
-      await cliente.enviar(op.auditoria_id, { ubicacion: d.ubicacion ?? undefined, sin_conexion: sinConexion })
+      await cliente.enviar(op.auditoria_id, { ubicacion: d.ubicacion ?? undefined, ambito_qr: d.ambito_qr ?? undefined,
+        sin_conexion: sinConexion })
   }
 }
 
@@ -141,10 +141,11 @@ export function copiaDeOperaciones(ops: Operacion[]): { respuestas: Record<strin
 }
 
 /** Guarda en el servidor lo de una auditoría que no se pudo aplicar. Si llega entero, lo quita del dispositivo. */
-export async function depositarCopia(auditoriaId: string, motivo: string, cliente: ClienteDeSincronizacion): Promise<boolean> {
-  const ops = await operaciones(auditoriaId)
+export async function depositarCopia(auditoriaId: string, motivo: string, cliente: ClienteDeSincronizacion,
+  al: AlmacenDeAuditorias = almacenDeSesion): Promise<boolean> {
+  const ops = await al.operaciones(auditoriaId)
   if (ops.length === 0) return true
-  const dispositivo = await descripcionDelDispositivo()
+  const dispositivo = await al.descripcionDelDispositivo()
   const { respuestas, evidencias } = copiaDeOperaciones(ops)
   const fechas = ops.map(o => (o.datos.capturado_en as string | undefined) ?? o.creada_en).sort()
   const copia = await cliente.depositar(auditoriaId, {
@@ -152,22 +153,27 @@ export async function depositarCopia(auditoriaId: string, motivo: string, client
     sin_conexion: { dispositivo, capturado_desde: fechas[0], capturado_hasta: fechas[fechas.length - 1] },
   })
   for (const ev of evidencias) {
-    const f = await leerFichero(String(ev.local_id))
+    const f = await al.leerFichero(String(ev.local_id))
     if (f) await cliente.subirFicheroDeCopia(copia.id, String(ev.local_id), new File([f.blob], f.nombre, { type: f.blob.type }))
   }
-  await quitarDescarga(auditoriaId)
+  await al.quitarDescarga(auditoriaId)
   return true
 }
 
-let enCurso: Promise<ResultadoDeSincronizacion> | null = null
+const enCurso = new Map<AlmacenDeAuditorias, Promise<ResultadoDeSincronizacion>>()
 
-/** Sube lo pendiente de ESTA persona y empresa (la base la fija la sesión). Una sola vez a la vez. */
-export function sincronizarAuditorias(cliente: ClienteDeSincronizacion): Promise<ResultadoDeSincronizacion> {
-  if (enCurso) return enCurso
-  enCurso = (async () => {
+/**
+ * Sube lo pendiente de una copia local: por defecto la de ESTA persona y empresa (la fija la sesión); PENDIENTE 37,
+ * también la de una persona de fuera con el cliente de su canal (`clienteDeCanal`). Una sola vez a la vez por copia.
+ */
+export function sincronizarAuditorias(cliente: ClienteDeSincronizacion,
+  al: AlmacenDeAuditorias = almacenDeSesion): Promise<ResultadoDeSincronizacion> {
+  const previa = enCurso.get(al)
+  if (previa) return previa
+  const promesa = (async () => {
     const res: ResultadoDeSincronizacion = { enviadas: 0, conflictos: 0, errores: 0, depositadas: 0, sin_red: false }
-    const dispositivo = await descripcionDelDispositivo()
-    const todas = await operaciones()
+    const dispositivo = await al.descripcionDelDispositivo()
+    const todas = await al.operaciones()
     const porAuditoria = new Map<string, Operacion[]>()
     for (const op of todas) porAuditoria.set(op.auditoria_id, [...(porAuditoria.get(op.auditoria_id) ?? []), op])
     for (const [auditoriaId, ops] of porAuditoria) {
@@ -175,7 +181,7 @@ export function sincronizarAuditorias(cliente: ClienteDeSincronizacion): Promise
       const conflicto = ops.find(o => o.situacion === 'conflicto')
       if (conflicto) {
         try {
-          await depositarCopia(auditoriaId, conflicto.error || 'error', cliente)
+          await depositarCopia(auditoriaId, conflicto.error || 'error', cliente, al)
           res.depositadas += 1
         } catch (e) {
           if (esSinRed(e)) { res.sin_red = true; return res }
@@ -186,35 +192,36 @@ export function sincronizarAuditorias(cliente: ClienteDeSincronizacion): Promise
       for (const op of ops) {
         if (op.situacion !== 'pendiente') break        // un error para lo que va detrás (el orden importa)
         try {
-          await ejecutar(op, cliente, dispositivo)
-          await quitarOperacion(op.id)
+          await ejecutar(op, cliente, dispositivo, al)
+          await al.quitarOperacion(op.id)
           res.enviadas += 1
         } catch (e) {
           if (esSinRed(e)) { res.sin_red = true; return res }
           const codigo = codigoDeConflicto(e)
           if (codigo) {
-            for (const o of ops) await marcar(o.id, 'conflicto', codigo)
+            for (const o of ops) await al.marcar(o.id, 'conflicto', codigo)
             res.conflictos += 1
             try {
-              await depositarCopia(auditoriaId, codigo, cliente)
+              await depositarCopia(auditoriaId, codigo, cliente, al)
               res.depositadas += 1
               res.conflictos -= 1
             } catch (e2) {
               if (esSinRed(e2)) { res.sin_red = true; return res }
             }
           } else {
-            await marcar(op.id, 'error', codigoDeError(e))
+            await al.marcar(op.id, 'error', codigoDeError(e))
             res.errores += 1
           }
           break
         }
       }
       // Enviada y sin nada pendiente: ya no hace falta la copia local (minimización).
-      const quedan = await operaciones(auditoriaId)
-      const t: TrabajoLocal | null = await leerTrabajo(auditoriaId)
-      if (quedan.length === 0 && t?.estado === 'enviada') await quitarDescarga(auditoriaId)
+      const quedan = await al.operaciones(auditoriaId)
+      const t: TrabajoLocal | null = await al.leerTrabajo(auditoriaId)
+      if (quedan.length === 0 && t?.estado === 'enviada') await al.quitarDescarga(auditoriaId)
     }
     return res
-  })().finally(() => { enCurso = null })
-  return enCurso
+  })().finally(() => { enCurso.delete(al) })
+  enCurso.set(al, promesa)
+  return promesa
 }

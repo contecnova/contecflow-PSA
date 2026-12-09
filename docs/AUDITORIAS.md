@@ -920,7 +920,8 @@ visible y se deposita en la siguiente; error 422 visible que para lo de detrás;
 Anotar la foto (dibujar o difuminar caras sobre la imagen; hoy se avisa de no fotografiar caras), recuperar la sesión
 al recargar la PWA sin red (exige guardar el perfil fuera de memoria: decisión de seguridad pendiente), vídeo
 comprimido en el dispositivo (se guarda tal cual), escanear el QR del ámbito con la cámara (el código viaja en el
-paquete) y el modo sin conexión para externos (F5).
+paquete) y el modo sin conexión para externos (F5). **Hecho el 09-12-2026 (§17), salvo recuperar la sesión sin red, que el usuario decidió no
+guardar.**
 
 ## 14. F5 — externos que ejecutan y autoevaluaciones por los portales
 
@@ -1103,7 +1104,7 @@ baja en SQLite); BPM, códigos, textos de correo en 8 idiomas y pantallas. Ajust
 Imágenes del estándar en el ejecutor externo (necesitan una ruta propia por canal; hoy no se muestran fuera); trabajo
 sin conexión para externos; enlace de auditor externo con alcance de **plan** desde la pantalla (la API lo admite; la
 pantalla concede por auditoría); auditoría in situ derivada automáticamente de una autoevaluación (se crea a mano o
-por un plan); retirar los alias de Certificaciones (F6). **Hecho en F6 (30-11-2026):** imágenes del estándar fuera, enlace por plan en pantalla y alias retirados (§15.2, §15.5).
+por un plan); retirar los alias de Certificaciones (F6). **Hecho en F6 (30-11-2026):** imágenes del estándar fuera, enlace por plan en pantalla y alias retirados (§15.2, §15.5). **Hecho el 09-12-2026 (§17):** sin conexión para externos y auditoría in situ desde la autoevaluación.
 
 ## 15. F6 — analítica, alias retirados, controles de cumplimiento y restos de F3/F5
 
@@ -1256,7 +1257,7 @@ la usa esa auditoría; enlace por plan; BPM y documentación.
 
 Teselas del catálogo en otros paneles (dirección, calidad, planta y proveedores de la propuesta §4.8: se montan con
 estas mismas métricas en el diseñador de paneles); arrastrar para reasignar de auditor (se hace en la ficha); imágenes
-del estándar sin conexión para externos (no hay modo sin conexión fuera); la IA de F7.
+del estándar sin conexión para externos (no hay modo sin conexión fuera); la IA de F7. **Hecho el 09-12-2026 (§17.5):** los cuatro paneles predefinidos en `informes.yaml`; externos sin conexión (§17.3).
 
 ## 16. F7 — los otros cinco formularios en el motor común, el séptimo lenguaje y la IA (cierre del módulo)
 
@@ -1494,3 +1495,145 @@ propia del Hub, su clasificación y su SoD. Queda como decisión del usuario, no
   común y el traductor del motor (es/en/zh y backend).
 - **Errores**: ninguno nuevo (`frm_contenido_no_valido`, `pir_plantilla_no_valida`, `preguntas_solo_borrador`,
   `no_encontrado`).
+
+## 17. En campo: QR del ámbito, fotos anotadas, vídeo comprimido, externos sin conexión, in situ y paneles (PENDIENTE 37)
+
+**Hecho el 09-12-2026.** Cierra lo que F4–F6 dejaron fuera (§13.9, §14.9, §15.8). La sesión de la PWA sin red sigue
+como decidió el usuario (`docs/DECISIONES.md` §2: no se guarda; sin red no se abre). **Migración
+`274_auditorias_en_campo`** (padre `275_favoritos_de_documentos`, la cabeza al subir; una sola cabeza), solo aditiva, autónoma e
+idempotente; probada ida y vuelta en SQLite (los tests y, como `scripts/migrar.py`, sobre el esquema entero: esquema de
+los modelos + `stamp head` → `downgrade` a la anterior quita las 7 columnas y el índice → `upgrade head` las vuelve a poner):
+
+| Tabla | Columnas | Para qué |
+|---|---|---|
+| `aud_configuracion` | `video_max_kb` (51 200), `in_situ_si_rojo` (no), `in_situ_dias` (30) | Tope del vídeo y auditoría in situ automática |
+| `aud_auditorias` | `origen_auditoria_id` (FK a sí misma, `SET NULL`, índice), `ambito_qr_en`, `ambito_qr_coincide` | In situ ↔ autoevaluación; QR leído en el sitio |
+| `aud_copias_sin_conexion` | `externo` | Copia sin conexión de una persona de fuera (clave seudónima, como `respondida_por_externo`) |
+
+### 17.1 Ámbitos y su QR (leer el QR con la cámara)
+
+**Medido antes:** `aud_ambitos.codigo_qr` existía desde la 225, pero el árbol solo se creaba en los tests
+(`datos.crear_ambito` sin ruta ni pantalla) y ningún ámbito tenía QR: el paquete del móvil llevaba siempre `null`.
+
+- **Pestaña «Ámbitos»** de `/auditorias` (`components/auditorias/Ambitos.tsx`, solo kit): árbol con código, nombre,
+  nivel (`aud.nivel_*`), responsable y estado. Con `auditorias.administrar`: alta (cada ámbito nace con su QR), cambios
+  (nombre, código —único por empresa, 409 `aud_ambito_codigo_repetido`—, nivel, responsable, activo; el padre no se
+  mueve: cambiaría la ruta materializada del subárbol) y **QR nuevo** (el anterior deja de valer). Todos los que ven el
+  módulo imprimen la **etiqueta** (SVG con `qrcode`, la librería que ya usa el MFA; sin dependencias nuevas).
+- **El QR** lleva la dirección `<FRONTEND_URL>/auditorias/qr/<código>` (código aleatorio de 18 bytes,
+  `secrets.token_urlsafe`). Leído con la cámara del sistema abre **`/auditorias/qr/:codigo`**
+  (`pages/auditorias/QrDelAmbitoPage.tsx`, `auditorias.ver`): el ámbito y las auditorías suyas que esta persona tiene
+  por hacer, con «Abrir» (ficha) o «Móvil» (ejecutor sin conexión), que llevan lo leído en `?qr=`.
+- **Leer QR dentro de la aplicación** (`components/auditorias/LectorQr.tsx`): cámara trasera (`getUserMedia`) y el
+  lector del propio navegador (`BarcodeDetector`); la imagen ni se guarda ni sale del dispositivo. En la bandeja («Leer
+  QR» → la pantalla del QR), en la ficha y en el ejecutor móvil (antes de empezar o mientras está en curso) y en el
+  ejecutor de fuera si el ámbito tiene QR. Donde el navegador no trae lector (Safari de iOS, Firefox) se dice y la vía
+  es la cámara del sistema (abre la pantalla del QR y de ahí la auditoría con `?qr=`). No se añadió una librería de
+  lectura de QR: el permiso para nuevas dependencias se denegó en esta ronda.
+- **Comprobar el sitio**: el dispositivo **nunca conoce el código**: la ficha (`ambito_qr_huella`), el paquete del
+  móvil (`ambito.qr_huella`, antes `codigo_qr`) y la ficha de fuera llevan su SHA-256 y comparan lo leído al momento
+  (aviso «QR comprobado» o «no es el de esta auditoría»). Lo leído va con **empezar o enviar** (`ambito_qr: {codigo,
+  leido_en}`; sin conexión, en la operación de la cola) y lo **vuelve a comparar el servidor**
+  (`ambitos.comprobar`, `secrets.compare_digest`): `ambito_qr_en`, `ambito_qr_coincide` y, en la cadena, `ambito_qr:
+  coincide|no_coincide` en el START o el SUBMIT. La ficha lo enseña («Leído en el sitio el …»).
+- **Rutas** (`app/api/v1/endpoints/auditorias_en_campo.py`, montado antes de `/{auditoria_id}`): `GET /ambitos`,
+  `GET /ambitos/qr/{codigo}`, `GET /ambitos/{id}/qr` (`auditorias.ver`); `POST /ambitos`, `PATCH /ambitos/{id}`,
+  `POST /ambitos/{id}/qr` (`auditorias.administrar`). Errores: `aud_ambito_codigo_repetido`, `aud_ambito_sin_qr`.
+
+### 17.2 Anotar la foto (difuminar caras) y vídeo comprimido en el dispositivo
+
+- **Toda foto se revisa antes de guardarla** (`components/formularios/AnotarFoto.tsx`, desde `CampoDePregunta`, así
+  que vale en el ejecutor web, el móvil sin conexión y el de fuera): **Difuminar** (arrastrar o tocar: pixelado por
+  bloques de ~1/12 de la zona, `fotos.pixelar`, irreversible en la foto que se guarda) y **Marcar** (a mano), con
+  deshacer. «Usar la foto» sin tocar nada la sube tal cual; con cambios, la evidencia queda `anotada` (columna de F2 que
+  nadie rellenaba) y la cadena lo dice. La imagen se vuelve a dibujar: sin EXIF.
+- **Vídeo** (`fotos.comprimirVideo`): se vuelve a grabar en el dispositivo (lienzo + `MediaRecorder`, lado ≤ 1280 px)
+  con la tasa que lo deja bajo `video_max_kb` (`tasaDeVideo`); si el navegador no puede o no gana nada, se queda el
+  original. El servidor hace cumplir el tope (413 `aud_video_demasiado_grande`, como `aud_foto_demasiado_grande`), en
+  las tres vías y en las copias. `prepararEvidencia` es lo que hacen los tres ejecutores antes de subir; la ficha trae
+  `politica_evidencias` (fotos y vídeo) para el ejecutor web. Configuración: «Tamaño máximo de vídeo (KB)» en la
+  pestaña Sin conexión (0 = sin tope propio; 0–512 000).
+
+### 17.3 Sin conexión para quien ejecuta desde fuera
+
+- El auditor externo por enlace y las personas del proveedor o del cliente en sus portales trabajan con la **misma
+  copia local cifrada y la misma sincronización** que dentro. `almacenSinConexion.ts` pasa a una clase
+  (`AlmacenDeAuditorias`): la de la **sesión** (las funciones de siempre, misma API) y una por **persona de fuera y
+  empresa** (`almacenDeFuera`), nombrada con la huella que da el servidor (`ficha.almacen` = `ext-` + SHA-256 de
+  empresa y clave del externo: ni ids ni datos personales en el nombre de la base). Así la sincronización de dentro
+  nunca sube lo de fuera ni al revés. `sincronizar.ts` recibe la copia (por defecto la de la sesión).
+- **En el ejecutor de fuera** (`EjecutorExterno.tsx`): con red y sin nada esperando, cada paso va por la red como
+  antes; si no hay red, o se corta, o ya hay algo esperando (para no desordenar), empezar, respuestas, evidencias,
+  firma y enviar se guardan **cifrados** en esa copia (la ficha es el paquete: `paqueteDeFuera`, caduca a los
+  `dias_copia_local`) y suben solos al volver la red por las rutas de su canal (`clienteDeCanal`). Se ve «N por subir»
+  y «Subir ahora». Sin red la página no se abre (misma decisión que dentro): lo guardado sube al volver a abrirla con
+  red. Sin IndexedDB o sin cifrado (modo privado, sin TLS) se dice y hace falta red.
+- **Servidor**: las rutas de fuera (enlace, portal del proveedor, portal de clientes) aceptan el bloque `sin_conexion`
+  y lo dejan en la cadena (`SYNC_OFFLINE`, `externos.registrar_sincronizacion_externa`: dispositivo, lote, captura y
+  sincronización); enviar repetido tras sincronizar devuelve la ficha. **Conflicto** (otra persona de la entidad la
+  envió, cambió de estado o la empresa la anuló) → la copia se **deposita** por el canal (`POST
+  …/{id}/sin-conexion/copias`, idempotente por clave, también con la auditoría anulada para que no se pierda nada) con
+  sus ficheros (`…/copias/{copia}/ficheros`, a Documentos con la clasificación de una evidencia;
+  `externos_sin_conexion.py`). Dentro sale en «Copias en el servidor» con el nombre de la entidad (`de_fuera`); no se
+  aplica desde dentro (la haría la persona de fuera, que ya no puede escribir en ella: 403) y se descarta con motivo
+  (queda como registro). Aviso `aud.aviso.copia_sin_conexion` al responsable y a quien la creó.
+
+### 17.4 Auditoría in situ desde la autoevaluación (BPM `supplier_audit`)
+
+- **A mano** (`POST /auditorias/{id}/in-situ`, `auditorias.gestionar`; botón «Auditoría in situ» en la ficha): desde
+  una autoevaluación de **proveedor o cliente** enviada, en revisión o cerrada (si no, 409 `aud_in_situ_no_aplica` o
+  `aud_estado_no_permite`). Nace **por dentro** con el mismo formulario (la versión congelada de la autoevaluación:
+  se comprueba en el sitio lo declarado; o la plantilla elegida), el mismo ámbito (el que apunta al proveedor o
+  cliente) y el mismo responsable; tipo de la familia del destino (por defecto el de esa clave o el primero activo);
+  fecha prevista la pedida o hoy + `in_situ_dias`; auditor opcional con la independencia y la SoD de siempre. Una viva
+  por autoevaluación (409 `aud_in_situ_ya_existe`; anulada, se puede volver a crear). Las dos fichas se enlazan por
+  código («Nace de la autoevaluación», «Auditoría in situ»).
+- **Sola** (`in_situ.si_hace_falta`, al enviar una autoevaluación desde fuera): si la empresa lo pide
+  (`in_situ_si_rojo`, en Externos y portales › configuración) y llega con semáforo **rojo**, se crea igual sin auditor,
+  con el actor «sistema» en la cadena, y se avisa al responsable y a quien la asignó (`aud.aviso.in_situ`, es/en/zh).
+  Sin tipo de la familia no se crea y queda constancia (`SKIP`); nunca rompe el envío.
+
+### 17.5 Paneles predefinidos (motor analítico)
+
+`app/data/analitica/informes.yaml` (versión 3) trae los cuatro paneles de la propuesta §4.8, solo con métricas del
+catálogo (`auditorias.gestionar`; mientras no estén certificadas el informe lo dice): `aud_panel_direccion`
+(cumplimiento del plan, nota media, % en rojo, hallazgos abiertos, acciones vencidas, eficacia, escalados abiertos),
+`aud_panel_calidad` (hallazgos por clasificación, NC repetidas, acciones por clase, eficacia por método, nota por mes),
+`aud_panel_planta_lpa` (cumplimiento y auditorías por capa, vencidas y hallazgos por ámbito, NC repetidas) y
+`aud_panel_proveedores` (lo hecho fuera, nota y % en rojo por familia, hallazgos y vencidas por tipo). Salen en
+Informes con los demás de sistema.
+
+### 17.6 GRC, RGPD, retención, privilegios, multitenant y BPM
+
+- **Cadena**: alta y cambios de ámbito (`CREATE`, `UPDATE ambito` con antes y después), QR nuevo (`UPDATE ambito_qr`
+  con la **huella**, nunca el código), lectura de un QR (`VIEW ambito_qr`), `ambito_qr` en START/SUBMIT, `anotada` en
+  las evidencias de fuera, `SYNC_OFFLINE`/`CONFLICT_OFFLINE` de fuera, la in situ (`CREATE` con `in_situ_de`; sola,
+  actor «sistema») y la configuración (antes/después).
+- **RGPD**: fotos, vídeos y ubicación siguen siendo dato personal; difuminar es minimización (art. 5.1.c) y queda
+  registrado. Las copias sin conexión de fuera entran en la copia del externo (`audit_external_offline_copies`) y su
+  supresión seudonimiza `externo`, quita el dispositivo y la ubicación de sus evidencias (salvo bloqueo legal
+  `auditoria_copias_sin_conexion`); las respuestas se conservan como registro (art. 17.3.b/e). La cámara del lector de
+  QR no guarda ni envía imagen. `origen_auditoria_id`, `ambito_qr_*` y `video_max_kb` no son datos personales.
+- **Retención**: sin tipos nuevos (las copias de fuera siguen en `auditoria_copias_sin_conexion`, sus ficheros en
+  Documentos; la copia local de fuera caduca a los `dias_copia_local`).
+- **Privilegios**: +6 rutas de escritura con guarda (`RUTAS_ESPERADAS` +6, medido y listado: 1553 con las del 39 y el 40), +2 del portal
+  de clientes con su sesión y +2 sin sujeto del enlace (`RUTAS_ANONIMAS` 116 → 118; docs/seguridad/rutas_anonimas.md).
+  La copia por enlace solo dentro de su alcance (con anuladas solo para depositar).
+- **Multitenant**: todo por la empresa del usuario o del acceso; ámbito, código QR o copia de otra empresa = 404.
+  `audit_tenant_isolation.py --strict`: 0 entradas nuevas.
+- **BPM**: `supplier_audit` (último paso: in situ desde la autoevaluación, a mano o sola en rojo, mismo formulario y
+  ámbito) y `audit_execution` (paso 4: foto revisada, vídeo comprimido, QR del ámbito y sin conexión también fuera),
+  backend y es/en/zh; mismos pasos en número.
+
+### 17.7 Tests
+
+`tests/test_auditorias_en_campo.py` (15): ámbitos y QR (alta, código repetido, etiqueta SVG, QR nuevo que invalida el
+anterior, leer por código o dirección, nada del código en la cadena; otra empresa, 404), QR comparado por el servidor y
+huella en el paquete, tope del vídeo y foto anotada, in situ a mano (403 sin permiso, no aplica, una viva) y sola en
+rojo (actor sistema, una vez), externos sin conexión (registro, depósito idempotente con la auditoría anulada, fichero,
+nombre de la entidad, no se aplica dentro, se descarta, RGPD), paneles (métricas y dimensiones del catálogo), migración
+274 (autónoma, una cabeza, ida y vuelta) y códigos. `frontend/src/lib/auditorias/enCampo.test.ts` (8): pixelado,
+tasa del vídeo, nombre del fichero, QR por huella, copia de fuera separada de la de la sesión y sincronización por el
+canal con depósito. Ajustados: `test_auditorias_f0.py` y `test_auditorias_f4.py` (columnas de la 274),
+`test_auditorias_f5.py` (informe de supresión), `test_guardas_deniegan.py` (1550) y
+`test_rutas_anonimas_contexto_2026_11.py` (118).

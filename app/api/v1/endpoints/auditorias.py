@@ -57,6 +57,12 @@ from app.api.v1.endpoints import auditorias_externos as _externos  # noqa: E402
 
 router.include_router(_externos.router)
 
+# PENDIENTE 37 (docs/AUDITORIAS.md §17): ámbitos y su QR, leer un QR y la auditoría in situ desde una autoevaluación.
+# También antes de `/{auditoria_id}`.
+from app.api.v1.endpoints import auditorias_en_campo as _en_campo  # noqa: E402
+
+router.include_router(_en_campo.router)
+
 # F7 (docs/AUDITORIAS.md §16.4): IA opcional por empresa, siempre como propuesta. También antes de `/{auditoria_id}`.
 from app.api.v1.endpoints import auditorias_ia as _ia  # noqa: E402
 
@@ -148,6 +154,8 @@ class UbicacionIn(BaseModel):
     idioma: Optional[str] = Field(None, max_length=5)
     # F4: lo hecho sin conexión ({dispositivo, lote, capturado_desde, capturado_hasta}) para el registro.
     sin_conexion: Optional[dict[str, Any]] = None
+    # PENDIENTE 37: el QR del ámbito leído con la cámara ({codigo, leido_en}); lo compara el servidor.
+    ambito_qr: Optional[dict[str, Any]] = None
 
 
 class RespuestasIn(BaseModel):

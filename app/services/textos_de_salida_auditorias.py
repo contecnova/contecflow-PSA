@@ -40,6 +40,10 @@ _AVISOS = {
                             "The offline work could not be applied (someone else holds the audit or its status "
                             "changed): it is saved as a copy on the audit.",
                             "离线完成的内容无法应用（审核被他人锁定或状态已变更）：已作为副本保存在该审核中。")),
+    # En campo (PENDIENTE 37; docs/AUDITORIAS.md §17.4): la auditoría in situ que nace de una autoevaluación.
+    "in_situ": (("Auditoría in situ planificada ({ref})", "On-site audit planned ({ref})", "已计划现场审核（{ref}）"),
+                ("Nace de la autoevaluación {origen}. Prevista el {fecha}.",
+                 "Arises from self-assessment {origen}. Planned on {fecha}.", "源自自我评估 {origen}。计划于 {fecha}。")),
 }
 
 _PDF = {

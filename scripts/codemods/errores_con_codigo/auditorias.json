@@ -384,6 +384,31 @@
    "es": "Ninguna pregunta lleva criterios de riesgo: indícalos a mano",
    "en": "No question carries risk criteria: enter them by hand",
    "zh": "没有问题带有风险标准：请手动填写"
+  },
+  "aud_video_demasiado_grande": {
+   "es": "El vídeo pasa de {kb} KB: grábalo más corto o con menos calidad",
+   "en": "The video is larger than {kb} KB: record a shorter or lower-quality one",
+   "zh": "视频超过 {kb} KB：请录制更短或更低画质的视频"
+  },
+  "aud_ambito_codigo_repetido": {
+   "es": "Ya hay un ámbito con el código {valor}",
+   "en": "There is already an area with code {valor}",
+   "zh": "已存在代码为 {valor} 的区域"
+  },
+  "aud_ambito_sin_qr": {
+   "es": "Este ámbito aún no tiene QR: genera uno",
+   "en": "This area has no QR yet: generate one",
+   "zh": "该区域还没有二维码：请生成一个"
+  },
+  "aud_in_situ_no_aplica": {
+   "es": "Solo una autoevaluación de proveedor o de cliente puede pedir una auditoría in situ",
+   "en": "Only a supplier or client self-assessment can request an on-site audit",
+   "zh": "只有供应商或客户的自我评估才能发起现场审核"
+  },
+  "aud_in_situ_ya_existe": {
+   "es": "Esta autoevaluación ya tiene su auditoría in situ",
+   "en": "This self-assessment already has its on-site audit",
+   "zh": "该自我评估已有对应的现场审核"
   }
  },
  "que": {

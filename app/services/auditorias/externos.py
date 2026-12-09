@@ -65,7 +65,9 @@ FAMILIAS_DE_PORTAL = {"proveedor": ("proveedor", "autoevaluacion"), "cliente": (
 URL_EXTERNA = "/auditoria-externa/{token}"
 SECCION_DEL_PORTAL = "autoevaluaciones"
 #: Campos de la configuración de externos: (mínimo, máximo) o None si es sí/no.
-CAMPOS_DE_CONFIGURACION = {"externos_codigo": None, "externos_max_dias": (1, 365), "externos_intentos_max": (1, 20)}
+CAMPOS_DE_CONFIGURACION = {"externos_codigo": None, "externos_max_dias": (1, 365), "externos_intentos_max": (1, 20),
+                           # PENDIENTE 37: auditoría in situ sola si la autoevaluación llega en rojo, a N días.
+                           "in_situ_si_rojo": None, "in_situ_dias": (1, 365)}
 
 
 def huella(valor: str) -> str:
@@ -118,6 +120,21 @@ def auditar_externo(db: Session, actor: Actor, accion: str, que: str, id_: Optio
     audit_log(db, None, accion, RECURSO, id_, f"{que}:{nombre or id_ or ''}"[:255], new_values=despues,
               metadata={"entidad": que, "actor": "externo", **extra},
               organization_id=actor.org, user_name=f"externo:{actor.tipo}")
+
+
+def registrar_sincronizacion_externa(db: Session, actor: Actor, a: AudAuditoria, que: str, datos: Optional[dict],
+                                    n: Optional[int] = None) -> None:
+    """PENDIENTE 37: lo que llega del dispositivo de una persona de fuera tras trabajar sin conexión (igual que
+    `sincronizacion.registrar_sincronizacion` de dentro: quién, dispositivo, captura y sincronización). Sin commit."""
+    from app.services.auditorias.sincronizacion import _meta_de_sincronizacion
+    meta = _meta_de_sincronizacion(datos)
+    if meta is None:
+        return
+    a.sin_conexion = True
+    if meta["dispositivo"]:
+        a.dispositivo = meta["dispositivo"][:120]
+    auditar_externo(db, actor, "SYNC_OFFLINE", "auditoria", a.id, a.codigo,
+                    meta={**meta, "que": que, "n": n, "sincronizado_en": iso(ahora())})
 
 
 # ── Accesos por enlace (auditorias.administrar) ──────────────────────────────
@@ -383,11 +400,14 @@ def verificar_codigo(db: Session, token: str, codigo: str, ip: Optional[str]) ->
     return {"sesion": sesion, "hasta": iso(x.sesion_hasta)}
 
 
-def auditorias_del_alcance(db: Session, x: AudAcceso) -> list[AudAuditoria]:
+def auditorias_del_alcance(db: Session, x: AudAcceso, *, con_anuladas: bool = False) -> list[AudAuditoria]:
     """Solo lo del alcance: la auditoría del acceso o, para un plan, sus auditorías aún sin persona interna o ya de
-    este auditor. Nunca otras auditorías ni otras empresas."""
+    este auditor. Nunca otras auditorías ni otras empresas. `con_anuladas` solo para guardar como copia lo hecho sin
+    conexión en una auditoría que la empresa anuló mientras tanto (PENDIENTE 37: no se pierde nada)."""
     q = db.query(AudAuditoria).filter(AudAuditoria.organization_id == x.organization_id,
-                                      AudAuditoria.origen == ORIGEN_MODULO, AudAuditoria.estado != "anulada")
+                                      AudAuditoria.origen == ORIGEN_MODULO)
+    if not con_anuladas:
+        q = q.filter(AudAuditoria.estado != "anulada")
     if x.auditoria_id:
         return q.filter(AudAuditoria.id == x.auditoria_id).all()
     if not x.plan_id:
@@ -401,8 +421,8 @@ def auditorias_del_alcance(db: Session, x: AudAcceso) -> list[AudAuditoria]:
     return salida
 
 
-def auditoria_del_alcance(db: Session, x: AudAcceso, auditoria_id: str) -> AudAuditoria:
-    for a in auditorias_del_alcance(db, x):
+def auditoria_del_alcance(db: Session, x: AudAcceso, auditoria_id: str, *, con_anuladas: bool = False) -> AudAuditoria:
+    for a in auditorias_del_alcance(db, x, con_anuladas=con_anuladas):
         if a.id == auditoria_id:
             return a
     raise error(404, "no_encontrado", que="aud_auditoria")
@@ -429,7 +449,7 @@ def ficha_externa(db: Session, a: AudAuditoria, actor: Actor) -> dict:
     """Formulario congelado, respuestas, evidencias, evaluación común y permisos; sin hallazgos, nombres internos
     ni nada de otras auditorías."""
     from app.models.formularios import FrmVersion
-    from app.services.auditorias.sin_conexion import politica
+    from app.services.auditorias.sin_conexion import _ambito_minimo, politica
     defi = ejecucion.definicion(db, a)
     respuestas, filas = ejecucion.respuestas_de(db, a)
     por_id = {r.id: k for k, r in filas.items()}
@@ -446,8 +466,18 @@ def ficha_externa(db: Session, a: AudAuditoria, actor: Actor) -> dict:
             "evaluacion": ejecucion.evaluacion(db, a, defi),
             "opciones": ejecucion.opciones_de(db, a),            # umbrales del tipo y nivel LPA (misma evaluación)
             "ubicacion_permitida": ejecucion.ubicacion_permitida(db, a),
-            "politica": {k: pol[k] for k in ("fotos_max", "foto_max_kb", "firma_exigida")},
+            "politica": {k: pol[k] for k in ("fotos_max", "foto_max_kb", "video_max_kb", "firma_exigida",
+                                             "dias_copia_local", "borrar_local_al_salir")},
+            # PENDIENTE 37: el dispositivo guarda lo hecho sin conexión en una copia local cifrada por persona de
+            # fuera y empresa; `almacen` la nombra sin ids (huella), el ámbito trae el QR para comprobar el sitio.
+            "almacen": almacen_de(actor),
+            "ambito": _ambito_minimo(db, a),
             "permisos": _permisos(a, actor)}
+
+
+def almacen_de(actor: Actor) -> str:
+    """Nombre de la copia local de una persona de fuera en una empresa: huella, nunca sus ids."""
+    return "ext-" + huella(f"{actor.org}|{actor.clave}")[:32]
 
 
 # ── Ejecutar desde fuera (la ejecución común de F2) ──────────────────────────
@@ -504,34 +534,40 @@ def empezar(db: Session, actor: Actor, a: AudAuditoria, datos: Optional[dict] = 
         a.idioma = idioma
     if ejecucion.ubicacion_permitida(db, a) and datos.get("ubicacion"):
         a.ubicacion_inicio = ejecucion._ubicacion(datos["ubicacion"])
-    auditar_externo(db, actor, "START", "auditoria", a.id, a.codigo, despues={"estado": a.estado})
+    from app.services.auditorias import ambitos
+    qr = ambitos.comprobar(db, a, datos.get("ambito_qr"))
+    auditar_externo(db, actor, "START", "auditoria", a.id, a.codigo, despues={"estado": a.estado, **(qr or {})})
+    registrar_sincronizacion_externa(db, actor, a, "empezar", datos.get("sin_conexion"))
     db.commit()
     return ficha_externa(db, a, actor)
 
 
-def responder(db: Session, actor: Actor, a: AudAuditoria, lote: list) -> dict:
+def responder(db: Session, actor: Actor, a: AudAuditoria, lote: list, sin_conexion: Optional[dict] = None) -> dict:
     _exigir_mia(a, actor)
     ev, _ = ejecucion.aplicar_lote(db, a, lote, respondida_por=actor.user_id, externo=actor.clave)
     auditar_externo(db, actor, "ANSWER", "auditoria", a.id, a.codigo,
                     despues={"n": len(lote), "nota": ev["nota"], "semaforo": ev["semaforo"]})
+    registrar_sincronizacion_externa(db, actor, a, "respuestas", sin_conexion, len(lote))
     db.commit()
     return {"evaluacion": ev, "guardadas": len(lote)}
 
 
 def subir(db: Session, actor: Actor, a: AudAuditoria, fichero, contenido: bytes, *, tipo: str,
-          pregunta: Optional[str] = None, tomada_en: Optional[str] = None) -> dict:
+          pregunta: Optional[str] = None, tomada_en: Optional[str] = None, anotada: bool = False,
+          sin_conexion: Optional[dict] = None) -> dict:
     from app.services.auditorias import evidencias
     _exigir_mia(a, actor)
     if not contenido:
         raise error(422, "aud_campo_no_valido", campo="fichero")
     evidencias._limite_kb(db, a.organization_id, tipo, contenido)
     salida, e = evidencias.subir_en(db, a, _usuario_de_documentos(db, a, actor), fichero, contenido, tipo=tipo,
-                                    pregunta=pregunta, tomada_en=tomada_en, subida_por=actor.user_id,
-                                    externo=actor.clave)
+                                    pregunta=pregunta, tomada_en=tomada_en, anotada=anotada,
+                                    subida_por=actor.user_id, externo=actor.clave)
     if e is not None:
         auditar_externo(db, actor, "CREATE", "evidencia", e.id, a.codigo,
                         despues={"tipo": tipo, "pregunta": pregunta, "huella": e.huella,
-                                 "document_id": e.document_id})
+                                 "document_id": e.document_id, "anotada": bool(anotada)})
+        registrar_sincronizacion_externa(db, actor, a, "evidencia", sin_conexion)
         db.commit()
     return salida
 
@@ -552,7 +588,8 @@ def borrar_evidencia(db: Session, actor: Actor, evidencia_id: str) -> dict:
     return {"borrada": True}
 
 
-def firmar(db: Session, actor: Actor, a: AudAuditoria, fichero, contenido: bytes) -> dict:
+def firmar(db: Session, actor: Actor, a: AudAuditoria, fichero, contenido: bytes,
+           sin_conexion: Optional[dict] = None) -> dict:
     """La firma de quien ejecuta (el auditor externo o la persona del proveedor o del cliente que responde)."""
     from app.services.auditorias import evidencias
     _exigir_mia(a, actor)
@@ -561,19 +598,28 @@ def firmar(db: Session, actor: Actor, a: AudAuditoria, fichero, contenido: bytes
     if e is not None:
         auditar_externo(db, actor, "SIGN", "auditoria", a.id, a.codigo, despues={"rol": "auditor",
                                                                                    "huella": e.huella})
+        registrar_sincronizacion_externa(db, actor, a, "firma", sin_conexion)
         db.commit()
     return ficha_externa(db, a, actor)
 
 
 def enviar(db: Session, actor: Actor, a: AudAuditoria, datos: Optional[dict] = None) -> dict:
+    datos = datos or {}
+    if a.estado == "enviada" and a.bloqueada_por_externo == actor.bloqueo and datos.get("sin_conexion"):
+        return ficha_externa(db, a, actor)    # PENDIENTE 37: reintento del dispositivo (el envío ya llegó)
     _exigir_mia(a, actor)
     ev, huella_respuestas = ejecucion.completar_envio(db, a, datos)
+    from app.services.auditorias import ambitos, in_situ
+    qr = ambitos.comprobar(db, a, datos.get("ambito_qr"))
     auditar_externo(db, actor, "SUBMIT", "auditoria", a.id, a.codigo,
                     despues={"nota": ev["nota"], "semaforo": ev["semaforo"], "huella_respuestas": huella_respuestas,
-                             "hallazgos_propuestos": len(ev["hallazgos_propuestos"])})
+                             "hallazgos_propuestos": len(ev["hallazgos_propuestos"]), **(qr or {})})
+    registrar_sincronizacion_externa(db, actor, a, "enviar", datos.get("sin_conexion"))
     for uid in {a.responsable_id, a.creado_por} - {None}:
         avisar(db, uid, "enviada_externo", a.codigo, a.id, ejecucion.URL.format(id=a.id), quien=actor.nombre,
                nota="—" if ev["nota"] is None else str(ev["nota"]))
+    # PENDIENTE 37: autoevaluación en rojo → auditoría in situ automática si la empresa lo pide.
+    in_situ.si_hace_falta(db, a)
     db.commit()
     return ficha_externa(db, a, actor)
 
@@ -630,12 +676,12 @@ def actor_de_cliente(cliente) -> Actor:
                  nombre=cliente.full_name or "", idioma=getattr(cliente, "language", None))
 
 
-def _del_portal(db: Session, actor: Actor):
-    return db.query(AudAuditoria).filter(AudAuditoria.organization_id == actor.org,
-                                         AudAuditoria.origen == ORIGEN_MODULO,
-                                         AudAuditoria.ejecutor_externo == actor.tipo,
-                                         AudAuditoria.externo_objeto_id == actor.objeto_id,
-                                         AudAuditoria.estado != "anulada")
+def _del_portal(db: Session, actor: Actor, *, con_anuladas: bool = False):
+    q = db.query(AudAuditoria).filter(AudAuditoria.organization_id == actor.org,
+                                      AudAuditoria.origen == ORIGEN_MODULO,
+                                      AudAuditoria.ejecutor_externo == actor.tipo,
+                                      AudAuditoria.externo_objeto_id == actor.objeto_id)
+    return q if con_anuladas else q.filter(AudAuditoria.estado != "anulada")
 
 
 def portal_listar(db: Session, actor: Actor) -> list[dict]:
@@ -644,8 +690,10 @@ def portal_listar(db: Session, actor: Actor) -> list[dict]:
     return [{**resumen_externo(db, a), "permisos": _permisos(a, actor)} for a in filas]
 
 
-def portal_auditoria(db: Session, actor: Actor, auditoria_id: str) -> AudAuditoria:
-    a = _del_portal(db, actor).filter(AudAuditoria.id == auditoria_id).first() if auditoria_id else None
+def portal_auditoria(db: Session, actor: Actor, auditoria_id: str, *, con_anuladas: bool = False) -> AudAuditoria:
+    """`con_anuladas` solo para guardar como copia lo hecho sin conexión (PENDIENTE 37)."""
+    a = _del_portal(db, actor, con_anuladas=con_anuladas).filter(AudAuditoria.id == auditoria_id).first() \
+        if auditoria_id else None
     if a is None:
         raise error(404, "no_encontrado", que="aud_auditoria")
     return a
@@ -897,7 +945,20 @@ def copia_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
                                          "document_id": e.document_id, "tomada_en": iso(e.tomada_en)}
                                         for e in evid],
             # 01-12-2026 (migración 260): la IP de sus consultas por enlace (auditorías y certificaciones).
-            "audit_external_access_ips": copia_de_ips(db, org, prefijos)}
+            "audit_external_access_ips": copia_de_ips(db, org, prefijos),
+            # PENDIENTE 37 (migración 274): lo que hizo sin conexión y quedó como copia (respuestas, evidencias con
+            # su ubicación, dispositivo, captura y recepción).
+            "audit_external_offline_copies": _copias_de(db, org, filtro)}
+
+
+def _copias_de(db: Session, org: str, filtro) -> list[dict]:
+    from app.models.auditorias import AudCopiaSinConexion
+    return [{"auditoria_id": c.auditoria_id, "dispositivo": c.dispositivo, "motivo": c.motivo,
+             "respuestas": c.respuestas or [], "evidencias": c.evidencias or [], "estado": c.estado,
+             "capturado_desde": iso(c.capturado_desde), "capturado_hasta": iso(c.capturado_hasta),
+             "recibida_en": iso(c.recibida_en)}
+            for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.organization_id == org,
+                                                          filtro(AudCopiaSinConexion.externo)).limit(5000).all()]
 
 
 def suprimir_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
@@ -929,6 +990,18 @@ def suprimir_rgpd(db: Session, prefijos: list[str], org: str) -> dict:
             continue
         a.bloqueada_por_externo, a.dispositivo = seudonimo, None
         informe["auditorias"] += 1
+    # PENDIENTE 37 (migración 274): sus copias sin conexión: fuera quién, el dispositivo y la ubicación de las
+    # evidencias (salvo bloqueo legal `auditoria_copias_sin_conexion`); las respuestas se conservan como registro.
+    from app.models.auditorias import AudCopiaSinConexion
+    informe["copias_sin_conexion"] = 0
+    for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.organization_id == org,
+                                                  filtro(AudCopiaSinConexion.externo)).all():
+        if _bloqueo_de("auditoria_copias_sin_conexion", c, bloqueos) is not None:
+            informe["held"] += 1
+            continue
+        c.externo, c.dispositivo = seudonimo, None
+        c.evidencias = [{**x, "ubicacion": None} for x in (c.evidencias or [])] or None
+        informe["copias_sin_conexion"] += 1
     # 01-12-2026 (migración 260): la IP de sus consultas por enlace se borra (salvo bloqueo legal); la cadena
     # solo guarda su referencia y su huella (docs/seguridad/ip_de_accesos_externos.md).
     from app.services.ip_de_accesos_externos import suprimir as suprimir_ips

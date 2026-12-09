@@ -201,6 +201,7 @@ def ficha(db: Session, usuario, auditoria_id: str) -> dict:
     ejecuta = puede(db, usuario, "auditorias.ejecutar")
     soy_ejecutor = usuario.id in ejecutores(a) or usuario.id in (a.equipo or [])
     independiente = not independencia(db, a) or usuario.id not in ejecutores(a)
+    enlaces = _enlaces_in_situ(db, a)
     d.update({
         "version": {"id": v.id, "numero": v.numero, "huella": v.huella, "idiomas": v.idiomas or [IDIOMA_DE_RESPALDO]} if v else None,
         "plantilla": {"id": p.id, "clave": p.clave, "nombres": p.nombres} if p else None,
@@ -219,6 +220,11 @@ def ficha(db: Session, usuario, auditoria_id: str) -> dict:
         "ubicacion_permitida": ubicacion_permitida(db, a),
         # F5: quién la ejecuta desde fuera (auditor por enlace, proveedor o cliente por su portal).
         "bloqueada_por_externo": a.bloqueada_por_externo,
+        # PENDIENTE 37: QR del ámbito leído en el sitio y la auditoría in situ que nace de una autoevaluación.
+        "ambito_qr_en": iso(a.ambito_qr_en), "ambito_qr_coincide": a.ambito_qr_coincide,
+        "ambito_qr_huella": _huella_qr(db, a),
+        "politica_evidencias": _politica_evidencias(db, a.organization_id),
+        **enlaces,
         "permisos": {
             "empezar": ejecuta and not a.ejecutor_externo and a.estado in PLANIFICACION and (soy_ejecutor or (not a.auditor_usuario_id
                                                                                  and gestiona)),
@@ -234,9 +240,39 @@ def ficha(db: Session, usuario, auditoria_id: str) -> dict:
             "anular": gestiona and a.estado not in TERMINADOS,
             "hallazgos": gestiona and a.estado not in TERMINADOS,
             "informe": True,
+            # PENDIENTE 37: auditoría in situ desde una autoevaluación ya respondida (una viva por autoevaluación).
+            "in_situ": gestiona and a.ejecutor_externo in ("proveedor", "cliente")
+            and a.estado in ("enviada", "en_revision", "cerrada")
+            and not any(x["estado"] != "anulada" for x in enlaces["auditorias_in_situ"]),
         },
     })
     return d
+
+
+def _huella_qr(db: Session, a: AudAuditoria) -> Optional[str]:
+    """La huella del QR del ámbito (el navegador comprueba lo leído sin conocer el código; PENDIENTE 37)."""
+    amb = db.get(AudAmbito, a.ambito_id) if a.ambito_id else None
+    if amb is None or amb.organization_id != a.organization_id or not amb.codigo_qr:
+        return None
+    return hashlib.sha256(amb.codigo_qr.encode()).hexdigest()
+
+
+def _politica_evidencias(db: Session, org: str) -> dict:
+    """Topes de la empresa que el navegador aplica antes de subir (foto sin EXIF y vídeo comprimido; PENDIENTE 37)."""
+    c = config(db, org)
+    return {"fotos_max": int(c.fotos_max or 0), "foto_max_kb": int(c.foto_max_kb or 0),
+            "video_max_kb": int(c.video_max_kb or 0)}
+
+
+def _enlaces_in_situ(db: Session, a: AudAuditoria) -> dict:
+    """La autoevaluación de la que nace (si es una in situ) y las in situ que nacieron de ella (código y título)."""
+    origen = db.get(AudAuditoria, a.origen_auditoria_id) if a.origen_auditoria_id else None
+    derivadas = db.query(AudAuditoria).filter(AudAuditoria.organization_id == a.organization_id,
+                                              AudAuditoria.origen_auditoria_id == a.id).order_by(
+        AudAuditoria.created_at).all()
+    ser = (lambda x: {"id": x.id, "codigo": x.codigo, "titulo": x.titulo, "estado": x.estado})
+    return {"origen_auditoria": ser(origen) if origen is not None and origen.organization_id == a.organization_id
+            else None, "auditorias_in_situ": [ser(x) for x in derivadas]}
 
 
 # ── Lista y panel ────────────────────────────────────────────────────────────
@@ -540,8 +576,11 @@ def empezar(db: Session, usuario, auditoria_id: str, datos: Optional[dict] = Non
     # D8: la ubicación solo si el tipo la exige y la empresa la permite; si no, ni se guarda.
     if ubicacion_permitida(db, a) and datos.get("ubicacion"):
         a.ubicacion_inicio = _ubicacion(datos["ubicacion"])
+    # PENDIENTE 37: el QR del ámbito leído con la cámara en el sitio (lo compara el servidor).
+    from app.services.auditorias import ambitos
+    qr = ambitos.comprobar(db, a, datos.get("ambito_qr"))
     auditar(db, usuario, "START", "auditoria", a.id, a.codigo,
-            despues={"estado": a.estado, "ubicacion": bool(a.ubicacion_inicio)})
+            despues={"estado": a.estado, "ubicacion": bool(a.ubicacion_inicio), **(qr or {})})
     # F4: si se empezó sin conexión, quién, desde qué dispositivo y cuándo (captura frente a sincronización).
     registrar_sincronizacion(db, usuario, a, "empezar", datos.get("sin_conexion"))
     db.commit()
@@ -636,9 +675,11 @@ def enviar(db: Session, usuario, auditoria_id: str, datos: Optional[dict] = None
     if a.bloqueada_por != usuario.id:
         raise error(403, "aud_no_eres_el_auditor")
     ev, huella = completar_envio(db, a, datos)
+    from app.services.auditorias import ambitos
+    qr = ambitos.comprobar(db, a, datos.get("ambito_qr"))
     auditar(db, usuario, "SUBMIT", "auditoria", a.id, a.codigo,
             despues={"nota": ev["nota"], "semaforo": ev["semaforo"], "huella_respuestas": huella,
-                     "hallazgos_propuestos": len(ev["hallazgos_propuestos"])})
+                     "hallazgos_propuestos": len(ev["hallazgos_propuestos"]), **(qr or {})})
     if a.responsable_id and a.responsable_id != usuario.id:
         avisar(db, a.responsable_id, "enviada", a.codigo, a.id, URL.format(id=a.id),
                nota="—" if ev["nota"] is None else str(ev["nota"]))

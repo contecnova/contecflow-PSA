@@ -592,7 +592,7 @@ const textos: TextosLineales = {
       "Planificada (plan, programa o a mano)",
       "Asignada (el auditor no es el responsable del ámbito si el tipo exige independencia)",
       "En curso: un auditor la bloquea y responde con la versión congelada del formulario (también sin conexión en el móvil)",
-      "Respuestas evaluadas al momento; fotos y adjuntos en Documentos; firma en pantalla (ubicación solo si el tipo la pide); sin conexión, cola cifrada que se sincroniza al volver la red (conflictos guardados como copia)",
+      "Respuestas evaluadas al momento; fotos y adjuntos en Documentos; firma en pantalla (ubicación solo si el tipo la pide); sin conexión, cola cifrada que se sincroniza al volver la red (conflictos guardados como copia); fotos revisadas antes de guardarlas (caras difuminadas) y vídeo comprimido en el dispositivo; QR del ámbito leído con la cámara para comprobar el sitio; también sin conexión para quien la hace desde fuera",
       "Enviada (completa, con nota y semáforo del tipo)",
       "Revisión por otra persona: hallazgos propuestos → hallazgos",
       "Firma del auditado si el tipo la pide e informe PDF con la marca de la empresa",
@@ -707,7 +707,7 @@ const textos: TextosLineales = {
   },
   "supplier_audit": {
     "name": "Autoevaluación de proveedor o cliente por el portal",
-    "description": "La empresa asigna un formulario publicado a proveedores o clientes: nace una auditoría por destinatario y sus contactos reciben aviso y correo en su idioma. La responden en su portal con evidencias y firma (misma evaluación que dentro; solo ven lo suyo); la empresa la revisa y la convierte en hallazgos y acciones; la de un proveedor puede pasar a su evaluación de riesgo de Proveedores (propuesta desde los criterios de riesgo de las preguntas, que confirma una persona) y, si hace falta, se programa una auditoría in situ.",
+    "description": "La empresa asigna un formulario publicado a proveedores o clientes: nace una auditoría por destinatario y sus contactos reciben aviso y correo en su idioma. La responden en su portal con evidencias y firma (misma evaluación que dentro; solo ven lo suyo); la empresa la revisa y la convierte en hallazgos y acciones; la de un proveedor puede pasar a su evaluación de riesgo de Proveedores (propuesta desde los criterios de riesgo de las preguntas, que confirma una persona) y, si hace falta, nace la auditoría in situ desde la autoevaluación (a mano, o sola si llega en rojo y la empresa lo pide), con el mismo formulario y ámbito.",
     "steps": [
       "Asignar el formulario publicado a proveedores o clientes",
       "Aviso y correo a sus contactos del portal en su idioma",
@@ -715,7 +715,7 @@ const textos: TextosLineales = {
       "Envío y aviso al responsable",
       "Revisión: hallazgos propuestos → hallazgos y acciones",
       "Proveedor: evaluación de riesgo desde la autoevaluación (la confirma una persona)",
-      "Auditoría in situ si hace falta y cierre"
+      "Auditoría in situ desde la autoevaluación (a mano o sola si llega en rojo; mismo formulario y ámbito) y cierre"
     ]
   },
   "audit_ai_assist": {

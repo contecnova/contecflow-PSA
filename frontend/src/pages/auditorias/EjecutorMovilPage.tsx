@@ -11,11 +11,15 @@
  * Móvil: una pregunta por pantalla (o todas), botones grandes (`ZonaDeBotones tamano="lg"`), cámara directa
  * (foto sin metadatos EXIF, comprimida), firma en pantalla y ubicación SOLO si el tipo la exige y la empresa la
  * permite (D8). Fotos, firmas y ubicación son dato personal: aviso en pantalla.
+ * En campo (PENDIENTE 37; docs/AUDITORIAS.md §17): cada foto se revisa antes de guardarla (difuminar caras, marcar),
+ * el vídeo se comprime en el dispositivo y el QR del ámbito se lee con la cámara (o llega en `?qr=` desde la
+ * pantalla del QR); lo leído va con empezar o enviar y lo vuelve a comprobar el servidor.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, CloudOff, Download, Gauge, PenLine, Play, RefreshCw, Send,
+  AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, ClipboardCheck, CloudOff, Download, Gauge, PenLine, Play, QrCode, RefreshCw,
+  Send,
 } from 'lucide-react'
 import {
   Aviso, Button, Card, Cargando, EmptyState, EnlaceBoton, KpiCard, Page, Segmentado, StatusBadge, ZonaDeBotones,
@@ -37,7 +41,8 @@ import {
 } from '../../lib/auditorias/almacenSinConexion'
 import type { Operacion, TrabajoLocal } from '../../lib/auditorias/almacenSinConexion'
 import { descargarParaLlevar, idDeImagen } from '../../lib/auditorias/descargar'
-import { idLocal, prepararFoto, ubicacionActual } from '../../lib/auditorias/fotos'
+import { idLocal, prepararEvidencia, ubicacionActual } from '../../lib/auditorias/fotos'
+import LectorQr, { comprobarQr } from '../../components/auditorias/LectorQr'
 
 const RETARDO_MS = 800
 const ahora = () => new Date().toISOString()
@@ -114,6 +119,8 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
   const [modo, setModo] = useState<string>(() => (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches ? 'una' : 'todas'))
   const [indice, setIndice] = useState(0)
   const [firmaDe, setFirmaDe] = useState<string | null>(null)
+  const [leyendoQr, setLeyendoQr] = useState(false)
+  const [params, setParams] = useSearchParams()
   const [ocupado, setOcupado] = useState(false)
   const [urls, setUrls] = useState<Record<string, string>>({})
   const temporizador = useRef<number | null>(null)
@@ -208,7 +215,7 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
 
   const preguntaDe = (clave: string): PreguntaDef | undefined => definicion.secciones.flatMap(s => s.preguntas).find(p => p.clave === clave)
 
-  const capturar = async (pregunta: string, fichero: Blob, tipo: 'foto' | 'video' | 'adjunto', nombre: string) => {
+  const capturar = async (pregunta: string, fichero: Blob, tipo: 'foto' | 'video' | 'adjunto', nombre: string, anotada = false) => {
     if (!editable) return
     const yaFotos = (evidenciasDe[pregunta] ?? []).filter(e => e.tipo === 'foto').length
     if (tipo === 'foto' && politica.fotos_max && yaFotos >= politica.fotos_max) {
@@ -217,15 +224,19 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
     }
     setOcupado(true)
     try {
-      const blob = tipo === 'foto' ? await prepararFoto(fichero, politica.foto_max_kb) : fichero
+      const blob = await prepararEvidencia(fichero, tipo, politica)
       if (tipo === 'foto' && politica.foto_max_kb && blob.size > politica.foto_max_kb * 1024) {
         toast.error(t('aud.sc_foto_grande', { kb: politica.foto_max_kb }))
         return
       }
+      if (tipo === 'video' && politica.video_max_kb && blob.size > politica.video_max_kb * 1024) {
+        toast.error(t('aud.video_grande', { kb: politica.video_max_kb }))
+        return
+      }
       const local = idLocal()
       const ubicacion = tipo === 'foto' && paquete.ubicacion_permitida ? await ubicacionActual() : null
-      await encolar(id, 'evidencia', { local_id: local, tipo, pregunta, tomada_en: ahora(), capturado_en: ahora(), anotada: false, ubicacion },
-        { local_id: local, blob, nombre: tipo === 'foto' ? `${pregunta}.jpg` : nombre })
+      await encolar(id, 'evidencia', { local_id: local, tipo, pregunta, tomada_en: ahora(), capturado_en: ahora(), anotada, ubicacion },
+        { local_id: local, blob, nombre: tipo === 'foto' ? `${pregunta}.jpg` : blob === fichero ? nombre : `${pregunta}.webm` })
       const p = preguntaDe(pregunta)
       const sig: TrabajoLocal = { ...trabajoRef.current, evidencias: [...trabajoRef.current.evidencias, { id: local, tipo, pregunta, local: true }] }
       await persistir(sig)
@@ -266,12 +277,28 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
     setOcupado(true)
     try {
       const ubicacion = paquete.ubicacion_permitida ? await ubicacionActual() : null
-      await encolar(id, 'empezar', { idioma, ubicacion, capturado_en: ahora() })
+      const qr = trabajoRef.current.ambito_qr
+      await encolar(id, 'empezar', { idioma, ubicacion, capturado_en: ahora(), ...(qr ? { ambito_qr: { codigo: qr.codigo, leido_en: qr.leido_en } } : {}) })
       await persistir({ ...trabajoRef.current, estado: 'en_curso' })
       avisarCambio()
       subir()
     } finally { setOcupado(false) }
   }
+
+  // PENDIENTE 37: lo leído del QR del ámbito (con la cámara o desde la pantalla del QR, `?qr=`), guardado en el trabajo.
+  const tomarQr = async (texto: string) => {
+    setLeyendoQr(false)
+    const r = await comprobarQr(texto, paquete.ambito?.qr_huella)
+    await persistir({ ...trabajoRef.current, ambito_qr: r })
+    if (r.coincide) toast.success(t('aud.qr_coincide')); else toast.warning(t('aud.qr_no_coincide'), 8000)
+  }
+  const leidoEnUrl = params.get('qr')
+  useEffect(() => {
+    if (!leidoEnUrl) return
+    void tomarQr(leidoEnUrl)
+    params.delete('qr')
+    setParams(params, { replace: true })
+  }, [leidoEnUrl]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const firmarAuditor = async (png: Blob) => {
     const local = idLocal()
@@ -289,7 +316,8 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
     try {
       if (pendientes.size) await volcar(Array.from(pendientes))
       const ubicacion = paquete.ubicacion_permitida ? await ubicacionActual() : null
-      await encolar(id, 'enviar', { ubicacion, capturado_en: ahora() })
+      const qr = trabajoRef.current.ambito_qr
+      await encolar(id, 'enviar', { ubicacion, capturado_en: ahora(), ...(qr ? { ambito_qr: { codigo: qr.codigo, leido_en: qr.leido_en } } : {}) })
       await persistir({ ...trabajoRef.current, estado: 'enviada' })
       toast.success(t(navigator.onLine ? 'aud.sc_enviada' : 'aud.sc_enviada_sin_red'))
       avisarCambio()
@@ -303,7 +331,7 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
         disabled={!editable} urlImagen={doc => urls[idDeImagen(id, doc)] ?? urlDeImagen(doc)} onChange={c => responder(p.clave, c)}
         evidencias={{
           lista: evidenciasDe[p.clave] ?? [], subiendo: ocupado,
-          onSubir: (fichero, tipo) => { void capturar(p.clave, fichero, tipo, fichero.name) },
+          onSubir: (fichero, tipo, o) => { void capturar(p.clave, fichero, tipo, fichero.name, !!o?.anotada) },
           onQuitar: editable ? evId => { void quitar(evId) } : undefined,
           urlDe: evId => urls[evId] ?? (evId.startsWith('local:') ? '' : urlDeEvidencia(evId)),
           onFirmar: () => setFirmaDe(p.clave), ubicacionPermitida: !!paquete.ubicacion_permitida,
@@ -321,6 +349,9 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
             <dt>{t('aud.fecha_prevista')}</dt><dd>{fmtDate(paquete.auditoria.fecha_prevista)}</dd>
             <dt>{t('aud.formulario')}</dt><dd>{paquete.plantilla ? `${textoEn(paquete.plantilla.nombres, idioma) || paquete.plantilla.clave} · v${paquete.version?.numero ?? '—'}` : '—'}</dd>
             <dt>{t('aud.sc_caduca')}</dt><dd>{fmtDate(paquete.caduca_en)}</dd>
+            {trabajo.ambito_qr && (
+              <><dt>{t('aud.qr_del_ambito')}</dt>
+                <dd>{t(trabajo.ambito_qr.coincide ? 'aud.qr_leido_coincide' : 'aud.qr_leido_no_coincide', { fecha: fmtDate(trabajo.ambito_qr.leido_en) })}</dd></>)}
           </dl>
         </Card>
         {conflicto && (
@@ -343,6 +374,9 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
             sub={ev.critica_fallada ? t('frm.critica_fallada') : undefined} danger={ev.critica_fallada} />
         </div>
         <div className="frm-fila">
+          {paquete.ambito?.qr_huella && (puedeEmpezar || editable) && (
+            <Button variant="secondary" icon={<QrCode />} onClick={() => setLeyendoQr(true)}>
+              {trabajo.ambito_qr ? t(trabajo.ambito_qr.coincide ? 'aud.qr_comprobado' : 'aud.qr_otra_vez') : t('aud.qr_leer')}</Button>)}
           {puedeEmpezar && <Button icon={<Play />} loading={ocupado} onClick={empezar}>{t('aud.empezar')}</Button>}
           {editable && !trabajo.firma_auditor && <Button variant="secondary" icon={<PenLine />} onClick={() => setFirmaDe('__auditor__')}>{t('aud.firma_auditor')}</Button>}
           {editable && <Button icon={<Send />} loading={ocupado} onClick={enviar}>{t('aud.enviar')}</Button>}
@@ -378,6 +412,7 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
                 </div>
               </Card>))}
           </>)}
+        {leyendoQr && <LectorQr onClose={() => setLeyendoQr(false)} onLeido={texto => { void tomarQr(texto) }} />}
         {firmaDe && (
           <Firma titulo={firmaDe === '__auditor__' ? t('aud.firma_auditor') : t('aud.firmar')} enviando={ocupado} onClose={() => setFirmaDe(null)}
             onFirmar={png => { if (firmaDe === '__auditor__') void firmarAuditor(png); else void capturar(firmaDe, png, 'adjunto', `${firmaDe}.png`) }} />)}

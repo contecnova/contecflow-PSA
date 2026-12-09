@@ -110,6 +110,7 @@ const FormulariosPage        = lazy(() => import('./pages/auditorias/Formularios
 const AuditoriasPage         = lazy(() => import('./pages/auditorias/AuditoriasPage'))
 const AuditoriaPage          = lazy(() => import('./pages/auditorias/AuditoriaPage'))
 const EjecutorMovilPage      = lazy(() => import('./pages/auditorias/EjecutorMovilPage'))  // F4: sin conexión (docs/AUDITORIAS.md §13)
+const QrDelAmbitoPage        = lazy(() => import('./pages/auditorias/QrDelAmbitoPage'))  // PENDIENTE 37: etiqueta QR del ámbito (§17)
 const AuditorPublicoPage     = lazy(() => import('./pages/AuditorPublicoPage'))
 // Auditorías F5 (docs/AUDITORIAS.md §14): enlace del auditor externo que ejecuta (sin sesión).
 const AuditorExternoPage     = lazy(() => import('./pages/auditorias/AuditorExternoPage'))
@@ -574,6 +575,7 @@ function AppRoutes() {
       <Route path="/auditorias/formularios" element={<ProtectedRoute><Layout><FormulariosPage /></Layout></ProtectedRoute>} />
       {/* Auditorías F2 (docs/AUDITORIAS.md §11): bandeja, lista, hallazgos y panel; ficha y ejecutor. */}
       <Route path="/auditorias" element={<ProtectedRoute><Layout><AuditoriasPage /></Layout></ProtectedRoute>} />
+      <Route path="/auditorias/qr/:codigo" element={<ProtectedRoute><Layout><QrDelAmbitoPage /></Layout></ProtectedRoute>} />
       <Route path="/auditorias/:id" element={<ProtectedRoute><Layout><AuditoriaPage /></Layout></ProtectedRoute>} />
       <Route path="/auditorias/:id/movil" element={<ProtectedRoute><Layout><EjecutorMovilPage /></Layout></ProtectedRoute>} />
       <Route path="/resources/planning" element={<ProtectedRoute><Layout><PlanificacionDeRecursosPage /></Layout></ProtectedRoute>} />

@@ -304,7 +304,8 @@ def test_rgpd_de_externos(db):
     assert externos.copia_rgpd(db, [], _org(db)) == {}
     informe = externos.suprimir_rgpd(db, ["cliente:nadie:nadie"], _org(db))
     # 01-12-2026 (migración 260): también borra la IP de sus consultas por enlace (tabla aparte).
-    assert set(informe) == {"respuestas", "evidencias", "auditorias", "held", "ips_de_consultas"}
+    # PENDIENTE 37: también sus copias sin conexión (migración 274).
+    assert set(informe) == {"respuestas", "evidencias", "auditorias", "held", "ips_de_consultas", "copias_sin_conexion"}
     fuente = (REPO / "app/services/cab_service/gdpr.py").read_text(encoding="utf-8")
     assert "externos_aud.suprimir_rgpd" in fuente and "externos_aud.copia_rgpd" in fuente
 

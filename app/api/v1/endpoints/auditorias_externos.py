@@ -93,6 +93,8 @@ class ConfiguracionExternosIn(BaseModel):
     externos_codigo: Optional[bool] = None
     externos_max_dias: Optional[int] = Field(None, ge=1, le=365)
     externos_intentos_max: Optional[int] = Field(None, ge=1, le=20)
+    in_situ_si_rojo: Optional[bool] = None
+    in_situ_dias: Optional[int] = Field(None, ge=1, le=365)
 
 
 class CodigoIn(BaseModel):
@@ -102,10 +104,35 @@ class CodigoIn(BaseModel):
 class EmpezarExternoIn(BaseModel):
     ubicacion: Optional[dict[str, Any]] = None
     idioma: Optional[str] = Field(None, max_length=5)
+    # PENDIENTE 37: lo hecho sin conexión ({dispositivo, lote, capturado_desde, capturado_hasta}) y el QR del ámbito
+    # leído con la cámara ({codigo, leido_en}); los dos los comprueba el servidor.
+    sin_conexion: Optional[dict[str, Any]] = None
+    ambito_qr: Optional[dict[str, Any]] = None
 
 
 class RespuestasExternoIn(BaseModel):
     respuestas: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    sin_conexion: Optional[dict[str, Any]] = None
+
+
+class CopiaExternaIn(BaseModel):
+    """PENDIENTE 37: lo hecho sin conexión que no se pudo aplicar (igual que la copia de dentro)."""
+    clave: str = Field(min_length=1, max_length=80)
+    motivo: Optional[str] = Field(None, max_length=40)
+    respuestas: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
+    evidencias: list[dict[str, Any]] = Field(default_factory=list, max_length=200)
+    sin_conexion: Optional[dict[str, Any]] = None
+
+
+def json_de_formulario(texto: Optional[str]):
+    """Un campo de formulario con JSON (bloque `sin_conexion`); si no es JSON válido, nada."""
+    if not texto:
+        return None
+    import json
+    try:
+        return json.loads(texto)
+    except ValueError:
+        return None
 
 
 # ── Con sesión: accesos, autoevaluaciones, riesgo y configuración ────────────
@@ -230,7 +257,7 @@ def externo_responder(token: str, auditoria_id: str, payload: RespuestasExternoI
                       x_sesion_externa: Optional[str] = Header(None, max_length=200),
                       db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     _x, actor, a = _resolver(db, token, x_sesion_externa, request, auditoria_id)
-    return _ok(externos.responder(db, actor, a, payload.respuestas))
+    return _ok(externos.responder(db, actor, a, payload.respuestas, payload.sin_conexion))
 
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/evidencias", status_code=201,
@@ -238,12 +265,14 @@ def externo_responder(token: str, auditoria_id: str, payload: RespuestasExternoI
 @limiter.limit("60/minute")
 def externo_evidencia(token: str, auditoria_id: str, request: Request, fichero: UploadFile = File(...),
                       tipo: str = Form("foto"), pregunta: Optional[str] = Form(None, max_length=80),
-                      tomada_en: Optional[str] = Form(None, max_length=40),
+                      tomada_en: Optional[str] = Form(None, max_length=40), anotada: bool = Form(False),
+                      sin_conexion: Optional[str] = Form(None, max_length=2000),
                       x_sesion_externa: Optional[str] = Header(None, max_length=200),
                       db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     _x, actor, a = _resolver(db, token, x_sesion_externa, request, auditoria_id)
     return _ok(externos.subir(db, actor, a, fichero, _leer_publico(fichero, a.organization_id, db), tipo=tipo,
-                              pregunta=pregunta, tomada_en=tomada_en))
+                              pregunta=pregunta, tomada_en=tomada_en, anotada=anotada,
+                              sin_conexion=json_de_formulario(sin_conexion)))
 
 
 @router.get("/externo/{token}/auditorias/{auditoria_id}/evidencias/{evidencia_id}",
@@ -279,10 +308,12 @@ def externo_borrar_evidencia(token: str, auditoria_id: str, evidencia_id: str, r
 @router.post("/externo/{token}/auditorias/{auditoria_id}/firmas", summary="Firma del auditor externo (PNG)")
 @limiter.limit("20/minute")
 def externo_firmar(token: str, auditoria_id: str, request: Request, fichero: UploadFile = File(...),
+                   sin_conexion: Optional[str] = Form(None, max_length=2000),
                    x_sesion_externa: Optional[str] = Header(None, max_length=200),
                    db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     _x, actor, a = _resolver(db, token, x_sesion_externa, request, auditoria_id)
-    return _ok(externos.firmar(db, actor, a, fichero, _leer_publico(fichero, a.organization_id, db)))
+    return _ok(externos.firmar(db, actor, a, fichero, _leer_publico(fichero, a.organization_id, db),
+                               sin_conexion=json_de_formulario(sin_conexion)))
 
 
 @router.post("/externo/{token}/auditorias/{auditoria_id}/enviar", summary="Enviar (completa; la revisa la empresa)")
@@ -292,3 +323,30 @@ def externo_enviar(token: str, auditoria_id: str, payload: EmpezarExternoIn, req
                    db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
     _x, actor, a = _resolver(db, token, x_sesion_externa, request, auditoria_id)
     return _ok(externos.enviar(db, actor, a, payload.model_dump(exclude_unset=True)))
+
+
+# PENDIENTE 37 (docs/AUDITORIAS.md §17.3): lo hecho sin conexión que no se pudo aplicar, como copia (no se pierde).
+@router.post("/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias", status_code=201,
+             summary="Guardar como copia lo hecho sin conexión que no se pudo aplicar")
+@limiter.limit("20/minute")
+def externo_depositar(token: str, auditoria_id: str, payload: CopiaExternaIn, request: Request,
+                      x_sesion_externa: Optional[str] = Header(None, max_length=200),
+                      db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
+    from app.services.auditorias import externos_sin_conexion
+    x, actor = externos.resolver(db, token, sesion=x_sesion_externa, ip=_ip(request))
+    a = externos.auditoria_del_alcance(db, x, auditoria_id, con_anuladas=True)
+    return _ok(externos_sin_conexion.depositar(db, actor, a, payload.model_dump()))
+
+
+@router.post("/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias/{copia_id}/ficheros", status_code=201,
+             summary="Fichero de una evidencia de la copia sin conexión")
+@limiter.limit("60/minute")
+def externo_fichero_de_copia(token: str, auditoria_id: str, copia_id: str, request: Request,
+                             fichero: UploadFile = File(...), local_id: str = Form(..., max_length=80),
+                             x_sesion_externa: Optional[str] = Header(None, max_length=200),
+                             db: Session = Depends(sesion_de_sistema(_CONTEXTO))):
+    from app.services.auditorias import externos_sin_conexion
+    x, actor = externos.resolver(db, token, sesion=x_sesion_externa, ip=_ip(request))
+    a = externos.auditoria_del_alcance(db, x, auditoria_id, con_anuladas=True)
+    return _ok(externos_sin_conexion.subir_fichero(db, actor, a, copia_id, local_id, fichero,
+                                                   _leer_publico(fichero, a.organization_id, db)))

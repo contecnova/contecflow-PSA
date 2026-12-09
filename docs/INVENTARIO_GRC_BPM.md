@@ -133,6 +133,15 @@ cumplimiento ya no las cuenta aparte. Tipo nuevo `restriction` (art. 18): al pro
 PENDIENTE 7b: ningún tratamiento consulta aún el consentimiento ni la limitación (solo el consentimiento de BI la refleja).
 Pruebas: `tests/test_rgpd_registro_unico_y_limitacion_2026_12_04.py`.
 
+**Auditorías en campo (PENDIENTE 37, 09-12-2026; docs/AUDITORIAS.md §17.6).** Fotos anotadas (difuminar caras:
+minimización, marcado `anotada` en la evidencia y en la cadena); la cámara del lector de QR no guarda ni envía imagen;
+las copias sin conexión de personas de fuera (`aud_copias_sin_conexion.externo`, migración 274) entran en la copia
+del externo (`audit_external_offline_copies`) y su supresión seudonimiza quién, quita dispositivo y ubicación (salvo
+bloqueo legal `auditoria_copias_sin_conexion`). Cadena: ámbitos y QR (solo la huella del código), QR leído en el
+sitio, in situ (manual o «sistema»), `SYNC_OFFLINE`/`CONFLICT_OFFLINE` de fuera. Privilegios: +6 rutas con guarda
+(`auditorias.administrar` ámbitos y QR, `auditorias.gestionar` in situ, `proveedores.portal` copias), +2 del portal
+de clientes con su sesión, +2 anónimas del enlace (alcance del acceso). BPM: `supplier_audit` y `audit_execution`.
+
 Límite conocido (decisión, no olvido): el texto libre escrito por la persona (comentarios, mensajes) se conserva
 seudonimizado con la ficha; se tachan solo las copias exactas de su correo y su nombre. Es lo que ya hacía la
 supresión.
@@ -322,7 +331,7 @@ entrada común si nadie más audita.
 | `analytics` | 3 | `data_governance_review` | sí | en servicios (+ común) |
 | `approval-workflows` | 1 | `multi_level_approval`, `flujo:aprobacion` | sí | **hueco** → auditoría común |
 | `approvals` | 21 | `multi_level_approval`, `flujo:aprobacion` | sí | en la ruta (+ común) |
-| `auditorias` | 37 | `audit_execution`, `audit_nonconformity_capa`, `audit_template_publication`, `audit_program`, `layered_process_audit`, `lpa_escalation` | sí | en servicios (+ común) |
+| `auditorias` | 65 (medido 09-12-2026) | `audit_execution`, `audit_nonconformity_capa`, `audit_template_publication`, `audit_program`, `layered_process_audit`, `lpa_escalation` | sí | en servicios (+ común) |
 | `auth` | 27 | `user_onboarding`, `anomaly_detection` | sí, corregido | **hueco** → auditoría común |
 | `automation-workflows` | 6 | `automation_workflow`, `flujo:automatizacion_flujo` | sí | **hueco** → auditoría común |
 | `automations` | 6 | `automation_workflow`, `flujo:automatizacion_regla` | sí | **hueco** → auditoría común |
@@ -407,7 +416,7 @@ entrada común si nadie más audita.
 | `planning` | 6 | `project_lifecycle`, `resource_forecast` | sí | en servicios (+ común) |
 | `plataforma` | 2 | `superadmin_company_access` | sí | en servicios (+ común) |
 | `policies` | 18 | `flujo:politica` | sí | **hueco** → auditoría común |
-| `portal` | 81 | `portal_conversation`, `portal_knowledge_question`, `service_request`, `portal_user_access` | sí | en servicios (+ común) |
+| `portal` | 90 (medido 09-12-2026) | `portal_conversation`, `portal_knowledge_question`, `service_request`, `portal_user_access` | sí | en servicios (+ común) |
 | `portal-ai` | 1 | `portal_knowledge_question` | sí | **hueco** → auditoría común |
 | `portal-call-recording` | 4 | `portal_conversation` | sí | en servicios (+ común) |
 | `portfolio-intake` | 9 | `portfolio_review` | **no** (nuevo) | en servicios (+ común) |
@@ -436,7 +445,7 @@ entrada común si nadie más audita.
 | `slack` | 3 | `integration_connection` | **no** (nuevo) | **hueco** → auditoría común |
 | `smart-schedule` | 1 | `task_auto_assignment` | sí | **hueco** → auditoría común |
 | `sprints` | 7 | `sprint_planning` | sí | **hueco** → auditoría común |
-| `supplier-portal` | 2 | `subcontractor_onboarding`, `subcontractor_invoice` | **no** (nuevo) | en servicios (+ común) |
+| `supplier-portal` | 10 (medido 09-12-2026) | `subcontractor_onboarding`, `subcontractor_invoice` | **no** (nuevo) | en servicios (+ común) |
 | `suppliers` | 45 | `subcontractor_onboarding`, `subcontractor_invoice` | **no** (nuevo) | en servicios (+ común) |
 | `tasks` | 11 | `task_workflow`, `task_auto_assignment` | sí | en servicios (+ común) |
 | `templates` | 8 | — (sin proceso: plantillas de proyecto (configuración); el proyecto que nace de ellas sigue project_lifecycle) | — | en servicios (+ común) |

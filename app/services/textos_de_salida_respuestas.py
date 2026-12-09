@@ -830,6 +830,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "sql.sesion.sin_rol": {"es": "falta el rol de solo lectura del motor analítico o no se ha concedido", "en": "the analytics read-only role is missing or not granted", "zh": "缺少分析引擎的只读角色或未授予"},
     "sql.sesion.sin_rol_aviso": {"es": "sin rol de solo lectura: actúan la política del SQL y el filtro de las vistas", "en": "no read-only role: the SQL policy and the view filter apply", "zh": "没有只读角色：将由 SQL 策略和视图过滤器把关"},
     "auditoria.copia_sin_conexion": {"es": "{codigo} · sin conexión · {que}", "en": "{codigo} · offline · {que}", "zh": "{codigo} · 离线 · {que}"},
+    "auditoria.in_situ_titulo": {"es": "In situ · {titulo}", "en": "On-site · {titulo}", "zh": "现场 · {titulo}"},
     # ── IA: aviso sin proveedor (respuesta de respaldo; empieza por ⚠️ en todos los idiomas: `es_aviso_de_ia`) ──
     "ia.sin_proveedor": {"es": "⚠️ No hay ningún proveedor de IA configurado. Ve a Inteligencia IA → IA y conectores para añadir uno.",
                          "en": "⚠️ No AI provider is configured. Go to AI intelligence → AI & connectors to add one.",

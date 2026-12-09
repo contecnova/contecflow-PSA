@@ -36,6 +36,26 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Auditorías en campo (PENDIENTE 37, 09-12-2026; migración 274)
+
+- **Ámbitos y QR.** Nueva pestaña «Ámbitos» en Auditorías: el árbol de lo que se audita (antes solo existía en los
+  tests), cada ámbito con su QR para imprimir y pegar en el sitio, y QR nuevo si se pierde la etiqueta. Leer el QR con
+  la cámara (bandeja, ficha, móvil y ejecutor de fuera) abre lo que hay por hacer en ese ámbito y comprueba el sitio:
+  lo compara el servidor al empezar o enviar y queda en la auditoría. Donde el navegador no lee QR (Safari de iOS,
+  Firefox), la cámara del sistema abre la etiqueta y lleva a la auditoría con el sitio comprobado.
+- **Fotos anotadas.** Antes de guardar una foto se puede difuminar caras y datos de más y marcar lo importante (en
+  todos los ejecutores); la evidencia queda marcada como anotada.
+- **Vídeo comprimido en el dispositivo**, con tope por empresa (`video_max_kb`, pestaña Sin conexión) que el servidor
+  hace cumplir.
+- **Sin conexión para quien audita desde fuera** (auditor por enlace, proveedor y cliente en sus portales): lo hecho
+  sin red se guarda cifrado en el dispositivo y sube solo al volver la red; lo que ya no se pueda aplicar queda como
+  copia para la empresa. Sin red la página no se abre (misma decisión que dentro).
+- **Auditoría in situ desde la autoevaluación** de un proveedor o cliente: a mano desde su ficha (mismo formulario y
+  ámbito) o sola cuando llega en rojo si la empresa lo activa (Externos y portales › configuración).
+- **Paneles predefinidos** en Informes: Auditorías de dirección, calidad, planta (LPA) y proveedores.
+- **Migración 274** (solo columnas, se deshace sin pérdida). Rutas nuevas: ámbitos y QR, in situ y el depósito de
+  copias de fuera (enlace y portales). Detalle en docs/AUDITORIAS.md §17.
+
 ## Rendimiento de paneles, pantallas pesadas, agregados, capacidad e IA (PENDIENTE 41, 09-12-2026)
 
 Sin cambios de resultado (respuestas comparadas byte a byte antes y después) ni de operación. Cifras medidas en

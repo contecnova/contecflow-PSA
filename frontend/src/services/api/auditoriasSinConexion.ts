@@ -12,9 +12,13 @@ import type { ResumenAud, TipoAud, Textos } from './auditorias'
 export interface PoliticaLocal {
   dias_copia_local: number; dias_descarga: number; borrar_local_al_salir: boolean; fotos_max: number
   foto_max_kb: number; firma_exigida: boolean; ubicacion_permitida: boolean
+  /** PENDIENTE 37: tope del vídeo, que se comprime en el dispositivo. */
+  video_max_kb: number
 }
 export interface AmbitoMinimo {
-  id: string; codigo: string | null; nombre: string; nivel: string; ruta: string[]; codigo_qr: string | null
+  id: string; codigo: string | null; nombre: string; nivel: string; ruta: string[]
+  /** PENDIENTE 37: huella del QR del ámbito (se compara lo leído sin conocer el código). */
+  qr_huella: string | null
 }
 /** Lo que el dispositivo se lleva de una auditoría (definición congelada, ámbito mínimo, respuestas y límites). */
 export interface PaqueteAud {
@@ -46,6 +50,8 @@ export interface EvidenciaDeCopia {
 export interface CopiaSinConexion {
   id: string; auditoria_id: string; codigo: string | null; estado_auditoria_ahora: string | null
   user_id: string | null; autor: string | null; dispositivo: string | null; motivo: string
+  /** PENDIENTE 37: la dejó alguien de fuera (no se aplica desde dentro: solo se descarta). */
+  de_fuera?: boolean
   estado_auditoria: string | null; bloqueada_por: string | null
   respuestas: { pregunta: string; valor: unknown; na: boolean; comentario: string | null; respondida_en: string | null }[]
   evidencias: EvidenciaDeCopia[]
