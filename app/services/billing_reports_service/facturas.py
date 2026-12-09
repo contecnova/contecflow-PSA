@@ -226,13 +226,7 @@ def create_invoice(payload, current_user: User, db: Session) -> dict:
     marcar_imputaciones_facturadas(db, inv, _imputaciones_de(payload.lines))
 
     audit_log(db, current_user, "CREATE", "invoices", inv.id, inv.number)
-    try:
-        db.commit()
-    except OperationalError as exc:
-        db.rollback()
-        if _is_serialization_failure(exc):
-            raise error(409, "conflicto_concurrente", detail="Concurrent financial update detected. Please retry.")
-        raise
+    _commit_financiero(db)
     try:
         from app.core.metrics import invoices_created_total
         _status = getattr(inv, "status", None)
@@ -279,8 +273,7 @@ def _factura(db: Session, invoice_id: str, *, bloquear: bool = False) -> Invoice
 
 
 def _exigir_borrador(inv: Invoice) -> None:
-    estado = inv.status.value if isinstance(inv.status, enum.Enum) else str(inv.status)
-    if estado != "draft":
+    if _estado(inv) != "draft":
         raise error(409, "factura_solo_borrador_editable")
 
 
@@ -416,6 +409,42 @@ def _aprobacion_antes_de_enviar(inv, current_user: User, db: Session) -> None:
     raise error(409, "factura_enviada_a_aprobacion")
 
 
+#: Estado actual → estados a los que puede pasar una factura.
+TRANSICIONES_DE_FACTURA = {
+    "draft":    ["sent", "cancelled"],
+    "sent":     ["paid", "overdue", "cancelled"],
+    "overdue":  ["paid", "cancelled"],
+    "paid":     [],
+    "cancelled": [],
+}
+
+
+def _estado(inv) -> str:
+    """El estado de la factura como texto (sea enum o texto crudo)."""
+    return inv.status.value if isinstance(inv.status, enum.Enum) else str(inv.status)
+
+
+def _commit_financiero(db: Session) -> None:
+    """Commit de un cambio financiero: un fallo de serialización es un 409 «reintente»."""
+    try:
+        db.commit()
+    except OperationalError as exc:
+        db.rollback()
+        if _is_serialization_failure(exc):
+            raise error(409, "conflicto_concurrente", detail="Concurrent financial update detected. Please retry.")
+        raise
+
+
+def _poner_estado(inv: Invoice, new_status: str) -> None:
+    """Asigna el estado como enum si es uno válido; si no, como texto (y se avisa en el log)."""
+    from app.models.billing_reports import InvoiceStatus
+    try:
+        inv.status = InvoiceStatus(new_status)
+    except Exception:
+        _logger.warning("Estado de factura no es enum válido, usando string crudo: %s", new_status)
+        inv.status = new_status
+
+
 def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db: Session) -> dict:
     _set_serializable_if_postgres(db)
     inv_q = _scope_invoice_query(db).filter(Invoice.id == invoice_id)
@@ -424,43 +453,23 @@ def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db
     inv = inv_q.first()
     if not inv:
         raise ErrorDeDominio(404)
-    old_status = inv.status.value if isinstance(inv.status, enum.Enum) else str(inv.status)
+    old_status = _estado(inv)
     new_status = payload.get("status", old_status)
-    # Definir transiciones válidas
-    allowed_transitions = {
-        "draft":    ["sent", "cancelled"],
-        "sent":     ["paid", "overdue", "cancelled"],
-        "overdue":  ["paid", "cancelled"],
-        "paid":     [],
-        "cancelled": [],
-    }
     if new_status == old_status:
         db.commit()
         return invoice_out(inv)
-    if new_status not in allowed_transitions.get(old_status, []):
+    if new_status not in TRANSICIONES_DE_FACTURA.get(old_status, []):
         raise error(400, "transicion_no_permitida", detail=f"Transición de estado no permitida: {old_status} → {new_status}", desde=old_status, hasta=new_status)
     if old_status == "draft" and new_status == "sent":
         _aprobacion_antes_de_enviar(inv, current_user, db)
-    # Assign as Enum if possible
-    from app.models.billing_reports import InvoiceStatus
-    try:
-        inv.status = InvoiceStatus(new_status)
-    except Exception:
-        _logger.warning("Estado de factura no es enum válido, usando string crudo: %s", new_status)
-        inv.status = new_status
+    _poner_estado(inv, new_status)
     if new_status == "paid":
         inv.paid_date = timeutil.today()
     if new_status == "cancelled":
         liberar_lo_facturado(db, inv)
     audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number,
-              old_values={"status": old_status}, new_values={"status": inv.status.value if isinstance(inv.status, enum.Enum) else str(inv.status)})
-    try:
-        db.commit()
-    except OperationalError as exc:
-        db.rollback()
-        if _is_serialization_failure(exc):
-            raise error(409, "conflicto_concurrente", detail="Concurrent financial update detected. Please retry.")
-        raise
+              old_values={"status": old_status}, new_values={"status": _estado(inv)})
+    _commit_financiero(db)
     return invoice_out(inv)
 
 

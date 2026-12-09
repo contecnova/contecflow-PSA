@@ -154,7 +154,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/ausencias/turnos.py", "guardar_turno"): 11,
     ("app/services/bi_collaboration_service/rgpd.py", "suprimir"): 18,
     ("app/services/bi_etl_service.py", "configurar"): 12,
-    ("app/services/billing_reports_service/facturas.py", "update_invoice_status"): 11,
     ("app/services/bookings_service/facturacion_recurrente.py", "generate_recurring_now_record"): 11,
     ("app/services/bpm/flujos/adaptadores.py", "leer"): 14,
     ("app/services/bpm/flujos/grafo.py", "_capas"): 13,
@@ -287,7 +286,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/reuniones/servicio.py", "consentir"): 12,
     ("app/services/reuniones/trabajos.py", "retencion"): 12,
     ("app/services/reuniones/trabajos.py", "sondeo"): 13,
-    ("app/services/revenue_service.py", "recognize_on_milestone"): 11,
     ("app/services/settings_service/generales.py", "ajustes_generales_para"): 11,
     ("app/services/settings_service/runtime.py", "set_runtime_value"): 12,
     ("app/services/settings_service/valores_de_negocio.py", "validar"): 12,
@@ -355,5 +353,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 1186  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 1184  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 42

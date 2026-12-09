@@ -337,6 +337,44 @@ def reverse_entry(db: Session, entry_id: str, user_id: str) -> RevenueEntry:
 
 # ── Recognition: milestone trigger ────────────────────────────────────────────
 
+def _reconocer_hito_sin_obligaciones(db: Session, contract, milestone, milestone_id: str, queda: float,
+                                     year: int, month: int, user_id: Optional[str]) -> None:
+    """Sin obligación ligada al hito: el % de facturación del hito sobre el valor del contrato
+    (con tope en lo que queda por reconocer)."""
+    amount = (
+        (milestone.billing_pct or 0) / 100 * contract.contract_value
+        if milestone.billing_pct
+        else 0.0
+    )
+    amount = round(min(amount, queda), 2)
+    if amount > 0:
+        _create_entry(
+            db, contract, EntryType.recognized, amount,
+            year, month, user_id, milestone_id,
+            texto_para(db, "ingresos.hito", user_id=user_id, org_id=contract.organization_id,
+                       nombre=milestone.name),
+        )
+
+
+def _reconocer_obligaciones(db: Session, contract, obligations: list, milestone_id: str, queda: float,
+                            year: int, month: int, user_id: Optional[str], today) -> None:
+    """Cada obligación del hito: su importe (o su % del contrato) con tope en lo que queda,
+    y se marca satisfecha."""
+    for ob in obligations:
+        amount = ob.allocated_amount or (ob.allocated_pct / 100 * contract.contract_value)
+        amount = round(min(amount, queda), 2)
+        queda = round(queda - max(amount, 0.0), 2)
+        if amount > 0:
+            _create_entry(
+                db, contract, EntryType.recognized, amount,
+                year, month, user_id, milestone_id,
+                texto_para(db, "ingresos.obligacion", user_id=user_id, org_id=contract.organization_id,
+                           nombre=ob.name),
+            )
+        ob.is_satisfied = True
+        ob.satisfied_date = today
+
+
 def recognize_on_milestone(db: Session, milestone_id: str, user_id: Optional[str] = None) -> None:
     """
     Called from milestone_service.complete_milestone() after commit.
@@ -384,33 +422,9 @@ def recognize_on_milestone(db: Session, milestone_id: str, user_id: Optional[str
 
         if not obligations:
             # No obligation mapped — recognize the full contract value / milestone pct
-            amount = (
-                (milestone.billing_pct or 0) / 100 * contract.contract_value
-                if milestone.billing_pct
-                else 0.0
-            )
-            amount = round(min(amount, queda), 2)
-            if amount > 0:
-                _create_entry(
-                    db, contract, EntryType.recognized, amount,
-                    year, month, user_id, milestone_id,
-                    texto_para(db, "ingresos.hito", user_id=user_id, org_id=contract.organization_id,
-                               nombre=milestone.name),
-                )
+            _reconocer_hito_sin_obligaciones(db, contract, milestone, milestone_id, queda, year, month, user_id)
         else:
-            for ob in obligations:
-                amount = ob.allocated_amount or (ob.allocated_pct / 100 * contract.contract_value)
-                amount = round(min(amount, queda), 2)
-                queda = round(queda - max(amount, 0.0), 2)
-                if amount > 0:
-                    _create_entry(
-                        db, contract, EntryType.recognized, amount,
-                        year, month, user_id, milestone_id,
-                        texto_para(db, "ingresos.obligacion", user_id=user_id, org_id=contract.organization_id,
-                                   nombre=ob.name),
-                    )
-                ob.is_satisfied = True
-                ob.satisfied_date = today
+            _reconocer_obligaciones(db, contract, obligations, milestone_id, queda, year, month, user_id, today)
 
     if contracts:
         try:
