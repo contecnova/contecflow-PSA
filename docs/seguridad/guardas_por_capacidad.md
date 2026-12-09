@@ -295,3 +295,8 @@ evento `sod_violation_detected` en la cadena).
 
 Comprobaciones mixtas «propietario o rol» en el cuerpo (18 en `app/api`, p. ej. competencias y certificaciones
 propias o RRHH/admin): siguen como control de objeto, tal como se decidió el 23-11-2026 (arriba).
+
+Relevo (09-12-2026): `POST /plataforma/actualizaciones/solicitudes/{codigo}/aprobar` y `/rechazar` (PENDIENTE 53, solo
+superadmin) clasificadas en `APROBACIONES_SIN_SOD` con motivo: aprobar sí tiene la regla, escrita sobre la solicitud
+(`sol["propuesta_por"] == user.id` → 403 `act_sod`) y el detector solo reconoce la forma con atributo; rechazar no
+instala nada (motivo obligatorio y rastro en la cadena).

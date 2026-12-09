@@ -7573,6 +7573,7 @@ const en = {
     bloqueo_campo_proposed_by_user_id: "Proposed by",
     bloqueo_campo_proveedor: "Provider",
     bloqueo_campo_regla_id: "Rule",
+    bloqueo_campo_request_id: "Demand request",
     bloqueo_campo_respondido_por: "Answered by",
     bloqueo_campo_solicitada_por: "Requested by",
     bloqueo_campo_subida_por: "Uploaded by",

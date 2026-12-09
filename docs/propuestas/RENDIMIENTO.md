@@ -78,6 +78,8 @@ reservas, planes, licencias y contratos enlazados). Respuesta guardada antes y d
 | 5 | Nexus `_get_resource_availability` | 9 → 15 | 3 → 3 | Horas con `GROUP BY user_id` |
 | 5 | Nexus `_get_project_status` · resumen por voz | 9 · 8, tareas enteras con imputaciones y comentarios | 7 · 6 | Tareas contadas en SQL (`project_service.contar_tareas`, también en el asistente del portal) |
 
+Después del 41 (medido el 09-12-2026 al relevar): el PENDIENTE 7b (`app/api/v1/ruta_rgpd.py`, limitación y consentimiento del RGPD en la analítica y la IA) añade **2 consultas fijas** a la capacidad (vista y disponibilidad), la utilización avanzada, las horas por semana, el panel (indicadores y salud de proyectos), el asistente del portal y el motor (consultar, carga semanal y productividad): quién está fuera del tratamiento y el ajuste de consentimiento expreso. No crecen con los datos (2 → 8 iguales); los techos del vigilante las incluyen.
+
 Caso 7, además: el panel SLA, la antigüedad y el wallboard daban **500 en SQLite** con cualquier ticket con
 vencimiento (fecha guardada sin zona comparada con la hora con zona). Arreglado (las fechas sin zona se leen como
 UTC, `timeutil.as_utc`) antes de medir; en PostgreSQL no cambia nada. En esas tres respuestas solo cambian, entre

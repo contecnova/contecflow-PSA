@@ -254,6 +254,12 @@ def informar(caso: str, medidas: list) -> None:
             f.write(linea + "\n")
 
 
+# PENDIENTE 7b (09-12-2026, `app/api/v1/ruta_rgpd.py` y `app/services/rgpd_tratamiento.py`): toda lectura de
+# analítica de personas y la IA consultan quién está fuera del tratamiento: 2 consultas fijas más (`rgpd_limitaciones`
+# y el ajuste de consentimiento expreso), que no crecen con los datos. Ya incluidas en los techos de capacidad, utilización, horas por semana, panel
+# (indicadores y salud), asistente del portal y motor (consultar, carga semanal y productividad); las cifras de
+# los comentarios son las del 41, sin ellas.
+
 # ── Casos 4, 7 y 8: rutas ──────────────────────────────────────────────────────
 
 #: (nombre, método, ruta, techo de consultas con el volumen mayor). Antes → después, con 2 → 8 de cada cosa.
@@ -261,13 +267,13 @@ RUTAS = [
     # Caso 8, capacidad: utilización avanzada 48 → 84 consultas antes (2 + semanas por persona), 8 → 8 después.
     # La vista y la disponibilidad ya no crecían (la capacidad sale de la caché de ajustes); ahora se calcula una
     # vez por persona y no una por semana: 7 y 6 consultas, igual que antes.
-    ("capacidad_vista", "get", "/api/v1/capacity/overview?weeks=8", 7),
-    ("capacidad_disponible", "get", "/api/v1/capacity/availability?weeks=4", 6),
-    ("utilizacion_avanzada", "get", "/api/v1/analytics/utilization/advanced?weeks_ahead=4", 8),
+    ("capacidad_vista", "get", "/api/v1/capacity/overview?weeks=8", 9),
+    ("capacidad_disponible", "get", "/api/v1/capacity/availability?weeks=4", 8),
+    ("utilizacion_avanzada", "get", "/api/v1/analytics/utilization/advanced?weeks_ahead=4", 10),
     # Caso 7, agregados por semana o mes. Horas por semana: 16 consultas (una por semana) → 5 (`CASE` + GROUP BY).
     # ASC 606: 18 (una por mes) → 7. Wallboard ITSM: 8 → 10 antes (el asignado, uno por agente) → 7 fijas.
     # Panel SLA y antigüedad: mismas consultas (6 y 5), pero solo las columnas que usan, no la fila entera.
-    ("horas_por_semana", "get", "/api/v1/analytics/hours_by_week?weeks=12", 5),
+    ("horas_por_semana", "get", "/api/v1/analytics/hours_by_week?weeks=12", 7),
     ("ingresos_asc606", "get", "/api/v1/revenue-recognition/dashboard", 7),
     ("sla_panel", "get", "/api/v1/billing-reports/itsm-metrics/sla-dashboard", 6),
     ("itsm_antiguedad", "get", "/api/v1/bookings/itsm/aging", 5),
@@ -282,8 +288,8 @@ RUTAS = [
     ("cliente_360", "get", "/api/v1/clients/{cliente}/360", 14),
     ("salud_cartera", "get", "/api/v1/activity/projects/health/portfolio", 11),
     ("salud_proyecto", "get", "/api/v1/activity/projects/{proyecto}/health", 14),
-    ("panel_kpis", "get", "/api/v1/dashboard/kpis", 15),
-    ("panel_salud_proyectos", "get", "/api/v1/dashboard/projects-health", 5),
+    ("panel_kpis", "get", "/api/v1/dashboard/kpis", 17),
+    ("panel_salud_proyectos", "get", "/api/v1/dashboard/projects-health", 7),
     ("ingresos_cartera", "get", "/api/v1/enterprise/revenue-forecast/portfolio", 6),
 ]
 
@@ -334,7 +340,7 @@ def _cliente_del_portal(client, admin_token, proyectos: list, correo: str) -> No
 RUTAS_DEL_PORTAL = [
     ("portal_catalogo", "get", "/api/v1/sd/catalog", None, 25),
     ("portal_panel", "get", "/api/v1/portal/dashboard", None, 7),
-    ("portal_asistente", "post", "/api/v1/portal/ai-chat", {"message": "¿Cómo va mi proyecto?"}, 36),
+    ("portal_asistente", "post", "/api/v1/portal/ai-chat", {"message": "¿Cómo va mi proyecto?"}, 38),
 ]
 
 
@@ -368,9 +374,9 @@ from tests.test_motor_analitico_f2 import _certificar, ajustes_f2  # noqa: E402,
 #: (9 y 19, lecturas en lote del horario): quedan vigiladas.
 RUTAS_DEL_MOTOR = [
     ("motor_consultar", "post", "/api/v1/analitica/metricas/horas_imputadas/consultar",
-     {"consulta": {"metric": "horas_imputadas"}}, 17),
-    ("bi_carga_semanal", "get", "/api/v1/analytics/query/load_by_week?no_cache=true", None, 9),
-    ("bi_productividad", "get", "/api/v1/analytics/query/productivity_by_person?no_cache=true", None, 19),
+     {"consulta": {"metric": "horas_imputadas"}}, 19),
+    ("bi_carga_semanal", "get", "/api/v1/analytics/query/load_by_week?no_cache=true", None, 11),
+    ("bi_productividad", "get", "/api/v1/analytics/query/productivity_by_person?no_cache=true", None, 21),
 ]
 
 

@@ -264,7 +264,7 @@ def _m274():
     return m
 
 
-def test_migracion_274_autonoma_una_cabeza_e_igual_que_los_modelos():
+def test_migracion_274_autonoma_sin_bifurcar_e_igual_que_los_modelos():
     from app.db.base import Base
     import app.models  # noqa: F401
     m = _m274()
@@ -275,8 +275,10 @@ def test_migracion_274_autonoma_una_cabeza_e_igual_que_los_modelos():
     hijas = [p.name for p in (REPO / "alembic/versions").glob("*.py")
              if re.search(rf'^down_revision\s*=\s*"{m.down_revision}"', p.read_text(encoding="utf-8"), re.M)]
     assert hijas == ["274_auditorias_en_campo.py"]
-    assert not [p.name for p in (REPO / "alembic/versions").glob("*.py")
-                if re.search(rf'^down_revision\s*=\s*"{m.revision}"', p.read_text(encoding="utf-8"), re.M)]
+    # Después de la 274 cuelgan otras (280, PENDIENTE 38): a lo sumo una hija, la cadena no se bifurca (la cabeza
+    # única la vigila `alembic heads`).
+    assert len([p.name for p in (REPO / "alembic/versions").glob("*.py")
+                if re.search(rf'^down_revision\s*=\s*"{m.revision}"', p.read_text(encoding="utf-8"), re.M)]) <= 1
 
 
 def test_migracion_274_sube_y_baja_en_sqlite():

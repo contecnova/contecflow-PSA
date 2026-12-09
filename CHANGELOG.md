@@ -173,6 +173,20 @@ cláusulas de guarda; cada una se quita de la lista al bajar del umbral. Medido 
   LiveKit real queda para la prueba general (PENDIENTE 62). Sin avisos al actualizar: apagado por defecto y la
   migración solo crea una tabla. Detalle: [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md) §12.1.
 
+## Relevo de los puntos 35–43, 58 y 59: vigilantes al día tras cruzarse los agentes (09-12-2026; sin migración)
+
+Medido al relevar (rama `main` en `0c50080`): los 11 puntos están hechos; al juntarse, 6 vigilantes quedaron en rojo
+por cambios cruzados entre agentes. Sin cambio de comportamiento para nadie:
+
+- **Rendimiento (41):** el filtro RGPD de la analítica y la IA (PENDIENTE 7b) suma 2 consultas fijas por lectura
+  (quién está fuera del tratamiento y el ajuste de consentimiento expreso). No crecen con los datos; los 10 techos de
+  `tests/test_rendimiento_punto_41.py` afectados las incluyen y `docs/propuestas/RENDIMIENTO.md` lo anota.
+- **Fichas del gestor documental (40):** `registros_de_conector` (conectores del marketplace, 42) queda sin ficha con
+  su motivo (copia de lo leído de un sistema externo).
+- **Auditorías (37):** la prueba de la migración 274 ya no exige ser la cabeza (cuelga la 280); la de la ficha de
+  Certificaciones usa las rutas de Auditorías, no las retiradas en el PENDIENTE 33.
+- **Idiomas:** texto que faltaba en es/en/zh para el campo «Solicitud de demanda» del bloqueo legal.
+
 ## Documentos: IA local para lo confidencial, visión, búsqueda de imágenes, tablas de PDF y datos personales (PENDIENTE 50, 09-12-2026; migración 282)
 
 - **IA local para lo confidencial (D6)**: una sola regla (`conocimiento/proveedores.para_clasificacion`) para toda

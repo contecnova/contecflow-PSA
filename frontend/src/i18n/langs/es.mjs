@@ -13008,6 +13008,7 @@ const es = {
     bloqueo_campo_proposed_by_user_id: "Propuesto por",
     bloqueo_campo_proveedor: "Proveedor",
     bloqueo_campo_regla_id: "Regla",
+    bloqueo_campo_request_id: "Solicitud de demanda",
     bloqueo_campo_respondido_por: "Respondido por",
     bloqueo_campo_solicitada_por: "Solicitada por",
     bloqueo_campo_subida_por: "Subida por",

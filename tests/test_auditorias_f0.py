@@ -219,32 +219,36 @@ def test_certificaciones_escribe_en_aud_con_origen_y_mismo_id(db, contenido):  #
     assert db.get(AudAccion, x["id"]).clase == "correctiva"
 
 
-def test_las_rutas_de_certificaciones_responden_igual_y_no_ven_lo_del_modulo(client, db, contenido,  # noqa: F811
-                                                                             admin_token):
+def test_la_ficha_de_certificaciones_por_auditorias_no_ve_lo_del_modulo(client, db, contenido,  # noqa: F811
+                                                                        admin_token):
     from app.models.auditorias import AudAuditoria
     from app.services.auditorias import catalogo
-    admin = _usuario(db, "admin-test-id")
+    from tests.test_auditorias_f2 import _preparar
+    admin = _preparar(db)
     p = _programa(db, admin)
     catalogo.sembrar_tipos(db, admin.organization_id)
     db.add(AudAuditoria(organization_id=admin.organization_id, codigo="AUD-0001", tipo="cinco_s",
                         estado="planificada"))
     db.commit()
-    r = client.post(f"{BASE}/auditorias", headers=auth(admin_token), json={"programa_id": p.id, "tipo": "interna"})
+    # Las rutas `/certificaciones/auditorias` se retiraron (PENDIENTE 33, docs/integraciones/RUTAS_OBSOLETAS.md):
+    # la ficha de Certificaciones sale por las de Auditorías con `programa_cert_id` (F6, §15.2; la retirada la
+    # vigila `test_auditorias_f6.py`).
+    r = client.post("/api/v1/auditorias", headers=auth(admin_token), json={"programa_cert_id": p.id, "tipo": "interna"})
     assert r.status_code == 201, r.text
     d = r.json()["data"]
     # El código se cuenta sobre toda la tabla: no choca con la auditoría del módulo.
     assert d["codigo"] == "AUD-0002"
     assert set(d) >= {"id", "codigo", "programa_id", "tipo", "marco", "estado", "auditor_id", "agenda", "muestras",
                       "hallazgos", "hallazgos_abiertos"}
-    lista = client.get(f"{BASE}/auditorias", headers=auth(admin_token)).json()["data"]
+    lista = client.get("/api/v1/auditorias", headers=auth(admin_token),
+                       params={"ficha": "certificacion"}).json()["data"]
     assert [x["codigo"] for x in lista] == ["AUD-0002"]
-    r = client.post(f"{BASE}/auditorias/{d['id']}/hallazgos", headers=auth(admin_token),
+    r = client.post(f"/api/v1/auditorias/{d['id']}/hallazgos", headers=auth(admin_token),
                     json={"tipo": "nc_mayor", "titulo": "Sin copias"})
     assert r.status_code == 201, r.text
-    assert client.get(f"{BASE}/auditorias/{d['id']}", headers=auth(admin_token)).json()["data"]["hallazgos"] == 1
-    # La del módulo no se abre por la ruta de Certificaciones.
-    otra = db.query(AudAuditoria).filter(AudAuditoria.origen == "auditorias").one()
-    assert client.get(f"{BASE}/auditorias/{otra.id}", headers=auth(admin_token)).status_code == 404
+    lista = client.get("/api/v1/auditorias", headers=auth(admin_token),
+                       params={"ficha": "certificacion", "programa_cert_id": p.id}).json()["data"]
+    assert [(x["codigo"], x["hallazgos"]) for x in lista] == [("AUD-0002", 1)]
 
 
 def test_otra_empresa_no_ve_las_auditorias_ni_los_tipos(db, contenido):  # noqa: F811

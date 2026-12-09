@@ -204,6 +204,9 @@ aprobaciones, 40 con «quien pide no aprueba» y 7 huecos de SoD. Privilegios: s
 decisión pendiente (cambian quién ve o aprueba), con su recomendación en `docs/seguridad/guardas_por_capacidad.md`.
 RGPD: dos de los huecos son datos de personas (IP y anomalías de acceso del SOC, rendimiento por agente) y uno es
 el trámite de la propia solicitud RGPD. BPM: sin cambios de flujo.
+Relevo (09-12): las rutas nuevas de aprobar y rechazar una actualización de la plataforma (PENDIENTE 53, solo
+superadmin) entran en la revisión: aprobar ya exige que no sea quien la propuso (403 `act_sod`, en la cadena);
+rechazar no instala nada (motivo obligatorio y rastro). Sin cambios de privilegios.
 
 **Privilegios y SoD: los 30 huecos, cerrados (PENDIENTE 59, segunda parte, 09-12-2026, migración 285).** Decisión del
 usuario (`docs/DECISIONES.md` §7). Privilegios: 22 lecturas con su capacidad en la firma (SOC 12 y voz 2 solo

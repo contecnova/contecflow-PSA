@@ -7571,6 +7571,7 @@ const zh = {
     bloqueo_campo_proposed_by_user_id: "提议者",
     bloqueo_campo_proveedor: "提供方",
     bloqueo_campo_regla_id: "规则",
+    bloqueo_campo_request_id: "需求申请",
     bloqueo_campo_respondido_por: "回答者",
     bloqueo_campo_solicitada_por: "申请者",
     bloqueo_campo_subida_por: "上传者",

@@ -20,6 +20,8 @@ SIN_FICHA = {
     "email_templates": "plantilla de correo: configuración, no un registro de trabajo",
     "aud_ambitos": "catálogo de ámbitos de auditoría (configuración); los documentos van a la auditoría o al programa",
     "alm_cost_centers": "estructura de costes (dato maestro); los documentos van al activo o al contrato",
+    "registros_de_conector": ("copia de lo leído de un sistema externo (conectores del marketplace, PENDIENTE 42); "
+                              "los documentos van a la persona, al cliente o a la ficha propia enlazada"),
 }
 
 
