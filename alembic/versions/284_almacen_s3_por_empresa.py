@@ -8,11 +8,11 @@ aplica `env.py` tras el `upgrade`).
 
 No destructiva: solo crea dos tablas. Deshacer real: las borra (las empresas vuelven a escribir en la plataforma; lo que
 ya estuviera en su destino propio sigue allí y hay que migrarlo de vuelta ANTES de deshacer, ver docs/ALMACENAMIENTO.md).
-Compatible con SQLite y PostgreSQL; autónoma (no importa servicios ni modelos); idempotente. Cuelga de la 285, la
-cabeza al subirla (una sola cabeza).
+Compatible con SQLite y PostgreSQL; autónoma (no importa servicios ni modelos); idempotente. Cuelga de la 281, la cabeza
+al subirla (la 281 y la 284 llegaron a colgar las dos de la 285; así queda una sola cabeza).
 
 Revision ID: 284_almacen_s3_por_empresa
-Revises: 285_quien_entrega_y_quien_cambia_la_linea_base
+Revises: 281_ia_en_la_pir
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "284_almacen_s3_por_empresa"
-down_revision = "285_quien_entrega_y_quien_cambia_la_linea_base"
+down_revision = "281_ia_en_la_pir"
 branch_labels = None
 depends_on = None
 
