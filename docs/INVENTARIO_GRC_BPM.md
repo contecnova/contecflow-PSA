@@ -435,6 +435,27 @@ Detalle: [DESPLIEGUE.md «I»](DESPLIEGUE.md) y [BPM.md §16](BPM.md).
   `fila_de_plataforma`. `audit_tenant_isolation.py --strict`: 0 nuevas.
 - **BPM:** proceso nuevo `platform_update` (8 pasos, es/en/zh) en el módulo `plataforma`.
 
+## 7.6 La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
+
+Detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.9 y [PIR.md](PIR.md) §11.
+
+- **Auditoría** (cadena HMAC, recurso `pir` o `auditorias`): `IA_PROPUESTA` (qué propuso: por pregunta, valor si es
+  cerrada y siempre la huella; clasificación, proveedor y si fue local) e `IA_DECISION` al guardar (qué se aceptó tal
+  cual y qué se editó). El interruptor de la PIR, en el `UPDATE pir_configuracion` de siempre. Cada llamada deja su
+  fila en `AIUsageLog` (funciones `pir` y `auditorias`).
+- **Privilegios:** +2 rutas de escritura (`RUTAS_ESPERADAS` 1559 → 1561): `POST /pir/{id}/ia/respuestas`
+  (`pir.ver` + poder editar la PIR) y `POST /auditorias/{id}/ia/respuestas` (`auditorias.ejecutar` + ser el auditor
+  que la ejecuta). La IA no aprueba ni envía: la SoD de cada módulo se aplica al enviar, aprobar o revisar.
+- **Bloqueo explícito:** nunca en evaluaciones de desempeño, actas ni formularios públicos (403 `frm_ia_prohibida`,
+  vigilante en `tests/test_ia_propone_respuestas_2026_12_09.py`).
+- **RGPD:** finalidad IA (`rgpd_tratamiento`): auditoría de una persona con limitación o sin consentimiento → no se
+  manda (409 `frm_ia_rgpd`); incidencias de la PIR de esas personas, fuera (contadas en la cadena); sin nombres de
+  personas. Lo aceptado es una respuesta más del módulo (su retención, bloqueo legal y copia de siempre).
+- **D6 / gasto de IA:** lo confidencial solo a IA local (`proveedores.para_clasificacion`), sin ella no sale; tope de
+  gasto diario de la empresa.
+- **Multitenant:** `pir_configuracion` ya tenía `organization_id` y RLS; las fichas se cargan por la empresa activa.
+- **BPM:** proceso nuevo `form_ai_answers` (módulos `pir` y `auditorias`).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
@@ -467,7 +488,7 @@ entrada común si nadie más audita.
 | `analytics` | 3 | `data_governance_review` | sí | en servicios (+ común) |
 | `approval-workflows` | 1 | `multi_level_approval`, `flujo:aprobacion` | sí | **hueco** → auditoría común |
 | `approvals` | 21 | `multi_level_approval`, `flujo:aprobacion` | sí | en la ruta (+ común) |
-| `auditorias` | 65 (medido 09-12-2026) | `audit_execution`, `audit_nonconformity_capa`, `audit_template_publication`, `audit_program`, `layered_process_audit`, `lpa_escalation` | sí | en servicios (+ común) |
+| `auditorias` | 65 (medido 09-12-2026) + 1 (PENDIENTE 49: `POST /auditorias/{id}/ia/respuestas`) | `audit_execution`, `audit_nonconformity_capa`, `audit_template_publication`, `audit_program`, `layered_process_audit`, `lpa_escalation`, `form_ai_answers` | sí | en servicios (+ común) |
 | `auth` | 27 | `user_onboarding`, `anomaly_detection` | sí, corregido | **hueco** → auditoría común |
 | `automation-workflows` | 6 | `automation_workflow`, `flujo:automatizacion_flujo` | sí | **hueco** → auditoría común |
 | `automations` | 6 | `automation_workflow`, `flujo:automatizacion_regla` | sí | **hueco** → auditoría común |
@@ -548,7 +569,7 @@ entrada común si nadie más audita.
 | `periodo` | 0 | — (sin proceso: utilidad de rangos de fechas para informes (solo lectura)) | — | sin escrituras |
 | `permissions` | 3 | — (sin proceso: configuración de permisos de campos personalizados) | — | **hueco** → auditoría común |
 | `pipeline` | 15 | `sales_process` | **no** (nuevo) | **hueco** → auditoría común |
-| `pir` | 16 | `post_implementation_review` | **no** (nuevo) | en servicios (+ común) |
+| `pir` | 16 + 1 (PENDIENTE 49: `POST /pir/{id}/ia/respuestas`) | `post_implementation_review`, `form_ai_answers` | **no** (nuevo) | en servicios (+ común) |
 | `planning` | 6 | `project_lifecycle`, `resource_forecast` | sí | en servicios (+ común) |
 | `plataforma` | 2 | `superadmin_company_access` | sí | en servicios (+ común) |
 | `policies` | 18 | `flujo:politica` | sí | **hueco** → auditoría común |

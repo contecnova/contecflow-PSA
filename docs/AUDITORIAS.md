@@ -1392,8 +1392,9 @@ conversión van **congeladas** en la migración (copia de los adaptadores; un te
 Nada del plan del módulo. Las tres mejoras que se apuntaron aquí se cerraron el 01-12-2026 (§16.8): la captura del
 checklist de actas con `CampoDePregunta` en los modales de ALM; traducir con el traductor del motor los textos de los
 cuestionarios de módulo; y traducir con IA (el servicio de traducción de la empresa, que va al proveedor del Hub con
-su glosario, caché y tope). **Sigue sin hacer, a propósito**: que la IA *autocomplete respuestas* de los
-cuestionarios de módulo (ver §16.8.6).
+su glosario, caché y tope). La IA que *propone respuestas* llegó el 09-12-2026 solo para la PIR y la ejecución de
+auditorías, por decisión del usuario (PENDIENTE 49, §16.9); en desempeño, actas y formularios públicos sigue sin
+hacerse, a propósito y con bloqueo explícito (ver §16.8.6).
 
 ### 16.8 Cierre de F7 (01-12-2026): lo que quedó fuera, completado
 
@@ -1482,6 +1483,9 @@ europeo de IA); en actas de ALM y formularios públicos responde una persona sob
 tendría sentido (proponer criterios a partir del cambio, sus incidencias y la marcha atrás) pero exige una función
 propia del Hub, su clasificación y su SoD. Queda como decisión del usuario, no como hueco técnico.
 
+**Decisión del usuario (PENDIENTE 49, 09-12-2026):** sí en la PIR y en la ejecución de auditorías, siempre como
+propuesta que una persona acepta o edita; **nunca** en desempeño, actas ni formularios públicos. Hecho en §16.9.
+
 #### 16.8.7 GRC, RGPD, privilegios y BPM
 
 - **Privilegios**: +4 rutas de escritura con capacidad literal (`RUTAS_ESPERADAS` 1580 → 1584): `PUT` y `POST …/traducir`
@@ -1495,6 +1499,65 @@ propia del Hub, su clasificación y su SoD. Queda como decisión del usuario, no
   común y el traductor del motor (es/en/zh y backend).
 - **Errores**: ninguno nuevo (`frm_contenido_no_valido`, `pir_plantilla_no_valida`, `preguntas_solo_borrador`,
   `no_encontrado`).
+
+
+### 16.9 La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
+
+**Dónde sí y dónde nunca.** Un solo servicio, `app/services/formularios/ia_respuestas.py`, para los dos usos
+permitidos (`USOS_CON_IA = ("auditoria", "pir")`). `exigir_uso` da **403 `frm_ia_prohibida`** para `desempeno`,
+`acta` y `publico` (lista explícita `USOS_SIN_IA`) y para cualquier otro uso del motor. Vigilante
+`tests/test_ia_propone_respuestas_2026_12_09.py`: solo cinco ficheros del backend usan el servicio (el propio, la PIR
+y Auditorías), solo existen las dos rutas `…/ia/respuestas`, ninguna ruta de desempeño, actas o públicos tiene `/ia`,
+y el panel de la interfaz solo lo pintan la ficha de PIR y el ejecutor de auditorías.
+
+| Ruta | Capacidad | Quién y cuándo |
+|---|---|---|
+| `POST /auditorias/{id}/ia/respuestas` | `auditorias.ejecutar` | Solo el auditor que la ejecuta, en curso, con la IA de auditorías activada (`aud_configuracion.ia_activada`). Si la persona auditada está fuera de la finalidad IA (limitación del art. 18 o sin consentimiento, `rgpd_tratamiento`), **409 `frm_ia_rgpd`** y no se manda nada. |
+| `POST /pir/{id}/ia/respuestas` | `pir.ver` | Quien puede editar la PIR (abierta), con la IA de PIR activada (`pir_configuracion.ia_activada`, migración 281; si no, **409 `pir_ia_desactivada`**). |
+
+Cuerpo opcional `{idioma, todas}`. Respuesta: `{propuestas: [{pregunta, valor, comentario, motivo}], descartadas,
+token}`.
+
+**Qué se propone.** Solo preguntas **visibles**, **sin responder** (salvo `todas`) y de los tipos que se pueden
+proponer (`ok_nok_na`, `si_no_na`, `escala`, `opcion_unica`, `opcion_multiple`, `numero`, `texto_corto`,
+`texto_largo`, `fecha`): fotos, adjuntos, firmas, ubicación, códigos leídos, personas y muestreos son hechos del
+sitio, no los inventa la IA. Cada valor se valida con la **misma calificación del motor** (`evaluar._calificar`): el
+que no vale se descarta (se cuenta en `descartadas`), no se arregla. En la PIR solo los criterios llevan comentario.
+
+**Nada se guarda sin la persona.** Pedir la propuesta no toca el formulario. El panel común
+`components/formularios/RespuestasConIa.tsx` (solo kit: `Card`, `Aviso`, `Button`, `StatusBadge`) enseña cada
+propuesta con el texto de la pregunta y el valor legible (nunca claves), su comentario y el porqué; «Aceptar» la pone
+en el formulario como si la hubiera escrito la persona (que puede editarla), «Descartar» la quita. En la PIR se guarda
+con «Guardar»; en la auditoría, con el guardado automático de siempre (la aceptación es la acción de la persona).
+
+**Rastro en la cadena de auditoría** (recurso `pir` o `auditorias`):
+
+- `IA_PROPUESTA`: `propuesta_id`, uso, clasificación, si fue local y qué proveedor, huella del pedido, descartadas y,
+  por pregunta, la **huella** SHA-256 de (valor, comentario) y el **valor** si es de respuesta cerrada (opciones,
+  sí/no, número, escala, fecha). El texto libre, solo su huella (puede llevar datos personales).
+- `IA_DECISION` al guardar por la ruta de siempre (`PATCH /pir/{id}` o `PUT /auditorias/{id}/respuestas` con
+  `ia = {token, preguntas}`): qué preguntas tomadas de la propuesta se **aceptaron** tal cual y cuáles se
+  **editaron** (con la huella de lo guardado). Lo que nunca se tomó queda solo como propuesto. El `token` va firmado
+  (HMAC con la `SECRET_KEY`) con la empresa, la ficha y la persona: otro, alterado o de otra ficha da **422
+  `frm_ia_propuesta_no_valida`**.
+
+**Gobernanza.** Todo por `call_ai` (funciones `pir` y `auditorias` del Hub: proveedor y modelo por función, nunca uno
+fijo; guardarraíles; **tope de gasto diario** de la empresa: si se agota no hay propuesta ni rastro de ella; uso y
+coste en `ai_usage_logs`). **D6** con la regla única `conocimiento.proveedores.para_clasificacion`: la auditoría
+cuenta como `interno` o la más alta de sus evidencias; la PIR, `interno`; por encima del tope de la empresa, solo un
+proveedor local sin respaldo y, si no hay, **409 `frm_ia_confidencial`** sin llamar. **RGPD** (finalidad IA): sin
+nombres de personas (ni responsable, participantes o interesados; de la satisfacción, solo la media); las incidencias
+de la PIR cuyo solicitante tiene limitación o no consintió no se mandan y la cadena cuenta cuántas se quitaron
+(`RGPD_TRATAMIENTO_EXCLUIDO`, sin decir quiénes). Las propuestas no crean datos personales nuevos: lo aceptado es una
+respuesta más del módulo (su retención, bloqueo legal y copia RGPD de siempre).
+
+**Privilegios.** +2 rutas de escritura (`RUTAS_ESPERADAS` 1559 → 1561). SoD: la IA no aprueba ni envía nada; las
+reglas de cada módulo se aplican al enviar, aprobar o revisar. **BPM**: proceso lineal `form_ai_answers` (7 pasos,
+es/en/zh), en los módulos `auditorias` y `pir`. **Errores** (es/en/zh, `scripts/codemods/errores_con_codigo/
+ia_que_propone.json`): `frm_ia_prohibida`, `frm_ia_confidencial`, `frm_ia_respuesta_no_valida`,
+`frm_ia_propuesta_no_valida`, `frm_ia_rgpd`, `pir_ia_desactivada`. Pruebas: 14 en
+`tests/test_ia_propone_respuestas_2026_12_09.py` (dobles de la IA: la prueba con un proveedor real va con el 47/62) y
+`frontend/src/__tests__/RespuestasConIa.test.tsx`.
 
 ## 17. En campo: QR del ámbito, fotos anotadas, vídeo comprimido, externos sin conexión, in situ y paneles (PENDIENTE 37)
 

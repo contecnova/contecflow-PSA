@@ -39,7 +39,8 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "approval-workflows": ("multi_level_approval", "flujo:aprobacion"),
     "approvals": ("multi_level_approval", "flujo:aprobacion"),
     "auditorias": ("audit_execution", "audit_nonconformity_capa", "audit_template_publication", "audit_program",
-                   "layered_process_audit", "lpa_escalation", "external_audit", "supplier_audit", "audit_ai_assist"),
+                   "layered_process_audit", "lpa_escalation", "external_audit", "supplier_audit", "audit_ai_assist",
+                   "form_ai_answers"),
     "auth": ("user_onboarding", "anomaly_detection"),
     # FLUJOS_EN_BPM P4: los flujos de automatización ejecutan en el motor BPMN común.
     "automations": ("automation_workflow", "flujo:automatizacion_regla"),
@@ -105,7 +106,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "overtime": ("overtime_request",),
     "performance": ("performance_review", "review_360", "development_plan"),
     "pipeline": ("sales_process",),
-    "pir": ("post_implementation_review",),
+    "pir": ("post_implementation_review", "form_ai_answers"),
     "planning": ("project_lifecycle", "resource_forecast"),
     "plataforma": ("superadmin_company_access", "platform_update"),  # PENDIENTE 53: actualizaciones
     "policies": ("flujo:politica",),
@@ -231,7 +232,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "org": ("user_onboarding",),
     "partes": ("timesheet_approval",),
     "personas": ("user_onboarding", "user_offboarding"),
-    "pir": ("post_implementation_review",),
+    "pir": ("post_implementation_review", "form_ai_answers"),
     "plataforma": ("tenant_lifecycle", "superadmin_company_access", "platform_update"),
     "portal": ("public_form_intake",),
     "presupuestos": ("budget_management",),

@@ -201,3 +201,21 @@ envío; borrar una plantilla la retira del motor (sus versiones siguen: hay PIR 
   vigente de su plantilla tal cual (con sus traducciones).
 - **GRC**: auditoría de la plantilla como siempre (con el número de versión, no la definición entera); la traducción
   propuesta queda como `TRANSLATE` con la huella del contenido. Detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.8.2.
+
+## 11. La IA propone respuestas (PENDIENTE 49, 09-12-2026; migración 281)
+
+Opcional por empresa: *Configuración › PIR* → «La IA puede proponer respuestas del cuestionario»
+(`pir_configuracion.ia_activada`, apagada de fábrica; la migración 281 añade la columna y la deja en falso).
+Con ella activada, quien puede editar la PIR (abierta) ve en la ficha «Proponer respuestas con IA»
+(`POST /pir/{id}/ia/respuestas`, `pir.ver`; `permisos.ia_proponer` dice si se puede): la IA propone valores (y
+comentario en los criterios) **solo para lo que falta**, con el porqué. Se manda el origen (referencia, título,
+descripción, tipo, riesgo, planes y fechas del cambio, o los datos del proyecto), resultado, objetivos, marcha atrás,
+resumen, KPIs, beneficios, la **media** de satisfacción y las incidencias provocadas, **sin nombres de personas**; las
+incidencias de quien limitó el tratamiento o no consintió la IA quedan fuera (y se cuenta en la cadena).
+
+Nada se guarda: la persona acepta (tal cual o editando) o descarta cada propuesta y pulsa *Guardar*; el `PATCH` lleva
+`ia = {token, preguntas}` y la cadena de auditoría registra `IA_PROPUESTA` (qué propuso) e `IA_DECISION` (qué se
+aceptó y qué se editó). Función `pir` del Hub de IA (tope de gasto, uso y coste); lo confidencial solo con IA local.
+Servicio común y detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.9; aquí, `app/services/pir/ia.py`. Proceso BPM
+`form_ai_answers`.
+

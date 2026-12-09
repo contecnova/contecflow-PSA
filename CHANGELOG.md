@@ -6,6 +6,11 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **La IA puede proponer respuestas en la PIR y en auditorías (09-12-2026, PENDIENTE 49; migración 281).** Nada cambia
+  hasta que se active: la IA de PIR nace apagada (`pir_configuracion.ia_activada`, Configuración › PIR) y la de
+  auditorías sigue con su interruptor. Activada, cada propuesta gasta del tope diario de IA de la empresa y queda en la
+  cadena de auditoría (`IA_PROPUESTA`, `IA_DECISION`). Una integración que lea la cadena verá esas dos acciones nuevas.
+
 - **Cambia quién ve y quién aprueba: privilegios y SoD cerrados (09-12-2026, PENDIENTE 59; migración 285).** Lecturas que
   antes veía cualquier sesión responden ahora **403 `capacidad_requerida`**: telemetría del SOC
   (`/security-observability/soc/*`) y políticas ABAC solo dirección (`soc.administrar`, `gobierno.administrar`);
@@ -80,6 +85,21 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
+
+- **Dónde**: en la ficha de la PIR («Proponer respuestas con IA», quien puede editarla) y en la ejecución de una
+  auditoría (el auditor que la ejecuta). **Nunca** en evaluaciones de desempeño, actas ni formularios públicos: el
+  servidor lo bloquea (403 `frm_ia_prohibida`) y un vigilante comprueba que ningún otro módulo usa el servicio.
+- **Siempre propuesta**: se propone solo lo que falta, validado con la evaluación común; la persona acepta (tal cual o
+  editando) o descarta cada respuesta y guarda por la ruta de siempre. La cadena de auditoría guarda qué propuso la IA
+  y qué se aceptó o editó.
+- **Gobierno**: punto único `call_ai` (funciones `pir` y `auditorias` del Hub, tope de gasto, `AIUsageLog`); lo
+  confidencial solo a una IA local (D6); RGPD: sin nombres de personas y fuera quien limitó el tratamiento o no
+  consintió la IA.
+- Rutas `POST /pir/{id}/ia/respuestas` y `POST /auditorias/{id}/ia/respuestas`; interruptor nuevo en Configuración ›
+  PIR (migración 281); proceso BPM `form_ai_answers`; textos es/en/zh. Detalle: [docs/AUDITORIAS.md](docs/AUDITORIAS.md)
+  §16.9 y [docs/PIR.md](docs/PIR.md) §11.
 
 ## Complejidad: refactorización de las funciones registradas (PENDIENTE 61, 09-12-2026; sin migración)
 

@@ -746,6 +746,19 @@ const textos: TextosLineales = {
       "Lo aceptado se guarda por las rutas de siempre (registro encadenado con la huella)"
     ]
   },
+  "form_ai_answers": {
+    "name": "IA que propone respuestas (PIR y auditorías)",
+    "description": "En una PIR o en la ejecución de una auditoría, con la IA activada por la empresa, la persona pide respuestas propuestas para las preguntas aún sin responder. Nunca en evaluaciones de desempeño, actas ni formularios públicos (bloqueado en el servidor). Va por el punto único de IA (función del Hub, tope de gasto, uso registrado); lo confidencial solo a una IA local y, sin ella, no se manda; sin nombres de personas y sin las de quien limitó el tratamiento o no consintió. Nada se guarda: la persona acepta o edita y guarda; la cadena de auditoría registra qué propuso la IA y qué se aceptó o editó.",
+    "steps": [
+      "Petición de quien puede rellenar (responsable de la PIR o auditor que la ejecuta)",
+      "Comprobar uso permitido (PIR o auditoría), IA activada y RGPD (finalidad IA)",
+      "Clasificación y regla D6: tope de IA externa o proveedor local",
+      "Llamada por el punto único de IA (tope de gasto, uso y coste)",
+      "Propuesta validada pregunta a pregunta con la evaluación común; rastro en la cadena",
+      "La persona acepta, edita o descarta (nada se guarda solo)",
+      "Guardado por la ruta de siempre: la cadena dice qué se aceptó y qué se editó"
+    ]
+  },
   "access_review_campaign": {
     "name": "Recertificación de accesos",
     "description": "Campaña que fotografía los accesos de cada usuario (rol, capacidades, MFA, último acceso) y los reparte a su responsable; cada acceso se mantiene, revoca o modifica con comentario (nadie decide sobre sí mismo) y al cerrar se aplican las revocaciones y se exportan las evidencias.",

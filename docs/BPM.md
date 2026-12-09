@@ -387,6 +387,11 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   → IA de visión de la empresa hasta el tope, por encima solo local (D6) → sin IA permitida, sin descripción y con
   aviso visible → descripción de cada imagen o fotograma con tope de gasto y uso registrados → vector de imagen local
   → índice con cita por página o segundo y análisis visible en la ficha).
+  PENDIENTE 49 (09-12-2026, migración 281, [AUDITORIAS.md](AUDITORIAS.md) §16.9): **IA que propone respuestas (PIR y
+  auditorías)** (`form_ai_answers`: petición de quien puede rellenar → uso permitido (nunca desempeño, actas ni
+  públicos), IA activada y RGPD → clasificación y D6 → punto único de IA con tope de gasto → propuesta validada con la
+  evaluación común y rastro `IA_PROPUESTA` → la persona acepta, edita o descarta → guardado por la ruta de siempre con
+  `IA_DECISION`).
   Auditorías F0 (30-11-2026, migración 225, [AUDITORIAS.md](AUDITORIAS.md) §8): **Ciclo de una auditoría**
   (`audit_execution`: planificada → asignada con independencia si el tipo la exige → en curso con la versión congelada
   → respuestas y evidencias → enviada → revisión por otra persona → hallazgos propuestos → cerrada con nota y semáforo,

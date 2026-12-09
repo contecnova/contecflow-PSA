@@ -745,6 +745,19 @@ const textos: TextosLineales = {
       "What is accepted is saved through the usual routes (chained log with the hash)"
     ]
   },
+  "form_ai_answers": {
+    "name": "AI that suggests answers (PIR and audits)",
+    "description": "In a PIR or while running an audit, with AI switched on by the company, the person asks for suggested answers to the questions still unanswered. Never in performance reviews, minutes or public forms (blocked on the server). It goes through the single AI entry point (Hub function, spend cap, usage recorded); confidential content only to a local AI and, without one, it is not sent; no names of people and none of those who restricted processing or did not consent. Nothing is saved: the person accepts or edits and saves; the audit chain records what AI suggested and what was accepted or edited.",
+    "steps": [
+      "Request by whoever can fill it in (PIR owner or the auditor running it)",
+      "Check allowed use (PIR or audit), AI switched on and GDPR (AI purpose)",
+      "Classification and D6 rule: external AI ceiling or local provider",
+      "Call through the single AI entry point (spend cap, usage and cost)",
+      "Suggestion validated question by question with the common evaluation; trace in the chain",
+      "The person accepts, edits or discards (nothing is saved on its own)",
+      "Saved through the usual route: the chain says what was accepted and what was edited"
+    ]
+  },
   "access_review_campaign": {
     "name": "Access recertification",
     "description": "A campaign snapshots each user’s access (role, capabilities, MFA, last login) and assigns it to their manager; each access is kept, revoked or modified with a comment (nobody decides on themselves), and on closing the revocations are applied and the evidence exported.",
