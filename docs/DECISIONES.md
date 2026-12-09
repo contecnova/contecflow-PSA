@@ -147,3 +147,22 @@ baste con meter la credencial en el registro cifrado de la empresa. Ningún punt
 
 Lo que solo puede dar alguien de fuera (prueba de intrusión manual por terceros, cuentas reales de cada proveedor) queda
 anotado como **mejora futura opcional**, no como pendiente que bloquee.
+
+
+## 9. Idioma por defecto — **PENDIENTE DE CONFIRMAR** (propuesta medida, PENDIENTE 55 [A3], 09-12-2026)
+
+No es una decisión tomada: es la propuesta para que el usuario la confirme o la cambie. Mientras tanto no se toca nada.
+
+**Medido hoy:** `DEFAULT_LANGUAGE=es` en `.env.example` y `config.py`; `IDIOMA_DE_RESPALDO = "es"` en dos constantes del
+backend (`textos_de_salida.py`, `formato_regional.py`); 7 respaldos `|| 'es'`/`?? 'es'` en el frontend (`utils/helpers.ts`
+×2, `services/api/clienteBase.ts`, auditorías ×2, `IntakeFormPage`, …); ~12 parámetros `idioma: str = "es"` en
+`app/services/formularios`, `pir` y `certificaciones`; y el chunk de idioma del frontend ya trata el inglés como el
+que se carga primero (A1, PENDIENTE 55). Es decir: el servidor cae al castellano y el navegador no siempre.
+
+**Propuesta:** una sola cadena para todo — idioma de la persona → idioma de la empresa (`DEFAULT_LANGUAGE` por
+empresa, ajuste en vivo del grupo `locale`) → idioma del navegador (solo en pantallas sin sesión) → `DEFAULT_LANGUAGE`
+de la instalación. El literal `'es'` queda en **una** constante por lado (backend y frontend), y los ~12 parámetros
+`idioma="es"` pasan a `None` resueltos por esa cadena. El valor de fábrica de `DEFAULT_LANGUAGE` sigue siendo `es`
+salvo que el usuario diga otro (por ejemplo `en`, para instalaciones fuera de España).
+
+**Qué decidir:** (1) si se acepta la cadena; (2) el valor de fábrica de `DEFAULT_LANGUAGE` (`es` o `en`).

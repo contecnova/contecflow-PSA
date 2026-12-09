@@ -639,6 +639,21 @@ respuestas 4xx/5xx en cada pantalla. Lo que tocó procesos, GRC o privilegios:
 - **Accesibilidad.** `<html lang>` sigue al idioma de la interfaz.
 - RGPD: sin datos personales nuevos ni retención nueva. Privilegios: sin capacidades nuevas ni guardas cambiadas.
 
+## 7.12 Calidad y deuda menor (PENDIENTE 55 [A3], 09-12-2026; migración 306)
+
+Informe: [auditoria/55_CALIDAD_Y_DEUDA.md](auditoria/55_CALIDAD_Y_DEUDA.md). Lo que toca procesos, GRC o privilegios:
+
+- **Diseñador de flujos del SD (BPM `workflow_common_core`).** La versión ya no guarda `rules_json` (migración 306):
+  el motor ejecuta el grafo (`graph_json`), que sigue siendo la fuente única y lo que se audita al publicar.
+- **Correo del CAB y automatizaciones.** El registro de envíos dice `simulated` cuando no hay SMTP (antes `sent`): la
+  evidencia de comunicación de un cambio ya no afirma un envío que no hubo.
+- **Informes y KPI.** Un fallo de la consulta da error con código (503 / `meta.error`), no una lista vacía: un informe
+  programado no sale vacío como si no hubiera datos, y no se cachea.
+- **Exportación CSV.** Separador y coma decimal por idioma (`CSV_SEPARADOR`); la neutralización de fórmulas se mantiene
+  en servidor y navegador. Los CSV de interfaz con el ERP no cambian.
+- RGPD: sin datos personales nuevos ni retención nueva. Privilegios: sin rutas ni capacidades nuevas
+  (`RUTAS_ESPERADAS` igual); dos parámetros de consulta ignorados, retirados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

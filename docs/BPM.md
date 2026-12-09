@@ -812,6 +812,15 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
 | `pentest_automatico` | ventana y objetivo autorizados → nuclei (plantillas del producto y oficiales) → ZAP pasivo y activo sobre el OpenAPI → informe con huella → CAPA de media en adelante → nueva prueba | `certificaciones` | [seguridad/pruebas_de_intrusion.md](seguridad/pruebas_de_intrusion.md) |
 | `dr_drill` | copia íntegra más reciente → entorno limpio desechable → restauración de base y ficheros → comprobaciones (revisión, filas, ficheros, cadena HMAC) → RTO/RPO frente a objetivo → acta con huella como evidencia (o acción correctiva) | `certificaciones` | [seguridad/plan_de_dr.md](seguridad/plan_de_dr.md) |
 
+## 18. Calidad y deuda menor en los procesos (09-12-2026, PENDIENTE 55 [A3])
+
+- **Diseñador de flujos del SD**: cada versión guarda solo el grafo (`graph_json`); la «compilación declarativa»
+  `rules_json`, que ningún motor leía, se retira (migración 306). Lo que se ejecuta y lo que se ve es lo mismo.
+- **Envío de correo (CAB, automatizaciones)**: el paso termina en `sent`, `failed` o `simulated` (sin SMTP); el
+  registro ya no marca como enviado un correo que no salió.
+- **Informes programados**: si la consulta de una métrica o un KPI falla, la entrega queda en error (y se reintenta)
+  en vez de enviar un informe vacío. Detalle: [auditoria/55_CALIDAD_Y_DEUDA.md](auditoria/55_CALIDAD_Y_DEUDA.md).
+
 ## Sin ids a la vista (30-11-2026)
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

@@ -5,6 +5,39 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 
+## 09-12-2026 — PENDIENTE 55 [A3]: calidad, código muerto, valores fijos y deuda menor
+
+Informe con recuentos antes/después en [docs/auditoria/55_CALIDAD_Y_DEUDA.md](docs/auditoria/55_CALIDAD_Y_DEUDA.md).
+
+- **Correo sin SMTP «simulado», no «enviado».** El registro de envíos (`email_logs`) y la respuesta de `/email/send`
+  dicen `simulated` (sin fecha de envío) cuando no hay servidor; antes quedaba como enviado.
+- **Informes: un fallo ya no parece «sin datos».** Las 66 métricas del catálogo y los 5 KPI (`/analytics/olap/*`)
+  tragaban cualquier error y devolvían una lista vacía. Ahora: 503 `informe_bi_sin_datos` en los KPI, `meta.error` en
+  `/analytics/query` y error en el PDF y la entrega programada. Los KPI usan la sesión de la petición (antes, siempre
+  una conexión propia). Fuera 36 rótulos de eje fijos en castellano (sale el del catálogo).
+- **CSV regional.** Nuevo ajuste `CSV_SEPARADOR` (`auto` por defecto): `;` y coma decimal en los idiomas con coma
+  decimal (es, de, fr…), `,` y punto en en/zh; o fijo `,`/`;`/`tab`. El navegador hace lo mismo con un solo CSV común
+  (antes cuatro copias con coma fija).
+- **Código muerto**: 66 imports sin uso, un `__all__` con un nombre retirado (`from app.models.collaboration import *`
+  fallaba), código inalcanzable, 482 claves i18n del operador (× es/en/zh) y 209 del portal (× 8 idiomas) sin uso,
+  71 exports del frontend sin uso, 19 `TODO #56`, 27 «TODO type» y 2 `TODO #82` (claves de consulta de alertas y
+  menciones en `queryKeys`). Nuevo `frontend/scripts/i18n_sin_uso.mjs` para medirlo.
+- Errores sin traducir o con el texto interno de la excepción (`analytics` drilldown/cross-filter, perfil, comando de
+  voz): ahora con código y en el idioma de quien pide.
+- Propuesta de idioma por defecto, **pendiente de confirmar** ([docs/DECISIONES.md](docs/DECISIONES.md) §9).
+
+**Avisos al actualizar**
+
+- **Migración 306** (`306_retirar_rules_json_del_disenador`): borra la columna `sd_workflow_blueprint_versions.rules_json`
+  (una compilación del grafo que nadie leía; el motor ejecuta `graph_json`). La API de versiones del diseñador ya no
+  devuelve `rules`. La bajada vuelve a crear la columna vacía.
+- **CSV descargados en castellano (y otros idiomas con coma decimal) salen con `;` y coma decimal.** Quien procese
+  esos CSV con un programa que espere coma: `CSV_SEPARADOR=,`. Los CSV de interfaz (asientos al ERP, seguimiento de
+  presupuestos) no cambian.
+- Parámetros de consulta retirados porque se ignoraban: `include_risk_assessment` (`/resources/forecast-advanced`) y
+  `exclude_contractors` (`/load-scoring`). Un cliente que los envíe no nota diferencia (FastAPI ignora los
+  desconocidos).
+
 ## 09-12-2026 — PENDIENTE 55 [A1]: rendimiento a fondo
 
 Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](docs/auditoria/55_RENDIMIENTO.md).
