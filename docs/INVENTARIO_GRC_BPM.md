@@ -372,6 +372,29 @@ Detalle: [DOCUMENTOS.md](DOCUMENTOS.md) §29.
 - **Multitenant:** `conocimiento_indexados.analisis` en tabla con `organization_id` y RLS.
 - **BPM:** proceso nuevo `document_image_analysis` (módulo `conocimiento`).
 
+## 7.4 Grabación y transcripción en el servidor de las llamadas del portal (PENDIENTE 51, 09-12-2026; migración 286)
+
+Detalle: [portal/CHAT_DEL_PORTAL.md](portal/CHAT_DEL_PORTAL.md) §12.1.
+
+- **Auditoría:** cadena HMAC (`portal_recording.server_*`, recurso `portal_call_recording`): arranque, fallo (con el
+  paso), petición de parada con su motivo, guardado (documento, bytes, SHA-256, clasificación), transcripción hecha
+  (proveedor y si fue local), sin STT permitido, fallida, y las dos descargas. El aviso de LiveKit queda además en los
+  webhooks entrantes (D-17).
+- **Privilegios:** 3 rutas GET con `clientes.gestionar` (listado y descargas) y 1 POST anónima firmada
+  (`/webhooks/livekit-egress/{empresa}`, JWT HS256 con las credenciales de la empresa, `sesion_de_sistema`):
+  `RUTAS_ESPERADAS` igual (ninguna escritura nueva con guarda). Credenciales `livekit_egress` por empresa (secretos
+  cifrados, sin respaldo global) que escribe quien administra integraciones; 5 ajustes nuevos del grupo `portal_chat`
+  (`org.administrar`).
+- **RGPD:** solo con el consentimiento de todos y sin limitación (409 `rgpd_grabacion_limitada`); retirar el
+  consentimiento para el egress; copia con el texto de la transcripción y la huella del audio; supresión con bloqueo
+  legal por delante.
+- **Retención y bloqueo legal:** tipo nuevo `portal_call_server_recordings` (documentos del módulo `grabacion_portal`),
+  días del grupo `portal_chat`.
+- **D6:** clasificación por ajuste (`confidencial` por defecto); por encima del tope de IA externa, solo STT local.
+- **Multitenant:** `portal_call_server_recordings` con `organization_id` NOT NULL y RLS; el aviso se aplica en el
+  contexto de la empresa de la ruta.
+- **BPM:** paso nuevo en `portal_conversation` (es/en/zh).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

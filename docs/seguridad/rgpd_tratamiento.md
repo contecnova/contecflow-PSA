@@ -69,6 +69,14 @@ migración 263) se registraban, pero ningún tratamiento los consultaba. Desde e
 - La transcripción por trozos de una llamada no se hace para quien está limitado.
 - Llamadas con clientes del portal: no se puede proponer grabar, ni grabar o transcribir, si un cliente está limitado
   (409 `rgpd_grabacion_limitada`).
+- Grabación y transcripción en el servidor de esas llamadas (PENDIENTE 51, 09-12-2026,
+  [CHAT_DEL_PORTAL.md](../portal/CHAT_DEL_PORTAL.md) §12.1): se vuelve a comprobar la limitación de cada cliente
+  justo antes de arrancar el egress de LiveKit (cuando ya consintieron todos). Si uno está limitado, 409
+  `rgpd_grabacion_limitada`, no se graba nada y su respuesta no se guarda. Retirar el consentimiento para el egress
+  al momento. Lo grabado es un documento del gestor (módulo `grabacion_portal`) con retención, bloqueo legal
+  (`portal_call_server_recordings`), copia (`server_recordings`: audio con nombre, tamaño y huella, y el texto de la
+  transcripción) y supresión con el bloqueo por delante. D6: lo clasificado por encima del tope de IA externa solo se
+  transcribe con un STT local.
 
 ## Auditoría y minimización
 

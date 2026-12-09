@@ -381,8 +381,8 @@ confianza, `ip_del_cliente`) y navegador. `GET …/{call}/evidence` (`clientes.g
 **Reutiliza** la grabación y la transcripción del chat interno: en `colaboracion` la ronda abre una
 `collaboration_recordings` (y `call.is_recorded`) y los subtítulos/el asistente de reuniones escriben en
 `collaboration_transcripts` / reuniones, solo con consentimiento de «grabar y transcribir». En `conversacion` y
-`en_vivo` la ronda guarda inicio y fin; no hay transcripción en el servidor para esos dos canales (limitación
-conocida). `GET …/{call}/transcript` descarga la transcripción (`clientes.gestionar`, misma empresa, auditada).
+`en_vivo` la ronda guarda inicio y fin; la grabación y la transcripción en el servidor de los tres canales están en
+§12.1 (PENDIENTE 51). `GET …/{call}/transcript` descarga la transcripción (`clientes.gestionar`, misma empresa, auditada).
 
 **GRC.**
 - Auditoría (`audit_logs`, recurso `portal_call_recording`, acción `portal_recording.*`): `proposed`,
@@ -403,6 +403,81 @@ conocida). `GET …/{call}/transcript` descarga la transcripción (`clientes.ges
 - BPM: el proceso sembrado `portal_conversation` tiene el paso «Consentimiento de grabación del cliente (opcional;
   retirable)» en es/en/zh.
 
+### 12.1 Grabación y transcripción en el servidor (PENDIENTE 51, 09-12-2026, migración 286)
+
+Con `PORTAL_CHAT_RECORDING_SERVER_ENABLED` la ronda con el consentimiento de **todos** graba además **en el
+servidor**, en los tres canales, con el **egress de LiveKit de la empresa**, y transcribe con su STT. Servicio
+`app/services/portal_conversation_service/grabacion_en_servidor.py`; cliente de LiveKit `egress.py`; las reglas
+del consentimiento de §12 no cambian.
+
+**Ajustes** (mismo grupo `portal_chat`, auditados):
+
+| Clave | Por defecto | Qué hace |
+|---|---|---|
+| `PORTAL_CHAT_RECORDING_SERVER_ENABLED` | `false` | Grabar en el servidor las rondas consentidas |
+| `PORTAL_CHAT_RECORDING_AUDIO_ONLY` | `true` | Solo audio (OGG); apagado, audio y vídeo (MP4) |
+| `PORTAL_CHAT_RECORDING_CLASSIFICATION` | `confidencial` | Clasificación de audio y transcripción en el gestor (D6) |
+| `PORTAL_CHAT_RECORDING_MAX_MB` | `500` | Tamaño máximo que se descarga del egress |
+| `PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS` | `3` | Intentos de transcribir antes de darla por fallida |
+
+**Credenciales por empresa** (Configuración › Integraciones, proveedor `livekit_egress`, secretos cifrados, **sin
+respaldo de la fila global**): `api_url` (vacía: `LIVEKIT_URL` con `wss` → `https`), `api_key` y `api_secret` (vacías:
+las del LiveKit de la plataforma, donde están las salas) y el S3 intermedio donde el egress deja el fichero
+(`s3_bucket`, `s3_region`, `s3_endpoint`, `s3_access_key`, `s3_secret_key`, `s3_prefix`, `s3_force_path_style`).
+Nada de esto está en el código. Peticiones con la guardia SSRF (`outbound_url.cliente_httpx`; un LiveKit interno se
+declara en `OUTBOUND_PRIVATE_HOSTS_ALLOWED`).
+
+**Flujo.**
+1. Todos consienten (`grabacion._iniciar`): se vuelve a mirar la limitación RGPD de cada cliente (finalidad
+   `grabacion`); limitado → 409 `rgpd_grabacion_limitada`, la respuesta no se guarda y no se graba nada. Si no,
+   `StartRoomCompositeEgress` (Twirp, JWT HS256 con `video.roomRecord`) de la sala de la llamada hacia
+   `<s3_prefix><empresa>/<grabación>.ogg`. Nace la fila `portal_call_server_recordings` (`active`, id del egress).
+   Sin credenciales o con LiveKit caído, la fila queda `failed` con su código (`portal_grabacion_servidor_sin_configurar`,
+   `portal_grabacion_egress_fallo`) y el consentimiento sigue valiendo; el operador lo ve.
+2. Retirada del consentimiento, «Parar» del operador o colgar (`grabacion._parar`): `StopEgress` → `ending`, con el
+   motivo (`consent_withdrawn`, `operator_stopped`, `call_ended`).
+3. LiveKit avisa (`POST /api/v1/webhooks/livekit-egress/{empresa}`, anónima): JWT HS256 en `Authorization` con la
+   pareja de ESA empresa, emisor = `api_key`, vigencia y reclamación `sha256` = huella del cuerpo; si algo no cuadra,
+   401 `portal_grabacion_firma_no_valida` y no se toca nada. Se anota en los webhooks entrantes (D-17) y un reenvío
+   con el mismo id no se procesa otra vez. `egress_ended` con fichero: se descarga del S3 intermedio (tope en MB), se
+   guarda en el **gestor documental de la empresa** como documento del módulo `grabacion_portal` (tipo de sistema
+   `sistema_grabacion_de_llamada_del_portal`, clasificación del ajuste, huella SHA-256) y se borra del intermedio
+   (`stored`). `EGRESS_FAILED`/`EGRESS_ABORTED` o sin fichero: `failed`.
+4. Si la ronda era «grabar y transcribir» y la empresa transcribe: STT de la empresa
+   (`reuniones.transcripcion.transcribir`: los locales siempre; los externos solo con `allow_external_stt` y
+   contrato). **D6**: si la clasificación pasa de `CONOCIMIENTO_MAX_CLASIF_EXTERNA` («interno»), **solo STT local**
+   (whisper local o el del centro de IA con dirección local); sin ninguno, `no_stt` y nada sale fuera. El texto es
+   otro documento del módulo con la misma clasificación. Corre en segundo plano (`encolar`; sin cola, en la misma
+   petición) y la pasada `documentos-transcribir` reintenta `pending`/`no_stt` hasta el tope.
+5. Operador (`clientes.gestionar`): `GET …/{call}/server-recordings` (rondas, estados; sin ids técnicos del egress),
+   `GET …/server-recordings/{id}/audio` y `/transcript` (marca de agua del gestor si toca), y la transcripción por
+   `GET …/{call}/transcript` de siempre. La interfaz (`GrabacionDeLlamada`, kit: `StatusBadge`, `Button`) enseña
+   «En el servidor: grabando / guardada / falló» y el estado de la transcripción, con las descargas; a todos, el
+   indicador **«Grabando»** de §12.
+
+**GRC.**
+- Auditoría (`portal_recording.*`, recurso `portal_call_recording`): `server_recording_started`,
+  `server_recording_failed` (paso `start`, `egress` o `download`), `server_recording_stop_requested`,
+  `server_recording_stored` (documento, bytes, SHA-256, clasificación, intermedio borrado),
+  `server_transcript_done` (proveedor, si fue local, clasificación), `server_transcript_no_stt`,
+  `server_transcript_failed`, `server_recording_downloaded`, `server_transcript_downloaded`; y la anotación del
+  aviso en los webhooks entrantes.
+- Retención y bloqueo legal: tipo nuevo `portal_call_server_recordings` (documentos del módulo `grabacion_portal`;
+  bloqueo por documento, por grabación `server_recording_id` o por llamada `call_id`). `purgar_caducadas` borra el
+  audio a los `PORTAL_CHAT_RECORDING_RETENTION_DAYS` y la transcripción a los `PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS`
+  desde que acabó la grabación, salvo bloqueo.
+- RGPD: la copia del cliente lleva `server_recordings` (estado, audio con nombre, tamaño y huella, y el texto de la
+  transcripción); la supresión borra audio, transcripción y la fila de las rondas que consintió, con 409
+  `bloqueo_legal_no_suprimible` por delante. La limitación impide empezar (409 `rgpd_grabacion_limitada`).
+- Multitenant: `organization_id` NOT NULL con RLS; únicas `uq_portal_call_server_rec_egress` (empresa, egress) y
+  `uq_portal_call_server_rec_round` (empresa, canal, llamada, ronda); el aviso se resuelve con la empresa de la ruta
+  y se aplica en su contexto (`como_organizacion`).
+- Migración `286_grabacion_de_llamadas_en_el_servidor` (padre `282_analisis_del_indice`): solo crea la tabla,
+  idempotente, deshacer real (probada ida y vuelta en `tests/test_grabacion_en_servidor_p51.py`).
+
+Tests: `tests/test_grabacion_en_servidor_p51.py` (dobles de LiveKit —egress y S3 intermedio— y del STT). La
+prueba con un LiveKit real (egress, S3 y webhooks) queda para la prueba general (PENDIENTE 62).
+
 ## 13. Conversaciones de ejemplo de la demo
 
 `app/db/seed_parts/chats_demo.py` (lo llama `python -m app.db.seed`, el modo demo de `setup.bat`/`setup.sh`, sin
@@ -417,9 +492,9 @@ portal crea `marta.ruiz@cliente-demo.example.com` y `jorge.lima@cliente-demo.exa
 
 ## 14. Pendiente
 
-- Grabación de medios en el servidor (egress de LiveKit) y transcripción en `conversacion` / `en_vivo`: hoy la
-  ronda registra el consentimiento y el periodo grabado; el fichero de `collaboration_recordings` sigue siendo la
-  implementación local de siempre.
+- Hecho el 09-12-2026 (PENDIENTE 51, §12.1): grabación en el servidor con el egress de LiveKit y transcripción en
+  los tres canales. Queda la prueba con un LiveKit real (PENDIENTE 62). En `colaboracion` la fila
+  `collaboration_recordings` de la ronda sigue marcando el periodo grabado; el fichero de verdad es el del gestor.
 
 Tests (ejecutados en la prueba general del 01-12-2026): `tests/test_chat_del_portal_2026_11_24.py`,
 `tests/test_chat_del_portal_colaboracion_2026_11_24.py`, `tests/test_grabacion_con_consentimiento_2026_11_24.py`; frontend `src/__tests__/chatDelPortal.test.ts`.

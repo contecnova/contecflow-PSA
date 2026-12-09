@@ -309,6 +309,11 @@ sesión quedaba sin filtro de empresa).
   [docs/portal/CHAT_DEL_PORTAL.md](portal/CHAT_DEL_PORTAL.md); se resiembra con
   `seed_catalogue(force=True)` (los procesos personalizados no se tocan). Cubre
   las conversaciones formales y la pestaña «Chat» del portal (chat de colaboración).
+  PENDIENTE 51 (09-12-2026, migración 286, [portal/CHAT_DEL_PORTAL.md](portal/CHAT_DEL_PORTAL.md) §12.1): paso nuevo
+  tras el consentimiento, **Grabación en el servidor y transcripción** (solo con el consentimiento de todos y sin
+  limitación RGPD → egress de LiveKit de la empresa → aviso firmado → audio al gestor documental con su clasificación,
+  retención y bloqueo legal → STT de la empresa, lo confidencial solo local → retirar el consentimiento para el
+  egress); en es/en/zh, se resiembra con `seed_catalogue(force=True)`.
 - 24-11-2026 (migración 212, [docs/CERTIFICACIONES.md](CERTIFICACIONES.md) §11): tres procesos lineales más
   (59 sembrados, 43 lineales; categoría `admin`): **Programa de certificación** (`cert_program`: alcance y
   objetivos → carencias y riesgos → declaración de aplicabilidad → implantación → pruebas de eficacia por otra

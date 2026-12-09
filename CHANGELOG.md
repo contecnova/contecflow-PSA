@@ -67,6 +67,31 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Llamadas del portal: grabación y transcripción en el servidor (PENDIENTE 51, 09-12-2026; migración 286)
+
+- **Grabar en el servidor** las llamadas de los tres chats del portal con el **egress de LiveKit de la empresa**,
+  solo cuando han consentido **todos** los clientes de la ronda y ninguno tiene limitado el tratamiento (si no, 409
+  `rgpd_grabacion_limitada` y no se graba nada). Apagado por defecto: `PORTAL_CHAT_RECORDING_SERVER_ENABLED`
+  (Configuración › Portal › Chat del portal), con `PORTAL_CHAT_RECORDING_AUDIO_ONLY`,
+  `PORTAL_CHAT_RECORDING_CLASSIFICATION` (`confidencial`), `PORTAL_CHAT_RECORDING_MAX_MB` y
+  `PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`.
+- **Credenciales por empresa** (Integraciones › `livekit_egress`, cifradas, sin respaldo de la fila global): URL y
+  pareja de la API de LiveKit (vacías: las del LiveKit de la plataforma) y el S3 intermedio donde el egress deja el
+  fichero. Nada en el código.
+- **Aviso firmado** de LiveKit: `POST /api/v1/webhooks/livekit-egress/{empresa}` (JWT HS256 con la pareja de la
+  empresa y la huella del cuerpo; si no cuadra, 401). En LiveKit hay que apuntar los webhooks a esa URL.
+- El fichero se guarda en el **gestor documental** de la empresa (módulo `grabacion_portal`: clasificación, retención y
+  bloqueo legal `portal_call_server_recordings`) y se borra del intermedio. **Transcripción** con el STT de la empresa;
+  lo clasificado por encima de `CONOCIMIENTO_MAX_CLASIF_EXTERNA` solo con STT local (D6).
+- Retirar el consentimiento, parar o colgar para el egress. El operador ve el estado («En el servidor: grabando /
+  guardada / falló», transcripción) y descarga audio y texto (`clientes.gestionar`); todos ven «Grabando».
+- GRC: cada paso en la cadena de auditoría (`portal_recording.server_*`); copia RGPD con la transcripción y la huella
+  del audio; supresión con el bloqueo legal por delante; retención con los días del grupo `portal_chat`. BPM: paso
+  nuevo en `portal_conversation`.
+- Probado con dobles de LiveKit y del STT (`tests/test_grabacion_en_servidor_p51.py`, 18 tests); la prueba con un
+  LiveKit real queda para la prueba general (PENDIENTE 62). Sin avisos al actualizar: apagado por defecto y la
+  migración solo crea una tabla. Detalle: [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md) §12.1.
+
 ## Documentos: IA local para lo confidencial, visión, búsqueda de imágenes, tablas de PDF y datos personales (PENDIENTE 50, 09-12-2026; migración 282)
 
 - **IA local para lo confidencial (D6)**: una sola regla (`conocimiento/proveedores.para_clasificacion`) para toda
