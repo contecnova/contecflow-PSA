@@ -23,6 +23,7 @@ from app.api.v1.endpoints import politicas
 from app.api.v1.endpoints import errores_del_frontend
 from app.api.v1.endpoints import seguridad_de_cuentas
 from app.api.v1.endpoints import acceso_de_superadmin
+from app.api.v1.endpoints import actualizaciones
 
 router = APIRouter()
 
@@ -47,6 +48,8 @@ router.include_router(security_observability.router, prefix="/security-observabi
 router.include_router(seguridad_de_cuentas.router, prefix="/security",          tags=["Seguridad de cuentas"])
 # 30-11-2026: empresa elegida del superadmin (docs/seguridad/multitenant.md §5.1). Ruta de plataforma.
 router.include_router(acceso_de_superadmin.router, prefix="/plataforma",       tags=["Plataforma"])
+# PENDIENTE 53: actualizaciones de la instalación (solo superadmin de plataforma).
+router.include_router(actualizaciones.router,      prefix="/plataforma",       tags=["Plataforma"])
 
 # ── Public-facing & developer surfaces ────────────────────────────────────────
 router.include_router(public_forms.router,                                          tags=["Public Forms"])

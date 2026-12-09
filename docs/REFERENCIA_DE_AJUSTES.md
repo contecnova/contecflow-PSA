@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **832 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **852 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -932,6 +932,31 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 | `CONECTOR_GOOGLE_CALENDAR_BASE` | `'https://www.googleapis.com/calendar/v3'` | Google Calendar API. |
 | `CONECTOR_GOOGLE_DRIVE_BASE` | `'https://www.googleapis.com/drive/v3'` | Google Drive API (solo metadatos). |
 | `CONECTOR_SALESFORCE_LOGIN_URL` | `'https://login.salesforce.com'` | Renovación del token de Salesforce (`/services/oauth2/token`); `https://test.salesforce.com` para sandbox. |
+
+**Actualizaciones de la plataforma (`config_groups/actualizaciones_config.py`, 09-12-2026, PENDIENTE 53, docs/DESPLIEGUE.md «Actualizaciones desde Configuración»; defectos en `app/services/actualizaciones/ajustes.py`) — 20 variables**
+
+| Nombre | Defecto | Significado |
+|---|---|---|
+| `ACTUALIZACIONES_ORIGEN` | `'https://api.github.com/repos/contecnova/contecflow-psa/releases'` | Origen de las versiones publicadas: API de GitHub Releases o carpeta con versiones/<v>/. |
+| `ACTUALIZACIONES_TOKEN` | `''` | Token de lectura del origen (repositorio privado). Secreto: solo en .env. |
+| `ACTUALIZACIONES_PREPUBLICACIONES` | `false` | Ofrecer también prepublicaciones (-rc). |
+| `ACTUALIZACIONES_DIR` | `'backups/actualizaciones'` | Carpeta de trabajo: órdenes, descargas, copias previas, diario y versión instalada. |
+| `ACTUALIZACIONES_FIRMANTES` | `'versiones/firmantes_permitidos'` | Firmantes permitidos de la instalación (allowed_signers) para la firma del manifiesto. |
+| `ACTUALIZACIONES_MODO` | `'docker'` | docker o local: cómo se copian la base, se migra y se reinicia. |
+| `ACTUALIZACIONES_EJECUTOR` | `'anfitrion'` | anfitrion (setup actualizar / actualizar.py vigilar) o proceso (la API lo lanza al aprobar). |
+| `ACTUALIZACIONES_CMD_MIGRAR` | `''` | Orden de migración en modo local (vacío: python scripts/migrar.py). |
+| `ACTUALIZACIONES_CMD_REINICIO` | `''` | Orden de reinicio (vacío: setup dev stop/start en local, docker_stack.py reconstruir en Docker). |
+| `ACTUALIZACIONES_URL_SALUD` | `''` | URL de salud tras reiniciar (vacío: BACKEND_URL/health). |
+| `ACTUALIZACIONES_SALUD_INTENTOS` | `30` | Intentos de la comprobación de salud. |
+| `ACTUALIZACIONES_SALUD_ESPERA_S` | `10` | Segundos entre intentos de salud. |
+| `ACTUALIZACIONES_TIMEOUT_S` | `60` | Tiempo máximo de cada consulta o descarga del origen. |
+| `ACTUALIZACIONES_PASO_TIMEOUT_S` | `3600` | Tiempo máximo de la migración y del reinicio. |
+| `ACTUALIZACIONES_MAX_MB` | `2048` | Tamaño máximo de cada descarga (MB). |
+| `ACTUALIZACIONES_CONSULTA_CADA_S` | `21600` | Segundos que vale la última consulta al origen antes de repetirla. |
+| `ACTUALIZACIONES_EXIGIR_CAB` | `false` | Exigir referencia del cambio aprobado por el CAB para proponer. |
+| `ACTUALIZACIONES_COPIAS_CONSERVAR` | `3` | Copias previas que se conservan (llevan datos personales). |
+| `ACTUALIZACIONES_CONSERVAR` | `'.env,.git,backups,uploads,.venv,venv,frontend/node_modules,logs'` | Rutas que la instalación de una versión nunca toca (separadas por comas). |
+| `ACTUALIZACIONES_VIGILAR_CADA_S` | `60` | Segundos entre comprobaciones de `scripts/actualizar.py vigilar`. |
 
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 

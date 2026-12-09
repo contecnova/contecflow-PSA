@@ -10,7 +10,7 @@
  * `permisos/__tests__/permisos.test.ts` comprueba que coincide con el backend.
  */
 export const CAPACIDADES = [
-  'plataforma.empresas', 'org.administrar',
+  'plataforma.empresas', 'plataforma.actualizaciones', 'org.administrar',
   'colaboracion.ver', 'tareas.editar', 'tareas.crear', 'tareas.gestionar', 'tareas.usar','partes.equipo',
   'gastos.ver', 'gastos.gestionar', 'procesos.bandeja',
   'proyectos.ver', 'proyectos.trabajo', 'proyectos.panel', 'proyectos.gestionar', 'proyectos.lineas_base',

@@ -2,11 +2,10 @@
 
 La aplicación los lee de `settings` (mixin `app/core/config_groups/actualizaciones_config.py`, que toma de aquí
 los valores por defecto) y `scripts/actualizar.py`, que corre en el anfitrión sin la aplicación, del entorno y del
-`.env` de la instalación con `desde_entorno`. Documentados en `.env.example` y docs/DESPLIEGUE.md.
+`.env` de la instalación con `combinar`. Documentados en `.env.example` y docs/DESPLIEGUE.md.
 """
 from __future__ import annotations
 
-import os
 from pathlib import Path
 from typing import Mapping
 
@@ -55,13 +54,14 @@ def _leer_env(ruta: Path) -> dict[str, str]:
     return valores
 
 
-def desde_entorno(raiz: Path) -> dict[str, object]:
-    """Ajustes para el ejecutor del anfitrión: entorno, después `.env` de la instalación, después los de fábrica.
-    Incluye `SECRET_KEY` (firma de las órdenes), `BACKEND_URL` y `VERSION`."""
+def combinar(entorno: Mapping[str, str], raiz: Path) -> dict[str, object]:
+    """Ajustes para el ejecutor del anfitrión: `entorno` (el del proceso, que pasa `scripts/actualizar.py`),
+    después `.env` de la instalación, después los de fábrica. Incluye `SECRET_KEY` (firma de las órdenes),
+    `BACKEND_URL` y `VERSION`."""
     env = _leer_env(Path(raiz) / ".env")
     salida: dict[str, object] = {}
     for clave in [*DEFECTOS, "SECRET_KEY", "BACKEND_URL", "VERSION"]:
-        bruto = os.environ.get(clave) or env.get(clave)
+        bruto = entorno.get(clave) or env.get(clave)
         defecto = DEFECTOS.get(clave, "")
         if bruto is None or bruto == "":
             salida[clave] = defecto

@@ -1,0 +1,51 @@
+{
+ "codigos": {
+  "act_motivo": {
+   "es": "Escribe el motivo (al menos 5 caracteres)",
+   "en": "Write the reason (at least 5 characters)",
+   "zh": "请填写原因（至少 5 个字符）"
+  },
+  "act_falta_cab": {
+   "es": "Esta instalación exige la referencia del cambio aprobado por el CAB",
+   "en": "This installation requires the reference of the change approved by the CAB",
+   "zh": "此安装要求提供 CAB 已批准变更的编号"
+  },
+  "act_en_curso": {
+   "es": "Ya hay una actualización abierta ({solicitud}): termínala o recházala antes",
+   "en": "There is already an open update ({solicitud}): finish or reject it first",
+   "zh": "已有一个未完成的更新（{solicitud}）：请先完成或拒绝它"
+  },
+  "act_origen_no_disponible": {
+   "es": "No se ha podido consultar el origen de las versiones publicadas",
+   "en": "The source of published versions could not be queried",
+   "zh": "无法查询已发布版本的来源"
+  },
+  "act_no_permitida": {
+   "es": "Desde la {instalada} no se puede ir a la {version}: no se salta ninguna versión mayor (paso recomendado: {recomendada})",
+   "en": "You cannot go from {instalada} to {version}: no major version may be skipped (recommended step: {recomendada})",
+   "zh": "无法从 {instalada} 升级到 {version}：不能跳过任何主版本（建议步骤：{recomendada}）"
+  },
+  "act_estado": {
+   "es": "La solicitud {solicitud} ya no está pendiente de decisión",
+   "en": "Request {solicitud} is no longer awaiting a decision",
+   "zh": "申请 {solicitud} 已不再等待决定"
+  },
+  "act_sod": {
+   "es": "Separación de funciones: quien propone la actualización no puede aprobarla",
+   "en": "Segregation of duties: whoever proposes the update cannot approve it",
+   "zh": "职责分离：提出更新的人不能批准它"
+  },
+  "act_instalada_cambio": {
+   "es": "La instalación está ahora en la {instalada} y la solicitud era desde la {desde}: propónla de nuevo",
+   "en": "The installation is now on {instalada} and the request was from {desde}: propose it again",
+   "zh": "当前安装版本为 {instalada}，而申请基于 {desde}：请重新提出"
+  }
+ },
+ "que": {
+  "solicitud_de_actualizacion": {
+   "es": "Solicitud de actualización",
+   "en": "Update request",
+   "zh": "更新申请"
+  }
+ }
+}

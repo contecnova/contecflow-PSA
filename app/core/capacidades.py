@@ -94,6 +94,10 @@ CAPACIDADES: dict[str, Capacidad] = {
     # ── Plataforma y empresa ─────────────────────────────────────────────────
     "plataforma.empresas": _c(NADIE, "Gestionar las empresas de la plataforma (superadmin)",
                               sonda=_get("/api/v1/organizations", True)),
+    # PENDIENTE 53 (09-12-2026): actualizaciones de la instalación (docs/DECISIONES.md §4). Solo el superadmin
+    # de plataforma; la aprobación exige a otra persona que la propuesta (SoD).
+    "plataforma.actualizaciones": _c(NADIE, "Actualizar la plataforma: proponer y aprobar versiones (superadmin, con SoD)",
+                                     sonda=_get("/api/v1/plataforma/actualizaciones/aviso", True)),
     "org.administrar": _c(ADMIN, "Administrar la empresa (ajustes de administración, acciones de admin)",
                           "settings", _get("/api/v1/settings/setup-checklist", True)),
     # 23-11-2026 (docs/seguridad/politicas_de_cuenta.md): políticas de cuenta de la

@@ -65,6 +65,8 @@ _TEST_PASSWORD = secrets.token_urlsafe(20)
 os.environ.setdefault("SUPERADMIN_PASSWORD", _TEST_PASSWORD)
 os.environ.setdefault("DEFAULT_USER_PASSWORD", _TEST_PASSWORD)
 os.environ.setdefault("DATABASE_URL", "sqlite://")
+# PENDIENTE 53: sin origen de versiones en las pruebas (nada sale a GitHub); las que lo necesitan ponen uno local.
+os.environ.setdefault("ACTUALIZACIONES_ORIGEN", "")
 
 from app.db.session import TenantSession
 

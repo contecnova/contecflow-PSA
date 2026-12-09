@@ -41,7 +41,8 @@ RUTAS_DE_PLATAFORMA: tuple[tuple[str, str], ...] = (
     ("/auth", "La identidad de la propia persona (perfil, MFA, passkeys, sesiones abiertas, renovar, salir, "
               "cambiar de empresa): no son datos de una empresa y hacen falta antes de elegirla."),
     ("/plataforma", "La propia elección de empresa (elegir, cambiar, salir) y la lista de empresas entre las "
-                    "que elegir."),
+                    "que elegir; y las actualizaciones de la instalación (PENDIENTE 53: la versión es de la "
+                    "plataforma, no de una empresa; sucesos en la cadena sin empresa)."),
     ("/organizations", "Consola de empresas: alta, límites, suspensión, baja, exportación completa, token SCIM y "
                        "«Entrar como». Operan sobre el modelo Organization (sin columna de empresa) y cruzan "
                        "empresas por definición; cada acción se audita en la empresa afectada (baja, exportación, "

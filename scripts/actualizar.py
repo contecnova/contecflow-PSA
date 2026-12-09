@@ -17,6 +17,7 @@ Salida 0 si no había nada o todo terminó bien; 1 si alguna quedó revertida o 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 from pathlib import Path
@@ -38,7 +39,7 @@ def _salida_utf8() -> None:
 
 
 def aplicar(raiz: Path) -> int:
-    ajustes = aj.desde_entorno(raiz)
+    ajustes = aj.combinar(os.environ, raiz)
     try:
         resultados = eje.aplicar_pendientes(raiz, ajustes)
     except eje.PasoFallido as e:
@@ -54,7 +55,7 @@ def aplicar(raiz: Path) -> int:
 
 
 def vigilar(raiz: Path) -> int:
-    cada = max(aj.entero(aj.desde_entorno(raiz), "ACTUALIZACIONES_VIGILAR_CADA_S"), 10)
+    cada = max(aj.entero(aj.combinar(os.environ, raiz), "ACTUALIZACIONES_VIGILAR_CADA_S"), 10)
     print(f"[actualizar] Vigilando las órdenes aprobadas cada {cada} s (Ctrl+C para parar).")
     while True:
         aplicar(raiz)
@@ -62,7 +63,7 @@ def vigilar(raiz: Path) -> int:
 
 
 def estado(raiz: Path) -> int:
-    ajustes = aj.desde_entorno(raiz)
+    ajustes = aj.combinar(os.environ, raiz)
     trabajo = eje.carpeta_de_trabajo(raiz, ajustes)
     print(f"[actualizar] Versión instalada: {eje.leer_instalada(raiz, ajustes)['version']}")
     pendientes = eje.ordenes_pendientes(trabajo)

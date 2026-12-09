@@ -14,6 +14,10 @@ from __future__ import annotations
 import re
 from typing import Iterable, Optional
 
+class VersionNoValida(Exception):
+    """Texto que no tiene el formato de versión (fallo de configuración, no de quien usa la pantalla)."""
+
+
 PATRON = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.]+))?$")
 
 
@@ -36,7 +40,7 @@ def normalizar(texto: str) -> str:
 def mayor(texto: str) -> int:
     clave = analizar(texto)
     if clave is None:
-        raise ValueError(f"versión no válida: {texto!r}")
+        raise VersionNoValida(texto)
     return clave[0]
 
 
@@ -60,7 +64,7 @@ def plan(instalada: str, publicadas: Iterable[str]) -> dict:
     """
     actual = analizar(instalada)
     if actual is None:
-        raise ValueError(f"versión instalada no válida: {instalada!r}")
+        raise VersionNoValida(instalada)
     todas = ordenar(publicadas)
     posteriores = [v for v in todas if analizar(v) > actual]
     m = actual[0]

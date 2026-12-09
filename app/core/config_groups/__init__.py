@@ -30,9 +30,11 @@ from app.core.config_groups.seguridad_salida_config import SeguridadSalidaSettin
 from app.core.config_groups.seguridad_de_cuentas_config import SeguridadDeCuentasSettingsMixin
 from app.core.config_groups.analitica_config import AnaliticaSettingsMixin
 from app.core.config_groups.conectores_config import ConectoresSettingsMixin
+from app.core.config_groups.actualizaciones_config import ActualizacionesSettingsMixin
 
 __all__ = [
     "ConectoresSettingsMixin",
+    "ActualizacionesSettingsMixin",
     "AnaliticaSettingsMixin",
     "SeguridadSalidaSettingsMixin",
     "SeguridadDeCuentasSettingsMixin",
