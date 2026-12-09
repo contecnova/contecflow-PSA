@@ -19,6 +19,7 @@ import { Timer, Map as MapIcon, Headphones, FlaskConical, Receipt } from 'lucide
 import { OlvideMiContrasena } from './RecuperarContrasena'  // 23-11-2026: «¿Olvidaste tu contraseña?»
 import { borrarCachesDeApi, CLAVES_DE_SESION_DEL_PORTAL, vaciarCacheDeConsultas } from '../../utils/limpiezaDeSesion'
 import './portalClientContext.css'
+import { BotonesSsoDelPortal, CLAVE_SSO_DEL_PORTAL, cerrarEnElProveedor } from './EntrarConSso'  // PENDIENTE 63
 
 // ── API client ────────────────────────────────────────────────────────────────
 // Instancia propia: el portal de clientes tiene su propia sesión y su propio
@@ -88,6 +89,8 @@ export interface SesionDeCliente {
   /** Con `organizationId`, entra en esa empresa (segunda vuelta). Devuelve el
    *  cliente o, si la contraseña vale en varias empresas, `EleccionDeEmpresa`. */
   login: (email: string, password: string, organizationId?: string) => Promise<unknown>
+  /** PENDIENTE 63: canjea el código del proveedor SSO (Entra ID) y abre la sesión del portal. */
+  entrarConSso?: (configId: string, code: string, state: string, redirectUri: string) => Promise<unknown>
   logout: () => Promise<void>
   /** Tras el cambio obligatorio de contraseña: quita la marca y abre el portal. */
   contrasenaCambiada?: () => void
@@ -305,6 +308,16 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
     if (res.data?.choose_organization) {
       return { elegirEmpresa: (res.data.organizations || []) as EmpresaDelPortal[] } satisfies EleccionDeEmpresa
     }
+    return aceptarSesion(res)
+  }
+  const entrarConSso = async (configId: string, code: string, state: string, redirectUri: string) => {
+    const res = await CLIENT_API.post(`/portal/auth/sso/${encodeURIComponent(configId)}/callback`,
+      { code, state, redirect_uri: redirectUri })
+    // Para cerrar también la sesión del proveedor al salir (puestos compartidos en planta).
+    guardarAlmacen(CLAVE_SSO_DEL_PORTAL, configId)
+    return aceptarSesion(res)
+  }
+  const aceptarSesion = (res: AxiosResponse) => {
     const clientData = _pickClientUiFields(res.data.client)
     // 29-11-2026 (revisión multitenant): nada de la sesión anterior en la caché.
     vaciarCacheDeConsultas()
@@ -324,7 +337,9 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
     })
   }
   const logout = async () => {
+    const ssoId = leerAlmacen(CLAVE_SSO_DEL_PORTAL)
     try { await CLIENT_API.post('/portal/auth/logout') } catch { /* accesorio: si el servidor no responde, la sesión local se cierra igualmente */ }
+    borrarAlmacen(CLAVE_SSO_DEL_PORTAL)
     // 29-11-2026 (revisión multitenant): antes solo se borraba `client_user` y la caché
     // de react-query (claves sin el id del cliente) seguía enseñando al siguiente
     // cliente de la misma pestaña las facturas y tickets del anterior.
@@ -332,6 +347,7 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
     vaciarCacheDeConsultas()
     void borrarCachesDeApi()
     setClient(null)
+    if (ssoId) await cerrarEnElProveedor(ssoId)
   }
 
   useEffect(() => {
@@ -359,7 +375,7 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
   const avisoRef = useDialogo<HTMLDivElement>(showWarning, dismiss)
 
   return (
-    <ClientAuthContext.Provider value={{ client, login, logout, contrasenaCambiada, isReady }}>
+    <ClientAuthContext.Provider value={{ client, login, entrarConSso, logout, contrasenaCambiada, isReady }}>
       {children}
       {showWarning && (
         <div role="presentation" className="portalcl-sx1">
@@ -449,6 +465,8 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
   // fuera del portal, y con el `?.` falla en el sitio y no cinco lineas mas
   // abajo con un «login is not a function».
   const login = useClientAuth()?.login
+  const entrarConSso = useClientAuth()?.entrarConSso
+  const errorDelPortal = useErrorDelPortal()
   const t = useLang()
   const idPrefix = useId()
   const [email, setEmail] = useState('')
@@ -547,6 +565,8 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
               {loading ? t('login_loading') : t('login_btn')}
             </Button>
           </form>
+          {/* PENDIENTE 63: «Entrar con Microsoft» (Entra ID) u otro proveedor SSO del portal. */}
+          <BotonesSsoDelPortal email={email} t={t} entrar={entrarConSso} onError={setError} mensajeError={errorDelPortal} />
           {/* 24-11-2026: enlace, centrado y separado de «Entrar» (antes un botón con borde pegado al formulario). */}
           <div className="poclco-olvido">
             <Button variant="link" onClick={() => { setError(''); setOlvido(true) }}>{t('portal_recuperar.enlace')}</Button>

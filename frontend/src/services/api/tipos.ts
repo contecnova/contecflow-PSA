@@ -375,6 +375,14 @@ export interface ConfigSso {
   auto_create_users: boolean
   default_role: string | null
   allowed_domains: string | null
+  // PENDIENTE 63: Entra ID en la aplicación y el portal (la clave privada nunca vuelve: solo `has_oidc_private_key`).
+  ambito?: 'app' | 'portal'
+  entra_tenant_ids?: string | null
+  has_oidc_certificate?: boolean
+  oidc_certificate_thumbprint?: string | null
+  has_oidc_private_key?: boolean
+  confiar_mfa_del_idp?: boolean
+  asignacion_de_clientes?: { grupos?: Record<string, string>; dominios?: Record<string, string> }
   created_at: string | null
 }
 /** validate_sso_config. */

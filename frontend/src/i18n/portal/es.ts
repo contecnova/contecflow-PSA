@@ -29,6 +29,11 @@ const es: Record<string, string> = {
   login_password: 'Contraseña',
   login_btn: 'Entrar',
   login_loading: 'Accediendo...',
+  sso_o: "O entra con la cuenta de tu empresa:",
+  sso_entrar_con: "Entrar con {{name}}",
+  sso_redirigiendo: "Redirigiendo…",
+  sso_error: "No se ha podido entrar con el proveedor de tu empresa",
+  sso_grupo: "Entrada con la cuenta de tu empresa",
   login_error: 'Email o contraseña incorrectos',
 
   // Dashboard

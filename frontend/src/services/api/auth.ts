@@ -143,6 +143,9 @@ export const authApi = {
   // Auditoría 2026-11: la vuelta del proveedor no se procesaba en ningún sitio.
   ssoCallback: (providerId: string, payload: { code: string; state: string; redirect_uri: string }): Promise<AxiosResponse<LoginResponse>> =>
     api.post(`/auth/sso/${providerId}/callback`, payload),
+  /** PENDIENTE 63: URL para cerrar también la sesión en el proveedor (Entra ID); `null` si no publica una. */
+  ssoLogout: (providerId: string, postLogoutRedirectUri: string): Promise<AxiosResponse<{ logout_url: string | null }>> =>
+    api.get(`/auth/sso/${providerId}/logout`, { params: { post_logout_redirect_uri: postLogoutRedirectUri } }),
 
   // SAML 2.0 (23-11-2026): URL del IdP con la AuthnRequest; el IdP vuelve al ACS
   // del backend, que redirige a /login?saml_ticket=… y aquí se canjea el ticket.
@@ -200,3 +203,6 @@ export const authApi = {
   changePassword: (data: ChangePasswordPayload): Promise<AxiosResponse<{ ok: boolean }>> =>
     api.post('/auth/change-password', data),
 } as const
+
+/** PENDIENTE 63: proveedor SSO (OIDC) por el que se abrió la sesión, para cerrarla también allí al salir. */
+export const CLAVE_SSO_DE_LA_SESION = 'cf_sso_sesion'

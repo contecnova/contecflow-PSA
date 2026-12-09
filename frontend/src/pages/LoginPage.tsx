@@ -1,3 +1,4 @@
+import { CLAVE_SSO_DE_LA_SESION } from '../services/api/auth'
 import { PRODUCT_NAME } from '../constants/brand'
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -39,6 +40,8 @@ function extractErrorMsg(
 
 // Proveedor SSO elegido, para canjear el código cuando el IdP vuelva a /login.
 const SSO_CONFIG_KEY = 'cf_sso_config'
+// PENDIENTE 63: proveedor por el que se entró, para cerrar también su sesión al salir (AuthContext).
+const recordarProveedorSso = (id: string) => { try { localStorage.setItem(CLAVE_SSO_DE_LA_SESION, id) } catch { /* accesorio */ } }
 
 const st: Record<string, CSSProperties> = {
   page: {
@@ -216,7 +219,7 @@ export default function LoginPage(): JSX.Element {
     window.history.replaceState({}, '', '/login')
     setSsoLoading(true); setError('')
     authApi.ssoCallback(configId, { code, state, redirect_uri: `${window.location.origin}/login` })
-      .then(({ data }) => procesar(data))
+      .then(({ data }) => { recordarProveedorSso(configId); procesar(data) })
       .catch(e => setError(extractErrorMsg(e, t('login.sso_error'))))
       .finally(() => setSsoLoading(false))
   }, []) // eslint-disable-line react-hooks/exhaustive-deps

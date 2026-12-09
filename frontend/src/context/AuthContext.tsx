@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
 import type { ReactNode } from 'react'
-import api, { refrescarSesionAlArrancar } from '../services/api'
+import api, { authApi, refrescarSesionAlArrancar } from '../services/api'
+import { CLAVE_SSO_DE_LA_SESION } from '../services/api/auth'
 import { establecerDuenoDeLaCola, syncPending } from '../services/offlineQueue'
 import { borrarCacheBi, establecerAmbitoBi } from '../services/biOfflineDb'
 import { borrarCopiasDelCuaderno } from '../components/cuaderno/colaOffline'
@@ -275,6 +276,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // SLO SAML (23-11-2026): si entró por SAML y su IdP tiene logout, el backend
     // devuelve la URL del IdP para cerrar también allí la sesión.
     let urlSloSaml: string | null = null
+    let ssoId: string | null = null
+    try { ssoId = localStorage.getItem(CLAVE_SSO_DE_LA_SESION); localStorage.removeItem(CLAVE_SSO_DE_LA_SESION) } catch { /* accesorio */ }
     try {
       const { data } = await api.post<{ saml_logout_url?: string | null }>('/auth/logout')
       urlSloSaml = data?.saml_logout_url ?? null
@@ -284,7 +287,15 @@ export function AuthProvider({ children }: AuthProviderProps) {
     clearSessionStorage()
     limpiarDatosDeSesion()
     setUser(null)
-    if (urlSloSaml && /^https:\/\//.test(urlSloSaml)) window.location.assign(urlSloSaml)
+    if (urlSloSaml && /^https:\/\//.test(urlSloSaml)) { window.location.assign(urlSloSaml); return }
+    // PENDIENTE 63: entró por OIDC (Entra ID): cerrar también allí, o en un puesto compartido el siguiente
+    // volvería a entrar como el anterior sin contraseña.
+    if (ssoId) {
+      try {
+        const { data } = await authApi.ssoLogout(ssoId, `${window.location.origin}/login`)
+        if (data?.logout_url && /^https?:\/\//.test(data.logout_url)) window.location.assign(data.logout_url)
+      } catch { /* accesorio: la sesión propia ya está cerrada */ }
+    }
   }, [])
 
   const puede = useCallback((capacidad: Capacidad): boolean => tieneCapacidad(user?.capacidades, capacidad), [user])

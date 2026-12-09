@@ -30,6 +30,8 @@ describe('LoginPage', () => {
     render(<MemoryRouter initialEntries={['/login?code=abc&state=xyz.sig']}><LoginPage /></MemoryRouter>)
     await waitFor(() => expect(api.ssoCallback).toHaveBeenCalledWith('cfg-1', expect.objectContaining({ code: 'abc', state: 'xyz.sig' })))
     await waitFor(() => expect(acceptSession).toHaveBeenCalled())
+    // PENDIENTE 63: recuerda el proveedor para cerrar también allí la sesión al salir.
+    expect(localStorage.getItem('cf_sso_sesion')).toBe('cfg-1')
   })
 
   it('la passkey entra sin usuario ni contraseña', async () => {
