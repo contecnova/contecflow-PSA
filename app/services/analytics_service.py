@@ -188,24 +188,33 @@ def compute_summary(rows: list) -> dict:
 # ── Hours by week ─────────────────────────────────────────────────────────────
 
 def get_hours_by_week(weeks: int, current_user, db) -> dict:
-    today  = timeutil.today()
-    result = []
+    """Horas imputadas por semana (las `weeks` últimas, de lunes a domingo).
+
+    Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): una consulta con la semana como `CASE` y `GROUP BY`
+    (antes, una consulta por semana: 12 con el valor por defecto de la pantalla).
+    """
+    from sqlalchemy import case
+    today = timeutil.today()
+    semanas = []
     for i in range(weeks - 1, -1, -1):
         week_start = today - timedelta(days=today.weekday()) - timedelta(weeks=i)
-        week_end   = week_start + timedelta(days=6)
-        q = db.query(func.sum(Imputation.hours)).join(
-            Project, Project.id == Imputation.project_id,
-        ).filter(Imputation.date >= week_start, Imputation.date <= week_end)
-        if current_user.organization_id:
-            q = q.filter(Project.organization_id == current_user.organization_id)
-        if current_user.role not in [UserRole.admin, UserRole.pm, UserRole.hr, UserRole.team_lead]:
-            q = q.filter(Imputation.user_id == current_user.id)
-        result.append({
-            "week": week_start.strftime("S%V"),
-            "week_start": str(week_start),
-            "week_end": str(week_end),
-            "hours": round(float(q.scalar() or 0), 1),
-        })
+        semanas.append((week_start, week_start + timedelta(days=6)))
+    semana = case(*[(and_(Imputation.date >= ini, Imputation.date <= fin), n)
+                    for n, (ini, fin) in enumerate(semanas)], else_=None).label("semana")
+    q = db.query(semana, func.sum(Imputation.hours)).join(
+        Project, Project.id == Imputation.project_id,
+    ).filter(Imputation.date >= semanas[0][0], Imputation.date <= semanas[-1][1])
+    if current_user.organization_id:
+        q = q.filter(Project.organization_id == current_user.organization_id)
+    if current_user.role not in [UserRole.admin, UserRole.pm, UserRole.hr, UserRole.team_lead]:
+        q = q.filter(Imputation.user_id == current_user.id)
+    por_semana = {n: h for n, h in q.group_by(semana).all()}
+    result = [{
+        "week": ini.strftime("S%V"),
+        "week_start": str(ini),
+        "week_end": str(fin),
+        "hours": round(float(por_semana.get(n) or 0), 1),
+    } for n, (ini, fin) in enumerate(semanas)]
     return {"data": result, "weeks": weeks}
 
 

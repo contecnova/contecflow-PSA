@@ -60,3 +60,14 @@ reservas, planes, licencias y contratos enlazados). Respuesta guardada antes y d
 | 8 | `GET /analytics/utilization/advanced` | 48 → 84 consultas, 176 → 289 ms | 8 → 8, 31 → 39 ms | Horas imputadas con un `GROUP BY user_id` y reservas firmes de toda la ventana en una consulta; el solapamiento por semana se calcula en memoria |
 | 8 | `GET /capacity/overview` | 7 → 7 | 7 → 7 | La capacidad se calculaba por semana (sin consulta: sale de la caché de ajustes); ahora una vez por persona |
 | 8 | `GET /capacity/availability` | 6 → 6 | 6 → 6 | Ya estaba bien; queda vigilada |
+| 7 | `GET /analytics/hours_by_week?weeks=12` | 16 → 16 (una consulta por semana) | 5 → 5 | La semana como `CASE` y `GROUP BY`: una consulta |
+| 7 | `GET /revenue-recognition/dashboard` (ASC 606) | 18 → 18 (una por mes) | 7 → 7 | `GROUP BY period_month` |
+| 7 | `GET /bookings/itsm/wallboard` | 8 → 10 (el asignado, uno por agente) | 7 → 7 | Asignado en la misma consulta; los de hoy, contados con `count` |
+| 7 | `GET /billing-reports/itsm-metrics/sla-dashboard` | 6 → 6, filas enteras | 6 → 6, 5–7 columnas | Solo las columnas que usa el panel (`load_only`) |
+| 7 | `GET /bookings/itsm/aging` | 5 → 5, filas enteras con el usuario | 5 → 5, 7 columnas y el nombre | Igual |
+
+Caso 7, además: el panel SLA, la antigüedad y el wallboard daban **500 en SQLite** con cualquier ticket con
+vencimiento (fecha guardada sin zona comparada con la hora con zona). Arreglado (las fechas sin zona se leen como
+UTC, `timeutil.as_utc`) antes de medir; en PostgreSQL no cambia nada. En esas tres respuestas solo cambian, entre
+la pasada de antes y la de después, los campos que dependen de la hora de la siembra (`sla_due`, edades y minutos).
+

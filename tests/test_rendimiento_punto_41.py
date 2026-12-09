@@ -229,6 +229,14 @@ RUTAS = [
     ("capacidad_vista", "get", "/api/v1/capacity/overview?weeks=8", 7),
     ("capacidad_disponible", "get", "/api/v1/capacity/availability?weeks=4", 6),
     ("utilizacion_avanzada", "get", "/api/v1/analytics/utilization/advanced?weeks_ahead=4", 8),
+    # Caso 7, agregados por semana o mes. Horas por semana: 16 consultas (una por semana) → 5 (`CASE` + GROUP BY).
+    # ASC 606: 18 (una por mes) → 7. Wallboard ITSM: 8 → 10 antes (el asignado, uno por agente) → 7 fijas.
+    # Panel SLA y antigüedad: mismas consultas (6 y 5), pero solo las columnas que usan, no la fila entera.
+    ("horas_por_semana", "get", "/api/v1/analytics/hours_by_week?weeks=12", 5),
+    ("ingresos_asc606", "get", "/api/v1/revenue-recognition/dashboard", 7),
+    ("sla_panel", "get", "/api/v1/billing-reports/itsm-metrics/sla-dashboard", 6),
+    ("itsm_antiguedad", "get", "/api/v1/bookings/itsm/aging", 5),
+    ("itsm_wallboard", "get", "/api/v1/bookings/itsm/wallboard", 7),
 ]
 
 

@@ -15,10 +15,16 @@ from app.models.project import Project, ProjectStatus
 from app.models.service_desk import Ticket
 from app.services.audit import audit_log as _audit
 from datetime import time as _time
-from sqlalchemy.orm import joinedload
+from sqlalchemy import func
+from sqlalchemy.orm import joinedload, load_only
+from app.models.user import User
 from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
+
+def _utc(valor):
+    """El instante con zona (UTC si se guardó sin ella, como devuelve SQLite); `None` si no hay."""
+    return timeutil.as_utc(valor) if valor is not None else None
 
 
 # ── Pipeline Ops ──────────────────────────────────────────────────────────────
@@ -106,7 +112,12 @@ def get_pipeline_revenue_forecast(db) -> dict:
 
 def get_ticket_aging_report(db) -> dict:
     open_statuses = ESTADOS_DE_TICKET_ABIERTOS
-    tickets = db.query(Ticket).options(joinedload(Ticket.assigned_to)).filter(Ticket.status.in_(open_statuses)).all()
+    # Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): solo las columnas del informe y el nombre del asignado.
+    tickets = db.query(Ticket).options(
+        load_only(Ticket.number, Ticket.title, Ticket.priority, Ticket.status, Ticket.created_at,
+                  Ticket.sla_resolution_due, Ticket.assigned_to_user_id),
+        joinedload(Ticket.assigned_to).load_only(User.full_name),
+    ).filter(Ticket.status.in_(open_statuses)).all()
     now = datetime.now(timezone.utc)
     aging_buckets = {
         # 30-11-2026: etiquetas del catálogo (`antiguedad.*`) en el idioma de la petición.
@@ -117,15 +128,15 @@ def get_ticket_aging_report(db) -> dict:
         "3d+":   {"label": texto("antiguedad.mas_dias", n=3),            "color": "#ff4757", "tickets": []},
     }
     for t in tickets:
-        age_hours = (now - t.created_at).total_seconds() / 3600 if t.created_at else 0
+        age_hours = (now - _utc(t.created_at)).total_seconds() / 3600 if _utc(t.created_at) else 0
         mini = {
             "id": t.id, "number": t.number, "title": t.title[:50],
             "priority": t.priority, "status": t.status,
             "assignee": t.assigned_to.full_name if t.assigned_to else "Sin asignar",
             "age_hours": round(age_hours, 1),
             "age_label": f"{int(age_hours)}h" if age_hours < 48 else f"{int(age_hours/24)}d",
-            "sla_due": str(t.sla_resolution_due)[:16] if t.sla_resolution_due else None,
-            "sla_breached": t.sla_resolution_due and t.sla_resolution_due < now,
+            "sla_due": str(_utc(t.sla_resolution_due))[:16] if _utc(t.sla_resolution_due) else None,
+            "sla_breached": _utc(t.sla_resolution_due) and _utc(t.sla_resolution_due) < now,
         }
         if age_hours < 4:    aging_buckets["0-4h"]["tickets"].append(mini)
         elif age_hours < 8:  aging_buckets["4-8h"]["tickets"].append(mini)
@@ -137,9 +148,9 @@ def get_ticket_aging_report(db) -> dict:
         bucket["tickets"].sort(key=lambda x: -x["age_hours"])
     wall_board = {
         "open_total": len(tickets),
-        "sla_breached": sum(1 for t in tickets if t.sla_resolution_due and t.sla_resolution_due < now),
+        "sla_breached": sum(1 for t in tickets if _utc(t.sla_resolution_due) and _utc(t.sla_resolution_due) < now),
         "unassigned": sum(1 for t in tickets if not t.assigned_to_user_id),
-        "oldest_hours": round(max(((now - t.created_at).total_seconds() / 3600 for t in tickets), default=0), 1),
+        "oldest_hours": round(max(((now - _utc(t.created_at)).total_seconds() / 3600 for t in tickets), default=0), 1),
     }
     return {"aging_buckets": aging_buckets, "wall_board": wall_board, "generated_at": now.isoformat()}
 
@@ -148,16 +159,23 @@ def get_wallboard_data(db) -> dict:
     now = datetime.now(timezone.utc)
     today = now.date()
     open_statuses = ESTADOS_DE_TICKET_ABIERTOS
-    tickets_open  = db.query(Ticket).filter(Ticket.status.in_(open_statuses)).all()
+    # Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): los abiertos con solo sus columnas y el nombre del asignado en
+    # la misma consulta (antes, una consulta por agente al leer `assigned_to`); los de hoy, solo contados.
+    tickets_open  = db.query(Ticket).options(
+        load_only(Ticket.number, Ticket.title, Ticket.priority, Ticket.created_at, Ticket.sla_resolution_due,
+                  Ticket.assigned_to_user_id),
+        joinedload(Ticket.assigned_to).load_only(User.full_name),
+    ).filter(Ticket.status.in_(open_statuses)).all()
     today_start   = datetime.combine(today, _time(0, 0, 0), tzinfo=timezone.utc)
     today_end     = today_start + timedelta(days=1)
-    tickets_today = db.query(Ticket).filter(Ticket.created_at >= today_start, Ticket.created_at < today_end).all()
-    resolved_today = db.query(Ticket).filter(
+    created_today = db.query(func.count(Ticket.id)).filter(
+        Ticket.created_at >= today_start, Ticket.created_at < today_end).scalar() or 0
+    resolved_today = db.query(func.count(Ticket.id)).filter(
         Ticket.resolved_at >= today_start, Ticket.resolved_at < today_end,
         Ticket.status.in_(ESTADOS_DE_TICKET_RESUELTOS)
-    ).all()
-    sla_breached = [t for t in tickets_open if t.sla_resolution_due and t.sla_resolution_due < now]
-    sla_at_risk  = [t for t in tickets_open if t.sla_resolution_due and now < t.sla_resolution_due <= now + ventana_de_riesgo_sla(db)]
+    ).scalar() or 0
+    sla_breached = [t for t in tickets_open if _utc(t.sla_resolution_due) and _utc(t.sla_resolution_due) < now]
+    sla_at_risk  = [t for t in tickets_open if _utc(t.sla_resolution_due) and now < _utc(t.sla_resolution_due) <= now + ventana_de_riesgo_sla(db)]
     by_priority  = {pri: sum(1 for t in tickets_open if t.priority == pri)
                     for pri in PRIORIDADES_DE_TICKET}
     by_agent: dict = {}
@@ -168,8 +186,8 @@ def get_wallboard_data(db) -> dict:
     return {
         "timestamp": now.isoformat(),
         "open": len(tickets_open),
-        "created_today": len(tickets_today),
-        "resolved_today": len(resolved_today),
+        "created_today": created_today,
+        "resolved_today": resolved_today,
         "sla_breached": len(sla_breached),
         "sla_at_risk": len(sla_at_risk),
         "unassigned": sum(1 for t in tickets_open if not t.assigned_to_user_id),
@@ -178,7 +196,7 @@ def get_wallboard_data(db) -> dict:
         "critical_tickets": [{
             "number": t.number, "title": t.title[:50],
             "priority": t.priority,
-            "age_hours": round((now - t.created_at).total_seconds() / 3600, 1),
-            "sla_due": str(t.sla_resolution_due)[:16] if t.sla_resolution_due else None,
+            "age_hours": round((now - _utc(t.created_at)).total_seconds() / 3600, 1),
+            "sla_due": str(_utc(t.sla_resolution_due))[:16] if _utc(t.sla_resolution_due) else None,
         } for t in sorted(sla_breached, key=lambda x: x.priority)[:5]],
     }

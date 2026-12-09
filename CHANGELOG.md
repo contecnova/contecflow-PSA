@@ -44,6 +44,10 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
 
 - **Capacidad (caso 8).** La utilización avanzada del equipo hacía 2 + semanas consultas por persona (84 con 13
   personas); ahora 8 fijas. La vista de capacidad calcula la capacidad de cada persona una vez, no una por semana.
+- **Agregados por semana o mes (caso 7).** Horas por semana: una consulta en vez de una por semana (16 → 5).
+  Panel ASC 606: un `GROUP BY` por mes en vez de 12 consultas (18 → 7). Wallboard ITSM: el nombre del asignado en la
+  misma consulta (antes, una por agente) y los tickets de hoy contados, no cargados. Panel SLA y antigüedad: solo
+  las columnas que usan. Arreglado de paso: esos tres paneles daban error 500 en SQLite con tickets con vencimiento.
 
 ## BPM: las 29 plantillas del frontend sin sembrar, resueltas (PENDIENTE 38, 09-12-2026)
 

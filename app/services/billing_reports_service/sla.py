@@ -6,12 +6,17 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_RESUELTOS, PRIORIDADES_DE_TICKET
 from app.models.service_desk import Ticket
+from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.services.sla_service import CalendarioSLA, horas_sla_entre, ventana_de_riesgo_sla
 from app.services.textos_de_salida import texto
+
+def _utc(valor):
+    """El instante con zona (UTC si se guardó sin ella, como devuelve SQLite); `None` si no hay."""
+    return timeutil.as_utc(valor) if valor is not None else None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -52,35 +57,43 @@ def business_minutes_between(start: datetime, end: datetime, cal: "CalendarioSLA
 def get_sla_dashboard(db: Session) -> dict:
     now = datetime.now(timezone.utc)
     open_statuses = ESTADOS_DE_TICKET_ABIERTOS
-    open_tickets = db.query(Ticket).filter(Ticket.status.in_(open_statuses)).all()
+    # Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): solo las columnas que usa el panel (antes, la fila entera de
+    # cada ticket abierto y de cada ticket de 30 días: ~100 columnas por fila para contar y agrupar).
+    open_tickets = db.query(Ticket).options(load_only(
+        Ticket.number, Ticket.title, Ticket.priority, Ticket.status, Ticket.assigned_to_user_id,
+        Ticket.sla_resolution_due, Ticket.requester_name,
+    )).filter(Ticket.status.in_(open_statuses)).all()
 
-    breached = [t for t in open_tickets if t.sla_resolution_due and t.sla_resolution_due < now]
+    breached = [t for t in open_tickets if _utc(t.sla_resolution_due) and _utc(t.sla_resolution_due) < now]
     # Ventana de riesgo: ajuste SLA_AT_RISK_WINDOW_HOURS (2 h); la segunda franja llega al doble.
     # Las claves `at_risk_2h`/`at_risk_4h` se mantienen por compatibilidad.
     ventana = ventana_de_riesgo_sla(db)
-    at_risk_2h = [t for t in open_tickets if t.sla_resolution_due and now < t.sla_resolution_due <= now + ventana]
-    at_risk_4h = [t for t in open_tickets if t.sla_resolution_due and now + ventana < t.sla_resolution_due <= now + 2 * ventana]
+    at_risk_2h = [t for t in open_tickets if _utc(t.sla_resolution_due) and now < _utc(t.sla_resolution_due) <= now + ventana]
+    at_risk_4h = [t for t in open_tickets if _utc(t.sla_resolution_due) and now + ventana < _utc(t.sla_resolution_due) <= now + 2 * ventana]
 
     def ticket_mini(t):
-        breach_minutes = int((now - t.sla_resolution_due).total_seconds() / 60) if t.sla_resolution_due and t.sla_resolution_due < now else None
-        remaining_minutes = int((t.sla_resolution_due - now).total_seconds() / 60) if t.sla_resolution_due and t.sla_resolution_due > now else None
+        breach_minutes = int((now - _utc(t.sla_resolution_due)).total_seconds() / 60) if _utc(t.sla_resolution_due) and _utc(t.sla_resolution_due) < now else None
+        remaining_minutes = int((_utc(t.sla_resolution_due) - now).total_seconds() / 60) if _utc(t.sla_resolution_due) and _utc(t.sla_resolution_due) > now else None
         return {
             "id": t.id, "number": t.number, "title": t.title[:60],
             "priority": t.priority, "status": t.status,
             "assigned_to": t.assigned_to_user_id,
-            "sla_due": str(t.sla_resolution_due)[:16] if t.sla_resolution_due else None,
+            "sla_due": str(_utc(t.sla_resolution_due))[:16] if _utc(t.sla_resolution_due) else None,
             "breach_minutes": breach_minutes,
             "remaining_minutes": remaining_minutes,
             "requester": t.requester_name,
         }
 
     since = now - timedelta(days=30)
-    past_tickets = db.query(Ticket).filter(Ticket.created_at >= since).all()
+    past_tickets = db.query(Ticket).options(load_only(
+        Ticket.priority, Ticket.sla_resolution_status, Ticket.sla_resolution_due, Ticket.resolved_at,
+        Ticket.created_at,
+    )).filter(Ticket.created_at >= since).all()
     compliance_by_priority: dict = {}
     for pri in PRIORIDADES_DE_TICKET:
         t_pri = [t for t in past_tickets if t.priority == pri]
         breached_pri = sum(1 for t in t_pri if t.sla_resolution_status == "breached" or (
-            t.sla_resolution_due and t.resolved_at and t.resolved_at > t.sla_resolution_due))
+            _utc(t.sla_resolution_due) and _utc(t.resolved_at) and _utc(t.resolved_at) > _utc(t.sla_resolution_due)))
         compliance_by_priority[pri] = {
             "total": len(t_pri),
             "breached": breached_pri,
@@ -89,8 +102,8 @@ def get_sla_dashboard(db: Session) -> dict:
 
     heatmap: dict = {}
     for t in past_tickets:
-        if t.created_at:
-            key = f"{t.created_at.weekday()}_{t.created_at.hour}"
+        if _utc(t.created_at):
+            key = f"{_utc(t.created_at).weekday()}_{_utc(t.created_at).hour}"
             heatmap[key] = heatmap.get(key, 0) + 1
 
     return {
@@ -99,10 +112,10 @@ def get_sla_dashboard(db: Session) -> dict:
             "breached": len(breached),
             "at_risk_2h": len(at_risk_2h),
             "at_risk_4h": len(at_risk_4h),
-            "healthy": len([t for t in open_tickets if not t.sla_resolution_due or t.sla_resolution_due > now + 2 * ventana]),
+            "healthy": len([t for t in open_tickets if not _utc(t.sla_resolution_due) or _utc(t.sla_resolution_due) > now + 2 * ventana]),
         },
-        "breached_tickets": [ticket_mini(t) for t in sorted(breached, key=lambda x: x.sla_resolution_due or now)[:10]],
-        "at_risk_tickets": [ticket_mini(t) for t in sorted(at_risk_2h + at_risk_4h, key=lambda x: x.sla_resolution_due or now)[:10]],
+        "breached_tickets": [ticket_mini(t) for t in sorted(breached, key=lambda x: _utc(x.sla_resolution_due) or now)[:10]],
+        "at_risk_tickets": [ticket_mini(t) for t in sorted(at_risk_2h + at_risk_4h, key=lambda x: _utc(x.sla_resolution_due) or now)[:10]],
         "compliance_by_priority": compliance_by_priority,
         "volume_heatmap": [{"day": int(k.split("_")[0]), "hour": int(k.split("_")[1]), "count": v} for k, v in heatmap.items()],
     }

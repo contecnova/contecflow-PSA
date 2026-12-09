@@ -755,23 +755,27 @@ def get_asc606_dashboard(db: Session, year: int, months: int = 12) -> dict:
     """
     from sqlalchemy import case
 
+    # Punto 41 (09-12-2026, caso 7 de RENDIMIENTO): un `GROUP BY` por mes en vez de una consulta por mes (12).
+    filas = {
+        r.mes: r for r in db.query(
+            RevenueEntry.period_month.label("mes"),
+            func.sum(case((RevenueEntry.entry_type == EntryType.recognized, RevenueEntry.amount), else_=0)).label("recognized"),
+            func.sum(case((RevenueEntry.entry_type == EntryType.deferred, RevenueEntry.amount), else_=0)).label("deferred"),
+            func.sum(case((RevenueEntry.entry_type == EntryType.unbilled, RevenueEntry.amount), else_=0)).label("unbilled"),
+        )
+        .filter(RevenueEntry.period_year == year, RevenueEntry.period_month.between(1, months))
+        .group_by(RevenueEntry.period_month)
+        .all()
+    }
     monthly = []
     for m in range(1, months + 1):
-        row = (
-            db.query(
-                func.sum(case((RevenueEntry.entry_type == EntryType.recognized, RevenueEntry.amount), else_=0)).label("recognized"),
-                func.sum(case((RevenueEntry.entry_type == EntryType.deferred, RevenueEntry.amount), else_=0)).label("deferred"),
-                func.sum(case((RevenueEntry.entry_type == EntryType.unbilled, RevenueEntry.amount), else_=0)).label("unbilled"),
-            )
-            .filter(RevenueEntry.period_year == year, RevenueEntry.period_month == m)
-            .first()
-        )
+        row = filas.get(m)
         monthly.append({
             "month": m,
             "year": year,
-            "recognized": round(row.recognized or 0, 2),
-            "deferred":   round(row.deferred or 0, 2),
-            "unbilled":   round(row.unbilled or 0, 2),
+            "recognized": round((row.recognized if row else 0) or 0, 2),
+            "deferred":   round((row.deferred if row else 0) or 0, 2),
+            "unbilled":   round((row.unbilled if row else 0) or 0, 2),
         })
 
     totals = (

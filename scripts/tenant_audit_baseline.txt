@@ -425,7 +425,7 @@ app/services/analytics_service.py:q = db.query(Imputation)
 app/services/analytics_service.py:q = db.query(Imputation).filter(and_(Imputation.user_id == user_id, Imputation.date >= cutoff_date))  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/analytics_service.py:q = db.query(Imputation.user_id, func.sum(Imputation.hours)).filter(  ## revisado 09-12-2026 (punto 41): lote por personas ya acotadas a la empresa (IN de ids); filtro de sesion y RLS
 app/services/analytics_service.py:q = db.query(ResourceBooking.user_id, ResourceBooking.start_date, ResourceBooking.end_date,  ## revisado 09-12-2026 (punto 41): lote por personas ya acotadas a la empresa (IN de ids); filtro de sesion y RLS
-app/services/analytics_service.py:q = db.query(func.sum(Imputation.hours)).join(
+app/services/analytics_service.py:q = db.query(semana, func.sum(Imputation.hours)).join(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
 app/services/analytics_service.py:return db.query(User).filter(User.is_active == True).all()
 app/services/approval_engine/_base.py:candidates = db.query(ApprovalWorkflow).filter(
 app/services/approval_engine/_base.py:candidatos = db.query(User).filter(User.away_delegate_id == current_user.id,
@@ -733,8 +733,8 @@ app/services/billing_reports_service/facturas.py:q = db.query(Invoice).options(j
 app/services/billing_reports_service/importacion.py:existing = db.query(User).filter(User.email == row["email"]).first()
 app/services/billing_reports_service/informes.py:r = db.query(ScheduledReport).filter(ScheduledReport.id == report_id).first()
 app/services/billing_reports_service/informes.py:reports = db.query(ScheduledReport).order_by(ScheduledReport.created_at.desc()).all()
-app/services/billing_reports_service/sla.py:open_tickets = db.query(Ticket).filter(Ticket.status.in_(open_statuses)).all()
-app/services/billing_reports_service/sla.py:past_tickets = db.query(Ticket).filter(Ticket.created_at >= since).all()
+app/services/billing_reports_service/sla.py:open_tickets = db.query(Ticket).options(load_only(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
+app/services/billing_reports_service/sla.py:past_tickets = db.query(Ticket).options(load_only(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
 app/services/billing_reports_service/sla.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/billing_reports_service/sla.py:tickets = db.query(Ticket).options(joinedload(Ticket.assigned_to)).filter(
 app/services/billing_reports_service/smartmatch.py:for fila in db.query(Task.assignee_id, func.count(Task.id).label("count"))
@@ -756,12 +756,12 @@ app/services/bookings_service/facturacion_recurrente.py:due = db.query(Recurring
 app/services/bookings_service/facturacion_recurrente.py:items = db.query(RecurringInvoice).options(joinedload(RecurringInvoice.project)).order_by(RecurringInvoice.next_date).all()
 app/services/bookings_service/facturacion_recurrente.py:q = db.query(RecurringInvoice).options(joinedload(RecurringInvoice.project)).filter(RecurringInvoice.id == rec_id)  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/bookings_service/facturacion_recurrente.py:r = db.query(RecurringInvoice).filter(RecurringInvoice.id == rec_id).first()
+app/services/bookings_service/pipeline_e_informes.py:created_today = db.query(func.count(Ticket.id)).filter(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
 app/services/bookings_service/pipeline_e_informes.py:opp = db.query(Opportunity).filter(Opportunity.id == opportunity_id).first()
 app/services/bookings_service/pipeline_e_informes.py:opps = db.query(Opportunity).filter(Opportunity.stage.notin_(["won", "lost", "cancelled"])).all()
-app/services/bookings_service/pipeline_e_informes.py:resolved_today = db.query(Ticket).filter(
-app/services/bookings_service/pipeline_e_informes.py:tickets = db.query(Ticket).options(joinedload(Ticket.assigned_to)).filter(Ticket.status.in_(open_statuses)).all()
-app/services/bookings_service/pipeline_e_informes.py:tickets_open = db.query(Ticket).filter(Ticket.status.in_(open_statuses)).all()
-app/services/bookings_service/pipeline_e_informes.py:tickets_today = db.query(Ticket).filter(Ticket.created_at >= today_start, Ticket.created_at < today_end).all()
+app/services/bookings_service/pipeline_e_informes.py:resolved_today = db.query(func.count(Ticket.id)).filter(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
+app/services/bookings_service/pipeline_e_informes.py:tickets = db.query(Ticket).options(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
+app/services/bookings_service/pipeline_e_informes.py:tickets_open = db.query(Ticket).options(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
 app/services/bookings_service/reservas.py:b = db.query(ResourceBooking).filter(
 app/services/bookings_service/reservas.py:booking = db.query(ResourceBooking).options(
 app/services/bookings_service/reservas.py:duplicate = db.query(ResourceBooking).filter(
@@ -1804,9 +1804,7 @@ app/services/informe_de_cumplimiento.py:con_llave = {u for (u,) in db.query(WebA
 app/services/informe_de_cumplimiento.py:revocadas = db.query(UserSession).filter(  ## SIN FILTRO revisado 01-12-2026: sesiones de los miembros de la empresa del informe (ids ya acotados por _miembros_de)
 app/services/integrations.py:consulta = db.query(User).filter(
 app/services/integrations.py:proj = db.query(Project).filter(Project.code.ilike(code)).first()
-app/services/integrations.py:proj = db.query(Project).filter(Project.code.ilike(code.upper())).first()
 app/services/integrations.py:return db.query(IntegrationConfig).filter(
-app/services/integrations.py:task = db.query(Task).filter(Task.code.ilike(code.upper())).first()
 app/services/integrations.py:task = db.query(Task).filter(Task.id == task_id).first()
 app/services/invoice_pdf.py:preferido = db.query(ClientPortalConfig.default_language).filter(  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/ip_de_accesos_externos.py:filas = {f.id: f for f in db.query(IpDeAccesoExterno).filter(  ## revisado 01-12-2026: por ids de las entradas de auditoria y comprueba f.organization_id == e.organization_id antes de usar la IP
@@ -2459,6 +2457,7 @@ app/services/revenue_service.py:orig = db.query(RevenueEntry).filter(RevenueEntr
 app/services/revenue_service.py:proj = db.query(Project).filter(Project.id == contract.project_id).first()
 app/services/revenue_service.py:q = db.query(RevenueContract)
 app/services/revenue_service.py:q = db.query(RevenueEntry)
+app/services/revenue_service.py:r.mes: r for r in db.query(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes reescrita en lote o por columnas; en peticion con filtro de sesion y RLS
 app/services/revenue_service.py:return db.query(RevenueEntry.id).filter(  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/revenue_service.py:revertidos = db.query(RevenueEntry.reverses_entry_id).filter(  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/revenue_service.py:ya = (db.query(func.sum(RevenueEntry.amount)).filter(
