@@ -783,6 +783,89 @@ def _acotar_core(statement, org_id):
 
 if _TENANT_AUTO_FILTER_GLOBAL:
 
+    def _hay_que_acotar(execute_state, es_masivo: bool) -> bool:
+        """SELECT y UPDATE/DELETE masivos, salvo recargas de lo ya cargado con filtro."""
+        if not (execute_state.is_select or es_masivo):
+            return False
+        if execute_state.is_select and _recarga_legitima(execute_state):
+            # Recarga de atributos caducados de un objeto que YA esta en la
+            # sesion (tras un commit, o `refresh`): se cargo antes con el filtro
+            # puesto. `db.get` y las consultas nuevas no pasan por aqui.
+            return False
+        if execute_state.is_select and execute_state.is_relationship_load:
+            # Relationship loads already inherit their parent's tenant scope
+            # (parent row was filtered when loaded). Skipping avoids double
+            # filtering joined-eager loads where the cross-table FK is the
+            # legitimate access path.
+            return False
+        return True
+
+    def _criterio_de_modelo(model, org_id, es_masivo: bool):
+        """El criterio de un modelo con `organization_id` (con `org_id` como variable de CIERRE: ver abajo)."""
+        if org_id is None:
+            return _with_loader_criteria(model, lambda cls: _sql_false_expr(), include_aliases=True)
+        # 29-11-2026: en un UPDATE/DELETE masivo, estricto (sin las filas
+        # globales): ver `_acotar_core`.
+        include_global = getattr(model, "_tenant_filter_include_global", False) and not es_masivo
+        if getattr(model, "_tenant_filter_members", False):
+            from sqlalchemy import or_ as _or_m, select as _select_m
+            from app.models.user import UserOrganizationMembership as _Pertenencia
+            return _with_loader_criteria(
+                model,
+                lambda cls: _or_m(
+                    cls.organization_id == org_id,
+                    cls.id.in_(_select_m(_Pertenencia.user_id)
+                               .where(_Pertenencia.organization_id == org_id)),
+                ),
+                include_aliases=True,
+            )
+        if include_global:
+            from sqlalchemy import or_ as _or
+            return _with_loader_criteria(
+                model,
+                lambda cls: _or(
+                    cls.organization_id == org_id,
+                    cls.organization_id.is_(None),
+                ),
+                include_aliases=True,
+            )
+        return _with_loader_criteria(model, lambda cls: cls.organization_id == org_id, include_aliases=True)
+
+    def _criterios_de_empresa(statement, org_id, es_masivo: bool) -> list:
+        """Un criterio por modelo de empresa que toca la sentencia.
+
+        Auditoria 2026-08 — FUGA ENTRE TENANTS. El criterio se escribia como
+        `lambda cls, _org=org_id: cls.organization_id == _org`, metiendo la
+        organizacion en un ARGUMENTO POR DEFECTO. El sistema de lambdas de
+        SQLAlchemy analiza las **variables de cierre** para convertirlas en
+        parametros ligados, pero no los argumentos por defecto: esos se
+        evaluan al crear la lambda y quedan cocidos en la sentencia compilada
+        que se guarda en la cache del engine, que es de proceso. Con `org_id`
+        como variable de cierre, SA lo extrae como parametro y cada sesion
+        filtra por la suya. No es un detalle de estilo: es la diferencia entre
+        que este control aisle o no.
+        """
+        criteria_options = []
+        tablas = _tablas_de_la_sentencia(statement)
+        for model in _iter_tenant_scoped_models():
+            if _toca(model, tablas):
+                criteria_options.append(_criterio_de_modelo(model, org_id, es_masivo))
+        # Revision multitenant 2026-11b: los modelos con `org_id` (seguridad,
+        # ABAC, guardarrailes de IA: 11) solo los filtraban `query()` y
+        # `execute()`; esta capa —la que cubre lo que se cuela por las otras
+        # dos— los ignoraba. Misma regla, estricta.
+        for model in _iter_org_id_models():
+            if not _toca(model, tablas):
+                continue
+            criteria_options.append(
+                _with_loader_criteria(
+                    model,
+                    (lambda cls: _sql_false_expr()) if org_id is None else (lambda cls: cls.org_id == org_id),
+                    include_aliases=True,
+                )
+            )
+        return criteria_options
+
     # PENDIENTE 58 (09-12-2026): en la CLASE, no en `SessionLocal` (como RLS y la guarda de escrituras).
     # Medido: una `TenantSession` de otra fábrica (script, test) no acotaba los UPDATE/DELETE masivos.
     @_sa_event.listens_for(TenantSession, "do_orm_execute")
@@ -794,18 +877,7 @@ if _TENANT_AUTO_FILTER_GLOBAL:
         # empresa los tocaba (informe 02, A12; 234 apariciones del patron en 152
         # ficheros de app/, todas acotadas aqui de una vez).
         es_masivo = execute_state.is_update or execute_state.is_delete
-        if not (execute_state.is_select or es_masivo):
-            return
-        if execute_state.is_select and _recarga_legitima(execute_state):
-            # Recarga de atributos caducados de un objeto que YA esta en la
-            # sesion (tras un commit, o `refresh`): se cargo antes con el filtro
-            # puesto. `db.get` y las consultas nuevas no pasan por aqui.
-            return
-        if execute_state.is_select and execute_state.is_relationship_load:
-            # Relationship loads already inherit their parent's tenant scope
-            # (parent row was filtered when loaded). Skipping avoids double
-            # filtering joined-eager loads where the cross-table FK is the
-            # legitimate access path.
+        if not _hay_que_acotar(execute_state, es_masivo):
             return
 
         session = execute_state.session
@@ -823,7 +895,6 @@ if _TENANT_AUTO_FILTER_GLOBAL:
                 _ctx.sin_contexto(modelos)
             return
         org_id = info.get("organization_id")
-        sin_organizacion = org_id is None
         if es_masivo and not execute_state.is_orm_statement:
             # `update(Modelo.__table__)`: sentencia Core, `with_loader_criteria`
             # no la alcanza. Se acota con el WHERE de la propia tabla.
@@ -849,89 +920,10 @@ if _TENANT_AUTO_FILTER_GLOBAL:
 
         # Attach a loader_criteria for every tenant-scoped model. SA filters out
         # criteria whose target class is not in the statement, so the cost is
-        # mostly evaluation at plan time, not execution.
-        #
-        # Auditoria 2026-08 — FUGA ENTRE TENANTS. El criterio se escribia como
-        # `lambda cls, _org=org_id: cls.organization_id == _org`, metiendo la
-        # organizacion en un ARGUMENTO POR DEFECTO. El sistema de lambdas de
-        # SQLAlchemy analiza las **variables de cierre** para convertirlas en
-        # parametros ligados, pero no los argumentos por defecto: esos se
-        # evaluan al crear la lambda y quedan cocidos en la sentencia compilada
-        # que se guarda en la cache del engine, que es de proceso. Resultado
-        # comprobado: la primera organizacion que pasaba por aqui fijaba el
-        # filtro, y la SIGUIENTE organizacion recibia las filas de la primera.
-        #
-        #   sesion 1 (ORG-A) -> ['ORG-A']
-        #   sesion 2 (ORG-B) -> ['ORG-A']   <-- datos de otro tenant
-        #
-        # Con `org_id` como variable de cierre, SA lo extrae como parametro y
-        # cada sesion filtra por la suya. No es un detalle de estilo: es la
-        # diferencia entre que este control aisle o no.
-        criteria_options = []
-        tablas = _tablas_de_la_sentencia(execute_state.statement)
-        for model in _iter_tenant_scoped_models():
-            if not _toca(model, tablas):
-                continue
-            if sin_organizacion:
-                criteria_options.append(
-                    _with_loader_criteria(
-                        model,
-                        lambda cls: _sql_false_expr(),
-                        include_aliases=True,
-                    )
-                )
-                continue
-            # 29-11-2026: en un UPDATE/DELETE masivo, estricto (sin las filas
-            # globales): ver `_acotar_core`.
-            include_global = getattr(model, "_tenant_filter_include_global", False) and not es_masivo
-            if getattr(model, "_tenant_filter_members", False):
-                from sqlalchemy import or_ as _or_m, select as _select_m
-                from app.models.user import UserOrganizationMembership as _Pertenencia
-                criteria_options.append(
-                    _with_loader_criteria(
-                        model,
-                        lambda cls: _or_m(
-                            cls.organization_id == org_id,
-                            cls.id.in_(_select_m(_Pertenencia.user_id)
-                                       .where(_Pertenencia.organization_id == org_id)),
-                        ),
-                        include_aliases=True,
-                    )
-                )
-            elif include_global:
-                from sqlalchemy import or_ as _or
-                criteria_options.append(
-                    _with_loader_criteria(
-                        model,
-                        lambda cls: _or(
-                            cls.organization_id == org_id,
-                            cls.organization_id.is_(None),
-                        ),
-                        include_aliases=True,
-                    )
-                )
-            else:
-                criteria_options.append(
-                    _with_loader_criteria(
-                        model,
-                        lambda cls: cls.organization_id == org_id,
-                        include_aliases=True,
-                    )
-                )
-        # Revision multitenant 2026-11b: los modelos con `org_id` (seguridad,
-        # ABAC, guardarrailes de IA: 11) solo los filtraban `query()` y
-        # `execute()`; esta capa —la que cubre lo que se cuela por las otras
-        # dos— los ignoraba. Misma regla, estricta.
-        for model in _iter_org_id_models():
-            if not _toca(model, tablas):
-                continue
-            criteria_options.append(
-                _with_loader_criteria(
-                    model,
-                    (lambda cls: _sql_false_expr()) if sin_organizacion else (lambda cls: cls.org_id == org_id),
-                    include_aliases=True,
-                )
-            )
+        # mostly evaluation at plan time, not execution. La organizacion va como
+        # variable de CIERRE de cada lambda, nunca como argumento por defecto
+        # (fuga entre tenants de 2026-08: ver `_criterios_de_empresa`).
+        criteria_options = _criterios_de_empresa(execute_state.statement, org_id, es_masivo)
         if criteria_options:
             execute_state.statement = execute_state.statement.options(*criteria_options)
 
@@ -1199,6 +1191,47 @@ def _org_del_superadmin(info) -> Optional[str]:
     return None
 
 
+def _sellar_por_el_registro(session, info: dict) -> None:
+    """Sin empresa en la sesión: cada fila nueva sin empresa toma la de su propio registro (padre)."""
+    # Dos pasadas: el hijo nuevo hereda del padre nuevo sellado en la primera.
+    for obj in list(session.new) * 2:
+        cls = type(obj)
+        if getattr(cls, "_tenant_exempt", False) or getattr(cls, "_tenant_filter_include_global", False):
+            continue
+        if not hasattr(cls, "organization_id") or getattr(obj, "organization_id", None) is not None:
+            continue
+        try:
+            # Revisión 2026-11: si no sale del registro, la empresa propia del
+            # superadmin que lo crea. Medido: un flujo de aprobación creado por
+            # el admin (superadmin) de la empresa quedaba sin empresa y sus
+            # usuarios no lo veían. Los jobs (sin sujeto) no cambian.
+            derivada = _org_del_registro(session, obj) or _org_del_superadmin(info)
+            if derivada:
+                obj.organization_id = derivada
+        except Exception:
+            logging.getLogger(__name__).debug("sin organizacion derivable en %s", cls.__name__, exc_info=True)
+
+
+def _sellar_con_la_de_la_sesion(obj, org_id, sellar_globales: bool) -> None:
+    """Pone la empresa de la sesión en una fila nueva sin ella (las globales, solo si `sellar_globales`)."""
+    cls = type(obj)
+    if getattr(cls, "_tenant_exempt", False):
+        return
+    if getattr(cls, "_tenant_filter_include_global", False) and not sellar_globales:
+        return
+    if not hasattr(cls, "organization_id"):
+        return
+    try:
+        if getattr(obj, "organization_id", None) is None:
+            obj.organization_id = org_id
+    except Exception:
+        # Un modelo con `organization_id` como propiedad de solo lectura no
+        # debe romper el flush entero.
+        logging.getLogger(__name__).debug(
+            "no se pudo sellar la organizacion en %s", cls.__name__,
+            exc_info=True)
+
+
 def _sellar_organizacion(session) -> None:
     """Pone la organizacion de la sesion en las filas nuevas que no la traigan.
 
@@ -1218,23 +1251,7 @@ def _sellar_organizacion(session) -> None:
             # solo valen en las tablas exceptuadas.
             exigir_empresa(session)
             return
-        # Dos pasadas: el hijo nuevo hereda del padre nuevo sellado en la primera.
-        for obj in list(session.new) * 2:
-            cls = type(obj)
-            if getattr(cls, "_tenant_exempt", False) or getattr(cls, "_tenant_filter_include_global", False):
-                continue
-            if not hasattr(cls, "organization_id") or getattr(obj, "organization_id", None) is not None:
-                continue
-            try:
-                # Revisión 2026-11: si no sale del registro, la empresa propia del
-                # superadmin que lo crea. Medido: un flujo de aprobación creado por
-                # el admin (superadmin) de la empresa quedaba sin empresa y sus
-                # usuarios no lo veían. Los jobs (sin sujeto) no cambian.
-                derivada = _org_del_registro(session, obj) or _org_del_superadmin(info)
-                if derivada:
-                    obj.organization_id = derivada
-            except Exception:
-                logging.getLogger(__name__).debug("sin organizacion derivable en %s", cls.__name__, exc_info=True)
+        _sellar_por_el_registro(session, info)
         exigir_empresa(session)
         return
     # 29-11-2026 (revisión multitenant): en una sesión de empresa, los modelos con
@@ -1246,22 +1263,7 @@ def _sellar_organizacion(session) -> None:
     # superadmin (sin empresa en la sesión) o quien lo declara (`fila_global`).
     sellar_globales = _ctx.estado(info) == _ctx.EMPRESA and not info.get("fila_global")
     for obj in session.new:
-        cls = type(obj)
-        if getattr(cls, "_tenant_exempt", False):
-            continue
-        if getattr(cls, "_tenant_filter_include_global", False) and not sellar_globales:
-            continue
-        if not hasattr(cls, "organization_id"):
-            continue
-        try:
-            if getattr(obj, "organization_id", None) is None:
-                obj.organization_id = org_id
-        except Exception:
-            # Un modelo con `organization_id` como propiedad de solo lectura no
-            # debe romper el flush entero.
-            logging.getLogger(__name__).debug(
-                "no se pudo sellar la organizacion en %s", cls.__name__,
-                exc_info=True)
+        _sellar_con_la_de_la_sesion(obj, org_id, sellar_globales)
     exigir_empresa(session)
 
 
@@ -1310,6 +1312,49 @@ def _columna_de_empresa(cls) -> Optional[str]:
     return None
 
 
+def _exigir_misma_empresa(grupo: str, obj, tabla: str, col: str, valor, historia, org: str) -> None:
+    """Fila nueva o movida de empresa: solo a la de la sesión (y no sacada de otra)."""
+    if valor is not None and str(valor) != org:
+        raise TenantIsolationError(
+            f"Escritura fuera de la empresa: {'fila nueva' if grupo == 'new' else 'fila movida'} "
+            f"en {tabla} (id {getattr(obj, 'id', '?')}) con {col}={valor} desde una sesión de "
+            f"la empresa {org}. Si es a propósito, `con_empresa(db, otra)`.")
+    if grupo == "new":
+        return
+    previo = historia.deleted[0] if historia.deleted else None
+    if previo is not None and str(previo) != org:
+        raise TenantIsolationError(
+            f"Escritura fuera de la empresa: fila de {previo} movida en {tabla} "
+            f"(id {getattr(obj, 'id', '?')}) desde una sesión de la empresa {org}.")
+
+
+def _vigilar_escritura(session, grupo: str, obj, org: str) -> None:
+    """Una fila nueva, cambiada o borrada en una sesión de empresa: corta lo que sale de ella."""
+    from sqlalchemy import inspect as _inspeccionar
+    cls = type(obj)
+    col = _columna_de_empresa(cls)
+    tabla = getattr(getattr(cls, "__table__", None), "name", cls.__name__)
+    if col is None or tabla in ESCRITURA_ENTRE_EMPRESAS_PERMITIDA:
+        return
+    if grupo == "dirty" and not session.is_modified(obj, include_collections=False):
+        return
+    historia = _inspeccionar(obj).attrs[col].history
+    valor = getattr(obj, col, None)
+    if grupo == "new" or historia.added:
+        _exigir_misma_empresa(grupo, obj, tabla, col, valor, historia, org)
+        if grupo == "new":
+            return
+    # Fila global (NULL) de un catálogo: la leen todas, la cambia solo el superadmin.
+    # Una fila de OTRA empresa cambiada o borrada solo llega aquí si se leyó a
+    # propósito dentro de `sin_filtro_de_tenant` (sesiones y dispositivos de una
+    # persona con pertenencia en varias): es una decisión declarada y no se corta.
+    if valor is None and getattr(cls, "_tenant_filter_include_global", False):
+        from app.core.codigos_de_error import error
+        logger.warning("tenant: la empresa %s intenta cambiar la fila global %s de %s",
+                       org, getattr(obj, "id", "?"), tabla)
+        raise error(403, "valor_sistema_no_editable")
+
+
 def _vigilar_escrituras_entre_empresas(session) -> None:
     """Corta el flush si una sesión de empresa escribe fuera de ella (ver arriba)."""
     info = getattr(session, "info", None) or {}
@@ -1319,42 +1364,10 @@ def _vigilar_escrituras_entre_empresas(session) -> None:
     if not org:
         return  # sin empresa no lee nada; las filas nuevas las corta `exigir_empresa`
     org = str(org)
-    from sqlalchemy import inspect as _inspeccionar
     with session.no_autoflush:
         for grupo, objetos in (("new", session.new), ("dirty", session.dirty), ("deleted", session.deleted)):
             for obj in list(objetos):
-                cls = type(obj)
-                col = _columna_de_empresa(cls)
-                tabla = getattr(getattr(cls, "__table__", None), "name", cls.__name__)
-                if col is None or tabla in ESCRITURA_ENTRE_EMPRESAS_PERMITIDA:
-                    continue
-                if grupo == "dirty" and not session.is_modified(obj, include_collections=False):
-                    continue
-                historia = _inspeccionar(obj).attrs[col].history
-                valor = getattr(obj, col, None)
-                if grupo == "new" or historia.added:
-                    # Fila nueva o movida de empresa: solo a la de la sesión.
-                    if valor is not None and str(valor) != org:
-                        raise TenantIsolationError(
-                            f"Escritura fuera de la empresa: {'fila nueva' if grupo == 'new' else 'fila movida'} "
-                            f"en {tabla} (id {getattr(obj, 'id', '?')}) con {col}={valor} desde una sesión de "
-                            f"la empresa {org}. Si es a propósito, `con_empresa(db, otra)`.")
-                    if grupo == "new":
-                        continue
-                    previo = historia.deleted[0] if historia.deleted else None
-                    if previo is not None and str(previo) != org:
-                        raise TenantIsolationError(
-                            f"Escritura fuera de la empresa: fila de {previo} movida en {tabla} "
-                            f"(id {getattr(obj, 'id', '?')}) desde una sesión de la empresa {org}.")
-                # Fila global (NULL) de un catálogo: la leen todas, la cambia solo el superadmin.
-                # Una fila de OTRA empresa cambiada o borrada solo llega aquí si se leyó a
-                # propósito dentro de `sin_filtro_de_tenant` (sesiones y dispositivos de una
-                # persona con pertenencia en varias): es una decisión declarada y no se corta.
-                if valor is None and getattr(cls, "_tenant_filter_include_global", False):
-                    from app.core.codigos_de_error import error
-                    logger.warning("tenant: la empresa %s intenta cambiar la fila global %s de %s",
-                                   org, getattr(obj, "id", "?"), tabla)
-                    raise error(403, "valor_sistema_no_editable")
+                _vigilar_escritura(session, grupo, obj, org)
 
 
 # En la CLASE (como RLS), no en `SessionLocal`: vale para toda `TenantSession`,
