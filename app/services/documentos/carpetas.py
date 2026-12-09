@@ -162,6 +162,41 @@ def crear(db, usuario, datos: dict):
 _CAMPOS_EDITABLES = ("nombre", "tipo_por_defecto_id", "clasificacion", "retencion_dias", "hereda_permisos")
 
 
+def _nombre_libre(db, carpeta, nuevo):
+    nuevo = nombre_de_texto(nuevo)
+    if _hermana_con_nombre(db, carpeta.padre_id, nuevo, excepto=carpeta.id):
+        raise error(409, "carpeta_nombre_repetido", nombre=nuevo)
+    return nuevo
+
+
+def _clasificacion(db, carpeta, nuevo):
+    return validar_clasificacion(nuevo)
+
+
+def _retencion(db, carpeta, nuevo):
+    return _validar_retencion(nuevo)
+
+
+def _tipo_por_defecto(db, carpeta, nuevo):
+    return _validar_tipo(db, nuevo)
+
+
+def _herencia(db, carpeta, nuevo):
+    """La raíz no hereda de nadie: no se le corta ni devuelve la herencia."""
+    if carpeta.padre_id is None:
+        raise error(409, "carpeta_protegida")
+    return bool(nuevo)
+
+
+def _tal_cual(db, carpeta, nuevo):
+    return nuevo
+
+
+#: Cómo se valida cada campo editable de una carpeta (el resto, tal cual).
+_VALIDAR_CAMPO = {"nombre": _nombre_libre, "clasificacion": _clasificacion, "retencion_dias": _retencion,
+                  "tipo_por_defecto_id": _tipo_por_defecto, "hereda_permisos": _herencia}
+
+
 def actualizar(db, usuario, carpeta, datos: dict):
     """Cambiar nombre, tipo por defecto, clasificación, retención o la herencia de permisos.
 
@@ -174,21 +209,7 @@ def actualizar(db, usuario, carpeta, datos: dict):
     for campo in _CAMPOS_EDITABLES:
         if campo not in datos:
             continue
-        nuevo = datos[campo]
-        if campo == "nombre":
-            nuevo = nombre_de_texto(nuevo)
-            if _hermana_con_nombre(db, carpeta.padre_id, nuevo, excepto=carpeta.id):
-                raise error(409, "carpeta_nombre_repetido", nombre=nuevo)
-        elif campo == "clasificacion":
-            nuevo = validar_clasificacion(nuevo)
-        elif campo == "retencion_dias":
-            nuevo = _validar_retencion(nuevo)
-        elif campo == "tipo_por_defecto_id":
-            nuevo = _validar_tipo(db, nuevo)
-        elif campo == "hereda_permisos":
-            if carpeta.padre_id is None:
-                raise error(409, "carpeta_protegida")
-            nuevo = bool(nuevo)
+        nuevo = _VALIDAR_CAMPO.get(campo, _tal_cual)(db, carpeta, datos[campo])
         if getattr(carpeta, campo) != nuevo:
             antes[campo], despues[campo] = getattr(carpeta, campo), nuevo
             setattr(carpeta, campo, nuevo)

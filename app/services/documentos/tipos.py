@@ -183,30 +183,29 @@ def _flujo(db, flujo_id):
     return flujo_id
 
 
+def _dias_o_meses(v):
+    """Un entero de 1 en adelante, o None; 422 si es menor que 1."""
+    if v is not None and int(v) < 1:
+        raise error(422, "documentos_retencion_no_valida")
+    return int(v) if v is not None else None
+
+
+def _disposicion(v):
+    if v not in DISPOSICIONES:
+        raise error(422, "valor_no_valido", valor=str(v))
+    return v
+
+
+def _orden(v):
+    return int(v or 0)
+
+
 def _politicas(db, datos: dict) -> dict:
-    salida = {}
-    if "clasificacion_minima" in datos:
-        salida["clasificacion_minima"] = validar_clasificacion(datos["clasificacion_minima"])
-    for campo in ("retencion_dias", "revision_meses"):
-        if campo in datos:
-            v = datos[campo]
-            if v is not None and int(v) < 1:
-                raise error(422, "documentos_retencion_no_valida")
-            salida[campo] = int(v) if v is not None else None
-    if "disposicion" in datos:
-        if datos["disposicion"] not in DISPOSICIONES:
-            raise error(422, "valor_no_valido", valor=str(datos["disposicion"]))
-        salida["disposicion"] = datos["disposicion"]
-    if "requiere_aprobacion" in datos:
-        salida["requiere_aprobacion"] = bool(datos["requiere_aprobacion"])
-    if "flujo_aprobacion_id" in datos:
-        salida["flujo_aprobacion_id"] = _flujo(db, datos["flujo_aprobacion_id"])
-    for campo in ("activo",):
-        if campo in datos:
-            salida[campo] = bool(datos[campo])
-    if "orden" in datos:
-        salida["orden"] = int(datos["orden"] or 0)
-    return salida
+    """Las políticas de un tipo de documento, validadas, en el orden de siempre."""
+    lectores = (("clasificacion_minima", validar_clasificacion), ("retencion_dias", _dias_o_meses),
+                ("revision_meses", _dias_o_meses), ("disposicion", _disposicion), ("requiere_aprobacion", bool),
+                ("flujo_aprobacion_id", lambda v: _flujo(db, v)), ("activo", bool), ("orden", _orden))
+    return {campo: leer(datos[campo]) for campo, leer in lectores if campo in datos}
 
 
 def crear(db, usuario, datos: dict) -> dict:
@@ -286,35 +285,59 @@ def validar_metadatos(db, tipo, metadatos: Optional[dict]) -> dict:
     return salida
 
 
+# Cada lector devuelve el valor ya normalizado o lanza ValueError/TypeError (→ 422).
+def _metadato_texto(db, campo: dict, v):
+    return str(v)[: (5000 if campo["tipo"] == "texto_largo" else 500)]
+
+
+def _metadato_numero(db, campo: dict, v):
+    if isinstance(v, bool):
+        raise ValueError
+    return float(v) if isinstance(v, float) or "." in str(v) else int(v)
+
+
+def _metadato_fecha(db, campo: dict, v):
+    return date.fromisoformat(str(v)[:10]).isoformat()
+
+
+def _metadato_booleano(db, campo: dict, v):
+    if not isinstance(v, bool):
+        raise ValueError
+    return v
+
+
+def _metadato_lista(db, campo: dict, v):
+    if str(v) not in campo.get("opciones", []):
+        raise ValueError
+    return str(v)
+
+
+def _metadato_persona(db, campo: dict, v):
+    from app.models.user import User
+    if db.query(User.id).filter(User.id == str(v)).first() is None:
+        raise ValueError
+    return str(v)
+
+
+def _metadato_url(db, campo: dict, v):
+    texto = str(v).strip()
+    if not re.match(r"^https?://[^\s]+$", texto):
+        raise ValueError
+    return texto[:2000]
+
+
+_LECTORES_DE_METADATO = {"texto": _metadato_texto, "texto_largo": _metadato_texto, "numero": _metadato_numero,
+                         "fecha": _metadato_fecha, "booleano": _metadato_booleano, "lista": _metadato_lista,
+                         "persona": _metadato_persona, "url": _metadato_url}
+
+
 def _valor_de_campo(db, campo: dict, v):
+    """El valor de un metadato según su tipo; 422 si no vale o el tipo es desconocido."""
     tipo, clave = campo["tipo"], campo["clave"]
-    try:
-        if tipo in ("texto", "texto_largo"):
-            return str(v)[: (5000 if tipo == "texto_largo" else 500)]
-        if tipo == "numero":
-            if isinstance(v, bool):
-                raise ValueError
-            return float(v) if isinstance(v, float) or "." in str(v) else int(v)
-        if tipo == "fecha":
-            return date.fromisoformat(str(v)[:10]).isoformat()
-        if tipo == "booleano":
-            if not isinstance(v, bool):
-                raise ValueError
-            return v
-        if tipo == "lista":
-            if str(v) not in campo.get("opciones", []):
-                raise ValueError
-            return str(v)
-        if tipo == "persona":
-            from app.models.user import User
-            if db.query(User.id).filter(User.id == str(v)).first() is None:
-                raise ValueError
-            return str(v)
-        if tipo == "url":
-            texto = str(v).strip()
-            if not re.match(r"^https?://[^\s]+$", texto):
-                raise ValueError
-            return texto[:2000]
-    except (TypeError, ValueError):
-        pass
+    lector = _LECTORES_DE_METADATO.get(tipo)
+    if lector is not None:
+        try:
+            return lector(db, campo, v)
+        except (TypeError, ValueError):
+            pass
     raise error(422, "documento_metadato_no_valido", campo=clave)

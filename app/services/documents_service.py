@@ -2,12 +2,7 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 # Devuelve un query filtrable y el total para paginación
-def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None,
-                    carpeta_id=None, tipo_id=None, clasificacion=None, client_id=None, milestone_id=None, m=None):
-    # Gestor documental F1 (30-11-2026): lo de la papelera no se lista aquí (`/documents/papelera`).
-    # D-27 (docs/DOCUMENTOS.md §28): ni lo que es propiedad de un módulo (lo lista su módulo).
-    q = db.query(Document).filter(Document.is_archived == is_archived, Document.eliminado_en.is_(None),
-                                  Document.modulo.is_(None))
+def _filtros_de_listado(db, q, carpeta_id, tipo_id, clasificacion, category):
     if carpeta_id:
         q = q.filter(Document.carpeta_id == carpeta_id)
     if tipo_id:
@@ -22,18 +17,19 @@ def query_documents(db: Session, current_user, category=None, tags=None, search=
         # F5 (§27.6): la categoría es la clave del tipo documental.
         from app.services.documentos.tipos import de_la_categoria
         q = q.filter(de_la_categoria(category))
-    # Gestor documental F4 (D13): las lecturas por ficha van por `documentos_enlaces`.
+    return q
+
+
+def _filtros_de_ficha(q, fichas: dict):
+    """Gestor documental F4 (D13): las lecturas por ficha van por `documentos_enlaces`."""
     from app.services.documentos.enlaces import de_la_ficha
-    if project_id:
-        q = q.filter(de_la_ficha("project", project_id))
-    if task_id:
-        q = q.filter(de_la_ficha("task", task_id))
-    if ticket_id:
-        q = q.filter(de_la_ficha("ticket", ticket_id))
-    if client_id:
-        q = q.filter(de_la_ficha("client", client_id))
-    if milestone_id:
-        q = q.filter(de_la_ficha("milestone", milestone_id))
+    for tipo, ficha_id in fichas.items():
+        if ficha_id:
+            q = q.filter(de_la_ficha(tipo, ficha_id))
+    return q
+
+
+def _filtros_de_texto(q, tags, search):
     if tags:
         # Auditoria 2026-11: se aceptaba y se ignoraba. Coma = cualquiera de las etiquetas.
         nombres = [t.strip() for t in str(tags).split(",") if t.strip()]
@@ -44,6 +40,19 @@ def query_documents(db: Session, current_user, category=None, tags=None, search=
         from app.services.service_desk.ticket_query_service import escapar_like
         patron = f"%{escapar_like(search)}%"
         q = q.filter(or_(Document.title.ilike(patron, escape="\\"), Document.description.ilike(patron, escape="\\")))
+    return q
+
+
+def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None,
+                    carpeta_id=None, tipo_id=None, clasificacion=None, client_id=None, milestone_id=None, m=None):
+    # Gestor documental F1 (30-11-2026): lo de la papelera no se lista aquí (`/documents/papelera`).
+    # D-27 (docs/DOCUMENTOS.md §28): ni lo que es propiedad de un módulo (lo lista su módulo).
+    q = db.query(Document).filter(Document.is_archived == is_archived, Document.eliminado_en.is_(None),
+                                  Document.modulo.is_(None))
+    q = _filtros_de_listado(db, q, carpeta_id, tipo_id, clasificacion, category)
+    q = _filtros_de_ficha(q, {"project": project_id, "task": task_id, "ticket": ticket_id,
+                              "client": client_id, "milestone": milestone_id})
+    q = _filtros_de_texto(q, tags, search)
     # Gestor documental F1 (30-11-2026): la regla única de lectura (autor, concesión del documento,
     # herencia de carpeta con excepciones, dirección y proyecto salvo «restringido»), en SQL.
     # Antes: dirección todo; el resto, lo suyo y lo concedido a su persona (ni rol, ni
@@ -975,26 +984,22 @@ def create_document_version(db, doc, doc_id: str, file: object, change_note, cur
     return version
 
 
-def add_document_permission(db, doc_id: str, payload, current_user):
-    """Grant access to a document. payload must specify exactly ONE of
-    user_id / role / department / team (gestor documental F1: equipo y `denegar`)."""
-    team = (getattr(payload, "team", None) or None)
-    subjects = [bool(payload.user_id), bool(payload.role), bool(payload.department), bool(team)]
-    if sum(subjects) != 1:
-        raise error(400, "documento_acceso_un_destino", detail="Provide exactly one of user_id, role, department or team")
-
+def _sujeto_valido(db, payload):
+    """La persona (si se concede a una) y el rol, si lo hay, comprobados."""
     user = None
     if payload.user_id:
         user = db.query(User).filter(User.id == payload.user_id).first()
         if not user:
             raise error(404, "no_encontrado", detail="User not found", que="usuario")
-
     if payload.role:
         valid_roles = {r.value for r in UserRole}
         if payload.role not in valid_roles:
             raise error(400, "valor_no_valido", detail=f"Invalid role: {payload.role}", valor=payload.role)
+    return user
 
-    # Detect duplicate grant (same subject)
+
+def _concesion_existente(db, doc_id: str, payload, team):
+    """La concesión que ya hay para el mismo destino (persona, rol, departamento o equipo)."""
     q = db.query(DocumentPermission).filter(DocumentPermission.document_id == doc_id)
     if payload.user_id:
         q = q.filter(DocumentPermission.user_id == payload.user_id)
@@ -1004,7 +1009,19 @@ def add_document_permission(db, doc_id: str, payload, current_user):
         q = q.filter(DocumentPermission.department == payload.department)
     elif team:
         q = q.filter(DocumentPermission.team == team)
-    if q.first():
+    return q.first()
+
+
+def add_document_permission(db, doc_id: str, payload, current_user):
+    """Grant access to a document. payload must specify exactly ONE of
+    user_id / role / department / team (gestor documental F1: equipo y `denegar`)."""
+    team = (getattr(payload, "team", None) or None)
+    subjects = [bool(payload.user_id), bool(payload.role), bool(payload.department), bool(team)]
+    if sum(subjects) != 1:
+        raise error(400, "documento_acceso_un_destino", detail="Provide exactly one of user_id, role, department or team")
+
+    user = _sujeto_valido(db, payload)
+    if _concesion_existente(db, doc_id, payload, team):
         raise error(409, "documento_acceso_ya_existe", detail="A grant already exists for this subject")
 
     perm = DocumentPermission(
