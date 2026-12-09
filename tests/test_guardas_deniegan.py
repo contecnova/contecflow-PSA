@@ -307,7 +307,11 @@ RUTAS = _rutas_guardadas()
 # /supplier-portal/autoevaluaciones/{auditoria_id}/sin-conexion/copias y …/copias/{copia_id}/ficheros. Las del portal de
 # clientes van con su sesión y las del enlace sin sujeto (exentas en test_guardas_de_rol); las demás nuevas son GET.
 # 1544 + 1 (39) + 2 (40) + 6 (37) = 1553.
-RUTAS_ESPERADAS = 1589
+RUTAS_ESPERADAS = 1590
+# 09-12-2026 (PENDIENTE 55 [A2]; MEDIDO con RUTAS): +1 = con analitica.gestionar POST /analytics/narrative/refresh
+# (regenerar con IA salió del GET). GET /currency/convert pasa a divisas.usar y el estado de rotación a
+# integraciones.administrar sin cambiar el recuento (ya tenían guarda). Antes 1589.
+# Anterior: 1589
 # 09-12-2026 (PENDIENTE 55 [A2]; MEDIDO con RUTAS): +2 = con sd.gestionar POST /sd/predictive/scan (era un GET sin
 # capacidad que reescribía las predicciones de todos los tickets) y con finanzas.responsables
 # POST /accounting/xero/contacts/import (antes la importación iba en el GET /accounting/xero/contacts). Antes 1587.

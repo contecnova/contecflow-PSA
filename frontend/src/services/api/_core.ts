@@ -394,6 +394,8 @@ export const analyticsApi = {
   metricBreaches: (params?: QueryParams): Promise<AxiosResponse<AlertasDeMetricas>> => api.get('/analytics/alerts/metric-breaches', { params }),
   // BI / OLAP
   narrative:       (params?: QueryParams): Promise<AxiosResponse<NarrativaEjecutiva>> => api.get('/analytics/narrative', { params }),
+  /** PENDIENTE 55: regenerar (gasta IA) es POST; el GET solo devuelve la caché. */
+  regenerarNarrativa: (params?: QueryParams): Promise<AxiosResponse<NarrativaEjecutiva>> => api.post('/analytics/narrative/refresh', null, { params }),
   olapKpis:        (params?: QueryParams): Promise<AxiosResponse<KpisOlap>> => api.get('/analytics/olap/kpis', { params }),
   olapFunnel:      (): Promise<AxiosResponse<EtapaDelEmbudoOlap[]>> => api.get('/analytics/olap/pipeline-funnel'),
   olapPortfolio:   (): Promise<AxiosResponse<SaludDeProyectoOlap[]>> => api.get('/analytics/olap/portfolio-health'),

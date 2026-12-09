@@ -77,8 +77,8 @@ def list_team_messages(conversation_id: str, current_user, db: Session) -> list:
 def list_client_messages(conversation_id: str, current_client: ClientUser, db: Session) -> list:
     if _is_legacy_conversation_id(conversation_id):
         root, replies = _get_legacy_thread_for_client(conversation_id, current_client, db)
-        accessible = current_client.get_project_ids()
-        db.query(ClientMessage).filter(ClientMessage.project_id.in_(accessible) if accessible else ClientMessage.project_id == None, ClientMessage.sender_user_id != None, ClientMessage.is_read_by_client == False).update({"is_read_by_client": True})
+        # PENDIENTE 55 [A2]: solo los del proyecto del hilo (antes, los de todos sus proyectos), como la rama del equipo.
+        db.query(ClientMessage).filter(ClientMessage.project_id == root.project_id, ClientMessage.sender_user_id != None, ClientMessage.is_read_by_client == False).update({"is_read_by_client": True})  # noqa: E711
         db.commit()
         return [_legacy_message_out(root)] + [_legacy_message_out(reply) for reply in replies if not reply.is_internal]
     conversation = _get_client_conversation(conversation_id, current_client, db)

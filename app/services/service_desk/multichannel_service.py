@@ -266,6 +266,7 @@ def notify_requester(
 
 def get_channel_status(db: Session, org_id: Optional[str]) -> list[dict]:
     """Return status of each configured notification channel."""
+    from app.services.service_desk.sms_service import _get_twilio_config
     config = get_multichannel_config(db, org_id)
 
     from app.core.config import settings
@@ -280,7 +281,8 @@ def get_channel_status(db: Session, org_id: Optional[str]) -> list[dict]:
         {
             "channel": "sms",
             "enabled": config.get("sms", {}).get("enabled", False),
-            "configured": bool(getattr(settings, "TWILIO_ACCOUNT_SID", None)),
+            # PENDIENTE 55 [A2]: la credencial de la empresa (o la de la plataforma), no solo el `.env`.
+            "configured": all(_get_twilio_config(db, org_id)),
             "inbound": config.get("sms", {}).get("inbound_webhook_enabled", False),
         },
         {

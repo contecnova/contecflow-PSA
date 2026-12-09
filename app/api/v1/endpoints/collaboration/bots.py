@@ -135,9 +135,10 @@ def delete_integration(integration_id: str, current_user: User = Depends(get_cur
     return APIResponse.ok(data={"ok": True})
 
 
-@router.get("/integrations/security/rotation-status", summary="Estado de rotación de secretos de integración",
-            dependencies=[Depends(get_current_user)])
-def integration_rotation_status(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+@router.get("/integrations/security/rotation-status", summary="Estado de rotación de secretos de integración")
+def integration_rotation_status(current_user: User = Depends(requiere_capacidad("integraciones.administrar")),
+                                db: Session = Depends(get_db)):
+    # PENDIENTE 55 [A2]: es el estado de la plataforma; antes lo leía cualquier usuario con empresa.
     # `_org` es la guarda de organización: lanza 403 a un usuario sin tenant.
     _org(current_user)
     return APIResponse.ok(data=get_integration_rotation_status(db))

@@ -15,7 +15,8 @@ SOLO_ADMIN_O_PM = [
     # 24-11-2026: el generador único de informes sustituye a `/reports/*`; guardar es de dirección y PM.
     ("POST", "/api/v1/analitica/informes", {"nombre": "x", "bloques": [{"metrica": "horas_imputadas"}]}),
     ("GET", "/api/v1/analytics/olap/portfolio-health", None),
-    ("GET", "/api/v1/analytics/narrative?force_refresh=true", None),
+    ("GET", "/api/v1/analytics/narrative", None),
+    ("POST", "/api/v1/analytics/narrative/refresh", None),   # PENDIENTE 55 [A2]: regenerar ya no va en el GET
 ]
 SOLO_ADMIN = [
     ("GET", "/api/v1/bi/gdpr/dsr", None),

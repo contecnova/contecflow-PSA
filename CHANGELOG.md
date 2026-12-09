@@ -58,7 +58,14 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
 - SMTP por empresa con la plataforma de respaldo también en informes programados, entregas de BI, resumen por
   correo del chat y correo del CAB (antes, siempre el SMTP global del `.env`). El modo simulado del CAB ya no escribe
   destinatarios ni asunto en el log.
-- **Avisos al actualizar**: `GET /sd/predictive/scan` y `GET /accounting/xero/contacts?import_to_contecflow=true` ya no
+- Revisión de los 62 GET que llegaban a un `commit` (clasificados en el informe): regenerar la narrativa de IA sale
+  del GET (`force_refresh`) a `POST /analytics/narrative/refresh`; `GET /currency/convert` pide `divisas.usar` como su
+  POST; el estado de rotación de secretos (dato de la plataforma) pide `integraciones.administrar`; abrir un hilo
+  antiguo del portal marcaba leídos los mensajes de todos los proyectos del cliente (ahora solo los del hilo); la
+  caducidad de solicitudes de seguridad y la sincronización de la matriz GRC global dejan rastro en la cadena.
+- Estado del canal SMS: «configurado» mira la credencial de Twilio de la empresa (antes solo el `.env`).
+- **Avisos al actualizar**: `GET /analytics/narrative` ignora `force_refresh` (usar el POST nuevo); un empleado
+  externo sin `divisas.usar` ya no convierte por GET. `GET /sd/predictive/scan` y `GET /accounting/xero/contacts?import_to_contecflow=true` ya no
   escriben (405 y solo lectura); usar los POST nuevos. En las búsquedas, `%` y `_` ahora son texto literal (antes comodines). El correo propio ya
   no cambia al guardar el perfil (tampoco el de un administrador): hay que abrir el enlace que llega al correo nuevo;
   `PATCH /users/{id}` con el correo propio responde 403 `correo_propio_por_enlace`.

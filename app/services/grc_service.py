@@ -181,6 +181,12 @@ def ensure_matrix_covers_all_modules(db: Session, default_matrix: dict, fastapi_
             _globales(db).filter(RolePermission.role == r, RolePermission.module == m,
                                  RolePermission.action == a).delete(synchronize_session=False)
         if nuevas or muertas:
+            # PENDIENTE 55 [A2]: la sincronización de la matriz global deja rastro en la cadena (antes, ninguno).
+            from app.services.audit import audit_log
+            audit_log(db, None, "UPDATE", "role_permission_matrix", None, "global",
+                      new_values={"creadas": len(nuevas),
+                                  "retiradas": [f"{r}:{m}:{a}" for r, m, a in sorted(muertas)][:200]},
+                      metadata={"accion": "sincronizar_con_las_rutas"})
             db.commit()
     return len(nuevas)
 

@@ -46,6 +46,11 @@ def _caducar(db, org_id: str) -> None:
                                                     SecurityChangeRequest.status == "pending",
                                                     SecurityChangeRequest.requested_at < limite).all():
         s.status = "expired"
+        # PENDIENTE 55 [A2]: la caducidad (un cambio de estado) también deja rastro en la cadena.
+        from app.services.audit import audit_log
+        audit_log(db, None, "UPDATE", "security_change_request", s.id, s.kind,
+                  old_values={"status": "pending"}, new_values={"status": "expired"},
+                  metadata={"accion": "caducada", "dias": CADUCIDAD_DIAS}, organization_id=org_id)
 
 
 def listar(db, org_id: str) -> list[dict]:

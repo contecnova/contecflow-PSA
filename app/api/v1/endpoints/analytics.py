@@ -341,13 +341,26 @@ def metric_breaches(
 @router.get("/narrative", summary="Narrativa ejecutiva generada por IA")
 def get_narrative(
     lang: Optional[str] = Query(None, description="Idioma: es | en | ca (por defecto, el del usuario / la organización)"),
-    force_refresh: bool = Query(False, description="Ignorar caché y regenerar"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("analitica.gestionar")),
+):
+    """La narrativa en caché (la genera si no hay). PENDIENTE 55 [A2]: `force_refresh` ya no va en el GET: un
+    enlace (un GET no pasa la comprobación CSRF) gastaba IA de la empresa en cada apertura. Regenerar: el POST."""
+    from app.services.bi_storytelling import generate_narrative
+    org_id = getattr(current_user, "organization_id", None)
+    return APIResponse.ok(data=generate_narrative(org_id=org_id, lang=lang, force_refresh=False,
+                                                  user_id=current_user.id))
+
+
+@router.post("/narrative/refresh", summary="Regenerar la narrativa ejecutiva con IA (sin caché)")
+def refresh_narrative(
+    lang: Optional[str] = Query(None, description="Idioma (por defecto, el del usuario / la organización)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("analitica.gestionar")),
 ):
     from app.services.bi_storytelling import generate_narrative
     org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=generate_narrative(org_id=org_id, lang=lang, force_refresh=force_refresh,
+    return APIResponse.ok(data=generate_narrative(org_id=org_id, lang=lang, force_refresh=True,
                                                   user_id=current_user.id))
 
 

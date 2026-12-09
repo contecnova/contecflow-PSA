@@ -166,7 +166,7 @@ def convert_currency(
     to_currency: str = Query(...),
     as_of_date: Optional[date] = Query(None),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("divisas.usar")),  # PENDIENTE 55 [A2]: como el POST
 ):
     return APIResponse.ok(data=_convert_currency_impl(
         amount=amount,

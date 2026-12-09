@@ -23,7 +23,7 @@ export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCard
 
   const { data, isLoading, isError, isFetching } = useQuery({
     queryKey: ['bi-narrative', lang, forceRefresh],
-    queryFn: () => analyticsApi.narrative({ lang, force_refresh: forceRefresh }).then(r => r.data),
+    queryFn: () => (forceRefresh ? analyticsApi.regenerarNarrativa({ lang }) : analyticsApi.narrative({ lang })).then(r => r.data),
     staleTime: STALE_AI_NARRATIVE_MS,
     retry: 1,
   })
