@@ -201,6 +201,58 @@ class BloqueoLegalImpidePurga(RuntimeError):
     """La empresa tiene bloqueos legales activos: sus datos no se pueden borrar."""
 
 
+def _borrar_lo_de_sus_usuarios(db: Session, borrar: set, borrados: dict) -> None:
+    """Lo que cuelga de sus usuarios sin columna de empresa: lo que es suyo se
+    borra; si la columna admite NULL (quien lo creo) se vacia."""
+    if not borrar:
+        return
+    for t, cols in _tablas_de_sus_usuarios():
+        vaciables = [c for c in cols if c.nullable and c.name in _SOLO_AUTORIA]
+        for c in vaciables:
+            db.execute(sa.update(t).where(c.in_(borrar)).values({c.name: None}))
+        suyas = [c for c in cols if c not in vaciables]
+        if suyas:
+            n = db.execute(sa.delete(t).where(sa.or_(*[c.in_(borrar) for c in suyas]))).rowcount
+            if n:
+                borrados[t.name] = n
+
+
+def _mover_superadmins(db: Session, org_id: str) -> None:
+    """Los superadmins que viven en ella pasan a otra empresa (la columna no
+    admite NULL en Postgres). Si no queda ninguna, no se borra."""
+    if not db.execute(sa.select(User.id).where(User.organization_id == org_id, User.is_superadmin.is_(True))).first():
+        return
+    otra = db.execute(sa.select(Organization.id).where(Organization.id != org_id)
+                      .order_by(Organization.created_at)).scalar()
+    if otra is None:
+        raise ErrorConCodigo("empresa_unica_no_borrable", detail="Es la única empresa y en ella vive el superadmin: no se puede borrar")
+    db.execute(sa.update(User.__table__).where(User.organization_id == org_id, User.is_superadmin.is_(True))
+               .values(organization_id=otra))
+
+
+def _borrar_tablas_de_la_empresa(db: Session, org_id: str, borrar: set, borrados: dict) -> None:
+    """Las tablas de la empresa, de hijas a madres (de `users`, solo los que se van)."""
+    for t in reversed(_tablas_con_organizacion()):
+        if t.name in ("organizations", "audit_log_purge_permits"):
+            continue
+        cond = t.c.organization_id == org_id
+        if t.name == "users":
+            cond = sa.and_(cond, t.c.id.in_(borrar)) if borrar else sa.false()
+        n = db.execute(sa.delete(t).where(cond)).rowcount
+        if n:
+            borrados[t.name] = n
+
+
+def _borrar_por_otra_columna_de_empresa(db: Session, org_id: str, borrados: dict) -> None:
+    """Lo que apunta a la empresa por otra columna (p. ej. `org_id`) tambien es suyo."""
+    for t in reversed(Base.metadata.sorted_tables):
+        for fk in t.foreign_keys:
+            if fk.column.table.name == "organizations" and fk.parent.name != "organization_id":
+                n = db.execute(sa.delete(t).where(fk.parent == org_id)).rowcount
+                if n:
+                    borrados[t.name] = borrados.get(t.name, 0) + n
+
+
 def purgar(db: Session, org_id: str) -> dict:
     """Borra todo lo de la empresa en una transacción. Devuelve filas por tabla.
 
@@ -223,49 +275,14 @@ def purgar(db: Session, org_id: str) -> dict:
         # Los que tienen otra empresa: su ficha pasa a ella.
         for uid, otra in se_quedan.items():
             db.execute(sa.update(User.__table__).where(User.id == uid).values(organization_id=otra))
-        # Lo que cuelga de sus usuarios sin columna de empresa: lo que es suyo
-        # se borra; si la columna admite NULL (quien lo creo) se vacia.
-        for t, cols in _tablas_de_sus_usuarios():
-            if not borrar:
-                break
-            vaciables = [c for c in cols if c.nullable and c.name in _SOLO_AUTORIA]
-            for c in vaciables:
-                db.execute(sa.update(t).where(c.in_(borrar)).values({c.name: None}))
-            suyas = [c for c in cols if c not in vaciables]
-            if suyas:
-                n = db.execute(sa.delete(t).where(sa.or_(*[c.in_(borrar) for c in suyas]))).rowcount
-                if n:
-                    borrados[t.name] = n
-        # Los superadmins que viven en ella pasan a otra empresa (la columna no
-        # admite NULL en Postgres). Si no queda ninguna, no se borra.
-        if db.execute(sa.select(User.id).where(User.organization_id == org_id, User.is_superadmin.is_(True))).first():
-            otra = db.execute(sa.select(Organization.id).where(Organization.id != org_id)
-                              .order_by(Organization.created_at)).scalar()
-            if otra is None:
-                raise ErrorConCodigo("empresa_unica_no_borrable", detail="Es la única empresa y en ella vive el superadmin: no se puede borrar")
-            db.execute(sa.update(User.__table__).where(User.organization_id == org_id, User.is_superadmin.is_(True))
-                       .values(organization_id=otra))
+        _borrar_lo_de_sus_usuarios(db, borrar, borrados)
+        _mover_superadmins(db, org_id)
         # Lo de FUERA de la empresa (otras empresas, filas globales) que apunta a
         # algo suyo: se vacia la referencia si admite NULL, si no la fila se va.
         # Medido en Postgres: registros de IA globales apuntaban a sus usuarios.
         _soltar_referencias_externas(db, org_id, borrar, borrados)
-        # Las tablas de la empresa, de hijas a madres.
-        for t in reversed(_tablas_con_organizacion()):
-            if t.name in ("organizations", "audit_log_purge_permits"):
-                continue
-            cond = t.c.organization_id == org_id
-            if t.name == "users":
-                cond = sa.and_(cond, t.c.id.in_(borrar)) if borrar else sa.false()
-            n = db.execute(sa.delete(t).where(cond)).rowcount
-            if n:
-                borrados[t.name] = n
-        # Lo que apunta a la empresa por otra columna (p. ej. `org_id`) tambien es suyo.
-        for t in reversed(Base.metadata.sorted_tables):
-            for fk in t.foreign_keys:
-                if fk.column.table.name == "organizations" and fk.parent.name != "organization_id":
-                    n = db.execute(sa.delete(t).where(fk.parent == org_id)).rowcount
-                    if n:
-                        borrados[t.name] = borrados.get(t.name, 0) + n
+        _borrar_tablas_de_la_empresa(db, org_id, borrar, borrados)
+        _borrar_por_otra_columna_de_empresa(db, org_id, borrados)
         db.execute(sa.delete(Organization.__table__).where(Organization.id == org_id))
         cerrar_permiso_de_purga(db, org_id)
     db.commit()
