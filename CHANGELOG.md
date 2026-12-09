@@ -166,6 +166,8 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   las caza aunque la etiqueta y el campo no sean hermanos. También: el aviso de versión nueva lleva a Configuración con
   `AvisoDeConfiguracion` (sin permiso no enseña el enlace), el icono del marketplace en la escala, su ventana de datos
   en `lg`, un `↔` que el vigilante de emojis rechazaba y un `gap` del kit con respaldo en px.
+- Panel financiero: los importes salen con la moneda de la empresa (antes «COSTES 68.252» sin símbolo); fuera
+  `fmtCur` de `DashKit`, que formateaba sin moneda.
 - Tests: la contraseña de prueba lleva siempre mayúscula, minúscula, número y especial (el 44 % de las sesiones no
   traía especial y `test_historial_impide_reutilizar` fallaba al azar); esperas por condición en
   `test_background_tasks.py`.

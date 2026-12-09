@@ -49,7 +49,8 @@ import FinanceDashboardPage from '../pages/FinanceDashboardPage'
 
 // 01-12-2026: las cifras salen con el formato regional activo (no con el idioma de la interfaz):
 // «123,456» o «123.456» según la configuración; se compara el número, no el separador.
-const cifra = (n: string) => new RegExp(`^${n.replace(',', '[.,\u00a0\u202f]')}$`)
+// PENDIENTE 55 [A4]: los importes llevan la moneda de la empresa (EUR por defecto): «123.456 €» o «€123,456».
+const cifra = (n: string) => { const c = n.replace(',', '[.,\u00a0\u202f]'); return new RegExp(`^(€${c}|${c}[\u00a0\u202f ]?€)$`) }
 
 describe('FinanceDashboardPage', () => {
   it('enseña los totales de portfolio y los ingresos facturados de cada proyecto', async () => {

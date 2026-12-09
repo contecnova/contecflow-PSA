@@ -15,7 +15,7 @@ import { useTono } from '../hooks/useOrgSettings'
 import { Button, EmptyState, KpiCard, Page, SelectorDePeriodo, TablaSimple, Input } from '../components/ui'
 import {
   COLOR, KpiCardSkeleton, GaugeCard, BarRow, SectionCard,
-  fmtCur, typePalette, KpiDelCatalogo,
+  typePalette, KpiDelCatalogo,
 } from '../components/dashboard/DashKit'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
@@ -50,7 +50,6 @@ export default function FinanceDashboardPage(): JSX.Element {
   const fmtMoneda = useFormatoMoneda()
   const { t } = useAppLang()
   const tono = useTono()
-  const { lang } = useAppLang()
   const toast = useToast()
   // Periodo libre (16-11-2026): antes 30/90/365 días propios. Rentabilidad por
   // imputaciones e hitos (días de calendario): sin hora y sin serie.
@@ -206,25 +205,25 @@ export default function FinanceDashboardPage(): JSX.Element {
                 que BI y Nexus; si el catálogo no la sirve, la del panel con su motivo (docs/MOTOR_ANALITICO.md §17.2). */}
             <KpiDelCatalogo icon={<TrendingUp />} label={t('pagina_findash.ingresos')} respaldo={revenue}
               metrica={{ clave: 'ingresos_cartera', origen: 'finanzas/ingresos', ...periodo.fechas }}
-              formato={v => fmtCur(v, lang)} />
+              formato={v => fmtMoneda(v, { decimales: 0 })} />
             <KpiDelCatalogo icon={<TrendingDown />} label={t('pagina_findash.costes')} respaldo={costs}
               metrica={{ clave: 'costes_cartera', origen: 'finanzas/costes', ...periodo.fechas }}
-              formato={v => fmtCur(v, lang)} />
+              formato={v => fmtMoneda(v, { decimales: 0 })} />
             <KpiDelCatalogo icon={<CheckCircle2 />} label={t('pagina_findash.margen_bruto')} respaldo={margin}
               metrica={{ clave: 'margen_bruto_cartera', origen: 'finanzas/margen_bruto', ...periodo.fechas }}
-              formato={v => fmtCur(v, lang)} tono={v => ({ danger: v != null && v < 0 })}
+              formato={v => fmtMoneda(v, { decimales: 0 })} tono={v => ({ danger: v != null && v < 0 })}
               sub={marginPct != null ? t('pagina_findash.de_margen', { marginPct }) : undefined} />
             <KpiDelCatalogo icon={<Building2 />} label={t('pagina_findash.clientes_activos')} respaldo={activeClients}
               metrica={{ clave: 'clientes_activos', origen: 'finanzas/clientes_activos' }}
               sub={t('pagina_findash.total_hoy', { length: clients.length })} />
             <KpiDelCatalogo icon={<Target />} label={t('pagina_findash.pipeline')} respaldo={pipelineValue}
               metrica={{ clave: 'pipeline_abierto', origen: 'finanzas/pipeline' }}
-              formato={v => fmtCur(v, lang)}
+              formato={v => fmtMoneda(v, { decimales: 0 })}
               sub={t('pagina_findash.oportunidades_abiertas_hoy', { openOpportunities })} />
             <KpiDelCatalogo icon={<FileText />} label={t('pagina_findash.facturas_pendientes')} respaldo={pendingAmount}
               metrica={{ clave: 'facturas_pendientes_importe', origen: 'finanzas/facturas_pendientes' }}
-              formato={v => fmtCur(v, lang)} tono={() => ({ danger: overdueAmount > 0 })}
-              sub={overdueAmount > 0 ? t('pagina_findash.vencidas', { v1: fmtCur(overdueAmount, lang) }) : t('pagina_findash.por_cobrar', { length: pendingInvoices.length })} />
+              formato={v => fmtMoneda(v, { decimales: 0 })} tono={() => ({ danger: overdueAmount > 0 })}
+              sub={overdueAmount > 0 ? t('pagina_findash.vencidas', { v1: fmtMoneda(overdueAmount, { decimales: 0 }) }) : t('pagina_findash.por_cobrar', { length: pendingInvoices.length })} />
           </>}
         </div>
 
@@ -232,7 +231,7 @@ export default function FinanceDashboardPage(): JSX.Element {
         {costSummary && (
           <div className="ds-grid-stats">
             <KpiCard icon={<Calculator />} label={t('pagina_findash.coste_hora_medio')}
-              value={fmtCur(costSummary.avg_cost_per_hour, lang)}
+              value={fmtMoneda(costSummary.avg_cost_per_hour, { decimales: 0 })}
               sub={t('pagina_findash.de_personas', { users_with_cost: costSummary.users_with_cost, total_users: costSummary.total_users })} />
             <KpiCard icon={<AlertTriangle />} label={t('financedashboard.sin_estructura_de_coste')}
               value={costSummary.users_missing_cost} warning={costSummary.users_missing_cost > 0}
@@ -255,7 +254,7 @@ export default function FinanceDashboardPage(): JSX.Element {
             <GaugeCard label={t('pagina_findash.cobrado_vs_facturado')}
               value={Math.round(((revenue - pendingAmount) / revenue) * 100)}
               color={COLOR.success}
-              sub={t('pagina_findash.pendiente_de_cobro', { v1: fmtCur(pendingAmount, lang) })} />
+              sub={t('pagina_findash.pendiente_de_cobro', { v1: fmtMoneda(pendingAmount, { decimales: 0 }) })} />
           )}
           {pipelineValue > 0 && revenue > 0 && (
             <GaugeCard label={t('pagina_findash.pipeline_ingresos')}
@@ -278,7 +277,7 @@ export default function FinanceDashboardPage(): JSX.Element {
                   count={c.revenue}
                   total={maxRevenue}
                   color={typePalette[i % typePalette.length]}
-                  displayValue={fmtCur(c.revenue, lang)} />
+                  displayValue={fmtMoneda(c.revenue, { decimales: 0 })} />
               ))
           }
         </SectionCard>
@@ -293,7 +292,7 @@ export default function FinanceDashboardPage(): JSX.Element {
                   count={data.value}
                   total={maxStageValue}
                   color={typePalette[i % typePalette.length]}
-                  displayValue={`${fmtCur(data.value, lang)} (${data.count})`} />
+                  displayValue={`${fmtMoneda(data.value, { decimales: 0 })} (${data.count})`} />
               ))
           }
         </SectionCard>
@@ -329,15 +328,15 @@ export default function FinanceDashboardPage(): JSX.Element {
                         )}
                       </td>
                       <td className="findash-td-2">
-                        {fmtCur(rev, lang)}
+                        {fmtMoneda(rev, { decimales: 0 })}
                       </td>
                       <td className="findash-td-3">
                         <span className="findash-card">
-                          {fmtCur(cost, lang)}
+                          {fmtMoneda(cost, { decimales: 0 })}
                         </span>
                       </td>
                       <td className="findash-td-4 finance-dashboard-page-e1" style={{ '--finance-dashboard-page-color': mColor } as CSSProperties}>
-                        {fmtCur(mgn, lang)}
+                        {fmtMoneda(mgn, { decimales: 0 })}
                       </td>
                       <td className="findash-td-3">
                         <span className="findash-label financed-sx5 finance-dashboard-page-e2" style={{ '--finance-dashboard-page-color': mColor, '--finance-dashboard-page-background': alpha(mColor, '18'), '--finance-dashboard-page-border': `1px solid ${alpha(mColor, '30')}` } as CSSProperties}>{pct}%</span>

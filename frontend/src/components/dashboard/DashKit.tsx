@@ -14,7 +14,7 @@ import { KpiCard as UiKpiCard } from '../ui'
 import { useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA } from '../../hooks/useCifraDelCatalogo'
 import type { CifraDelCatalogo, PeticionDeCifra } from '../../hooks/useCifraDelCatalogo'
 import { useAppT } from '../../i18n/AppLangContext'
-import { fmtCurrency, fmtDateTime, localeActivo } from '../../utils/helpers'
+import { fmtDateTime, localeActivo } from '../../utils/helpers'
 import './DashKit.css'
 import { medidasDeEsqueleto } from '../../utils/estilos'
 
@@ -280,11 +280,6 @@ export function dateRange(days: number): { date_from: string; date_to: string } 
   const d_to = new Date().toISOString().slice(0, 10)
   const d_from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
   return { date_from: d_from, date_to: d_to }
-}
-
-export function fmtCur(v: number | null | undefined, _lang: string = 'es', currency?: string): string {
-  if (v == null) return '—'
-  return fmtCurrency(v, currency)
 }
 
 export const typePalette = [COLOR.accent, COLOR.success, COLOR.warning, COLOR.purple, 'var(--chart-teal)', 'var(--orange)']
