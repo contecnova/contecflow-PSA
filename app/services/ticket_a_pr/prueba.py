@@ -3,6 +3,9 @@
 Comprueba, con lo configurado en la empresa y sin lanzar ningún agente:
 
 - `docker`: el demonio responde (`docker version`);
+- `anfitrion`: salud del anfitrión de los agentes (`sandbox.salud`, PENDIENTE 46): responde y, si la
+  plataforma exige anfitrión dedicado, lo es; el detalle dice si es dedicado, si va por TLS, versión,
+  CPUs, memoria, opciones de seguridad del demonio y contenedores del agente en marcha;
 - `imagen_motor`, `imagen_proxy`, `imagen_ayudante`: las imágenes fijadas se
   descargan (`docker pull`); el motor sin versión fijada no se prueba;
 - `git`: la credencial de cada proveedor configurado es válida y, si hay un
@@ -74,12 +77,15 @@ def _modelo(db: Session, org: Optional[str], cfg: dict) -> tuple[Optional[bool],
 def probar(db: Session, org: Optional[str], descargar_imagenes: bool = True) -> dict:
     from app.core.config import settings
     cfg = _config.leer(db, org)
-    c: dict = {"docker": None, "imagen_motor": None, "imagen_proxy": None, "imagen_ayudante": None,
-               "git": None, "modelo": None}
+    c: dict = {"docker": None, "anfitrion": None, "imagen_motor": None, "imagen_proxy": None,
+               "imagen_ayudante": None, "git": None, "modelo": None}
     detalle: dict = {}
     ok_docker, version = sandbox.disponible()
     c["docker"] = ok_docker
     detalle["docker"] = version or "no disponible"
+    salud = sandbox.salud()
+    c["anfitrion"] = salud["ok"]
+    detalle["anfitrion"] = salud
     try:
         imagen = _config.imagen_del_motor(cfg)
     except Exception:   # noqa: BLE001 — versión sin fijar
@@ -98,7 +104,7 @@ def probar(db: Session, org: Optional[str], descargar_imagenes: bool = True) -> 
     c["modelo"], detalle["modelo"] = _modelo(db, org, cfg)
     aplicables = [v for v in c.values() if v is not None]
     todo = bool(aplicables) and all(aplicables)
-    if todo and c["docker"] and c["git"] and c["modelo"] and con_repo and c["imagen_motor"]:
+    if todo and c["docker"] and c["anfitrion"] and c["git"] and c["modelo"] and con_repo and c["imagen_motor"]:
         verificado = "credencial_y_uso"
     elif c["git"] and c["modelo"]:
         verificado = "credencial"

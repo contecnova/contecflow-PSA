@@ -1,0 +1,82 @@
+# Anfitrión Docker DEDICADO y aislado para los agentes de código de «Del ticket al PR» (PENDIENTE 46, 09-12-2026).
+# Guía: docs/DESPLIEGUE.md §J. Se añade al compose principal:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.agentes.yml --profile app --profile agentes up -d
+#
+# Qué hace:
+#   · `agentes`: un demonio Docker propio (docker:dind) con TLS mutuo en el 2376. Los agentes, su proxy de la lista
+#     blanca y sus volúmenes viven DENTRO de él: no comparten demonio, imágenes ni redes con la aplicación.
+#   · Redes: `agentes_control` (interna, sin salida) une SOLO la API y el worker con el demonio; `agentes_salida` es
+#     la única con salida y solo la tiene el demonio. El demonio NO está en la red de la aplicación: ni él ni sus
+#     contenedores llegan a postgres, redis, s3 ni a la API (probado: tests/docker/test_anfitrion_agentes_docker.py).
+#   · La API y el worker NO reciben /var/run/docker.sock: hablan con `tcp://agentes:2376` con el certificado de
+#     cliente que genera el propio demonio (volumen `agentes_certs`, subcarpeta `client`, de solo lectura).
+#   · `TICKET_PR_DOCKER_HOST_REQUIRED=true`: sin este anfitrión no se ejecuta ningún agente.
+#   · Límites del anfitrión entero (además de los de cada agente): AGENTES_CPUS, AGENTES_MEMORIA, AGENTES_PIDS.
+#
+# Aviso: docker:dind necesita `privileged` (es un demonio Docker). Por eso es un servicio aparte en sus propias
+# redes; para más aislamiento, el mismo demonio en una MÁQUINA aparte (§J.3) o con runtime sysbox.
+services:
+  agentes:
+    image: ${AGENTES_IMAGE:-docker:27.5.1-dind}
+    profiles: ["agentes"]
+    container_name: contecflow-agentes
+    # El certificado del demonio lleva su nombre de máquina: así vale para `tcp://agentes:2376` (medido 09-12-2026).
+    hostname: agentes
+    privileged: true
+    restart: unless-stopped
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    command: ["--tlsverify", "--host=tcp://0.0.0.0:2376", "--host=unix:///var/run/docker.sock"]
+    volumes:
+      - agentes_certs:/certs
+      - agentes_datos:/var/lib/docker
+    networks: [agentes_control, agentes_salida]
+    cpus: ${AGENTES_CPUS:-4}
+    mem_limit: ${AGENTES_MEMORIA:-8g}
+    pids_limit: ${AGENTES_PIDS:-4096}
+    healthcheck:
+      test: ["CMD", "docker", "--tlsverify", "-H", "tcp://localhost:2376", "--tlscacert", "/certs/client/ca.pem",
+             "--tlscert", "/certs/client/cert.pem", "--tlskey", "/certs/client/key.pem", "info", "--format", "ok"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  api:
+    networks: [default, agentes_control]
+    depends_on:                     # los certificados de cliente existen cuando el demonio está sano
+      agentes: {condition: service_healthy}
+    volumes:
+      - type: volume
+        source: agentes_certs
+        target: /certs/agentes
+        read_only: true
+        volume: {subpath: client}
+    environment: &agentes-env
+      TICKET_PR_DOCKER_HOST: tcp://agentes:2376
+      TICKET_PR_DOCKER_TLS_VERIFY: "true"
+      TICKET_PR_DOCKER_CERT_PATH: /certs/agentes
+      TICKET_PR_DOCKER_HOST_REQUIRED: "true"
+      TICKET_PR_EGRESS_NETWORK: bridge
+
+  worker:
+    networks: [default, agentes_control]
+    depends_on:
+      agentes: {condition: service_healthy}
+    volumes:
+      - type: volume
+        source: agentes_certs
+        target: /certs/agentes
+        read_only: true
+        volume: {subpath: client}
+    environment: *agentes-env
+
+networks:
+  agentes_control:
+    internal: true
+  agentes_salida: {}
+
+volumes:
+  agentes_certs:
+  agentes_datos:

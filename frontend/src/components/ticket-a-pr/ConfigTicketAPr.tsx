@@ -25,7 +25,7 @@ import { extractErr, fmtNumber } from '../../utils/helpers'
 import { aiProvidersApi, projectsApi } from '../../services/api'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
 import { CLAVES_TICKET_A_PR, MODOS_DE_DESCARGA, ticketAPrApi } from '../../services/api/ticketAPr'
-import type { ConfigTicketAPr as Config, LimitesTicketAPr, ModoDeDescarga, PruebaTicketAPr, VistaDeConfigTicketAPr } from '../../services/api/ticketAPr'
+import type { ConfigTicketAPr as Config, LimitesTicketAPr, ModoDeDescarga, PruebaTicketAPr, SaludDelAnfitrion, VistaDeConfigTicketAPr } from '../../services/api/ticketAPr'
 
 const lineas = (texto: string): string[] => texto.split('\n').map(x => x.trim()).filter(Boolean)
 const LIMITES: (keyof LimitesTicketAPr)[] = ['max_runs_per_day', 'max_cost_per_day_usd', 'max_concurrent', 'plan_timeout_min',
@@ -301,10 +301,27 @@ function Prueba() {
                 <li key={k} className="u-text2-sm">{t(`ticket_pr.comprobacion_${k}`)}: {v === null ? '—' : v ? t('ticket_pr.ok') : t('ticket_pr.fallo')}</li>
               ))}
             </ul>
+            {r.detalle?.anfitrion && <SaludAnfitrion s={r.detalle.anfitrion} />}
           </div>
         )}
       </div>
     </Card>
+  )
+}
+
+/** Salud del anfitrión de los agentes (PENDIENTE 46): dedicado o local, TLS y capacidad; nunca su dirección. */
+function SaludAnfitrion({ s }: { s: SaludDelAnfitrion }) {
+  const t = useAppT()
+  return (
+    <p className="u-text2-sm">
+      {t(s.dedicado ? 'ticket_pr.anfitrion_dedicado' : 'ticket_pr.anfitrion_local')}
+      {' · '}{t(s.tls ? 'ticket_pr.anfitrion_tls' : 'ticket_pr.anfitrion_sin_tls')}
+      {s.responde && <>{' · '}{t('ticket_pr.anfitrion_detalle', {
+        version: s.version ?? '—', cpus: s.cpus ?? '—', memoria: s.memoria_mb ?? '—',
+        contenedores: s.contenedores_del_agente ?? '—',
+      })}</>}
+      {s.codigo && <>{' · '}{t(`err_srv.${s.codigo}`)}</>}
+    </p>
   )
 }
 

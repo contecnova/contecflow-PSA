@@ -1,0 +1,61 @@
+# Anfitrión dedicado y aislado para los agentes de código (PENDIENTE 46, 09-12-2026). Guía: tests/docker/README.md.
+# Misma topología que deploy/docker-compose.agentes.yml, sin construir la aplicación:
+#   red «app»       postgres y redis (lo que el agente NO debe alcanzar)
+#   agentes         demonio Docker propio (dind) con TLS mutuo; redes agentes_control (interna) y agentes_salida
+#   corporativo     proxy de salida de la «empresa» (IP fija en agentes_salida)
+#   permitido       servidor «de internet»: permitido.prueba.test y prohibido.prueba.test
+# El test (pytest en el equipo) hace de worker: habla con el demonio por 127.0.0.1:12376 con el certificado de cliente.
+#   docker compose -f tests/docker/docker-compose.agentes.yml up -d
+#   pytest -m docker tests/docker/test_anfitrion_agentes_docker.py -s
+#   docker compose -f tests/docker/docker-compose.agentes.yml down -v
+services:
+  postgres:
+    image: ${POSTGRES_PRUEBAS_IMAGE:-mirror.gcr.io/library/postgres:16-alpine}
+    container_name: contecflow-pruebas46-postgres
+    environment: {POSTGRES_PASSWORD: clave-de-prueba}
+    networks: [app]
+
+  redis:
+    image: ${REDIS_PRUEBAS_IMAGE:-mirror.gcr.io/library/redis:7-alpine}
+    container_name: contecflow-pruebas46-redis
+    networks: [app]
+
+  agentes:
+    image: ${AGENTES_IMAGE:-mirror.gcr.io/library/docker:27.5.1-dind}
+    container_name: contecflow-pruebas46-agentes
+    privileged: true
+    environment: {DOCKER_TLS_CERTDIR: /certs}
+    command: ["--tlsverify", "--host=tcp://0.0.0.0:2376", "--host=unix:///var/run/docker.sock"]
+    ports: ["127.0.0.1:${AGENTES_PRUEBAS_PUERTO:-12376}:2376"]
+    networks: [agentes_control, agentes_salida]
+    cpus: ${AGENTES_CPUS:-2}
+    mem_limit: ${AGENTES_MEMORIA:-3g}
+    pids_limit: ${AGENTES_PIDS:-2048}
+
+  corporativo:
+    image: ${SQUID_PRUEBAS_IMAGE:-mirror.gcr.io/ubuntu/squid:6.6-24.04_beta}
+    container_name: contecflow-pruebas46-corporativo
+    user: proxy
+    read_only: true
+    tmpfs: [/tmp]
+    entrypoint: ["squid", "-N", "-f", "/etc/corporativo.conf"]
+    volumes: ["./agentes/corporativo.conf:/etc/corporativo.conf:ro"]
+    networks:
+      agentes_salida: {ipv4_address: 172.31.246.10}
+
+  permitido:
+    image: ${PYTHON_PRUEBAS_IMAGE:-mirror.gcr.io/library/python:3.12-alpine}
+    container_name: contecflow-pruebas46-permitido
+    command: ["sh", "-c", "mkdir -p /srv && echo hola-desde-internet > /srv/ok.txt && exec python -m http.server 80 -d /srv"]
+    networks:
+      agentes_salida:
+        aliases: [permitido.prueba.test, prohibido.prueba.test]
+
+networks:
+  app:
+    name: contecflow-pruebas46-app
+  agentes_control:
+    internal: true
+  agentes_salida:
+    ipam:
+      config: [{subnet: 172.31.246.0/24}]

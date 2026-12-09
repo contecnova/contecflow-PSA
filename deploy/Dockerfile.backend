@@ -14,7 +14,14 @@
 #   el beat y la migración, y solo la API escucha en :8000. Cada servicio declara el
 #   suyo en docker-compose.yml (la API: GET /health).
 ARG PYTHON_IMAGE=python:3.12-slim
+# PENDIENTE 46 (09-12-2026): cliente `docker` (solo el binario, sin demonio) para hablar con el anfitrión
+# DEDICADO de los agentes de «Del ticket al PR» por TCP+TLS (docs/DESPLIEGUE.md §J). El worker nunca recibe
+# el socket de Docker. Fijable igual que la base.
+ARG DOCKER_CLI_IMAGE=docker:27.5.1-cli
+FROM ${DOCKER_CLI_IMAGE} AS cliente_docker
+
 FROM ${PYTHON_IMAGE} AS base
+COPY --from=cliente_docker /usr/local/bin/docker /usr/local/bin/docker
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

@@ -1141,8 +1141,18 @@ def cuaderno_papelera():
 
 @celery_app.task(name="app.worker.ticket_pr_sincronizar")
 def ticket_pr_sincronizar():
-    """Del ticket al PR: lleva el estado del cambio (CAB) al PR y cierra ejecuciones colgadas. Nunca fusiona."""
+    """Del ticket al PR: lleva el estado del cambio (CAB) al PR y cierra ejecuciones colgadas. Nunca fusiona.
+
+    Antes, una vez para toda la plataforma, barre los restos del agente que dejó un worker caído a mitad
+    (`sandbox.limpiar_huerfanos`, PENDIENTE 46); sin Docker no hace nada.
+    """
+    from app.services.ticket_a_pr import sandbox
     from app.services.ticket_a_pr.servicio import sincronizar_empresa
+    try:
+        if sandbox.disponible()[0]:
+            sandbox.limpiar_huerfanos()
+    except Exception:   # noqa: BLE001 — la limpieza no para la sincronización
+        _worker_logger.warning("ticket_pr: limpieza de restos del agente fallida", exc_info=True)
     return _por_organizacion("ticket_pr_sincronizar", sincronizar_empresa)
 
 

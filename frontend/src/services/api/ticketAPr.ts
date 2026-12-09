@@ -136,10 +136,28 @@ export interface VistaDeConfigTicketAPr {
   usage_today: { runs: number; cost_usd: number; active: number }
 }
 
+/** Salud del anfitrión Docker de los agentes (PENDIENTE 46). Sin direcciones ni rutas. */
+export interface SaludDelAnfitrion {
+  ok: boolean
+  responde: boolean
+  dedicado: boolean
+  exigido: boolean
+  tls: boolean
+  version: string | null
+  cpus: number | null
+  memoria_mb: number | null
+  seguridad: string[]
+  contenedores_del_agente: number | null
+  proxy_superior: boolean
+  ca_extra: boolean
+  codigo: string | null
+}
+
 export interface PruebaTicketAPr {
   ok: boolean
   verificado: 'nada' | 'configuracion' | 'alcance' | 'credencial' | 'credencial_y_uso'
-  comprobaciones: Record<'docker' | 'imagen_motor' | 'imagen_proxy' | 'imagen_ayudante' | 'git' | 'modelo', boolean | null>
+  comprobaciones: Record<'docker' | 'anfitrion' | 'imagen_motor' | 'imagen_proxy' | 'imagen_ayudante' | 'git' | 'modelo', boolean | null>
+  detalle?: { anfitrion?: SaludDelAnfitrion }
   detail: string
 }
 
