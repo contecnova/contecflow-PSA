@@ -269,6 +269,17 @@ def run_discovery_provider_now(
     return APIResponse.ok(data={"ok": True, "job": _serialize_discovery_job(job)})
 
 
+@router.post("/cmdb/discovery/providers/{provider_id}/test", summary="Probar la conexión de un proveedor discovery")
+def test_discovery_provider(
+    provider_id: str,
+    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("cmdb.administrar"))
+):
+    """PENDIENTE 47: prueba de conexión sin guardar nada (Kubernetes y conexiones de escaneo)."""
+    from app.services.cmdb.discovery import probar_proveedor
+    provider = org_scoped_or_404(db, CMDBDiscoveryProvider, provider_id, current_user, detail="Provider not found")
+    return APIResponse.ok(data=probar_proveedor(provider))
+
+
 @router.get("/cmdb/discovery/providers/{provider_id}/jobs", summary="Listar jobs de discovery")
 def list_discovery_jobs(
     provider_id: str,

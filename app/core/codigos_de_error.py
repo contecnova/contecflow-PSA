@@ -317,6 +317,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "sw_conexion_incompleta": "A la conexión de escaneo le falta {campo}",
     "sw_dependencia_no_instalada": "Falta instalar {paquete} en el servidor para este tipo de escaneo",
     "sw_escaneo_fallido": "No se ha podido escanear {host}: {detalle}",
+    "cmdb_discovery_sin_prueba": "Este tipo de proveedor aún no tiene prueba de conexión: ejecuta el descubrimiento y mira el resultado del job",
     # Índice de riesgo y gestión de vulnerabilidades (22-11-2026, `app/services/cmdb_software/riesgo/`)
     "swr_ambito_no_valido": "Ámbito no válido: {ambito}",
     "swr_ajuste_no_valido": "Valor no válido en {campo}",

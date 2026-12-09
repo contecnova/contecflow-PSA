@@ -6518,6 +6518,7 @@ const es = {
     sw_conexion_incompleta: "A la conexión de escaneo le falta {campo}",
     sw_dependencia_no_instalada: "Falta instalar {paquete} en el servidor para este tipo de escaneo",
     sw_escaneo_fallido: "No se ha podido escanear {host}: {detalle}",
+    cmdb_discovery_sin_prueba: "Este tipo de proveedor aún no tiene prueba de conexión: ejecuta el descubrimiento y mira el resultado del job",
     // CMDB de software y vulnerabilidades (19-11-2026)
     sw_producto_no_encontrado: "No se encuentra ese software",
     sw_version_no_encontrada: "No se encuentra esa versión",

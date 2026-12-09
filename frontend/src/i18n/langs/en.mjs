@@ -8555,6 +8555,7 @@ const en = {
     sw_conexion_incompleta: "The scan connection is missing {campo}",
     sw_dependencia_no_instalada: "{paquete} must be installed on the server for this type of scan",
     sw_escaneo_fallido: "Could not scan {host}: {detalle}",
+    cmdb_discovery_sin_prueba: "This provider type has no connection test yet: run the discovery and check the job result",
     // CMDB de software y vulnerabilidades (19-11-2026)
     sw_producto_no_encontrado: "That software cannot be found",
     sw_version_no_encontrada: "That version cannot be found",

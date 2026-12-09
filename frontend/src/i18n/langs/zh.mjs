@@ -8552,6 +8552,7 @@ const zh = {
     sw_conexion_incompleta: "扫描连接缺少 {campo}",
     sw_dependencia_no_instalada: "此类扫描需要在服务器上安装 {paquete}",
     sw_escaneo_fallido: "无法扫描 {host}：{detalle}",
+    cmdb_discovery_sin_prueba: "此类提供方尚无连接测试：请运行发现并查看作业结果",
     // CMDB de software y vulnerabilidades (19-11-2026)
     sw_producto_no_encontrado: "找不到该软件",
     sw_version_no_encontrada: "找不到该版本",

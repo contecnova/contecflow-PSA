@@ -196,3 +196,5 @@ twilio==9.10.7  # 9.10.6 retirada en PyPI ("Knowledge API has bug")
 # CMDB de software (19-11-2026): conexiones de escaneo SSH (Linux) y WinRM (Windows). Se importan al usarlas.
 paramiko==5.0.0
 pywinrm==0.5.0
+# PENDIENTE 47 (09-12-2026): descubrimiento de Kubernetes de la CMDB (probado contra k3s). Se importa al usarlo.
+kubernetes==36.0.3

@@ -529,7 +529,7 @@ pdfminer-six==20251230 \
 pdfplumber==0.11.9 \
     --hash=sha256:33ec5580959ba524e9100138746e090879504c42955df1b8a997604dd326c443 \
     --hash=sha256:481224b678b2bbdbf376e2c39bf914144eef7c3d301b4a28eebf0f7f6109d6dc
-    # via -r requirements-documentos.txt
+    # via, -r requirements-documentos.txt
 pillow==13.0.0 \
     --hash=sha256:02464da86f561f410e13b061ec37c3068a9cb557a095494157742d07b3c24a27 \
     --hash=sha256:04a63720f79e22fd54d897c233a68314c50ca0603360f54ce2bd5db8f0f43782 \

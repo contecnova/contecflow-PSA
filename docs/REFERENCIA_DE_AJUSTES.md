@@ -930,8 +930,8 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 |---|---|---|
 | `CONECTOR_REINTENTOS` | `3` | Reintentos ante 429, 502, 503, 504 y fallos de red o de tiempo. |
 | `CONECTOR_ESPERA_MAXIMA_SEGUNDOS` | `30.0` | Tope de espera por reintento: `Retry-After` se respeta hasta aquí; sin él, 1, 2, 4… s. |
-| `CONECTOR_MAX_PAGINAS` | `50` | Páginas que se leen como mucho por entidad y sincronización (más: aviso `TRUNCATED` y no se borra lo no visto). |
-| `CONECTOR_TAM_PAGINA` | `100` | Tamaño de página pedido a la fuente. |
+| `CONECTOR_MAX_PAGINAS` | `50` | Páginas que se leen como mucho por entidad y sincronización (más: aviso `TRUNCATED` y no se borra lo no visto). También es el tope de páginas del descubrimiento de Kubernetes de la CMDB (PENDIENTE 47). |
+| `CONECTOR_TAM_PAGINA` | `100` | Tamaño de página pedido a la fuente (también el `limit` de las listas de Kubernetes de la CMDB). |
 | `CONECTOR_DIAS_ATRAS` | `90` | Ventana hacia atrás de ausencias, candidatos, facturas, asientos, elementos de trabajo y eventos. |
 | `CONECTOR_DIAS_ADELANTE` | `180` | Ventana hacia delante de ausencias y eventos de calendario. |
 | `CONECTOR_WORKDAY_MAX_PERSONAS_AUSENCIAS` | `500` | Personas de Workday cuyas ausencias se leen (una llamada por persona). |

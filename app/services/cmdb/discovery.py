@@ -158,9 +158,15 @@ def discover_aws(provider_config: dict[str, Any]) -> list[dict[str, Any]]:
 # KUBERNETES DISCOVERY
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def _cargar_kubeconfig(provider_config: dict[str, Any]) -> None:
-    """Carga la configuración de acceso al cluster, por cualquiera de las tres vías."""
-    from kubernetes import config as k8s_config
+def _cliente_kubernetes(provider_config: dict[str, Any]):
+    """Un `ApiClient` propio de esta configuración, por cualquiera de las tres vías.
+
+    PENDIENTE 47 (probado con k3s): antes `load_kube_config_from_dict` cambiaba la
+    configuración GLOBAL del paquete `kubernetes`; dos descubrimientos de empresas
+    distintas a la vez (worker con varios hilos) podían usar el clúster de la otra.
+    Ahora cada llamada lleva su cliente y no toca el global.
+    """
+    from kubernetes import client as k8s_client, config as k8s_config
 
     # 22-11-2026 (02 A18): `kubeconfig` (el YAML en la propia configuración,
     # cifrada) es la vía de una empresa; in-cluster, una ruta del disco o el
@@ -171,16 +177,47 @@ def _cargar_kubeconfig(provider_config: dict[str, Any]) -> None:
     try:
         if contenido:
             import yaml
-            k8s_config.load_kube_config_from_dict(
+            return k8s_config.new_client_from_config_dict(
                 contenido if isinstance(contenido, dict) else yaml.safe_load(contenido))
-        elif provider_config.get("in_cluster"):
-            k8s_config.load_incluster_config()
-        elif provider_config.get("kubeconfig_path"):
-            k8s_config.load_kube_config(config_file=provider_config["kubeconfig_path"])
-        else:
-            k8s_config.load_kube_config()
+        if provider_config.get("in_cluster"):
+            configuracion = k8s_client.Configuration()
+            k8s_config.load_incluster_config(client_configuration=configuracion)
+            return k8s_client.ApiClient(configuracion)
+        if provider_config.get("kubeconfig_path"):
+            return k8s_config.new_client_from_config(config_file=provider_config["kubeconfig_path"])
+        return k8s_config.new_client_from_config()
     except Exception as exc:
         raise RuntimeError(f"No se pudo cargar kubeconfig: {exc}") from exc
+
+
+def _listar_paginado(listar) -> list:
+    """Todas las páginas de una lista de la API de Kubernetes (`limit` y `continue`).
+
+    PENDIENTE 47: antes se pedía todo de una vez; en un clúster grande la API corta o
+    tarda. Tamaño y tope de páginas: `CONECTOR_TAM_PAGINA` y `CONECTOR_MAX_PAGINAS`.
+    """
+    from app.core.config import settings
+    tam, tope = int(settings.CONECTOR_TAM_PAGINA), int(settings.CONECTOR_MAX_PAGINAS)
+    elementos, continuar = [], None
+    for _ in range(max(1, tope)):
+        r = listar(limit=tam, _continue=continuar) if continuar else listar(limit=tam)
+        elementos += list(r.items or [])
+        continuar = getattr(r.metadata, "_continue", None) if r.metadata else None
+        if not continuar:
+            return elementos
+    _anotar_error("K8s paginación", RuntimeError(f"tope de {tope} páginas"))
+    return elementos
+
+
+def probar_kubernetes(provider_config: dict[str, Any]) -> dict[str, Any]:
+    """Prueba de conexión: versión del clúster y permiso de listar nodos y namespaces (1 elemento)."""
+    from kubernetes import client as k8s_client
+    with _cliente_kubernetes(provider_config) as api:
+        version = k8s_client.VersionApi(api).get_code()
+        v1 = k8s_client.CoreV1Api(api)
+        v1.list_node(limit=1)
+        v1.list_namespace(limit=1)
+    return {"ok": True, "verificado": "credencial_y_uso", "version": version.git_version}
 
 
 def _ip_interna(estado) -> str:
@@ -258,19 +295,18 @@ def discover_kubernetes(provider_config: dict[str, Any]) -> list[dict[str, Any]]
             "El proveedor Kubernetes requiere: pip install kubernetes"
         ) from exc
 
-    _cargar_kubeconfig(provider_config)
-    v1 = k8s_client.CoreV1Api()
     descubiertos: list[dict] = []
-
-    for listar, convertir, que in (
-        (v1.list_node, _nodo_como_ci, "nodes"),
-        (v1.list_namespace, _namespace_como_ci, "namespaces"),
-    ):
-        try:
-            descubiertos += [convertir(item) for item in listar().items]
-        except Exception as exc:
-            logger.debug("discover_kubernetes: excepcion ignorada", exc_info=True)
-            _anotar_error(f"K8s {que}", exc)
+    with _cliente_kubernetes(provider_config) as api:
+        v1 = k8s_client.CoreV1Api(api)
+        for listar, convertir, que in (
+            (v1.list_node, _nodo_como_ci, "nodes"),
+            (v1.list_namespace, _namespace_como_ci, "namespaces"),
+        ):
+            try:
+                descubiertos += [convertir(item) for item in _listar_paginado(listar)]
+            except Exception as exc:
+                logger.debug("discover_kubernetes: excepcion ignorada", exc_info=True)
+                _anotar_error(f"K8s {que}", exc)
 
     logger.info("K8s discovery: %d activos encontrados", len(descubiertos))
     return descubiertos
@@ -838,6 +874,31 @@ def jobs_de_un_proveedor(
     total = q.count()
     filas = q.offset((page - 1) * page_size).limit(page_size).all()
     return filas, total
+
+
+def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
+    """Prueba de conexión de un proveedor de descubrimiento, sin guardar nada (PENDIENTE 47).
+
+    Kubernetes: versión del clúster y permiso de listar (probado contra k3s). Las
+    conexiones de escaneo (`sw_*`): la prueba de `escaneos` (SSH probado contra OpenSSH).
+    El resto (AWS, vSphere, Azure, GCP, SNMP) aún no tiene prueba propia: lo dice el
+    código `cmdb_discovery_sin_prueba` y su barrido real se ve en el job.
+    Nunca devuelve el texto del error remoto: solo su clase o el estado HTTP.
+    """
+    from app.services.cmdb.parser import load_config
+    tipo = provider.provider_type or ""
+    if tipo.startswith("sw_"):
+        from app.services.cmdb_software.escaneos import probar
+        return probar(None, provider)
+    if tipo != PROVIDER_K8S:
+        return {"ok": False, "code": "cmdb_discovery_sin_prueba"}
+    try:
+        return probar_kubernetes(load_config(provider))
+    except ImportError:
+        return {"ok": False, "code": "sw_dependencia_no_instalada", "paquete": "kubernetes"}
+    except Exception as exc:  # noqa: BLE001 - la prueba informa, no rompe
+        logger.info("probar_proveedor k8s: %s", type(exc).__name__)
+        return {"ok": False, "error": type(exc).__name__, "status": getattr(exc, "status", None)}
 
 
 def run_discovery_for_provider(db: Session, provider: CMDBDiscoveryProvider,

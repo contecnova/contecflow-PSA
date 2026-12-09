@@ -148,6 +148,12 @@ código listo para meter la credencial. Tabla medida en
   decir por qué.
 - **Escaneo por SSH.** Probado contra OpenSSH en Docker: inventario, `known_hosts`, clave de equipo rechazada y
   contraseña mala. Si la conexión falla, se cierra el cliente (antes su hilo quedaba vivo).
+- **Descubrimiento de Kubernetes de la CMDB.** Probado contra k3s. Cada empresa usa su propio cliente: antes se
+  cambiaba la configuración global del paquete `kubernetes`, y dos descubrimientos a la vez podían cruzarse. Ahora
+  pagina con `limit`/`continue` (`CONECTOR_TAM_PAGINA`, con tope `CONECTOR_MAX_PAGINAS`). Hay una ruta nueva,
+  `POST /sd/cmdb/discovery/providers/{id}/test` (`cmdb.administrar`), que prueba la conexión sin guardar nada:
+  Kubernetes y las conexiones de escaneo. Para los demás tipos responde `cmdb_discovery_sin_prueba`. `kubernetes`
+  pasa a `requirements.txt`.
 
 ## Rendimiento con volumen real: relaciones que cargaban de más y lecturas de auditoría (PENDIENTE 60, 09-12-2026; migración 287)
 
