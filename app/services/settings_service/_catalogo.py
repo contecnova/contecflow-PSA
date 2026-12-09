@@ -495,6 +495,12 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("PORTAL_CHAT_RECORDING_RETENTION_DAYS", "int", "Portal chat — days recordings are kept (legal hold prevails)"),
         ("PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS", "int", "Portal chat — days transcripts are kept (legal hold prevails)"),
         ("PORTAL_CHAT_RECORDING_NOTICE", "str", "Portal chat — recording notice the customer accepts (empty: default text)"),
+        # PENDIENTE 51 (09-12-2026, migración 286): grabación y transcripción en el servidor (egress de LiveKit).
+        ("PORTAL_CHAT_RECORDING_SERVER_ENABLED", "bool", "Portal chat — record consented calls on the server (LiveKit egress; credentials in Integrations › livekit_egress)"),
+        ("PORTAL_CHAT_RECORDING_AUDIO_ONLY", "bool", "Portal chat — server recording is audio only (off: audio and video)"),
+        ("PORTAL_CHAT_RECORDING_CLASSIFICATION", "str", "Portal chat — classification of recordings and transcripts in Documents (publico, interno, confidencial, restringido)"),
+        ("PORTAL_CHAT_RECORDING_MAX_MB", "int", "Portal chat — maximum size of a server recording (MB)"),
+        ("PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS", "int", "Portal chat — attempts to transcribe a server recording before giving up"),
     ],
     "security_network": [
         ("TRUST_PROXY_HEADERS", "bool", "Trust X-Forwarded-* headers"),

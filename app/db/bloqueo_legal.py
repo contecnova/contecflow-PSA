@@ -772,6 +772,15 @@ TIPOS: dict[str, Tipo] = {
     "collaboration_recordings": Tipo(_grabacion_de_llamada, lambda M: func.coalesce(M.ended_at, M.created_at),
                                      lambda M: M.ended_at.isnot(None), ("id", "call_id")),
     "collaboration_transcripts": Tipo(_transcripcion_de_llamada, lambda M: M.created_at, None, ("id", "call_id")),
+    # PENDIENTE 51 (09-12-2026, migración 286): audio y transcripción de las llamadas del portal grabadas en el
+    # servidor (documentos del gestor del módulo `grabacion_portal`), desde su alta. Además de las políticas
+    # generales, `grabacion.purgar_caducadas` aplica los días del grupo `portal_chat`; las dos respetan el bloqueo,
+    # que se pone por documento, por grabación o por llamada.
+    "portal_call_server_recordings": Tipo(_documento, lambda M: M.created_at, _de_modulo("grabacion_portal"),
+                                          ("id", "server_recording_id", "call_id"), modulo="grabacion_portal",
+                                          traduccion={"id": ("col", "id"),
+                                                      "server_recording_id": ("enlace", "portal_call_recording"),
+                                                      "call_id": ("meta", "llamada")}),
     # Migracion 212 (certificaciones): evidencias (desde su alta), auditorias cerradas
     # (con hallazgos y CAPA en cascada; desde el cierre), programas cerrados, incidentes
     # NIS2 cerrados o descartados (con sus comunicaciones), auditores externos (dato

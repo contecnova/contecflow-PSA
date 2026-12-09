@@ -12,6 +12,8 @@ Se leen por empresa con respaldo global y de entorno (`app/core/config.py`).
 - Grabación (24-11-2026, migración 214): apagada por defecto; con ella, el
   operador puede proponer grabar y solo se graba con el consentimiento del
   cliente (`grabacion.py`). Transcripción, días de retención y texto del aviso.
+- Grabación en el servidor (PENDIENTE 51, migración 286, `grabacion_en_servidor.py`): apagada por defecto; solo
+  audio o audio y vídeo, clasificación de los ficheros (D6), tamaño máximo y reintentos de la transcripción.
 """
 from __future__ import annotations
 
@@ -42,6 +44,12 @@ class AjustesDelChat:
     dias_grabaciones: int = 90
     dias_transcripciones: int = 365
     aviso_de_grabacion: str = ""
+    # PENDIENTE 51 (09-12-2026, migración 286): grabación y transcripción en el servidor (egress de LiveKit).
+    grabacion_en_servidor: bool = False
+    solo_audio: bool = True
+    clasificacion_grabaciones: str = "confidencial"
+    max_mb_grabacion: int = 500
+    intentos_transcripcion: int = 3
 
     def salida(self) -> dict:
         d = asdict(self)
@@ -49,6 +57,7 @@ class AjustesDelChat:
             "recording_enabled": d["llamadas"] and d["grabacion"],
             "transcription_enabled": d["llamadas"] and d["grabacion"] and d["transcripcion"],
             "recording_notice": d["aviso_de_grabacion"],
+            "server_recording_enabled": d["llamadas"] and d["grabacion"] and d["grabacion_en_servidor"],
             "calls_enabled": d["llamadas"],
             "video_enabled": d["llamadas"] and d["video"],
             "attachments_enabled": d["adjuntos"],
@@ -105,4 +114,19 @@ def leer(db: Session, organization_id: Optional[str]) -> AjustesDelChat:
         dias_transcripciones=max(1, _i("PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS")),
         aviso_de_grabacion=(get_runtime_str(db, "PORTAL_CHAT_RECORDING_NOTICE", organization_id)
                             or getattr(settings, "PORTAL_CHAT_RECORDING_NOTICE", "") or "").strip()[:2000],
+        grabacion_en_servidor=_b("PORTAL_CHAT_RECORDING_SERVER_ENABLED"),
+        solo_audio=_b("PORTAL_CHAT_RECORDING_AUDIO_ONLY"),
+        clasificacion_grabaciones=_clasificacion(get_runtime_str(db, "PORTAL_CHAT_RECORDING_CLASSIFICATION",
+                                                                 organization_id)),
+        max_mb_grabacion=max(1, _i("PORTAL_CHAT_RECORDING_MAX_MB")),
+        intentos_transcripcion=max(1, _i("PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS")),
     )
+
+
+def _clasificacion(valor: Optional[str]) -> str:
+    """Clasificación de las grabaciones (D6); una que no es del catálogo cae a la del entorno."""
+    from app.services.documentos.comun import CLASIFICACIONES
+    for v in ((valor or "").strip().lower(), str(getattr(settings, "PORTAL_CHAT_RECORDING_CLASSIFICATION", ""))):
+        if v in CLASIFICACIONES:
+            return v
+    return CLASIFICACIONES[-2]

@@ -30,6 +30,11 @@ la grabación es una `CollaborationRecording` y la transcripción la
 `en_vivo` la ronda guarda el inicio y el fin (la sala es de LiveKit, como en el
 chat interno; sin transcripción en el servidor para esos dos canales).
 
+PENDIENTE 51 (09-12-2026, migración 286): con `PORTAL_CHAT_RECORDING_SERVER_ENABLED`, los tres canales graban
+además EN EL SERVIDOR con el egress de LiveKit de la empresa y transcriben con su STT
+(`grabacion_en_servidor.py`): arranca en `_iniciar` (todos consintieron), se para en `_parar` (retirada,
+operador o colgar) y entra en la retención, la copia y la supresión RGPD de aquí.
+
 GRC: auditoría (`audit_logs`, recurso `portal_call_recording`: propuesta,
 consentimiento dado/denegado/retirado, inicio/fin, descargas), retención por
 empresa (`purgar_caducadas`, en la pasada diaria de `retencion.pasada_diaria`)
@@ -205,6 +210,7 @@ def estado(db: Session, llamada: Llamada, *, cliente=None) -> dict:
     ronda, filas = _ronda_actual(db, llamada)
     mia = next((f for f in filas if cliente is not None and f.client_user_id == cliente.id), None)
     transcribir = bool(filas) and filas[0].purpose == "recording_transcript"
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     return {
         "channel": llamada.canal, "call_id": llamada.id, "conversation_id": llamada.conversation_id,
         "with_clients": bool(llamada.clientes),
@@ -220,6 +226,9 @@ def estado(db: Session, llamada: Llamada, *, cliente=None) -> dict:
                      for f in filas],
         "my_consent": mia.status if mia is not None else None,
         "pending_for_me": bool(mia is not None and mia.status == "pending" and _abierta(filas)),
+        # PENDIENTE 51: grabación en el servidor (el estado técnico, solo al operador).
+        "server_recording_enabled": bool(aj.llamadas and aj.grabacion and aj.grabacion_en_servidor),
+        "server_recording": servidor.estado(db, llamada, ronda) if cliente is None else None,
     }
 
 
@@ -371,6 +380,10 @@ def retirar(db: Session, cliente, llamada: Llamada, *, ip: Optional[str] = None,
 # ── Inicio y fin de la grabación ─────────────────────────────────────────────
 
 def _iniciar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConsent]) -> None:
+    # PENDIENTE 51: primero el servidor (409 `rgpd_grabacion_limitada` si un cliente tiene limitado el tratamiento:
+    # no se graba nada y la respuesta no se guarda).
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
+    en_servidor = servidor.iniciar(db, llamada, filas)
     ahora = _ahora()
     grabacion_id = None
     if llamada.canal == "colaboracion":
@@ -389,7 +402,8 @@ def _iniciar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConse
         f.recording_started_at = ahora
         f.recording_id = grabacion_id
     _auditar(db, llamada, "recording_started", datos={"round": filas[0].round, "recording_id": grabacion_id,
-                                                       "purpose": filas[0].purpose})
+                                                       "purpose": filas[0].purpose,
+                                                       "server": getattr(en_servidor, "status", None)})
 
 
 def _parar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConsent], *, motivo: str,
@@ -399,6 +413,8 @@ def _parar(db: Session, llamada: Llamada, filas: list[PortalCallRecordingConsent
         if f.recording_started_at is not None and f.recording_ended_at is None:
             f.recording_ended_at = ahora
     rec_id = next((f.recording_id for f in filas if f.recording_id), None)
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
+    servidor.parar(db, llamada, filas[0].round, motivo=motivo, usuario=usuario)
     if llamada.canal == "colaboracion":
         if rec_id:
             from app.models.collaboration import CollaborationRecording
@@ -475,6 +491,14 @@ def descargar_transcripcion(db: Session, usuario, llamada: Llamada) -> tuple[byt
                                                      CollaborationTranscript.organization_id == llamada.organization_id
                                                      ).first()
         texto = t.text if t is not None else ""
+    if not texto:
+        # PENDIENTE 51: la transcripción en el servidor de la última ronda que la tenga.
+        from app.services.documentos import adjuntos
+        from app.services.portal_conversation_service import grabacion_en_servidor as servidor
+        fila = next((f for f in reversed(servidor.de_la_llamada(db, llamada)) if f.transcript_document_id), None)
+        doc = adjuntos.uno(db, servidor.MODULO, fila.transcript_document_id, llamada.organization_id) if fila else None
+        version = adjuntos.cabeza(doc) if doc is not None else None
+        texto = adjuntos.leer(version).decode("utf-8", "replace") if version is not None else ""
     if not texto:
         raise error(404, "no_encontrado", detail="Transcripción no encontrada", que="transcripcion")
     _auditar(db, llamada, "transcript_downloaded", usuario=usuario, datos={"bytes": len(texto.encode("utf-8"))})
@@ -553,6 +577,9 @@ def purgar_caducadas(db: Session, organization_id: str) -> dict:
     for f in q.all():
         db.delete(f)
         informe["consents"] += 1
+    # PENDIENTE 51: audio y transcripción en el servidor (documentos del gestor), con el mismo bloqueo.
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
+    informe.update(servidor.vencidas(db, organization_id, aj, bloqueos))
     if any(informe.values()):
         from app.services.audit import audit_log
         entrada = audit_log(db, None, "portal_recording.retention_purge", RECURSO, None, "retention",
@@ -565,12 +592,14 @@ def purgar_caducadas(db: Session, organization_id: str) -> dict:
 # ── RGPD (copia y supresión del usuario del portal) ──────────────────────────
 
 def copia_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     if not client_ids:
-        return {"portal_call_recordings": {"consents": []}}
+        return {"portal_call_recordings": {"consents": [], "server_recordings": []}}
     filas = db.query(PortalCallRecordingConsent).filter(
         PortalCallRecordingConsent.organization_id == org,
         PortalCallRecordingConsent.client_user_id.in_(client_ids)).all()
-    return {"portal_call_recordings": {"consents": [_fila(f) for f in filas]}}
+    return {"portal_call_recordings": {"consents": [_fila(f) for f in filas],
+                                       "server_recordings": servidor.copia_rgpd(db, client_ids, org)}}
 
 
 def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: list[str], org: str) -> None:
@@ -582,6 +611,8 @@ def exigir_sin_bloqueo_legal_rgpd(db: Session, client_ids: list[str], org: str) 
     bloqueos = bloqueos_activos(db, org)
     if not bloqueos:
         return
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
+    servidor.exigir_sin_bloqueo_legal(db, client_ids, org)
     M = PortalCallRecordingConsent
     base = db.query(M).filter(M.organization_id == org, M.client_user_id.in_(client_ids))
     if base.filter(_condicion_bloqueada("portal_call_recording_consents", M, bloqueos)).first() is not None:
@@ -604,9 +635,11 @@ def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
     Comprueba antes el bloqueo legal (409). No hace commit (lo hace la solicitud RGPD).
     """
     from app.models.collaboration import CollaborationRecording, CollaborationTranscript
+    from app.services.portal_conversation_service import grabacion_en_servidor as servidor
     if not client_ids:
-        return {"consents": 0, "recordings": 0, "transcripts": 0}
+        return {"consents": 0, "recordings": 0, "transcripts": 0, "server_recordings": 0, "server_documents": 0}
     exigir_sin_bloqueo_legal_rgpd(db, client_ids, org)
+    en_servidor = servidor.suprimir_rgpd(db, client_ids, org)
     M = PortalCallRecordingConsent
     filas = db.query(M).filter(M.organization_id == org, M.client_user_id.in_(client_ids)).all()
     grabaciones = {f.recording_id for f in filas if f.recording_id}
@@ -625,4 +658,4 @@ def suprimir_rgpd(db: Session, client_ids: list[str], org: str) -> dict:
     for f in filas:
         db.delete(f)
     db.flush()
-    return {"consents": len(filas), "recordings": n_grab, "transcripts": n_trans}
+    return {"consents": len(filas), "recordings": n_grab, "transcripts": n_trans, **en_servidor}

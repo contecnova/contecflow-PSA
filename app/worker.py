@@ -1220,9 +1220,17 @@ def conocimiento_salud():
 
 @celery_app.task(name="app.worker.documentos_transcribir")
 def documentos_transcribir():
-    """Gestor documental F5: transcribe los vídeos y audios pendientes (STT propio; local si pasa del tope)."""
+    """Gestor documental F5: transcribe los vídeos y audios pendientes (STT propio; local si pasa del tope).
+
+    PENDIENTE 51 (09-12-2026): y las llamadas del portal grabadas en el servidor que esperan transcripción (o no
+    tenían STT permitido), con la misma regla D6."""
     from app.services.conocimiento.medios import transcribir_pendientes
-    return _por_organizacion("documentos_transcribir", transcribir_pendientes)
+    from app.services.portal_conversation_service import grabacion_en_servidor
+
+    def _las_dos(db, org):
+        return {"documentos": transcribir_pendientes(db, org),
+                "llamadas_del_portal": grabacion_en_servidor.transcribir_pendientes(db, org)}
+    return _por_organizacion("documentos_transcribir", _las_dos)
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

@@ -69,7 +69,7 @@ PROCESS_CATALOGUE: list[dict] = [
     {"key": "portal_conversation", "category": "servicedesk", "icon": "💬",
      "name": "Conversación del portal (chat y llamadas)",
      "description": "Chat operador-cliente (conversaciones formales, chat de colaboración y chat en vivo de Soporte): adjuntos validados (contenido, AV/DLP, tipos y tamaño por empresa); llamada o videollamada solo iniciada por el operador, el cliente acepta o rechaza; grabación solo si la empresa la permite, la propone el operador y el cliente consiente (puede retirarlo).",
-     "steps": ["Mensaje del cliente", "Validar adjuntos (contenido, AV/DLP)", "Política GRC y aprobación", "Respuesta del operador", "Operador inicia llamada o videollamada", "Cliente acepta o rechaza", "Consentimiento de grabación del cliente (opcional; retirable)", "Llamada y cierre", "Conversación atendida"]},
+     "steps": ["Mensaje del cliente", "Validar adjuntos (contenido, AV/DLP)", "Política GRC y aprobación", "Respuesta del operador", "Operador inicia llamada o videollamada", "Cliente acepta o rechaza", "Consentimiento de grabación del cliente (opcional; retirable)", "Grabación en el servidor y transcripción (egress de la empresa; lo confidencial, solo STT local)", "Llamada y cierre", "Conversación atendida"]},
     {"key": "escalation_routing", "category": "servicedesk", "icon": "🚨",
      "name": "Escalado",
      "description": "Reglas de escalado por SLA, prioridad y on-call.",

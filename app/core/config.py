@@ -680,6 +680,14 @@ class Settings(
     PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS: int = Field(default=365, env="PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS")
     # Texto del aviso que acepta el cliente (vacío: el texto por defecto en su idioma).
     PORTAL_CHAT_RECORDING_NOTICE: str = Field(default="", env="PORTAL_CHAT_RECORDING_NOTICE")
+    # PENDIENTE 51 (09-12-2026, migración 286, docs/portal/CHAT_DEL_PORTAL.md §12.1): grabar y transcribir en el
+    # servidor con el egress de LiveKit de la empresa (credenciales `livekit_egress`). Apagado por defecto.
+    PORTAL_CHAT_RECORDING_SERVER_ENABLED: bool = Field(default=False, env="PORTAL_CHAT_RECORDING_SERVER_ENABLED")
+    PORTAL_CHAT_RECORDING_AUDIO_ONLY: bool = Field(default=True, env="PORTAL_CHAT_RECORDING_AUDIO_ONLY")
+    # Clasificación de los ficheros en el gestor (D6: por encima del tope de IA externa, solo STT local).
+    PORTAL_CHAT_RECORDING_CLASSIFICATION: str = Field(default="confidencial", env="PORTAL_CHAT_RECORDING_CLASSIFICATION")
+    PORTAL_CHAT_RECORDING_MAX_MB: int = Field(default=500, env="PORTAL_CHAT_RECORDING_MAX_MB")
+    PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS: int = Field(default=3, env="PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS")
 
     # NOTE: OpenAI fallback key & STT models live in AISettingsMixin.
 

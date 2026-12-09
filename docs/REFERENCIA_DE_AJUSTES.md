@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **852 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **859 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -216,6 +216,11 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `PORTAL_CHAT_RECORDING_RETENTION_DAYS` | `90` | Chat del portal: días que se guardan las grabaciones (prevalece el bloqueo legal). |
 | `PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS` | `365` | Chat del portal: días que se guardan las transcripciones (prevalece el bloqueo legal). |
 | `PORTAL_CHAT_RECORDING_NOTICE` | `''` | Chat del portal: texto del aviso de grabación que acepta el cliente (vacío: texto por defecto en su idioma). |
+| `PORTAL_CHAT_RECORDING_SERVER_ENABLED` | `False` | Chat del portal: grabar en el servidor las llamadas con consentimiento (egress de LiveKit de la empresa; PENDIENTE 51, docs/portal/CHAT_DEL_PORTAL.md §12.1). |
+| `PORTAL_CHAT_RECORDING_AUDIO_ONLY` | `True` | Chat del portal: la grabación en el servidor es solo audio (OGG); apagado, audio y vídeo (MP4). |
+| `PORTAL_CHAT_RECORDING_CLASSIFICATION` | `'confidencial'` | Chat del portal: clasificación de grabaciones y transcripciones en el gestor (D6: por encima del tope de IA externa, solo STT local). |
+| `PORTAL_CHAT_RECORDING_MAX_MB` | `500` | Chat del portal: tamaño máximo (MB) que se descarga del egress. |
+| `PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS` | `3` | Chat del portal: intentos de transcribir una grabación en el servidor antes de darla por fallida. |
 | `STT_PROVIDER` | `''` | Proveedor de voz a texto: `ia` (un proveedor del centro de IA), `whisper_local`, `openai`, `azure`, `google`; vacío = el primero disponible en ese orden (desde el 04-12-2026 ya no es `openai`). |
 | `STT_PROVEEDOR_ID` | `''` | Proveedor del centro de IA que transcribe (vacío: el primero activo con voz a texto, los locales primero). |
 | `STT_MODELO` | `''` | Modelo de voz a texto de ese proveedor (sin él solo vale el predeterminado de un proveedor únicamente de voz a texto). |
@@ -963,7 +968,7 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 521 claves** (medido el 09-12-2026; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 528 claves** (medido el 09-12-2026; PENDIENTE 51: +5 del grupo `portal_chat`; +2 de otros cambios del mismo día que ya tenían fila; antes 521; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.
@@ -1277,6 +1282,11 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 gru
 | portal_chat | PORTAL_CHAT_RECORDING_RETENTION_DAYS | int | 90 | Días que se guardan las grabaciones | en vivo (pasada diaria de retención) |
 | portal_chat | PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS | int | 365 | Días que se guardan las transcripciones | en vivo (pasada diaria de retención) |
 | portal_chat | PORTAL_CHAT_RECORDING_NOTICE | str | vacío | Texto del aviso de grabación | en vivo |
+| portal_chat | PORTAL_CHAT_RECORDING_SERVER_ENABLED | bool | false | Grabar en el servidor (egress de LiveKit; credenciales `livekit_egress`; PENDIENTE 51) | en vivo (`portal_conversation_service/grabacion_en_servidor.py`) |
+| portal_chat | PORTAL_CHAT_RECORDING_AUDIO_ONLY | bool | true | Solo audio (apagado: audio y vídeo) | en vivo |
+| portal_chat | PORTAL_CHAT_RECORDING_CLASSIFICATION | str | `confidencial` | Clasificación de grabaciones y transcripciones en el gestor (D6) | en vivo |
+| portal_chat | PORTAL_CHAT_RECORDING_MAX_MB | int | 500 | Tamaño máximo de una grabación en el servidor (MB) | en vivo |
+| portal_chat | PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS | int | 3 | Intentos de transcripción antes de darla por fallida | en vivo (y pasada `documentos-transcribir`) |
 | security_network | TRUST_PROXY_HEADERS | bool | false | Confiar en `X-Forwarded-*` para la IP del cliente | en vivo (solo global) |
 | security_network | TRUSTED_PROXY_CIDRS | str | `127.0.0.1/32,::1/128` | Proxies cuyas `X-Forwarded-*` son de confianza | en vivo (solo global) |
 | ui_branding | WEBAUTHN_RP_NAME | str | `Contecflow PSA` | Nombre visible de la parte confiante (relying party) de WebAuthn | en vivo (`auth_mfa`) |

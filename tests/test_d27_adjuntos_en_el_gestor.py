@@ -96,7 +96,8 @@ def test_ESTRUCTURAL_cada_modulo_tiene_tipo_de_sistema_y_tipo_legal():
     from app.services.documentos.adjuntos import MODULOS
     from app.services.documentos.tipos import PREFIJO_DE_SISTEMA
     assert set(MODULOS) == {"gastos", "cuaderno", "chat", "chat_portal", "chat_en_vivo", "portal_cliente",
-                            "proveedores", "demanda"}   # demanda: PENDIENTE 27 (migración 268)
+                            "proveedores", "demanda",   # demanda: PENDIENTE 27 (migración 268)
+                            "grabacion_portal"}         # PENDIENTE 51 (migración 286): llamadas grabadas en el servidor
     for m in MODULOS.values():
         assert m.tipo.startswith(PREFIJO_DE_SISTEMA)
         assert set(m.nombres) == {"es", "en", "zh"} and all(m.nombres.values())

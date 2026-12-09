@@ -169,6 +169,21 @@ MODULOS: dict[str, Modulo] = {
             _c("subido_por_cliente", "texto", "Subido por el cliente (usuario del portal)",
                "Uploaded by the client (portal user)", "由客户上传(门户用户)"),
             _c("subido_por", "texto", "Subido por", "Uploaded by", "上传者"))),
+    # PENDIENTE 51 (09-12-2026, migración 286): audio y transcripción de una llamada del portal grabada en el
+    # servidor con el consentimiento de todos (`portal_conversation_service.grabacion_en_servidor`).
+    "grabacion_portal": Modulo(
+        "grabacion_portal", "sistema_grabacion_de_llamada_del_portal",
+        {"es": "Grabación de llamada del portal", "en": "Portal call recording", "zh": "门户通话录音"},
+        ALMACEN_DOCUMENTOS,
+        {"portal_call_recording": ("app.models.grabacion_con_clientes", "PortalCallServerRecording")},
+        "portal_call_server_recordings",
+        campos=(
+            _c("canal", "texto", "Chat del portal", "Portal chat", "门户聊天"),
+            _c("llamada", "texto", "Llamada", "Call", "通话"),
+            _c("ronda", "numero", "Ronda de consentimiento", "Consent round", "同意轮次"),
+            _c("rol", "lista", "Contenido (audio o transcripción)", "Content (audio or transcript)", "内容(音频或转录)"),
+            _c("proveedor_stt", "texto", "Proveedor de voz a texto", "Speech-to-text provider", "语音转文字提供方"),
+            _c("local", "booleano", "Transcrito en local", "Transcribed locally", "本地转录"))),
 }
 
 

@@ -10,16 +10,19 @@
  * - Cliente: diálogo de consentimiento con el aviso (Aceptar / No aceptar) y,
  *   mientras se graba, «Retirar consentimiento» (la grabación se para al momento).
  * - Todos: indicador «Grabando» visible mientras se graba.
+ * - PENDIENTE 51 (09-12-2026): operador, estado de la grabación EN EL SERVIDOR (egress de LiveKit) y de su
+ *   transcripción, con la descarga del audio y del texto (`clientes.gestionar`; auditadas en el servidor).
  *
  * El servidor impone las reglas (`app/services/portal_conversation_service/
  * grabacion.py`); aquí solo se pinta el estado y se piden los cambios.
  * Textos `governedconversations.grabacion_*` (operador es/en/zh y portal en 8 idiomas).
  */
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
-import { Circle, Disc, ShieldCheck } from 'lucide-react'
+import { Circle, Disc, Download, ShieldCheck } from 'lucide-react'
 import type { AxiosInstance } from 'axios'
 import { Button, Modal, PieDeModal, StatusBadge } from '../ui'
 import { POLL_FAST_MS } from '../../constants/timings'
+import { downloadBlob } from '../../utils/helpers'
 
 type T = (clave: string, vars?: Record<string, string | number>) => string
 export type CanalDeGrabacion = 'colaboracion' | 'conversacion' | 'en_vivo'
@@ -40,6 +43,24 @@ export interface EstadoDeGrabacion {
   retention_days: number
   my_consent: string | null
   pending_for_me: boolean
+  /** PENDIENTE 51: grabación en el servidor (solo la recibe el operador). */
+  server_recording_enabled?: boolean
+  server_recording?: GrabacionEnServidor | null
+}
+
+export interface GrabacionEnServidor {
+  id: string
+  round: number
+  status: 'starting' | 'active' | 'ending' | 'stored' | 'failed'
+  error_code: string | null
+  transcript_status: 'none' | 'pending' | 'done' | 'no_stt' | 'failed'
+  has_audio: boolean
+  has_transcript: boolean
+  transcript_local: boolean | null
+}
+
+const TIPO_DE_ESTADO: Record<GrabacionEnServidor['status'], 'info' | 'danger' | 'success' | 'warning'> = {
+  starting: 'info', active: 'danger', ending: 'info', stored: 'success', failed: 'warning',
 }
 
 export interface GrabacionDeLlamadaProps {
@@ -85,7 +106,14 @@ export function useGrabacionDeLlamada({ http, canal, callId, lado, idioma }: Omi
     ...alTerminar,
   })
   const retirar = useMutation({ mutationFn: () => http.post(`${base}/withdraw`).then(datos<EstadoDeGrabacion>), ...alTerminar })
-  return { estado: estado.data, proponer, parar, responder, retirar }
+  const descargar = useMutation({
+    mutationFn: async ({ id, que }: { id: string; que: 'audio' | 'transcript' }) => {
+      const r = await http.get(`${base}/server-recordings/${encodeURIComponent(id)}/${que}`, { responseType: 'blob' })
+      const nombre = /filename\*=UTF-8''([^;]+)/.exec(String(r.headers?.['content-disposition'] ?? ''))?.[1]
+      downloadBlob(r.data as Blob, nombre ? decodeURIComponent(nombre) : que)
+    },
+  })
+  return { estado: estado.data, proponer, parar, responder, retirar, descargar }
 }
 
 /** Indicador «Grabando» (rojo, con punto) visible a todos los de la llamada. */
@@ -139,6 +167,11 @@ export default function GrabacionDeLlamada(props: GrabacionDeLlamadaProps) {
         </div>
       )}
 
+      {lado === 'operador' && e.server_recording && (
+        <GrabacionEnElServidor s={e.server_recording} t={t} ocupado={g.descargar.isPending}
+          onDescargar={(que) => g.descargar.mutate({ id: e.server_recording!.id, que })} />
+      )}
+
       {lado === 'cliente' && e.recording && e.my_consent === 'granted' && (
         <div className="chat-grabacion__acciones">
           <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => g.retirar.mutate()}>
@@ -164,6 +197,35 @@ export default function GrabacionDeLlamada(props: GrabacionDeLlamadaProps) {
             </PieDeModal>
           </div>
         </Modal>
+      )}
+    </div>
+  )
+}
+
+/** PENDIENTE 51: estado de la grabación en el servidor y de su transcripción, con las descargas (operador). */
+function GrabacionEnElServidor({ s, t, ocupado, onDescargar }: {
+  s: GrabacionEnServidor; t: T; ocupado: boolean; onDescargar: (que: 'audio' | 'transcript') => void
+}) {
+  return (
+    <div className="chat-grabacion__acciones" role="status" aria-live="polite">
+      <StatusBadge kind={TIPO_DE_ESTADO[s.status]} caps={false}
+        title={s.error_code ? t(`err_srv.${s.error_code}`) : undefined}>
+        {t('governedconversations.grabacion_servidor', { estado: t(`governedconversations.grabacion_servidor_${s.status}`) })}
+      </StatusBadge>
+      {s.transcript_status !== 'none' && (
+        <StatusBadge kind={s.transcript_status === 'done' ? 'success' : s.transcript_status === 'pending' ? 'info' : 'warning'} caps={false}>
+          {t(`governedconversations.grabacion_transcripcion_${s.transcript_status}`)}
+        </StatusBadge>
+      )}
+      {s.has_audio && (
+        <Button size="sm" variant="ghost" icon={<Download />} disabled={ocupado} onClick={() => onDescargar('audio')}>
+          {t('governedconversations.grabacion_descargar_audio')}
+        </Button>
+      )}
+      {s.has_transcript && (
+        <Button size="sm" variant="ghost" icon={<Download />} disabled={ocupado} onClick={() => onDescargar('transcript')}>
+          {t('governedconversations.grabacion_descargar_transcripcion')}
+        </Button>
       )}
     </div>
   )

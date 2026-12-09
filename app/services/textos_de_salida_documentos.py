@@ -21,3 +21,16 @@ TEXTOS_DOCUMENTOS: dict = {}
 for _clave, ((_t_es, _t_en, _t_zh), (_c_es, _c_en, _c_zh)) in _AVISOS.items():
     TEXTOS_DOCUMENTOS[f"documentos.aviso.{_clave}"] = {"es": _t_es, "en": _t_en, "zh": _t_zh}
     TEXTOS_DOCUMENTOS[f"documentos.aviso.{_clave}_cuerpo"] = {"es": _c_es, "en": _c_en, "zh": _c_zh}
+
+# PENDIENTE 51 (09-12-2026, docs/portal/CHAT_DEL_PORTAL.md §12.1): títulos de los documentos del gestor con la
+# grabación y la transcripción en el servidor de una llamada del portal (módulo `grabacion_portal`).
+TEXTOS_DOCUMENTOS.update({
+    "documentos.grabacion_portal.audio": {
+        "es": "Grabación de llamada con cliente · {fecha} · ronda {ronda}",
+        "en": "Client call recording · {fecha} · round {ronda}",
+        "zh": "客户通话录音 · {fecha} · 第 {ronda} 轮"},
+    "documentos.grabacion_portal.transcripcion": {
+        "es": "Transcripción de llamada con cliente · {fecha} · ronda {ronda}",
+        "en": "Client call transcript · {fecha} · round {ronda}",
+        "zh": "客户通话转录 · {fecha} · 第 {ronda} 轮"},
+})

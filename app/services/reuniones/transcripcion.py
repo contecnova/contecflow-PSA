@@ -53,9 +53,18 @@ def _ia_local(db: Session, org: Optional[str]) -> bool:
         return False
 
 
+def es_local(db: Session, org: Optional[str], proveedor: str) -> bool:
+    """El proveedor no saca el audio de la red: whisper local o el del centro de IA con dirección local."""
+    from app.services.reuniones.config import STT_LOCALES
+    base = (proveedor or "").split(":", 1)[0]
+    return base in STT_LOCALES or (base == "ia" and _ia_local(db, org))
+
+
 def transcribir(db: Session, org: Optional[str], datos: bytes, nombre: str, mime: str,
-                idioma: Optional[str] = None):
-    """`STTResult` del primer proveedor permitido y disponible que lo consiga."""
+                idioma: Optional[str] = None, *, solo_locales: bool = False):
+    """`STTResult` del primer proveedor permitido y disponible que lo consiga.
+
+    `solo_locales` (PENDIENTE 51, D6): lo confidencial nunca a un STT externo, aunque la empresa lo permita."""
     from app.services.stt import STTError, get_stt_provider
     if org:
         from app.services.ai_provider_service import _exigir_presupuesto
@@ -63,6 +72,8 @@ def transcribir(db: Session, org: Optional[str], datos: bytes, nombre: str, mime
     ultimo: Optional[Exception] = None
     probados = 0
     for nombre_p in proveedores_permitidos(db, org):
+        if solo_locales and not es_local(db, org, nombre_p):
+            continue
         try:
             proveedor = get_stt_provider(nombre_p, db=db, org_id=org)
         except Exception as exc:  # noqa: BLE001 - un proveedor mal configurado no tumba los demás

@@ -292,7 +292,7 @@ from app.models.certificaciones import (  # noqa: F401,E402
 )
 # Grabación con consentimiento de las llamadas con clientes del portal (rev. 214, 24-11-2026,
 # docs/portal/CHAT_DEL_PORTAL.md §11)
-from app.models.grabacion_con_clientes import PortalCallRecordingConsent  # noqa: F401,E402
+from app.models.grabacion_con_clientes import PortalCallRecordingConsent, PortalCallServerRecording  # noqa: F401,E402
 # Motor analítico: capa semántica, métricas, preguntas y recibos (rev. 215, 29-11-2026, docs/MOTOR_ANALITICO.md)
 from app.models.analitica import (  # noqa: F401,E402
     AnaliticaEntidad, AnaliticaColumna, AnaliticaRelacion, AnaliticaGlosario, AnaliticaMetrica,

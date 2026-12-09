@@ -452,6 +452,7 @@ const textos: TextosLineales = {
       "Operador inicia llamada o videollamada",
       "Cliente acepta o rechaza",
       "Consentimiento de grabación del cliente (opcional; retirable)",
+      "Grabación en el servidor y transcripción (egress de la empresa; lo confidencial, solo STT local)",
       "Llamada y cierre",
       "Conversación atendida"
     ]

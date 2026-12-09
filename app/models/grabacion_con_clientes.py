@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import uuid
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, func
 
 from app.db.base import Base
 
@@ -64,3 +64,50 @@ class PortalCallRecordingConsent(Base):
     recording_ended_at = Column(DateTime(timezone=True), nullable=True, index=True)
     recording_id = Column(String(36), nullable=True, index=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+
+
+#: PENDIENTE 51 (09-12-2026, migración 286): estados de la grabación en el servidor (egress de LiveKit).
+#: `starting` pedida a LiveKit; `active` grabando; `ending` parada pedida; `stored` fichero guardado en el gestor;
+#: `failed` LiveKit o la descarga fallaron (motivo en `error_code`).
+ESTADOS_EN_SERVIDOR = ("starting", "active", "ending", "stored", "failed")
+#: Estados de la transcripción en el servidor: no pedida, pendiente, hecha, sin STT permitido o fallida.
+ESTADOS_DE_TRANSCRIPCION = ("none", "pending", "done", "no_stt", "failed")
+
+
+class PortalCallServerRecording(Base):
+    """Grabación EN EL SERVIDOR de una ronda con consentimiento (PENDIENTE 51, docs/portal/CHAT_DEL_PORTAL.md §12.1).
+
+    Una fila por ronda que se grabó con el egress de LiveKit de la empresa. El audio y la transcripción son
+    documentos del gestor del módulo `grabacion_portal` (`recording_document_id`, `transcript_document_id`) con su
+    clasificación, retención y bloqueo legal (tipo `portal_call_server_recordings`); se borran con la fila.
+    """
+    __tablename__ = "portal_call_server_recordings"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "egress_id", name="uq_portal_call_server_rec_egress"),
+        UniqueConstraint("organization_id", "channel", "call_id", "round", name="uq_portal_call_server_rec_round"),
+    )
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    channel = Column(String(20), nullable=False)
+    call_id = Column(String(36), nullable=False, index=True)
+    conversation_id = Column(String(36), nullable=False)
+    round = Column(Integer, nullable=False, default=1)
+    room = Column(String(160), nullable=False)
+    egress_id = Column(String(120), nullable=True)
+    status = Column(String(20), nullable=False, default="starting", index=True)
+    error_code = Column(String(80), nullable=True)
+    purpose = Column(String(30), nullable=False, default="recording")
+    requested_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime(timezone=True), nullable=True)
+    stop_requested_at = Column(DateTime(timezone=True), nullable=True)
+    stop_reason = Column(String(40), nullable=True)
+    ended_at = Column(DateTime(timezone=True), nullable=True, index=True)
+    recording_document_id = Column(String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
+    transcript_status = Column(String(20), nullable=False, default="none")
+    transcript_document_id = Column(String(36), ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
+    transcript_provider = Column(String(100), nullable=True)
+    transcript_local = Column(Boolean, nullable=True)
+    transcript_attempts = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False, index=True)
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=True)

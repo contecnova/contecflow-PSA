@@ -251,6 +251,24 @@ PROVIDER_REGISTRY: dict[str, dict[str, Any]] = {
             ("gitlab_token",           "str", True,  "GitLab project access token (Developer, api)", None),
         ],
     },
+    # PENDIENTE 51 (09-12-2026, docs/portal/CHAT_DEL_PORTAL.md §12.1): egress de LiveKit de la empresa para grabar
+    # en el servidor las llamadas del portal con consentimiento, y el S3 intermedio donde deja el fichero. Sin
+    # respaldo de la fila global; la pareja de la API cae al LiveKit de la plataforma (donde están las salas).
+    "livekit_egress": {
+        "label": "Portal call recording — LiveKit egress (API, webhook signing and staging S3)",
+        "fields": [
+            ("api_url",             "str",  False, "LiveKit API URL (https://…; empty: LIVEKIT_URL)", None),
+            ("api_key",             "str",  False, "LiveKit API key (also signs the webhooks)", "LIVEKIT_API_KEY"),
+            ("api_secret",          "str",  True,  "LiveKit API secret", "LIVEKIT_API_SECRET"),
+            ("s3_bucket",           "str",  False, "Staging S3 bucket", None),
+            ("s3_region",           "str",  False, "Staging S3 region", None),
+            ("s3_endpoint",         "str",  False, "Staging S3 endpoint (empty: AWS)", None),
+            ("s3_access_key",       "str",  True,  "Staging S3 access key", None),
+            ("s3_secret_key",       "str",  True,  "Staging S3 secret key", None),
+            ("s3_prefix",           "str",  False, "Staging S3 key prefix", None),
+            ("s3_force_path_style", "bool", False, "Staging S3 path-style addressing", None),
+        ],
+    },
 }
 
 
@@ -322,7 +340,7 @@ def invalidate_cache(provider: Optional[str] = None) -> None:
 #: 29-11-2026 (revisión multitenant): también el buzón del Service Desk. Campo a campo,
 #: una empresa que guardara solo `protocol = imap` heredaba host, usuario y contraseña
 #: del buzón GLOBAL, lo leía y convertía sus correos en tickets suyos.
-_SIN_RESPALDO_GLOBAL = ("deepl", "azure_translator", "ticket_pr", "sd_mailbox")
+_SIN_RESPALDO_GLOBAL = ("deepl", "azure_translator", "ticket_pr", "sd_mailbox", "livekit_egress")
 _PREFIJOS_SIN_RESPALDO = ("alm_",)
 
 

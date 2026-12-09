@@ -85,6 +85,8 @@ FUNCIONES_ENCOLABLES: frozenset[str] = frozenset({
     # Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27.2): transcribir una versión de vídeo o audio.
     # Idempotente (solo avanza desde `pendiente`/`sin_proveedor`) y solo con el id; empresa del contexto.
     "app.services.conocimiento.medios:transcribir_en_fondo",
+    # PENDIENTE 51 (09-12-2026): transcripción en el servidor de una llamada del portal grabada con consentimiento.
+    "app.services.portal_conversation_service.grabacion_en_servidor:transcribir_en_fondo",
     "app.services.collaboration._email_digest:run",
     "app.services.exchange_rate_service:sync_ecb_rates",
     "app.services.jira_service:empujar_tareas_a_jira",

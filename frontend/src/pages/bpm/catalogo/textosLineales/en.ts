@@ -451,6 +451,7 @@ const textos: TextosLineales = {
       "Operator starts voice or video call",
       "Customer accepts or declines",
       "Customer recording consent (optional; can be withdrawn)",
+      "Server recording and transcript (company egress; confidential: local STT only)",
       "Call and wrap-up",
       "Conversation handled"
     ]

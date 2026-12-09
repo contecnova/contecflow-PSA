@@ -527,7 +527,11 @@ def test_capacidad_y_ajustes_declarados():
                       # sus ajustes viven en el mismo grupo de la pantalla.
                       "PORTAL_CHAT_RECORDING_ENABLED", "PORTAL_CHAT_TRANSCRIPTION_ENABLED",
                       "PORTAL_CHAT_RECORDING_RETENTION_DAYS", "PORTAL_CHAT_TRANSCRIPT_RETENTION_DAYS",
-                      "PORTAL_CHAT_RECORDING_NOTICE"}
+                      "PORTAL_CHAT_RECORDING_NOTICE",
+                      # PENDIENTE 51 (tests/test_grabacion_en_servidor_p51.py): grabación en el servidor.
+                      "PORTAL_CHAT_RECORDING_SERVER_ENABLED", "PORTAL_CHAT_RECORDING_AUDIO_ONLY",
+                      "PORTAL_CHAT_RECORDING_CLASSIFICATION", "PORTAL_CHAT_RECORDING_MAX_MB",
+                      "PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS"}
     assert all(hasattr(settings, k) for k in claves)
     assert "id: 'portal-chat'" in (RAIZ / "frontend/src/pages/settings/catalogoDeAjustes.tsx").read_text(encoding="utf-8")
 

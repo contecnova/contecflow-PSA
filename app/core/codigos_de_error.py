@@ -1529,6 +1529,11 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "rgpd_solicitud_abierta": "Ya tienes una solicitud de este tipo en curso",
     "rgpd_proposito_no_valido": "Finalidad de consentimiento no admitida: {proposito}",
     "rgpd_grabacion_limitada": "No se puede grabar: una persona de la llamada tiene limitado el tratamiento de sus datos",
+    # PENDIENTE 51 (09-12-2026, docs/portal/CHAT_DEL_PORTAL.md §12.1): grabación en el servidor (egress de LiveKit).
+    "portal_grabacion_servidor_sin_configurar": "Falta configurar el egress de LiveKit de la empresa (Integraciones › livekit_egress)",
+    "portal_grabacion_egress_fallo": "El servidor de LiveKit no pudo grabar la llamada",
+    "portal_grabacion_firma_no_valida": "Aviso de LiveKit con firma no válida",
+    "portal_grabacion_demasiado_grande": "La grabación pasa del tamaño máximo que permite la empresa",
     "rgpd_ia_excluida": "No se usa la IA: la persona afectada tiene limitado este tratamiento de sus datos.",
     "rgpd_tipo_no_soportado": "Tipo de solicitud RGPD no admitido: {tipo}. Usa supresión, portabilidad, acceso, rectificación o limitación",
     "rol_nombre_base": "Ese nombre es el de un rol base",

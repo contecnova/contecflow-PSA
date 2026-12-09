@@ -166,6 +166,8 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
     "services/pir/rgpd.py": (3, _RGPD),
     "services/puesta_en_marcha.py": (1, _PLATAFORMA),
     "services/reuniones/webhooks.py": (1, _ENTRADA),
+    # PENDIENTE 51 (09-12-2026): aviso firmado del egress de LiveKit; la empresa va en la ruta y se verifica con SU secreto.
+    "services/portal_conversation_service/grabacion_en_servidor.py": (1, _ENTRADA + " (egress de LiveKit de la empresa)"),
     "services/seguridad_de_cuentas/administracion.py": (3, "miembros de la empresa (`_miembros_de(User, org)`)"),
     "services/seguridad_de_cuentas/alertas.py": (2, _PERSONA + "; los eventos acotados por `org_id`"),
     "services/seguridad_de_cuentas/contrasenas.py": (2, _PERSONA),
