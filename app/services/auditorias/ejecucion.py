@@ -453,40 +453,58 @@ def _comprobar_independencia(db: Session, usuario, a: AudAuditoria) -> None:
         denegar_por_sod(db, usuario, a.auditado_id, "ser_auditado", "auditar", "auditoria", a.id)
 
 
-def _aplicar(db: Session, usuario, a: AudAuditoria, datos: dict) -> None:
-    org = a.organization_id
-    if "titulo" in datos:
-        a.titulo = (datos["titulo"] or "").strip()[:300] or None
-    if "ambito_id" in datos:
-        amb = None
-        if datos["ambito_id"]:
-            amb = db.get(AudAmbito, datos["ambito_id"])
-            if amb is None or amb.organization_id != org:
-                raise error(404, "no_encontrado", que="aud_ambito")
-        a.ambito_id = amb.id if amb else None
-        if amb is not None and "auditado_id" not in datos and amb.responsable_id:
-            a.auditado_id = amb.responsable_id
-    for k in ("auditor_usuario_id", "auditado_id", "responsable_id"):
-        if k in datos:
-            setattr(a, k, usuario_de_la_empresa(db, org, datos[k], k))
-    if "equipo" in datos:
-        a.equipo = _equipo(db, org, datos["equipo"])
+def _aplicar_ambito(db: Session, a: AudAuditoria, datos: dict) -> None:
+    """El ámbito (propio) y, si no se pide otro auditado, su responsable como auditado."""
+    amb = None
+    if datos["ambito_id"]:
+        amb = db.get(AudAmbito, datos["ambito_id"])
+        if amb is None or amb.organization_id != a.organization_id:
+            raise error(404, "no_encontrado", que="aud_ambito")
+    a.ambito_id = amb.id if amb else None
+    if amb is not None and "auditado_id" not in datos and amb.responsable_id:
+        a.auditado_id = amb.responsable_id
+
+
+def _aplicar_fechas(a: AudAuditoria, datos: dict) -> None:
+    """Fecha prevista y fin de la ventana (que no puede ser anterior a la prevista)."""
     for k in ("fecha_prevista", "ventana_hasta"):
         if k in datos:
             setattr(a, k, fecha(datos[k], k))
     if a.fecha_prevista and a.ventana_hasta and a.ventana_hasta < a.fecha_prevista:
         raise error(422, "aud_campo_no_valido", campo="ventana_hasta")
+
+
+def _aplicar_nivel_lpa(a: AudAuditoria, n) -> None:
+    if n is not None and (not isinstance(n, int) or isinstance(n, bool) or n < 1):
+        raise error(422, "aud_campo_no_valido", campo="nivel_lpa")
+    a.nivel_lpa = n
+
+
+def _aplicar_idioma(db: Session, a: AudAuditoria, valor) -> None:
+    """Idioma de la ejecución: uno de los de la versión (o de los del sistema si la versión no los fija)."""
+    idioma = str(valor)
+    v = db.get(FrmVersion, a.version_id) if a.version_id else None
+    if v is not None and idioma not in (v.idiomas or list(esquema.IDIOMAS)):
+        raise error(422, "frm_idioma_no_de_la_version", idioma=idioma)
+    a.idioma = idioma
+
+
+def _aplicar(db: Session, usuario, a: AudAuditoria, datos: dict) -> None:
+    org = a.organization_id
+    if "titulo" in datos:
+        a.titulo = (datos["titulo"] or "").strip()[:300] or None
+    if "ambito_id" in datos:
+        _aplicar_ambito(db, a, datos)
+    for k in ("auditor_usuario_id", "auditado_id", "responsable_id"):
+        if k in datos:
+            setattr(a, k, usuario_de_la_empresa(db, org, datos[k], k))
+    if "equipo" in datos:
+        a.equipo = _equipo(db, org, datos["equipo"])
+    _aplicar_fechas(a, datos)
     if "nivel_lpa" in datos:
-        n = datos["nivel_lpa"]
-        if n is not None and (not isinstance(n, int) or isinstance(n, bool) or n < 1):
-            raise error(422, "aud_campo_no_valido", campo="nivel_lpa")
-        a.nivel_lpa = n
+        _aplicar_nivel_lpa(a, datos["nivel_lpa"])
     if "idioma" in datos and datos["idioma"]:
-        idioma = str(datos["idioma"])
-        v = db.get(FrmVersion, a.version_id) if a.version_id else None
-        if v is not None and idioma not in (v.idiomas or list(esquema.IDIOMAS)):
-            raise error(422, "frm_idioma_no_de_la_version", idioma=idioma)
-        a.idioma = idioma
+        _aplicar_idioma(db, a, datos["idioma"])
     if a.estado in PLANIFICACION:
         a.estado = "asignada" if (a.auditor_usuario_id or a.ejecutor_externo) else "planificada"
 
@@ -629,45 +647,60 @@ def aplicar_lote(db: Session, a: AudAuditoria, lote: list, *, respondida_por: Op
     _, filas = respuestas_de(db, a)
     cambios = []
     for item in lote:
-        if not isinstance(item, dict):
-            raise error(422, "aud_campo_no_valido", campo="respuestas")
-        clave = item.get("pregunta")
-        p = preguntas.get(clave)
-        if p is None or p.get("tipo") == "instruccion":
-            raise error(422, "aud_pregunta_desconocida", pregunta=str(clave or ""))
-        idem = (str(item["clave_idempotencia"])[:80] if item.get("clave_idempotencia") else None)
-        if idem and db.query(AudRespuesta.id).filter(AudRespuesta.organization_id == a.organization_id,
-                                                     AudRespuesta.clave_idempotencia == idem).first():
-            continue                           # ya recibido (reintento del navegador o de la PWA)
-        r = filas.get(clave)
-        if r is None:
-            r = AudRespuesta(organization_id=a.organization_id, auditoria_id=a.id, pregunta_clave=clave, muestra=0,
-                             pregunta_id=None)
-            db.add(r)
-            filas[clave] = r
-        antes = {"valor": r.valor, "na": bool(r.na), "comentario": r.comentario}
-        if "valor" in item:
-            r.valor = item["valor"]
-        if "na" in item:
-            r.na = bool(item["na"])
-        if "comentario" in item:
-            c = item["comentario"]
-            r.comentario = (str(c)[:4000] if c not in (None, "") else None)
-        r.respondida_por = respondida_por
-        r.respondida_por_externo = externo
-        r.respondida_en = fecha_hora(item.get("respondida_en"), "respondida_en") or ahora()
-        r.recibida_en = ahora()
-        r.clave_idempotencia = idem
-        if tras_envio:
-            r.cambiada_tras_envio = True
-            r.motivo_cambio = motivo[:2000]
-            cambios.append({"pregunta": clave, "antes": antes,
-                            "despues": {"valor": r.valor, "na": bool(r.na), "comentario": r.comentario}})
+        cambio = _aplicar_respuesta(db, a, item, preguntas, filas, respondida_por=respondida_por, externo=externo,
+                                    tras_envio=tras_envio, motivo=motivo)
+        if cambio is not None:
+            cambios.append(cambio)
     db.flush()
     respuestas, filas = respuestas_de(db, a)
     ev = _evaluar(defi, respuestas, opciones_de(db, a))
     _guardar_resultado(db, a, ev, filas)
     return ev, cambios
+
+
+def _aplicar_respuesta(db: Session, a: AudAuditoria, item, preguntas: dict, filas: dict, *,
+                      respondida_por: Optional[str], externo: Optional[str], tras_envio: bool,
+                      motivo: Optional[str]) -> Optional[dict]:
+    """Guarda una respuesta del lote (salvo que su clave de idempotencia ya llegara). Tras el envío devuelve el
+    cambio (antes / después) para la auditoría encadenada; si no, None."""
+    if not isinstance(item, dict):
+        raise error(422, "aud_campo_no_valido", campo="respuestas")
+    clave = item.get("pregunta")
+    p = preguntas.get(clave)
+    if p is None or p.get("tipo") == "instruccion":
+        raise error(422, "aud_pregunta_desconocida", pregunta=str(clave or ""))
+    idem = (str(item["clave_idempotencia"])[:80] if item.get("clave_idempotencia") else None)
+    if idem and db.query(AudRespuesta.id).filter(AudRespuesta.organization_id == a.organization_id,
+                                                 AudRespuesta.clave_idempotencia == idem).first():
+        return None                            # ya recibido (reintento del navegador o de la PWA)
+    r = filas.get(clave)
+    if r is None:
+        r = AudRespuesta(organization_id=a.organization_id, auditoria_id=a.id, pregunta_clave=clave, muestra=0,
+                         pregunta_id=None)
+        db.add(r)
+        filas[clave] = r
+    antes = {"valor": r.valor, "na": bool(r.na), "comentario": r.comentario}
+    _copiar_respuesta(r, item)
+    r.respondida_por = respondida_por
+    r.respondida_por_externo = externo
+    r.respondida_en = fecha_hora(item.get("respondida_en"), "respondida_en") or ahora()
+    r.recibida_en = ahora()
+    r.clave_idempotencia = idem
+    if not tras_envio:
+        return None
+    r.cambiada_tras_envio = True
+    r.motivo_cambio = motivo[:2000]
+    return {"pregunta": clave, "antes": antes, "despues": {"valor": r.valor, "na": bool(r.na), "comentario": r.comentario}}
+
+
+def _copiar_respuesta(r: AudRespuesta, item: dict) -> None:
+    if "valor" in item:
+        r.valor = item["valor"]
+    if "na" in item:
+        r.na = bool(item["na"])
+    if "comentario" in item:
+        c = item["comentario"]
+        r.comentario = (str(c)[:4000] if c not in (None, "") else None)
 
 
 def enviar(db: Session, usuario, auditoria_id: str, datos: Optional[dict] = None) -> dict:

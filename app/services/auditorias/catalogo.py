@@ -44,6 +44,51 @@ def huella(obj) -> str:
     return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False, default=str).encode()).hexdigest()
 
 
+def _leer(raiz: Path, nombre: str) -> list:
+    ruta = raiz / nombre
+    if not ruta.exists():
+        return []
+    with ruta.open(encoding="utf8") as f:
+        return yaml.safe_load(f) or []
+
+
+def _problemas_tipo(t: dict, clave: str, vistas: set) -> list[str]:
+    malos = []
+    if not clave or clave in vistas:
+        malos.append(f"tipo sin clave o repetido ({clave})")
+    if t.get("familia") not in FAMILIAS:
+        malos.append(f"{clave}: familia «{t.get('familia')}» no válida")
+    if not _textos_ok(t.get("nombres")):
+        malos.append(f"{clave}: nombres sin es/en/zh")
+    if t.get("clasificaciones") and not set(t["clasificaciones"]) <= set(CLASIFICACIONES):
+        malos.append(f"{clave}: clasificaciones no válidas")
+    return malos
+
+
+def _tipos_validos(lista: list, errores: list[str]) -> list:
+    """Los tipos válidos de la semilla; los problemas de los demás van a `errores`."""
+    tipos, vistas = [], set()
+    for t in lista:
+        clave = str(t.get("clave") or "")
+        malos = _problemas_tipo(t, clave, vistas)
+        if malos:
+            errores.extend(malos)
+            continue
+        vistas.add(clave)
+        tipos.append(t)
+    return tipos
+
+
+def _niveles_validos(lista: list, errores: list[str]) -> list:
+    niveles = []
+    for n in lista:
+        if not isinstance(n.get("nivel"), int) or not _textos_ok(n.get("nombres")):
+            errores.append(f"nivel LPA no válido ({n.get('nivel')})")
+            continue
+        niveles.append(n)
+    return niveles
+
+
 def cargar(raiz: Optional[Path] = None, *, forzar: bool = False) -> dict:
     """{"tipos": [..], "niveles": [..], "errores": [..]} validado."""
     raiz = raiz or RAIZ
@@ -51,37 +96,8 @@ def cargar(raiz: Optional[Path] = None, *, forzar: bool = False) -> dict:
     if not forzar and raiz == RAIZ and _CACHE["firma"] == firma and _CACHE["datos"] is not None:
         return _CACHE["datos"]
     errores: list[str] = []
-
-    def leer(nombre: str) -> list:
-        ruta = raiz / nombre
-        if not ruta.exists():
-            return []
-        with ruta.open(encoding="utf8") as f:
-            return yaml.safe_load(f) or []
-
-    tipos, vistas = [], set()
-    for t in leer("tipos.yaml"):
-        clave = str(t.get("clave") or "")
-        malos = []
-        if not clave or clave in vistas:
-            malos.append(f"tipo sin clave o repetido ({clave})")
-        if t.get("familia") not in FAMILIAS:
-            malos.append(f"{clave}: familia «{t.get('familia')}» no válida")
-        if not _textos_ok(t.get("nombres")):
-            malos.append(f"{clave}: nombres sin es/en/zh")
-        if t.get("clasificaciones") and not set(t["clasificaciones"]) <= set(CLASIFICACIONES):
-            malos.append(f"{clave}: clasificaciones no válidas")
-        if malos:
-            errores.extend(malos)
-            continue
-        vistas.add(clave)
-        tipos.append(t)
-    niveles = []
-    for n in leer("niveles_lpa.yaml"):
-        if not isinstance(n.get("nivel"), int) or not _textos_ok(n.get("nombres")):
-            errores.append(f"nivel LPA no válido ({n.get('nivel')})")
-            continue
-        niveles.append(n)
+    tipos = _tipos_validos(_leer(raiz, "tipos.yaml"), errores)
+    niveles = _niveles_validos(_leer(raiz, "niveles_lpa.yaml"), errores)
     datos = {"tipos": tipos, "niveles": niveles, "errores": errores}
     if raiz == RAIZ:
         _CACHE.update(firma=firma, datos=datos)

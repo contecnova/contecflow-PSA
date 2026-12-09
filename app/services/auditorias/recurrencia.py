@@ -28,13 +28,8 @@ def _mala(regla: str, motivo: str):
     return error(422, "aud_rrule_no_valida", regla=(regla or "")[:120], motivo=motivo)
 
 
-def normalizar(regla: Optional[str]) -> Optional[str]:
-    """La regla limpia (mayúsculas, sin `RRULE:`, partes en orden) o None si viene vacía; 422 si no vale."""
-    if regla is None or not str(regla).strip():
-        return None
-    texto = str(regla).strip().upper()
-    if texto.startswith("RRULE:"):
-        texto = texto[6:]
+def _partes(regla: Optional[str], texto: str) -> dict[str, str]:
+    """`CLAVE=valor` separados por `;`, solo claves admitidas y sin repetir."""
     partes: dict[str, str] = {}
     for trozo in [t for t in texto.split(";") if t]:
         if "=" not in trozo:
@@ -45,10 +40,11 @@ def normalizar(regla: Optional[str]) -> Optional[str]:
         if k in partes:
             raise _mala(regla, f"{k} repetida")
         partes[k] = v
-    if partes.get("FREQ") not in FRECUENCIAS:
-        raise _mala(regla, "FREQ")
-    if "COUNT" in partes and "UNTIL" in partes:
-        raise _mala(regla, "COUNT+UNTIL")
+    return partes
+
+
+def _validar_valores(regla: Optional[str], partes: dict[str, str]) -> None:
+    """INTERVAL y COUNT (1..1000); BYDAY (días con ordinal opcional); BYMONTHDAY, BYMONTH y BYSETPOS (rango, ≠ 0)."""
     for k in ("INTERVAL", "COUNT"):
         if k in partes and (not partes[k].isdigit() or not 1 <= int(partes[k]) <= 1000):
             raise _mala(regla, k)
@@ -59,13 +55,32 @@ def normalizar(regla: Optional[str]) -> Optional[str]:
                 raise _mala(regla, "BYDAY")
     for k, (lo, hi) in (("BYMONTHDAY", (-31, 31)), ("BYMONTH", (1, 12)), ("BYSETPOS", (-366, 366))):
         if k in partes:
-            for v in partes[k].split(","):
-                try:
-                    n = int(v)
-                except ValueError as exc:
-                    raise _mala(regla, k) from exc
-                if n == 0 or not lo <= n <= hi:
-                    raise _mala(regla, k)
+            _validar_lista(regla, k, partes[k], lo, hi)
+
+
+def _validar_lista(regla: Optional[str], k: str, valor: str, lo: int, hi: int) -> None:
+    for v in valor.split(","):
+        try:
+            n = int(v)
+        except ValueError as exc:
+            raise _mala(regla, k) from exc
+        if n == 0 or not lo <= n <= hi:
+            raise _mala(regla, k)
+
+
+def normalizar(regla: Optional[str]) -> Optional[str]:
+    """La regla limpia (mayúsculas, sin `RRULE:`, partes en orden) o None si viene vacía; 422 si no vale."""
+    if regla is None or not str(regla).strip():
+        return None
+    texto = str(regla).strip().upper()
+    if texto.startswith("RRULE:"):
+        texto = texto[6:]
+    partes = _partes(regla, texto)
+    if partes.get("FREQ") not in FRECUENCIAS:
+        raise _mala(regla, "FREQ")
+    if "COUNT" in partes and "UNTIL" in partes:
+        raise _mala(regla, "COUNT+UNTIL")
+    _validar_valores(regla, partes)
     if "UNTIL" in partes:
         try:
             datetime.strptime(partes["UNTIL"][:8], "%Y%m%d")

@@ -377,6 +377,46 @@ def _texto(v, campo: str, maximo: int = 4000) -> str:
     return v.strip()[:maximo]
 
 
+def _analisis_cinco_porques(analisis: dict) -> dict:
+    porques = analisis.get("porques")
+    if not isinstance(porques, list) or not 1 <= len(porques) <= 5:
+        raise error(422, "aud_analisis_no_valido", campo="porques")
+    return {"porques": [_texto(x, "porques", 1000) for x in porques],
+            "causa_raiz": _texto(analisis.get("causa_raiz"), "causa_raiz")}
+
+
+def _analisis_ishikawa(analisis: dict) -> dict:
+    ramas = analisis.get("ramas")
+    if not isinstance(ramas, dict) or not ramas or not set(ramas) <= set(RAMAS_ISHIKAWA):
+        raise error(422, "aud_analisis_no_valido", campo="ramas")
+    limpias = {}
+    for k, v in ramas.items():
+        if not isinstance(v, list):
+            raise error(422, "aud_analisis_no_valido", campo=k)
+        causas = [_texto(x, k, 1000) for x in v if isinstance(x, str) and x.strip()]
+        if causas:
+            limpias[k] = causas
+    if not limpias:
+        raise error(422, "aud_analisis_no_valido", campo="ramas")
+    return {"ramas": limpias, "causa_raiz": _texto(analisis.get("causa_raiz"), "causa_raiz")}
+
+
+def _analisis_ocho_d(analisis: dict) -> dict:
+    """D2 (problema) y D4 (causa raíz) son obligatorias; las demás se rellenan según avanza."""
+    limpio = {}
+    for d in DISCIPLINAS_8D:
+        v = analisis.get(d)
+        if d in ("d2_problema", "d4_causa_raiz"):
+            limpio[d] = _texto(v, d)
+        elif isinstance(v, str) and v.strip():
+            limpio[d] = v.strip()[:4000]
+    return limpio
+
+
+#: Validación del análisis estructurado por método (el resto de métodos disponibles, 8D).
+_ANALISIS_POR_METODO = {"cinco_porques": _analisis_cinco_porques, "ishikawa": _analisis_ishikawa}
+
+
 def validar_analisis(metodo: str, analisis) -> Optional[dict]:
     """El análisis estructurado de cada método (D10). Devuelve el análisis limpio."""
     if metodo not in METODOS_DISPONIBLES:
@@ -389,35 +429,7 @@ def validar_analisis(metodo: str, analisis) -> Optional[dict]:
         return {"causa": _texto(analisis.get("causa"), "causa")}
     if not isinstance(analisis, dict):
         raise error(422, "aud_analisis_no_valido", campo="analisis")
-    if metodo == "cinco_porques":
-        porques = analisis.get("porques")
-        if not isinstance(porques, list) or not 1 <= len(porques) <= 5:
-            raise error(422, "aud_analisis_no_valido", campo="porques")
-        return {"porques": [_texto(x, "porques", 1000) for x in porques],
-                "causa_raiz": _texto(analisis.get("causa_raiz"), "causa_raiz")}
-    if metodo == "ishikawa":
-        ramas = analisis.get("ramas")
-        if not isinstance(ramas, dict) or not ramas or not set(ramas) <= set(RAMAS_ISHIKAWA):
-            raise error(422, "aud_analisis_no_valido", campo="ramas")
-        limpias = {}
-        for k, v in ramas.items():
-            if not isinstance(v, list):
-                raise error(422, "aud_analisis_no_valido", campo=k)
-            causas = [_texto(x, k, 1000) for x in v if isinstance(x, str) and x.strip()]
-            if causas:
-                limpias[k] = causas
-        if not limpias:
-            raise error(422, "aud_analisis_no_valido", campo="ramas")
-        return {"ramas": limpias, "causa_raiz": _texto(analisis.get("causa_raiz"), "causa_raiz")}
-    # ocho_d: D2 (problema) y D4 (causa raíz) son obligatorias; las demás se rellenan según avanza.
-    limpio = {}
-    for d in DISCIPLINAS_8D:
-        v = analisis.get(d)
-        if d in ("d2_problema", "d4_causa_raiz"):
-            limpio[d] = _texto(v, d)
-        elif isinstance(v, str) and v.strip():
-            limpio[d] = v.strip()[:4000]
-    return limpio
+    return _ANALISIS_POR_METODO.get(metodo, _analisis_ocho_d)(analisis)
 
 
 def _causa_en_texto(metodo: str, analisis: Optional[dict], defecto: Optional[str]) -> Optional[str]:

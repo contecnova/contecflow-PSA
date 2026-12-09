@@ -124,65 +124,83 @@ def _envios(db, user_id: str, org: Optional[str]) -> list:
             for e in q.order_by(FrmEnvio.created_at).all()]
 
 
-def suprimir(db, user) -> dict:
+def _bloqueado(db):
+    """`bloq(clave, fila)`: si la fila está bajo bloqueo legal (los bloqueos de cada empresa se leen una vez)."""
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.db.session import sin_filtro_de_tenant
-    from app.models.auditorias import AudAuditoria, AudEvidencia
-    informe = {"ubicaciones_evidencias": 0, "ubicaciones_auditorias": 0, "equipos": 0, "held": 0}
     bloqueos: dict = {}
 
-    def _bloq(clave, fila):
+    def bloq(clave, fila):
         if fila.organization_id not in bloqueos:
             bloqueos[fila.organization_id] = bloqueos_activos(db, fila.organization_id)
         return _bloqueo_de(clave, fila, bloqueos[fila.organization_id]) is not None
+    return bloq
 
+
+def _quitar_ubicaciones(db, user, informe: dict, bloq) -> None:
+    """D8: ubicación de las evidencias que subió y de inicio/fin de las auditorías que hizo; su id del equipo."""
+    from app.models.auditorias import AudAuditoria, AudEvidencia
+    for e in db.query(AudEvidencia).filter(AudEvidencia.subida_por == user.id,
+                                           AudEvidencia.ubicacion.isnot(None)).all():
+        if e.ubicacion is None:      # JSON `null` guardado: nada que quitar
+            continue
+        if bloq("auditoria_evidencias", e):
+            informe["held"] += 1
+            continue
+        e.ubicacion = None
+        informe["ubicaciones_evidencias"] += 1
+    for a in db.query(AudAuditoria).filter(AudAuditoria.auditor_usuario_id == user.id).all():
+        if a.ubicacion_inicio is None and a.ubicacion_fin is None:
+            continue
+        if bloq("auditorias", a):
+            informe["held"] += 1
+            continue
+        a.ubicacion_inicio = a.ubicacion_fin = None
+        informe["ubicaciones_auditorias"] += 1
+    for a in db.query(AudAuditoria).filter(AudAuditoria.equipo.isnot(None)).all():
+        if user.id in (a.equipo or []) and not bloq("auditorias", a):
+            a.equipo = [u for u in a.equipo if u != user.id]
+            informe["equipos"] += 1
+
+
+def _quitar_de_planes(db, user, informe: dict) -> None:
+    """F3: deja de recibir auditorías nuevas (fuera de los auditores de los planes; es configuración)."""
+    from app.models.auditorias import AudPlan
+    informe["planes"] = 0
+    # Los auditores de un plan son personas de su empresa: se acota a la de la persona.
+    for p in db.query(AudPlan).filter(AudPlan.organization_id == user.organization_id,
+                                      AudPlan.auditores.isnot(None)).all():
+        if user.id in (p.auditores or []):
+            p.auditores = [u for u in p.auditores if u != user.id] or None
+            informe["planes"] += 1
+
+
+def _quitar_dispositivos(db, user, informe: dict, bloq) -> None:
+    """F4: dispositivo de las auditorías que ejecutó y de sus copias sin conexión, y ubicación de las evidencias
+    de esas copias (las respuestas se conservan como registro)."""
+    from app.models.auditorias import AudAuditoria, AudCopiaSinConexion
+    informe["dispositivos"] = informe["copias_sin_conexion"] = 0
+    for a in db.query(AudAuditoria).filter(AudAuditoria.bloqueada_por == user.id,
+                                           AudAuditoria.dispositivo.isnot(None)).all():
+        if bloq("auditorias", a):
+            informe["held"] += 1
+            continue
+        a.dispositivo = None
+        informe["dispositivos"] += 1
+    for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.user_id == user.id).all():
+        if bloq("auditoria_copias_sin_conexion", c):
+            informe["held"] += 1
+            continue
+        c.dispositivo = None
+        c.evidencias = [{**x, "ubicacion": None} for x in (c.evidencias or [])] or None
+        informe["copias_sin_conexion"] += 1
+
+
+def suprimir(db, user) -> dict:
+    from app.db.session import sin_filtro_de_tenant
+    informe = {"ubicaciones_evidencias": 0, "ubicaciones_auditorias": 0, "equipos": 0, "held": 0}
+    bloq = _bloqueado(db)
     with sin_filtro_de_tenant(db):
-        for e in db.query(AudEvidencia).filter(AudEvidencia.subida_por == user.id,
-                                               AudEvidencia.ubicacion.isnot(None)).all():
-            if e.ubicacion is None:      # JSON `null` guardado: nada que quitar
-                continue
-            if _bloq("auditoria_evidencias", e):
-                informe["held"] += 1
-                continue
-            e.ubicacion = None
-            informe["ubicaciones_evidencias"] += 1
-        for a in db.query(AudAuditoria).filter(AudAuditoria.auditor_usuario_id == user.id).all():
-            if a.ubicacion_inicio is None and a.ubicacion_fin is None:
-                continue
-            if _bloq("auditorias", a):
-                informe["held"] += 1
-                continue
-            a.ubicacion_inicio = a.ubicacion_fin = None
-            informe["ubicaciones_auditorias"] += 1
-        for a in db.query(AudAuditoria).filter(AudAuditoria.equipo.isnot(None)).all():
-            if user.id in (a.equipo or []) and not _bloq("auditorias", a):
-                a.equipo = [u for u in a.equipo if u != user.id]
-                informe["equipos"] += 1
-        # F3: deja de recibir auditorías nuevas (fuera de los auditores de los planes; es configuración).
-        from app.models.auditorias import AudPlan
-        informe["planes"] = 0
-        # Los auditores de un plan son personas de su empresa: se acota a la de la persona.
-        for p in db.query(AudPlan).filter(AudPlan.organization_id == user.organization_id,
-                                          AudPlan.auditores.isnot(None)).all():
-            if user.id in (p.auditores or []):
-                p.auditores = [u for u in p.auditores if u != user.id] or None
-                informe["planes"] += 1
-        # F4: dispositivo de las auditorías que ejecutó y de sus copias sin conexión, y ubicación de las
-        # evidencias de esas copias (las respuestas se conservan como registro).
-        from app.models.auditorias import AudCopiaSinConexion
-        informe["dispositivos"] = informe["copias_sin_conexion"] = 0
-        for a in db.query(AudAuditoria).filter(AudAuditoria.bloqueada_por == user.id,
-                                               AudAuditoria.dispositivo.isnot(None)).all():
-            if _bloq("auditorias", a):
-                informe["held"] += 1
-                continue
-            a.dispositivo = None
-            informe["dispositivos"] += 1
-        for c in db.query(AudCopiaSinConexion).filter(AudCopiaSinConexion.user_id == user.id).all():
-            if _bloq("auditoria_copias_sin_conexion", c):
-                informe["held"] += 1
-                continue
-            c.dispositivo = None
-            c.evidencias = [{**x, "ubicacion": None} for x in (c.evidencias or [])] or None
-            informe["copias_sin_conexion"] += 1
+        _quitar_ubicaciones(db, user, informe, bloq)
+        _quitar_de_planes(db, user, informe)
+        _quitar_dispositivos(db, user, informe, bloq)
     return informe

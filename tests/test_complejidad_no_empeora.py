@@ -85,21 +85,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/ai_chat/tool_execution/software.py", "_search_software_inventory"): 12,
     ("app/services/ai_modules/voice.py", "process_voice_core"): 11,
     ("app/services/ai_provider_service/gestion.py", "update_provider"): 11,
-    ("app/services/auditorias/bandeja.py", "bandeja"): 21,
-    ("app/services/auditorias/catalogo.py", "cargar"): 14,
-    ("app/services/auditorias/ejecucion.py", "_aplicar"): 17,
-    ("app/services/auditorias/ejecucion.py", "aplicar_lote"): 11,
-    ("app/services/auditorias/escalado.py", "_aplicar_regla"): 16,
-    ("app/services/auditorias/escalado.py", "candidatos"): 13,
-    ("app/services/auditorias/escalado.py", "evaluar"): 12,
-    ("app/services/auditorias/externos.py", "conceder"): 20,
-    ("app/services/auditorias/hallazgos.py", "validar_analisis"): 17,
-    ("app/services/auditorias/planificacion.py", "_aplicar_plan"): 34,
-    ("app/services/auditorias/planificacion.py", "calendario"): 14,
-    ("app/services/auditorias/planificacion.py", "generar_plan"): 14,
-    ("app/services/auditorias/recurrencia.py", "normalizar"): 21,
-    ("app/services/auditorias/rgpd.py", "suprimir"): 17,
-    ("app/services/auditorias/sin_conexion.py", "aplicar"): 14,
     ("app/services/bi_collaboration_service/rgpd.py", "suprimir"): 18,
     ("app/services/bi_etl_service.py", "configurar"): 12,
     ("app/services/bookings_service/facturacion_recurrente.py", "generate_recurring_now_record"): 11,
@@ -187,5 +172,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 224  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 119  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

@@ -156,38 +156,65 @@ def _condicion(v) -> Optional[dict]:
     return salida or None
 
 
-def _aplicar_regla(db: Session, r: AudReglaEscalado, datos: dict) -> None:
+def _regla_nombres(r: AudReglaEscalado, datos: dict) -> None:
+    nombres = datos.get("nombres") or {}
+    if not isinstance(nombres, dict) or not all(isinstance(nombres.get(i), str) and nombres[i].strip()
+                                                for i in IDIOMAS):
+        raise error(422, "aud_campo_no_valido", campo="nombres")
+    r.nombres = {k: str(v).strip()[:200] for k, v in nombres.items() if isinstance(v, str)}
+
+
+def _regla_evento(r: AudReglaEscalado, datos: dict) -> None:
+    if datos.get("evento") not in EVENTOS_DE_ESCALADO:
+        raise error(422, "aud_campo_no_valido", campo="evento")
+    r.evento = datos["evento"]
+
+
+def _regla_condicion(r: AudReglaEscalado, datos: dict) -> None:
+    r.condicion = _condicion(datos.get("condicion"))
+
+
+def _regla_tras_horas(r: AudReglaEscalado, datos: dict) -> None:
+    h = datos.get("tras_horas")
+    if isinstance(h, bool) or not isinstance(h, int) or not 0 <= h <= 24 * 366:
+        raise error(422, "aud_campo_no_valido", campo="tras_horas")
+    r.tras_horas = h
+
+
+def _regla_destino(r: AudReglaEscalado, datos: dict) -> None:
+    if datos.get("destino") not in DESTINOS_DE_ESCALADO:
+        raise error(422, "aud_campo_no_valido", campo="destino")
+    r.destino = datos["destino"]
+
+
+def _regla_destino_valor(r: AudReglaEscalado, datos: dict) -> None:
+    r.destino_valor = (str(datos["destino_valor"]).strip()[:100] or None) if datos.get("destino_valor") else None
+
+
+def _regla_proceso_bpm(r: AudReglaEscalado, datos: dict) -> None:
     import re
-    if "nombres" in datos:
-        nombres = datos.get("nombres") or {}
-        if not isinstance(nombres, dict) or not all(isinstance(nombres.get(i), str) and nombres[i].strip()
-                                                    for i in IDIOMAS):
-            raise error(422, "aud_campo_no_valido", campo="nombres")
-        r.nombres = {k: str(v).strip()[:200] for k, v in nombres.items() if isinstance(v, str)}
-    if "evento" in datos:
-        if datos.get("evento") not in EVENTOS_DE_ESCALADO:
-            raise error(422, "aud_campo_no_valido", campo="evento")
-        r.evento = datos["evento"]
-    if "condicion" in datos:
-        r.condicion = _condicion(datos.get("condicion"))
-    if "tras_horas" in datos:
-        h = datos.get("tras_horas")
-        if isinstance(h, bool) or not isinstance(h, int) or not 0 <= h <= 24 * 366:
-            raise error(422, "aud_campo_no_valido", campo="tras_horas")
-        r.tras_horas = h
-    if "destino" in datos:
-        if datos.get("destino") not in DESTINOS_DE_ESCALADO:
-            raise error(422, "aud_campo_no_valido", campo="destino")
-        r.destino = datos["destino"]
-    if "destino_valor" in datos:
-        r.destino_valor = (str(datos["destino_valor"]).strip()[:100] or None) if datos.get("destino_valor") else None
-    if "proceso_bpm" in datos:
-        clave = (datos.get("proceso_bpm") or "").strip() or None
-        if clave and not re.match(r"^[a-z][a-z0-9_]{0,59}$", clave):
-            raise error(422, "aud_campo_no_valido", campo="proceso_bpm")
-        r.proceso_bpm = clave
-    if "activo" in datos:
-        r.activo = bool(datos["activo"])
+    clave = (datos.get("proceso_bpm") or "").strip() or None
+    if clave and not re.match(r"^[a-z][a-z0-9_]{0,59}$", clave):
+        raise error(422, "aud_campo_no_valido", campo="proceso_bpm")
+    r.proceso_bpm = clave
+
+
+def _regla_activo(r: AudReglaEscalado, datos: dict) -> None:
+    r.activo = bool(datos["activo"])
+
+
+#: Campos editables de la regla con su validación, en el orden en que se aplican (y en que fallan).
+_CAMPOS_REGLA = (
+    ("nombres", _regla_nombres), ("evento", _regla_evento), ("condicion", _regla_condicion),
+    ("tras_horas", _regla_tras_horas), ("destino", _regla_destino), ("destino_valor", _regla_destino_valor),
+    ("proceso_bpm", _regla_proceso_bpm), ("activo", _regla_activo),
+)
+
+
+def _aplicar_regla(db: Session, r: AudReglaEscalado, datos: dict) -> None:
+    for campo, aplicar in _CAMPOS_REGLA:
+        if campo in datos:
+            aplicar(r, datos)
     if r.destino in ("rol", "usuario") and not r.destino_valor:
         raise error(422, "aud_campo_no_valido", campo="destino_valor")
     if r.destino == "usuario":
@@ -302,47 +329,73 @@ def _cumple_condicion(regla: AudReglaEscalado, a: AudAuditoria, tipos: dict) -> 
     return True
 
 
+def _auditorias_vencidas(db: Session, regla: AudReglaEscalado, momento: datetime, tipos: dict,
+                         margen: timedelta) -> list[tuple]:
+    salida: list[tuple] = []
+    for a in db.query(AudAuditoria).filter(AudAuditoria.organization_id == regla.organization_id,
+                                           AudAuditoria.origen == ORIGEN_MODULO,
+                                           AudAuditoria.estado.in_(ABIERTAS)):
+        lim = a.ventana_hasta or a.fecha_prevista
+        if lim is not None and _fin_del_dia(lim) + margen <= momento and _cumple_condicion(regla, a, tipos):
+            salida.append(("auditoria", a, a, _fin_del_dia(lim)))
+    return salida
+
+
+def _notas_rojas(db: Session, regla: AudReglaEscalado, momento: datetime, tipos: dict,
+                 margen: timedelta) -> list[tuple]:
+    salida: list[tuple] = []
+    nota_max = (regla.condicion or {}).get("nota_max")
+    for a in db.query(AudAuditoria).filter(AudAuditoria.organization_id == regla.organization_id,
+                                           AudAuditoria.origen == ORIGEN_MODULO,
+                                           AudAuditoria.estado.in_(HECHAS)):
+        roja = a.semaforo == "rojo" if nota_max is None else (a.nota is not None and a.nota <= nota_max)
+        env = _aware(a.enviada_en)
+        if roja and env is not None and env + margen <= momento and _cumple_condicion(regla, a, tipos):
+            salida.append(("auditoria", a, a, env))
+    return salida
+
+
+def _nc_mayores(db: Session, regla: AudReglaEscalado, momento: datetime, tipos: dict,
+                margen: timedelta) -> list[tuple]:
+    salida: list[tuple] = []
+    q = db.query(AudHallazgo, AudAuditoria).join(AudAuditoria, AudAuditoria.id == AudHallazgo.auditoria_id).filter(
+        AudHallazgo.organization_id == regla.organization_id, AudHallazgo.origen == ORIGEN_MODULO,
+        AudHallazgo.tipo == "nc_mayor", AudHallazgo.estado != "cerrado")
+    for h, a in q.all():
+        alta = _aware(h.created_at)
+        if alta is not None and alta + margen <= momento and _cumple_condicion(regla, a, tipos):
+            salida.append(("hallazgo", h, a, alta))
+    return salida
+
+
+def _acciones_vencidas(db: Session, regla: AudReglaEscalado, momento: datetime, tipos: dict,
+                       margen: timedelta) -> list[tuple]:
+    org = regla.organization_id
+    salida: list[tuple] = []
+    # La empresa en las tres tablas y dentro de la sentencia (análisis de aislamiento, F5).
+    q = (db.query(AudAccion, AudHallazgo, AudAuditoria)
+         .filter(AudAccion.organization_id == org, AudAccion.origen == ORIGEN_MODULO,
+                 AudAccion.estado.in_(("abierta", "en_curso")), AudAccion.fecha_limite.isnot(None))
+         .join(AudHallazgo, (AudHallazgo.id == AudAccion.hallazgo_id) & (AudHallazgo.organization_id == org))
+         .join(AudAuditoria, (AudAuditoria.id == AudHallazgo.auditoria_id)
+               & (AudAuditoria.organization_id == org)))
+    for x, _h, a in q.all():
+        if _fin_del_dia(x.fecha_limite) + margen <= momento and _cumple_condicion(regla, a, tipos):
+            salida.append(("accion", x, a, _fin_del_dia(x.fecha_limite)))
+    return salida
+
+
+#: Qué objetos mira cada evento de escalado.
+_CANDIDATOS_POR_EVENTO = {"auditoria_vencida": _auditorias_vencidas, "nota_roja": _notas_rojas,
+                          "nc_mayor": _nc_mayores, "accion_vencida": _acciones_vencidas}
+
+
 def candidatos(db: Session, regla: AudReglaEscalado, momento: datetime, tipos: dict) -> list[tuple]:
     """[(entidad, fila, auditoría, desde_cuando)] que cumplen la regla en `momento`."""
-    org = regla.organization_id
-    margen = timedelta(hours=regla.tras_horas or 0)
-    salida: list[tuple] = []
-    if regla.evento == "auditoria_vencida":
-        for a in db.query(AudAuditoria).filter(AudAuditoria.organization_id == org,
-                                               AudAuditoria.origen == ORIGEN_MODULO,
-                                               AudAuditoria.estado.in_(ABIERTAS)):
-            lim = a.ventana_hasta or a.fecha_prevista
-            if lim is not None and _fin_del_dia(lim) + margen <= momento and _cumple_condicion(regla, a, tipos):
-                salida.append(("auditoria", a, a, _fin_del_dia(lim)))
-    elif regla.evento == "nota_roja":
-        nota_max = (regla.condicion or {}).get("nota_max")
-        for a in db.query(AudAuditoria).filter(AudAuditoria.organization_id == org,
-                                               AudAuditoria.origen == ORIGEN_MODULO,
-                                               AudAuditoria.estado.in_(HECHAS)):
-            roja = a.semaforo == "rojo" if nota_max is None else (a.nota is not None and a.nota <= nota_max)
-            env = _aware(a.enviada_en)
-            if roja and env is not None and env + margen <= momento and _cumple_condicion(regla, a, tipos):
-                salida.append(("auditoria", a, a, env))
-    elif regla.evento == "nc_mayor":
-        q = db.query(AudHallazgo, AudAuditoria).join(AudAuditoria, AudAuditoria.id == AudHallazgo.auditoria_id).filter(
-            AudHallazgo.organization_id == org, AudHallazgo.origen == ORIGEN_MODULO,
-            AudHallazgo.tipo == "nc_mayor", AudHallazgo.estado != "cerrado")
-        for h, a in q.all():
-            alta = _aware(h.created_at)
-            if alta is not None and alta + margen <= momento and _cumple_condicion(regla, a, tipos):
-                salida.append(("hallazgo", h, a, alta))
-    elif regla.evento == "accion_vencida":
-        # La empresa en las tres tablas y dentro de la sentencia (análisis de aislamiento, F5).
-        q = (db.query(AudAccion, AudHallazgo, AudAuditoria)
-             .filter(AudAccion.organization_id == org, AudAccion.origen == ORIGEN_MODULO,
-                     AudAccion.estado.in_(("abierta", "en_curso")), AudAccion.fecha_limite.isnot(None))
-             .join(AudHallazgo, (AudHallazgo.id == AudAccion.hallazgo_id) & (AudHallazgo.organization_id == org))
-             .join(AudAuditoria, (AudAuditoria.id == AudHallazgo.auditoria_id)
-                   & (AudAuditoria.organization_id == org)))
-        for x, _h, a in q.all():
-            if _fin_del_dia(x.fecha_limite) + margen <= momento and _cumple_condicion(regla, a, tipos):
-                salida.append(("accion", x, a, _fin_del_dia(x.fecha_limite)))
-    return salida
+    buscar = _CANDIDATOS_POR_EVENTO.get(regla.evento)
+    if buscar is None:
+        return []
+    return buscar(db, regla, momento, tipos, timedelta(hours=regla.tras_horas or 0))
 
 
 def _rol(db: Session, org: str, rol: Optional[str]) -> list[str]:
@@ -422,44 +475,56 @@ def evaluar(db: Session, org: str, momento: Optional[datetime] = None) -> dict:
     for regla in reglas:
         for entidad, fila, a, desde in candidatos(db, regla, momento, tipos):
             vigentes.setdefault(regla.id, set()).add((entidad, fila.id))
-            hecho = db.query(AudEscalado.id).filter(AudEscalado.organization_id == org,
-                                                    AudEscalado.regla_id == regla.id,
-                                                    AudEscalado.entidad == entidad,
-                                                    AudEscalado.entidad_id == fila.id).first()
-            if hecho is not None:
-                continue
-            gente = [g for g in dict.fromkeys(destinatarios(db, regla, entidad, fila, a)) if g][:MAX_DESTINATARIOS]
-            previos = db.query(AudEscalado.id).filter(AudEscalado.organization_id == org,
-                                                      AudEscalado.entidad == entidad,
-                                                      AudEscalado.entidad_id == fila.id).count()
-            codigo = getattr(fila, "codigo", None) or a.codigo
-            detalle = {"codigo": codigo, "auditoria_id": a.id, "auditoria": a.codigo, "desde": desde.isoformat(),
-                       "tras_horas": regla.tras_horas, "nota": a.nota, "proceso_bpm": regla.proceso_bpm,
-                       "destinatarios": len(gente)}
-            e = AudEscalado(organization_id=org, regla_id=regla.id, evento=regla.evento, entidad=entidad,
-                            entidad_id=fila.id, nivel=previos + 1, destinatario_id=gente[0] if gente else None,
-                            detalle=detalle)
-            try:
-                with db.begin_nested():
-                    db.add(e)
-                    db.flush()
-            except IntegrityError:
-                continue                   # lo escaló otro proceso a la vez
-            for uid in gente:
-                avisar(db, uid, f"escalado_{regla.evento}", codigo, a.id, f"/auditorias/{a.id}",
-                       auditoria=a.codigo, nivel=str(e.nivel))
-            auditar_sistema(db, org, "ESCALATE", entidad, fila.id, codigo,
-                            despues={"regla": regla.clave, "evento": regla.evento, "nivel": e.nivel,
-                                     "destinatarios": gente, "auditoria": a.codigo})
-            db.commit()
-            informe["escalados"] += 1
-            instancia = _abrir_bpm(db, regla, org, gente[0] if gente else None, codigo)
-            if instancia:
-                e = db.get(AudEscalado, e.id)
-                e.bpm_instancia_id = instancia
-                db.commit()
-                informe["bpm"] += 1
-    # Resolver: lo que ya no cumple su regla (o cuya regla se desactivó con el objeto ya resuelto).
+            _escalar(db, org, regla, entidad, fila, a, desde, informe)
+    _resolver(db, org, reglas, vigentes, momento, informe)
+    db.commit()
+    return informe
+
+
+def _escalar(db: Session, org: str, regla: AudReglaEscalado, entidad: str, fila, a: AudAuditoria, desde: datetime,
+             informe: dict) -> None:
+    """Escala un objeto por una regla si aún no lo estaba: registro, avisos, auditoría y proceso BPM (confirma)."""
+    hecho = db.query(AudEscalado.id).filter(AudEscalado.organization_id == org,
+                                            AudEscalado.regla_id == regla.id,
+                                            AudEscalado.entidad == entidad,
+                                            AudEscalado.entidad_id == fila.id).first()
+    if hecho is not None:
+        return
+    gente = [g for g in dict.fromkeys(destinatarios(db, regla, entidad, fila, a)) if g][:MAX_DESTINATARIOS]
+    previos = db.query(AudEscalado.id).filter(AudEscalado.organization_id == org,
+                                              AudEscalado.entidad == entidad,
+                                              AudEscalado.entidad_id == fila.id).count()
+    codigo = getattr(fila, "codigo", None) or a.codigo
+    detalle = {"codigo": codigo, "auditoria_id": a.id, "auditoria": a.codigo, "desde": desde.isoformat(),
+               "tras_horas": regla.tras_horas, "nota": a.nota, "proceso_bpm": regla.proceso_bpm,
+               "destinatarios": len(gente)}
+    e = AudEscalado(organization_id=org, regla_id=regla.id, evento=regla.evento, entidad=entidad,
+                    entidad_id=fila.id, nivel=previos + 1, destinatario_id=gente[0] if gente else None,
+                    detalle=detalle)
+    try:
+        with db.begin_nested():
+            db.add(e)
+            db.flush()
+    except IntegrityError:
+        return                             # lo escaló otro proceso a la vez
+    for uid in gente:
+        avisar(db, uid, f"escalado_{regla.evento}", codigo, a.id, f"/auditorias/{a.id}",
+               auditoria=a.codigo, nivel=str(e.nivel))
+    auditar_sistema(db, org, "ESCALATE", entidad, fila.id, codigo,
+                    despues={"regla": regla.clave, "evento": regla.evento, "nivel": e.nivel,
+                             "destinatarios": gente, "auditoria": a.codigo})
+    db.commit()
+    informe["escalados"] += 1
+    instancia = _abrir_bpm(db, regla, org, gente[0] if gente else None, codigo)
+    if instancia:
+        e = db.get(AudEscalado, e.id)
+        e.bpm_instancia_id = instancia
+        db.commit()
+        informe["bpm"] += 1
+
+
+def _resolver(db: Session, org: str, reglas: list, vigentes: dict, momento: datetime, informe: dict) -> None:
+    """Resuelve lo que ya no cumple su regla (o cuya regla se desactivó con el objeto ya resuelto)."""
     for e in db.query(AudEscalado).filter(AudEscalado.organization_id == org, AudEscalado.resuelto_en.is_(None)).all():
         if (e.entidad, e.entidad_id) in vigentes.get(e.regla_id, set()):
             continue
@@ -469,5 +534,3 @@ def evaluar(db: Session, org: str, momento: Optional[datetime] = None) -> dict:
         auditar_sistema(db, org, "RESOLVE", "escalado", e.id, (e.detalle or {}).get("codigo"),
                         despues={"evento": e.evento, "entidad": e.entidad, "entidad_id": e.entidad_id})
         informe["resueltos"] += 1
-    db.commit()
-    return informe

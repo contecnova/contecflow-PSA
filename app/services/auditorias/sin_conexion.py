@@ -375,12 +375,8 @@ def contenido_de_fichero(db: Session, usuario, copia_id: str, document_id: str) 
     return _bytes_de_documento(db, document_id, c.organization_id)
 
 
-def aplicar(db: Session, usuario, copia_id: str) -> dict:
-    """Quien hizo la copia, si vuelve a tener la auditoría en curso (p. ej. tras reasignársela), la aplica: las
-    evidencias con fichero pasan a evidencias de la auditoría y las respuestas van por `ejecucion.responder` (lote
-    idempotente; el servidor reevalúa)."""
-    from app.services.auditorias import ejecucion
-    c, a = _copia_visible(db, usuario, copia_id)
+def _exigir_aplicable(db: Session, usuario, c: AudCopiaSinConexion, a) -> None:
+    """La copia está pendiente, es de quien la aplica y su auditoría (del módulo) está en curso y bloqueada por él."""
     if c.estado != "pendiente":
         raise error(409, "aud_copia_resuelta")
     if c.user_id != usuario.id:
@@ -391,23 +387,32 @@ def aplicar(db: Session, usuario, copia_id: str) -> dict:
         raise error(409, "aud_estado_no_permite", estado=a.estado)
     if a.bloqueada_por != usuario.id:
         raise error(409, "aud_bloqueada", quien=nombre_de(db, a.bloqueada_por) or "")
-    preguntas = _preguntas(definicion(db, a))
+
+
+def _respuesta_de_la_evidencia(db: Session, usuario, a, x: dict, preguntas: dict) -> Optional[AudRespuesta]:
+    """La respuesta (muestra 0) de la pregunta de la evidencia; se crea vacía si aún no existe."""
+    if not (x.get("pregunta") and x["pregunta"] in preguntas):
+        return None
+    respuesta = db.query(AudRespuesta).filter(AudRespuesta.organization_id == a.organization_id,
+                                              AudRespuesta.auditoria_id == a.id,
+                                              AudRespuesta.pregunta_clave == x["pregunta"],
+                                              AudRespuesta.muestra == 0).first()
+    if respuesta is None:
+        respuesta = AudRespuesta(organization_id=a.organization_id, auditoria_id=a.id,
+                                 pregunta_clave=x["pregunta"], muestra=0, respondida_por=usuario.id,
+                                 respondida_en=ahora())
+        db.add(respuesta)
+        db.flush()
+    return respuesta
+
+
+def _pasar_evidencias(db: Session, usuario, c: AudCopiaSinConexion, a, preguntas: dict) -> dict[str, str]:
+    """Las evidencias con fichero de la copia pasan a evidencias de la auditoría: {local_id: id de la evidencia}."""
     mapa: dict[str, str] = {}
     for x in c.evidencias or []:
         if not x.get("document_id") or (x.get("tipo") == "firma" and x.get("rol")):
             continue                                   # sin fichero no hay evidencia; las firmas se vuelven a hacer
-        respuesta = None
-        if x.get("pregunta") and x["pregunta"] in preguntas:
-            respuesta = db.query(AudRespuesta).filter(AudRespuesta.organization_id == a.organization_id,
-                                                      AudRespuesta.auditoria_id == a.id,
-                                                      AudRespuesta.pregunta_clave == x["pregunta"],
-                                                      AudRespuesta.muestra == 0).first()
-            if respuesta is None:
-                respuesta = AudRespuesta(organization_id=a.organization_id, auditoria_id=a.id,
-                                         pregunta_clave=x["pregunta"], muestra=0, respondida_por=usuario.id,
-                                         respondida_en=ahora())
-                db.add(respuesta)
-                db.flush()
+        respuesta = _respuesta_de_la_evidencia(db, usuario, a, x, preguntas)
         e = AudEvidencia(organization_id=a.organization_id, auditoria_id=a.id,
                          respuesta_id=respuesta.id if respuesta else None,
                          tipo=x["tipo"] if x["tipo"] != "firma" else "adjunto", document_id=x["document_id"],
@@ -417,6 +422,11 @@ def aplicar(db: Session, usuario, copia_id: str) -> dict:
         db.add(e)
         db.flush()
         mapa[x["local_id"]] = e.id
+    return mapa
+
+
+def _lote_de_la_copia(c: AudCopiaSinConexion, preguntas: dict, mapa: dict) -> list:
+    """Las respuestas de la copia como lote de `responder` (las evidencias locales, por su id ya guardado)."""
     lote = []
     for r in c.respuestas or []:
         if r["pregunta"] not in preguntas or preguntas[r["pregunta"]].get("tipo") == "instruccion":
@@ -427,6 +437,19 @@ def aplicar(db: Session, usuario, copia_id: str) -> dict:
         lote.append({"pregunta": r["pregunta"], "valor": valor, "na": r.get("na"), "comentario": r.get("comentario"),
                      "respondida_en": r.get("respondida_en"),
                      "clave_idempotencia": f"copia:{c.id[:8]}:{r['pregunta']}"[:80]})
+    return lote
+
+
+def aplicar(db: Session, usuario, copia_id: str) -> dict:
+    """Quien hizo la copia, si vuelve a tener la auditoría en curso (p. ej. tras reasignársela), la aplica: las
+    evidencias con fichero pasan a evidencias de la auditoría y las respuestas van por `ejecucion.responder` (lote
+    idempotente; el servidor reevalúa)."""
+    from app.services.auditorias import ejecucion
+    c, a = _copia_visible(db, usuario, copia_id)
+    _exigir_aplicable(db, usuario, c, a)
+    preguntas = _preguntas(definicion(db, a))
+    mapa = _pasar_evidencias(db, usuario, c, a, preguntas)
+    lote = _lote_de_la_copia(c, preguntas, mapa)
     c.estado, c.resuelta_por, c.resuelta_en, c.resolucion = "aplicada", usuario.id, ahora(), None
     auditar(db, usuario, "APPLY_OFFLINE", "copia_sin_conexion", c.id, a.codigo,
             despues={"respuestas": len(lote), "evidencias": len(mapa)})

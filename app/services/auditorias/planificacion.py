@@ -261,80 +261,126 @@ def ver_plan(db: Session, usuario, plan_id: str) -> dict:
     return ser_plan(db, propio(db, AudPlan, plan_id, usuario, "plan"), proximas=20)
 
 
-def _aplicar_plan(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+def _plan_nombre(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    nombre = (datos.get("nombre") or "").strip()
+    if not nombre:
+        raise error(422, "aud_campo_no_valido", campo="nombre")
+    plan.nombre = nombre[:300]
+
+
+def _plan_tipo(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
     org = plan.organization_id
-    if "nombre" in datos:
-        nombre = (datos.get("nombre") or "").strip()
-        if not nombre:
-            raise error(422, "aud_campo_no_valido", campo="nombre")
-        plan.nombre = nombre[:300]
-    if "tipo" in datos:
-        catalogo.asegurar_tipos(db, org)
-        t = catalogo.tipo(db, org, datos.get("tipo") or "")
-        if t is None or not t.activo:
-            raise error(422, "aud_tipo_desconocido", tipo=datos.get("tipo") or "")
-        plan.tipo = t.clave
-    if "plantilla_id" in datos:
-        pid = datos.get("plantilla_id")
-        if pid:
-            p = db.get(FrmPlantilla, pid)
-            if p is None or p.organization_id != org:
-                raise error(404, "no_encontrado", que="aud_plantilla")
-            if p.uso != "auditoria":
-                raise error(422, "aud_campo_no_valido", campo="plantilla_id")
-        plan.plantilla_id = pid or None
-    if "programa_id" in datos:
-        prog_id = datos.get("programa_id")
-        if prog_id:
-            prog = propio(db, AudPrograma, prog_id, usuario, "programa")
-            if prog.estado == "cerrado":
-                raise error(409, "aud_estado_no_permite", estado=prog.estado)
-        plan.programa_id = prog_id or None
-    if "ambito_ids" in datos:
-        ids = datos.get("ambito_ids") or []
-        if not isinstance(ids, list) or len(ids) > LIMITES["ambitos"]:
-            raise error(422, "aud_campo_no_valido", campo="ambito_ids")
-        ids = list(dict.fromkeys(str(x) for x in ids if x))
-        hay = {i for (i,) in db.query(AudAmbito.id).filter(AudAmbito.organization_id == org, AudAmbito.id.in_(ids))} \
-            if ids else set()
-        if set(ids) - hay:
-            raise error(404, "no_encontrado", que="aud_ambito")
-        plan.ambito_ids = ids or None
-    if "nivel_lpa" in datos:
-        n = _entero(datos, "nivel_lpa", 1, 20)
-        if n is not None and nivel(db, org, n) is None:
-            raise error(404, "no_encontrado", que="aud_nivel_lpa")
-        plan.nivel_lpa = n
-    if "rrule" in datos:
-        plan.rrule = recurrencia.normalizar(datos.get("rrule"))
-    for campo, defecto in (("ventana_dias", 7), ("aviso_dias", 2), ("antelacion_dias", 14)):
+    catalogo.asegurar_tipos(db, org)
+    t = catalogo.tipo(db, org, datos.get("tipo") or "")
+    if t is None or not t.activo:
+        raise error(422, "aud_tipo_desconocido", tipo=datos.get("tipo") or "")
+    plan.tipo = t.clave
+
+
+def _plan_plantilla(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    pid = datos.get("plantilla_id")
+    if pid:
+        p = db.get(FrmPlantilla, pid)
+        if p is None or p.organization_id != plan.organization_id:
+            raise error(404, "no_encontrado", que="aud_plantilla")
+        if p.uso != "auditoria":
+            raise error(422, "aud_campo_no_valido", campo="plantilla_id")
+    plan.plantilla_id = pid or None
+
+
+def _plan_programa(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    prog_id = datos.get("programa_id")
+    if prog_id:
+        prog = propio(db, AudPrograma, prog_id, usuario, "programa")
+        if prog.estado == "cerrado":
+            raise error(409, "aud_estado_no_permite", estado=prog.estado)
+    plan.programa_id = prog_id or None
+
+
+def _plan_ambitos(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    ids = datos.get("ambito_ids") or []
+    if not isinstance(ids, list) or len(ids) > LIMITES["ambitos"]:
+        raise error(422, "aud_campo_no_valido", campo="ambito_ids")
+    ids = list(dict.fromkeys(str(x) for x in ids if x))
+    hay = {i for (i,) in db.query(AudAmbito.id).filter(AudAmbito.organization_id == plan.organization_id,
+                                                       AudAmbito.id.in_(ids))} if ids else set()
+    if set(ids) - hay:
+        raise error(404, "no_encontrado", que="aud_ambito")
+    plan.ambito_ids = ids or None
+
+
+def _plan_nivel_lpa(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    n = _entero(datos, "nivel_lpa", 1, 20)
+    if n is not None and nivel(db, plan.organization_id, n) is None:
+        raise error(404, "no_encontrado", que="aud_nivel_lpa")
+    plan.nivel_lpa = n
+
+
+def _plan_rrule(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    plan.rrule = recurrencia.normalizar(datos.get("rrule"))
+
+
+def _plan_dias(campo: str, defecto: int):
+    """Aplicador de un plazo en días del plan (`ventana_dias`, `aviso_dias`, `antelacion_dias`)."""
+    def aplicar(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+        setattr(plan, campo, _entero(datos, campo, 0, LIMITES[campo], defecto) or 0)
+    return aplicar
+
+
+def _plan_auditores(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    lista = datos.get("auditores") or []
+    if not isinstance(lista, list) or len(lista) > LIMITES["auditores"]:
+        raise error(422, "aud_campo_no_valido", campo="auditores")
+    plan.auditores = [usuario_de_la_empresa(db, plan.organization_id, u, "auditores")
+                      for u in dict.fromkeys(lista) if u] or None
+
+
+def _plan_estrategia(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    if datos.get("estrategia") not in ESTRATEGIAS:
+        raise error(422, "aud_campo_no_valido", campo="estrategia")
+    plan.estrategia = datos["estrategia"]
+
+
+def _plan_banco_clave(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    clave = datos.get("banco_clave") or None
+    if clave:
+        b = db.query(FrmBanco).filter(FrmBanco.organization_id == plan.organization_id, FrmBanco.clave == clave).first()
+        if b is None:
+            raise error(404, "no_encontrado", que="aud_banco")
+    plan.banco_clave = clave
+
+
+def _plan_banco_preguntas(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    plan.banco_preguntas = _entero(datos, "banco_preguntas", 1, LIMITES["banco_preguntas"])
+
+
+def _plan_banco_seleccion(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    sel = datos.get("banco_seleccion") or None
+    if sel is not None and sel not in SELECCIONES_DE_BANCO:
+        raise error(422, "aud_campo_no_valido", campo="banco_seleccion")
+    plan.banco_seleccion = sel
+
+
+def _plan_activo(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    plan.activo = bool(datos["activo"])
+
+
+#: Campos editables del plan con su validación, en el orden en que se aplican (y en que fallan).
+_CAMPOS_PLAN = (
+    ("nombre", _plan_nombre), ("tipo", _plan_tipo), ("plantilla_id", _plan_plantilla),
+    ("programa_id", _plan_programa), ("ambito_ids", _plan_ambitos), ("nivel_lpa", _plan_nivel_lpa),
+    ("rrule", _plan_rrule), ("ventana_dias", _plan_dias("ventana_dias", 7)),
+    ("aviso_dias", _plan_dias("aviso_dias", 2)), ("antelacion_dias", _plan_dias("antelacion_dias", 14)),
+    ("auditores", _plan_auditores), ("estrategia", _plan_estrategia), ("banco_clave", _plan_banco_clave),
+    ("banco_preguntas", _plan_banco_preguntas), ("banco_seleccion", _plan_banco_seleccion),
+    ("activo", _plan_activo),
+)
+
+
+def _aplicar_plan(db: Session, usuario, plan: AudPlan, datos: dict) -> None:
+    for campo, aplicar in _CAMPOS_PLAN:
         if campo in datos:
-            setattr(plan, campo, _entero(datos, campo, 0, LIMITES[campo], defecto) or 0)
-    if "auditores" in datos:
-        lista = datos.get("auditores") or []
-        if not isinstance(lista, list) or len(lista) > LIMITES["auditores"]:
-            raise error(422, "aud_campo_no_valido", campo="auditores")
-        plan.auditores = [usuario_de_la_empresa(db, org, u, "auditores") for u in dict.fromkeys(lista) if u] or None
-    if "estrategia" in datos:
-        if datos.get("estrategia") not in ESTRATEGIAS:
-            raise error(422, "aud_campo_no_valido", campo="estrategia")
-        plan.estrategia = datos["estrategia"]
-    if "banco_clave" in datos:
-        clave = datos.get("banco_clave") or None
-        if clave:
-            b = db.query(FrmBanco).filter(FrmBanco.organization_id == org, FrmBanco.clave == clave).first()
-            if b is None:
-                raise error(404, "no_encontrado", que="aud_banco")
-        plan.banco_clave = clave
-    if "banco_preguntas" in datos:
-        plan.banco_preguntas = _entero(datos, "banco_preguntas", 1, LIMITES["banco_preguntas"])
-    if "banco_seleccion" in datos:
-        sel = datos.get("banco_seleccion") or None
-        if sel is not None and sel not in SELECCIONES_DE_BANCO:
-            raise error(422, "aud_campo_no_valido", campo="banco_seleccion")
-        plan.banco_seleccion = sel
-    if "activo" in datos:
-        plan.activo = bool(datos["activo"])
+            aplicar(db, usuario, plan, datos)
     if plan.banco_clave and not plan.banco_preguntas:
         raise error(422, "aud_campo_no_valido", campo="banco_preguntas")
     if plan.banco_clave and not plan.banco_seleccion:
@@ -492,7 +538,7 @@ def generar_plan(db: Session, plan: AudPlan, *, hasta: Optional[date] = None, us
 
     Idempotente: la clave `<plan>:<fecha>:<ámbito>` es única por empresa; si otro proceso la creó a la vez, se
     salta (punto de guardado). No confirma: lo hace quien llama (la tarea por empresa o la ruta)."""
-    from app.services.auditorias import ejecucion, lpa
+    from app.services.auditorias import ejecucion
     org = plan.organization_id
     informe = {"plan": plan.codigo, "creadas": 0, "saltadas": 0, "sin_auditor": 0, "codigos": []}
     if not _activo_para_generar(db, plan):
@@ -509,54 +555,68 @@ def generar_plan(db: Session, plan: AudPlan, *, hasta: Optional[date] = None, us
     if t is None or not t.activo:
         return informe
     version = ejecucion._version_para(db, org, {"plantilla_id": plan.plantilla_id} if plan.plantilla_id else {}, t)
-    ambitos = [db.get(AudAmbito, i) for i in (plan.ambito_ids or [])] or [None]
-    ambitos = [a for a in ambitos if a is None or (a.organization_id == org and a.activo)] or [None]
+    ambitos = _ambitos_para_generar(db, plan)
     prog = db.get(AudPrograma, plan.programa_id) if plan.programa_id else None
     for dia in fechas:
         for amb in ambitos:
-            clave = f"{plan.id}:{dia.isoformat()}:{amb.id if amb else '-'}"
-            if db.query(AudAuditoria.id).filter(AudAuditoria.organization_id == org,
-                                                AudAuditoria.clave_plan == clave).first() is not None:
-                informe["saltadas"] += 1
-                continue
-            auditado = amb.responsable_id if amb else None
-            auditor = elegir_auditor(db, plan, dia, auditado)
-            a = AudAuditoria(organization_id=org, origen=ORIGEN_MODULO, codigo=siguiente_codigo(db, AudAuditoria, org),
-                             tipo=t.clave, titulo=plan.nombre[:300], version_id=version.id, plan_id=plan.id,
-                             programa_aud_id=plan.programa_id, ambito_id=amb.id if amb else None,
-                             nivel_lpa=plan.nivel_lpa, fecha_prevista=dia,
-                             ventana_hasta=dia + timedelta(days=plan.ventana_dias or 0),
-                             auditor_usuario_id=auditor, auditado_id=auditado,
-                             responsable_id=(prog.responsable_id if prog and prog.responsable_id else plan.created_by),
-                             estado="asignada" if auditor else "planificada", idioma="es", clave_plan=clave,
-                             creado_por=getattr(usuario, "id", None))
-            if plan.banco_clave and plan.banco_preguntas:
-                a.preguntas_banco = lpa.seleccionar_preguntas(db, plan, version)
-            try:
-                with db.begin_nested():
-                    db.add(a)
-                    db.flush()
-            except IntegrityError:
-                informe["saltadas"] += 1
-                continue
-            informe["creadas"] += 1
-            informe["codigos"].append(a.codigo)
-            if not auditor:
-                informe["sin_auditor"] += 1
-            datos = {"plan": plan.codigo, "fecha": dia.isoformat(), "auditor": auditor, "auditado": auditado,
-                     "nivel_lpa": plan.nivel_lpa, "preguntas_banco": len((a.preguntas_banco or {}).get("preguntas") or [])}
-            if usuario is not None:
-                auditar(db, usuario, "CREATE", "auditoria", a.id, a.codigo, despues=datos)
-            else:
-                auditar_sistema(db, org, "CREATE", "auditoria", a.id, a.codigo, despues=datos)
-            if auditor:
-                avisar(db, auditor, "asignada", a.codigo, a.id, URL.format(id=a.id), fecha=dia.isoformat())
+            _generar_ocurrencia(db, plan, t, version, prog, dia, amb, usuario, informe)
     if fechas or plan.generado_hasta is None or plan.generado_hasta < limite:
         plan.generado_hasta = max(limite, plan.generado_hasta or limite)
     plan.ultima_generacion = ahora()
     if prog is not None and prog.estado == "aprobado" and informe["creadas"]:
         prog.estado = "en_curso"
     return informe
+
+
+def _ambitos_para_generar(db: Session, plan: AudPlan) -> list:
+    """Los ámbitos activos y propios del plan; `[None]` si no tiene (una auditoría sin ámbito)."""
+    org = plan.organization_id
+    ambitos = [db.get(AudAmbito, i) for i in (plan.ambito_ids or [])] or [None]
+    return [a for a in ambitos if a is None or (a.organization_id == org and a.activo)] or [None]
+
+
+def _generar_ocurrencia(db: Session, plan: AudPlan, t, version, prog, dia: date, amb, usuario,
+                        informe: dict) -> None:
+    """Crea (si no existe ya su clave) la auditoría de una ocurrencia y un ámbito, la audita y avisa al auditor."""
+    from app.services.auditorias import lpa
+    org = plan.organization_id
+    clave = f"{plan.id}:{dia.isoformat()}:{amb.id if amb else '-'}"
+    if db.query(AudAuditoria.id).filter(AudAuditoria.organization_id == org,
+                                        AudAuditoria.clave_plan == clave).first() is not None:
+        informe["saltadas"] += 1
+        return
+    auditado = amb.responsable_id if amb else None
+    auditor = elegir_auditor(db, plan, dia, auditado)
+    a = AudAuditoria(organization_id=org, origen=ORIGEN_MODULO, codigo=siguiente_codigo(db, AudAuditoria, org),
+                     tipo=t.clave, titulo=plan.nombre[:300], version_id=version.id, plan_id=plan.id,
+                     programa_aud_id=plan.programa_id, ambito_id=amb.id if amb else None,
+                     nivel_lpa=plan.nivel_lpa, fecha_prevista=dia,
+                     ventana_hasta=dia + timedelta(days=plan.ventana_dias or 0),
+                     auditor_usuario_id=auditor, auditado_id=auditado,
+                     responsable_id=(prog.responsable_id if prog and prog.responsable_id else plan.created_by),
+                     estado="asignada" if auditor else "planificada", idioma="es", clave_plan=clave,
+                     creado_por=getattr(usuario, "id", None))
+    if plan.banco_clave and plan.banco_preguntas:
+        a.preguntas_banco = lpa.seleccionar_preguntas(db, plan, version)
+    try:
+        with db.begin_nested():
+            db.add(a)
+            db.flush()
+    except IntegrityError:
+        informe["saltadas"] += 1
+        return
+    informe["creadas"] += 1
+    informe["codigos"].append(a.codigo)
+    if not auditor:
+        informe["sin_auditor"] += 1
+    datos = {"plan": plan.codigo, "fecha": dia.isoformat(), "auditor": auditor, "auditado": auditado,
+             "nivel_lpa": plan.nivel_lpa, "preguntas_banco": len((a.preguntas_banco or {}).get("preguntas") or [])}
+    if usuario is not None:
+        auditar(db, usuario, "CREATE", "auditoria", a.id, a.codigo, despues=datos)
+    else:
+        auditar_sistema(db, org, "CREATE", "auditoria", a.id, a.codigo, despues=datos)
+    if auditor:
+        avisar(db, auditor, "asignada", a.codigo, a.id, URL.format(id=a.id), fecha=dia.isoformat())
 
 
 def generar_ahora(db: Session, usuario, plan_id: str) -> dict:
@@ -621,31 +681,43 @@ def calendario(db: Session, usuario, *, desde=None, hasta=None, tipo: Optional[s
     filas = q.order_by(AudAuditoria.fecha_prevista).limit(2000).all()
     previstas: list[dict] = []
     if puede(db, usuario, "auditorias.gestionar") and not auditor_id:
-        pq = db.query(AudPlan).filter(AudPlan.organization_id == org, AudPlan.activo.is_(True))
-        for campo, valor in ((AudPlan.tipo, tipo), (AudPlan.id, plan_id), (AudPlan.programa_id, programa_id)):
-            if valor:
-                pq = pq.filter(campo == valor)
-        if nivel_lpa is not None:
-            pq = pq.filter(AudPlan.nivel_lpa == nivel_lpa)
-        for plan in pq.all():
-            if not _activo_para_generar(db, plan) or (ambito_id and ambito_id not in (plan.ambito_ids or [])):
-                continue
-            regla = regla_de(db, plan)
-            if not regla:
-                continue
-            ini = max(d, hoy(), (plan.generado_hasta + timedelta(days=1)) if plan.generado_hasta else d)
-            try:
-                fechas = recurrencia.ocurrencias(regla, inicio_de(db, plan), h, desde=ini, maximo=400)
-            except Exception:
-                logger.debug("Auditorías: regla no válida en el plan %s", plan.codigo, exc_info=True)
-                continue
-            for f in fechas:
-                previstas.append({"plan_id": plan.id, "plan": plan.codigo, "nombre": plan.nombre, "tipo": plan.tipo,
-                                  "nivel_lpa": plan.nivel_lpa, "fecha": f.isoformat(),
-                                  "ambitos": len(plan.ambito_ids or []) or 1, "virtual": True})
+        previstas = _previstas(db, org, d, h, tipo=tipo, ambito_id=ambito_id, nivel_lpa=nivel_lpa, plan_id=plan_id,
+                               programa_id=programa_id)
     tipos = {t.clave: t for t in db.query(catalogo.AudTipo).filter(catalogo.AudTipo.organization_id == org)}
     return {"desde": d.isoformat(), "hasta": h.isoformat(), "auditorias": [resumen(db, a, tipos) for a in filas],
             "previstas": previstas[:2000]}
+
+
+def _previstas(db: Session, org: str, d: date, h: date, *, tipo, ambito_id, nivel_lpa, plan_id,
+               programa_id) -> list[dict]:
+    """Ocurrencias futuras aún no generadas de los planes activos que pasan los filtros (`virtual`)."""
+    pq = db.query(AudPlan).filter(AudPlan.organization_id == org, AudPlan.activo.is_(True))
+    for campo, valor in ((AudPlan.tipo, tipo), (AudPlan.id, plan_id), (AudPlan.programa_id, programa_id)):
+        if valor:
+            pq = pq.filter(campo == valor)
+    if nivel_lpa is not None:
+        pq = pq.filter(AudPlan.nivel_lpa == nivel_lpa)
+    previstas: list[dict] = []
+    for plan in pq.all():
+        if not _activo_para_generar(db, plan) or (ambito_id and ambito_id not in (plan.ambito_ids or [])):
+            continue
+        previstas.extend(_previstas_del_plan(db, plan, d, h))
+    return previstas
+
+
+def _previstas_del_plan(db: Session, plan: AudPlan, d: date, h: date) -> list[dict]:
+    regla = regla_de(db, plan)
+    if not regla:
+        return []
+    ini = max(d, hoy(), (plan.generado_hasta + timedelta(days=1)) if plan.generado_hasta else d)
+    try:
+        fechas = recurrencia.ocurrencias(regla, inicio_de(db, plan), h, desde=ini, maximo=400)
+    except Exception:
+        logger.debug("Auditorías: regla no válida en el plan %s", plan.codigo, exc_info=True)
+        return []
+    return [{"plan_id": plan.id, "plan": plan.codigo, "nombre": plan.nombre, "tipo": plan.tipo,
+             "nivel_lpa": plan.nivel_lpa, "fecha": f.isoformat(), "ambitos": len(plan.ambito_ids or []) or 1,
+             "virtual": True} for f in fechas]
 
 
 def _limite(a: AudAuditoria) -> Optional[date]:

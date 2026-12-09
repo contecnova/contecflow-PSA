@@ -186,16 +186,9 @@ def _idioma(v) -> Optional[str]:
     return normalizar(v) if v else None
 
 
-def conceder(db: Session, usuario, datos: dict) -> dict:
-    """Enlace para un auditor externo (`cert_auditores`) sobre UNA auditoría o UN plan del módulo. Devuelve el token
-    una sola vez (solo se guarda su huella) y lo manda al correo del auditor en su idioma."""
+def _auditor_habilitado(db: Session, usuario, datos: dict):
+    """El auditor externo de la empresa, activo, con NDA firmado e independencia declarada."""
     from app.models.certificaciones import CertAuditor
-    org = org_de(usuario)
-    if bool(datos.get("auditoria_id")) == bool(datos.get("plan_id")):
-        raise error(422, "aud_alcance_unico")
-    modo = datos.get("modo") or "ejecucion"
-    if modo not in ("lectura", "ejecucion"):
-        raise error(422, "aud_campo_no_valido", campo="modo")
     au = propio(db, CertAuditor, datos.get("auditor_id"), usuario, "auditor_externo")
     if not au.activo or au.suprimido_en is not None:
         raise error(409, "cert_auditor_inactivo")
@@ -203,7 +196,11 @@ def conceder(db: Session, usuario, datos: dict) -> dict:
         raise error(409, "cert_auditor_sin_nda")
     if not au.independencia_declarada:
         raise error(409, "cert_auditor_sin_independencia")
-    c = config(db, org)
+    return au
+
+
+def _periodo(c, datos: dict, au) -> tuple:
+    """Días pedidos (con el máximo de la empresa), desde ahora, dentro del periodo de acceso del auditor."""
     maximo = int(c.externos_max_dias or DEFECTOS["externos_max_dias"])
     dias = int(datos.get("dias") or min(7, maximo))
     if dias < 1 or dias > maximo:
@@ -212,38 +209,62 @@ def conceder(db: Session, usuario, datos: dict) -> dict:
     hasta = desde + timedelta(days=dias)
     if (au.hasta and hasta.date() > au.hasta) or (au.desde and desde.date() < au.desde):
         raise error(409, "cert_acceso_fuera_de_periodo")
-    exige_codigo = bool(c.externos_codigo) or bool(datos.get("exige_codigo"))
-    if exige_codigo and not au.email:
-        raise error(409, "aud_acceso_sin_correo")
-    a = plan = None
+    return dias, desde, hasta
+
+
+def _alcance(db: Session, usuario, datos: dict) -> tuple[Optional[AudAuditoria], Optional[AudPlan], str]:
+    """La auditoría (del módulo y sin terminar) o el plan del enlace, y la clave de su tipo."""
     if datos.get("auditoria_id"):
         a = propio(db, AudAuditoria, datos["auditoria_id"], usuario, "auditoria")
         if a.origen != ORIGEN_MODULO:
             raise error(409, "aud_de_certificacion")
         if a.estado in TERMINADOS:
             raise error(409, "aud_estado_no_permite", estado=a.estado)
-        tipo_clave = a.tipo
-    else:
-        plan = propio(db, AudPlan, datos["plan_id"], usuario, "plan")
-        tipo_clave = plan.tipo
+        return a, None, a.tipo
+    plan = propio(db, AudPlan, datos["plan_id"], usuario, "plan")
+    return None, plan, plan.tipo
+
+
+def _ceder_auditoria(db: Session, usuario, a: AudAuditoria, au, modo: str, independiente: bool) -> None:
+    """D14 / SoD: el auditado no elige ni da entrada a quien le audita. En modo ejecución, la auditoría pasa al
+    auditor externo (si nadie la tiene bloqueada)."""
+    if independiente and a.auditado_id and a.auditado_id == usuario.id:
+        denegar_por_sod(db, usuario, usuario.id, "ser_auditado", "auditar", "auditoria", a.id)
+    if modo != "ejecucion":
+        return
+    if a.ejecutor_externo and a.ejecutor_externo != "auditor":
+        raise error(409, "aud_ejecucion_externa")
+    if a.bloqueada_por or (a.bloqueada_por_externo and a.externo_objeto_id != au.id):
+        raise error(409, "aud_bloqueada", quien=nombre_de(db, a.bloqueada_por) or "")
+    if a.estado in PLANIFICACION:
+        a.auditor_usuario_id = None
+        a.estado = "asignada"
+    a.ejecutor_externo, a.externo_objeto_id, a.auditor_externo_id = "auditor", au.id, au.id
+
+
+def conceder(db: Session, usuario, datos: dict) -> dict:
+    """Enlace para un auditor externo (`cert_auditores`) sobre UNA auditoría o UN plan del módulo. Devuelve el token
+    una sola vez (solo se guarda su huella) y lo manda al correo del auditor en su idioma."""
+    org = org_de(usuario)
+    if bool(datos.get("auditoria_id")) == bool(datos.get("plan_id")):
+        raise error(422, "aud_alcance_unico")
+    modo = datos.get("modo") or "ejecucion"
+    if modo not in ("lectura", "ejecucion"):
+        raise error(422, "aud_campo_no_valido", campo="modo")
+    au = _auditor_habilitado(db, usuario, datos)
+    c = config(db, org)
+    dias, desde, hasta = _periodo(c, datos, au)
+    exige_codigo = bool(c.externos_codigo) or bool(datos.get("exige_codigo"))
+    if exige_codigo and not au.email:
+        raise error(409, "aud_acceso_sin_correo")
+    a, plan, tipo_clave = _alcance(db, usuario, datos)
     from app.services.auditorias import catalogo
     t = catalogo.tipo(db, org, tipo_clave)
     independiente = bool(t.exige_independencia) if t is not None else bool(c.independencia_por_defecto)
     if independiente and (au.conflictos_interes or "").strip():
         raise error(409, "aud_externo_con_conflicto")
     if a is not None:
-        # D14 / SoD: el auditado no elige ni da entrada a quien le audita.
-        if independiente and a.auditado_id and a.auditado_id == usuario.id:
-            denegar_por_sod(db, usuario, usuario.id, "ser_auditado", "auditar", "auditoria", a.id)
-        if modo == "ejecucion":
-            if a.ejecutor_externo and a.ejecutor_externo != "auditor":
-                raise error(409, "aud_ejecucion_externa")
-            if a.bloqueada_por or (a.bloqueada_por_externo and a.externo_objeto_id != au.id):
-                raise error(409, "aud_bloqueada", quien=nombre_de(db, a.bloqueada_por) or "")
-            if a.estado in PLANIFICACION:
-                a.auditor_usuario_id = None
-                a.estado = "asignada"
-            a.ejecutor_externo, a.externo_objeto_id, a.auditor_externo_id = "auditor", au.id, au.id
+        _ceder_auditoria(db, usuario, a, au, modo, independiente)
     token = secrets.token_urlsafe(32)
     x = AudAcceso(organization_id=org, origen=ORIGEN_MODULO, auditor_id=au.id, auditoria_id=a.id if a else None,
                   plan_id=plan.id if plan else None, modo=modo, token_hash=huella(token), desde=desde, hasta=hasta,
