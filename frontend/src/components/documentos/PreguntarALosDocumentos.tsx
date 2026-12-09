@@ -16,7 +16,7 @@ import {
   CabeceraDeConversacion, EditorDeChat, FilaDeConversacion, FilaDeMensaje, ListaDeChats, PanelDeChat,
   PantallaDeChat, ZonaDeMensajes,
 } from '../chat'
-import { Aviso, Button, Cargando, EmptyState, IconButton, Modal, PieDeModal, Pulsable, Textarea } from '../ui'
+import { Aviso, Button, Cargando, EmptyState, IconButton, Modal, PieDeModal, Pulsable, StatusBadge, Textarea } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
@@ -222,6 +222,7 @@ export function CitaPulsable({ cita, onAbrir }: { cita: Cita; onAbrir: (id: stri
     <>
       <span className="doc-cita__titulo"><Quote size={14} aria-hidden="true" /> {textoDeCita(t, cita)}</span>
       <PastillaDeClasificacion nivel={cita.clasificacion} />
+      {cita.origen === 'imagen' && <StatusBadge kind="info" caps={false}>{t('documentos.cita_imagen')}</StatusBadge>}
       {cita.extracto_retenido
         ? <span className="doc-ayuda">{t('documentos.extracto_retenido')}</span>
         : cita.extracto && <span className="doc-cita__extracto">{cita.extracto}</span>}

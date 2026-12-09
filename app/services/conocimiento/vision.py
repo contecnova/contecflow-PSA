@@ -128,10 +128,10 @@ def _jpeg(pil) -> str:
 
 
 def _instruccion(idioma: Optional[str]) -> str:
-    from app.services.formato_regional import instruccion_de_idioma
+    from app.services.formato_regional import IDIOMA_DE_RESPALDO, instruccion_de_idioma
     return ("Describe esta imagen para un buscador de documentos de empresa: qué es (foto, esquema, plano, "
             "captura, gráfico…), qué se ve y el texto legible importante, en 2 a 5 frases. No identifiques a "
-            "personas por su cara ni supongas nombres. " + instruccion_de_idioma(idioma or "es"))
+            "personas por su cara ni supongas nombres. " + instruccion_de_idioma(idioma or IDIOMA_DE_RESPALDO))
 
 
 def describir(db, org, pil, proveedor, modelo: Optional[str], local: bool, idioma: Optional[str]) -> Optional[str]:

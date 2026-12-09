@@ -131,6 +131,8 @@ export type MiAcceso = {
   clasificacion: Clasificacion | null
   clasificacion_efectiva: Clasificacion
   ia_externa_permitida: boolean
+  /** PENDIENTE 50: por encima del tope, el resumen y las preguntas van a la IA local de la empresa. */
+  ia_local_disponible?: boolean
   retencion_dias: number | null
   version_vigente: number | null
   proxima_revision: string | null
@@ -270,6 +272,8 @@ export type Cita = {
   /** F5 (D11): vídeo o audio transcrito; el enlace es `/documents?doc=…&segundo=N`. */
   segundo?: number | null
   segundo_fin?: number | null
+  /** PENDIENTE 50: `imagen` si el acierto es una imagen o un fotograma (búsqueda de imágenes). */
+  origen?: 'imagen' | null
   fragmento_id: string | null
   clasificacion: Clasificacion | null
   puntuacion?: number
@@ -278,6 +282,23 @@ export type Cita = {
   enlace: string | null
   extracto: string | null
   extracto_retenido: boolean
+}
+
+/** PENDIENTE 50: lo que hizo el indexado con imágenes, tablas y datos personales (solo conteos). */
+export type AnalisisDelIndice = {
+  imagenes?: number
+  descritas?: number
+  vectores_de_imagen?: number
+  vision_local?: boolean
+  tablas?: number
+  datos_personales?: Record<string, number>
+  datos_personales_modo?: 'no' | 'detectar' | 'enmascarar'
+}
+
+/** `GET /conocimiento/documentos/{id}/estado`. */
+export type EstadoDeIndiceDelDocumento = {
+  estado_indice: string | null
+  detalle: { estado: string; fragmentos: number; error: string | null; analisis: AnalisisDelIndice } | null
 }
 
 export type ResultadoDeBusqueda = {
@@ -379,6 +400,7 @@ export const CLAVES_DOCUMENTOS = {
   papelera: (deLaEmpresa: boolean) => ['documentos', 'papelera', deLaEmpresa] as const,
   papeleraDeCarpetas: (deLaEmpresa: boolean) => ['documentos', 'papelera-carpetas', deLaEmpresa] as const,
   saludDelIndice: ['documentos', 'salud-indice'] as const,
+  estadoDeIndice: (id: string) => ['documentos', 'estado-indice', id] as const,
   busqueda: (q: string, carpeta?: string | null) => ['documentos', 'buscar', q, carpeta ?? null] as const,
   // F5: el fichero de una versión pedido por la ruta marcada (vista previa) y la transcripción de un medio.
   ficheroDeVersion: (id: string, version: string | null) => ['documentos', 'fichero', id, version] as const,
@@ -510,6 +532,9 @@ export const conocimientoApi = {
       .then(r => r.data),
   misPreguntas: () => api.get<{ items: PreguntaPasada[]; total: number }>('/conocimiento/preguntas', { params: { page_size: 25 } }).then(r => r.data.items),
   reindexar: (id: PathId) => api.post(`/conocimiento/documentos/${id}/reindexar`).then(r => r.data),
+  /** PENDIENTE 50: estado del índice del documento con su análisis (imágenes, tablas, datos personales). */
+  estadoDeDocumento: (id: PathId) =>
+    api.get<EstadoDeIndiceDelDocumento>(`/conocimiento/documentos/${id}/estado`).then(r => r.data),
   // F4
   valorar: (preguntaId: PathId, valor: 1 | -1, comentario?: string) =>
     api.post<Valoracion>(`/conocimiento/preguntas/${preguntaId}/valorar`, { valor, comentario: comentario?.trim() || undefined }).then(r => r.data),

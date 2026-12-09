@@ -12,6 +12,8 @@
  * - F5: marca sin conversor (`entregar`/`bloquear`) y ruta del conversor de ofimática (grupo `storage`); y del
  *   grupo `conocimiento`, preguntas en el portal, transcribir medios, tamaño máximo de un medio, docling y citas
  *   en NexusAssist.
+ * - PENDIENTE 50 (docs/DOCUMENTOS.md §29): visión de imágenes y fotogramas (proveedor elegido por su nombre),
+ *   búsqueda de imágenes, tablas de PDF y datos personales antes de indexar.
  */
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,7 +26,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtNumber } from '../../utils/helpers'
-import { approvalsApi } from '../../services/api'
+import { aiProvidersApi, approvalsApi } from '../../services/api'
 import { settingsApi, type RuntimeSetting } from '../../services/api/settings'
 import {
   CLASIFICACIONES, CLAVES_DOCUMENTOS, documentosApi, TIPOS_DE_CAMPO,
@@ -42,10 +44,21 @@ export const AJUSTES_DE_DOCUMENTOS = [
 /** F5: ajustes del grupo `conocimiento` (portal, transcripción de medios, docling y citas de NexusAssist). */
 export const AJUSTES_DE_CONOCIMIENTO = [
   'CONOCIMIENTO_PORTAL_ACTIVO', 'CONOCIMIENTO_TRANSCRIBIR', 'CONOCIMIENTO_MEDIO_MB_MAX', 'CONOCIMIENTO_DOCLING', 'CONOCIMIENTO_NEXUSASSIST_CITAS',
+  // PENDIENTE 50 (docs/DOCUMENTOS.md §29): visión, búsqueda de imágenes, tablas de PDF y datos personales.
+  'CONOCIMIENTO_VISION', 'CONOCIMIENTO_VISION_PROVEEDOR_ID', 'CONOCIMIENTO_VISION_MODELO', 'CONOCIMIENTO_VISION_TOKENS_MAX',
+  'CONOCIMIENTO_VISION_LADO_MAX', 'CONOCIMIENTO_IMAGENES_MAX', 'CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS', 'CONOCIMIENTO_IMAGEN_VECTORES',
+  'CONOCIMIENTO_IMAGEN_MODELO', 'CONOCIMIENTO_IMAGEN_MODELO_TEXTO', 'CONOCIMIENTO_UMBRAL_IMAGEN', 'CONOCIMIENTO_TABLAS_PDF',
+  'CONOCIMIENTO_DATOS_PERSONALES', 'CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION', 'CONOCIMIENTO_DATOS_PERSONALES_TIPOS',
 ] as const
-const AJUSTES_DE_CLASIFICACION = new Set(['DOCUMENTOS_CLASIFICACION_POR_DEFECTO', 'CONOCIMIENTO_MAX_CLASIF_EXTERNA', 'DOCUMENTOS_MARCA_DESDE'])
+const AJUSTES_DE_CLASIFICACION = new Set(['DOCUMENTOS_CLASIFICACION_POR_DEFECTO', 'CONOCIMIENTO_MAX_CLASIF_EXTERNA', 'DOCUMENTOS_MARCA_DESDE',
+  'CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION'])
 /** Ajustes con una lista cerrada de valores (la etiqueta de cada uno es `documentos.ajuste_<CLAVE>_<valor>`). */
-const AJUSTES_DE_LISTA: Record<string, string[]> = { DOCUMENTOS_MARCA_SIN_CONVERSOR: ['entregar', 'bloquear'] }
+const AJUSTES_DE_LISTA: Record<string, string[]> = {
+  DOCUMENTOS_MARCA_SIN_CONVERSOR: ['entregar', 'bloquear'],
+  CONOCIMIENTO_DATOS_PERSONALES: ['no', 'detectar', 'enmascarar'],
+}
+/** PENDIENTE 50: ajustes que eligen un proveedor de IA (por su nombre, nunca su identificador). */
+const AJUSTES_DE_PROVEEDOR = new Set(['CONOCIMIENTO_VISION_PROVEEDOR_ID'])
 /** Ajustes de texto libre (ruta del binario de LibreOffice). */
 const AJUSTES_DE_TEXTO = new Set(['DOCUMENTOS_CONVERSOR_OFIMATICA'])
 const GRUPOS_DE_AJUSTES: { grupo: string; claves: readonly string[] }[] = [
@@ -169,6 +182,10 @@ function AjustesDeEmpresa() {
     },
     onError: e => toast.error(extractErr(e)),
   })
+  const { data: proveedoresIa = [] } = useQuery<{ id: string; name: string }[]>({
+    queryKey: ['ai-providers'], queryFn: () => aiProvidersApi.list().then(r => (r.data ?? []) as unknown as { id: string; name: string }[]),
+    retry: false,
+  })
   const poner = (clave: string, valor: string) => setValores(v => ({ ...v, [clave]: valor }))
   const ayuda = (clave: string) => (AJUSTES_CON_AYUDA.has(clave) ? t(`documentos.ajuste_${clave}_ayuda`) : undefined)
   const campo = (a: AjusteDeGrupo) => {
@@ -177,6 +194,11 @@ function AjustesDeEmpresa() {
       return <Select key={a.key} label={etiqueta} value={valores[a.key] ?? ''} disabled={!puedeEscribir} placeholder={false}
         onChange={e => poner(a.key, e.target.value)}
         options={CLASIFICACIONES.map(c => ({ value: c, label: etiquetaClasificacion(t as Traductor, c) }))} />
+    }
+    if (AJUSTES_DE_PROVEEDOR.has(a.key)) {
+      return <Select key={a.key} label={etiqueta} value={valores[a.key] ?? ''} disabled={!puedeEscribir} placeholder={false}
+        hint={ayuda(a.key)} onChange={e => poner(a.key, e.target.value)}
+        options={[{ value: '', label: t('documentos.proveedor_de_la_empresa') }, ...proveedoresIa.map(p => ({ value: p.id, label: p.name }))]} />
     }
     if (AJUSTES_DE_LISTA[a.key]) {
       return <Select key={a.key} label={etiqueta} value={valores[a.key] ?? ''} disabled={!puedeEscribir} placeholder={false}
@@ -189,6 +211,10 @@ function AjustesDeEmpresa() {
     }
     if (AJUSTES_DE_TEXTO.has(a.key) || a.type === 'str') {
       return <Input key={a.key} label={etiqueta} value={valores[a.key] ?? ''} disabled={!puedeEscribir} maxLength={500}
+        hint={ayuda(a.key)} onChange={e => poner(a.key, e.target.value)} />
+    }
+    if (a.type === 'float') {
+      return <Input key={a.key} label={etiqueta} type="number" min={0} max={1} step={0.05} value={valores[a.key] ?? ''} disabled={!puedeEscribir}
         hint={ayuda(a.key)} onChange={e => poner(a.key, e.target.value)} />
     }
     return <Input key={a.key} label={etiqueta} type="number" min={1} value={valores[a.key] ?? ''} disabled={!puedeEscribir}

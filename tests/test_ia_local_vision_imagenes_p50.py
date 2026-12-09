@@ -369,6 +369,36 @@ def test_no_no_mira_los_datos_personales(client, db, admin_token, monkeypatch):
 
 # ── Estructura: ajustes, textos y migración ──────────────────────────────────
 
+_AJUSTES = ("CONOCIMIENTO_VISION", "CONOCIMIENTO_VISION_PROVEEDOR_ID", "CONOCIMIENTO_VISION_MODELO",
+            "CONOCIMIENTO_VISION_TOKENS_MAX", "CONOCIMIENTO_VISION_LADO_MAX", "CONOCIMIENTO_IMAGENES_MAX",
+            "CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS", "CONOCIMIENTO_IMAGEN_VECTORES", "CONOCIMIENTO_IMAGEN_MODELO",
+            "CONOCIMIENTO_IMAGEN_MODELO_TEXTO", "CONOCIMIENTO_UMBRAL_IMAGEN", "CONOCIMIENTO_TABLAS_PDF",
+            "CONOCIMIENTO_DATOS_PERSONALES", "CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION",
+            "CONOCIMIENTO_DATOS_PERSONALES_TIPOS")
+
+
+def test_ajustes_nuevos_en_config_en_vivo_y_en_las_tres_lenguas_de_la_pantalla():
+    from app.core.config import settings
+    from app.services.settings_service import RUNTIME_FLAG_GROUPS
+    en_vivo = {k for k, _, _ in RUNTIME_FLAG_GROUPS["conocimiento"]}
+    pantalla = (RAIZ / "frontend/src/components/documentos/ConfigDocumentos.tsx").read_text(encoding="utf-8")
+    for clave in _AJUSTES:
+        assert hasattr(settings, clave) and clave in en_vivo and f"'{clave}'" in pantalla, clave
+        for lengua in ("es", "en", "zh"):
+            texto = (RAIZ / f"frontend/src/i18n/langs/{lengua}.mjs").read_text(encoding="utf-8")
+            assert f"ajuste_{clave}:" in texto and f"ajuste_{clave}_ayuda:" in texto, (clave, lengua)
+
+
+def test_avisos_del_indice_traducidos_en_las_tres_lenguas():
+    avisos = ("sin_vision_local", "sin_proveedor_de_vision", "vision_fallida", "vision_tope_de_gasto",
+              "sin_modelo_de_imagen", "imagenes_truncadas", "imagen_ilegible", "fotogramas_sin_ffmpeg",
+              "fotogramas_fallidos", "tablas_pdf_sin_pdfplumber", "tablas_pdf_fallidas")
+    for lengua in ("es", "en", "zh"):
+        texto = (RAIZ / f"frontend/src/i18n/langs/{lengua}.mjs").read_text(encoding="utf-8")
+        for a in avisos:
+            assert re.search(rf"\bindice_aviso_{a}:", texto), (a, lengua)
+
+
 def _m282():
     spec = importlib.util.spec_from_file_location("m282", RAIZ / "alembic/versions/282_analisis_del_indice.py")
     m = importlib.util.module_from_spec(spec)

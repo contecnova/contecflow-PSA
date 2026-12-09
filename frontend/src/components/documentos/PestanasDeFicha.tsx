@@ -425,11 +425,56 @@ export function PestanaCiclo({ doc, acceso, puedeEditar, onCambio }: {
             <PastillaDeIndice estado={doc.estado_indice} />
           </div>
           {doc.estado_indice === 'transcripcion_pendiente' && <p className="doc-ayuda">{t('documentos.indice_transcripcion_pendiente_ayuda')}</p>}
+          <AnalisisDelIndiceDeDocumento documentoId={doc.id} />
           {puedeEditar && (
             <div><Button variant="secondary" icon={<RefreshCcw />} onClick={() => reindexar.mutate()} loading={reindexar.isPending}>{t('documentos.reindexar')}</Button></div>
           )}
         </div>
       </Section>
+    </div>
+  )
+}
+
+// ── Análisis del índice (PENDIENTE 50) ───────────────────────────────────────
+
+/** Avisos del indexado que la pantalla sabe explicar (el resto no se muestra: nunca nombres técnicos). */
+const AVISOS_DEL_INDICE = [
+  'sin_vision_local', 'sin_proveedor_de_vision', 'vision_fallida', 'vision_tope_de_gasto', 'sin_modelo_de_imagen',
+  'imagenes_truncadas', 'imagen_ilegible', 'fotogramas_sin_ffmpeg', 'fotogramas_fallidos', 'tablas_pdf_sin_pdfplumber',
+  'tablas_pdf_fallidas',
+] as const
+
+/** Imágenes y fotogramas analizados, filas de tabla y datos personales detectados (por tipo, nunca los valores). */
+function AnalisisDelIndiceDeDocumento({ documentoId }: { documentoId: string }) {
+  const { t } = useAppLang()
+  const { data } = useQuery({
+    queryKey: CLAVES_DOCUMENTOS.estadoDeIndice(documentoId), queryFn: () => conocimientoApi.estadoDeDocumento(documentoId),
+    retry: false,
+  })
+  const a = data?.detalle?.analisis
+  if (!a || !Object.keys(a).length) return null
+  const datos = Object.entries(a.datos_personales ?? {})
+  const avisos = (data?.detalle?.error ?? '').split(',').map(x => x.trim())
+    .filter((x): x is typeof AVISOS_DEL_INDICE[number] => (AVISOS_DEL_INDICE as readonly string[]).includes(x))
+  return (
+    <div className="u-stack-6">
+      {!!a.imagenes && (
+        <p className="doc-ayuda">
+          {t('documentos.analisis_imagenes', { n: a.imagenes, descritas: a.descritas ?? 0, vectores: a.vectores_de_imagen ?? 0 })}
+          {!!a.descritas && ` ${t(a.vision_local ? 'documentos.analisis_vision_local' : 'documentos.analisis_vision_empresa')}`}
+        </p>
+      )}
+      {!!a.tablas && <p className="doc-ayuda">{t('documentos.analisis_tablas', { n: a.tablas })}</p>}
+      {a.datos_personales_modo && a.datos_personales_modo !== 'no' && (
+        <div className="u-wrap-6">
+          <span>{t('documentos.analisis_datos_personales')}</span>
+          {datos.length ? datos.map(([tipo, n]) => (
+            <StatusBadge key={tipo} kind="warning" caps={false}>{`${t(`documentos.dato_personal_${tipo}`, t('documentos.dato_personal_otro'))} (${n})`}</StatusBadge>
+          )) : <StatusBadge kind="success" caps={false}>{t('documentos.analisis_sin_datos_personales')}</StatusBadge>}
+          {datos.length > 0 && <span className="doc-ayuda">{t(`documentos.analisis_modo_${a.datos_personales_modo}`)}</span>}
+        </div>
+      )}
+      {avisos.map(x => <Aviso key={x} tono="aviso">{t(`documentos.indice_aviso_${x}`)}</Aviso>)}
     </div>
   )
 }

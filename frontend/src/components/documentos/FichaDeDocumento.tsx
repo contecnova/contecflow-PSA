@@ -94,7 +94,9 @@ export default function FichaDeDocumento({ documentoId, cita, onClose, onAbrirOt
   const esAdmin = nivel === 'admin'
   const reserva = doc?.checkout
   const reservadoPorOtro = !!reserva && !reserva.mine
-  const iaPermitida = acceso.data?.ia_externa_permitida ?? true
+  // PENDIENTE 50: lo que pasa del tope no sale fuera, pero sí va a la IA local de la empresa si la hay.
+  const iaLocal = !!acceso.data?.ia_local_disponible
+  const iaPermitida = (acceso.data?.ia_externa_permitida ?? true) || iaLocal
 
   const requiereMarca = !!doc?.requiere_marca
   const versiones: VersionGestor[] = useMemo(() => (doc?.versions ?? []).map(v => ({ ...v, download_url: descargaDirecta(v, requiereMarca) })), [doc?.versions, requiereMarca])
@@ -217,6 +219,11 @@ export default function FichaDeDocumento({ documentoId, cita, onClose, onAbrirOt
               )}
             </div>
 
+            {iaLocal && (
+              <Aviso tono="info" titulo={t('documentos.ia_local_titulo')}>
+                {t('documentos.ia_local', { nivel: etiquetaClasificacion(t as Traductor, acceso.data?.clasificacion_efectiva) })}
+              </Aviso>
+            )}
             {!iaPermitida && (
               <Aviso tono="aviso" titulo={t('documentos.ia_no_permitida_titulo')}>
                 {t('documentos.ia_no_permitida', { nivel: etiquetaClasificacion(t as Traductor, acceso.data?.clasificacion_efectiva) })}
