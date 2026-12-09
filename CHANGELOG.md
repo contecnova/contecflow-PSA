@@ -67,6 +67,23 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Actualizaciones desde Configuración (PENDIENTE 53, 09-12-2026; sin migración)
+
+- **Configuración → Sistema → Actualizaciones** (solo superadministrador de plataforma): versión instalada,
+  versiones publicadas con sus notas (GitHub Releases u origen configurable, también una carpeta sin internet), plan
+  **N-1** (nunca se salta una versión mayor), propuesta con motivo (y CAB si se exige), aprobación o rechazo por otra
+  persona (**SoD**) e historial con cada paso. Aviso en la aplicación de versión nueva y de **obligatoria** si la
+  instalación queda fuera de N-1. Textos es/en/zh, kit de diseño, solo códigos `ACT-…` y nombres en pantalla.
+- **Ejecutor** (`scripts/actualizar.py`, `setup.sh|setup.bat actualizar [aplicar|vigilar|estado]`): orden firmada,
+  descarga, firma SSH y SHA-256 verificados, copia previa de base y ficheros, instalación, `scripts/migrar.py`,
+  reinicio (local o Docker: `docker_stack.py reconstruir`), salud y **vuelta atrás automática** si falla.
+- `scripts/release.py publicar` firma ahora también `MANIFIESTO.json` (`MANIFIESTO.json.sig`) y lo verifica con
+  `versiones/firmantes_permitidos`; en producción, sin firma válida se para.
+- Todo en la cadena de auditoría de la plataforma (consulta, propuesta, decisión, pasos y resultado); proceso BPM
+  `platform_update`. 20 ajustes `ACTUALIZACIONES_*` nuevos en `.env.example` (todos con valor por defecto).
+- Arreglo: el ejecutor del anfitrión sin `VERSION` en el `.env` tomaba la 0.0.0 y la API la 23.9.3 (la orden
+  aprobada no habría casado); ahora los dos toman `VERSION_DE_FABRICA`.
+
 ## Llamadas del portal: grabación y transcripción en el servidor (PENDIENTE 51, 09-12-2026; migración 286)
 
 - **Grabar en el servidor** las llamadas de los tres chats del portal con el **egress de LiveKit de la empresa**,

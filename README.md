@@ -1550,6 +1550,23 @@ Compara tu `.env` con `.env.example` después de cada actualización: un `.env` 
 4. Tras el arranque: pruebas de humo de `docs/DESPLIEGUE.md` («C») y `python scripts/smoke_check.py` ([12.4](#124-comprobaciones-tras-desplegar)).
 5. Para volver atrás, restaura la copia: `alembic downgrade` no recupera el estado en todas las revisiones.
 
+### 11.5 Desde Configuración (superadministrador de plataforma)
+
+Desde el 09-12-2026 (PENDIENTE 53) la versión también se actualiza desde **Configuración → Sistema → Actualizaciones**,
+solo para el superadministrador de plataforma: muestra la versión instalada, las publicadas con sus mejoras y el plan
+N-1 (nunca se salta una versión mayor); una persona propone y **otra** aprueba (SoD). Lo demás es automático: firma y
+huella verificadas, copia previa, migraciones (`scripts/migrar.py`), reinicio, salud y **vuelta atrás automática**
+si algo falla. Con Docker la orden aprobada la aplica el servidor:
+
+```bash
+./setup.sh actualizar          # Windows: setup.bat actualizar   (una pasada)
+./setup.sh actualizar estado   # versión instalada y órdenes pendientes
+python scripts/actualizar.py vigilar   # como servicio del sistema
+```
+
+La aplicación avisa cuando hay versión nueva y, si la instalación queda fuera de N-1, de que es obligatoria. Todo
+queda en la cadena de auditoría de la plataforma. Detalle, ajustes y origen sin internet: `docs/DESPLIEGUE.md` («I»).
+
 ---
 
 ## 12. Despliegue en producción

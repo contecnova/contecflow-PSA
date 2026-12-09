@@ -741,6 +741,29 @@ Detalle, medida tipo a tipo y diferencias documentadas en
 - **Pruebas**: `tests/test_flujos_p4_paridad.py` (paridad tipo a tipo con el motor viejo, traducción,
   convivencia, interruptor, retirada y su vuelta atrás).
 
+## 16. Actualización de la plataforma (09-12-2026, PENDIENTE 53)
+
+Proceso `platform_update` (lineal, 8 pasos, es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`), enlazado
+al módulo `plataforma` en `app/core/procesos_de_modulo.py`. Especificación en [DECISIONES.md §4](DECISIONES.md) y
+operación en [DESPLIEGUE.md «I»](DESPLIEGUE.md).
+
+1. **Consulta** de las versiones publicadas (auditada: `ACTUALIZACION_CONSULTA`, también si el origen falla).
+2. **Propuesta** de una versión permitida por N-1 con motivo y, si la instalación lo exige, referencia del CAB
+   (`ACTUALIZACION_PROPUESTA`, código `ACT-0001`…). Una sola solicitud activa a la vez.
+3. **Aprobación** por otro superadministrador (SoD, `403 act_sod` si es quien propuso) o **rechazo** con motivo
+   (`ACTUALIZACION_APROBADA` / `ACTUALIZACION_RECHAZADA`).
+4. **Orden firmada** (HMAC con la `SECRET_KEY`), descarga y verificación de la firma SSH del manifiesto y del SHA-256.
+5. **Copia previa** de la base y de los ficheros que cambian.
+6. **Instalación y migraciones** (`scripts/migrar.py`).
+7. **Reinicio** (local o Docker) y **comprobación de salud**.
+8. **Completada o vuelta atrás automática** (ficheros, base, reinicio y salud otra vez); cada paso y el resultado
+   (`ACTUALIZACION_PASO`, `ACTUALIZACION_RESULTADO`) en la cadena.
+
+Actor: superadministrador de plataforma (no hay rol por empresa: la versión es de la instalación). El historial está
+en la cadena HMAC de la plataforma (no hay tabla de solicitudes): el estado se deduce leyendo los sucesos en orden. En
+pantalla, solo códigos (`ACT-…`) y nombres de persona, nunca ids. Pruebas: `tests/test_actualizaciones_pendiente53.py`
+y `tests/test_actualizaciones_ejecutor_pendiente53.py`.
+
 ## Sin ids a la vista (30-11-2026)
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

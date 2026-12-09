@@ -795,3 +795,76 @@ Docker completo (el de producción) con controles previos (`setup check`), copia
 (`setup dev ...`) usa también PostgreSQL y Redis en Docker: SQLite ya no es una base de trabajo; si el
 `.env` apunta a una, se pasa a PostgreSQL con aviso y el fichero se deja intacto (sin migrar datos).
 
+
+## I. Actualizaciones desde Configuración (09-12-2026, PENDIENTE 53)
+
+Especificación: [DECISIONES.md §4](DECISIONES.md). Pantalla: **Configuración → Sistema → Actualizaciones**, solo para
+el **superadministrador de plataforma** (la versión es de la instalación, no de una empresa; ninguna empresa puede
+verla ni decidirla). API: `GET|POST /api/v1/plataforma/actualizaciones…` (`require_superadmin`).
+
+**Qué hace.** Consulta el origen (`ACTUALIZACIONES_ORIGEN`: GitHub Releases del repositorio o una carpeta con
+`versiones/<v>/`), muestra la versión instalada, las publicadas con sus notas y el plan **N-1** (nunca se queda a más
+de una versión mayor de la última ni se salta una: con la 5 publicada y la 3 instalada, primero la 4). Una persona
+propone una versión permitida con motivo (y referencia del CAB si `ACTUALIZACIONES_EXIGIR_CAB=true`); **otra** la
+aprueba o la rechaza (SoD: quien propone no aprueba, y el ejecutor lo vuelve a comprobar en la orden). Al aprobar, la
+aplicación deja una **orden firmada** (HMAC con la `SECRET_KEY`) en `ACTUALIZACIONES_DIR/ordenes/` y el ejecutor hace
+el resto, en este orden:
+
+| Paso | Qué | Si falla |
+|---|---|---|
+| `orden` | firma de la orden, SoD y versión instalada = la de la solicitud | no se toca nada |
+| `descarga` | manifiesto, firma y paquete; N-1 otra vez con la lista publicada | no se toca nada |
+| `verificacion` | firma SSH del manifiesto contra `versiones/firmantes_permitidos` **de la instalación** y SHA-256 del paquete | no se toca nada |
+| `copia` | copia previa de la base (`copia_docker.py` / `copia_local.py`) y de los ficheros que cambian | no se toca nada |
+| `instalacion` | código del paquete; nunca toca `ACTUALIZACIONES_CONSERVAR` (`.env`, `uploads`, `backups`…) | vuelta atrás |
+| `migracion` | `scripts/migrar.py` (en Docker, el servicio `migrate` al reiniciar) | vuelta atrás |
+| `reinicio` | local: `setup dev stop/start`; Docker: `scripts/docker_stack.py reconstruir` | vuelta atrás |
+| `salud` | `GET /health` hasta `ACTUALIZACIONES_SALUD_INTENTOS` veces | vuelta atrás |
+
+La **vuelta atrás** es automática: restaura ficheros y base de la copia previa, reinicia y vuelve a comprobar la salud
+(`revertir_ficheros`, `revertir_base`, `revertir_reinicio`, `revertir_salud`). Estado final: `completada`,
+`revertida`, `fallida` o `fallida_sin_revertir` (este último pide intervención: restaurar a mano con
+`setup restore` y la copia de `ACTUALIZACIONES_DIR`).
+
+**Quién aplica la orden** (`ACTUALIZACIONES_EJECUTOR`):
+
+- `anfitrion` (por defecto; obligatorio con Docker): en el servidor, `./setup.sh actualizar` / `setup.bat actualizar`
+  (una pasada) o `python scripts/actualizar.py vigilar` como servicio del sistema (mira cada
+  `ACTUALIZACIONES_VIGILAR_CADA_S`). `setup actualizar estado` muestra la versión instalada y las órdenes pendientes.
+  Solo usa la biblioteca estándar (y `cryptography` si está), así que corre en el anfitrión sin la aplicación.
+- `proceso`: la API lanza el ejecutor en segundo plano al aprobar (solo instalaciones locales sin Docker).
+
+**Firma y origen.** `scripts/release.py publicar` firma `MANIFIESTO.json` con la clave SSH de la etiqueta
+(`ssh-keygen -Y sign -n contecflow-version` → `MANIFIESTO.json.sig`) y lo verifica con `versiones/firmantes_permitidos`
+(en producción, sin firma válida se para). En GitHub Releases se suben como activos `MANIFIESTO.json`,
+`MANIFIESTO.json.sig` y `contecflow-<v>.tar.gz` (y las notas en el cuerpo). Sin salida a internet: copiar la carpeta
+`versiones/<v>/` (con `NOTAS.md` opcional) a una carpeta y poner su ruta en `ACTUALIZACIONES_ORIGEN`. Solo claves
+`ssh-ed25519`; el ancla de confianza es siempre el fichero de firmantes **local**, nunca el del paquete.
+
+**Versión instalada.** `ACTUALIZACIONES_DIR/instalada.json` (versión, ficheros e historial) tras la primera
+actualización; antes, `VERSION` del `.env` o la de fábrica (`VERSION_DE_FABRICA` en
+`app/services/actualizaciones/ajustes.py`, la misma para la API y para el anfitrión).
+
+**Auditoría.** Cada consulta (`ACTUALIZACION_CONSULTA`, también si falla), propuesta, aprobación, rechazo, paso y
+resultado queda en la **cadena HMAC de la plataforma** (`audit_logs` sin empresa, recurso
+`actualizacion_de_plataforma`); no hay tabla nueva ni migración. Los pasos del ejecutor van a un diario
+(`solicitudes/<id>/diario.jsonl`) que la aplicación lleva a la cadena en cuanto vuelve a estar en marcha (si la base
+se restaura, lo escrito en ella durante la actualización se perdería; el diario no). Proceso BPM: `platform_update`
+([BPM.md §16](BPM.md)).
+
+**Ajustes** (`.env`, de la instalación; referencia en [REFERENCIA_DE_AJUSTES.md](REFERENCIA_DE_AJUSTES.md)):
+`ACTUALIZACIONES_ORIGEN`, `ACTUALIZACIONES_TOKEN` (secreto, repositorio privado), `ACTUALIZACIONES_PREPUBLICACIONES`,
+`ACTUALIZACIONES_MODO` (`docker`|`local`), `ACTUALIZACIONES_EJECUTOR`, `ACTUALIZACIONES_DIR`,
+`ACTUALIZACIONES_FIRMANTES`, `ACTUALIZACIONES_CMD_MIGRAR`, `ACTUALIZACIONES_CMD_REINICIO`, `ACTUALIZACIONES_URL_SALUD`,
+`ACTUALIZACIONES_SALUD_INTENTOS`, `ACTUALIZACIONES_SALUD_ESPERA_S`, `ACTUALIZACIONES_TIMEOUT_S`,
+`ACTUALIZACIONES_PASO_TIMEOUT_S`, `ACTUALIZACIONES_MAX_MB`, `ACTUALIZACIONES_CONSULTA_CADA_S`,
+`ACTUALIZACIONES_EXIGIR_CAB`, `ACTUALIZACIONES_COPIAS_CONSERVAR`, `ACTUALIZACIONES_CONSERVAR`,
+`ACTUALIZACIONES_VIGILAR_CADA_S`.
+
+**Pruebas.** `tests/test_actualizaciones_ejecutor_pendiente53.py`: de punta a punta con versiones reales generadas
+en la prueba (repositorio git con etiquetas `v1.0.0`, `v1.1.0`, `v2.0.0` y `v3.0.0`, paquetes `git archive`,
+manifiesto firmado con una clave ed25519 de prueba, base SQLite y servidor de salud): actualización completa, N-1 que
+no deja saltar a la 3, migración que falla y salud mala con vuelta atrás, firma y huella alteradas, orden sin SoD o
+de otra instalación y paquete con rutas fuera. `tests/test_actualizaciones_pendiente53.py`: API (solo superadmin,
+SoD, CAB, origen caído, cadena) y lanzadores. `tests/test_release_firmas.py`: firma del manifiesto al publicar.
+**Pendiente para el 62**: la prueba en un servidor real (Docker) con dos versiones publicadas de verdad.

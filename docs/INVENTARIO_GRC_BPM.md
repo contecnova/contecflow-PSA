@@ -395,6 +395,28 @@ Detalle: [portal/CHAT_DEL_PORTAL.md](portal/CHAT_DEL_PORTAL.md) §12.1.
   contexto de la empresa de la ruta.
 - **BPM:** paso nuevo en `portal_conversation` (es/en/zh).
 
+## 7.5 Actualizaciones de la plataforma (PENDIENTE 53, 09-12-2026; sin migración)
+
+Detalle: [DESPLIEGUE.md «I»](DESPLIEGUE.md) y [BPM.md §16](BPM.md).
+
+- **Auditoría:** cadena HMAC de la plataforma (`audit_logs` con `organization_id` NULL, recurso
+  `actualizacion_de_plataforma`): `ACTUALIZACION_CONSULTA` (cada consulta real al origen, también fallida),
+  `_PROPUESTA`, `_APROBADA`, `_RECHAZADA`, `_PASO` (cada paso del ejecutor, desde su diario) y `_RESULTADO`. Es el
+  registro de versiones y el historial de solicitudes (no hay tabla suelta).
+- **Privilegios:** 5 rutas bajo `/plataforma/actualizaciones` con `require_superadmin` (3 escrituras:
+  `RUTAS_ESPERADAS` +3 con motivo); capacidad `plataforma.actualizaciones` (`NADIE` por empresa). **SoD**: quien
+  propone no aprueba (API `403 act_sod` y otra vez el ejecutor en la orden firmada con HMAC).
+- **CAB opcional:** `ACTUALIZACIONES_EXIGIR_CAB=true` obliga a una referencia del CAB al proponer.
+- **Integridad:** firma SSH ed25519 del manifiesto contra los firmantes permitidos **locales** y SHA-256 del paquete;
+  paquete con rutas fuera de la instalación, rechazado.
+- **RGPD:** solo nombres de quien propone y aprueba (cadena de la plataforma, sin datos de clientes). La copia previa
+  contiene la base entera: va a `ACTUALIZACIONES_DIR` (dentro de `backups`, fuera de git) y se conservan
+  `ACTUALIZACIONES_COPIAS_CONSERVAR`.
+- **Retención y bloqueo legal:** sin purga nueva (las copias previas rotan por número, no por antigüedad).
+- **Multitenant:** la versión es de la instalación; ninguna empresa la ve ni decide; lecturas de la cadena con
+  `fila_de_plataforma`. `audit_tenant_isolation.py --strict`: 0 nuevas.
+- **BPM:** proceso nuevo `platform_update` (8 pasos, es/en/zh) en el módulo `plataforma`.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

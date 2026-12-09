@@ -58,7 +58,7 @@ hacer está en [`docs/auditoria/PENDIENTE.md`](auditoria/PENDIENTE.md). Las deci
 | Certificar contecflow: alcance SaaS e instalado en casa del cliente; revisión independiente por versión (no por commit) antes de producción, SBOM y versiones firmadas; en el día a día se sigue sin ramas. | Sin revisión independiente no se pasa SOX, ISO 27001 ni 62443-4-1. |
 | Niveles: TISAX AL3 con protección de prototipos; IEC 62443 completa (2-1, 3-2, 3-3, 4-1 y 4-2) con SL objetivo configurable por zona. | Alcance pedido. |
 
-## 4. Sistema de actualizaciones (especificación aprobada 02-12-2026, pendiente de construir)
+## 4. Sistema de actualizaciones (especificación aprobada 02-12-2026; construido 09-12-2026, PENDIENTE 53)
 
 Apartado «Actualizaciones» en Configuración. Va antes de la auditoría final.
 
