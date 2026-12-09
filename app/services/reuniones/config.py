@@ -161,32 +161,38 @@ def _entero(valor, campo: str) -> int:
     return n
 
 
-def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
-    """Aplica `cambios` (parcial, anidado). Secretos vacíos = no cambian. No confirma."""
-    from app.models.settings import AppSetting
+#: Campos que la API devuelve pero nadie escribe por `guardar`.
+_SOLO_LECTURA = {"webhook_url", "providers", "stt_providers", "stt_effective", "contract_accepted_by",
+                 "contract_accepted_at", "subscription_id", "subscription_expires_at"}
+_BLOQUES_CON_INTERRUPTORES = ("consent", "translation", "linking", "transcription", "teams", "zoom", "meet", "bots")
+_INTERRUPTORES = ("notice_required", "require_consent", "per_person", "auto", "allow_external_stt", "enabled")
 
-    actor_id = getattr(usuario, "id", None)
-    cfg = _crudo(db, org)
+
+def _aplicar_campo(destino: dict, bloque: str, campo: str, valor, secretos_nuevos: dict) -> None:
+    if campo in _SOLO_LECTURA or campo.endswith("_set"):
+        return
+    if (bloque, campo) in SECRETOS:
+        texto = (valor or "").strip() if isinstance(valor, str) else ""
+        if texto:
+            secretos_nuevos[(bloque, campo)] = texto   # al almacén común, tras validar
+        return
+    if campo in POR_DEFECTO[bloque]:
+        destino[campo] = valor
+
+
+def _aplicar_cambios(cfg: dict, cambios: dict) -> dict[tuple[str, str], str]:
+    """Copia en `cfg` los campos conocidos y escribibles; devuelve los secretos nuevos (no vacíos)."""
     secretos_nuevos: dict[tuple[str, str], str] = {}
-    solo_lectura = {"webhook_url", "providers", "stt_providers", "stt_effective", "contract_accepted_by",
-                    "contract_accepted_at", "subscription_id", "subscription_expires_at"}
     for bloque, valores in (cambios or {}).items():
         if bloque not in POR_DEFECTO or not isinstance(valores, dict):
             continue
         destino = cfg.setdefault(bloque, {})
         for campo, valor in valores.items():
-            if campo in solo_lectura or campo.endswith("_set"):
-                continue
-            if (bloque, campo) in SECRETOS:
-                texto = (valor or "").strip() if isinstance(valor, str) else ""
-                if texto:
-                    secretos_nuevos[(bloque, campo)] = texto   # al almacén común, tras validar
-                continue
-            if campo not in POR_DEFECTO[bloque]:
-                continue
-            destino[campo] = valor
+            _aplicar_campo(destino, bloque, campo, valor, secretos_nuevos)
+    return secretos_nuevos
 
-    # Validación.
+
+def _validar_formatos(cfg: dict) -> None:
     cfg["retention"]["audio_days"] = _entero(cfg["retention"]["audio_days"], "audio_days")
     cfg["retention"]["transcript_days"] = _entero(cfg["retention"]["transcript_days"], "transcript_days")
     if cfg["teams"].get("mode") not in ("polling", "subscription"):
@@ -195,11 +201,14 @@ def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
         raise ErrorConCodigo("reuniones_formato_no_valido", detail="bots.provider")
     if cfg["bots"].get("region") not in REGIONES_RECALL:
         raise ErrorConCodigo("reuniones_formato_no_valido", detail="bots.region")
-    for bloque in ("consent", "translation", "linking", "transcription", "teams", "zoom", "meet", "bots"):
-        for campo in ("notice_required", "require_consent", "per_person", "auto", "allow_external_stt", "enabled"):
+    for bloque in _BLOQUES_CON_INTERRUPTORES:
+        for campo in _INTERRUPTORES:
             if campo in cfg[bloque]:
                 cfg[bloque][campo] = bool(cfg[bloque][campo])
-    # Ningún tercero sin contrato (RGPD art. 28).
+
+
+def _contratos_de_terceros(cfg: dict, usuario) -> None:
+    """Ningún tercero sin contrato (RGPD art. 28)."""
     bots = cfg["bots"]
     bots["contract_reference"] = (bots.get("contract_reference") or "").strip()
     # Activado sin contrato se puede guardar (es el valor por defecto); lo que no se
@@ -214,13 +223,10 @@ def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
     tr["external_stt_contract"] = (tr.get("external_stt_contract") or "").strip()
     if tr["allow_external_stt"] and not tr["external_stt_contract"]:
         raise ErrorConCodigo("reuniones_proveedor_sin_contrato")
-    # El `clientState` de Graph lo genera el servidor si no hay.
-    if cfg["teams"]["enabled"] and ("teams", "client_state") not in secretos_nuevos \
-            and not secreto(db, org, "teams", "client_state"):
-        secretos_nuevos[("teams", "client_state")] = secrets.token_urlsafe(32)
-    for (bloque, campo), texto in secretos_nuevos.items():
-        _guardar_secreto(db, org, bloque, campo, texto, actor_id)
 
+
+def _escribir_fila(db: Session, org: Optional[str], cfg: dict) -> None:
+    from app.models.settings import AppSetting
     fila = _fila(db, org)
     valor = json.dumps(cfg, ensure_ascii=False, default=str)
     if fila is None:
@@ -228,6 +234,22 @@ def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
                           description="Asistente de reuniones: conectores, bot, consentimiento y retención"))
     else:
         fila.value = valor
+
+
+def guardar(db: Session, org: Optional[str], cambios: dict, usuario) -> dict:
+    """Aplica `cambios` (parcial, anidado). Secretos vacíos = no cambian. No confirma."""
+    actor_id = getattr(usuario, "id", None)
+    cfg = _crudo(db, org)
+    secretos_nuevos = _aplicar_cambios(cfg, cambios)
+    _validar_formatos(cfg)
+    _contratos_de_terceros(cfg, usuario)
+    # El `clientState` de Graph lo genera el servidor si no hay.
+    if cfg["teams"]["enabled"] and ("teams", "client_state") not in secretos_nuevos \
+            and not secreto(db, org, "teams", "client_state"):
+        secretos_nuevos[("teams", "client_state")] = secrets.token_urlsafe(32)
+    for (bloque, campo), texto in secretos_nuevos.items():
+        _guardar_secreto(db, org, bloque, campo, texto, actor_id)
+    _escribir_fila(db, org, cfg)
     db.flush()
     return para_la_api(db, org)
 

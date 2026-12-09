@@ -386,30 +386,44 @@ def quitar_participante(db: Session, usuario, reunion, participante_id: str):
     return reunion
 
 
-def consentir(db: Session, usuario, reunion, participante_id: Optional[str], consiente: bool,
-              metodo: Optional[str] = None):
-    """El propio asistente responde por sí; el gestor apunta el de un externo (verbal o escrito)."""
+def _participante_que_consiente(reunion, usuario, participante_id: Optional[str]):
     if participante_id:
         p = next((x for x in reunion.participantes if x.id == participante_id), None)
     else:
         p = next((x for x in reunion.participantes if x.user_id == usuario.id), None)
     if p is None:
         raise error(404, "no_encontrado", que="participante", detail="Participante no encontrado")
+    return p
+
+
+def _exigir_que_puede_responder(db: Session, usuario, reunion, p, metodo: Optional[str]) -> None:
+    """Por un externo solo responde el gestor, y diciendo cómo (verbal o escrito)."""
+    if not es_gestor(db, usuario, reunion) or p.user_id:
+        # Una persona de la empresa consiente por sí misma.
+        raise error(403, "sin_permiso", detail="Cada persona de la empresa responde por sí misma")
+    if metodo not in ("verbal", "written"):
+        raise error(422, "reuniones_formato_no_valido", detail="method: verbal | written")
+
+
+def _retirar_lo_dicho(reunion, p) -> None:
+    for s in reunion.segmentos:
+        if s.participant_id == p.id:
+            s.text = TACHADO
+    for t in list(reunion.traducciones):
+        reunion.traducciones.remove(t)
+
+
+def consentir(db: Session, usuario, reunion, participante_id: Optional[str], consiente: bool,
+              metodo: Optional[str] = None):
+    """El propio asistente responde por sí; el gestor apunta el de un externo (verbal o escrito)."""
+    p = _participante_que_consiente(reunion, usuario, participante_id)
     propio = p.user_id == usuario.id
     if not propio:
-        if not es_gestor(db, usuario, reunion) or p.user_id:
-            # Una persona de la empresa consiente por sí misma.
-            raise error(403, "sin_permiso", detail="Cada persona de la empresa responde por sí misma")
-        if metodo not in ("verbal", "written"):
-            raise error(422, "reuniones_formato_no_valido", detail="method: verbal | written")
+        _exigir_que_puede_responder(db, usuario, reunion, p, metodo)
     p.consent, p.consent_method = bool(consiente), ("self" if propio else metodo)
     p.consent_at, p.consent_by = _ahora(), usuario.id
     if not consiente:
-        for s in reunion.segmentos:
-            if s.participant_id == p.id:
-                s.text = TACHADO
-        for t in list(reunion.traducciones):
-            reunion.traducciones.remove(t)
+        _retirar_lo_dicho(reunion, p)
     evento(db, reunion, "consent", usuario, {"participant": p.id, "consents": bool(consiente),
                                               "method": p.consent_method})
     auditar(db, usuario, "CONSENT", reunion, metadata={"participant": p.id, "consents": bool(consiente),

@@ -41,42 +41,46 @@ def _personas(db: Session, campo: str):
             .filter(getattr(AIMeetingUserPrefs, campo).is_(True), User.is_active.is_(True)).all())
 
 
+def _importar_terminadas(db: Session, org: str, conector, ajuste_persona: str, clave: str, nombre: str,
+                         hecho: dict) -> None:
+    """Las reuniones terminadas (últimas 6 h) de cada persona que lo pidió, importadas con el conector."""
+    from app.services.reuniones.servicio import guardar_importada
+    for persona in _personas(db, ajuste_persona):
+        try:
+            for imp in conector.terminadas_de(db, org, persona.email, horas=6):
+                guardar_importada(db, org, imp, persona)
+                hecho[clave] += 1
+        except Exception:  # noqa: BLE001
+            hecho["errores"] += 1
+            logger.warning("reuniones: sondeo de %s de %s", nombre, persona.id, exc_info=True)
+
+
+def _renovar_suscripcion_de_graph(db: Session, org: str, cfg: dict, hecho: dict) -> None:
+    from app.services.reuniones.conectores import teams
+    caduca = _instante(cfg["teams"].get("subscription_expires_at"))
+    try:
+        if caduca is None or caduca < _ahora() + timedelta(minutes=20):
+            teams.suscribir(db, org)
+    except Exception:  # noqa: BLE001
+        hecho["errores"] += 1
+        logger.warning("reuniones: no se pudo renovar la suscripción de Graph (%s)", org, exc_info=True)
+
+
 def sondeo(db: Session, org: str) -> dict:
     from app.services.reuniones import config
-    from app.services.reuniones.servicio import guardar_importada
     cfg = config.leer(db, org)
     hecho = {"teams": 0, "meet": 0, "bots": 0, "errores": 0}
 
     if cfg["teams"]["enabled"]:
-        from app.services.reuniones.conectores import teams
         if cfg["teams"]["mode"] == "subscription":
-            caduca = _instante(cfg["teams"].get("subscription_expires_at"))
-            try:
-                if caduca is None or caduca < _ahora() + timedelta(minutes=20):
-                    teams.suscribir(db, org)
-            except Exception:  # noqa: BLE001
-                hecho["errores"] += 1
-                logger.warning("reuniones: no se pudo renovar la suscripción de Graph (%s)", org, exc_info=True)
+            _renovar_suscripcion_de_graph(db, org, cfg, hecho)
         else:
-            for persona in _personas(db, "collect_teams"):
-                try:
-                    for imp in teams.terminadas_de(db, org, persona.email, horas=6):
-                        guardar_importada(db, org, imp, persona)
-                        hecho["teams"] += 1
-                except Exception:  # noqa: BLE001
-                    hecho["errores"] += 1
-                    logger.warning("reuniones: sondeo de Teams de %s", persona.id, exc_info=True)
+            from app.services.reuniones.conectores import teams
+            _importar_terminadas(db, org, teams, "collect_teams", "teams", "Teams", hecho)
 
     if cfg["meet"]["enabled"]:
         from app.services.reuniones.conectores import meet
-        for persona in _personas(db, "collect_meet"):
-            try:
-                for imp in meet.terminadas_de(db, org, persona.email, horas=6):
-                    guardar_importada(db, org, imp, persona)
-                    hecho["meet"] += 1
-            except Exception:  # noqa: BLE001
-                hecho["errores"] += 1
-                logger.warning("reuniones: sondeo de Meet de %s", persona.id, exc_info=True)
+        _importar_terminadas(db, org, meet, "collect_meet", "meet", "Meet", hecho)
 
     if cfg["bots"]["enabled"] and cfg["bots"].get("contract_reference"):
         hecho["bots"] = _bots_de_calendario(db, org, hecho)
@@ -123,12 +127,40 @@ def _bots_de_calendario(db: Session, org: str, hecho: dict) -> int:
     return n
 
 
-def retencion(db: Session, org: str) -> dict:
-    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.models.ai_chat import AIMeeting
+def _purgar_audio(db: Session, org: str, ahora, bloqueada) -> int:
     from app.models.reuniones import AIMeetingAudio
     from app.services.reuniones import almacen
+    audio = 0
+    for trozo in db.query(AIMeetingAudio).filter(AIMeetingAudio.organization_id == org,
+                                                 AIMeetingAudio.expires_at < ahora).all():
+        if bloqueada(trozo.meeting):
+            continue
+        almacen.borrar(trozo.storage_key)
+        db.delete(trozo)
+        audio += 1
+    return audio
+
+
+def _purgar_transcripciones(db: Session, org: str, ahora, bloqueada) -> int:
+    from app.models.ai_chat import AIMeeting
     from app.services.reuniones.eventos import evento
+    transcripciones = 0
+    for m in db.query(AIMeeting).filter(AIMeeting.organization_id == org, AIMeeting.transcript_expires_at < ahora,
+                                        AIMeeting.transcript_purged_at.is_(None)).all():
+        if bloqueada(m):
+            continue
+        for coleccion in (m.segmentos, m.traducciones):
+            for fila in list(coleccion):
+                coleccion.remove(fila)
+        m.transcript = None
+        m.transcript_purged_at = ahora
+        evento(db, m, "transcript_purged", None)
+        transcripciones += 1
+    return transcripciones
+
+
+def retencion(db: Session, org: str) -> dict:
+    from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     ahora = _ahora()
     bloqueos = bloqueos_activos(db, org)
     retenidas: set = set()
@@ -141,28 +173,8 @@ def retencion(db: Session, org: str) -> dict:
             return True
         return False
 
-    audio = 0
-    for trozo in db.query(AIMeetingAudio).filter(AIMeetingAudio.organization_id == org,
-                                                 AIMeetingAudio.expires_at < ahora).all():
-        if _bloqueada(trozo.meeting):
-            continue
-        almacen.borrar(trozo.storage_key)
-        db.delete(trozo)
-        audio += 1
-
-    transcripciones = 0
-    for m in db.query(AIMeeting).filter(AIMeeting.organization_id == org, AIMeeting.transcript_expires_at < ahora,
-                                        AIMeeting.transcript_purged_at.is_(None)).all():
-        if _bloqueada(m):
-            continue
-        for coleccion in (m.segmentos, m.traducciones):
-            for fila in list(coleccion):
-                coleccion.remove(fila)
-        m.transcript = None
-        m.transcript_purged_at = ahora
-        evento(db, m, "transcript_purged", None)
-        transcripciones += 1
-
+    audio = _purgar_audio(db, org, ahora, _bloqueada)
+    transcripciones = _purgar_transcripciones(db, org, ahora, _bloqueada)
     informe = {"audio_chunks": audio, "transcripts": transcripciones, "held": len(retenidas)}
     if audio or transcripciones:
         from app.services.audit import audit_log

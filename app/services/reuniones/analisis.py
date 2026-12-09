@@ -102,53 +102,53 @@ def codigo_sin_texto(db: Session, reunion) -> str:
     return "rgpd_ia_excluida" if participantes_fuera(db, reunion, rt.IA) else "reuniones_sin_transcripcion"
 
 
-def analizar(db: Session, reunion, actor=None) -> None:
-    """Analiza y guarda. Deja el estado en `lista`, `esperando_consentimiento` o `error`. No confirma."""
-    from app.models.ai_chat import AIMeetingAction
-    from app.services.ai_modules._base import log_action, map_reduce_analysis
+def _texto_listo(db: Session, reunion, actor) -> Optional[str]:
+    """El texto a analizar, o `None` si la reunión se queda esperando o en error (deja el estado)."""
     from app.services.reuniones.consultas import consentimiento_completo
-    from app.services.reuniones import config as cfg_mod
 
     if reunion.consent_required and not consentimiento_completo(reunion):
         cambiar_estado(db, reunion, "esperando_consentimiento", actor)
-        return
+        return None
     texto = texto_para_analizar(reunion, db, actor)
     if not texto.strip():
         cambiar_estado(db, reunion, "error", actor, error_code=codigo_sin_texto(db, reunion))
-        return
+        return None
     cambiar_estado(db, reunion, "procesando", actor)
     if not reunion.original_language:
         reunion.original_language = detectar_idioma(texto)
     if not reunion.transcript:
         reunion.transcript = texto[:50000]
+    return texto
 
+
+def _pedir_analisis(db: Session, reunion, texto: str, actor) -> Optional[dict]:
+    """Lo que devuelve la IA (dict), o `None` si falló (la reunión queda en error)."""
+    from app.services.ai_modules._base import map_reduce_analysis
     from app.services.formato_regional import instruccion_de_idioma_para
+
     sistema = _SISTEMA + " " + instruccion_de_idioma_para(
         db, user_id=getattr(actor, "id", None) or reunion.created_by, org_id=reunion.organization_id)
-    t0 = time.time()
     try:
         crudo = map_reduce_analysis(texto, map_system=sistema, map_user_prefix=_PREFIJO,
                                     reduce_system=sistema, reduce_user_suffix=_SUFIJO, db=db,
                                     module="meeting_assistant",
                                     user_id=getattr(actor, "id", None) or reunion.created_by,
                                     map_tokens=1500, reduce_tokens=2500)
-        datos = _json_del_modelo(crudo) or {}
+        return _json_del_modelo(crudo) or {}
     except Exception as exc:  # noqa: BLE001 - la IA caída deja la reunión en error, no tumba la petición
         logger.warning("reuniones: análisis fallido de %s: %s", reunion.id, exc)
         cambiar_estado(db, reunion, "error", actor, error_code="ia_no_disponible")
-        return
+        return None
 
-    if datos.get("title") and (not reunion.title or reunion.title.startswith("Reunión ")):
-        reunion.title = str(datos["title"])[:255]
-    reunion.summary = datos.get("summary") or reunion.summary
-    reunion.decisions = json.dumps(list(datos.get("decisions") or []), ensure_ascii=False)
-    reunion.risks_mentioned = json.dumps(list(datos.get("risks") or []), ensure_ascii=False)
-    reunion.open_questions = json.dumps(list(datos.get("open_questions") or []), ensure_ascii=False)
-    # Reprocesar: se rehacen las acciones que aún no se convirtieron en nada.
+
+def _rehacer_acciones(db: Session, reunion, acciones, actor) -> None:
+    """Reprocesar: se rehacen las acciones que aún no se convirtieron en nada."""
+    from app.models.ai_chat import AIMeetingAction
+
     for a in list(reunion.actions):
         if not a.is_created and not a.ticket_id:
             reunion.actions.remove(a)
-    for a in datos.get("actions") or []:
+    for a in acciones or []:
         if not isinstance(a, dict) or not (a.get("description") or "").strip():
             continue
         reunion.actions.append(AIMeetingAction(
@@ -156,9 +156,34 @@ def analizar(db: Session, reunion, actor=None) -> None:
             assignee_name=(a.get("assignee_name") or None),
             assignee_id=_responsable(db, reunion, a.get("assignee_name"), actor),
             due_date=_fecha(a.get("due_date")), due_date_text=(a.get("due_date_text") or None)))
+
+
+def _aplicar_analisis(db: Session, reunion, datos: dict, actor) -> None:
+    if datos.get("title") and (not reunion.title or reunion.title.startswith("Reunión ")):
+        reunion.title = str(datos["title"])[:255]
+    reunion.summary = datos.get("summary") or reunion.summary
+    reunion.decisions = json.dumps(list(datos.get("decisions") or []), ensure_ascii=False)
+    reunion.risks_mentioned = json.dumps(list(datos.get("risks") or []), ensure_ascii=False)
+    reunion.open_questions = json.dumps(list(datos.get("open_questions") or []), ensure_ascii=False)
+    _rehacer_acciones(db, reunion, datos.get("actions"), actor)
     # Las traducciones guardadas ya no valen.
     for t in list(reunion.traducciones):
         reunion.traducciones.remove(t)
+
+
+def analizar(db: Session, reunion, actor=None) -> None:
+    """Analiza y guarda. Deja el estado en `lista`, `esperando_consentimiento` o `error`. No confirma."""
+    from app.services.ai_modules._base import log_action
+    from app.services.reuniones import config as cfg_mod
+
+    texto = _texto_listo(db, reunion, actor)
+    if texto is None:
+        return
+    t0 = time.time()
+    datos = _pedir_analisis(db, reunion, texto, actor)
+    if datos is None:
+        return
+    _aplicar_analisis(db, reunion, datos, actor)
 
     if cfg_mod.leer(db, reunion.organization_id)["linking"]["auto"]:
         from app.services.reuniones.vinculacion import vincular

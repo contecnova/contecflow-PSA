@@ -66,12 +66,37 @@ def copia(db: Session, org, user_id=None, email=None) -> dict:
     return {"meetings": reuniones, "meetings_count": len(reuniones)}
 
 
+def _tachar_en_la_reunion(db: Session, m, p, user_id, informe: dict) -> None:
+    """Lo suyo en una reunión sin bloqueo: lo que dijo, su participación, el audio, traducciones y medios."""
+    from app.services.reuniones import almacen
+    from app.services.reuniones.eventos import evento
+
+    for s in m.segmentos:
+        if s.participant_id == p.id or (user_id and s.user_id == user_id):
+            s.text, s.speaker, s.user_id = BORRADO, BORRADO, None
+            informe["segments"] += 1
+    p.name, p.email, p.user_id, p.consent_by = BORRADO, None, None, None
+    for a in list(m.audios):
+        almacen.borrar(a.storage_key)
+        m.audios.remove(a)
+        informe["audio_chunks"] += 1
+    for t in list(m.traducciones):
+        m.traducciones.remove(t)
+    if user_id:
+        for a in m.actions:
+            if a.assignee_id == user_id:
+                a.assignee_name = BORRADO
+    if m.bot_provider and m.bot_id:
+        from app.services.reuniones.servicio import _borrar_medios_en_el_proveedor
+        _borrar_medios_en_el_proveedor(db, m)
+    evento(db, m, "gdpr_erased", None, {"segments": informe["segments"]})
+    informe["meetings"] += 1
+
+
 def suprimir(db: Session, org, user_id=None, email=None) -> dict:
     """Tacha lo que dijo, anonimiza su participación, borra el audio de esas reuniones
     y las traducciones, y pide al proveedor del bot borrar sus medios. No confirma."""
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.services.reuniones import almacen
-    from app.services.reuniones.eventos import evento
     informe = {"meetings": 0, "segments": 0, "audio_chunks": 0, "held": []}
     bloqueos_por_org: dict = {}
     for p in _participaciones(db, org, user_id, email):
@@ -82,25 +107,6 @@ def suprimir(db: Session, org, user_id=None, email=None) -> dict:
         if b is not None:
             informe["held"].append({"meeting_id": m.id, "case": b.case_reference})
             continue
-        for s in m.segmentos:
-            if s.participant_id == p.id or (user_id and s.user_id == user_id):
-                s.text, s.speaker, s.user_id = BORRADO, BORRADO, None
-                informe["segments"] += 1
-        p.name, p.email, p.user_id, p.consent_by = BORRADO, None, None, None
-        for a in list(m.audios):
-            almacen.borrar(a.storage_key)
-            m.audios.remove(a)
-            informe["audio_chunks"] += 1
-        for t in list(m.traducciones):
-            m.traducciones.remove(t)
-        if user_id:
-            for a in m.actions:
-                if a.assignee_id == user_id:
-                    a.assignee_name = BORRADO
-        if m.bot_provider and m.bot_id:
-            from app.services.reuniones.servicio import _borrar_medios_en_el_proveedor
-            _borrar_medios_en_el_proveedor(db, m)
-        evento(db, m, "gdpr_erased", None, {"segments": informe["segments"]})
-        informe["meetings"] += 1
+        _tachar_en_la_reunion(db, m, p, user_id, informe)
     db.flush()
     return informe
