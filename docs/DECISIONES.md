@@ -127,3 +127,23 @@ Decisión del usuario (09-12-2026) sobre la revisión del PENDIENTE 59 (`docs/se
   análisis de causa (no el responsable del problema); rechazar una solicitud RGPD (ni el interesado ni quien la registró).
 - Cada intento bloqueado deja rastro en la cadena de auditoría común aunque la empresa no tenga regla SoD de ese módulo.
 
+
+## 8. Sin credenciales ni servidores externos: solo Docker en la máquina del usuario (09-12-2026)
+
+Decisión del usuario (09-12-2026): «no te puedo dar más que levantes dockers en mi máquina, nada más; hay que hacerlo».
+No habrá cuentas, tokens, servidores, red corporativa con proxy, KMS de nube, empresa de pruebas de intrusión ni entorno
+de recuperación. Lo que dependía de eso se hace **con emuladores en Docker** (en la máquina del usuario o, si el entorno
+del agente tiene Docker, allí) y, cuando no existe emulador fiel, **con dobles en los tests y el código listo** para que
+baste con meter la credencial en el registro cifrado de la empresa. Ningún punto queda parado esperando credenciales.
+
+| Punto | Cómo se cierra sin credenciales |
+|---|---|
+| 44 | Proxy con inspección TLS emulado con `mitmproxy` en Docker (CA propia) + repositorio Git local (Gitea en Docker) para ver salir el PR |
+| 45 | Código de GitLab completo (MR en borrador, estados, token) probado contra GitLab CE en Docker; repositorio grande generado |
+| 46 | El «host dedicado» es un Docker aislado en la máquina del usuario (red propia, sin acceso a la base de datos), con su guía de despliegue |
+| 47 | Con emulador en Docker: Alertmanager/Prometheus, IMAP (GreenMail), SSH (OpenSSH), WinRM no (solo dobles), k8s (kind/k3s), STT (Whisper local), BCE (red pública sin clave), NVD/OSV/EPSS/KEV (red pública). Sin emulador fiel, con dobles y código listo: Jira, Xero, QuickBooks, Qualys, Tenable, Salesforce, Graph/M365, Twilio, Teams, EDR, vSphere, Azure, GCP, OpenExchangeRates |
+| 48 | Playwright contra la aplicación en Docker (no necesitaba credenciales) |
+| 54 | Código completo (agente U); KMS probado con LocalStack (AWS KMS) y HashiCorp Vault en Docker; pruebas de intrusión **automáticas** (OWASP ZAP y nuclei en Docker) en lugar de una empresa externa; prueba de recuperación real con Docker (copia, borrado, restauración, RTO/RPO medidos) |
+
+Lo que solo puede dar alguien de fuera (prueba de intrusión manual por terceros, cuentas reales de cada proveedor) queda
+anotado como **mejora futura opcional**, no como pendiente que bloquee.
