@@ -134,75 +134,92 @@ def tipo_de(valor: Any, como: Optional[str] = None) -> str:
 
 # ── Comparación sin dominio ──────────────────────────────────────────────────
 
-def comparar_libre(op: str, real: Any, valor: Any = None, valor2: Any = None, *,
-                   como: Optional[str] = None, modo: str = "normalizado") -> bool:
-    """Una comparación de un contexto sin dominio. Lanza `Indeterminado` si no se puede decidir."""
+#: Operadores que solo miran el valor real (sin valor de comparación).
+_UNARIOS = ("empty", "not_empty", "truthy", "falsy", "tiene_valor", "no_tiene_valor")
+
+
+def _comparar_unario(op: str, real: Any) -> bool:
     if op in ("empty", "not_empty"):
         r = vacio(real)
         return r if op == "empty" else not r
     if op in ("truthy", "falsy"):
         r = es_verdad(real)
         return r if op == "truthy" else not r
-    if op in ("tiene_valor", "no_tiene_valor"):
-        r = bool(real)
-        return r if op == "tiene_valor" else not r
-    tipo = tipo_de(valor, como)
-    if tipo == "nulo":
+    r = bool(real)
+    return r if op == "tiene_valor" else not r
+
+
+def _comparar_con_nulo(op: str, real: Any) -> bool:
+    if op == "eq":
+        return real is None
+    if op == "ne":
+        return real is not None
+    raise Indeterminado(f"el operador {op} necesita un valor")
+
+
+def _comparar_pertenencia(op: str, real: Any, valor: Any, como: Optional[str], modo: str) -> bool:
+    if op not in ("in", "not_in", "eq", "ne"):
+        raise Indeterminado(f"el operador {op} no vale para una lista")
+    opciones = list(valor) if isinstance(valor, (list, tuple, set)) else [valor]
+    dentro = _pertenece(real, opciones, como, modo)
+    return dentro if op in ("in", "eq") else not dentro
+
+
+def _comparar_numeros(op: str, real: Any, valor: Any, valor2: Any) -> bool:
+    b = _numero(valor)
+    try:
+        a = _numero(real)
+    except Indeterminado:
+        # Lo que no es un número no es IGUAL a un número: «distinto» se cumple, el resto no se decide.
         if op == "eq":
-            return real is None
+            return False
         if op == "ne":
-            return real is not None
-        raise Indeterminado(f"el operador {op} necesita un valor")
-    if op in ("in", "not_in") or tipo == "lista":
-        if op not in ("in", "not_in", "eq", "ne"):
-            raise Indeterminado(f"el operador {op} no vale para una lista")
-        opciones = list(valor) if isinstance(valor, (list, tuple, set)) else [valor]
-        dentro = _pertenece(real, opciones, como, modo)
-        return dentro if op in ("in", "eq") else not dentro
-    if tipo == "numero":
-        b = _numero(valor)
-        try:
-            a = _numero(real)
-        except Indeterminado:
-            # Lo que no es un número no es IGUAL a un número: «distinto» se cumple, el resto no se decide.
-            if op == "eq":
-                return False
-            if op == "ne":
-                return True
-            raise
-        if op == "between":
-            return b <= a <= _numero(valor2)
-        if op not in _ORDEN:
-            raise Indeterminado(f"el operador {op} no vale para un número")
-        return _ORDEN[op](a, b)
-    if tipo == "booleano":
-        a = es_verdad(real)
-        b = valor if isinstance(valor, bool) else es_verdad(valor)
-        if op not in _ORDEN:
-            raise Indeterminado(f"el operador {op} no vale para un sí/no")
-        return _ORDEN[op](int(a), int(b))
-    if tipo == "fecha":
-        a, b = _fecha(real), _fecha(valor)
-        if a is None or b is None:
+            return True
+        raise
+    if op == "between":
+        return b <= a <= _numero(valor2)
+    if op not in _ORDEN:
+        raise Indeterminado(f"el operador {op} no vale para un número")
+    return _ORDEN[op](a, b)
+
+
+def _comparar_booleanos(op: str, real: Any, valor: Any) -> bool:
+    a = es_verdad(real)
+    b = valor if isinstance(valor, bool) else es_verdad(valor)
+    if op not in _ORDEN:
+        raise Indeterminado(f"el operador {op} no vale para un sí/no")
+    return _ORDEN[op](int(a), int(b))
+
+
+def _comparar_fechas(op: str, real: Any, valor: Any, valor2: Any) -> bool:
+    a, b = _fecha(real), _fecha(valor)
+    if a is None or b is None:
+        raise Indeterminado("fecha sin valor")
+    if op == "between":
+        c = _fecha(valor2)
+        if c is None:
             raise Indeterminado("fecha sin valor")
-        if op == "between":
-            c = _fecha(valor2)
-            if c is None:
-                raise Indeterminado("fecha sin valor")
-            return b <= a <= c
-        if op not in _ORDEN:
-            raise Indeterminado(f"el operador {op} no vale para una fecha")
-        return _ORDEN[op](a, b)
+        return b <= a <= c
+    if op not in _ORDEN:
+        raise Indeterminado(f"el operador {op} no vale para una fecha")
+    return _ORDEN[op](a, b)
+
+
+def _comparar_varios_textos(op: str, real: Any, valor: Any, modo: str) -> bool:
+    # Un campo con varios valores: «es» / «contiene» = alguno coincide; «no es» = ninguno.
+    reales = {_texto(x, modo) for x in real}
+    hay = _texto(valor, modo) in reales
+    if op in ("eq", "contains"):
+        return hay
+    if op in ("ne", "not_contains"):
+        return not hay
+    raise Indeterminado(f"el operador {op} no vale para una lista")
+
+
+def _comparar_textos(op: str, real: Any, valor: Any, valor2: Any, modo: str) -> bool:
     # Texto (y cualquier otro valor, comparado como texto).
     if isinstance(real, (list, tuple, set)):
-        # Un campo con varios valores: «es» / «contiene» = alguno coincide; «no es» = ninguno.
-        reales = {_texto(x, modo) for x in real}
-        hay = _texto(valor, modo) in reales
-        if op in ("eq", "contains"):
-            return hay
-        if op in ("ne", "not_contains"):
-            return not hay
-        raise Indeterminado(f"el operador {op} no vale para una lista")
+        return _comparar_varios_textos(op, real, valor, modo)
     a, b = _texto(real, modo), _texto(valor, modo)
     if op == "contains":
         return b in a
@@ -215,6 +232,25 @@ def comparar_libre(op: str, real: Any, valor: Any = None, valor2: Any = None, *,
     if op not in _ORDEN:
         raise Indeterminado(f"operador desconocido: {op}")
     return _ORDEN[op](a, b)
+
+
+def comparar_libre(op: str, real: Any, valor: Any = None, valor2: Any = None, *,
+                   como: Optional[str] = None, modo: str = "normalizado") -> bool:
+    """Una comparación de un contexto sin dominio. Lanza `Indeterminado` si no se puede decidir."""
+    if op in _UNARIOS:
+        return _comparar_unario(op, real)
+    tipo = tipo_de(valor, como)
+    if tipo == "nulo":
+        return _comparar_con_nulo(op, real)
+    if op in ("in", "not_in") or tipo == "lista":
+        return _comparar_pertenencia(op, real, valor, como, modo)
+    if tipo == "numero":
+        return _comparar_numeros(op, real, valor, valor2)
+    if tipo == "booleano":
+        return _comparar_booleanos(op, real, valor)
+    if tipo == "fecha":
+        return _comparar_fechas(op, real, valor, valor2)
+    return _comparar_textos(op, real, valor, valor2, modo)
 
 
 def _pertenece(real: Any, opciones: list, como: Optional[str], modo: str) -> bool:
@@ -549,6 +585,37 @@ def desde_puerta_demanda(puerta: dict) -> Optional[dict]:
 #: `schemas.approvals.AutoApprovalRuleConditions`; lo vigila `tests/test_auto_approval.py`).
 CLAVES_DE_REGLA_DE_APROBACION = ("amount_lt", "amount_gt", "department", "category")
 
+def _hijos_de_disparo(conds: dict) -> list:
+    """Elección de flujo: categoría, departamento, política superada, proyecto y cotas del importe."""
+    hijos: list = []
+    for clave in ("category", "department"):
+        if conds.get(clave):
+            hijos.append(condicion(clave, "eq", conds[clave], como="texto", modo="exacto", si_falta=False))
+    if conds.get("policy_exceeded") is not None:
+        hijos.append(condicion("policy_exceeded",
+                               "tiene_valor" if bool(conds["policy_exceeded"]) else "no_tiene_valor"))
+    if conds.get("project_id"):
+        hijos.append(condicion("project_id", "eq", conds["project_id"], como="texto", modo="exacto",
+                               si_falta=False))
+    for clave, op in (("amount_gt", "gt"), ("amount_gte", "gte"), ("amount_lt", "lt"), ("amount_lte", "lte")):
+        if conds.get(clave) is not None:
+            hijos.append(condicion("amount", op, conds[clave], como="numero"))
+    return hijos
+
+
+def _hijos_de_paso(conds: dict) -> list:
+    """Auto-aprobación y condición de paso: el importe que falta queda INDETERMINADO."""
+    hijos: list = []
+    for clave, op in (("amount_lt", "lt"), ("amount_gt", "gt")):
+        if clave in conds:
+            hijos.append(condicion("amount", op, conds[clave], como="numero", si_falta=INDETERMINADO))
+    for clave in ("department", "category"):
+        if clave in conds:
+            hijos.append(condicion(clave, "eq", conds[clave], como="texto", modo="exacto",
+                                   si_falta=conds[clave] is None))
+    return hijos
+
+
 def desde_aprobacion(conds: Optional[dict], *, disparo: bool) -> Optional[dict]:
     """M2. `disparo=True`: la elección de flujo (`_matches_conditions`, con más claves y el importe
     que falta como 0, lo pone quien llama). `disparo=False`: auto-aprobación y condición de paso
@@ -556,28 +623,7 @@ def desde_aprobacion(conds: Optional[dict], *, disparo: bool) -> Optional[dict]:
     decide hacia dónde falla)."""
     if not conds or not isinstance(conds, dict):
         return None
-    hijos: list = []
-    if disparo:
-        for clave in ("category", "department"):
-            if conds.get(clave):
-                hijos.append(condicion(clave, "eq", conds[clave], como="texto", modo="exacto", si_falta=False))
-        if conds.get("policy_exceeded") is not None:
-            hijos.append(condicion("policy_exceeded",
-                                   "tiene_valor" if bool(conds["policy_exceeded"]) else "no_tiene_valor"))
-        if conds.get("project_id"):
-            hijos.append(condicion("project_id", "eq", conds["project_id"], como="texto", modo="exacto",
-                                   si_falta=False))
-        for clave, op in (("amount_gt", "gt"), ("amount_gte", "gte"), ("amount_lt", "lt"), ("amount_lte", "lte")):
-            if conds.get(clave) is not None:
-                hijos.append(condicion("amount", op, conds[clave], como="numero"))
-    else:
-        for clave, op in (("amount_lt", "lt"), ("amount_gt", "gt")):
-            if clave in conds:
-                hijos.append(condicion("amount", op, conds[clave], como="numero", si_falta=INDETERMINADO))
-        for clave in ("department", "category"):
-            if clave in conds:
-                hijos.append(condicion(clave, "eq", conds[clave], como="texto", modo="exacto",
-                                       si_falta=conds[clave] is None))
+    hijos = _hijos_de_disparo(conds) if disparo else _hijos_de_paso(conds)
     return grupo("and", hijos) if hijos else None
 
 

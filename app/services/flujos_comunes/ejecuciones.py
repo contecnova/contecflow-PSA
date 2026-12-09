@@ -84,6 +84,54 @@ def _fuentes():
     )
 
 
+#: Motor viejo → el `origen_tipo` con el que sus ejecuciones nuevas salen como instancias BPMN (P4).
+_ORIGEN_DE_MOTOR = {"M4": "automatizacion_flujo", "M5": "disenador_sd"}
+
+
+def _de_otro_motor(motor: Optional[str], m: str) -> bool:
+    """La fuente `m` no se lee si se pidió otro motor (la de M1 sí sirve para M4 y M5)."""
+    return bool(motor and m != motor and not (m == "M1" and motor in ("M4", "M5")))
+
+
+def _leer_filas(db, modelo, cols, columnas: tuple, desde: datetime, org_id: Optional[str],
+                limite: int) -> tuple[Optional[list], bool]:
+    """(filas, de_flujo) de una fuente; filas None si la tabla no se pudo leer (no tapa las demás)."""
+    col_def, col_ini, col_fin, col_est = columnas
+    ini_c = getattr(modelo, col_ini)
+    campos = [modelo.id, getattr(modelo, col_def) if col_def in cols else modelo.id, ini_c,
+              getattr(modelo, col_fin) if col_fin in cols else ini_c,
+              getattr(modelo, col_est) if col_est in cols else ini_c, modelo.organization_id]
+    de_flujo = "origen_tipo" in cols
+    if de_flujo:
+        campos += [modelo.origen_tipo, modelo.origen_id]
+    try:
+        with db.begin_nested():
+            q = db.query(*campos).filter(ini_c >= desde)
+            if org_id:
+                q = q.filter(modelo.organization_id == org_id)
+            return q.order_by(ini_c.desc()).limit(limite).all(), de_flujo
+    except Exception:  # noqa: BLE001 — una tabla que falta no tapa las demás
+        logger.warning("ejecuciones: no se pudo leer %s", modelo.__tablename__, exc_info=True)
+        return None, de_flujo
+
+
+def _ejecucion_de_fila(fila, m: str, tipo: str, motor: Optional[str], de_flujo: bool, cols,
+                       col_fin: str, col_est: str) -> Optional[Ejecucion]:
+    """La fila en la forma común; None si es de otro motor que el pedido."""
+    eid, def_id, ini, fin, est, org = fila[:6]
+    tipo_fila, motor_fila = tipo, m
+    if de_flujo and fila[6]:
+        # FLUJOS_EN_BPM P4: una instancia BPMN de un flujo de automatización o del diseñador;
+        # el motor que la ejecuta es M1 y la definición es la de su editor.
+        tipo_fila, def_id = fila[6], fila[7]
+    if motor and motor != motor_fila and not (de_flujo and fila[6] and _ORIGEN_DE_MOTOR.get(motor) == fila[6]):
+        return None
+    return Ejecucion(motor=motor_fila, tipo=tipo_fila, definicion_id=None if def_id == eid else def_id,
+                     ejecucion_id=str(eid), estado=estado_comun(est) if col_est in cols else "terminada",
+                     inicio=_utc(ini), fin=_utc(fin) if col_fin in cols else None,
+                     organization_id=org)
+
+
 def ejecuciones(db, org_id: Optional[str], desde: datetime, *, motor: Optional[str] = None,
                 limite: int = 2000) -> list[Ejecucion]:
     """Las ejecuciones de todos los motores (o de uno) desde una fecha, en la forma común."""
@@ -95,7 +143,7 @@ def ejecuciones(db, org_id: Optional[str], desde: datetime, *, motor: Optional[s
         return salida
     from app.services.flujos_comunes import retirada
     for m, tipo, modelo, col_def, col_ini, col_fin, col_est in fuentes:
-        if motor and m != motor and not (m == "M1" and motor in ("M4", "M5")):
+        if _de_otro_motor(motor, m):
             continue
         # FLUJOS_EN_BPM P6: retirado el motor viejo, su historial está copiado en `bpmn_instances`
         # (se lee abajo como M1 con su tipo de origen): su tabla ya no se lee, o saldría dos veces.
@@ -104,35 +152,11 @@ def ejecuciones(db, org_id: Optional[str], desde: datetime, *, motor: Optional[s
         cols = modelo.__table__.columns
         if col_ini not in cols:
             continue
-        ini_c = getattr(modelo, col_ini)
-        campos = [modelo.id, getattr(modelo, col_def) if col_def in cols else modelo.id, ini_c,
-                  getattr(modelo, col_fin) if col_fin in cols else ini_c,
-                  getattr(modelo, col_est) if col_est in cols else ini_c, modelo.organization_id]
-        de_flujo = "origen_tipo" in cols
-        if de_flujo:
-            campos += [modelo.origen_tipo, modelo.origen_id]
-        try:
-            with db.begin_nested():
-                q = db.query(*campos).filter(ini_c >= desde)
-                if org_id:
-                    q = q.filter(modelo.organization_id == org_id)
-                filas = q.order_by(ini_c.desc()).limit(limite).all()
-        except Exception:  # noqa: BLE001 — una tabla que falta no tapa las demás
-            logger.warning("ejecuciones: no se pudo leer %s", modelo.__tablename__, exc_info=True)
+        filas, de_flujo = _leer_filas(db, modelo, cols, (col_def, col_ini, col_fin, col_est), desde, org_id, limite)
+        if filas is None:
             continue
         for fila in filas:
-            eid, def_id, ini, fin, est, org = fila[:6]
-            tipo_fila, motor_fila = tipo, m
-            if de_flujo and fila[6]:
-                # FLUJOS_EN_BPM P4: una instancia BPMN de un flujo de automatización o del diseñador;
-                # el motor que la ejecuta es M1 y la definición es la de su editor.
-                tipo_fila, def_id = fila[6], fila[7]
-            if motor and motor != motor_fila and not (de_flujo and fila[6] and
-                                                      {"M4": "automatizacion_flujo",
-                                                       "M5": "disenador_sd"}.get(motor) == fila[6]):
-                continue
-            salida.append(Ejecucion(motor=motor_fila, tipo=tipo_fila, definicion_id=None if def_id == eid else def_id,
-                                    ejecucion_id=str(eid), estado=estado_comun(est) if col_est in cols else "terminada",
-                                    inicio=_utc(ini), fin=_utc(fin) if col_fin in cols else None,
-                                    organization_id=org))
+            e = _ejecucion_de_fila(fila, m, tipo, motor, de_flujo, cols, col_fin, col_est)
+            if e is not None:
+                salida.append(e)
     return salida

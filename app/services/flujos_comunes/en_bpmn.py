@@ -452,6 +452,51 @@ def _config_de_nodo(grafo: dict, nodo_id: Optional[str]) -> dict:
     return E._node_config(n) if n else {}
 
 
+def _es_nodo_fallido(s, res: dict) -> bool:
+    """El paso de servicio que falló: el motor viejo no lo anotaba (anotaba el error del motor)."""
+    return bool(s.element_type == "serviceTask" and res.get("detail") and "__rama" not in res
+                and s.status != "active")
+
+
+def _rama_tomada(res: dict, activo: bool, tipo: str, rama_de_flujo: dict) -> Optional[str]:
+    rama = res.get("__rama")
+    if rama is not None or activo:
+        return rama
+    if res.get("flow_ids"):
+        return rama_de_flujo.get(res["flow_ids"][0], "next")
+    return "end" if tipo == "end" else "next"
+
+
+def _carga_del_paso(s, res: dict, grafo, nodo: str, tipo: str) -> dict:
+    """La carga que el diseñador guardaba en el paso (la anotada o, si no, la de la configuración del nodo)."""
+    carga = res.get("__pago")
+    if carga is None:
+        cfg = _config_de_nodo(grafo, nodo)
+        if tipo == "approval":
+            carga = {"approver_role": cfg.get("approver_role"), "deadline_hours": cfg.get("deadline_hours")}
+        elif tipo == "wait":
+            carga = {"wait_minutes": cfg.get("wait_minutes"), "until_field": cfg.get("until_field"),
+                     **({"wake_at": _utc(s.due_at).isoformat()} if s.due_at else {})}
+        else:
+            carga = {}
+    if res.get("resume"):
+        carga = {**carga, "resume": res["resume"]}
+    return carga
+
+
+def _paso_de_vista(s, res: dict, nodo: str, tipo: str, activo: bool, inst, grafo, rama_de_flujo: dict,
+                   PS) -> VistaPasoSd:
+    """Un paso BPMN en la forma de un paso del diseñador."""
+    rama = _rama_tomada(res, activo, tipo, rama_de_flujo)
+    carga = _carga_del_paso(s, res, grafo, nodo, tipo)
+    return VistaPasoSd(id=s.id, node_id=nodo, node_type=tipo,
+                       status=PS.waiting if activo else (PS.error if res.get("error") and inst.importado_de
+                                                         else PS.done),
+                       branch_taken=None if activo else rama, payload_json=carga or {},
+                       error=res.get("error") if inst.importado_de else None,
+                       created_at=s.created_at, completed_at=s.completed_at)
+
+
 def _vista(db, inst, traducciones: Optional[_Traducciones] = None) -> VistaEjecucionSd:
     from app.models.bpmn_process import BPMNInstanceStep as S
     from app.models.workflow_designer import WorkflowRunStatus as RS, WorkflowRunStepStatus as PS
@@ -471,37 +516,12 @@ def _vista(db, inst, traducciones: Optional[_Traducciones] = None) -> VistaEjecu
         nodo = res.get("__nodo") or nodo_de.get(s.element_id)
         if nodo is None:
             continue   # compuertas de rama, bordes y fines de error de la traducción
-        if s.element_type == "serviceTask" and res.get("detail") and "__rama" not in res and s.status != "active":
+        if _es_nodo_fallido(s, res):
             ultimo_nodo = nodo
-            continue   # el nodo que falló: el viejo no lo anotaba (anotaba el error del motor)
+            continue
         tipo = res.get("__tipo") or tipos.get(s.element_id) or s.element_type
         activo = s.status == "active"
-        rama = res.get("__rama")
-        if rama is None and not activo:
-            if res.get("flow_ids"):
-                rama = rama_de_flujo.get(res["flow_ids"][0], "next")
-            elif tipo == "end":
-                rama = "end"
-            else:
-                rama = "next"
-        carga = res.get("__pago")
-        if carga is None:
-            cfg = _config_de_nodo(grafo, nodo)
-            if tipo == "approval":
-                carga = {"approver_role": cfg.get("approver_role"), "deadline_hours": cfg.get("deadline_hours")}
-            elif tipo == "wait":
-                carga = {"wait_minutes": cfg.get("wait_minutes"), "until_field": cfg.get("until_field"),
-                         **({"wake_at": _utc(s.due_at).isoformat()} if s.due_at else {})}
-            else:
-                carga = {}
-        if res.get("resume"):
-            carga = {**carga, "resume": res["resume"]}
-        pasos.append(VistaPasoSd(id=s.id, node_id=nodo, node_type=tipo,
-                                 status=PS.waiting if activo else (PS.error if res.get("error") and inst.importado_de
-                                                                   else PS.done),
-                                 branch_taken=None if activo else rama, payload_json=carga or {},
-                                 error=res.get("error") if inst.importado_de else None,
-                                 created_at=s.created_at, completed_at=s.completed_at))
+        pasos.append(_paso_de_vista(s, res, nodo, tipo, activo, inst, grafo, rama_de_flujo, PS))
         ultimo_nodo = nodo
         if activo and s.wait_kind in ("decision", "timer", "task", "job", "retry", "incident"):
             actual = nodo

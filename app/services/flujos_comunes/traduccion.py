@@ -226,41 +226,41 @@ def ramas_de_aprobacion(grafo: dict, nodo_id: str, existentes: Optional[set] = N
     return salida
 
 
-def traducir_disenador(grafo: dict) -> Traduccion:
-    """Grafo JSON de una versión del diseñador → proceso ejecutable."""
-    E = _motor_viejo()
-    g, ids, t = Grafo(), _Ids(), Traduccion(Grafo())
-    nodos = [n for n in grafo.get("nodes", []) or [] if isinstance(n, dict) and n.get("id") is not None]
-    existentes = {str(n["id"]) for n in nodos}
-    inicio = E._start_node_id(grafo)
-    hay_fallo = hay_sin_salida = False
+def _minutos_del_nodo(cfg: dict) -> int:
+    try:
+        return int(cfg.get("wait_minutes") or 0)
+    except (TypeError, ValueError):
+        return 0
 
-    def salida_simple(nid: str, rama: str = "next") -> None:
-        nonlocal hay_sin_salida
-        d = _destino(grafo, existentes, nid, rama)
-        if d is None:
-            hay_sin_salida = True
-        g.arista(nid, d or "__sin_salida")
 
-    # Primero los nodos (el inicio delante: el diagrama y el orden de los flujos son estables).
-    orden = sorted(nodos, key=lambda n: 0 if str(n["id"]) == inicio else 1)
-    for n in orden:
+class _TraductorDisenador:
+    """Una traducción del diseñador en curso: el grafo que se construye y qué fines de error hacen falta."""
+
+    def __init__(self, grafo: dict):
+        self.E = _motor_viejo()
+        self.grafo = grafo
+        self.g, self.ids, self.t = Grafo(), _Ids(), Traduccion(Grafo())
+        nodos = [n for n in grafo.get("nodes", []) or [] if isinstance(n, dict) and n.get("id") is not None]
+        self.existentes = {str(n["id"]) for n in nodos}
+        self.inicio = self.E._start_node_id(grafo)
+        self.hay_fallo = self.hay_sin_salida = False
+        # El inicio delante: el diagrama y el orden de los flujos son estables.
+        self.orden = sorted(nodos, key=lambda n: 0 if str(n["id"]) == self.inicio else 1)
+
+    # ── Nodos ────────────────────────────────────────────────────────────────
+    def nodo(self, n: dict) -> None:
+        E, g = self.E, self.g
         nid, tipo, cfg = str(n["id"]), E._node_type(n), E._node_config(n) or {}
         nombre = limpiar((n.get("data") or {}).get("label")) or ficha(f"bpm_flujos.d_nodo_{tipo}", _=tipo)
-        eid = ids.dar("N", nid)
-        t.elemento[nid], t.nodo[eid], t.tipos[eid] = eid, nid, tipo
-        if tipo == "start" and nid == inicio:
-            g.nodo(nid, "inicio", nombre, xml_id=eid)
-        elif tipo == "start":
-            g.nodo(nid, "decision", nombre, xml_id=eid)   # otro inicio alcanzado por una arista: pasa
+        eid = self.ids.dar("N", nid)
+        self.t.elemento[nid], self.t.nodo[eid], self.t.tipos[eid] = eid, nid, tipo
+        if tipo == "start":
+            # Otro inicio alcanzado por una arista: pasa (una decisión sin espera).
+            g.nodo(nid, "inicio" if nid == self.inicio else "decision", nombre, xml_id=eid)
         elif tipo == "end":
             g.nodo(nid, "fin", nombre, xml_id=eid)
         elif tipo == "wait":
-            try:
-                minutos = int(cfg.get("wait_minutes") or 0)
-            except (TypeError, ValueError):
-                minutos = 0
-            g.nodo(nid, "espera", nombre, xml_id=eid, cuerpo=_temporizador(minutos))
+            g.nodo(nid, "espera", nombre, xml_id=eid, cuerpo=_temporizador(_minutos_del_nodo(cfg)))
         elif tipo == "approval":
             ext = {"candidateGroups": f"role:{cfg['approver_role']}"} if cfg.get("approver_role") else {}
             g.nodo(nid, "decision", nombre, xml_id=eid, ext=ext)
@@ -269,51 +269,76 @@ def traducir_disenador(grafo: dict) -> Traduccion:
             g.nodo(nid, "servicio", nombre, xml_id=eid,
                    ext={"action": ACCION_M5, "actionConfig": json.dumps(accion, sort_keys=True, default=str),
                         "retries": "0"})
-            _anadir_borde(g, ids, nid)
-            hay_fallo = True
+            _anadir_borde(g, self.ids, nid)
+            self.hay_fallo = True
 
-    # Después los flujos.
-    for n in orden:
-        nid, tipo = str(n["id"]), E._node_type(n)
+    # ── Flujos ───────────────────────────────────────────────────────────────
+    def flujos(self, n: dict) -> None:
+        nid, tipo = str(n["id"]), self.E._node_type(n)
         if tipo == "end":
-            continue
+            return
         if tipo in ("start", "wait"):
-            salida_simple(nid)
+            self._salida_simple(nid)
         elif tipo == "approval":
-            ramas = ramas_de_aprobacion(grafo, nid, existentes)
-            flujos = []
-            for k, (rama, destino) in enumerate(ramas):
-                fid = f"R_{sid(nid)}_{k + 1}"
-                etiqueta = "" if rama in ("next", "*") else ficha(f"bpm_flujos.d_rama_{rama}", _=rama)
-                g.arista(nid, destino, etiqueta, xml_id=fid)
-                flujos.append((rama, destino, fid))
-            if len(flujos) < 2:
-                # Una aprobación siempre espera a una persona: con una sola salida la compuerta pasaría
-                # sola. La otra opción es «Detener» (en el viejo, una rama sin salida dejaba error).
-                fid = f"R_{sid(nid)}_{len(flujos) + 1}"
-                g.arista(nid, "__sin_salida", ficha("bpm_flujos.d_detener"), xml_id=fid)
-                flujos.append(("__detener", "__sin_salida", fid))
-                hay_sin_salida = True
-            t.ramas_de_aprobacion[nid] = flujos
+            self._flujos_de_aprobacion(nid)
         else:
-            compuerta = f"{nid}__rama"
-            g.nodo(compuerta, "decision", ficha("bpm_flujos.d_rama_resultado"), xml_id=ids.dar("G", nid))
-            g.arista(nid, compuerta)
-            por_destino: dict[str, list[str]] = {}
-            for rama in RAMAS_POSIBLES.get(tipo, ()):
-                d = _destino(grafo, existentes, nid, rama)
-                if d is not None:
-                    por_destino.setdefault(d, []).append(rama)
-            var = var_rama(nid)
-            for destino, ramas in por_destino.items():
-                partes = [f"{var} == {_literal(r)}" for r in ramas if _literal(r)]
-                if not partes:
-                    continue
-                visible = next((r for r in ramas if r != "next"), "")
-                g.arista(compuerta, destino, ficha(f"bpm_flujos.d_rama_{visible}", _=visible) if visible else "",
-                         condicion=" or ".join(partes))
-            g.arista(compuerta, "__sin_salida", por_defecto=True)
-            hay_sin_salida = True
-    _anadir_fines_de_error(g, hay_fallo, hay_sin_salida)
-    t.grafo = g
-    return t
+            self._flujos_por_resultado(nid, tipo)
+
+    def _salida_simple(self, nid: str, rama: str = "next") -> None:
+        d = _destino(self.grafo, self.existentes, nid, rama)
+        if d is None:
+            self.hay_sin_salida = True
+        self.g.arista(nid, d or "__sin_salida")
+
+    def _flujos_de_aprobacion(self, nid: str) -> None:
+        g = self.g
+        ramas = ramas_de_aprobacion(self.grafo, nid, self.existentes)
+        flujos = []
+        for k, (rama, destino) in enumerate(ramas):
+            fid = f"R_{sid(nid)}_{k + 1}"
+            etiqueta = "" if rama in ("next", "*") else ficha(f"bpm_flujos.d_rama_{rama}", _=rama)
+            g.arista(nid, destino, etiqueta, xml_id=fid)
+            flujos.append((rama, destino, fid))
+        if len(flujos) < 2:
+            # Una aprobación siempre espera a una persona: con una sola salida la compuerta pasaría
+            # sola. La otra opción es «Detener» (en el viejo, una rama sin salida dejaba error).
+            fid = f"R_{sid(nid)}_{len(flujos) + 1}"
+            g.arista(nid, "__sin_salida", ficha("bpm_flujos.d_detener"), xml_id=fid)
+            flujos.append(("__detener", "__sin_salida", fid))
+            self.hay_sin_salida = True
+        self.t.ramas_de_aprobacion[nid] = flujos
+
+    def _flujos_por_resultado(self, nid: str, tipo: str) -> None:
+        """Un nodo de servicio: compuerta por la rama que anota el ejecutor; sin rama, «sin salida»."""
+        g = self.g
+        compuerta = f"{nid}__rama"
+        g.nodo(compuerta, "decision", ficha("bpm_flujos.d_rama_resultado"), xml_id=self.ids.dar("G", nid))
+        g.arista(nid, compuerta)
+        por_destino: dict[str, list[str]] = {}
+        for rama in RAMAS_POSIBLES.get(tipo, ()):
+            d = _destino(self.grafo, self.existentes, nid, rama)
+            if d is not None:
+                por_destino.setdefault(d, []).append(rama)
+        var = var_rama(nid)
+        for destino, ramas in por_destino.items():
+            partes = [f"{var} == {_literal(r)}" for r in ramas if _literal(r)]
+            if not partes:
+                continue
+            visible = next((r for r in ramas if r != "next"), "")
+            g.arista(compuerta, destino, ficha(f"bpm_flujos.d_rama_{visible}", _=visible) if visible else "",
+                     condicion=" or ".join(partes))
+        g.arista(compuerta, "__sin_salida", por_defecto=True)
+        self.hay_sin_salida = True
+
+
+def traducir_disenador(grafo: dict) -> Traduccion:
+    """Grafo JSON de una versión del diseñador → proceso ejecutable."""
+    tr = _TraductorDisenador(grafo)
+    # Primero los nodos y después los flujos.
+    for n in tr.orden:
+        tr.nodo(n)
+    for n in tr.orden:
+        tr.flujos(n)
+    _anadir_fines_de_error(tr.g, tr.hay_fallo, tr.hay_sin_salida)
+    tr.t.grafo = tr.g
+    return tr.t

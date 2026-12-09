@@ -162,55 +162,67 @@ class Vencimiento:
     organization_id: Optional[str]
 
 
+class _LectorDeVencimientos:
+    """Lee, motor a motor, lo que espera un vencimiento (cada método, una tabla)."""
+
+    def __init__(self, db, org_id: Optional[str], limite: int):
+        self.db = db
+        self.org_id = org_id
+        self.limite = limite
+        self.salida: list[Vencimiento] = []
+
+    def _anadir(self, motor, reloj, origen, filas):
+        for ref, vence, org in filas:
+            self.salida.append(Vencimiento(motor, reloj, origen, str(ref), _aware(vence) if vence else None, org))
+
+    def _org(self, q, modelo):
+        return q.filter(modelo.organization_id == self.org_id) if self.org_id else q
+
+    def _bpmn(self):
+        from app.models.bpmn_process import BPMNInstanceStep as S
+        q = self.db.query(S.id, S.due_at, S.organization_id).filter(S.due_at.isnot(None), S.completed_at.is_(None))
+        self._anadir("M1", "bpmn_temporizadores", "bpmn_instance_steps", self._org(q, S).limit(self.limite).all())
+
+    def _aprobaciones(self):
+        from app.models.billing_reports import ApprovalRequest as R
+        q = self.db.query(R.id, R.step_started_at, R.organization_id).filter(
+            R.status == "pending", R.step_started_at.isnot(None))
+        # El vencimiento exacto depende del paso (`timeout_hours`); aquí, cuándo empezó a correr.
+        self._anadir("M2", "aprobaciones_vencimientos", "approval_requests",
+                     self._org(q, R).limit(self.limite).all())
+
+    def _cola(self):
+        from app.models.bookings import WorkflowQueueItem as Q
+        q = self.db.query(Q.id, Q.execute_at, Q.organization_id).filter(Q.status == "pending")
+        self._anadir("M4", "flujos_de_automatizacion_cola", "workflow_queue", self._org(q, Q).limit(self.limite).all())
+
+    def _sd(self):
+        from app.models.workflow_designer import WorkflowRun as W, WorkflowRunStatus
+        q = self.db.query(W.id, W.wake_at, W.organization_id).filter(
+            W.status == WorkflowRunStatus.waiting, W.wake_at.isnot(None))
+        self._anadir("M5", "disenador_sd_esperas", "sd_workflow_runs", self._org(q, W).limit(self.limite).all())
+
+    def _demanda(self):
+        from app.models.demanda import DemandRequest as D
+        q = self.db.query(D.id, D.sla_due_at, D.organization_id).filter(D.sla_due_at.isnot(None))
+        self._anadir("M6", "demanda_plazos", "demand_requests", self._org(q, D).limit(self.limite).all())
+
+    def consultas(self) -> tuple:
+        return (self._bpmn, self._aprobaciones, self._cola, self._sd, self._demanda)
+
+
 def vencimientos(db, org_id: Optional[str] = None, limite: int = 500) -> list[Vencimiento]:
     """Todo lo que espera un vencimiento, de los cinco motores, ordenado por cuándo vence.
 
     Lee las columnas de cada motor (no hay copia). Un motor cuya tabla no está (base a medio
     migrar) se salta. Los vencimientos de aprobaciones se calculan con `plazo()`.
     """
-    salida: list[Vencimiento] = []
-
-    def _anadir(motor, reloj, origen, filas):
-        for ref, vence, org in filas:
-            salida.append(Vencimiento(motor, reloj, origen, str(ref), _aware(vence) if vence else None, org))
-
-    def _org(q, modelo):
-        return q.filter(modelo.organization_id == org_id) if org_id else q
-
-    def _bpmn():
-        from app.models.bpmn_process import BPMNInstanceStep as S
-        q = db.query(S.id, S.due_at, S.organization_id).filter(S.due_at.isnot(None), S.completed_at.is_(None))
-        _anadir("M1", "bpmn_temporizadores", "bpmn_instance_steps", _org(q, S).limit(limite).all())
-
-    def _aprobaciones():
-        from app.models.billing_reports import ApprovalRequest as R
-        q = db.query(R.id, R.step_started_at, R.organization_id).filter(
-            R.status == "pending", R.step_started_at.isnot(None))
-        # El vencimiento exacto depende del paso (`timeout_hours`); aquí, cuándo empezó a correr.
-        _anadir("M2", "aprobaciones_vencimientos", "approval_requests", _org(q, R).limit(limite).all())
-
-    def _cola():
-        from app.models.bookings import WorkflowQueueItem as Q
-        q = db.query(Q.id, Q.execute_at, Q.organization_id).filter(Q.status == "pending")
-        _anadir("M4", "flujos_de_automatizacion_cola", "workflow_queue", _org(q, Q).limit(limite).all())
-
-    def _sd():
-        from app.models.workflow_designer import WorkflowRun as W, WorkflowRunStatus
-        q = db.query(W.id, W.wake_at, W.organization_id).filter(
-            W.status == WorkflowRunStatus.waiting, W.wake_at.isnot(None))
-        _anadir("M5", "disenador_sd_esperas", "sd_workflow_runs", _org(q, W).limit(limite).all())
-
-    def _demanda():
-        from app.models.demanda import DemandRequest as D
-        q = db.query(D.id, D.sla_due_at, D.organization_id).filter(D.sla_due_at.isnot(None))
-        _anadir("M6", "demanda_plazos", "demand_requests", _org(q, D).limit(limite).all())
-
-    consultas = (_bpmn, _aprobaciones, _cola, _sd, _demanda)
-    for consulta in consultas:
+    lector = _LectorDeVencimientos(db, org_id, limite)
+    for consulta in lector.consultas():
         try:
             with db.begin_nested():
                 consulta()
         except Exception:  # noqa: BLE001 — una tabla que falta no tapa las demás
             logger.warning("vencimientos: no se pudo leer %s", consulta.__name__, exc_info=True)
     lejano = datetime.max.replace(tzinfo=timezone.utc)
-    return sorted(salida, key=lambda v: v.vence_en or lejano)[:limite]
+    return sorted(lector.salida, key=lambda v: v.vence_en or lejano)[:limite]
