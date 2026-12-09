@@ -522,6 +522,12 @@ def export_projects_csv(
     from app.services.project_service import proyectos_para_exportar
 
     proyectos = proyectos_para_exportar(db, current_user)
+    # PENDIENTE 54 (docs/seguridad/clasificacion_de_la_informacion.md): no salen los proyectos de un nivel no
+    # exportable o por encima de CLASIFICACION_MAX_EXPORTACION; cada fila lleva su marca y la exclusión se audita.
+    from app.services import clasificacion as _clasificacion
+    org = getattr(current_user, "organization_id", None)
+    excluidos = [p for p in proyectos if not _clasificacion.exportable(db, org, p.clasificacion)]
+    proyectos = [p for p in proyectos if p not in excluidos]
     # Revisión 2026-11: los importes, sólo para admin (antes sólo lo frenaba la pantalla).
     include_costs = include_costs and getattr(current_user.role, "value", current_user.role) == "admin"
 
@@ -529,7 +535,7 @@ def export_projects_csv(
     # (`str(enum)`); ahora en el idioma de quien descarga, con su rótulo del catálogo.
     from app.services.textos_de_salida import rotulo, texto
     cabecera = [texto(f"export.col.{c}") for c in ("codigo", "nombre", "cliente", "tipo", "estado", "inicio",
-                                                    "fin_previsto", "responsable")]
+                                                    "fin_previsto", "responsable", "clasificacion")]
     if include_costs:
         cabecera += [texto("export.col.presupuesto"), texto("export.col.importe_contrato"), texto("export.col.moneda")]
 
@@ -544,6 +550,7 @@ def export_projects_csv(
             p.start_date or "",
             p.end_date_planned or "",
             p.project_manager.full_name if p.project_manager else "",
+            _clasificacion.nombre_de(db, org, p.clasificacion),
         ]
         if include_costs:
             fila += [
@@ -558,12 +565,16 @@ def export_projects_csv(
     # y ninguna exportación las respetaba. Cada columna se nombra con su campo del modelo.
     from app.services.bi_gdpr_service import aplicar_mascaras
     campos = ["code", "name", "client_name", "project_type", "status", "start_date", "end_date_planned",
-              "project_manager"]
+              "project_manager", "clasificacion"]
     if include_costs:
         campos += ["budget_amount", "contract_amount", "currency"]
     con_mascara = aplicar_mascaras(db, getattr(current_user, "organization_id", None), "projects",
                                    [dict(zip(campos, f)) for f in filas])
     filas = [[d[c] for c in campos] for d in con_mascara]
+    from app.services.audit import auditar_y_confirmar
+    auditar_y_confirmar(db, current_user, "EXPORT", "projects", None, "projects-csv",
+                        new_values={"filas": len(filas), "excluidas_por_clasificacion": len(excluidos),
+                                    "formato": formato}, organization_id=org)
 
     return respuesta_de_descarga(respuesta_tabular(
         formato, nombre="projects", cabecera=cabecera, filas=filas))

@@ -6,6 +6,11 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **La exportación de proyectos deja fuera lo clasificado por encima del máximo (09-12-2026, PENDIENTE 54).** Desde
+  ya, `GET /analytics/exports/projects-csv` no incluye los proyectos de un nivel no exportable ni los de base por encima
+  de `CLASIFICACION_MAX_EXPORTACION` («confidencial» por defecto) y añade la columna «Clasificación». Quien consuma esa
+  exportación verá una columna más y, si clasifica algo como restringido, menos filas.
+
 - **Cifrado con la clave de la empresa: guarda la clave maestra (09-12-2026, PENDIENTE 54; migración 288).** Desde
   que una empresa da de alta su clave en Configuración › Seguridad › Cifrado en reposo, sus secretos nuevos y los
   ficheros que suba al almacén local se cifran con ella. Si se pierde la clave maestra (`KMS_LOCAL_MASTER_KEY` del
@@ -116,6 +121,12 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   asociado); en S3 manda el cifrado del servidor de PENDIENTE 52 (`AWS_S3_SSE` o el de la empresa). Rotación (la versión anterior queda retirada y
   sigue descifrando), recifrado de secretos, comprobación con el KMS e **informe firmado Ed25519** verificable sin
   acceso al sistema. Probado con un KMS doble; **la prueba con un KMS real la hace el usuario**.
+- **Clasificación de la información y prototipos** ([docs/seguridad/clasificacion_de_la_informacion.md](docs/seguridad/clasificacion_de_la_informacion.md)):
+  catálogo de niveles por empresa encima de D6 (Configuración › Seguridad › Clasificación): los cuatro de D6 se
+  personalizan y se añaden niveles propios con su base. Proyectos y tickets llevan nivel con **marca visible** (kit
+  `MarcaDeClasificacion`) y selector para `clasificacion.asignar`; la exportación de proyectos deja fuera lo no
+  exportable o por encima de `CLASIFICACION_MAX_EXPORTACION` y lleva la columna «Clasificación»; la IA del ticket sigue
+  la regla D6 (409 `clasificacion_impide_ia` sin IA local); cada lectura de algo de prototipo deja `READ_PROTOTYPE`.
 - Migración **288** (cuelga de 287): `pam_elevaciones`, `niveles_de_clasificacion`, `claves_de_cifrado` (empresa NOT
   NULL, RLS) y `clasificacion` en `projects` y `sd_tickets`; ida y vuelta probada en SQLite.
 - BPM: procesos `pam_elevacion`, `information_classification`, `encryption_key_rotation`, `period_close` y

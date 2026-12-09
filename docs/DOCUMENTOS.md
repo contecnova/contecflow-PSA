@@ -160,6 +160,9 @@ la de su carpeta (propia o heredada), la mínima de su tipo y la de la empresa (
   externo; F2 distingue el local (§18: la pregunta con cita usa solo IA local o da extractos).
 - Cambiarla: administrador del documento (o de la carpeta); queda en la auditoría (`CLASSIFY`) con la efectiva.
 - Marca de agua en vista previa y descarga para ≥ confidencial: hecha (§26.7; imágenes y ofimática, §27.3).
+- **Catálogo de la empresa (PENDIENTE 54):** encima de estos cuatro niveles cada empresa puede renombrarlos, darles color,
+  marcarlos de prototipo o no exportables y añadir niveles propios con su base D6 para proyectos y tickets; los efectos
+  siguen saliendo de la base D6. Ver [seguridad/clasificacion_de_la_informacion.md](seguridad/clasificacion_de_la_informacion.md).
 
 ## 8. Enganches para el índice de conocimiento (contrato con F2)
 

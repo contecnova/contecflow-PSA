@@ -61,3 +61,28 @@ export const cifradoApi = {
   recifrar: () => api.post<{ version: number; recifrados: number; ilegibles: number }>('/cifrado/claves/recifrar').then(r => r.data),
   informe: () => api.post<InformeDeCifrado>('/cifrado/informe').then(r => r.data),
 }
+
+// ── Clasificación de la información (docs/seguridad/clasificacion_de_la_informacion.md) ──
+export interface NivelDeClasificacion {
+  clave: string; nombre: string | null; descripcion: string | null; base: string; orden: number; color: string
+  exportable: boolean; prototipo: boolean; activo: boolean; propio: boolean; sale_en_exportaciones: boolean
+  en_uso?: number
+}
+
+export interface CatalogoDeClasificacion {
+  niveles: NivelDeClasificacion[]; bases: string[]; colores: string[]; max_exportacion: string
+}
+
+export type NivelIn = Partial<Pick<NivelDeClasificacion, 'nombre' | 'descripcion' | 'base' | 'orden' | 'color' |
+  'exportable' | 'prototipo' | 'activo'>>
+
+export const clasificacionApi = {
+  niveles: () => api.get<NivelDeClasificacion[]>('/clasificacion/niveles').then(r => r.data),
+  admin: () => api.get<CatalogoDeClasificacion>('/clasificacion/niveles/admin').then(r => r.data),
+  guardar: (clave: string, datos: NivelIn) =>
+    api.put<NivelDeClasificacion>(`/clasificacion/niveles/${encodeURIComponent(clave)}`, datos).then(r => r.data),
+  borrar: (clave: string) => api.delete(`/clasificacion/niveles/${encodeURIComponent(clave)}`).then(r => r.data),
+  asignar: (tipo: 'proyecto' | 'ticket', codigo: string, nivel: string | null) =>
+    api.put<import('../../components/ui').MarcaDeClasificacionDatos>(
+      `/clasificacion/${tipo === 'proyecto' ? 'proyectos' : 'tickets'}/${encodeURIComponent(codigo)}`, { nivel }).then(r => r.data),
+}

@@ -302,8 +302,8 @@ cobertura:
     evidencia: [app/services/revenue_service.py]
   prevencion-fuga-datos:
     estado: parcial
-    nota: Detección y bloqueo de datos personales hacia la IA; sin DLP general.
-    evidencia: [app/services/ai_governance.py]
+    nota: Detección y bloqueo de datos personales hacia la IA; exportación e IA externa por nivel de clasificación (09-12-2026); sin DLP general.
+    evidencia: [app/services/ai_governance.py, app/services/clasificacion.py]
   segmentacion-redes:
     estado: parcial
     nota: Redes separadas en docker-compose; sin zonas y conductos en la CMDB.
@@ -339,13 +339,15 @@ carencias:
   descripcion: Módulo NIS2 de Certificaciones (relojes, plantillas, comunicaciones).
 - clave: clasificacion-informacion
   titulo: Clasificación de la información y protección de información de prototipos
-  estado: pendiente
+  estado: implementada
   tamano: grande
   controles: [clasificacion-informacion, etiquetado-informacion]
   descripcion: >-
     Niveles de clasificación por empresa (p. ej. pública, interna, confidencial, estrictamente confidencial,
     prototipo) en documentos, proyectos, tickets y ficheros; marcas en vistas y exportaciones; reglas de
     acceso y de compartición por nivel (ABAC) y registro de accesos a lo clasificado como prototipo (TISAX).
+    Implementada el 09-12-2026 (PENDIENTE 54, migración 288): catálogo por empresa sobre D6, marca, exportación e IA
+    externa por nivel y READ_PROTOTYPE (app/services/clasificacion.py, docs/seguridad/clasificacion_de_la_informacion.md).
 - clave: cifrado-claves
   titulo: Gestión de claves y cifrado en reposo demostrable
   estado: implementada

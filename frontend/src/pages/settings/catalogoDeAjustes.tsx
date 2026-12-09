@@ -201,6 +201,7 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   // PENDIENTE 54 (docs/seguridad/elevacion_temporal.md, docs/seguridad/cifrado_en_reposo.md): elevación temporal
   // (pedir; aprobar con SoD) y claves de cifrado de la empresa con su KMS, rotación e informe firmado.
   { id: 'elevaciones', grupo: 'seguridad', capacidad: 'pam.pedir', envolver: true, componente: pagina(() => import('../settings-sections/ElevacionesSection')) },
+  { id: 'clasificacion', grupo: 'seguridad', capacidad: 'clasificacion.administrar', envolver: true, componente: pagina(() => import('../settings-sections/ClasificacionSection')) },
   { id: 'cifrado', grupo: 'seguridad', capacidad: 'cifrado.administrar', envolver: true, componente: pagina(() => import('../settings-sections/CifradoSection')) },
   { id: 'chat-admin', grupo: 'seguridad', capacidad: ADMIN, componente: pagina(() => import('../ChatAdminPage')) },
 

@@ -163,7 +163,7 @@ Recorrido del código frente a la matriz del programa. La tabla viva está en
 | PAM: registro de lo que hace el superadmin | **Implementada ahora** | `app/services/accion_superadmin.py` (cada petición que modifica, `SUPERADMIN_ACTION`, sesión aparte) |
 | PAM: elevación temporal (JIT) | **Implementada 09-12-2026** (PENDIENTE 54) | `app/services/pam.py`, [elevacion_temporal.md](elevacion_temporal.md) |
 | Flujo NIS2 con plazos y notificación | Cubierta | Módulo NIS2 de Certificaciones |
-| Clasificación de la información y prototipos | Pendiente (tarea) | Grande: niveles por empresa en documentos, proyectos, tickets y exportaciones |
+| Clasificación de la información y prototipos | **Implementada 09-12-2026** (PENDIENTE 54) | `app/services/clasificacion.py`, [clasificacion_de_la_informacion.md](clasificacion_de_la_informacion.md) |
 | Gestión de claves y cifrado en reposo demostrable | **Implementada 09-12-2026** (PENDIENTE 54); prueba con KMS real, del usuario | `app/services/cifrado/`, [cifrado_en_reposo.md](cifrado_en_reposo.md) |
 | Exportación a SIEM | **Implementada ahora** | `GET /api/v1/enterprise/audit-log/siem` (ECS NDJSON o CEF, incremental por `seq`) |
 | Cierre de periodos sin modificación posterior | Parcial; resto pendiente (tarea) | Existe en reconocimiento de ingresos; falta cierre común |

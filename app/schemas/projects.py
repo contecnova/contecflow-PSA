@@ -133,6 +133,9 @@ class ProjectOut(ProjectBase):
     team_size: int = Field(default=0, description="Tamaño del equipo asignado")
     tasks_total: int = Field(default=0, description="Total de tareas del proyecto")
     tasks_done: int = Field(default=0, description="Total de tareas completadas")
+    # PENDIENTE 54 (docs/seguridad/clasificacion_de_la_informacion.md): nivel propio y marca para la pantalla.
+    clasificacion: Optional[str] = Field(default=None, description="Nivel de clasificación (clave del catálogo de la empresa)")
+    marca_clasificacion: Optional[dict] = Field(default=None, description="Marca: nivel, nombre, color, base D6, efectiva y prototipo")
 
     class Config:
         from_attributes = True

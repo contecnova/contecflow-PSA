@@ -32,6 +32,7 @@ import AvisoDeColision from '../../components/servicedesk/AvisoDeColision'
 import ContextoDelCliente from '../../components/servicedesk/ContextoDelCliente'
 import AdjuntosPorCanalDelTicket from '../../components/servicedesk/AdjuntosPorCanalDelTicket'
 import { RecursoDelTicket } from '../../components/alm/EnlaceTicketRecurso'
+import SelectorDeClasificacion from '../../components/clasificacion/SelectorDeClasificacion'
 import { COLOR } from '../../constants/theme'
 import { almExtApi, ticketsApi } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
@@ -214,6 +215,8 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
                 <span className="u-text3-xs">{ticket?.type_label}</span>
                 <PBadge v={ticket?.priority} />
                 <SBadge v={ticket?.status ?? ''} />
+                {ticket && <SelectorDeClasificacion tipo="ticket" codigo={ticket.number} marca={ticket.marca_clasificacion}
+                  onCambio={() => invalidate()} />}
               </div>
               {ticket && <TextoTraducido className="tkd-head__title" original={ticket.title} {...tradDe('ticket', ticket.id, 'title')} />}
             </>}

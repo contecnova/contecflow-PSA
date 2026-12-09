@@ -197,3 +197,70 @@ def test_kms_local_con_clave_de_env(db, monkeypatch):
     with pytest.raises(ErrorDeDominio) as exc:
         proveedores.proveedor("local", None)
     assert exc.value.code == "kms_local_sin_clave"
+
+
+# ── 2. Clasificación de la información y prototipos ───────────────────────────
+
+def _proyecto_y_ticket(db, org: str, codigo: str = "PRJ-CLS-1"):
+    from app.models.project import Project, ProjectStatus, ProjectType
+    from app.models.service_desk.tickets import Ticket
+    from app.models.service_desk._enums import TicketPriority, TicketStatus, TicketType
+    p = Project(organization_id=org, code=codigo, name="Prototipo X", status=ProjectStatus.active,
+                project_type=ProjectType.consulting)
+    db.add(p)
+    db.flush()
+    t = Ticket(organization_id=org, number="TCK-CLS-1", ticket_type=TicketType.incident, title="Fallo en X",
+               description="Detalle", status=TicketStatus.new, priority=TicketPriority.p3_medium, project_id=p.id)
+    db.add(t)
+    db.commit()
+    return p, t
+
+
+def test_clasificacion_catalogo_asignar_marca_prototipo_y_exportacion(client, db, admin_token):
+    admin = _usuario(db, "admin")
+    org = admin.organization_id
+    p, t = _proyecto_y_ticket(db, org)
+    niveles = client.get("/api/v1/clasificacion/niveles", headers=auth(admin_token)).json()["data"]
+    assert [n["clave"] for n in niveles] == ["publico", "interno", "confidencial", "restringido"]
+    # Nivel propio de prototipo sobre «restringido», que no se exporta.
+    r = client.put("/api/v1/clasificacion/niveles/prototipo", headers=auth(admin_token),
+                   json={"nombre": "Prototipo TISAX", "base": "restringido", "prototipo": True, "exportable": False})
+    assert r.status_code == 200, r.text
+    # El nivel D6 se personaliza (nombre), no se rebasa.
+    r = client.put("/api/v1/clasificacion/niveles/interno", headers=auth(admin_token),
+                   json={"nombre": "Uso interno", "base": "restringido"})
+    assert r.json()["data"]["base"] == "interno"
+    assert client.put("/api/v1/clasificacion/proyectos/PRJ-CLS-1", headers=auth(admin_token),
+                      json={"nivel": "inexistente"}).json()["code"] == "clasificacion_nivel_no_valido"
+    r = client.put("/api/v1/clasificacion/proyectos/PRJ-CLS-1", headers=auth(admin_token), json={"nivel": "prototipo"})
+    assert r.status_code == 200 and r.json()["data"]["prototipo"] is True
+    # Marca en el detalle y lectura registrada (TISAX).
+    d = client.get(f"/api/v1/projects/{p.id}", headers=auth(admin_token)).json()["data"]
+    assert d["marca_clasificacion"]["clave"] == "prototipo" and d["marca_clasificacion"]["efectiva"] == "restringido"
+    db.expire_all()
+    assert db.query(AuditLog).filter(AuditLog.action == "READ_PROTOTYPE", AuditLog.resource == "projects").count() == 1
+    # El ticket hereda la base efectiva y el prototipo de su proyecto.
+    d = client.get(f"/api/v1/sd/tickets/{t.id}", headers=auth(admin_token)).json()["data"]
+    assert d["marca_clasificacion"]["efectiva"] == "restringido" and d["marca_clasificacion"]["prototipo"] is True
+    # Exportación: el proyecto de prototipo no sale y la exclusión queda en la auditoría.
+    r = client.get("/api/v1/analytics/exports/projects-csv", headers=auth(admin_token))
+    assert r.status_code == 200, r.text
+    assert "PRJ-CLS-1" not in r.text
+    exportacion = db.query(AuditLog).filter(AuditLog.action == "EXPORT", AuditLog.resource == "projects").first()
+    assert json.loads(exportacion.new_values)["excluidas_por_clasificacion"] == 1
+    # En uso: no se borra.
+    r = client.delete("/api/v1/clasificacion/niveles/prototipo", headers=auth(admin_token))
+    assert r.status_code == 409 and r.json()["code"] == "clasificacion_nivel_en_uso"
+    acciones = {a for (a,) in db.query(AuditLog.action).filter(AuditLog.resource.in_(("projects", "niveles_de_clasificacion")))}
+    assert {"CREATE", "CLASSIFY", "READ_PROTOTYPE", "EXPORT"} <= acciones
+
+
+def test_clasificacion_impide_ia_externa_en_tickets(client, db, admin_token, dev_token):
+    admin = _usuario(db, "admin")
+    p, t = _proyecto_y_ticket(db, admin.organization_id, "PRJ-CLS-2")
+    client.put("/api/v1/clasificacion/tickets/TCK-CLS-1", headers=auth(admin_token), json={"nivel": "confidencial"})
+    r = client.post(f"/api/v1/sd/tickets/{t.id}/ai-suggest", headers=auth(admin_token), json={})
+    assert r.status_code == 409 and r.json()["code"] == "clasificacion_impide_ia"
+    # Y un empleado sin `clasificacion.asignar` no cambia el nivel.
+    r = client.put("/api/v1/clasificacion/tickets/TCK-CLS-1", headers=auth(dev_token), json={"nivel": "publico"})
+    assert r.status_code == 403

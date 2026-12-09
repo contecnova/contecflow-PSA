@@ -70,6 +70,11 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
         from app.core.codigos_de_error import error
         raise error(422, "rgpd_ia_excluida")
 
+    # PENDIENTE 54: la clasificación del ticket (y de su proyecto) decide si sale a la IA externa (regla D6).
+    from app.services import clasificacion
+    eleccion = clasificacion.para_ia(db, ticket.organization_id, ticket.clasificacion,
+                                     getattr(getattr(ticket, "project", None), "clasificacion", None))
+
     req = payload or {}
     user_content = (req.get("content") or "").strip()
     query_text = user_content or f"{ticket.title}\n{ticket.description}"
@@ -133,6 +138,9 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
             module="service_desk",
             user_id=current_user.id,
             max_tokens=settings.AI_BRIEF_ANSWER_MAX_TOKENS,
+            organization_id=ticket.organization_id,
+            provider_id=getattr(eleccion.proveedor, "id", None), model=eleccion.modelo,
+            respaldo=not eleccion.local,
         )
         ai_error = None
         from app.services.ai_provider_service import es_aviso_de_ia

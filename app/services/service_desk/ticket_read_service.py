@@ -225,6 +225,13 @@ def client_ticket_detail_payload(db: Session, client_id: str, ticket_id: str, ti
     }, idioma_de_salida(db, org_id=ticket.organization_id, preferido=getattr(ticket, "language", None)))
 
 
+def _marca_de(db: Session, ticket) -> dict:
+    from app.services import clasificacion
+    proyecto = getattr(ticket, "project", None)
+    return clasificacion.marca(db, ticket.organization_id, ticket.clasificacion,
+                               getattr(proyecto, "clasificacion", None))
+
+
 def ticket_detail_payload(db: Session, current_user: User, ticket_id: str, ticket_out) -> dict:
     query = db.query(Ticket).options(
         joinedload(Ticket.requester_user),
@@ -247,6 +254,9 @@ def ticket_detail_payload(db: Session, current_user: User, ticket_id: str, ticke
     payload = {
         **ticket_out(ticket, include_comments=True, include_internal=True),
         "dynamic_fields": get_ticket_dynamic_fields(db, ticket.id),
+        # PENDIENTE 54: nivel propio, marca y base efectiva (la del proyecto si es más alta). Solo operadores.
+        "clasificacion": ticket.clasificacion,
+        "marca_clasificacion": _marca_de(db, ticket),
         "approval": _aprobacion.serializar(_aprobacion.ultima(db, ticket.id)),
         "fulfillment_tasks": [{
             "id": h.id, "number": h.number, "title": h.title,
@@ -278,6 +288,10 @@ def ticket_detail_payload(db: Session, current_user: User, ticket_id: str, ticke
     comentarios_en_idioma(payload, ticket, idioma_de_usuario(db, current_user))
     # Migracion 192: los textos del sistema del historial, tambien en su idioma.
     pintar_historial(payload, idioma_de_usuario(db, current_user))
+    # PENDIENTE 54 (TISAX): leer un ticket de nivel prototipo (propio o de su proyecto) queda en la auditoría.
+    from app.services import clasificacion
+    clasificacion.registrar_lectura(db, current_user, "sd_tickets", ticket.id, f"{ticket.number} · {ticket.title}",
+                                    ticket.clasificacion, getattr(ticket.project, "clasificacion", None))
     return payload
 
 

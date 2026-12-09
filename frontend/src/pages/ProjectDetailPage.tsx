@@ -6,6 +6,8 @@ import { projectsApi, risksApi, plantillasApi, type ProjectDetail, type ProjectU
 import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, MarcaExterno, Select, Input, Textarea, Tabs, Button, EnlaceBoton, Cargando } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
+import SelectorDeClasificacion from '../components/clasificacion/SelectorDeClasificacion'
+import type { MarcaDeClasificacionDatos } from '../components/ui'
 import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
 import { extractErr, fmtDate, fmtCurrency } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
@@ -38,7 +40,7 @@ const LoadBar = LoadBarRaw as (props: { value: number; max?: number; height?: nu
  * la pantalla lo lee igualmente, así que el PM no se muestra nunca. Se declara
  * opcional para no cambiar el comportamiento; ver informe de la auditoría #25.
  */
-type Project = ProjectDetail & { pm_name?: string | null }
+type Project = ProjectDetail & { pm_name?: string | null; marca_clasificacion?: MarcaDeClasificacionDatos | null }
 type Member = { id?: string; user_id?: string; full_name?: string; name?: string; role?: string; project_role?: string; allocation_pct?: number | null; external_company?: string | null }
 // D-37 (duplicados, 30-11-2026): `Risk` es el de services/api/tipos (antes uno propio con un `severity`
 // que el servidor no envía nunca).
@@ -413,6 +415,9 @@ export default function ProjectDetailPage() {
               {t('project_detail.risk_label')} {project.risk_level}
             </span>
           ) }] : []),
+          // PENDIENTE 54: marca de clasificación (y selector para quien asigna niveles).
+          { value: <SelectorDeClasificacion tipo="proyecto" codigo={project.code} marca={project.marca_clasificacion}
+            onCambio={() => qc.invalidateQueries({ queryKey: ['project', id] })} /> },
           ...(project.pm_name ? [{ value: `${t('project_detail.pm_label')}: ${project.pm_name}` }] : []),
           ...(project.client_name ? [{ value: project.client_name }] : []),
         ]}

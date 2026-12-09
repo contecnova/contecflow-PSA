@@ -38,6 +38,9 @@ export { default as FormField } from './FormField'
 export { default as Page } from './Page'
 export { default as Section } from './Section'
 export { default as StatusBadge } from './StatusBadge'
+// PENDIENTE 54: marca de clasificación de la información (nivel de la empresa y prototipo).
+export { default as MarcaDeClasificacion } from './MarcaDeClasificacion'
+export type { MarcaDeClasificacionDatos } from './MarcaDeClasificacion'
 export type { StatusBadgeKind, StatusBadgeProps } from './StatusBadge'
 // Migración al kit, fase 1 (16-11-2026): tabla común, casillas y controles.
 export { Tabla, TablaSimple, CeldaEditable, EditorTexto, EditorLista, EditorFecha } from './Tabla'

@@ -502,6 +502,10 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
   petición. **SoD:** quien pide no aprueba; `pam.aprobar` por rol, nunca elevable; la recertificación mira solo el rol.
   **Privilegios:** `pam.pedir` (internos), `pam.aprobar` (admin). **RGPD:** persona, motivo y quién decide (dato
   laboral, art. 6.1.f); filas en cascada con la persona; la evidencia es la cadena.
+- **Clasificación:** auditoría `CREATE`/`UPDATE`/`DELETE` del catálogo, `CLASSIFY` en proyectos y tickets,
+  `READ_PROTOTYPE` (cada lectura de lo marcado como prototipo, TISAX) y `EXPORT` de proyectos con las filas excluidas.
+  **Privilegios:** `clasificacion.administrar` (admin), `clasificacion.asignar` (admin, PM, jefe de equipo).
+  **RGPD:** sin datos personales nuevos. Efectos con la base D6 (exportación e IA externa, regla única).
 - **Cifrado en reposo:** auditoría `CREATE`, `ROTATE`, `REENCRYPT`, `VERIFY` y `GENERATE` en `claves_de_cifrado` (nunca
   la clave de datos, su sobre ni la clave maestra; referencia enmascarada). **Privilegios:** `cifrado.administrar`
   (admin). **RGPD:** sin datos personales nuevos; borrar las claves es borrado criptográfico (aviso en el CHANGELOG).

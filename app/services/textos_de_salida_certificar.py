@@ -13,4 +13,8 @@ TEXTOS_CERTIFICAR: dict[str, dict[str, str]] = {
                                 "en": "Reopening {codigo} awaiting approval ({ambito} {periodo})",
                                 "zh": "重新开放 {codigo} 等待批准（{ambito} {periodo}）"},
     "export.col.clasificacion": {"es": "Clasificación", "en": "Classification", "zh": "密级"},
+    "clasificacion.publico": {"es": "Público", "en": "Public", "zh": "公开"},
+    "clasificacion.interno": {"es": "Interno", "en": "Internal", "zh": "内部"},
+    "clasificacion.confidencial": {"es": "Confidencial", "en": "Confidential", "zh": "机密"},
+    "clasificacion.restringido": {"es": "Restringido", "en": "Restricted", "zh": "受限"},
 }

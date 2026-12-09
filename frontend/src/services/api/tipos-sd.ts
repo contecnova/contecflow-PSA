@@ -127,6 +127,9 @@ export type SdAprobacionDeTicket = {
 
 /** ticket_read_service.ticket_detail_payload. */
 export type SdTicketDetalle = SdTicket & {
+  /** PENDIENTE 54: nivel de clasificación propio y marca (con la base efectiva y el prototipo del proyecto). */
+  clasificacion?: string | null
+  marca_clasificacion?: import('../../components/ui').MarcaDeClasificacionDatos | null
   comments: SdTicketComentario[]
   history: SdTicketHistorial[]
   dynamic_fields: Record<string, unknown>

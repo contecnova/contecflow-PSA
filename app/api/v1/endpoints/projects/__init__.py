@@ -136,6 +136,11 @@ def get_project(
     out.team_size = enriched["team_size"]
     out.tasks_total = enriched["tasks_total"]
     out.tasks_done = enriched["tasks_done"]
+    # PENDIENTE 54: marca de clasificación y, si es de prototipo, la lectura queda en la auditoría (TISAX).
+    from app.services import clasificacion as _clasificacion
+    out.marca_clasificacion = _clasificacion.marca(db, project.organization_id, project.clasificacion)
+    _clasificacion.registrar_lectura(db, current_user, "projects", project.id, f"{project.code} · {project.name}",
+                                     project.clasificacion)
     return APIResponse.ok(data=out)
 
 

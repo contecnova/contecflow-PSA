@@ -1546,6 +1546,13 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "portal_grabacion_egress_fallo": "El servidor de LiveKit no pudo grabar la llamada",
     "portal_grabacion_firma_no_valida": "Aviso de LiveKit con firma no válida",
     "portal_grabacion_demasiado_grande": "La grabación pasa del tamaño máximo que permite la empresa",
+    # PENDIENTE 54 (09-12-2026): clasificación de la información.
+    "clasificacion_nivel_no_valido": "Nivel de clasificación no válido: {nivel}. Válidos: {validos}",
+    "clasificacion_clave_no_valida": "Clave de nivel no válida: {nivel} (minúsculas, cifras y _; de 2 a 20)",
+    "clasificacion_color_no_valido": "Color no válido: {color}. Válidos: {validos}",
+    "clasificacion_nombre_obligatorio": "Un nivel propio necesita nombre",
+    "clasificacion_nivel_en_uso": "El nivel {nivel} está en uso ({usos}): cambia antes esos proyectos y tickets",
+    "clasificacion_impide_ia": "La clasificación ({nivel}) no permite enviarlo a la IA externa y no hay IA local",
     # PENDIENTE 54 (09-12-2026): elevación temporal (JIT) y cifrado en reposo con KMS.
     "pam_elevacion_no_encontrada": "No existe la elevación {elevacion}",
     "pam_desactivada": "La elevación temporal está desactivada en la empresa",
