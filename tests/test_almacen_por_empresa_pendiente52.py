@@ -183,13 +183,17 @@ def test_activar_exige_destino_probado_y_escribe_cifrado_en_el_propio(s3, db):
     assert [a.action for a in _auditoria(db, "almacen_de_empresa")] == ["TEST", "UPDATE"]
 
 
-def test_cambiar_el_destino_tras_la_prueba_la_invalida(s3, db):
-    import time
+def test_cambiar_el_destino_tras_la_prueba_la_invalida(s3, db, monkeypatch):
+    from datetime import timedelta
+    from app.core import timeutil
     from app.core.codigos_de_error import ErrorDeDominio
     from app.services.integration_credentials_service import set_credential
     _configurar(db)
+    # Reloj falso (PENDIENTE 55): la prueba queda fechada un minuto antes en vez de dormir el test.
+    real = timeutil.utcnow_aware
+    monkeypatch.setattr(timeutil, "utcnow_aware", lambda: real() - timedelta(minutes=1))
     assert alm.probar(db, None, ORG)["ok"]
-    time.sleep(1.1)
+    monkeypatch.setattr(timeutil, "utcnow_aware", real)
     set_credential(db, alm.PROVEEDOR, "region", "eu-west-3", ORG)
     with pytest.raises(ErrorDeDominio) as e:
         alm.guardar(db, None, ORG, modo="propio")

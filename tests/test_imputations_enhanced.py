@@ -16,6 +16,27 @@ from app.models.enterprise import Notification
 
 
 @pytest.fixture
+def reloj(monkeypatch):
+    """Reloj falso del cronómetro (PENDIENTE 55): se avanza a mano en vez de dormir el test."""
+    from datetime import timezone
+    from app.services.imputation_service import cronometro
+
+    class _Reloj(datetime):
+        ahora = datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc)
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.ahora if tz is None else cls.ahora.astimezone(tz)
+
+        @classmethod
+        def avanzar(cls, **delta):
+            cls.ahora = cls.ahora + timedelta(**delta)
+
+    monkeypatch.setattr(cronometro, "datetime", _Reloj)
+    return _Reloj
+
+
+@pytest.fixture
 def timer_client(client, dev_token):
     """Fixture for API client with dev auth headers."""
     return (client, dev_token)
@@ -110,7 +131,7 @@ def test_pause_resume_timer(db: Session, timer_client):
     assert response.json()["data"]["paused_at"] is None
 
 
-def test_stop_timer_creates_imputation(db: Session, timer_client):
+def test_stop_timer_creates_imputation(db: Session, timer_client, reloj):
     """Test that stopping timer creates an imputation."""
     client, token = timer_client
     headers = {"Authorization": f"Bearer {token}"}
@@ -122,9 +143,7 @@ def test_stop_timer_creates_imputation(db: Session, timer_client):
     start_response = client.post("/api/v1/imputations/timer/start", json=payload, headers=headers)
     datetime.fromisoformat(start_response.json()["data"]["started_at"].replace("Z", "+00:00"))
 
-    # Wait a bit (simulating work)
-    import time
-    time.sleep(1)
+    reloj.avanzar(minutes=90)
 
     # Stop timer
     stop_payload = {"description": "Worked on task", "is_billable": True}
@@ -132,7 +151,7 @@ def test_stop_timer_creates_imputation(db: Session, timer_client):
     assert response.status_code == 200
 
     data = response.json()["data"]
-    assert data["hours"] >= 0.01  # At least a few seconds
+    assert data["hours"] == 1.5
     assert data["is_billable"] == True
     assert data["description"] == "Worked on task"
 
@@ -525,12 +544,11 @@ def test_weekly_capacity_validation(db: Session, timer_client):
     assert "Excederías la capacidad semanal" in response.text
 
 
-def test_timer_with_multiple_pauses(db: Session, timer_client):
+def test_timer_with_multiple_pauses(db: Session, timer_client, reloj):
     """Test that timer correctly accumulates pause durations."""
     client, token = timer_client
     headers = {"Authorization": f"Bearer {token}"}
 
-    from app.models.project import Project
     project = _make_project_for_timer(db)
 
     # Start timer
@@ -538,38 +556,19 @@ def test_timer_with_multiple_pauses(db: Session, timer_client):
     start_response = client.post("/api/v1/imputations/timer/start", json=payload, headers=headers)
     assert start_response.status_code == 200
 
-    # Pause, resume, pause, resume pattern
-    import time
-
-    # First pause
-    pause_response = client.post("/api/v1/imputations/timer/pause", headers=headers)
-    assert pause_response.status_code == 200
-    time.sleep(0.5)
-
-    # Resume
-    resume_response = client.post("/api/v1/imputations/timer/resume", headers=headers)
-    assert resume_response.status_code == 200
-    time.sleep(0.5)
-
-    # Second pause
-    pause_response = client.post("/api/v1/imputations/timer/pause", headers=headers)
-    assert pause_response.status_code == 200
-    time.sleep(0.5)
-
-    # Resume again
-    resume_response = client.post("/api/v1/imputations/timer/resume", headers=headers)
-    assert resume_response.status_code == 200
-    time.sleep(0.5)
+    # 30 min de trabajo, 20 de pausa, 30 de trabajo, 40 de pausa, 15 de trabajo: 75 min activos.
+    for minutos, accion in ((30, "pause"), (20, "resume"), (30, "pause"), (40, "resume")):
+        reloj.avanzar(minutes=minutos)
+        assert client.post(f"/api/v1/imputations/timer/{accion}", headers=headers).status_code == 200
+    reloj.avanzar(minutes=15)
 
     # Stop timer
     stop_payload = {"description": "Test multiple pauses", "is_billable": True}
     stop_response = client.post("/api/v1/imputations/timer/stop", json=stop_payload, headers=headers)
     assert stop_response.status_code == 200
 
-    # Hours should be calculated correctly (pause times subtracted from elapsed)
-    data = stop_response.json()["data"]
-    assert data["hours"] > 0
-    assert data["hours"] < 1  # Should be less than 1 hour for this test
+    # Las pausas (60 min) se restan de lo transcurrido (135 min).
+    assert stop_response.json()["data"]["hours"] == 1.25
 
 
 if __name__ == "__main__":

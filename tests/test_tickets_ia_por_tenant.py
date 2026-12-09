@@ -40,11 +40,9 @@ migración 093 rellena las guardadas.
 """
 from __future__ import annotations
 
-import importlib.util
 
 import pytest
 
-from tests.conftest import fila_global
 from fastapi import HTTPException
 from app.core.errores import ErrorDeDominio
 
@@ -273,111 +271,3 @@ def test_el_sellado_del_flush_pone_la_organizacion_en_un_ticket_nuevo(db):
     finally:
         sa_event.remove(db, "before_flush", escuchador)
         db.info.pop("organization_id", None)
-
-
-def _ejecutar_migracion_093(db):
-    """Corre el `upgrade()` de la 093 contra el enlace de esta sesión.
-
-    La migración usa `op` para una sola cosa, `op.get_bind()`, así que se
-    sustituye por un doble. Así se ejecuta el SQL de verdad sin montar el
-    entorno completo de alembic.
-    """
-    ruta = "alembic/versions/093_tickets_backfill_organization.py"
-    spec = importlib.util.spec_from_file_location("mig093_test", ruta)
-    mig = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mig)
-
-    # `db.connection()` da la conexion de la transaccion de esta sesion;
-    # `get_bind()` daria el Engine, que no tiene `execute()`.
-    enlace = db.connection()
-
-    class _OpDoble:
-        @staticmethod
-        def get_bind():
-            return enlace
-
-    mig.op = _OpDoble
-    mig.upgrade()
-    db.commit()
-    db.expire_all()
-    return mig
-
-
-@pytest.mark.skip(reason="Migración 208 (24-11-2026): sd_tickets.organization_id es NOT NULL; ya no se puede crear el ticket sin empresa que la 093 venía a rellenar (su relleno lo cubre ahora la 208)")
-def test_la_migracion_093_hereda_la_organizacion_del_creador_y_del_padre(db):
-    """Las seis referencias, su orden de preferencia, y lo que NO toca."""
-    from app.models.clients import Client
-    from app.models.project import Project, ProjectType
-    from app.models.service_desk import Ticket, TicketComment
-    from app.models.user import User, UserRole, UserStatus
-
-    db.add(User(id="mu-a", username="mua", email="mua@x.com", full_name="A",
-                role=UserRole.employee, status=UserStatus.active,
-                hashed_password="x", organization_id="MIG-A"))
-    db.add(Project(id="mp-c", name="Proyecto C", code="MPC",
-                   project_type=ProjectType.development,
-                   organization_id="MIG-C"))
-    db.add(Client(id="mc-d", name="Cliente D", organization_id="MIG-D"))
-    db.flush()
-
-    casos = [
-        ("mt-creador", {"created_by_user_id": "mu-a"}, "MIG-A"),
-        ("mt-proyecto", {"project_id": "mp-c"}, "MIG-C"),
-        ("mt-cliente", {"client_id": "mc-d"}, "MIG-D"),
-        ("mt-huerfano", {}, None),
-        # La precedencia: el creador manda sobre el proyecto.
-        ("mt-orden", {"created_by_user_id": "mu-a", "project_id": "mp-c"}, "MIG-A"),
-    ]
-    # `fila_global` porque estos tickets tienen que nacer **sin** organización:
-    # son la fotografía de lo que la migración 093 viene a arreglar. Con el
-    # sellado del `flush` puesto —la semántica de producción, que la suite ya
-    # ejercita— naceran con la de la sesión y no habría nada que rellenar.
-    with fila_global(db):
-        for i, (tid, campos, _esperado) in enumerate(casos):
-            db.add(Ticket(id=tid, number=f"SD-{800 + i}", ticket_type="incident",
-                          title=tid, description="x", organization_id=None, **campos))
-        # Uno que ya tiene organización: la migración no debe tocarlo.
-        db.add(Ticket(id="mt-yatiene", number="SD-899", ticket_type="incident",
-                      title="ya tiene", description="x", organization_id="MIG-Z",
-                      created_by_user_id="mu-a"))
-        db.flush()
-        db.add(TicketComment(id="mcm-1", ticket_id="mt-proyecto", body="hola",
-                             organization_id=None))
-        db.commit()
-
-    _ejecutar_migracion_093(db)
-
-    for tid, _campos, esperado in casos:
-        real = db.query(Ticket).filter(Ticket.id == tid).first().organization_id
-        assert real == esperado, f"{tid}: esperado {esperado}, real {real}"
-
-    intacto = db.query(Ticket).filter(Ticket.id == "mt-yatiene").first()
-    assert intacto.organization_id == "MIG-Z", (
-        "la migración ha reescrito una organización que ya estaba puesta")
-
-    # La hija hereda del ticket, que a su vez heredó del proyecto.
-    hija = db.query(TicketComment).filter(TicketComment.id == "mcm-1").first()
-    assert hija.organization_id == "MIG-C"
-
-
-@pytest.mark.skip(reason="Migración 208 (24-11-2026): sd_tickets.organization_id es NOT NULL; ya no se puede crear el ticket sin empresa que la 093 venía a rellenar (su relleno lo cubre ahora la 208)")
-def test_la_migracion_093_no_reparte_al_cliente_por_defecto(db):
-    """La 076 y la 080 usaban la organización por defecto como respaldo.
-
-    En un despliegue con varios clientes eso le entrega al primero las filas de
-    los demás. Un ticket sin ninguna referencia se queda en NULL: no hay de
-    dónde deducirlo, e inventarlo sería peor.
-    """
-    from app.models.service_desk import Ticket
-
-    # Sin organización a propósito: ver la nota del test de arriba.
-    with fila_global(db):
-        db.add(Ticket(id="mt-solo", number="SD-880", ticket_type="incident",
-                      title="sin referencias", description="x",
-                      organization_id=None))
-        db.commit()
-
-    _ejecutar_migracion_093(db)
-
-    fila = db.query(Ticket).filter(Ticket.id == "mt-solo").first()
-    assert fila.organization_id is None

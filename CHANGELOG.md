@@ -5,6 +5,13 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 
+## 09-12-2026 — PENDIENTE 55 [A4]: testing y usabilidad
+
+- Tests: retirados los 2 tests con skip permanente (`test_tickets_ia_por_tenant.py`, relleno de la migración 093 que la
+  208 hizo imposible con `organization_id` NOT NULL). `time.sleep` cambiado por reloj falso en el cronómetro de
+  imputaciones (ahora comprueba las horas exactas: 1,5 h y 1,25 h restando pausas) y en la invalidación del almacén por
+  empresa. Informe y recuentos en `docs/auditoria/55_TESTING_Y_USABILIDAD.md`.
+
 ## 09-12-2026 — PENDIENTE 54: CAPA del ZAP (CSP)
 
 - `form-action 'self'` en la CSP de la API y de nginx (no hereda de `default-src`).
