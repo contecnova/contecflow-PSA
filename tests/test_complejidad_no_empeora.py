@@ -15,7 +15,8 @@ complejidad ya existe y tener dos sería peor que tener una.
 Lo que sigue se escribió creyendo que la medida funcionaba. No era así: sin ruff instalado,
 `scripts/audit_complejidad.py` devolvía `{}` y el vigilante pasaba en vacío. Al instalar ruff (01-12-2026)
 aparecieron 283 funciones por encima de 10 (máximo 56). Ya no puede volver a pasar en vacío (el script falla
-si falta ruff). Las 283 están en `CONOCIDAS` como deuda registrada y se refactorizan en la auditoría final.
+si falta ruff). Las 283 estuvieron en `CONOCIDAS` como deuda registrada y el 09-12-2026 (PENDIENTE 61) se
+refactorizaron todas: `CONOCIDAS` vuelve a estar **vacía** y lo nuevo nace por debajo de 10.
 
 ## Historia (texto original)
 
@@ -79,9 +80,9 @@ from scripts.audit_complejidad import UMBRAL, medir
 # porque ruff no estaba instalado). Ninguna es de la ronda 30-11/02-12. Decisión del usuario: se
 # registran para que nada nuevo pase del umbral ni crezca lo registrado, y se refactorizan TODAS en la
 # auditoría final (docs/auditoria/PENDIENTE.md §8, 3x): la lista debe acabar vacía.
-CONOCIDAS: dict[tuple[str, str], int] = {
-    # 06-12-2026: medida en HEAD (31a994b3) ya era 16; la foto del 02-12 decía 14 (se quedó vieja, no subió ahora).
-}
+# 09-12-2026 (PENDIENTE 61): VACÍA. Las 283 se refactorizaron sin cambiar comportamiento (funciones con
+# nombre, tablas, cláusulas de guarda) y con prueba diferencial contra el original donde no había tests.
+CONOCIDAS: dict[tuple[str, str], int] = {}
 
 
 
@@ -145,5 +146,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 0  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 0  # 02-12-2026: 1634; 06-12-2026: 1632; 09-12-2026 (PENDIENTE 61): 0
 MAXIMO_REGISTRADO = 0
