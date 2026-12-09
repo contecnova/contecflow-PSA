@@ -430,3 +430,26 @@ def test_stats_requires_manager(client, dev_token, db):
     res = client.get("/api/v1/approvals/stats", headers=auth(dev_token))
     assert res.status_code in (401, 403)
 
+
+
+def test_crear_flujo_sin_encadenar_con_cadena_vacia(client, admin_token, db):
+    """09-12-2026 (PENDIENTE 48, visto con los E2E): el formulario manda `chain_on_approval_workflow_id: ""` y daba
+    500 (clave foránea). Vacío = sin encadenar; uno inexistente, 404 con código; uno válido, se guarda."""
+    cab = {"Authorization": f"Bearer {admin_token}"}
+    base = {"name": "Encadenado vacío", "entity_type": "change_request", "description": "", "is_default": False}
+    r = client.post("/api/v1/approvals/workflows", json={**base, "chain_on_approval_workflow_id": ""}, headers=cab)
+    assert r.status_code in (200, 201), r.text
+    primero = r.json()
+    primero = primero.get("data", primero)
+    assert primero["chain_on_approval_workflow_id"] is None
+    r = client.post("/api/v1/approvals/workflows", json={**base, "name": "Encadenado roto",
+                                                          "chain_on_approval_workflow_id": "no-existe"}, headers=cab)
+    assert r.status_code == 404 and r.json()["code"] == "no_encontrado", r.text
+    r = client.post("/api/v1/approvals/workflows", json={**base, "name": "Encadenado bueno",
+                                                          "chain_on_approval_workflow_id": primero["id"]}, headers=cab)
+    assert r.status_code in (200, 201), r.text
+    segundo = r.json().get("data", r.json())
+    assert segundo["chain_on_approval_workflow_id"] == primero["id"]
+    r = client.patch(f"/api/v1/approvals/workflows/{segundo['id']}", json={"chain_on_approval_workflow_id": segundo["id"]},
+                   headers=cab)
+    assert r.status_code == 404, r.text                            # no puede encadenarse consigo mismo

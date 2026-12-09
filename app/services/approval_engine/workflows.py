@@ -195,7 +195,25 @@ def list_workflows(db: Session, entity_type: Optional[str] = None, include_inact
         q = q.filter(ApprovalWorkflow.entity_type == entity_type)
     return q.order_by(ApprovalWorkflow.entity_type).all()
 
+def _validar_encadenado(db: Session, payload_dict: dict, propio_id: Optional[str] = None) -> None:
+    """Flujo encadenado al aprobar (09-12-2026, PENDIENTE 48).
+
+    El formulario manda `""` cuando no se encadena con nada y eso llegaba a la columna con clave foránea: 500
+    («violates foreign key constraint approval_workflows_chain_on_approval_workflow_id_fkey») al crear cualquier
+    flujo desde Configuración. Vacío = sin encadenar; un id que no es un flujo de la empresa (la consulta va con su
+    contexto) o el propio flujo, 404 con código, nunca 500."""
+    if "chain_on_approval_workflow_id" not in payload_dict:
+        return
+    destino = (payload_dict.get("chain_on_approval_workflow_id") or "").strip() or None
+    payload_dict["chain_on_approval_workflow_id"] = destino
+    if destino is None:
+        return
+    if destino == propio_id or not db.query(ApprovalWorkflow.id).filter(ApprovalWorkflow.id == destino).first():
+        raise error(404, "no_encontrado", detail="Flujo encadenado no encontrado", que="flujo encadenado")
+
+
 def create_workflow(db: Session, payload_dict: dict):
+    _validar_encadenado(db, payload_dict)
     # Audit #61: validate auto_approval_rules JSON-as-Text on write.
     if payload_dict.get("auto_approval_rules"):
         from app.schemas.approvals import validate_auto_approval_rules
@@ -234,6 +252,7 @@ def update_workflow(db: Session, workflow_id: str, payload_dict: dict):
             )
         except ValueError as exc:
             raise error(422, "reglas_autoaprobacion_no_validas", detail=f"auto_approval_rules inválido: {exc}") from exc
+    _validar_encadenado(db, payload_dict, propio_id=workflow_id)
     allowed = [
         "name", "description", "is_active", "is_default", "trigger_conditions",
         # audit #61: expose auto_approval_rules on update so it can be edited.

@@ -150,6 +150,9 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `--workers 4` y el worker que atendía la descarga no lo conocía. Ahora el token es autocontenido (Fernet: cifrado y
   autenticado con una clave derivada de `SECRET_KEY`, con clave, modo y caducidad): vale en cualquier worker o réplica y
   no revela la ruta interna. Se retiran la caché en memoria, su purga diaria y el ajuste `COLLAB_SIGNED_MAX_ENTRIES`.
+- **Crear un flujo de aprobación daba 500.** Configuración › Flujos de aprobación manda `chain_on_approval_workflow_id: ""`
+  cuando no se encadena y eso violaba la clave foránea. Vacío = sin encadenar; un flujo inexistente, de otra empresa o
+  el propio, 404 `no_encontrado`. Test en `tests/test_approvals.py`.
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
 
