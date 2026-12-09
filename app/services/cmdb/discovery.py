@@ -668,6 +668,72 @@ def _valores_de_var_binds(var_binds) -> dict[str, str]:
     return valores
 
 
+def _version_snmp_con_credenciales(provider_config: dict[str, Any]) -> str:
+    """La versión SNMP configurada; error si faltan sus credenciales.
+
+    M73 (auditoría 22-11-2026): sin valores por defecto inseguros. Ni la
+    comunidad «public» (v2c) ni usuario «admin» con claves vacías (v3): sin
+    credenciales configuradas el sondeo no se hace (error explícito).
+    """
+    version = provider_config.get("version", "v2c")
+    if version == "v3":
+        if not (provider_config.get("v3_user") and provider_config.get("v3_auth_key")
+                and provider_config.get("v3_priv_key")):
+            raise ErrorConCodigo("campo_obligatorio", campo="v3_user/v3_auth_key/v3_priv_key")
+    elif not provider_config.get("community"):
+        raise ErrorConCodigo("campo_obligatorio", campo="community")
+    return version
+
+
+def _anotar_interfaces(attributes: dict, ifaces) -> None:
+    """Interfaces del equipo y sus MAC (las vacías o «0x» no cuentan)."""
+    if not ifaces:
+        return
+    attributes["interfaces"] = ifaces
+    attributes["interface_count"] = len(ifaces)
+    macs = [
+        iface.get("ifPhysAddress", "")
+        for iface in ifaces
+        if iface.get("ifPhysAddress") and iface.get("ifPhysAddress") != "0x"
+    ]
+    if macs:
+        attributes["mac_addresses"] = macs
+
+
+def _atributos_snmp(valores: dict[str, str], version: str) -> dict:
+    return {
+        "sys_location": valores.get("sys_location", ""),
+        "sys_contact": valores.get("sys_contact", ""),
+        "sys_objectid": valores.get("sys_objectid", ""),
+        "snmp_version": version,
+        # 22-11-2026 (02 A19): la comunidad SNMPv2c es un secreto
+        # compartido y se guardaba EN CLARO en los atributos del CI
+        # (visible a cualquiera que lea la CMDB). Ya vive cifrada en la
+        # configuración del proveedor; aquí solo el modo.
+        "snmp_auth": "community" if version == "v2c" else "usm",
+    }
+
+
+def _ci_descubierto_por_snmp(ip: str, valores: dict[str, str], attributes: dict) -> dict[str, Any]:
+    """El CI descubierto con los valores de sistema del equipo."""
+    sys_descr = valores.get("sys_descr", "")
+    sys_name = valores.get("sys_name", ip)
+    return {
+        "external_id": f"snmp:{ip}",
+        "name": sys_name or ip,
+        "ci_type": _clasificar_por_descripcion(sys_descr),
+        "status": "active",
+        "environment": "production",
+        "ip_address": ip,
+        "hostname": sys_name or ip,
+        "version": "",
+        "description": sys_descr[:500] if sys_descr else f"SNMP device at {ip}",
+        "attributes": json.dumps(attributes),
+        "discovery_provider": PROVIDER_SNMP,
+        "last_discovered_at": utcnow().isoformat(),
+    }
+
+
 def _sondear_snmp(
     provider_config: dict[str, Any],
     *,
@@ -690,17 +756,8 @@ def _sondear_snmp(
             "SNMP discovery requiere: pip install pysnmp"
         ) from exc
 
-    # M73 (auditoría 22-11-2026): sin valores por defecto inseguros. Ni la
-    # comunidad «public» (v2c) ni usuario «admin» con claves vacías (v3): sin
-    # credenciales configuradas el sondeo no se hace (error explícito).
     community = provider_config.get("community")
-    version = provider_config.get("version", "v2c")
-    if version == "v3":
-        if not (provider_config.get("v3_user") and provider_config.get("v3_auth_key")
-                and provider_config.get("v3_priv_key")):
-            raise ErrorConCodigo("campo_obligatorio", campo="v3_user/v3_auth_key/v3_priv_key")
-    elif not community:
-        raise ErrorConCodigo("campo_obligatorio", campo="community")
+    version = _version_snmp_con_credenciales(provider_config)
     port = int(provider_config.get("port", 161))
     timeout = int(provider_config.get("timeout", 2))
     retries = int(provider_config.get("retries", 1))
@@ -735,48 +792,10 @@ def _sondear_snmp(
                 continue
 
             valores = _valores_de_var_binds(var_binds)
-            sys_descr = valores.get("sys_descr", "")
-            sys_name = valores.get("sys_name", ip)
-
-            attributes: dict = {
-                "sys_location": valores.get("sys_location", ""),
-                "sys_contact": valores.get("sys_contact", ""),
-                "sys_objectid": valores.get("sys_objectid", ""),
-                "snmp_version": version,
-                # 22-11-2026 (02 A19): la comunidad SNMPv2c es un secreto
-                # compartido y se guardaba EN CLARO en los atributos del CI
-                # (visible a cualquiera que lea la CMDB). Ya vive cifrada en la
-                # configuración del proveedor; aquí solo el modo.
-                "snmp_auth": "community" if version == "v2c" else "usm",
-            }
-
+            attributes = _atributos_snmp(valores, version)
             if escanear_interfaces:
-                ifaces = snmp_get_interfaces(ip, port, _auth_data(), engine)
-                if ifaces:
-                    attributes["interfaces"] = ifaces
-                    attributes["interface_count"] = len(ifaces)
-                    macs = [
-                        iface.get("ifPhysAddress", "")
-                        for iface in ifaces
-                        if iface.get("ifPhysAddress") and iface.get("ifPhysAddress") != "0x"
-                    ]
-                    if macs:
-                        attributes["mac_addresses"] = macs
-
-            discovered.append({
-                "external_id": f"snmp:{ip}",
-                "name": sys_name or ip,
-                "ci_type": _clasificar_por_descripcion(sys_descr),
-                "status": "active",
-                "environment": "production",
-                "ip_address": ip,
-                "hostname": sys_name or ip,
-                "version": "",
-                "description": sys_descr[:500] if sys_descr else f"SNMP device at {ip}",
-                "attributes": json.dumps(attributes),
-                "discovery_provider": PROVIDER_SNMP,
-                "last_discovered_at": utcnow().isoformat(),
-            })
+                _anotar_interfaces(attributes, snmp_get_interfaces(ip, port, _auth_data(), engine))
+            discovered.append(_ci_descubierto_por_snmp(ip, valores, attributes))
 
         except Exception as exc:
             logger.debug("SNMP host %s error: %s", ip, exc)

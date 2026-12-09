@@ -76,6 +76,110 @@ def write_changelog(
 # RECONCILIATION (Core matching and sync logic)
 # ═══════════════════════════════════════════════════════════════════════════════
 
+#: Campos del CI que el descubrimiento puede actualizar (y dejan historial).
+_CAMPOS_DESCUBIERTOS = ("name", "status", "ip_address", "hostname", "version",
+                        "description", "attributes", "environment")
+
+
+def _del_proveedor(q, provider_type: str, provider, org_id: str | None):
+    """Filtra `q` a los CIs del proveedor (el concreto si lo hay) y de la organizacion."""
+    q = q.filter(ConfigurationItem.discovery_provider == provider_type)
+    if provider is not None:
+        q = q.filter(ConfigurationItem.discovery_provider_id == provider.id)
+    return q.filter(ConfigurationItem.organization_id == org_id) if org_id else q
+
+
+def _crear_ci_descubierto(db: Session, ci_data: dict, provider_type: str, provider, org_id: str | None, now) -> None:
+    """Alta del CI descubierto, con codigo y su entrada de historial."""
+    from app.services.sla_service import next_ci_number
+
+    ext_id = ci_data["external_id"]
+    new_ci = ConfigurationItem(
+        id=str(uuid4()),
+        organization_id=org_id,
+        code=next_ci_number(db, org_id),
+        name=ci_data.get("name", ext_id),
+        ci_type=_tipo(ci_data.get("ci_type", "server")),
+        status=_estado(ci_data.get("status")),
+        environment=ci_data.get("environment", "production"),
+        ip_address=ci_data.get("ip_address"),
+        hostname=ci_data.get("hostname"),
+        version=ci_data.get("version"),
+        description=ci_data.get("description"),
+        attributes=ci_data.get("attributes"),
+        external_id=ext_id,
+        discovery_provider=provider_type,
+        discovery_provider_id=getattr(provider, "id", None),
+        is_discovered=True,
+        last_discovered_at=now,
+        config_hash=compute_config_hash(ci_data.get("attributes")),
+    )
+    db.add(new_ci)
+    db.flush()  # el siguiente codigo tiene que ver este
+    write_changelog(
+        db, new_ci, "created", None, None,
+        ci_data.get("name", ext_id),
+        "historial.ci_descubierto_creado", proveedor=provider_type,
+    )
+
+
+def _actualizar_campos(db: Session, existing: ConfigurationItem, ci_data: dict, provider_type: str) -> bool:
+    """Aplica los campos que cambian, cada uno con su historial. Devuelve si cambio alguno."""
+    changed = False
+    for field in _CAMPOS_DESCUBIERTOS:
+        new_val = ci_data.get(field)
+        if new_val is None:
+            continue
+        if field == "status":
+            new_val = _estado(new_val)
+        if getattr(existing, field) != new_val:
+            antes = getattr(existing, field, "")
+            write_changelog(
+                db, existing, "updated", field,
+                str(getattr(antes, "value", antes)),
+                str(getattr(new_val, "value", new_val)),
+                "historial.ci_descubierto_campo", proveedor=provider_type, campo=field,
+            )
+            setattr(existing, field, new_val)
+            changed = True
+    return changed
+
+
+def _marcar_descubierto(existing: ConfigurationItem, ci_data: dict, provider, now) -> None:
+    """Hash de configuracion (con la deriva si cambia) y marcas del descubrimiento."""
+    new_hash = compute_config_hash(ci_data.get("attributes"))
+    if new_hash and existing.config_hash and new_hash != existing.config_hash:
+        existing.drift_detected_at = now
+        logger.info(
+            "Drift detectado en CI %s (%s): hash %s → %s",
+            existing.id, existing.name, existing.config_hash, new_hash,
+        )
+    existing.config_hash = new_hash
+    existing.last_discovered_at = now
+    existing.is_discovered = True
+    if provider is not None:
+        existing.discovery_provider_id = provider.id
+
+
+def _retirar_ausentes(db: Session, q, discovered_ext_ids: set, provider_type: str) -> int:
+    """Retira los CIs descubiertos del proveedor que ya no aparecen. Devuelve cuantos."""
+    deactivated = 0
+    stale = q.filter(
+        ConfigurationItem.is_discovered.is_(True),
+        ConfigurationItem.status != _RETIRADO,
+    ).all()
+    for ci in stale:
+        if ci.external_id not in discovered_ext_ids:
+            write_changelog(
+                db, ci, "updated", "status",
+                str(getattr(ci.status, "value", ci.status)), _RETIRADO.value,
+                "historial.ci_descubierto_retirado", proveedor=provider_type,
+            )
+            ci.status = _RETIRADO
+            deactivated += 1
+    return deactivated
+
+
 def reconcile_cis(
     db: Session,
     discovered_cis: list[dict],
@@ -101,104 +205,31 @@ def reconcile_cis(
     con el tipo `agent`: retiraba los CIs de **todos los demas agentes**. El
     check-in llama ahora con `retirar_ausentes=False`.
     """
-    from app.services.sla_service import next_ci_number
-
     created = updated = deactivated = 0
     now = utcnow()
     org_id = organization_id if organization_id is not None else getattr(provider, "organization_id", None)
-
-    def _del_proveedor(q):
-        q = q.filter(ConfigurationItem.discovery_provider == provider_type)
-        if provider is not None:
-            q = q.filter(ConfigurationItem.discovery_provider_id == provider.id)
-        return q.filter(ConfigurationItem.organization_id == org_id) if org_id else q
 
     discovered_ext_ids = {ci["external_id"] for ci in discovered_cis}
 
     for ci_data in discovered_cis:
         ext_id = ci_data["external_id"]
         existing: ConfigurationItem | None = _del_proveedor(
-            db.query(ConfigurationItem).filter(ConfigurationItem.external_id == ext_id)).first()
+            db.query(ConfigurationItem).filter(ConfigurationItem.external_id == ext_id),
+            provider_type, provider, org_id).first()
 
         if existing is None:
-            new_ci = ConfigurationItem(
-                id=str(uuid4()),
-                organization_id=org_id,
-                code=next_ci_number(db, org_id),
-                name=ci_data.get("name", ext_id),
-                ci_type=_tipo(ci_data.get("ci_type", "server")),
-                status=_estado(ci_data.get("status")),
-                environment=ci_data.get("environment", "production"),
-                ip_address=ci_data.get("ip_address"),
-                hostname=ci_data.get("hostname"),
-                version=ci_data.get("version"),
-                description=ci_data.get("description"),
-                attributes=ci_data.get("attributes"),
-                external_id=ext_id,
-                discovery_provider=provider_type,
-                discovery_provider_id=getattr(provider, "id", None),
-                is_discovered=True,
-                last_discovered_at=now,
-                config_hash=compute_config_hash(ci_data.get("attributes")),
-            )
-            db.add(new_ci)
-            db.flush()  # el siguiente codigo tiene que ver este
-            write_changelog(
-                db, new_ci, "created", None, None,
-                ci_data.get("name", ext_id),
-                "historial.ci_descubierto_creado", proveedor=provider_type,
-            )
+            _crear_ci_descubierto(db, ci_data, provider_type, provider, org_id, now)
             created += 1
-        else:
-            changed = False
-            for field in ("name", "status", "ip_address", "hostname", "version",
-                          "description", "attributes", "environment"):
-                new_val = ci_data.get(field)
-                if new_val is None:
-                    continue
-                if field == "status":
-                    new_val = _estado(new_val)
-                if getattr(existing, field) != new_val:
-                    antes = getattr(existing, field, "")
-                    write_changelog(
-                        db, existing, "updated", field,
-                        str(getattr(antes, "value", antes)),
-                        str(getattr(new_val, "value", new_val)),
-                        "historial.ci_descubierto_campo", proveedor=provider_type, campo=field,
-                    )
-                    setattr(existing, field, new_val)
-                    changed = True
-
-            # Deriva: cambia el hash de los atributos.
-            new_hash = compute_config_hash(ci_data.get("attributes"))
-            if new_hash and existing.config_hash and new_hash != existing.config_hash:
-                existing.drift_detected_at = now
-                logger.info(
-                    "Drift detectado en CI %s (%s): hash %s → %s",
-                    existing.id, existing.name, existing.config_hash, new_hash,
-                )
-            existing.config_hash = new_hash
-            existing.last_discovered_at = now
-            existing.is_discovered = True
-            if provider is not None:
-                existing.discovery_provider_id = provider.id
-            if changed:
-                updated += 1
+            continue
+        changed = _actualizar_campos(db, existing, ci_data, provider_type)
+        _marcar_descubierto(existing, ci_data, provider, now)
+        if changed:
+            updated += 1
 
     if retirar_ausentes:
-        stale = _del_proveedor(db.query(ConfigurationItem)).filter(
-            ConfigurationItem.is_discovered.is_(True),
-            ConfigurationItem.status != _RETIRADO,
-        ).all()
-        for ci in stale:
-            if ci.external_id not in discovered_ext_ids:
-                write_changelog(
-                    db, ci, "updated", "status",
-                    str(getattr(ci.status, "value", ci.status)), _RETIRADO.value,
-                    "historial.ci_descubierto_retirado", proveedor=provider_type,
-                )
-                ci.status = _RETIRADO
-                deactivated += 1
+        deactivated = _retirar_ausentes(
+            db, _del_proveedor(db.query(ConfigurationItem), provider_type, provider, org_id),
+            discovered_ext_ids, provider_type)
 
     db.flush()
     logger.info(
