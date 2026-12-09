@@ -466,9 +466,11 @@ escritura con guarda en `tests/test_guardas_deniegan.py`.
   corta el indexado) y cuenta para el tope diario de gasto en IA de la empresa (`AI_DAILY_BUDGET_USD`, como `call_ai`):
   con el tope gastado no se llama y se usa el modelo local (o solo texto completo). El precio sale del catálogo: sección
   `_vectores` de `app/core/ai_models.json` (`{proveedor: [{"id", "cost_in"}]}`, $/M tokens; los modelos de vectores no
-  van en la lista de chat para no salir en sus selectores); sin precio, coste 0 con los tokens registrados. **La sección
-  está vacía**: los precios oficiales no se pudieron comprobar desde la sesión del 09-12-2026 (sin acceso a las webs de
-  los proveedores) y no se inventan; cada instalación los pone en su catálogo (`AI_MODELS_CATALOG_PATH`). El modelo
+  van en la lista de chat para no salir en sus selectores); sin precio, coste 0 con los tokens registrados. Rellenada el
+  09-12-2026 con los precios oficiales de OpenAI, Azure (Global; Data Zone y Regional +10 %), Gemini, Mistral, DeepInfra,
+  SiliconFlow y Qwen (internacional), cada modelo con su `fuente` y fecha `consultado`; Cohere, Together, NVIDIA y
+  Fireworks no publican precio por modelo comprobable y salen a 0. Al cambiar un precio, se cambia aquí (o en el
+  catálogo propio de la instalación, `AI_MODELS_CATALOG_PATH`) con su fuente y fecha. El modelo
   local no tiene coste y no se registra.
 - `conocimiento/vectores.py` es **el único** sitio que llama a `encode` (`codificar_con`) y carga el modelo de
   frases (`modelo_local`, sobre el cargador del motor de asignación). Los 6 sitios que lo hacían por su cuenta pasan

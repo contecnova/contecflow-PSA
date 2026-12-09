@@ -387,7 +387,136 @@
     "openai_compatible": [],
     "stt_local": []
   },
-  "_vectores": {},
+  "_vectores": {
+    "openai": [
+      {
+        "id": "text-embedding-3-small",
+        "cost_in": 0.02,
+        "fuente": "https://developers.openai.com/api/docs/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "text-embedding-3-large",
+        "cost_in": 0.13,
+        "fuente": "https://developers.openai.com/api/docs/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "text-embedding-ada-002",
+        "cost_in": 0.1,
+        "fuente": "https://developers.openai.com/api/docs/pricing",
+        "consultado": "2026-12-09"
+      }
+    ],
+    "azure": [
+      {
+        "id": "text-embedding-3-small",
+        "cost_in": 0.02,
+        "fuente": "https://prices.azure.com/api/retail/prices (Global; Data Zone y Regional +10 %)",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "text-embedding-3-large",
+        "cost_in": 0.13,
+        "fuente": "https://prices.azure.com/api/retail/prices (Global; Data Zone y Regional +10 %)",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "text-embedding-ada-002",
+        "cost_in": 0.1,
+        "fuente": "https://prices.azure.com/api/retail/prices (Global; Data Zone y Regional +10 %)",
+        "consultado": "2026-12-09"
+      }
+    ],
+    "gemini": [
+      {
+        "id": "gemini-embedding-2",
+        "cost_in": 0.2,
+        "fuente": "https://aistudio.google.com/docs/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "gemini-embedding-001",
+        "cost_in": 0.15,
+        "fuente": "https://aistudio.google.com/docs/pricing",
+        "consultado": "2026-12-09"
+      }
+    ],
+    "mistral": [
+      {
+        "id": "mistral-embed",
+        "cost_in": 0.1,
+        "fuente": "https://docs.mistral.ai/inference/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "codestral-embed",
+        "cost_in": 0.15,
+        "fuente": "https://docs.mistral.ai/inference/pricing",
+        "consultado": "2026-12-09"
+      }
+    ],
+    "deepinfra": [
+      {
+        "id": "BAAI/bge-m3",
+        "cost_in": 0.01,
+        "fuente": "https://deepinfra.com/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "nvidia/Nemotron-3.5-Embed-8B-BF16",
+        "cost_in": 0.035,
+        "fuente": "https://deepinfra.com/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "nvidia/Nemotron-3.5-Embed-1B-BF16",
+        "cost_in": 0.015,
+        "fuente": "https://deepinfra.com/pricing",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "intfloat/multilingual-e5-large-instruct",
+        "cost_in": 0.01,
+        "fuente": "https://deepinfra.com/pricing",
+        "consultado": "2026-12-09"
+      }
+    ],
+    "siliconflow": [
+      {
+        "id": "Qwen/Qwen3-Embedding-8B",
+        "cost_in": 0.04,
+        "fuente": "https://www.siliconflow.com/models/embedding",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "Qwen/Qwen3-Embedding-4B",
+        "cost_in": 0.02,
+        "fuente": "https://www.siliconflow.com/models/embedding",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "Qwen/Qwen3-Embedding-0.6B",
+        "cost_in": 0.01,
+        "fuente": "https://www.siliconflow.com/models/embedding",
+        "consultado": "2026-12-09"
+      }
+    ],
+    "qwen": [
+      {
+        "id": "qwen3.7-text-embedding",
+        "cost_in": 0.07,
+        "fuente": "https://www.alibabacloud.com/help/en/model-studio/embedding (internacional, Singapur)",
+        "consultado": "2026-12-09"
+      },
+      {
+        "id": "text-embedding-v4",
+        "cost_in": 0.07,
+        "fuente": "https://www.alibabacloud.com/help/en/model-studio/embedding (internacional, Singapur)",
+        "consultado": "2026-12-09"
+      }
+    ]
+  },
   "_proveedores": {
     "anthropic": {
       "name": "Anthropic (Claude)",

@@ -209,8 +209,10 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   auditado). Fichas enlazables declaradas en cada modelo (`__ficha__`) y descubiertas: 32 clases (antes 10), selector
   por código o nombre con la capacidad de cada ficha (`GET /documents/fichas-enlazables[/{clave}]`), y la lista de
   enlaces con «código · nombre» y la ruta de su pantalla. Textos es/en/zh. Manual: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §9, §9.1 y §22.
-- **Ojo:** `_vectores` está vacía (los precios oficiales no se pudieron comprobar desde la sesión): hasta rellenarla
-  el coste de los vectores sigue saliendo 0, con los tokens registrados. Enlazar ahora exige que la ficha sea de la
+- **Precios (09-12-2026, decisión del usuario):** `_vectores` lleva los precios oficiales consultados ese día en la web
+  de cada proveedor (cada modelo con `fuente` y `consultado`): OpenAI, Azure (Global), Gemini, Mistral, DeepInfra,
+  SiliconFlow y Qwen (internacional). Cohere, Together, NVIDIA y Fireworks no publican un precio por modelo
+  comprobable: sus vectores siguen con coste 0 y los tokens registrados. Enlazar ahora exige que la ficha sea de la
   empresa del documento (antes bastaba con que existiera en la sesión).
 
 ## Certificaciones: texto oficial desde fichero; agenda y muestras en pantalla (PENDIENTE 39, 09-12-2026; sin migración)
