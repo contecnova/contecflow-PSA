@@ -103,3 +103,46 @@ def test_verificacion_usa_el_fichero_de_firmantes(release, monkeypatch):
     monkeypatch.setattr(release, "git_rc", lambda *a: (llamadas.append(a) or (0, "", "")))
     release._git_verificar("tag", "-v", "v1.0.0")
     assert any(str(release.FIRMANTES) in x for x in llamadas[0]) and "gpg.format=ssh" in llamadas[0]
+
+
+# ── PENDIENTE 53: firma del manifiesto para las actualizaciones desde Configuración ──
+
+def _clave_de_prueba(tmp_path) -> Path:
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    ruta = tmp_path / "id_prueba"
+    ruta.write_bytes(Ed25519PrivateKey.generate().private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.OpenSSH, serialization.NoEncryption()))
+    return ruta
+
+
+def _config_git(release, monkeypatch, clave: Path) -> None:
+    valores = {("config", "user.signingkey"): str(clave), ("config", "gpg.format"): "ssh"}
+    monkeypatch.setattr(release, "git", lambda *a, comprobar=True: valores.get(a, ""))
+    monkeypatch.setattr(release.shutil, "which", lambda _n: None)  # sin ssh-keygen: firma con cryptography
+
+
+def test_publicar_firma_el_manifiesto_y_lo_verifica(release, monkeypatch, tmp_path):
+    from app.services.actualizaciones import firma as fir
+    clave = _clave_de_prueba(tmp_path)
+    (tmp_path / "firmantes_permitidos").write_text(fir.linea_de_firmante("publica@contecflow.local", clave.read_bytes()) + "\n",
+                                                   encoding="utf-8")
+    _config_git(release, monkeypatch, clave)
+    manifiesto = tmp_path / "MANIFIESTO.json"
+    manifiesto.write_text('{"version": "v1.0.0"}\n', encoding="utf-8")
+    assert release.firmar_manifiesto(manifiesto, True) is True
+    firma = (tmp_path / "MANIFIESTO.json.sig").read_text(encoding="utf-8")
+    assert fir.verificar(manifiesto.read_bytes(), firma, (tmp_path / "firmantes_permitidos").read_text()) == \
+        "publica@contecflow.local"
+
+
+def test_publicar_se_para_si_el_firmante_no_esta_permitido(release, monkeypatch, tmp_path, capsys):
+    clave = _clave_de_prueba(tmp_path)
+    (tmp_path / "firmantes_permitidos").write_text("# nadie\n", encoding="utf-8")
+    _config_git(release, monkeypatch, clave)
+    manifiesto = tmp_path / "MANIFIESTO.json"
+    manifiesto.write_text("{}\n", encoding="utf-8")
+    assert release.firmar_manifiesto(manifiesto, False) is False  # desarrollo: aviso y sin .sig
+    assert not (tmp_path / "MANIFIESTO.json.sig").exists() and "AVISO" in capsys.readouterr().out
+    with pytest.raises(SystemExit):
+        release.firmar_manifiesto(manifiesto, True)

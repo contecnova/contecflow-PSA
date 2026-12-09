@@ -175,6 +175,54 @@ def _git_verificar(*args: str) -> tuple[int, str, str]:
     return git_rc("-c", "gpg.format=ssh", "-c", f"gpg.ssh.allowedSignersFile={FIRMANTES}", *args)
 
 
+def firmar_manifiesto(ruta: Path, obligatorias: bool) -> bool:
+    """Firma SSH de `MANIFIESTO.json` → `MANIFIESTO.json.sig` (PENDIENTE 53): lo que comprueba el sistema de
+    actualizaciones (`app/services/actualizaciones/firma.py`) contra los firmantes permitidos de cada instalación.
+    Con `ssh-keygen -Y sign -n contecflow-version` y la clave de `user.signingkey` (la que firma la etiqueta); sin
+    `ssh-keygen`, con la clave privada ed25519 y `cryptography`. Se verifica al momento contra
+    `versiones/firmantes_permitidos`. Obligatorias: si no se puede, se para; si no, avisa."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from app.services.actualizaciones import firma as fir
+
+    destino = ruta.with_name(ruta.name + ".sig")
+    clave = os.path.expanduser(git("config", "user.signingkey", comprobar=False) or "")
+    formato = (git("config", "gpg.format", comprobar=False) or "").lower()
+    motivo = ""
+    if not clave:
+        motivo = "no hay user.signingkey"
+    elif formato != "ssh":
+        motivo = "la firma del manifiesto es SSH (gpg.format=ssh); con GPG no se puede actualizar desde Configuración"
+    else:
+        privada = clave[:-4] if clave.endswith(".pub") and Path(clave[:-4]).is_file() else clave
+        destino.unlink(missing_ok=True)
+        ssh_keygen = shutil.which("ssh-keygen")
+        if ssh_keygen:
+            r = subprocess.run([ssh_keygen, "-Y", "sign", "-f", clave, "-n", fir.ESPACIO_DE_NOMBRES, str(ruta)],
+                               capture_output=True, text=True)
+            motivo = "" if r.returncode == 0 and destino.is_file() else (r.stderr.strip() or "ssh-keygen falló")
+        elif Path(privada).is_file() and not privada.endswith(".pub"):
+            try:
+                destino.write_text(fir.firmar(ruta.read_bytes(), Path(privada).read_bytes()), encoding="utf-8")
+            except Exception as e:  # noqa: BLE001 - clave cifrada, otro tipo o sin cryptography
+                motivo = f"no se pudo firmar con la clave privada ({e})"
+        else:
+            motivo = "no hay ssh-keygen ni clave privada legible"
+    if not motivo:
+        try:
+            firmante = fir.verificar(ruta.read_bytes(), destino.read_text(encoding="utf-8"),
+                                     FIRMANTES.read_text(encoding="utf-8") if FIRMANTES.is_file() else "")
+            info(f"MANIFIESTO.json firmado por {firmante} (verificado con versiones/firmantes_permitidos).")
+            return True
+        except fir.FirmaNoValida as e:
+            motivo = f"la firma no se verifica con versiones/firmantes_permitidos: {e}"
+            destino.unlink(missing_ok=True)
+    if obligatorias:
+        fallo(f"no se ha firmado MANIFIESTO.json ({motivo}); sin firma no se puede actualizar desde "
+              "Configuración.\n" + explicar_firma(), 3)
+    aviso(f"MANIFIESTO.json sin firma ({motivo}): esta versión no se podrá aplicar desde Configuración → Actualizaciones.")
+    return False
+
+
 def exigir_requisitos_de_firma(obligatorias: bool, accion: str) -> bool:
     """Comprueba clave y firmantes. Obligatorias: se niega; si no, avisa. Devuelve si se podrá firmar."""
     problemas = []
@@ -570,6 +618,7 @@ def cmd_publicar(args) -> None:
     huella_m = sha256_de(ruta_m)
     sumas = "".join(f"{a['sha256']}  {a['nombre']}\n" for a in artefactos) + f"{huella_m}  MANIFIESTO.json\n"
     (destino / "SHA256SUMS").write_text(sumas, encoding="utf-8")
+    firmar_manifiesto(ruta_m, obligatorias)
 
     mensaje = (f"contecflow {v}\n\n"
                f"Revisión independiente: {revision['revisor']['nombre']} <{revision['revisor']['email']}>, "
@@ -601,6 +650,8 @@ def cmd_publicar(args) -> None:
     info("  3. Sube MANIFIESTO.json y los SBOM como evidencia del control «sbom-y-versiones-firmadas» del programa "
          "«contecflow como proveedor» (Certificaciones).")
     info("  4. Despliega la etiqueta según docs/DESPLIEGUE.md («Versiones del producto»).")
+    info(f"  5. Publica la versión en GitHub Releases ({v}) con MANIFIESTO.json, MANIFIESTO.json.sig y "
+         f"contecflow-{v}.tar.gz como activos: es lo que ofrece Configuración → Actualizaciones (DESPLIEGUE «I»).")
 
 
 # ── verificar ───────────────────────────────────────────────────────────────
