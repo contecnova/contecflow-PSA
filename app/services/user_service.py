@@ -293,23 +293,27 @@ def _empresas_permitidas(current_user):
     return propias
 
 
-def create_user_record(payload, current_user, db: Session):
-    """Da de alta un usuario, con sus pertenencias a organizaciones."""
+def _exigir_usuario_y_correo_libres(payload, db: Session) -> None:
     if db.query(User).filter(User.username == payload.username).first():
         raise error(400, "usuario_ya_existe", detail="Username ya existe")
     if db.query(User).filter(User.email == payload.email).first():
         raise error(400, "email_ya_registrado", detail="Email ya registrado")
 
-    if payload.password:
-        ok, err = validate_password_policy(
-            payload.password, db=db,
-            org_id=getattr(current_user, "organization_id", None),
-        )
-        if not ok:
-            from app.core.security import codigo_de_politica_de_contrasena
-            _cod, _par = codigo_de_politica_de_contrasena(err)
-            raise error(400, _cod, detail=err, **_par)
 
+def _exigir_politica_de_contrasena(payload, current_user, db: Session) -> None:
+    if not payload.password:
+        return
+    ok, err = validate_password_policy(
+        payload.password, db=db,
+        org_id=getattr(current_user, "organization_id", None),
+    )
+    if not ok:
+        from app.core.security import codigo_de_politica_de_contrasena
+        _cod, _par = codigo_de_politica_de_contrasena(err)
+        raise error(400, _cod, detail=err, **_par)
+
+
+def _exigir_que_no_sea_externo(payload) -> None:
     # Externos como internos (migracion 178): un externo se da de alta con su
     # proveedor (`POST /enterprise/subcontractors/{id}/workers`, tambien desde
     # Recursos), que crea su ficha, responsable y caducidad de acceso. Un
@@ -318,13 +322,8 @@ def create_user_record(payload, current_user, db: Session):
         raise ErrorDeDominio(400, "Un externo se da de alta desde su proveedor (Recursos › Nuevo externo).",
                              code="externo_alta_desde_proveedor")
 
-    user_data = payload.model_dump(exclude={"password"})
-    pertenencias = _resolver_organizaciones_del_alta(
-        user_data,
-        _normalize_org_ids(user_data.pop("organization_ids", None)),
-        current_user, db,
-    )
 
+def _preparar_campos_de_administrador(user_data: dict, current_user, db: Session) -> None:
     # Auditoria 2026-11: la tarifa y el rol personalizado son de administrador. El
     # endpoint ya exige `require_admin`; se repite aqui porque el servicio no sabe
     # quien lo llama.
@@ -339,12 +338,30 @@ def create_user_record(payload, current_user, db: Session):
     if not user_data.get("timezone"):
         user_data["timezone"] = None
 
+
+def _exigir_cupo_de_usuarios(user_data: dict, pertenencias, current_user, db: Session) -> None:
     # Revision multitenant 2026-11: el limite de usuarios del plan.
     from app.services.organizations_service import exigir_cupo
     # Sin empresa explicita, el alta queda en la de quien la hace (el sellado).
     destino = {user_data.get("organization_id"), *(pertenencias or [])} - {None}
     for org_id in destino or {getattr(current_user, "organization_id", None)} - {None}:
         exigir_cupo(db, org_id, "users")
+
+
+def create_user_record(payload, current_user, db: Session):
+    """Da de alta un usuario, con sus pertenencias a organizaciones."""
+    _exigir_usuario_y_correo_libres(payload, db)
+    _exigir_politica_de_contrasena(payload, current_user, db)
+    _exigir_que_no_sea_externo(payload)
+
+    user_data = payload.model_dump(exclude={"password"})
+    pertenencias = _resolver_organizaciones_del_alta(
+        user_data,
+        _normalize_org_ids(user_data.pop("organization_ids", None)),
+        current_user, db,
+    )
+    _preparar_campos_de_administrador(user_data, current_user, db)
+    _exigir_cupo_de_usuarios(user_data, pertenencias, current_user, db)
 
     user = User(**user_data)
     if payload.password:
@@ -977,44 +994,62 @@ def delete_user_record(user, db: Session, actor=None) -> dict:
 
 # ── Preferences ────────────────────────────────────────────────────────────────
 
+def _validar_preferencias(payload: dict) -> None:
+    acento = payload.get("accent_color")
+    if acento is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(acento)):
+        raise error(422, "color_hex_no_valido", detail="El acento es un color #rrggbb, o vacío para usar el del tema")
+    for campo, permitidos, texto in (("theme_mode", TEMAS, "Tema desconocido"),
+                                     ("ui_density", DENSIDADES, "Densidad desconocida")):
+        valor = payload.get(campo)
+        if valor is not None and valor not in permitidos:
+            raise error(422, "valor_no_valido", detail=f"{texto}: {valor}", valor=valor)
+
+
+def _valor_de_extra(clave: str, valor):
+    if clave != "menu":
+        return valor
+    # 23-11-2026: menú lateral personal (orden y pestañas ocultas); se valida la forma.
+    from app.services.settings_service.menu_por_defecto import normalizar_menu
+    return normalizar_menu(valor)
+
+
+def _fusionar_extra(guardado: Optional[str], extra) -> Optional[str]:
+    """Revisión 2026-11: `extra` se fusiona por claves (una clave a null se
+    borra), para que cada pantalla guarde lo suyo sin pisar lo de otra."""
+    if extra is None:
+        return None
+    if not isinstance(extra, dict):
+        raise error(422, "extra_no_es_objeto", detail="extra es un objeto de claves")
+    actual = json.loads(guardado) if guardado else {}
+    for clave, valor in extra.items():
+        if valor is None:
+            actual.pop(clave, None)
+        else:
+            actual[clave] = _valor_de_extra(clave, valor)
+    return json.dumps(actual) if actual else None
+
+
+#: Preferencias que se guardan tal cual llegan.
+_PREFERENCIAS_DIRECTAS = ("theme_mode", "sidebar_collapsed", "language", "ui_density")
+
+
 def update_preferences_record(user_id: str, payload: dict, db: Session) -> dict:
+    _validar_preferencias(payload)
     pref = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
     if not pref:
         pref = UserPreference(id=str(uuid.uuid4()), user_id=user_id)
         db.add(pref)
 
     if "dashboard_widgets" in payload:
-        pref.dashboard_widgets = json.dumps(payload["dashboard_widgets"]) if payload["dashboard_widgets"] is not None else None
-    if payload.get("accent_color") is not None and not re.fullmatch(r"#[0-9a-fA-F]{6}", str(payload["accent_color"])):
-        raise error(422, "color_hex_no_valido", detail="El acento es un color #rrggbb, o vacío para usar el del tema")
-    if "accent_color"      in payload: pref.accent_color      = payload["accent_color"] or None
-    if payload.get("theme_mode") is not None and payload["theme_mode"] not in TEMAS:
-        raise error(422, "valor_no_valido", detail=f"Tema desconocido: {payload['theme_mode']}", valor=payload['theme_mode'])
-    if payload.get("ui_density") is not None and payload["ui_density"] not in DENSIDADES:
-        raise error(422, "valor_no_valido", detail=f"Densidad desconocida: {payload['ui_density']}", valor=payload['ui_density'])
-    if "theme_mode"        in payload: pref.theme_mode        = payload["theme_mode"]
-    if "sidebar_collapsed" in payload: pref.sidebar_collapsed = payload["sidebar_collapsed"]
-    if "language"          in payload: pref.language          = payload["language"]
-    if "ui_density"        in payload: pref.ui_density        = payload["ui_density"]
+        widgets = payload["dashboard_widgets"]
+        pref.dashboard_widgets = json.dumps(widgets) if widgets is not None else None
+    if "accent_color" in payload:
+        pref.accent_color = payload["accent_color"] or None
+    for campo in _PREFERENCIAS_DIRECTAS:
+        if campo in payload:
+            setattr(pref, campo, payload[campo])
     if "extra" in payload:
-        # Revisión 2026-11: `extra` se fusiona por claves (una clave a null se
-        # borra), para que cada pantalla guarde lo suyo sin pisar lo de otra.
-        if payload["extra"] is None:
-            pref.extra = None
-        else:
-            if not isinstance(payload["extra"], dict):
-                raise error(422, "extra_no_es_objeto", detail="extra es un objeto de claves")
-            actual = json.loads(pref.extra) if pref.extra else {}
-            for clave, valor in payload["extra"].items():
-                if valor is None:
-                    actual.pop(clave, None)
-                else:
-                    if clave == "menu":
-                        # 23-11-2026: menú lateral personal (orden y pestañas ocultas); se valida la forma.
-                        from app.services.settings_service.menu_por_defecto import normalizar_menu
-                        valor = normalizar_menu(valor)
-                    actual[clave] = valor
-            pref.extra = json.dumps(actual) if actual else None
+        pref.extra = _fusionar_extra(pref.extra, payload["extra"])
 
     db.commit()
     return {"ok": True}
