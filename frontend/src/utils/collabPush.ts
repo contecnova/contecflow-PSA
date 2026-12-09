@@ -2,6 +2,7 @@
  * Register service worker + Web Push subscription against the backend.
  */
 import { collabApi } from '../services/collaborationApi'
+import { registrarServiceWorker } from '../pwa/serviceWorker'
 
 export type CollabPushFailureReason =
   | 'unsupported'
@@ -28,7 +29,8 @@ export async function registerCollabPush(): Promise<CollabPushResult> {
   }
   let reg: ServiceWorkerRegistration
   try {
-    reg = await navigator.serviceWorker.register('/collab-sw.js', { scope: '/' })
+    // El mismo SW de la aplicación (public/sw.js): otro script con el ámbito `/` lo sustituía (PENDIENTE 55 [A5]).
+    reg = await registrarServiceWorker()
   } catch (e) {
     return { ok: false, reason: 'sw-register-failed', error: String(e) }
   }

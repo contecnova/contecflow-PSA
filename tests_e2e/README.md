@@ -24,10 +24,12 @@ python -m pytest -c tests_e2e/pytest.ini --rootdir tests_e2e tests_e2e
   borran lo que la pantalla deja borrar. Contra la demo, no contra producción.
 - La API limita los intentos de login (429 con `Retry-After`): si se repite la suite seguida, el login de los tests
   espera lo que pide el servidor (hasta 65 s) y reintenta una vez (`conftest.enviar_login`).
-- Van **sin service worker** (`service_workers="block"`; `E2E_SERVICE_WORKERS=allow` lo activa). Con él, tras recorrer
-  las ~120 pantallas en el mismo contexto, la navegación siguiente se quedaba 30 s sin respuesta (el documento y su
-  `fetch` en `sw.js` pendientes; no llegaba a nginx): 3 de 3 con `test_e2e_all_pages_regression.py` seguido de
-  `test_e2e_approvals.py`, 0 de 1 sin él. Anotado en PENDIENTE para investigar `frontend/public/sw.js`.
+- Van **sin service worker** (`service_workers="block"`; `E2E_SERVICE_WORKERS=allow` lo activa): el SW no debe
+  ocultar respuestas al vigilante. Con él, tras recorrer las ~120 pantallas, la navegación siguiente se quedaba 30 s
+  sin respuesta: `/chat` registraba `/collab-sw.js` con el mismo ámbito que `/sw.js` y la navegación esperaba a
+  activar la versión nueva. Arreglado en el PENDIENTE 55 [A5] (un único SW;
+  [docs/auditoria/55_SERVICE_WORKER.md](../docs/auditoria/55_SERVICE_WORKER.md)). `test_e2e_service_worker.py`
+  repite ese escenario **con el SW activo** en su propio contexto (tope por navegación: `E2E_SW_LIMITE_S`, 15 s).
 - Cambian y **restauran** preferencias del admin (idioma y tema): si un test se corta a medias, el admin puede quedarse
   en inglés o con tema claro; se arregla en el panel de perfil.
 

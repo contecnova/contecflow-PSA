@@ -31,6 +31,7 @@ import { initOfflineSync } from './services/offlineQueue'
 import api from './services/api'
 import './index.css'
 import { GC_DEFAULT_MS, STALE_SHORT_MS } from './constants/timings'
+import { registrarServiceWorker } from './pwa/serviceWorker'
 import './main.estilos.css'
 
 // Initialize offline sync — auto-syncs queued imputations when the browser comes back online
@@ -185,7 +186,7 @@ ReactDOM.createRoot(rootEl).render(
 // Register service worker for offline support in production builds.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err: unknown) => {
+    registrarServiceWorker().catch((err: unknown) => {
       console.warn('[Contecflow] Service worker registration failed:', err)
     })
   })

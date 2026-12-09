@@ -93,3 +93,16 @@ export const PROGRESS_BAR_DONE_MS = 600
 export const PROGRESS_BAR_RESET_MS = 950
 export const FIT_VIEW_DELAY_MS = 100          // esperar al render antes de encuadrar el lienzo
 export const FOCUS_DEFER_MS = 10              // esperar al render antes de devolver el foco
+
+// ── Service worker (PENDIENTE 55 [A5], docs/auditoria/55_SERVICE_WORKER.md) ──
+// Van a `public/sw.js` en la URL del registro (`src/pwa/serviceWorker.ts`). Se pueden cambiar al construir con
+// VITE_SW_ESPERA_NAVEGACION_MS y VITE_SW_MAX_ESTATICOS (frontend/.env.example); 0 = sin tope.
+const ajusteVite = (valor: unknown, defecto: number): number => {
+  const n = Number(valor)
+  return valor !== undefined && valor !== '' && Number.isFinite(n) && n >= 0 ? n : defecto
+}
+/** Espera a la red en una navegación antes de servir la copia guardada del index (si la hay). */
+export const SW_ESPERA_NAVEGACION_MS = ajusteVite(import.meta.env.VITE_SW_ESPERA_NAVEGACION_MS, 8_000)
+/** Entradas como máximo en la caché de estáticos del SW (las más antiguas salen primero). Una compilación trae ~730
+ * ficheros en `assets/` (medido 09-12-2026): caben dos versiones; la caché ya no crece sin límite entre despliegues. */
+export const SW_MAX_ESTATICOS = ajusteVite(import.meta.env.VITE_SW_MAX_ESTATICOS, 1_500)

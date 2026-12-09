@@ -33,10 +33,10 @@ ADMIN_PASS = os.getenv("ADMIN_PASS") or os.getenv("SUPERADMIN_PASSWORD")
 E2E_ORG    = os.getenv("E2E_ORG") or None
 E2E_MOTIVO = os.getenv("E2E_MOTIVO", "Pruebas E2E automáticas")
 # 09-12-2026 (PENDIENTE 48): tras recorrer las ~120 pantallas en el mismo contexto, la navegación siguiente se quedaba
-# a veces sin respuesta 30 s (`GET` del documento y su `fetch` en el service worker `sw.js` pendientes; la petición no
-# llegaba a nginx). Se reproduce 3 de 3 con «all_pages + approvals». Las pruebas van sin service worker (lo habitual en
+# a veces sin respuesta 30 s (`GET` del documento y su `fetch` en el service worker `sw.js` pendientes). Se reproduce 3 de 3 con «all_pages + approvals». Las pruebas van sin service worker (lo habitual en
 # E2E: el SW sirve de caché y oculta respuestas al vigilante); E2E_SERVICE_WORKERS=allow lo vuelve a activar para
-# reproducirlo. Queda anotado en PENDIENTE para investigar el SW (sw.js) aparte.
+# reproducirlo. Causa y arreglo: PENDIENTE 55 [A5] (docs/auditoria/55_SERVICE_WORKER.md): `/chat` registraba otro SW con
+# el mismo ámbito (la petición sí llegaba a nginx). test_e2e_service_worker.py lo prueba con el SW activo.
 SERVICE_WORKERS = "allow" if os.getenv("E2E_SERVICE_WORKERS", "").lower() == "allow" else "block"
 
 # Corre en la página ya autenticada (cookies, Origin y CSRF de doble envío como el cliente).

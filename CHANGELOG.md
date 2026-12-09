@@ -35,6 +35,32 @@ Guía para el administrador de Entra y detalle medido: [docs/integraciones/SSO_E
   primeros caracteres del `request_id` con el que `ExceptionHandlerMiddleware` registra la traza
   (`docker logs contecflow-api 2>&1 | grep "req_id=xxxxxxxx"`). `frontend/src/utils/helpers.ts::extractErr`, textos
   es/en/zh `errors.interno_con_referencia`, test en `helpers.test.ts`.
+
+## 09-12-2026 — PENDIENTE 55 [A5]: service worker sin cuelgues ni 503 falsos (sin migración)
+
+Causa, medidas antes/después y pruebas en [docs/auditoria/55_SERVICE_WORKER.md](docs/auditoria/55_SERVICE_WORKER.md).
+
+- **La navegación ya no se cuelga 30 s con el service worker.** El chat registraba `/collab-sw.js` (aviso push) con
+  el mismo ámbito `/` que `/sw.js`: el registro cambiaba de script en cada visita al chat y, con eventos en curso, la
+  navegación siguiente esperaba a activar la versión nueva (medido con el *net-log* de Chromium y CDP: la petición sí
+  llegaba a nginx). Ahora hay un único SW (`sw.js` v29, con el aviso push) registrado desde un solo sitio
+  (`src/pwa/serviceWorker.ts`). Par e2e original con SW: de colgado a 3 de 3 en verde.
+- **Sin 503 «Sin conexion» inventados.** El SW interceptaba también la API y, ante un fallo pasajero de red (nginx
+  reiniciándose), devolvía un 503 que no existía (medido: 4 en `/work-dashboard` con `web` parado; ahora 0). La API y
+  lo que no es la aplicación ya no pasan por el SW; una navegación sin red usa la copia del index y, sin copia, el
+  error de red del navegador.
+- Navigation preload activado; tope de espera de la navegación (`VITE_SW_ESPERA_NAVEGACION_MS`, 8.000 ms) y de
+  entradas de la caché de estáticos (`VITE_SW_MAX_ESTATICOS`, 1.500; antes crecía sin límite entre despliegues);
+  `/sw.js` sin caché en nginx (estaba como `immutable` un año).
+- Pruebas: `tests_e2e/test_e2e_service_worker.py` (SW activo en su propio contexto; el resto de los e2e sigue sin SW)
+  y `frontend/src/pwa/__tests__/sw.test.ts` (vitest).
+
+**Avisos al actualizar**
+
+- `public/collab-sw.js` se retira. Los navegadores que lo tuvieran registrado vuelven a `/sw.js` al cargar la
+  aplicación; la suscripción push se conserva (es del registro `/`, no del script).
+- Al subir a la v29 el navegador reinstala el SW una vez y vacía la caché de estáticos anterior.
+
 ## 09-12-2026 — PENDIENTE 55 [A3]: calidad, código muerto, valores fijos y deuda menor
 
 Informe con recuentos antes/después en [docs/auditoria/55_CALIDAD_Y_DEUDA.md](docs/auditoria/55_CALIDAD_Y_DEUDA.md).
@@ -364,8 +390,8 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
   Gestor documental, Preguntar a los datos, Actualizaciones, Almacenamiento por empresa, IA en PIR y Del ticket al PR
   con recorrido en es/en/zh y tema claro/oscuro. La regla de nombre accesible del test WCAG buscaba un `*` literal.
   Resultado medido: primera pasada 3 pasados, 3 fallados y 32 errores; última, 57 de 57 en 11 min 44 s. Los E2E van sin
-  service worker: con `sw.js`, tras ~120 navegaciones la siguiente se quedaba 30 s sin respuesta (3 de 3; queda para el
-  punto 55). Un login de los tests que recibe 429 (límite de intentos) espera `Retry-After` y reintenta una vez.
+  service worker: con `sw.js`, tras ~120 navegaciones la siguiente se quedaba 30 s sin respuesta (3 de 3; resuelto en el
+  punto 55 [A5]). Un login de los tests que recibe 429 (límite de intentos) espera `Retry-After` y reintenta una vez.
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
 
