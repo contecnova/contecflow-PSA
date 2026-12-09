@@ -255,15 +255,9 @@ def preguntar_contradiccion(db: Session, a: KBArticle, b: KBArticle, org: str) -
     return {"contradicts": bool(datos.get("contradicts")), "explanation": str(datos.get("explanation") or "")[:1000]}
 
 
-def _contradicciones(db: Session, org: str) -> dict:
-    maximo = _i(db, "SD_KB_CONTRADICTION_MAX_PAIRS", org)
-    if maximo <= 0:
-        return {"checked": 0, "found": 0, "skipped": "off"}
-    from app.services.ai_provider_service import get_default_provider
-    if not get_default_provider(db, organization_id=org):
-        return {"checked": 0, "found": 0, "skipped": "sin proveedor de IA"}
+def _pares_parecidos(db: Session, org: str, umbral: float) -> list:
+    """(similitud, a, b) de los artículos publicados por encima del umbral, de más a menos parecidos."""
     from app.services.conocimiento.vectores import coseno as _cosine
-    umbral = _f(db, "SD_KB_CONTRADICTION_SIMILARITY", org)
     # Gestor documental F4: el vector de cada artículo es el de su primer fragmento en el índice
     # común (antes, `sd_kb_articles.embedding`, retirado en la migración 226).
     vectores = vectores_de_articulos(db, org)
@@ -277,26 +271,46 @@ def _contradicciones(db: Session, org: str) -> dict:
                 x, y = sorted([a, b], key=lambda r: r.id)
                 pares.append((s, x, y))
     pares.sort(key=lambda p: p[0], reverse=True)
+    return pares
+
+
+def _comparar_par(db: Session, org: str, clave: str, s: float, a, b) -> bool:
+    """Pregunta a la IA si se contradicen y deja el hallazgo (y el aviso a los dos). True si se contradicen."""
+    try:
+        veredicto = preguntar_contradiccion(db, a, b, org)
+    except Exception:
+        logger.warning("kb: no se pudo comparar %s y %s", a.number, b.number, exc_info=True)
+        return False
+    _aviso(db, clave, kind="contradiction", article_id=a.id, other_article_id=b.id,
+           score=round(s, 4), detail=veredicto["explanation"],
+           status="open" if veredicto["contradicts"] else "checked")
+    if not veredicto["contradicts"]:
+        return False
+    for art, otro in ((a, b), (b, a)):
+        _avisar(db, art, f"{art.number} contradice a {otro.number}", veredicto["explanation"])
+    return True
+
+
+def _contradicciones(db: Session, org: str) -> dict:
+    maximo = _i(db, "SD_KB_CONTRADICTION_MAX_PAIRS", org)
+    if maximo <= 0:
+        return {"checked": 0, "found": 0, "skipped": "off"}
+    from app.services.ai_provider_service import get_default_provider
+    if not get_default_provider(db, organization_id=org):
+        return {"checked": 0, "found": 0, "skipped": "sin proveedor de IA"}
+    umbral = _f(db, "SD_KB_CONTRADICTION_SIMILARITY", org)
+    # Gestor documental F4: el vector de cada artículo es el de su primer fragmento en el índice
+    # común (antes, `sd_kb_articles.embedding`, retirado en la migración 226).
     comprobados = encontrados = 0
-    for s, a, b in pares:
+    for s, a, b in _pares_parecidos(db, org, umbral):
         if comprobados >= maximo:
             break
         clave = f"contradiction:{a.id}:{_cuando(a).isoformat()}:{b.id}:{_cuando(b).isoformat()}"[:255]
         if db.query(KBFinding.id).filter(KBFinding.dedupe_key == clave).first():
             continue                                   # ya comparados con estas versiones
         comprobados += 1
-        try:
-            veredicto = preguntar_contradiccion(db, a, b, org)
-        except Exception:
-            logger.warning("kb: no se pudo comparar %s y %s", a.number, b.number, exc_info=True)
-            continue
-        fila, _ = _aviso(db, clave, kind="contradiction", article_id=a.id, other_article_id=b.id,
-                         score=round(s, 4), detail=veredicto["explanation"],
-                         status="open" if veredicto["contradicts"] else "checked")
-        if veredicto["contradicts"]:
+        if _comparar_par(db, org, clave, s, a, b):
             encontrados += 1
-            for art, otro in ((a, b), (b, a)):
-                _avisar(db, art, f"{art.number} contradice a {otro.number}", veredicto["explanation"])
     return {"checked": comprobados, "found": encontrados}
 
 

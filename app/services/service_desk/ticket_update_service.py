@@ -177,33 +177,23 @@ def _recalcular_prioridad(db, ticket, payload) -> None:
         _recalcular_vencimientos(db, ticket)
 
 
-def apply_ticket_update(
-    db: Session,
-    ticket: Ticket,
-    ticket_id: str,
-    payload: TicketUpdateIn,
-    current_user_id: str,
-    old_assigned_to: str,
-    old_support_level,
-    organization_id: str | None = None,
-) -> dict:
-    changes = payload.model_dump(exclude_unset=True)
-    dynamic_fields = changes.pop("dynamic_fields", None)
-    normalized_status = normalize_ticket_status(payload.status)
-    # Ciclos de vida por tipo (mejoras de mercado 16-11-2026): un estado propio
-    # cae en su estado base, y un estado base elige el estado propio que le toca.
-    if "lifecycle_state" in changes or "status" in changes:
-        from app.services.service_desk.ciclos_de_vida import resolver_estado
-        propio, base = resolver_estado(db, ticket, changes.get("lifecycle_state"),
-                                       normalized_status if "status" in changes else None)
-        changes["lifecycle_state"] = propio
-        if base and base != _norm_enum(ticket.status):
-            normalized_status = base
-            changes["status"] = base
-    from app.services.service_desk.catalog_approval_service import exigir_aprobado
-    exigir_aprobado(ticket, normalized_status)
-    if "status" in changes:
-        changes["status"] = normalized_status
+def _estado_del_ciclo(db: Session, ticket: Ticket, changes: dict, normalized_status):
+    """Ciclos de vida por tipo (mejoras de mercado 16-11-2026): un estado propio cae en su estado base,
+    y un estado base elige el estado propio que le toca. Devuelve el estado (base) que queda."""
+    if "lifecycle_state" not in changes and "status" not in changes:
+        return normalized_status
+    from app.services.service_desk.ciclos_de_vida import resolver_estado
+    propio, base = resolver_estado(db, ticket, changes.get("lifecycle_state"),
+                                   normalized_status if "status" in changes else None)
+    changes["lifecycle_state"] = propio
+    if base and base != _norm_enum(ticket.status):
+        changes["status"] = base
+        return base
+    return normalized_status
+
+
+def _preparar_uc(db: Session, ticket: Ticket, changes: dict) -> None:
+    """Contrato de soporte (UC) del tercero y su respuesta."""
     if changes.get("uc_contract_id"):
         _exigir_contrato_uc(db, changes["uc_contract_id"], ticket.organization_id)
     if changes.pop("uc_vendor_responded", None):
@@ -212,12 +202,10 @@ def apply_ticket_update(
         if ticket.uc_started_at is not None and ticket.uc_vendor_responded_at is None:
             changes["uc_vendor_responded_at"] = datetime.now(timezone.utc)
 
-    prioridad_antes = _norm_enum(ticket.priority)
-    for field, new_val in changes.items():
-        old_val = getattr(ticket, field, None)
-        _log_history(db, ticket_id, field, old_val, new_val, current_user_id)
-        setattr(ticket, field, new_val)
 
+def _efectos_del_cambio(db: Session, ticket: Ticket, ticket_id: str, payload: TicketUpdateIn, normalized_status,
+                        prioridad_antes, old_support_level, dynamic_fields, current_user_id: str) -> None:
+    """Lo que sigue a aplicar los campos: estado, prioridad y vencimientos, etiquetas, nivel y campos dinámicos."""
     now = datetime.now(timezone.utc)
 
     if normalized_status:
@@ -237,6 +225,36 @@ def apply_ticket_update(
     if dynamic_fields is not None:
         save_ticket_dynamic_fields(db, ticket_id, dynamic_fields)
         _log_history(db, ticket_id, "dynamic_fields", "updated", "updated", current_user_id)
+
+
+def apply_ticket_update(
+    db: Session,
+    ticket: Ticket,
+    ticket_id: str,
+    payload: TicketUpdateIn,
+    current_user_id: str,
+    old_assigned_to: str,
+    old_support_level,
+    organization_id: str | None = None,
+) -> dict:
+    changes = payload.model_dump(exclude_unset=True)
+    dynamic_fields = changes.pop("dynamic_fields", None)
+    normalized_status = normalize_ticket_status(payload.status)
+    normalized_status = _estado_del_ciclo(db, ticket, changes, normalized_status)
+    from app.services.service_desk.catalog_approval_service import exigir_aprobado
+    exigir_aprobado(ticket, normalized_status)
+    if "status" in changes:
+        changes["status"] = normalized_status
+    _preparar_uc(db, ticket, changes)
+
+    prioridad_antes = _norm_enum(ticket.priority)
+    for field, new_val in changes.items():
+        old_val = getattr(ticket, field, None)
+        _log_history(db, ticket_id, field, old_val, new_val, current_user_id)
+        setattr(ticket, field, new_val)
+
+    _efectos_del_cambio(db, ticket, ticket_id, payload, normalized_status, prioridad_antes,
+                        old_support_level, dynamic_fields, current_user_id)
 
     return {
         "refresh_profile": normalized_status in ESTADOS_DE_TICKET_RESUELTOS and bool(ticket.assigned_to_user_id),

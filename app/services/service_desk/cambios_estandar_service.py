@@ -284,9 +284,8 @@ def _cis_del_servicio(db: Session, servicios: list[str]) -> set[str]:
     return set(servicios) | {x for f in filas for x in f}
 
 
-def motivo_de_no_estandar(db: Session, change: ITSMChangeRequest,
-                          modelo: Optional[StandardChangeModel]) -> Optional[str]:
-    """Por qué el cambio NO puede ir como estándar con ese modelo; None si puede."""
+def _motivo_del_modelo(change: ITSMChangeRequest, modelo: Optional[StandardChangeModel]) -> Optional[str]:
+    """Por qué el modelo en sí no vale para este cambio (empresa, estado, vigencia); None si vale."""
     if modelo is None:
         return "sin_modelo"
     if modelo.organization_id != change.organization_id:
@@ -299,26 +298,43 @@ def motivo_de_no_estandar(db: Session, change: ITSMChangeRequest,
         return "sin_aprobar"
     if not vigente(modelo):
         return "caducado"
+    return None
+
+
+def _dentro_del_alcance(db: Session, change: ITSMChangeRequest, modelo: StandardChangeModel) -> bool:
+    """¿Todos los CI afectados están en el alcance del modelo (por id, tipo o servicio)? Sin alcance, sí."""
+    ids, tipos, servicios = (_lista(modelo.applies_to_ci_ids), _lista(modelo.applies_to_ci_types),
+                             _lista(modelo.applies_to_service_ids))
+    if not (ids or tipos or servicios):
+        return True
+    try:
+        afectados = [str(x) for x in json.loads(change.affected_cis or "[]")]
+    except (TypeError, ValueError):
+        afectados = []
+    if not afectados:
+        return False
+    cis = {ci.id: ci for ci in db.query(ConfigurationItem).filter(ConfigurationItem.id.in_(afectados)).all()}
+    del_servicio = _cis_del_servicio(db, servicios)
+    for ci_id in afectados:
+        ci = cis.get(ci_id)
+        if ci is None or ci.organization_id != change.organization_id:
+            return False
+        if not (ci_id in ids or _valor(ci.ci_type) in tipos or ci_id in del_servicio):
+            return False
+    return True
+
+
+def motivo_de_no_estandar(db: Session, change: ITSMChangeRequest,
+                          modelo: Optional[StandardChangeModel]) -> Optional[str]:
+    """Por qué el cambio NO puede ir como estándar con ese modelo; None si puede."""
+    motivo = _motivo_del_modelo(change, modelo)
+    if motivo:
+        return motivo
     riesgo = _valor(change.risk) or ChangeRisk.medium.value
     if ORDEN_DE_RIESGO.get(riesgo, 99) > ORDEN_DE_RIESGO.get(modelo.max_risk, -1):
         return "riesgo"
-    ids, tipos, servicios = (_lista(modelo.applies_to_ci_ids), _lista(modelo.applies_to_ci_types),
-                             _lista(modelo.applies_to_service_ids))
-    if ids or tipos or servicios:
-        try:
-            afectados = [str(x) for x in json.loads(change.affected_cis or "[]")]
-        except (TypeError, ValueError):
-            afectados = []
-        if not afectados:
-            return "fuera_de_alcance"
-        cis = {ci.id: ci for ci in db.query(ConfigurationItem).filter(ConfigurationItem.id.in_(afectados)).all()}
-        del_servicio = _cis_del_servicio(db, servicios)
-        for ci_id in afectados:
-            ci = cis.get(ci_id)
-            if ci is None or ci.organization_id != change.organization_id:
-                return "fuera_de_alcance"
-            if not (ci_id in ids or _valor(ci.ci_type) in tipos or ci_id in del_servicio):
-                return "fuera_de_alcance"
+    if not _dentro_del_alcance(db, change, modelo):
+        return "fuera_de_alcance"
     return None
 
 

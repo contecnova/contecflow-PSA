@@ -332,87 +332,110 @@ def _es_del_solicitante(ticket: Ticket, ev: TicketEvent) -> bool:
     return bool(ev.actor_user_id and ev.actor_user_id == ticket.requester_user_id)
 
 
-def destinatarios(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> list[tuple[str, Destinatario]]:
-    """(code de plantilla, destinatario) para cada aviso que produce el evento."""
-    org = ev.organization_id
-    g = lambda clave: _ss.get_runtime_bool(db, clave, org)  # noqa: E731
-    salida: list[tuple[str, Destinatario]] = []
+#: Eventos que avisan también a quien está de guardia, con su plantilla.
+_GUARDIA_POR_EVENTO = {"created": "sd.created.agent", "sla_breached": "sd.sla_breached.agent",
+                       "escalated": "sd.escalated.agent"}
 
-    def agentes(code: str, usuarios) -> None:
+
+class _Avisos:
+    """Los avisos `(code de plantilla, destinatario)` que produce un evento de ticket, en orden."""
+
+    def __init__(self, db: Session, ev: TicketEvent, ticket: Ticket, data: dict):
+        self.db, self.ev, self.ticket, self.data = db, ev, ticket, data
+        self.org = ev.organization_id
+        self.salida: list[tuple[str, Destinatario]] = []
+
+    def _anadir(self, code: str, d: Optional[Destinatario]) -> None:
+        if d:
+            self.salida.append((code, d))
+
+    def agentes(self, code: str, usuarios) -> None:
         for u in usuarios:
-            d = _agente(db, u, org)
-            if d:
-                salida.append((code, d))
+            self._anadir(code, _agente(self.db, u, self.org))
 
-    def solicitante(code: str, interruptor: str) -> None:
-        if g(interruptor):
-            d = _solicitante(db, ticket, org)
-            if d:
-                salida.append((code, d))
+    def solicitante(self, code: str, interruptor: str) -> None:
+        if _ss.get_runtime_bool(self.db, interruptor, self.org):
+            self._anadir(code, _solicitante(self.db, self.ticket, self.org))
 
-    def guardias(code: str) -> None:
+    def guardias(self, code: str) -> None:
         # Van delante: si la persona de guardia es tambien el agente, cuenta
         # como guardia (y recibe el SMS).
-        for u in _de_guardia(db, ticket, org):
-            d = _agente(db, u, org)
+        for u in _de_guardia(self.db, self.ticket, self.org):
+            d = _agente(self.db, u, self.org)
             if d:
                 d.guardia, d.telefono = True, u.phone
-                salida.append((code, d))
+                self.salida.append((code, d))
 
-    kind = ev.kind
-    if kind in ("created", "sla_breached", "escalated"):
-        guardias({"created": "sd.created.agent", "sla_breached": "sd.sla_breached.agent",
-                  "escalated": "sd.escalated.agent"}[kind])
-    if kind == "created":
-        solicitante("sd.created.requester", "SD_NOTIFY_REQUESTER_ON_CREATE")
-        if ticket.assigned_to is not None:
-            agentes("sd.assigned.agent", [ticket.assigned_to])
+    # -- lo que el ticket ya tiene --
+    def _asignado_y_observadores(self) -> list:
+        t = self.ticket
+        return ([t.assigned_to] if t.assigned_to else []) + _observadores(self.db, t)
+
+    def _atiende_y_responsables(self, grupo_id) -> list:
+        return _quien_atiende(self.db, self.ticket) + _miembros_del_grupo(self.db, grupo_id, solo_responsables=True)
+
+    # -- un método por tipo de evento --
+    def creado(self) -> None:
+        self.solicitante("sd.created.requester", "SD_NOTIFY_REQUESTER_ON_CREATE")
+        if self.ticket.assigned_to is not None:
+            self.agentes("sd.assigned.agent", [self.ticket.assigned_to])
         else:
-            agentes("sd.created.agent", _miembros_del_grupo(db, ticket.assigned_group_id))
-    elif kind == "assigned" and data.get("new"):
-        agentes("sd.assigned.agent", _usuarios(db, [data["new"]]))
-    elif kind == "group_assigned" and data.get("new") and ticket.assigned_to is None:
-        agentes("sd.group_assigned.agent", _miembros_del_grupo(db, data["new"]))
-    elif kind == "commented":
-        if _es_del_solicitante(ticket, ev):
-            agentes("sd.commented.agent", _quien_atiende(db, ticket) + _observadores(db, ticket))
-        else:
-            if data.get("is_public"):
-                solicitante("sd.commented.requester", "SD_NOTIFY_REQUESTER_ON_REPLY")
-            agentes("sd.commented.agent",
-                    ([ticket.assigned_to] if ticket.assigned_to else []) + _observadores(db, ticket))
-    elif kind == "status_changed":
-        if data.get("new") == "resolved":
-            solicitante("sd.resolved.requester", "SD_NOTIFY_REQUESTER_ON_RESOLVE")
-        agentes("sd.updated.agent", _observadores(db, ticket))
-    elif kind == "priority_changed":
-        agentes("sd.updated.agent",
-                ([ticket.assigned_to] if ticket.assigned_to else []) + _observadores(db, ticket))
-    elif kind in ("sla_warning", "sla_breached"):
-        agentes(f"sd.{kind}.agent",
-                _quien_atiende(db, ticket) + _miembros_del_grupo(db, ticket.assigned_group_id, solo_responsables=True))
-    elif kind == "ola_breached":
+            self.agentes("sd.created.agent", _miembros_del_grupo(self.db, self.ticket.assigned_group_id))
+
+    def asignado(self) -> None:
+        if self.data.get("new"):
+            self.agentes("sd.assigned.agent", _usuarios(self.db, [self.data["new"]]))
+
+    def asignado_a_grupo(self) -> None:
+        if self.data.get("new") and self.ticket.assigned_to is None:
+            self.agentes("sd.group_assigned.agent", _miembros_del_grupo(self.db, self.data["new"]))
+
+    def comentado(self) -> None:
+        if _es_del_solicitante(self.ticket, self.ev):
+            self.agentes("sd.commented.agent", _quien_atiende(self.db, self.ticket) + _observadores(self.db, self.ticket))
+            return
+        if self.data.get("is_public"):
+            self.solicitante("sd.commented.requester", "SD_NOTIFY_REQUESTER_ON_REPLY")
+        self.agentes("sd.commented.agent", self._asignado_y_observadores())
+
+    def estado_cambiado(self) -> None:
+        if self.data.get("new") == "resolved":
+            self.solicitante("sd.resolved.requester", "SD_NOTIFY_REQUESTER_ON_RESOLVE")
+        self.agentes("sd.updated.agent", _observadores(self.db, self.ticket))
+
+    def prioridad_cambiada(self) -> None:
+        self.agentes("sd.updated.agent", self._asignado_y_observadores())
+
+    def sla(self) -> None:
+        self.agentes(f"sd.{self.ev.kind}.agent", self._atiende_y_responsables(self.ticket.assigned_group_id))
+
+    def ola_vencido(self) -> None:
         # A la cola que lo tenia cuando vencio, aunque ya se haya movido.
-        agentes("sd.ola_breached.agent",
-                _quien_atiende(db, ticket) + _miembros_del_grupo(db, data.get("group_id"), solo_responsables=True))
-    elif kind == "uc_breached":
-        agentes("sd.uc_breached.agent",
-                _quien_atiende(db, ticket) + _miembros_del_grupo(db, ticket.assigned_group_id, solo_responsables=True))
-    elif kind == "escalated":
-        agentes("sd.escalated.agent", _usuarios(db, data.get("recipients") or []))
-    elif kind == "approval_requested":
-        for u in _usuarios(db, data.get("approver_ids") or []):
-            d = _agente(db, u, org, papel="approver")
-            if d:
-                salida.append(("sd.approval_requested.approver", d))
-    elif kind == "approval_decided":
-        d = _solicitante(db, ticket, org)
-        if d:
-            salida.append(("sd.approval_decided.requester", d))
+        self.agentes("sd.ola_breached.agent", self._atiende_y_responsables(self.data.get("group_id")))
 
-    # Nadie recibe aviso de lo que ha hecho el mismo, ni dos veces del mismo
-    # evento. Salvo el acuse de recibo: lo pide quien abre el ticket, y es
-    # justo para el (le da el numero con el que seguirlo).
+    def uc_vencido(self) -> None:
+        self.agentes("sd.uc_breached.agent", self._atiende_y_responsables(self.ticket.assigned_group_id))
+
+    def escalado(self) -> None:
+        self.agentes("sd.escalated.agent", _usuarios(self.db, self.data.get("recipients") or []))
+
+    def aprobacion_pedida(self) -> None:
+        for u in _usuarios(self.db, self.data.get("approver_ids") or []):
+            self._anadir("sd.approval_requested.approver", _agente(self.db, u, self.org, papel="approver"))
+
+    def aprobacion_decidida(self) -> None:
+        self._anadir("sd.approval_decided.requester", _solicitante(self.db, self.ticket, self.org))
+
+    POR_EVENTO = {"created": creado, "assigned": asignado, "group_assigned": asignado_a_grupo,
+                  "commented": comentado, "status_changed": estado_cambiado, "priority_changed": prioridad_cambiada,
+                  "sla_warning": sla, "sla_breached": sla, "ola_breached": ola_vencido, "uc_breached": uc_vencido,
+                  "escalated": escalado, "approval_requested": aprobacion_pedida,
+                  "approval_decided": aprobacion_decidida}
+
+
+def _sin_repetidos(salida: list, ev: TicketEvent, ticket: Ticket) -> list[tuple[str, Destinatario]]:
+    """Nadie recibe aviso de lo que ha hecho el mismo, ni dos veces del mismo evento. Salvo el acuse de
+    recibo: lo pide quien abre el ticket, y es justo para el (le da el numero con el que seguirlo)."""
     vistos: set = set()
     unicos = []
     for code, d in salida:
@@ -427,6 +450,17 @@ def destinatarios(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> l
         vistos.add(clave)
         unicos.append((code, d))
     return unicos
+
+
+def destinatarios(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> list[tuple[str, Destinatario]]:
+    """(code de plantilla, destinatario) para cada aviso que produce el evento."""
+    avisos = _Avisos(db, ev, ticket, data)
+    if ev.kind in _GUARDIA_POR_EVENTO:
+        avisos.guardias(_GUARDIA_POR_EVENTO[ev.kind])
+    propio = _Avisos.POR_EVENTO.get(ev.kind)
+    if propio:
+        propio(avisos)
+    return _sin_repetidos(avisos.salida, ev, ticket)
 
 
 # ── Entrega ──────────────────────────────────────────────────────────────────

@@ -53,6 +53,23 @@ def serialize_escalation_rule(rule: EscalationRule) -> dict:
     }
 
 
+def _es_prioridad(valor: str) -> bool:
+    try:
+        TicketPriority(valor)
+    except ValueError:
+        return False
+    return True
+
+
+def _lista_no_vacia(texto: str) -> bool:
+    """¿Es `texto` una lista JSON con algo dentro?"""
+    try:
+        ids = json.loads(texto)
+    except ValueError:
+        return False
+    return isinstance(ids, list) and bool(ids)
+
+
 def validate_escalation_rule(payload: EscalationRuleIn) -> None:
     """Una regla que se guarda tiene que poder ejecutarse.
 
@@ -69,18 +86,10 @@ def validate_escalation_rule(payload: EscalationRuleIn) -> None:
         raise error(422, "escalado_sin_horas")
     if action == EscalationAction.reassign_group and not payload.target_group_id:
         raise error(422, "escalado_sin_cola")
-    if action == EscalationAction.elevate_priority:
-        try:
-            TicketPriority(payload.target_priority or "")
-        except ValueError:
-            raise error(422, "escalado_sin_prioridad")
-    if action == EscalationAction.notify_custom:
-        try:
-            ids = json.loads(payload.notify_user_ids or "[]")
-        except ValueError:
-            ids = None
-        if not isinstance(ids, list) or not ids:
-            raise error(422, "escalado_sin_destinatario")
+    if action == EscalationAction.elevate_priority and not _es_prioridad(payload.target_priority or ""):
+        raise error(422, "escalado_sin_prioridad")
+    if action == EscalationAction.notify_custom and not _lista_no_vacia(payload.notify_user_ids or "[]"):
+        raise error(422, "escalado_sin_destinatario")
     if payload.applies_to_priority:
         try:
             prioridades = json.loads(payload.applies_to_priority)
@@ -254,6 +263,27 @@ def _ultimos_disparos(db: Session, rule_ids: list) -> dict:
 _SIN_CONSULTAR = object()
 
 
+def _sla_en_riesgo(db: Session, t: Ticket) -> bool:
+    return _v(t.sla_resolution_status) == "at_risk"
+
+
+def _sla_incumplido(db: Session, t: Ticket) -> bool:
+    return _v(t.sla_resolution_status) == "breached" or bool(t.sla_response_breached)
+
+
+def _sin_asignar(db: Session, t: Ticket) -> bool:
+    return not t.assigned_to_user_id
+
+
+#: Disparadores que saltan una sola vez por episodio y la condición que miran en el ticket.
+_CONDICION_POR_DISPARADOR = {
+    EscalationTrigger.sla_at_risk: _sla_en_riesgo,
+    EscalationTrigger.sla_breached: _sla_incumplido,
+    EscalationTrigger.priority: _sin_asignar,
+    EscalationTrigger.reopened: _fue_reabierto,
+}
+
+
 def _should_fire_rule(db: Session, rule: EscalationRule, ticket: Ticket, now: datetime,
                       ultimo=_SIN_CONSULTAR) -> bool:
     """Si la regla salta sobre el ticket en esta pasada.
@@ -279,15 +309,8 @@ def _should_fire_rule(db: Session, rule: EscalationRule, ticket: Ticket, now: da
         return (now - desde).total_seconds() / 3600 >= rule.idle_hours_threshold
     if ultimo is not None:
         return False
-    if rule.trigger == EscalationTrigger.sla_at_risk:
-        return _v(ticket.sla_resolution_status) == "at_risk"
-    if rule.trigger == EscalationTrigger.sla_breached:
-        return _v(ticket.sla_resolution_status) == "breached" or bool(ticket.sla_response_breached)
-    if rule.trigger == EscalationTrigger.priority:
-        return not ticket.assigned_to_user_id
-    if rule.trigger == EscalationTrigger.reopened:
-        return _fue_reabierto(db, ticket)
-    return False
+    comprobar = _CONDICION_POR_DISPARADOR.get(rule.trigger)
+    return comprobar(db, ticket) if comprobar else False
 
 
 def _destinatarios_de_la_regla(db: Session, rule: EscalationRule, ticket: Ticket) -> list[str]:

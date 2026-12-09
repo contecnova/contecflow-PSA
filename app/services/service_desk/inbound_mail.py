@@ -215,6 +215,30 @@ def _alineado(dominio_from: str, dominio: str) -> bool:
                               or dominio.endswith("." + dominio_from))
 
 
+#: Dónde dice cada mecanismo de qué dominio es su `pass` (DMARC ya va alineado con el `From`).
+_DOMINIO_DEL_MECANISMO = {
+    "dkim": re.compile(r"header\.(?:d|i)\s*=\s*@?([^\s;]+)", re.IGNORECASE),
+    "spf": re.compile(r"smtp\.(?:mailfrom|helo)\s*=\s*([^\s;]+)", re.IGNORECASE),
+}
+
+
+def _emisor_de_la_cabecera(crudo: str) -> str:
+    """El servidor que escribió `Authentication-Results` (su primer campo), en minúsculas."""
+    primero = crudo.split(";", 1)[0].strip()
+    return primero.split()[0].lower() if primero else ""
+
+
+def _pasa_alineado(mecanismo: str, resto: str, dominio_from: Optional[str]) -> bool:
+    """Un `pass` cuenta si es DMARC, o DKIM/SPF de un dominio alineado con el del `From`."""
+    if mecanismo == "dmarc":
+        return True
+    patron = _DOMINIO_DEL_MECANISMO.get(mecanismo)
+    m = patron.search(resto) if patron else None
+    if not m:
+        return False
+    return bool(_alineado(dominio_from, _dominio(m.group(1)) if "@" in m.group(1) else m.group(1)))
+
+
 def autenticacion_del_remitente(correo: CorreoEntrante, authserv_id: Optional[str] = None) -> Optional[bool]:
     """True si SPF/DKIM/DMARC pasan para el dominio del `From`; False si no; None sin datos.
 
@@ -230,27 +254,14 @@ def autenticacion_del_remitente(correo: CorreoEntrante, authserv_id: Optional[st
     crudo = (correo.autenticacion or "").strip()
     if not crudo:
         return None
-    if authserv_id:
-        emisor = crudo.split(";", 1)[0].strip().split()[0].lower() if crudo.split(";", 1)[0].strip() else ""
-        if emisor != authserv_id.strip().lower():
-            return None
+    if authserv_id and _emisor_de_la_cabecera(crudo) != authserv_id.strip().lower():
+        return None
     dominio_from = _dominio(correo.remitente)
     hubo_resultado = False
     for mecanismo, resultado, resto in _RESULTADO.findall(crudo):
         hubo_resultado = True
-        mecanismo, resultado = mecanismo.lower(), resultado.lower()
-        if resultado != "pass":
-            continue
-        if mecanismo == "dmarc":
+        if resultado.lower() == "pass" and _pasa_alineado(mecanismo.lower(), resto, dominio_from):
             return True
-        if mecanismo == "dkim":
-            m = re.search(r"header\.(?:d|i)\s*=\s*@?([^\s;]+)", resto, re.IGNORECASE)
-            if m and _alineado(dominio_from, _dominio(m.group(1)) if "@" in m.group(1) else m.group(1)):
-                return True
-        if mecanismo == "spf":
-            m = re.search(r"smtp\.(?:mailfrom|helo)\s*=\s*([^\s;]+)", resto, re.IGNORECASE)
-            if m and _alineado(dominio_from, _dominio(m.group(1)) if "@" in m.group(1) else m.group(1)):
-                return True
     return False if hubo_resultado else None
 
 

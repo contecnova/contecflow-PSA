@@ -647,10 +647,59 @@ def procesar_cambio(db: Session, payload: dict) -> dict:
     return {"retracted": c.id}
 
 
-def procesar_evento(db: Session, payload: dict) -> dict:
-    """Un `event_callback` ya verificado. La sesion corre en la empresa del workspace."""
+def _respuesta_en_hilo(db: Session, org: str, evento: dict, canal: str, ts: str, raiz: str, texto: str) -> dict:
+    """Un mensaje en el hilo de un ticket: comentario del cliente (sin duplicados)."""
     from app.models.service_desk import ChannelMessage
     from app.services.service_desk import conversaciones
+    # Primero el vinculo: un hilo sin ticket no gasta llamadas a Slack.
+    conv = conversacion_del_hilo(db, org, canal, raiz)
+    if conv is None or not conv.ticket_id:
+        return {"ignored": True, "reason": "thread_not_linked"}
+    if db.query(ChannelMessage.id).filter(ChannelMessage.conversation_id == conv.id,
+                                          ChannelMessage.external_message_id == ts).first():
+        return {"comment": False, "duplicate": True}
+    usuario, contacto, nombre = _quien(db, org, evento["user"])
+    adjuntos, notas = _ficheros(db, org, evento)
+    if conv.status == "closed":
+        conv.status = "agent"
+    if not texto:
+        texto = _t(db, "slack.adjunto", usuario, org) if adjuntos or notas else _t(db, "slack.vacio", usuario, org)
+    r = conversaciones.mensaje_del_cliente(
+        db, conv, texto, client_user=contacto,
+        external_message_id=ts, autor_usuario=usuario, autor_nombre=nombre,
+        adjunto=adjuntos or None, nota_de_adjunto="\n".join(notas) or None)
+    return {"comment": not r["duplicate"], "duplicate": r["duplicate"]}
+
+
+def _ticket_desde_mensaje(db: Session, org: str, canal: str, ts: str, texto: str, usuario, contacto, nombre,
+                          adjuntos: list, notas: list):
+    """Abre el ticket de un mensaje nuevo del canal de entrada, con sus adjuntos, y lo confirma."""
+    from app.services.service_desk import adjuntos_de_canal, conversaciones
+    from app.services.service_desk.ticket_creation_service import build_channel_ticket
+    sin_texto = _t(db, "slack.adjunto", org_id=org)   # 12d: «[adjunto]» en el idioma de la empresa
+    quien = usuario or contacto
+    t = build_channel_ticket(db, org_id=org, titulo=(texto.splitlines() or ["Slack"])[0][:200] or "Slack",
+                             descripcion=texto or sin_texto, source="slack", requester_user=usuario,
+                             requester_client=contacto, requester_name=nombre,
+                             requester_email=quien.email if quien else None)
+    db.flush()
+    conv = vincular_hilo(db, t, canal, ts, nombre)
+    # El mensaje raiz es la descripcion: se apunta para no repetirlo, sin comentario.
+    m = conversaciones.anotar(db, conv, "in", "customer", texto or sin_texto, external_message_id=ts)
+    for f in adjuntos:
+        res = adjuntos_de_canal.guardar(db, t, nombre=f.nombre, tipo=f.tipo, contenido=f.contenido, origen="slack")
+        if res.document_id and m is not None and not m.attachment_document_id:
+            m.attachment_document_id = res.document_id
+        elif not res.document_id:
+            notas.append(conversaciones._nota_de_adjunto(db, org)(res.nombre, res.motivo))
+    if notas:
+        t.description = (t.description or "") + "\n" + "\n".join(notas)
+    db.commit()
+    return t
+
+
+def procesar_evento(db: Session, payload: dict) -> dict:
+    """Un `event_callback` ya verificado. La sesion corre en la empresa del workspace."""
     org = db.info.get("organization_id")
     evento = payload.get("event") or {}
     if org and evento.get("type") == "message" and evento.get("subtype") in SUBTIPOS_DE_CAMBIO:
@@ -664,22 +713,7 @@ def procesar_evento(db: Session, payload: dict) -> dict:
     texto = (evento.get("text") or "").strip()
 
     if raiz and raiz != ts:
-        # Primero el vinculo: un hilo sin ticket no gasta llamadas a Slack.
-        conv = conversacion_del_hilo(db, org, canal, raiz)
-        if conv is None or not conv.ticket_id:
-            return {"ignored": True, "reason": "thread_not_linked"}
-        if db.query(ChannelMessage.id).filter(ChannelMessage.conversation_id == conv.id,
-                                              ChannelMessage.external_message_id == ts).first():
-            return {"comment": False, "duplicate": True}
-        usuario, contacto, nombre = _quien(db, org, evento["user"])
-        adjuntos, notas = _ficheros(db, org, evento)
-        if conv.status == "closed":
-            conv.status = "agent"
-        r = conversaciones.mensaje_del_cliente(
-            db, conv, texto or (_t(db, "slack.adjunto", usuario, org) if adjuntos or notas else _t(db, "slack.vacio", usuario, org)), client_user=contacto,
-            external_message_id=ts, autor_usuario=usuario, autor_nombre=nombre,
-            adjunto=adjuntos or None, nota_de_adjunto="\n".join(notas) or None)
-        return {"comment": not r["duplicate"], "duplicate": r["duplicate"]}
+        return _respuesta_en_hilo(db, org, evento, canal, ts, raiz, texto)
 
     if canal not in _canales_de_entrada(db, org):
         return {"ignored": True, "reason": "not_intake_channel"}
@@ -687,25 +721,6 @@ def procesar_evento(db: Session, payload: dict) -> dict:
         return {"duplicate": True}
     usuario, contacto, nombre = _quien(db, org, evento["user"])
     adjuntos, notas = _ficheros(db, org, evento)
-    from app.services.service_desk.ticket_creation_service import build_channel_ticket
-    sin_texto = _t(db, "slack.adjunto", org_id=org)   # 12d: «[adjunto]» en el idioma de la empresa
-    t = build_channel_ticket(db, org_id=org, titulo=(texto.splitlines() or ["Slack"])[0][:200] or "Slack",
-                             descripcion=texto or sin_texto, source="slack", requester_user=usuario,
-                             requester_client=contacto, requester_name=nombre,
-                             requester_email=(usuario or contacto).email if (usuario or contacto) else None)
-    db.flush()
-    conv = vincular_hilo(db, t, canal, ts, nombre)
-    # El mensaje raiz es la descripcion: se apunta para no repetirlo, sin comentario.
-    m = conversaciones.anotar(db, conv, "in", "customer", texto or sin_texto, external_message_id=ts)
-    from app.services.service_desk import adjuntos_de_canal
-    for f in adjuntos:
-        res = adjuntos_de_canal.guardar(db, t, nombre=f.nombre, tipo=f.tipo, contenido=f.contenido, origen="slack")
-        if res.document_id and m is not None and not m.attachment_document_id:
-            m.attachment_document_id = res.document_id
-        elif not res.document_id:
-            notas.append(conversaciones._nota_de_adjunto(db, org)(res.nombre, res.motivo))
-    if notas:
-        t.description = (t.description or "") + "\n" + "\n".join(notas)
-    db.commit()
+    t = _ticket_desde_mensaje(db, org, canal, ts, texto, usuario, contacto, nombre, adjuntos, notas)
     publicar_tarjeta_en_hilo(db, t, canal, visitante=nombre, thread_ts=ts)
     return {"ticket": t.number}

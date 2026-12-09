@@ -59,23 +59,9 @@ def get_customer_context_payload(db: Session, requester_id: str) -> dict:
 TOPE_DEL_PANEL = 10
 
 
-def contexto_del_ticket(db: Session, current_user, ticket_id: str) -> dict:
-    """El contexto 360 del solicitante para el panel del agente.
-
-    Sale del ticket (que el agente tiene que poder ver): quien pide (persona
-    o contacto del portal), su cliente y contrato, sus tickets (los abiertos
-    contados de verdad, no entre los diez ultimos), su satisfaccion y, si la
-    empresa usa Licencias y activos (ALM), los equipos y licencias que tiene
-    asignados el solicitante o su cliente ahora mismo.
-
-    Minimo privilegio: sin correo ni telefono de la persona salvo para quien
-    puede ver contactos ajenos (`politica_de_visibilidad.ve_contacto_ajeno`).
-    """
-    from sqlalchemy import func, or_
-    from app.services.politica_de_visibilidad import ve_contacto_ajeno
-    from app.services.service_desk.scoping import get_scoped_ticket_or_404
-
-    ticket = get_scoped_ticket_or_404(db, current_user, ticket_id)
+def _historial_del_solicitante(db: Session, ticket: Ticket) -> tuple:
+    """(abiertos, total, csat medio, recientes) de los tickets del mismo solicitante en la empresa."""
+    from sqlalchemy import func
     filtro = None
     if ticket.requester_user_id:
         filtro = Ticket.requester_user_id == ticket.requester_user_id
@@ -83,22 +69,30 @@ def contexto_del_ticket(db: Session, current_user, ticket_id: str) -> dict:
         filtro = Ticket.requester_client_id == ticket.requester_client_id
     elif ticket.requester_email:
         filtro = Ticket.requester_email == ticket.requester_email
-    base = db.query(Ticket).filter(filtro, Ticket.organization_id == ticket.organization_id) if filtro is not None else None
+    if filtro is None:
+        return 0, 0, None, []
+    base = db.query(Ticket).filter(filtro, Ticket.organization_id == ticket.organization_id)
+    abiertos = base.filter(Ticket.status.notin_(ESTADOS_DE_TICKET_CERRADOS)).count()
+    total = base.count()
+    csat = base.with_entities(func.avg(Ticket.csat_score)).filter(Ticket.csat_score.isnot(None)).scalar()
+    recientes = base.filter(Ticket.id != ticket.id).order_by(Ticket.created_at.desc()).limit(TOPE_DEL_PANEL).all()
+    return abiertos, total, csat, recientes
 
-    abiertos = base.filter(Ticket.status.notin_(ESTADOS_DE_TICKET_CERRADOS)).count() if base is not None else 0
-    total = base.count() if base is not None else 0
-    csat = base.with_entities(func.avg(Ticket.csat_score)).filter(Ticket.csat_score.isnot(None)).scalar() if base is not None else None
-    recientes = base.filter(Ticket.id != ticket.id).order_by(Ticket.created_at.desc()).limit(TOPE_DEL_PANEL).all() if base is not None else []
 
+def _persona_solicitante(ticket: Ticket, ve_contacto: bool) -> dict:
+    """Quién pide; correo y teléfono solo para quien puede ver contactos ajenos."""
     persona = {"name": ticket.requester_name, "email": None, "phone": None, "kind": "external"}
     if ticket.requester_user is not None:
         persona.update(name=ticket.requester_user.full_name, kind="user",
                        department=getattr(ticket.requester_user, "department", None))
     elif ticket.requester_client is not None:
         persona.update(name=ticket.requester_client.full_name, kind="portal")
-    if ve_contacto_ajeno(current_user):
+    if ve_contacto:
         persona.update(email=ticket.requester_email, phone=getattr(ticket, "requester_phone", None))
+    return persona
 
+
+def _cliente_y_contrato(db: Session, ticket: Ticket) -> tuple:
     cliente = None
     if ticket.client_id:
         from app.models.clients import Client
@@ -112,6 +106,29 @@ def contexto_del_ticket(db: Session, current_user, ticket_id: str) -> dict:
         if k is not None:
             contrato = {"id": k.id, "name": getattr(k, "title", None) or getattr(k, "name", None),
                         "status": getattr(getattr(k, "status", None), "value", getattr(k, "status", None))}
+    return cliente, contrato
+
+
+def contexto_del_ticket(db: Session, current_user, ticket_id: str) -> dict:
+    """El contexto 360 del solicitante para el panel del agente.
+
+    Sale del ticket (que el agente tiene que poder ver): quien pide (persona
+    o contacto del portal), su cliente y contrato, sus tickets (los abiertos
+    contados de verdad, no entre los diez ultimos), su satisfaccion y, si la
+    empresa usa Licencias y activos (ALM), los equipos y licencias que tiene
+    asignados el solicitante o su cliente ahora mismo.
+
+    Minimo privilegio: sin correo ni telefono de la persona salvo para quien
+    puede ver contactos ajenos (`politica_de_visibilidad.ve_contacto_ajeno`).
+    """
+    from sqlalchemy import or_
+    from app.services.politica_de_visibilidad import ve_contacto_ajeno
+    from app.services.service_desk.scoping import get_scoped_ticket_or_404
+
+    ticket = get_scoped_ticket_or_404(db, current_user, ticket_id)
+    abiertos, total, csat, recientes = _historial_del_solicitante(db, ticket)
+    persona = _persona_solicitante(ticket, ve_contacto_ajeno(current_user))
+    cliente, contrato = _cliente_y_contrato(db, ticket)
 
     return {
         "ticket_id": ticket.id, "requester": persona, "client": cliente, "contract": contrato,

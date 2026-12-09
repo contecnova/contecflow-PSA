@@ -304,18 +304,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/reuniones/trabajos.py", "retencion"): 12,
     ("app/services/reuniones/trabajos.py", "sondeo"): 13,
     ("app/services/revenue_service.py", "recognize_on_milestone"): 11,
-    ("app/services/service_desk/cambios_estandar_service.py", "motivo_de_no_estandar"): 14,
-    ("app/services/service_desk/canal_slack.py", "procesar_evento"): 14,
-    ("app/services/service_desk/change_impact_service/textos.py", "_traducir_con_ia"): 16,
-    ("app/services/service_desk/ciclos_de_vida.py", "guardar"): 12,
-    ("app/services/service_desk/customer_context_service.py", "contexto_del_ticket"): 11,
-    ("app/services/service_desk/escalation_service.py", "_should_fire_rule"): 11,
-    ("app/services/service_desk/escalation_service.py", "validate_escalation_rule"): 11,
-    ("app/services/service_desk/inbound_mail.py", "autenticacion_del_remitente"): 11,
-    ("app/services/service_desk/kb_calidad.py", "_contradicciones"): 12,
-    ("app/services/service_desk/ticket_event_processor.py", "destinatarios"): 33,
-    ("app/services/service_desk/ticket_update_service.py", "apply_ticket_update"): 14,
-    ("app/services/service_desk/workflow_triggers.py", "lanzar_flujos_del_evento"): 14,
     ("app/services/settings_service/generales.py", "ajustes_generales_para"): 11,
     ("app/services/settings_service/runtime.py", "set_runtime_value"): 12,
     ("app/services/settings_service/valores_de_negocio.py", "validar"): 12,
@@ -383,5 +371,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 1309  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 1256  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 42

@@ -123,8 +123,8 @@ def opciones_del_ticket(db: Session, ticket) -> dict:
     }
 
 
-def guardar(db: Session, org_id, datos: dict) -> dict:
-    """Crea o sustituye el ciclo de vida de un tipo de ticket (estados y transiciones)."""
+def _validar_ciclo(datos: dict) -> tuple:
+    """(tipo, estados, claves, transiciones) de un ciclo de vida válido, o 422."""
     tipo = datos.get("ticket_type")
     if tipo not in TIPOS:
         raise error(422, "tipo_ticket_no_valido")
@@ -146,6 +146,12 @@ def guardar(db: Session, org_id, datos: dict) -> dict:
         if t.get("from_key") not in claves or t.get("to_key") not in claves:
             raise error(422, "ciclo_vida_transicion_estado_inexistente")
 
+    return tipo, estados, claves, transiciones
+
+
+def guardar(db: Session, org_id, datos: dict) -> dict:
+    """Crea o sustituye el ciclo de vida de un tipo de ticket (estados y transiciones)."""
+    tipo, estados, claves, transiciones = _validar_ciclo(datos)
     ciclo = db.query(TicketLifecycle).filter(TicketLifecycle.organization_id == org_id,
                                              TicketLifecycle.ticket_type == tipo).first()
     if ciclo is None:

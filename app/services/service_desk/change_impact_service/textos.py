@@ -204,32 +204,87 @@ def _hay_proveedor(db, org_id: str) -> bool:
         return False
 
 
+def _de_la_cache(db, org_id: str, clave: str, sitios: list, cuantos: int) -> bool:
+    """Aplica la traducción guardada si la hay (y cuadra); True si se usó. Nunca lanza."""
+    import json
+    import logging
+    from app.services.traduccion import cache as _cache
+    try:
+        fila = _cache.buscar(db, org_id, [clave]).get(clave)
+        if fila is not None:
+            traducidos = json.loads(fila.translated_text)
+            if isinstance(traducidos, list) and len(traducidos) == cuantos:
+                _aplicar(sitios, traducidos)
+                db.commit()  # aciertos de la cache
+                return True
+    except Exception:
+        logging.getLogger(__name__).warning("traducir_anterior: cache de IA ilegible", exc_info=True)
+        db.rollback()
+    return False
+
+
+def _pedir_a_la_ia(db, originales: list, destino: str, org_id: str, user_id: Optional[str],
+                   estado: str, motivo: Optional[str]) -> tuple:
+    """(traducidos, None) o, si no se pudo, (None, (estado, motivo, extra)) con lo que hay que devolver."""
+    import json
+    import logging
+    from app.services import ai_provider_service as ia
+    from app.services.traduccion import ajustes
+    from app.services.traduccion.proveedores.ia import _leer, instrucciones
+    from app.services.traduccion.proveedores.base import ErrorDeTraduccion
+    mensajes = [{"role": "user", "content": json.dumps({"items": originales}, ensure_ascii=False)}]
+    try:
+        respuesta = ia.call_ai(db, mensajes, system=instrucciones(destino, None, []), module=MODULO_DE_IA,
+                               user_id=user_id, organization_id=org_id,
+                               max_tokens=ajustes.max_tokens_ia(db, org_id))
+    except ia.PresupuestoDeIAAgotado as exc:
+        return None, ("unavailable", "budget_exhausted", {"via": "ai", "code": exc.codigo, "params": exc.params})
+    except Exception:
+        logging.getLogger(__name__).warning("traducir_anterior: la IA falló", exc_info=True)
+        return None, ("unavailable", "provider_error", {"via": "ai"})
+    if ia.es_aviso_de_ia(respuesta):
+        sin = ia.es_sin_proveedor(respuesta)  # 30-11-2026: el aviso sale en el idioma de la petición
+        if sin:
+            return None, (estado, motivo, {"ai_reason": "provider_not_configured"})
+        return None, ("unavailable", "provider_error", {"via": "ai"})
+    try:
+        return [t.texto for t in _leer(respuesta, len(originales))], None
+    except ErrorDeTraduccion as e:
+        return None, ("unavailable", e.codigo, {"via": "ai"})
+
+
+def _guardar_en_cache(db, org_id: str, clave: str, destino: str, originales: list, traducidos: list,
+                      user_id: Optional[str], clave_del_plan: Optional[str]) -> None:
+    """Guarda la traducción y el uso del módulo; si falla, solo se pierde la cache."""
+    import json
+    import logging
+    from app.services.traduccion import cache as _cache
+    try:
+        from app.services.ai_modules._base import log_action
+        _cache.guardar(db, org_id, clave, None, destino, json.dumps(traducidos, ensure_ascii=False),
+                       _PROVEEDOR_EN_CACHE, sum(len(t) for t in originales))
+        if user_id:
+            log_action(db, user_id, MODULO_DE_IA, "translate_old_change_plan",
+                       input_s=clave_del_plan or "", output_s=destino, entities=[clave_del_plan] if clave_del_plan else [])
+        db.commit()
+    except Exception:  # la traducción ya está hecha; solo se pierde la cache
+        logging.getLogger(__name__).warning("traducir_anterior: no se pudo guardar la cache de IA", exc_info=True)
+        db.rollback()
+
+
 def _traducir_con_ia(db, sitios: list, idioma: str, org_id: str, user_id: Optional[str],
                      clave_del_plan: Optional[str], estado: str, motivo: Optional[str]) -> tuple:
     """(estado, motivo, extra) tras intentar la IA. Nunca lanza."""
-    import json
-    import logging
     from app.services.traduccion import ajustes
-    from app.services.traduccion import cache as _cache
     from app.services.traduccion.idiomas import IDIOMAS, detectar_si_seguro, normalizar
 
-    log = logging.getLogger(__name__)
     destino = normalizar(idioma)
     if not destino or destino not in IDIOMAS:
         return estado, motivo, {"ai_reason": "unsupported_language"}
     originales = [d[k] for d, k in sitios]
     clave = _clave_de_cache(clave_del_plan, destino, originales)
-    try:
-        fila = _cache.buscar(db, org_id, [clave]).get(clave)
-        if fila is not None:
-            traducidos = json.loads(fila.translated_text)
-            if isinstance(traducidos, list) and len(traducidos) == len(originales):
-                _aplicar(sitios, traducidos)
-                db.commit()  # aciertos de la cache
-                return "translated", None, {"via": "ai", "cached": True}
-    except Exception:
-        log.warning("traducir_anterior: cache de IA ilegible", exc_info=True)
-        db.rollback()
+    if _de_la_cache(db, org_id, clave, sitios, len(originales)):
+        return "translated", None, {"via": "ai", "cached": True}
 
     from app.core.errores import ErrorDeDominio
     from app.core.modulos_ia import comprobar_modulo
@@ -246,40 +301,11 @@ def _traducir_con_ia(db, sitios: list, idioma: str, org_id: str, user_id: Option
     if detectado == destino:
         return "same_language", None, {"via": "ai"}
 
-    from app.services import ai_provider_service as ia
-    from app.services.traduccion.proveedores.ia import _leer, instrucciones
-    from app.services.traduccion.proveedores.base import ErrorDeTraduccion
-    mensajes = [{"role": "user", "content": json.dumps({"items": originales}, ensure_ascii=False)}]
-    try:
-        respuesta = ia.call_ai(db, mensajes, system=instrucciones(destino, None, []), module=MODULO_DE_IA,
-                               user_id=user_id, organization_id=org_id,
-                               max_tokens=ajustes.max_tokens_ia(db, org_id))
-    except ia.PresupuestoDeIAAgotado as exc:
-        return "unavailable", "budget_exhausted", {"via": "ai", "code": exc.codigo, "params": exc.params}
-    except Exception:
-        log.warning("traducir_anterior: la IA falló", exc_info=True)
-        return "unavailable", "provider_error", {"via": "ai"}
-    if ia.es_aviso_de_ia(respuesta):
-        sin = ia.es_sin_proveedor(respuesta)  # 30-11-2026: el aviso sale en el idioma de la petición
-        if sin:
-            return estado, motivo, {"ai_reason": "provider_not_configured"}
-        return "unavailable", "provider_error", {"via": "ai"}
-    try:
-        traducidos = [t.texto for t in _leer(respuesta, len(originales))]
-    except ErrorDeTraduccion as e:
-        return "unavailable", e.codigo, {"via": "ai"}
+    traducidos, fallo = _pedir_a_la_ia(db, originales, destino, org_id, user_id, estado, motivo)
+    if fallo is not None:
+        return fallo
     _aplicar(sitios, traducidos)
-    try:
-        from app.services.ai_modules._base import log_action
-        _cache.guardar(db, org_id, clave, None, destino, json.dumps(traducidos, ensure_ascii=False),
-                       _PROVEEDOR_EN_CACHE, sum(len(t) for t in originales))
-        if user_id:
-            log_action(db, user_id, MODULO_DE_IA, "translate_old_change_plan",
-                       input_s=clave_del_plan or "", output_s=destino, entities=[clave_del_plan] if clave_del_plan else [])
-        db.commit()
-    except Exception:  # la traducción ya está hecha; solo se pierde la cache
-        log.warning("traducir_anterior: no se pudo guardar la cache de IA", exc_info=True)
-        db.rollback()
+    _guardar_en_cache(db, org_id, clave, destino, originales, traducidos, user_id, clave_del_plan)
     return "translated", None, {"via": "ai", "cached": False}
 
 

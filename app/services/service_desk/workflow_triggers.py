@@ -75,6 +75,65 @@ def _disparador(grafo: dict) -> tuple[Optional[str], str]:
     return None, ""
 
 
+def _flujo_vivo(db: Session, org: str, bp: WorkflowBlueprint, ticket: Ticket) -> bool:
+    """Un flujo vivo sobre este ticket no se duplica: el segundo evento (otro comentario, otro cambio)
+    no lo vuelve a arrancar. FLUJOS_EN_BPM P4: vivo en el motor BPMN común o, mientras conviven, en el viejo."""
+    from app.services.flujos_comunes import en_bpmn, retirada
+    if en_bpmn.sd_hay_viva(db, org, bp.id, "ticket", ticket.id):
+        return True
+    return bool(not retirada.retirado(db, "M5") and db.query(WorkflowRun.id).filter(
+        WorkflowRun.blueprint_id == bp.id,
+        WorkflowRun.target_entity_type == "ticket",
+        WorkflowRun.target_entity_id == ticket.id,
+        WorkflowRun.status.in_([WorkflowRunStatus.running, WorkflowRunStatus.waiting]),
+    ).first())
+
+
+def _arrancar_en_bpmn(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: dict) -> bool:
+    """Dentro de la transacción del evento del ticket, sin confirmar (como el viejo), y en un punto de
+    guardado: si el flujo no arranca, el ticket sigue su camino. True si arrancó."""
+    from app.services.flujos_comunes import en_bpmn
+    try:
+        with db.begin_nested():
+            en_bpmn.sd_arrancar(
+                db, bp, target_entity_type="ticket", target_entity_id=ticket.id, context=ctx,
+                user_id=None, organization_id=ticket.organization_id, confirmar=False,
+            )
+        return True
+    except Exception:  # noqa: BLE001 — el evento del ticket no se pierde por un flujo
+        logger.warning("flujo %s: no arranca en el motor BPMN para el ticket %s", bp.id, ticket.id,
+                       exc_info=True)
+        return False
+
+
+def _arrancar(db: Session, bp: WorkflowBlueprint, ticket: Ticket, ctx: dict, org: str, start_run) -> bool:
+    """Arranca el flujo con la marca de origen puesta (BPMN común o, si no, el motor viejo). True si arrancó."""
+    from app.services.flujos_comunes import en_bpmn, retirada
+    previo = db.info.get("sd_origen")
+    db.info["sd_origen"] = ORIGEN_FLUJO
+    try:
+        arrancado = False
+        if en_bpmn.usa_bpmn(db, org, "M5"):
+            arrancado = _arrancar_en_bpmn(db, bp, ticket, ctx)
+            if not arrancado and retirada.retirado(db, "M5"):
+                return False   # retirado el motor viejo: no hay a dónde volver
+        if not arrancado:
+            start_run(
+                db, blueprint_id=bp.id, target_entity_type="ticket",
+                target_entity_id=ticket.id, context=ctx,
+                organization_id=ticket.organization_id,
+            )
+        # Los eventos se anotan al volcar: hay que volcar con la marca
+        # puesta, o los cambios del flujo saldrian sin origen.
+        db.flush()
+        return True
+    finally:
+        if previo is None:
+            db.info.pop("sd_origen", None)
+        else:
+            db.info["sd_origen"] = previo
+
+
 def lanzar_flujos_del_evento(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> int:
     """Arranca los flujos publicados cuyo disparador encaja con el evento."""
     from app.services.service_desk.workflow_engine import (
@@ -107,51 +166,8 @@ def lanzar_flujos_del_evento(db: Session, ev: TicketEvent, ticket: Ticket, data:
         ctx = contexto_de_ticket(ticket, ev, data)
         if not evaluate_expression(condicion, ctx):
             continue
-        # Un flujo vivo sobre este ticket no se duplica: el segundo evento
-        # (otro comentario, otro cambio) no lo vuelve a arrancar. FLUJOS_EN_BPM
-        # P4: vivo en el motor BPMN común o, mientras conviven, en el viejo.
-        from app.services.flujos_comunes import en_bpmn, retirada
-        if en_bpmn.sd_hay_viva(db, org, bp.id, "ticket", ticket.id):
+        if _flujo_vivo(db, org, bp, ticket):
             continue
-        if not retirada.retirado(db, "M5") and db.query(WorkflowRun.id).filter(
-            WorkflowRun.blueprint_id == bp.id,
-            WorkflowRun.target_entity_type == "ticket",
-            WorkflowRun.target_entity_id == ticket.id,
-            WorkflowRun.status.in_([WorkflowRunStatus.running, WorkflowRunStatus.waiting]),
-        ).first():
-            continue
-        previo = db.info.get("sd_origen")
-        db.info["sd_origen"] = ORIGEN_FLUJO
-        try:
-            arrancado = False
-            if en_bpmn.usa_bpmn(db, org, "M5"):
-                # Dentro de la transacción del evento del ticket, sin confirmar (como el viejo), y en
-                # un punto de guardado: si el flujo no arranca, el ticket sigue su camino.
-                try:
-                    with db.begin_nested():
-                        en_bpmn.sd_arrancar(
-                            db, bp, target_entity_type="ticket", target_entity_id=ticket.id, context=ctx,
-                            user_id=None, organization_id=ticket.organization_id, confirmar=False,
-                        )
-                    arrancado = True
-                except Exception:  # noqa: BLE001 — el evento del ticket no se pierde por un flujo
-                    logger.warning("flujo %s: no arranca en el motor BPMN para el ticket %s", bp.id, ticket.id,
-                                   exc_info=True)
-                    if retirada.retirado(db, "M5"):
-                        continue
-            if not arrancado:
-                start_run(
-                    db, blueprint_id=bp.id, target_entity_type="ticket",
-                    target_entity_id=ticket.id, context=ctx,
-                    organization_id=ticket.organization_id,
-                )
-            # Los eventos se anotan al volcar: hay que volcar con la marca
-            # puesta, o los cambios del flujo saldrian sin origen.
-            db.flush()
+        if _arrancar(db, bp, ticket, ctx, org, start_run):
             lanzados += 1
-        finally:
-            if previo is None:
-                db.info.pop("sd_origen", None)
-            else:
-                db.info["sd_origen"] = previo
     return lanzados
