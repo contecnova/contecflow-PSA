@@ -25,6 +25,27 @@ def get_accounting_config(db: Session, integration_type: str):
     ).first()
 
 
+def config_contable(db: Session, fila) -> dict:
+    """La configuración de Xero o QuickBooks con sus secretos y con quién guarda los tokens renovados.
+
+    PENDIENTE 47: Xero y QuickBooks **rotan** el refresh token en cada renovación; antes el
+    nuevo se perdía (Xero) o no se renovaba (QuickBooks) y la integración dejaba de funcionar
+    en la siguiente renovación. `_al_renovar` los guarda cifrados al momento (con su rastro
+    en la cadena de auditoría, `guardar_secreto_de_conexion`) y confirma, para no perderlos
+    aunque la operación que los pidió falle después.
+    """
+    from app.services.integration_credentials_service import config_de_conexion, guardar_config_de_conexion
+    cfg = config_de_conexion(db, fila)
+
+    def al_renovar(tokens: dict) -> None:
+        actual = config_de_conexion(db, fila)
+        actual.update({k: v for k, v in tokens.items() if v})
+        guardar_config_de_conexion(db, fila, actual)
+        db.commit()
+    cfg["_al_renovar"] = al_renovar
+    return cfg
+
+
 def get_invoice_with_lines(db: Session, invoice_id: str):
     """Return (Invoice, [InvoiceLine]) tuple; invoice is None if not found."""
 

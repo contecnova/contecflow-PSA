@@ -192,6 +192,11 @@ código listo para meter la credencial. Tabla medida en
   `not_allowed_on_this_plan`…) y no el texto de la excepción. La fecha del tipo es la del `timestamp` de la respuesta
   (antes era la de hoy).
 - **Pruebas contra las APIs públicas** (`pytest -m red_publica`): BCE, NVD, OSV, EPSS y KEV. Sin internet se saltan.
+- **Xero y QuickBooks.** Los dos rotan el refresh token cada vez que se renueva el acceso. Ahora el token nuevo se
+  guarda cifrado al momento y queda en la cadena de auditoría. Antes Xero lo perdía, y QuickBooks ni siquiera
+  renovaba: el acceso caducaba a la hora. La URL de renovación de QuickBooks es el ajuste `QB_TOKEN_URL`. Los dos
+  respetan el 429 con `Retry-After`. Los contactos de Xero se leen por páginas; antes solo llegaba la primera. El
+  filtro de clientes usa ahora la sintaxis de Xero, `IsCustomer==true`.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

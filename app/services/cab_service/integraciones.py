@@ -69,7 +69,11 @@ def desactivar_integracion(db, integration_id: str) -> dict:
 
 def _config_de(db: Session, config) -> dict:
     """La configuracion de la integracion, con sus secretos (del almacén común, D-16)."""
-    cfg = _cred.config_de_conexion(db, config)
+    if config.integration_type in ("xero", "quickbooks"):
+        from app.services.accounting_hub_service import config_contable
+        cfg = config_contable(db, config)   # PENDIENTE 47: guarda los tokens rotados
+    else:
+        cfg = _cred.config_de_conexion(db, config)
     if not cfg.get("access_token"):
         token = _cred.secreto_de_conexion(db, _cred.CONEXION_INTEGRACION, config.id, "access_token")
         if token:

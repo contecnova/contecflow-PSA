@@ -478,6 +478,35 @@ def notify_event(
 
 # ── QuickBooks / Xero Integration ─────────────────────────────────────────────
 
+def _abrir_respetando_limites(req, timeout):
+    """`abrir` repitiendo ante 429/503 con `Retry-After` (Xero: 60/min por empresa; QuickBooks: 500/min).
+
+    PENDIENTE 47: antes el primer 429 era un error. Reintentos y espera máxima de
+    `CONECTOR_REINTENTOS` y `CONECTOR_ESPERA_MAXIMA_SEGUNDOS` (`app/core/reintentos_http.py`).
+    """
+    from app.core import reintentos_http
+    n = int(settings.CONECTOR_REINTENTOS)
+    for intento in range(n + 1):
+        try:
+            return abrir(req, timeout=timeout)  # noqa: S310
+        except urllib.error.HTTPError as e:
+            if e.code not in (429, 503) or intento >= n:
+                raise
+            reintentos_http.dormir(reintentos_http.espera_de(
+                e.headers.get("Retry-After") if e.headers else None, intento,
+                float(settings.CONECTOR_ESPERA_MAXIMA_SEGUNDOS)))
+
+
+def _avisar_renovacion(config_dict: dict) -> None:
+    """Entrega los tokens renovados a quien los guarda (`accounting_hub_service.config_contable`)."""
+    guardar = config_dict.get("_al_renovar")
+    if callable(guardar):
+        try:
+            guardar({k: config_dict.get(k) for k in ("access_token", "refresh_token")})
+        except Exception:  # noqa: BLE001 - la llamada sigue; queda en el log
+            logger.exception("No se pudieron guardar los tokens renovados")
+
+
 def _xero_request(config_dict: dict, method: str, path: str, body=None) -> dict:
     """Ejecuta una petición a la API de Xero."""
     import urllib.request
@@ -503,7 +532,7 @@ def _xero_request(config_dict: dict, method: str, path: str, body=None) -> dict:
         },
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with _abrir_respetando_limites(req, outbound_http_timeout(default=15)) as resp:
             return {"ok": True, "data": _json.loads(resp.read())}
     except urllib.error.HTTPError as e:
         # M16 (auditoría 22-11-2026): el access token de Xero caduca a los 30
@@ -546,6 +575,37 @@ def _refrescar_token_xero(config_dict: dict) -> bool:
     config_dict["access_token"] = datos["access_token"]
     if datos.get("refresh_token"):
         config_dict["refresh_token"] = datos["refresh_token"]
+    _avisar_renovacion(config_dict)   # PENDIENTE 47: el refresh token rotado se guarda
+    return True
+
+
+def _refrescar_token_qb(config_dict: dict) -> bool:
+    """Renueva el access token de QuickBooks (1 h) con el refresh token, que Intuit también rota.
+
+    PENDIENTE 47: antes no se renovaba. POST `QB_TOKEN_URL` con Basic client_id:client_secret y
+    `grant_type=refresh_token` (OAuth 2.0 de Intuit). True si se renovó.
+    """
+    rt, cid, sec = (config_dict.get("refresh_token"), config_dict.get("client_id"),
+                    config_dict.get("client_secret"))
+    if not (rt and cid and sec):
+        return False
+    req = urllib.request.Request(  # noqa: S310
+        validate_outbound_url(settings.QB_TOKEN_URL, field="URL de integración"), method="POST",
+        data=urllib.parse.urlencode({"grant_type": "refresh_token", "refresh_token": rt}).encode(),
+        headers={"Authorization": cabecera_basic(cid, sec),
+                 "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
+    try:
+        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+            datos = json.loads(resp.read())
+    except Exception:
+        logger.warning("QuickBooks: no se pudo renovar el token", exc_info=True)
+        return False
+    if not datos.get("access_token"):
+        return False
+    config_dict["access_token"] = datos["access_token"]
+    if datos.get("refresh_token"):
+        config_dict["refresh_token"] = datos["refresh_token"]
+    _avisar_renovacion(config_dict)
     return True
 
 
@@ -573,9 +633,11 @@ def _qb_request(config_dict: dict, method: str, path: str, body=None) -> dict:
         },
     )
     try:
-        with abrir(req, timeout=outbound_http_timeout(default=15)) as resp:  # noqa: S310
+        with _abrir_respetando_limites(req, outbound_http_timeout(default=15)) as resp:
             return {"ok": True, "data": _json.loads(resp.read())}
     except urllib.error.HTTPError as e:
+        if e.code == 401 and not config_dict.get("_reintentado") and _refrescar_token_qb(config_dict):
+            return _qb_request({**config_dict, "_reintentado": True}, method, path, body)
         logger.warning("QuickBooks %s %s -> HTTP %s", method, path, e.code)
         return {"ok": False, "error": f"HTTP {e.code}"}   # M16: sin el cuerpo remoto
     except Exception as e:
@@ -691,9 +753,18 @@ def push_invoice_to_quickbooks(config_dict: dict, invoice: dict) -> dict:
 
 def pull_contacts_from_xero(config_dict: dict) -> dict:
     """Importa contactos/clientes desde Xero."""
-    result = _xero_request(config_dict, "GET", "/Contacts?where=IsCustomer=true&order=Name")
-    if not result["ok"]: return result
-    contacts = result["data"].get("Contacts", [])
+    # PENDIENTE 47: Xero pagina los contactos (`page`, `pageSize` hasta 1000); antes solo
+    # llegaba la primera página. Tamaño y tope: `CONECTOR_TAM_PAGINA` y `CONECTOR_MAX_PAGINAS`.
+    tam = max(1, min(int(settings.CONECTOR_TAM_PAGINA), 1000))
+    contacts: list = []
+    for pagina in range(1, int(settings.CONECTOR_MAX_PAGINAS) + 1):
+        result = _xero_request(config_dict, "GET",
+                               f"/Contacts?where=IsCustomer%3D%3Dtrue&order=Name&page={pagina}&pageSize={tam}")
+        if not result["ok"]: return result
+        lote = result["data"].get("Contacts", [])
+        contacts += lote
+        if len(lote) < tam:
+            break
     return {
         "ok": True,
         "contacts": [

@@ -293,6 +293,8 @@ class Settings(
     XERO_API_BASE: str = Field(default="https://api.xero.com/api.xro/2.0", env="XERO_API_BASE")
     XERO_TOKEN_URL: str = Field(default="https://identity.xero.com/connect/token", env="XERO_TOKEN_URL")
     QB_API_BASE: str = Field(default="https://quickbooks.api.intuit.com/v3/company", env="QB_API_BASE")
+    # PENDIENTE 47: renovación del access token de QuickBooks (OAuth 2.0 de Intuit, grant refresh_token).
+    QB_TOKEN_URL: str = Field(default="https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer", env="QB_TOKEN_URL")
 
     # ── URLs ──────────────────────────────────────────────────────────────────
     BASE_URL: str = Field(default="http://localhost:8000", env="BASE_URL")

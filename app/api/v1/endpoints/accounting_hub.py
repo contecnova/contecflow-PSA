@@ -35,8 +35,8 @@ def _get_cfg(integration_type: str, db: Session) -> dict:
         raise error_http(404, "integracion_no_configurada", detail=f"Integración '{integration_type}' no configurada o inactiva. "
             "Configúrala en Enterprise → Integraciones.", nombre=integration_type)
     # D-16 resto (01-12-2026): los secretos de la configuración están en el almacén común.
-    from app.services.integration_credentials_service import config_de_conexion
-    return config_de_conexion(db, cfg)
+    # PENDIENTE 47: con quién guarda los tokens que Xero/QuickBooks rotan al renovar.
+    return accounting_hub_service.config_contable(db, cfg)
 
 
 # ── Test de conexión ───────────────────────────────────────────────────────────

@@ -89,6 +89,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `XERO_API_BASE` | `'https://api.xero.com/api.xro/2.0'` | Base de la API de Xero. |
 | `XERO_TOKEN_URL` | `'https://identity.xero.com/connect/token'` | Endpoint OAuth 2.0 de Xero para renovar el access token. |
 | `QB_API_BASE` | `'https://quickbooks.api.intuit.com/v3/company'` | Base de la API de QuickBooks. |
+| `QB_TOKEN_URL` | `https://oauth.platform.intuit.com/oauth2/v1/tokens/bearer` | Renovación del token OAuth de QuickBooks (PENDIENTE 47). |
 | `BASE_URL` | `'http://localhost:8000'` | URL pública del backend (enlaces); sin localhost en producción. |
 | `CONNECTOR_LOGO_BASE_URL` | `'https://cdn.contecflow.app/connectors'` | Base de los logotipos de los conectores del marketplace (19-11-2026); una instalación aislada puede servirlos ella misma. |
 | `OTEL_ENABLED` | `False` | Activa la trazabilidad OpenTelemetry (necesita también el endpoint). |
