@@ -1491,6 +1491,15 @@ const it: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "Questa richiesta non ha una copia dei dati",
   "err_srv.rgpd_copia_caducada": "La copia dei dati è scaduta dopo {{dias}} giorni ed è stata eliminata: invia una nuova richiesta",
   "err_srv.rgpd_tipo_no_soportado": "Questo tipo di richiesta non è disponibile",
+  "err_srv.sso_inquilino_no_permitido": "Il tuo account Microsoft appartiene a un'altra organizzazione (tenant) e non può accedere qui",
+  "err_srv.sso_emisor_no_valido": "L'emittente del token non corrisponde al tenant del provider SSO",
+  "err_srv.sso_portal_sin_cliente": "Il tuo account non è assegnato a nessun cliente del portale: chiedi l'accesso al tuo referente",
+  "err_srv.sso_sin_autoalta": "Non esiste un account per questo accesso e non viene creato automaticamente: chiedi l'accesso",
+  "err_srv.sso_dominio_no_permitido": "Il dominio di questa e-mail non è consentito in questo provider SSO",
+  "err_srv.sso_identidad_distinta": "Questo account è collegato a un'altra identità del provider SSO",
+  "err_srv.sso_login_error": "Impossibile completare l'accesso SSO",
+  "err_srv.sso_state_caducado": "L'accesso è scaduto o già usato: riprova",
+  "err_srv.usuario_desactivado": "Questo account è disattivato",
 }
 
 export default it

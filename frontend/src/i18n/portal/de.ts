@@ -1491,6 +1491,15 @@ const de: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "Diese Anfrage hat keine Datenkopie",
   "err_srv.rgpd_copia_caducada": "Die Datenkopie ist nach {{dias}} Tagen abgelaufen und wurde gelöscht: Stellen Sie eine neue Anfrage",
   "err_srv.rgpd_tipo_no_soportado": "Diese Anfragenart ist nicht verfügbar",
+  "err_srv.sso_inquilino_no_permitido": "Ihr Microsoft-Konto gehört zu einer anderen Organisation (Mandant) und kann sich hier nicht anmelden",
+  "err_srv.sso_emisor_no_valido": "Der Aussteller des Tokens passt nicht zum Mandanten des SSO-Anbieters",
+  "err_srv.sso_portal_sin_cliente": "Ihr Konto ist keinem Kunden des Portals zugeordnet: bitten Sie Ihren Ansprechpartner um Zugang",
+  "err_srv.sso_sin_autoalta": "Für diese Anmeldung gibt es kein Konto und es wird nicht automatisch erstellt: bitten Sie um Zugang",
+  "err_srv.sso_dominio_no_permitido": "Die Domain dieser E-Mail ist bei diesem SSO-Anbieter nicht zugelassen",
+  "err_srv.sso_identidad_distinta": "Dieses Konto ist mit einer anderen Identität beim SSO-Anbieter verknüpft",
+  "err_srv.sso_login_error": "Die SSO-Anmeldung konnte nicht abgeschlossen werden",
+  "err_srv.sso_state_caducado": "Die Anmeldung ist abgelaufen oder wurde bereits verwendet: bitte erneut versuchen",
+  "err_srv.usuario_desactivado": "Dieses Konto ist deaktiviert",
 }
 
 export default de

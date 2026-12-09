@@ -56,6 +56,13 @@ class SSOCreate(BaseModel):
     default_role: str = Field("employee", description="Rol por defecto asignado a usuarios nuevos")
     allowed_domains: Optional[str] = Field(None, description="Lista separada por comas de dominios permitidos")
     is_active: bool = Field(False, description="Activa el proveedor (aparece en el login)")
+    # PENDIENTE 63 [M4]: Entra ID en la aplicación y en el portal.
+    ambito: str = Field("app", description="app (personal de la empresa) o portal (usuarios del portal de clientes)")
+    entra_tenant_ids: Optional[str] = Field(None, max_length=500, description="Inquilinos (tid) admitidos, separados por comas")
+    oidc_client_certificate: Optional[str] = Field(None, max_length=20000, description="Certificado público PEM de la aplicación (en lugar del secreto)")
+    oidc_client_private_key: Optional[str] = Field(None, max_length=20000, description="Clave privada PEM del certificado (se guarda cifrada y nunca vuelve)")
+    confiar_mfa_del_idp: bool = Field(False, description="No pedir MFA local si el proveedor la acredita (amr=mfa)")
+    asignacion_de_clientes: Optional[dict] = Field(None, description='Portal: {"grupos": {grupo: id_cliente}, "dominios": {dominio: id_cliente}}')
 
     @field_validator("oidc_discovery_url", "saml_sso_url", "saml_slo_url", mode="before")
     @classmethod
@@ -97,6 +104,13 @@ class SSOUpdate(BaseModel):
     saml_slo_url: Optional[str] = None
     saml_certificate: Optional[str] = None
     saml_attribute_role: Optional[str] = None
+    # PENDIENTE 63 [M4]
+    ambito: Optional[str] = None
+    entra_tenant_ids: Optional[str] = Field(None, max_length=500)
+    oidc_client_certificate: Optional[str] = Field(None, max_length=20000)
+    oidc_client_private_key: Optional[str] = Field(None, max_length=20000)
+    confiar_mfa_del_idp: Optional[bool] = None
+    asignacion_de_clientes: Optional[dict] = None
 
     @field_validator("oidc_discovery_url", "saml_sso_url", "saml_slo_url", mode="before")
     @classmethod

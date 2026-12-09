@@ -1491,6 +1491,15 @@ const pt: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "Este pedido não tem cópia de dados",
   "err_srv.rgpd_copia_caducada": "A cópia dos dados expirou após {{dias}} dias e foi apagada: faça um novo pedido",
   "err_srv.rgpd_tipo_no_soportado": "Esse tipo de pedido não está disponível",
+  "err_srv.sso_inquilino_no_permitido": "A sua conta Microsoft pertence a outra organização (inquilino) e não pode entrar aqui",
+  "err_srv.sso_emisor_no_valido": "O emissor do token não corresponde ao inquilino do fornecedor SSO",
+  "err_srv.sso_portal_sin_cliente": "A sua conta não está atribuída a nenhum cliente do portal: peça acesso ao seu contacto",
+  "err_srv.sso_sin_autoalta": "Não existe conta para este acesso e não é criada automaticamente: peça acesso",
+  "err_srv.sso_dominio_no_permitido": "O domínio deste e-mail não é permitido neste fornecedor SSO",
+  "err_srv.sso_identidad_distinta": "Esta conta está ligada a outra identidade do fornecedor SSO",
+  "err_srv.sso_login_error": "Não foi possível concluir o acesso SSO",
+  "err_srv.sso_state_caducado": "O acesso expirou ou já foi usado: tente novamente",
+  "err_srv.usuario_desactivado": "Esta conta está desativada",
 }
 
 export default pt

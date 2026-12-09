@@ -1491,6 +1491,15 @@ const en: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "This request has no data copy",
   "err_srv.rgpd_copia_caducada": "The data copy expired after {{dias}} days and was deleted: submit a new request",
   "err_srv.rgpd_tipo_no_soportado": "That request type is not available",
+  "err_srv.sso_inquilino_no_permitido": "Your Microsoft account belongs to another organization (tenant) and cannot sign in here",
+  "err_srv.sso_emisor_no_valido": "The token issuer does not match the SSO provider tenant",
+  "err_srv.sso_portal_sin_cliente": "Your account is not assigned to any portal customer: ask your contact for access",
+  "err_srv.sso_sin_autoalta": "There is no account for this sign-in and it is not created automatically: ask for access",
+  "err_srv.sso_dominio_no_permitido": "This email domain is not allowed by this SSO provider",
+  "err_srv.sso_identidad_distinta": "This account is linked to a different identity at the SSO provider",
+  "err_srv.sso_login_error": "The SSO sign-in could not be completed",
+  "err_srv.sso_state_caducado": "The sign-in expired or was already used: try again",
+  "err_srv.usuario_desactivado": "This account is disabled",
 }
 
 export default en

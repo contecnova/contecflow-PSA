@@ -48,7 +48,7 @@ def _frontend(ruta: str, **query) -> str:
 
 
 def _config_saml(db: Session, config_id: str):
-    config = _svc.get_sso_config_or_404(db, config_id)
+    config = _svc.get_sso_config_or_404(db, config_id, ambito="app")
     if str(getattr(config.provider, "value", config.provider)) != "saml":
         raise error_http(400, "sso_no_es_saml")
     return config

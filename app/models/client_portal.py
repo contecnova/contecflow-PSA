@@ -56,6 +56,9 @@ class ClientUser(Base):
     # 23-11-2026: la contrasena la genero el sistema (alta o «Reenviar acceso»):
     # el portal no deja usar mas que el cambio de contrasena hasta cambiarla.
     must_change_password = Column(Boolean, nullable=False, default=False, server_default=false())
+    # PENDIENTE 63 [M4] (migración 308): identidad del proveedor SSO (Entra ID) con la que entra.
+    sso_subject = Column(String(255), nullable=True)
+    sso_config_id = Column(String(36), nullable=True)
     is_active = Column(Boolean, default=True)
     # Migración `205_portal_usuarios` (23-11-2026): «Eliminar» de un usuario
     # con historial lo ARCHIVA (no entra: `is_active=False`; fuera de las listas

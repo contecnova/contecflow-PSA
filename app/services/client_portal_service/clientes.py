@@ -395,6 +395,11 @@ def client_login(email: str, password: str, db: Session, *, organization_id: Opt
                 recurso="client_user", datos={"via": via, "cuentas_con_ese_correo": len(todas),
                                               "empresas_ofrecidas": n_ofrecidas})
     db.commit()
+    return respuesta_de_entrada(db, client)
+
+
+def respuesta_de_entrada(db: Session, client) -> dict:
+    """Token y datos del cliente que ya ha entrado (contraseña o SSO, PENDIENTE 63)."""
     token = create_client_token(client.id)
     project_ids = client.get_project_ids()
     projects = []

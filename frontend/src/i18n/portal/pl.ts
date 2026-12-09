@@ -1491,6 +1491,15 @@ const pl: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "Ten wniosek nie ma kopii danych",
   "err_srv.rgpd_copia_caducada": "Kopia danych wygasła po {{dias}} dniach i została usunięta: złóż nowy wniosek",
   "err_srv.rgpd_tipo_no_soportado": "Ten typ wniosku jest niedostępny",
+  "err_srv.sso_inquilino_no_permitido": "Twoje konto Microsoft należy do innej organizacji (dzierżawy) i nie może się tu zalogować",
+  "err_srv.sso_emisor_no_valido": "Wystawca tokenu nie odpowiada dzierżawie dostawcy SSO",
+  "err_srv.sso_portal_sin_cliente": "Twoje konto nie jest przypisane do żadnego klienta portalu: poproś swój kontakt o dostęp",
+  "err_srv.sso_sin_autoalta": "Nie ma konta dla tego logowania i nie jest tworzone automatycznie: poproś o dostęp",
+  "err_srv.sso_dominio_no_permitido": "Domena tego adresu nie jest dozwolona u tego dostawcy SSO",
+  "err_srv.sso_identidad_distinta": "To konto jest powiązane z inną tożsamością u dostawcy SSO",
+  "err_srv.sso_login_error": "Nie udało się dokończyć logowania SSO",
+  "err_srv.sso_state_caducado": "Logowanie wygasło lub zostało już użyte: spróbuj ponownie",
+  "err_srv.usuario_desactivado": "To konto jest wyłączone",
 }
 
 export default pl

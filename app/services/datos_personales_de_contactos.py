@@ -128,6 +128,8 @@ def anonimizar(db: Session, email: str, org: Optional[str]) -> dict:
         u.phone = u.job_title = None
         u.company = None   # M81: la empresa también identifica (antes quedaba)
         u.hashed_password = None
+        # PENDIENTE 63 [M4]: el vínculo con la identidad del proveedor SSO también identifica.
+        u.sso_subject = u.sso_config_id = None
         # M81: sus sesiones del portal dejan de valer: `is_active=False` lo
         # comprueba cada petición del portal, y sin contraseña no puede volver.
         u.avatar_initials = None

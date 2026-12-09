@@ -1520,6 +1520,15 @@ const es: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "Esta solicitud no tiene copia de datos",
   "err_srv.rgpd_copia_caducada": "La copia de datos caducó a los {{dias}} días y se ha borrado: pide una solicitud nueva",
   "err_srv.rgpd_tipo_no_soportado": "Ese tipo de solicitud no está disponible",
+  "err_srv.sso_inquilino_no_permitido": "Tu cuenta de Microsoft es de otra organización (inquilino) y no puede entrar aquí",
+  "err_srv.sso_emisor_no_valido": "El emisor del token no corresponde al inquilino del proveedor SSO",
+  "err_srv.sso_portal_sin_cliente": "Tu cuenta no está asignada a ningún cliente del portal: pide acceso a tu contacto",
+  "err_srv.sso_sin_autoalta": "No hay cuenta para esta entrada y no se crea automáticamente: pide acceso",
+  "err_srv.sso_dominio_no_permitido": "El dominio de este correo no está permitido en este proveedor SSO",
+  "err_srv.sso_identidad_distinta": "Esta cuenta está vinculada a otra identidad del proveedor SSO",
+  "err_srv.sso_login_error": "No se ha podido completar el inicio de sesión SSO",
+  "err_srv.sso_state_caducado": "La entrada ha caducado o ya se usó: vuelve a intentarlo",
+  "err_srv.usuario_desactivado": "Esta cuenta está desactivada",
 }
 
 export default es

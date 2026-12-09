@@ -1491,6 +1491,15 @@ const fr: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "Cette demande n'a pas de copie de données",
   "err_srv.rgpd_copia_caducada": "La copie des données a expiré après {{dias}} jours et a été supprimée : faites une nouvelle demande",
   "err_srv.rgpd_tipo_no_soportado": "Ce type de demande n'est pas disponible",
+  "err_srv.sso_inquilino_no_permitido": "Votre compte Microsoft appartient à une autre organisation (locataire) et ne peut pas se connecter ici",
+  "err_srv.sso_emisor_no_valido": "L'émetteur du jeton ne correspond pas au locataire du fournisseur SSO",
+  "err_srv.sso_portal_sin_cliente": "Votre compte n'est associé à aucun client du portail : demandez l'accès à votre contact",
+  "err_srv.sso_sin_autoalta": "Il n'existe pas de compte pour cette connexion et il n'est pas créé automatiquement : demandez l'accès",
+  "err_srv.sso_dominio_no_permitido": "Le domaine de cette adresse n'est pas autorisé chez ce fournisseur SSO",
+  "err_srv.sso_identidad_distinta": "Ce compte est lié à une autre identité chez le fournisseur SSO",
+  "err_srv.sso_login_error": "La connexion SSO n'a pas pu aboutir",
+  "err_srv.sso_state_caducado": "La connexion a expiré ou a déjà été utilisée : réessayez",
+  "err_srv.usuario_desactivado": "Ce compte est désactivé",
 }
 
 export default fr

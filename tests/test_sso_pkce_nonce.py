@@ -96,7 +96,9 @@ def test_authorize_envia_pkce_y_guarda_el_verificador():
 
     from app.api.v1.routers import auth_sso
 
-    src = inspect.getsource(auth_sso.sso_authorize)
+    # PENDIENTE 63 [M4]: el cuerpo pasó a `iniciar_autorizacion`, común a la aplicación y al portal.
+    assert "iniciar_autorizacion(" in inspect.getsource(auth_sso.sso_authorize)
+    src = inspect.getsource(auth_sso.iniciar_autorizacion)
     assert '"code_challenge_method": "S256"' in src or "'code_challenge_method': 'S256'" in src, (
         "el endpoint /authorize debe declarar code_challenge_method=S256"
     )
@@ -164,13 +166,15 @@ def test_las_fases_del_callback_existen_y_estan_encadenadas():
 
     # Y el endpoint las llama en orden: si alguien se salta una, el control que
     # esa fase aplica deja de ejecutarse.
-    cuerpo = inspect.getsource(auth_sso.sso_callback)
-    for llamada in (
-        "_validar_peticion_y_consumir_estado(payload)",
-        "_intercambiar_codigo_por_tokens(",
-        "_validar_id_token_y_extraer_identidad(",
-    ):
-        assert llamada in cuerpo, f"el callback no invoca {llamada}"
+    # PENDIENTE 63 [M4]: el estado se consume ligado al proveedor; y el callback del portal hace lo mismo.
+    from app.api.v1.routers import portal_sso
+    for cuerpo in (inspect.getsource(auth_sso.sso_callback), inspect.getsource(portal_sso.callback_del_portal)):
+        for llamada in (
+            "_validar_peticion_y_consumir_estado(payload, config.id)",
+            "_intercambiar_codigo_por_tokens(",
+            "_validar_id_token_y_extraer_identidad(",
+        ):
+            assert llamada in cuerpo, f"el callback no invoca {llamada}"
 
 
 def test_un_correo_no_verificado_se_rechaza():

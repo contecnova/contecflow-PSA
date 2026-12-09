@@ -59,6 +59,9 @@ router.include_router(portal_demanda.router,  prefix="/portal/demand",   tags=["
 from app.api.v1.endpoints import mis_datos_rgpd  # noqa: E402
 router.include_router(mis_datos_rgpd.router_portal, prefix="/portal/mis-datos-rgpd", tags=["Portal Cliente — RGPD"])
 router.include_router(mis_datos_rgpd.router, prefix="/mis-datos-rgpd", tags=["Mis datos RGPD"])
+# PENDIENTE 63 [M4]: entrar en el portal con Entra ID / OIDC (antes de client_portal por sus rutas genéricas).
+from app.api.v1.routers import portal_sso  # noqa: E402
+router.include_router(portal_sso.router, prefix="/portal", tags=["Portal Cliente"])
 router.include_router(client_portal.router,   prefix="/portal",          tags=["Portal Cliente"])
 # 23-11-2026: «¿Olvidaste tu contraseña?» y restablecimiento forzado del portal.
 from app.api.v1.endpoints import client_portal_password  # noqa: E402

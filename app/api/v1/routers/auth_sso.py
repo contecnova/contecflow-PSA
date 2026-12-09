@@ -147,6 +147,58 @@ def list_sso_providers(
         return []
 
 
+def iniciar_autorizacion(config, redirect_uri: str) -> dict:
+    """URL de autorización con state firmado, PKCE S256 y nonce (común a la aplicación y al portal)."""
+    _allowed = list(settings.ALLOWED_ORIGINS) + [settings.FRONTEND_URL]
+    if not _is_allowed_redirect_uri(redirect_uri, _allowed):
+        raise error_http(400, "sso_redirect_no_permitido", detail="redirect_uri no está en la lista de orígenes permitidos")
+
+    state_raw = secrets.token_urlsafe(32)
+    sig = _hmac.new(settings.SECRET_KEY.encode(), state_raw.encode(), _hashlib.sha256).hexdigest()
+    state = f"{state_raw}.{sig}"
+
+    # PKCE S256 (auditoría 2026-08, P2-13). Sin él, un `code` interceptado
+    # —en el historial del navegador, en un log de proxy, por una app
+    # maliciosa que registre el esquema de redirección— es canjeable por
+    # tokens sin más. Con PKCE hay que presentar además el verificador, que
+    # nunca sale de este servidor.
+    code_verifier = secrets.token_urlsafe(64)
+    code_challenge = (
+        _b64.urlsafe_b64encode(_hashlib.sha256(code_verifier.encode()).digest())
+        .decode()
+        .rstrip("=")
+    )
+
+    # El nonce ya se generaba pero NO se verificaba en el callback, así que no
+    # protegía de nada. Se guarda para poder compararlo.
+    nonce = secrets.token_urlsafe(16)
+
+    # PENDIENTE 63 [M4]: el estado queda ligado al proveedor que lo emitió (el callback de otro no lo acepta).
+    _register_sso_state(state_raw, {"code_verifier": code_verifier, "nonce": nonce, "config_id": config.id})
+
+    # Determine authorization endpoint via OIDC discovery document
+    auth_url = _descubrimiento(config).get("authorization_endpoint", "")
+    if not auth_url:
+        raise error_http(502, "sso_sin_authorization_endpoint", detail="El discovery document no trae authorization_endpoint")
+
+    # Auditoria 2026-11: los scopes guardados se ignoraban.
+    scope = config.oidc_scopes or "openid profile email"
+    if "openid" not in scope.split():
+        scope = "openid " + scope
+    params = {
+        "client_id":             config.oidc_client_id,
+        "response_type":        "code",
+        "scope":                 scope,
+        "redirect_uri":          redirect_uri,
+        "state":                 state,
+        "nonce":                 nonce,
+        "code_challenge":        code_challenge,
+        "code_challenge_method": "S256",
+    }
+    url = auth_url + "?" + urllib.parse.urlencode(params)
+    return {"authorization_url": url, "state": state, "provider": config.provider}
+
+
 @router.get("/sso/{config_id}/authorize", summary="Iniciar flujo OAuth2 OIDC")
 @limiter.limit(settings.SSO_RATE_LIMIT)
 def sso_authorize(
@@ -160,55 +212,9 @@ def sso_authorize(
     El frontend redirige al usuario a esta URL.
     """
     try:
-        config = _svc.get_sso_config_or_404(db, config_id)
+        config = _svc.get_sso_config_or_404(db, config_id, ambito="app")
 
-        _allowed = list(settings.ALLOWED_ORIGINS) + [settings.FRONTEND_URL]
-        if not _is_allowed_redirect_uri(redirect_uri, _allowed):
-            raise error_http(400, "sso_redirect_no_permitido", detail="redirect_uri no está en la lista de orígenes permitidos")
-
-        state_raw = secrets.token_urlsafe(32)
-        sig = _hmac.new(settings.SECRET_KEY.encode(), state_raw.encode(), _hashlib.sha256).hexdigest()
-        state = f"{state_raw}.{sig}"
-
-        # PKCE S256 (auditoría 2026-08, P2-13). Sin él, un `code` interceptado
-        # —en el historial del navegador, en un log de proxy, por una app
-        # maliciosa que registre el esquema de redirección— es canjeable por
-        # tokens sin más. Con PKCE hay que presentar además el verificador, que
-        # nunca sale de este servidor.
-        code_verifier = secrets.token_urlsafe(64)
-        code_challenge = (
-            _b64.urlsafe_b64encode(_hashlib.sha256(code_verifier.encode()).digest())
-            .decode()
-            .rstrip("=")
-        )
-
-        # El nonce ya se generaba pero NO se verificaba en el callback, así que no
-        # protegía de nada. Se guarda para poder compararlo.
-        nonce = secrets.token_urlsafe(16)
-
-        _register_sso_state(state_raw, {"code_verifier": code_verifier, "nonce": nonce})
-
-        # Determine authorization endpoint via OIDC discovery document
-        auth_url = _descubrimiento(config).get("authorization_endpoint", "")
-        if not auth_url:
-            raise error_http(502, "sso_sin_authorization_endpoint", detail="El discovery document no trae authorization_endpoint")
-
-        # Auditoria 2026-11: los scopes guardados se ignoraban.
-        scope = config.oidc_scopes or "openid profile email"
-        if "openid" not in scope.split():
-            scope = "openid " + scope
-        params = {
-            "client_id":             config.oidc_client_id,
-            "response_type":        "code",
-            "scope":                 scope,
-            "redirect_uri":          redirect_uri,
-            "state":                 state,
-            "nonce":                 nonce,
-            "code_challenge":        code_challenge,
-            "code_challenge_method": "S256",
-        }
-        url = auth_url + "?" + urllib.parse.urlencode(params)
-        return {"authorization_url": url, "state": state, "provider": config.provider}
+        return iniciar_autorizacion(config, redirect_uri)
     except (HTTPException, ErrorDeDominio):
         raise
     except Exception as e:
@@ -232,7 +238,7 @@ def sso_authorize(
 # a respuestas HTTP, y eso no es parte de esta reorganizacion.
 
 
-def _validar_peticion_y_consumir_estado(payload) -> dict:
+def _validar_peticion_y_consumir_estado(payload, config_id: Optional[str] = None) -> dict:
     """Valida `code`, `redirect_uri` y el `state` firmado; consume el estado.
 
     Devuelve lo que se guardo con el estado: el verificador de PKCE y el `nonce`
@@ -272,6 +278,10 @@ def _validar_peticion_y_consumir_estado(payload) -> dict:
     sso_payload = _consume_sso_state_payload(state_raw)
     if sso_payload is None:
         raise error_http(400, "sso_state_caducado", detail="State expirado o ya utilizado")
+    # PENDIENTE 63 [M4]: un estado emitido para otro proveedor (u otro ámbito) no vale aquí.
+    emitido_para = sso_payload.get("config_id")
+    if config_id is not None and emitido_para and emitido_para != config_id:
+        raise error_http(400, "sso_state_no_valido", detail="State de otro proveedor")
     # El verificador de PKCE y el nonce los lee quien llama del propio payload.
     return sso_payload
 
@@ -286,8 +296,12 @@ def _resolver_token_endpoint(config) -> str:
     problemas distintos para quien lee el registro.
     """
     if config.provider == "azure_ad":
-        tenant    = config.oidc_discovery_url.split("/")[3] if config.oidc_discovery_url else "common"
-        token_url = f"{settings.MICROSOFT_OAUTH_BASE}/{tenant}/oauth2/v2.0/token"
+        # PENDIENTE 63 [M4]: el discovery manda (es el documento firmado del inquilino); la URL construida
+        # solo es el respaldo si no trae `token_endpoint`.
+        token_url = _descubrimiento(config).get("token_endpoint", "") if config.oidc_discovery_url else ""
+        if not token_url:
+            tenant    = config.oidc_discovery_url.split("/")[3] if config.oidc_discovery_url else "common"
+            token_url = f"{settings.MICROSOFT_OAUTH_BASE}/{tenant}/oauth2/v2.0/token"
     elif config.provider == "okta":
         base      = config.oidc_discovery_url.replace("/.well-known/openid-configuration", "") if config.oidc_discovery_url else ""
         token_url = f"{base}/v1/token"
@@ -314,8 +328,14 @@ def _intercambiar_codigo_por_tokens(config, code: str, redirect_uri: str, code_v
         "code":          code,
         "redirect_uri":  redirect_uri,
         "client_id":     config.oidc_client_id,
-        "client_secret": decrypt_value(config.oidc_client_secret) if config.oidc_client_secret else "",
     }
+    # PENDIENTE 63 [M4]: con certificado, aserción firmada (private_key_jwt) en lugar del secreto.
+    from app.services.auth_service import entra as _entra
+    if _entra.usa_certificado(config):
+        _token_params["client_assertion_type"] = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer"
+        _token_params["client_assertion"] = _entra.asercion_de_cliente(config, token_url)
+    else:
+        _token_params["client_secret"] = decrypt_value(config.oidc_client_secret) if config.oidc_client_secret else ""
     # PKCE: el proveedor comprueba que el verificador corresponde al
     # challenge que se envió en /authorize. Sólo se manda si el estado lo
     # traía, para no romper una transacción iniciada antes de este cambio.
@@ -413,6 +433,10 @@ def _validar_id_token_y_extraer_identidad(
         logger.warning("SSO callback id_token verification failed for config=%s", config_id, exc_info=True)
         raise error_http(502, "sso_id_token_no_valido", detail=f"id_token inválido o firma incorrecta: {jwt_err}")
 
+    # PENDIENTE 63 [M4]: inquilino (`tid`) de la empresa y emisor con ese inquilino (Entra multiinquilino).
+    from app.services.auth_service import entra as _entra
+    _entra.validar_inquilino_y_emisor(config, disc, claims)
+
     # Verificación del NONCE (auditoría 2026-08, P2-13). Se generaba en
     # /authorize y no se comprobaba aquí, así que no protegía de replay del
     # id_token: un id_token capturado podía reutilizarse en otra sesión.
@@ -452,6 +476,12 @@ def completar_login_federado(db, request: Request, response: Response, config, e
               ip_address=(extract_client_ip(request) or None),
               user_agent=(request.headers.get("user-agent") or "")[:500] or None)
 
+    # PENDIENTE 63 [M4]: MFA delegada en el proveedor (acceso condicional de Entra) si el ajuste lo permite
+    # y el id_token la acredita (`amr` con `mfa`): no se pide un segundo factor local.
+    from app.services.auth_service import entra as _entra
+    if _entra.mfa_acreditada(config, claims):
+        return _emitir_sesion(db, request, response, user, org, metodo)
+
     # Enforce MFA for SSO users too (TOTP or WebAuthn passkeys).
     has_totp    = bool(user.mfa_enabled and user.mfa_secret)
     has_passkeys = _svc.user_has_passkeys(db, user.id)
@@ -480,6 +510,12 @@ def completar_login_federado(db, request: Request, response: Response, config, e
             },
         }
 
+    return _emitir_sesion(db, request, response, user, org, metodo)
+
+
+def _emitir_sesion(db, request: Request, response: Response, user, org, metodo: str) -> dict:
+    """Tokens, sesión registrada y cookies del usuario ya autenticado (con o sin MFA local)."""
+    from app.services import entrada_service as _entrada
     access_token, new_refresh_token, new_jti = _entrada.emitir_tokens(user, org)
     register_or_rotate_user_session(
         db=db,
@@ -516,9 +552,9 @@ def sso_callback(
     lo intercambia por tokens, extrae el email, y crea/autentica al usuario.
     """
     try:
-        config = _svc.get_sso_config_or_404(db, config_id)
+        config = _svc.get_sso_config_or_404(db, config_id, ambito="app")
 
-        sso_payload = _validar_peticion_y_consumir_estado(payload)
+        sso_payload = _validar_peticion_y_consumir_estado(payload, config.id)
         code = payload.code
         redirect_uri = payload.redirect_uri
         code_verifier = sso_payload.get("code_verifier")
@@ -538,3 +574,31 @@ def sso_callback(
     except Exception as e:
         logger.error("SSO callback error: %s", e, exc_info=True)
         raise error_http(500, "sso_login_error", detail="Error al completar el inicio de sesión SSO.")
+
+
+def url_de_cierre(config, post_logout_redirect_uri: str) -> dict:
+    """URL de cierre de sesión en el proveedor (`end_session_endpoint`), o None si no publica uno.
+
+    PENDIENTE 63 [M4]: cerrar sesión en contecflow no cerraba la de Entra; en un puesto compartido (planta) el
+    siguiente volvía a entrar como el anterior sin contraseña. El frontend cierra la sesión propia y luego va aquí.
+    """
+    _allowed = list(settings.ALLOWED_ORIGINS) + [settings.FRONTEND_URL]
+    if not _is_allowed_redirect_uri(post_logout_redirect_uri, _allowed):
+        raise error_http(400, "sso_redirect_no_permitido", detail="redirect no permitido")
+    fin = _descubrimiento(config).get("end_session_endpoint") if config.oidc_discovery_url else None
+    if not fin:
+        return {"logout_url": None}
+    validate_outbound_url(fin, field="end_session_endpoint")
+    params = {"post_logout_redirect_uri": post_logout_redirect_uri, "client_id": config.oidc_client_id}
+    return {"logout_url": fin + ("&" if "?" in fin else "?") + urllib.parse.urlencode(params)}
+
+
+@router.get("/sso/{config_id}/logout", summary="URL para cerrar también la sesión del proveedor SSO")
+@limiter.limit(settings.SSO_RATE_LIMIT)
+def sso_logout(
+    request: Request,
+    config_id: str,
+    post_logout_redirect_uri: str = Query(..., max_length=2000),
+    db: Session = Depends(sesion_de_sistema("login: cierre SSO")),
+):
+    return url_de_cierre(_svc.get_sso_config_or_404(db, config_id), post_logout_redirect_uri)

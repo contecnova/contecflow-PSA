@@ -97,7 +97,7 @@ from app.models.mfa import Organization
 # SQLite no comprueba `String(n)` y PostgreSQL sí: un texto más largo que su columna pasaba los tests y daba 500
 # en producción (Certificaciones, migración 261). Antes de cada flush, todo lo nuevo o cambiado se compara con
 # la longitud de su columna; si no cabe, el test falla con el modelo, el campo y las longitudes.
-from sqlalchemy import String as _SaString  # noqa: E402
+from sqlalchemy import Enum as _SaEnum, String as _SaString  # noqa: E402
 from sqlalchemy.orm import Session as _SaSession  # noqa: E402
 
 
@@ -108,6 +108,10 @@ def _vigilar_longitudes(session, _contexto, _instancias):
         for col in mapper.columns:
             n = getattr(col.type, "length", None)
             if not n or not isinstance(col.type, _SaString):
+                continue
+            # PENDIENTE 63 [M4]: un `Enum` guarda el NOMBRE del miembro (`azure`), no su valor (`azure_ad`), y su
+            # longitud sale de esos nombres: comparar el valor daba un falso positivo (guardar Entra ID «fallaba»).
+            if isinstance(col.type, _SaEnum):
                 continue
             try:
                 clave = mapper.get_property_by_column(col).key

@@ -186,6 +186,9 @@ def _seudonimizar_ficha(db: Session, user, originales: dict) -> None:
     # Su segundo factor: el secreto TOTP vive en la ficha (auditoria 2026-11).
     user.mfa_secret = None
     user.mfa_enabled = False
+    # PENDIENTE 63 [M4]: el vínculo con la identidad del proveedor SSO (sub) identifica a la persona.
+    user.sso_subject = None
+    user.sso_provider = None
     db.flush()
 
 

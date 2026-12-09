@@ -254,6 +254,16 @@ class SSOConfig(Base):
     default_role         = Column(String(50), default="employee")
     allowed_domains      = Column(String(500), nullable=True)  # comma-separated
 
+    # PENDIENTE 63 [M4] (migración 308): Entra ID en la aplicación y en el portal.
+    # `app` = personal de la empresa; `portal` = usuarios del portal de clientes (y unidades internas).
+    ambito                  = Column(String(20), nullable=False, default="app", server_default="app")
+    entra_tenant_ids        = Column(String(500), nullable=True)   # `tid` admitidos, separados por comas
+    oidc_client_certificate = Column(Text, nullable=True)          # certificado PÚBLICO (PEM) de la app
+    # La clave privada del certificado, cifrada en el almacén común (nunca en esta tabla).
+    oidc_client_private_key = SecretoDeConexion("conexion.sso", "oidc_client_private_key")
+    confiar_mfa_del_idp     = Column(Boolean, nullable=False, default=False, server_default="0")
+    asignacion_de_clientes  = Column(Text, nullable=True)          # JSON {"grupos": {...}, "dominios": {...}}
+
     created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
     updated_at  = Column(DateTime(timezone=True), onupdate=func.now())

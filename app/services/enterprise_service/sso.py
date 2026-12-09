@@ -17,6 +17,11 @@ if TYPE_CHECKING:
     )
 
 
+def _huella(pem):
+    from app.services.auth_service.entra import huella_del_certificado
+    return huella_del_certificado(pem)
+
+
 def serialize_sso(s) -> dict:
     import json
     return {
@@ -38,6 +43,14 @@ def serialize_sso(s) -> dict:
         "auto_create_users": s.auto_create_users,
         "default_role": s.default_role,
         "allowed_domains": s.allowed_domains,
+        # PENDIENTE 63 [M4]: Entra ID en la aplicación y el portal (la clave privada nunca vuelve).
+        "ambito": s.ambito or "app",
+        "entra_tenant_ids": s.entra_tenant_ids,
+        "has_oidc_certificate": bool(s.oidc_client_certificate),
+        "oidc_certificate_thumbprint": _huella(s.oidc_client_certificate),
+        "has_oidc_private_key": bool(s.oidc_client_private_key),
+        "confiar_mfa_del_idp": bool(s.confiar_mfa_del_idp),
+        "asignacion_de_clientes": json.loads(s.asignacion_de_clientes) if s.asignacion_de_clientes else {},
         "created_at": str(s.created_at)[:10] if s.created_at else None,
         # Auditoria 2026-11: se anunciaban URL de SAML (ACS, SLO) que no existen.
     }
@@ -52,7 +65,9 @@ def validate_sso_config(config) -> dict:
         if not config.saml_certificate: issues.append(texto("sso.falta.certificado"))
     elif config.provider in ["oidc", "google", "azure_ad", "okta"]:
         if not config.oidc_client_id:     issues.append(texto("sso.falta.client_id"))
-        if not config.oidc_client_secret: issues.append(texto("sso.falta.client_secret"))
+        from app.services.auth_service.entra import usa_certificado
+        if not (config.oidc_client_secret or usa_certificado(config)):
+            issues.append(texto("sso.falta.client_secret"))
         if config.provider == "oidc" and not config.oidc_discovery_url:
             issues.append(texto("sso.falta.discovery"))
     return {
@@ -87,6 +102,9 @@ _CLAIM = _re.compile(r"[A-Za-z0-9_:./-]{1,100}")
 _HOSTS_DE_ENTRA = (urlparse(settings.MICROSOFT_OAUTH_BASE).hostname or "",
                    "login.microsoftonline.us", "login.partner.microsoftonline.cn")
 _MAX_GRUPOS = 200
+# Lo que nunca va en claro a la auditoría (PENDIENTE 63: también la clave privada y el certificado de la app).
+_SECRETOS = ("oidc_client_secret", "oidc_client_private_key")
+_CERTIFICADOS = ("saml_certificate", "oidc_client_certificate")
 
 
 def _proveedor(valor):
@@ -221,7 +239,9 @@ def _exigir_minimo_para_activar(data: dict, proveedor, actual) -> None:
         return
     if not _dato(data, actual, "oidc_client_id"):
         raise error(422, "sso_falta_dato", campo="oidc_client_id")
-    if not (data.get("oidc_client_secret") or getattr(actual, "oidc_client_secret", None)):
+    con_certificado = bool(_dato(data, actual, "oidc_client_certificate")
+                           and (data.get("oidc_client_private_key") or getattr(actual, "oidc_client_private_key", None)))
+    if not (data.get("oidc_client_secret") or getattr(actual, "oidc_client_secret", None) or con_certificado):
         raise error(422, "sso_falta_dato", campo="oidc_client_secret")
     if proveedor in (SSOProvider.oidc, SSOProvider.azure) and not _dato(data, actual, "oidc_discovery_url"):
         raise error(422, "sso_falta_dato", campo="oidc_discovery_url")
@@ -246,18 +266,80 @@ def validar_entrada_sso(data: dict, proveedor, *, actual=None) -> dict:
     _validar_dominios(data)
     _validar_roles(data)
     _validar_saml(data)
+    _validar_entra(data, actual)
     _exigir_minimo_para_activar(data, proveedor, actual)
     return data
 
 
+def _validar_asignacion(mapa) -> dict:
+    """`{"grupos": {grupo: id_cliente}, "dominios": {dominio: id_cliente}}` con forma válida (máx. 200 cada uno)."""
+    if not isinstance(mapa, dict) or set(mapa) - {"grupos", "dominios"}:
+        raise error(422, "sso_asignacion_no_valida")
+    limpio = {}
+    for clave in ("grupos", "dominios"):
+        parte = mapa.get(clave) or {}
+        if not isinstance(parte, dict) or len(parte) > _MAX_GRUPOS:
+            raise error(422, "sso_asignacion_no_valida")
+        salida = {}
+        for k, v in parte.items():
+            k, v = str(k).strip(), str(v or "").strip()
+            if clave == "dominios":
+                k = k.lower().lstrip("@")
+                if not _DOMINIO.fullmatch(k):
+                    raise error(422, "sso_dominio_no_valido", dominio=k[:80])
+            if not k or len(k) > 200 or not v or len(v) > 36:
+                raise error(422, "sso_asignacion_no_valida")
+            salida[k] = v
+        limpio[clave] = salida
+    return limpio
+
+
+def _validar_entra(data: dict, actual) -> None:
+    """PENDIENTE 63 [M4]: ámbito, inquilinos (GUID), certificado y su clave, y asignación del portal."""
+    from app.services.auth_service.entra import AMBITOS, lista, validar_par_de_certificado
+    if data.get("ambito") is not None and data["ambito"] not in AMBITOS:
+        raise error(422, "sso_ambito_no_valido")
+    if data.get("entra_tenant_ids") is not None:
+        ids = lista(data["entra_tenant_ids"])
+        if any(not _GUID.fullmatch(i) for i in ids):
+            raise error(422, "sso_inquilino_no_valido")
+        data["entra_tenant_ids"] = ",".join(ids) or None
+    for campo in ("oidc_client_certificate", "oidc_client_private_key"):
+        if isinstance(data.get(campo), str):
+            data[campo] = data[campo].strip() or None
+    if data.get("oidc_client_certificate") or data.get("oidc_client_private_key"):
+        from app.core.encryption import decrypt_value
+        cert = _dato(data, actual, "oidc_client_certificate")
+        clave = data.get("oidc_client_private_key")
+        if clave is None and getattr(actual, "oidc_client_private_key", None):
+            clave = decrypt_value(actual.oidc_client_private_key)
+        validar_par_de_certificado(cert, clave)
+    if data.get("asignacion_de_clientes") is not None:
+        data["asignacion_de_clientes"] = _validar_asignacion(data["asignacion_de_clientes"])
+
+
+def _comprobar_clientes_asignados(db: Session, config) -> None:
+    """Cada cliente de la asignación del portal es de la empresa del proveedor (si no, 422)."""
+    import json as _json
+    from app.models.clients import Client
+    mapa = _json.loads(config.asignacion_de_clientes) if config.asignacion_de_clientes else {}
+    ids = set((mapa.get("grupos") or {}).values()) | set((mapa.get("dominios") or {}).values())
+    if not ids:
+        return
+    validos = {c for (c,) in db.query(Client.id).filter(Client.id.in_(ids),
+                                                          Client.organization_id == config.organization_id)}
+    if ids - validos:
+        raise error(422, "sso_asignacion_no_valida")
+
+
 # ── SSO ───────────────────────────────────────────────────────────────────────
 
-def _guardar_secreto(db: Session, config, secreto, *, actor_id=None) -> None:
-    """El secreto OIDC, en el almacén común (D-16 resto completo, migración 258). No confirma."""
+def _guardar_secreto(db: Session, config, secreto, *, actor_id=None, clave: str = "oidc_client_secret") -> None:
+    """El secreto OIDC (o la clave privada del certificado), en el almacén común cifrado (D-16). No confirma."""
     if not secreto:
         return
     from app.services.integration_credentials_service import CONEXION_SSO, guardar_secreto_de_conexion
-    guardar_secreto_de_conexion(db, proveedor=CONEXION_SSO, conexion_id=config.id, clave="oidc_client_secret",
+    guardar_secreto_de_conexion(db, proveedor=CONEXION_SSO, conexion_id=config.id, clave=clave,
                                 valor=str(secreto), organization_id=config.organization_id, actor_id=actor_id)
 
 
@@ -284,19 +366,37 @@ def create_sso_config(payload, current_user, db: Session) -> dict:
     if not data.get("organization_id") and not getattr(current_user, "is_superadmin", False):
         raise error(403, "sso_otra_empresa", detail="Un SSO sin empresa solo lo crea la plataforma")
     secreto = data.pop("oidc_client_secret", None)
+    clave_privada = data.pop("oidc_client_private_key", None)
+    if data.get("asignacion_de_clientes") is not None:
+        data["asignacion_de_clientes"] = _json.dumps(data["asignacion_de_clientes"]) if data["asignacion_de_clientes"] else None
     config = SSOConfig(created_by=current_user.id, **data)
     db.add(config)
     db.flush()  # el id existe antes de auditarlo (y antes de colgarle su secreto)
+    _comprobar_clientes_asignados(db, config)
     _guardar_secreto(db, config, secreto, actor_id=current_user.id)
+    _guardar_secreto(db, config, clave_privada, actor_id=current_user.id, clave="oidc_client_private_key")
     if secreto:
         data["oidc_client_secret"] = secreto   # solo para la auditoría de abajo, que lo enmascara
+    if clave_privada:
+        data["oidc_client_private_key"] = clave_privada
     # GRC: del secreto solo consta que se puso; nunca su valor.
     audit_log(db, current_user, "CREATE", "sso_configs", config.id, payload.provider,
-              new_values={k: ("***" if k == "oidc_client_secret" and v else
-                              "(certificado)" if k == "saml_certificate" and v else getattr(v, "value", v))
+              new_values={k: ("***" if k in _SECRETOS and v else
+                              "(certificado)" if k in _CERTIFICADOS and v else getattr(v, "value", v))
                           for k, v in data.items()})
     db.commit()
     return serialize_sso(config)
+
+
+def _guardar_secretos_de_edicion(db: Session, config, data: dict, actor_id) -> list:
+    """Saca de `data` el secreto y la clave privada; guarda los que llegan con valor (vacío = se queda el que hay)."""
+    cambiados = []
+    for campo in _SECRETOS:
+        valor = data.pop(campo, None)
+        if valor:
+            _guardar_secreto(db, config, valor, actor_id=actor_id, clave=campo)
+            cambiados.append(campo)
+    return cambiados
 
 
 def update_sso_config(config_id: str, payload, current_user, db: Session) -> dict:
@@ -310,27 +410,21 @@ def update_sso_config(config_id: str, payload, current_user, db: Session) -> dic
     data = validar_entrada_sso(data, config.provider, actual=config)  # incidencia 9 (23-11-2026)
     if "role_mapping" in data and data["role_mapping"] is not None:
         data["role_mapping"] = _json.dumps(data["role_mapping"])
-    if "oidc_client_secret" in data:
-        secreto = data.pop("oidc_client_secret")
-        if secreto:   # vacío = se queda el que hay
-            _guardar_secreto(db, config, secreto, actor_id=getattr(current_user, "id", None))
-            data_secreto = True
-        else:
-            data_secreto = False
-    else:
-        data_secreto = False
+    if "asignacion_de_clientes" in data:
+        data["asignacion_de_clientes"] = _json.dumps(data["asignacion_de_clientes"]) if data["asignacion_de_clientes"] else None
+    cambiados = _guardar_secretos_de_edicion(db, config, data, getattr(current_user, "id", None))
     for k, v in data.items():
         setattr(config, k, v)
     if "organization_id" in data:
         from app.services.integration_credentials_service import CONEXION_SSO, mover_secretos_de_conexion
         mover_secretos_de_conexion(db, CONEXION_SSO, config.id, config.organization_id)
-    if data_secreto:
-        data["oidc_client_secret"] = "***"   # solo para la auditoría de abajo
+    _comprobar_clientes_asignados(db, config)
+    data.update({k: "***" for k in cambiados})   # solo para la auditoría de abajo
     # Revisión GRC 2026-11b: crear SSO se auditaba; cambiarlo (o rotar su
     # secreto) y borrarlo, no. Del secreto sólo consta que cambió.
     audit_log(db, current_user, "UPDATE", "sso_configs", config.id, config.provider,
-              new_values={k: ("***" if k == "oidc_client_secret" else
-                              "(certificado)" if k == "saml_certificate" and v else v) for k, v in data.items()})
+              new_values={k: ("***" if k in _SECRETOS else
+                              "(certificado)" if k in _CERTIFICADOS and v else v) for k, v in data.items()})
     db.commit()
     return serialize_sso(config)
 

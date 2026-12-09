@@ -70,7 +70,7 @@ def _ofrece_el_dominio(config, dominio: str) -> bool:
     return dominio in dominios
 
 
-def get_active_sso_providers(db: Session, request=None, dominio: Optional[str] = None):
+def get_active_sso_providers(db: Session, request=None, dominio: Optional[str] = None, ambito: str = "app"):
     """Return list of active SSO provider dicts.
 
     En modo `email_selector` (con `request`) solo los del dominio de `dominio`
@@ -81,7 +81,7 @@ def get_active_sso_providers(db: Session, request=None, dominio: Optional[str] =
     from sqlalchemy import or_, select
     from app.models.mfa import Organization
     consulta = db.query(SSOConfig).filter(
-        SSOConfig.is_active == True, SSOConfig.is_deleted == False,
+        SSOConfig.is_active == True, SSOConfig.is_deleted == False, SSOConfig.ambito == ambito,  # PENDIENTE 63
         # Revision multitenant 2026-11b: ni los de empresas desactivadas…
         or_(SSOConfig.organization_id.is_(None),
             SSOConfig.organization_id.in_(select(Organization.id).where(Organization.is_active == True))))  # noqa: E712
@@ -147,11 +147,18 @@ def get_saml_health(db: Session, organization_id: str):
     return out
 
 
-def get_sso_config_or_404(db: Session, config_id: str):
-    """Return an active SSOConfig or raise 404."""
-    config = db.query(SSOConfig).filter(
-        SSOConfig.id == config_id, SSOConfig.is_active == True
-    ).first()
+def get_sso_config_or_404(db: Session, config_id: str, ambito: Optional[str] = None):
+    """Return an active SSOConfig or raise 404.
+
+    PENDIENTE 63 [M4]: con `ambito` (`app` o `portal`), uno del otro ámbito tampoco existe aquí: el SSO del portal
+    no abre sesión de personal ni al revés.
+    """
+    consulta = db.query(SSOConfig).filter(
+        SSOConfig.id == config_id, SSOConfig.is_active == True, SSOConfig.is_deleted == False  # noqa: E712
+    )
+    if ambito is not None:
+        consulta = consulta.filter(SSOConfig.ambito == ambito)
+    config = consulta.first()
     if not config:
         raise error(404, "no_encontrado", detail="SSO no encontrado", que="configuracion_sso")
     return config

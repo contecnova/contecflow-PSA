@@ -1491,6 +1491,15 @@ const zh: Record<string, string> = {
   "err_srv.rgpd_sin_copia": "此请求没有数据副本",
   "err_srv.rgpd_copia_caducada": "数据副本已在 {{dias}} 天后过期并被删除：请重新提交请求",
   "err_srv.rgpd_tipo_no_soportado": "该请求类型不可用",
+  "err_srv.sso_inquilino_no_permitido": "您的 Microsoft 帐户属于其他组织（租户），无法在此登录",
+  "err_srv.sso_emisor_no_valido": "令牌颁发者与 SSO 提供商租户不匹配",
+  "err_srv.sso_portal_sin_cliente": "您的帐户未分配给任何门户客户：请联系您的联系人获取访问权限",
+  "err_srv.sso_sin_autoalta": "此登录没有帐户，且不会自动创建：请申请访问权限",
+  "err_srv.sso_dominio_no_permitido": "此 SSO 提供商不允许该电子邮件域",
+  "err_srv.sso_identidad_distinta": "此账户已关联到 SSO 提供商的其他身份",
+  "err_srv.sso_login_error": "无法完成 SSO 登录",
+  "err_srv.sso_state_caducado": "登录已过期或已被使用：请重试",
+  "err_srv.usuario_desactivado": "此帐户已停用",
 }
 
 export default zh
