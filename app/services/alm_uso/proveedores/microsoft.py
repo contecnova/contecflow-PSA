@@ -124,6 +124,42 @@ def _servicios_de_planes(planes: list, extra: dict) -> set:
     return salida
 
 
+def _upn_de_fila(f: dict) -> str:
+    """UPN en minúsculas de una fila de informe ('' si no lo hay)."""
+    return (f.get("User Principal Name") or "").strip().lower()
+
+
+def _uso_de_servicios_o365(filas: list[dict], salida: dict) -> int:
+    """Último uso de cada servicio (`COLUMNAS_O365`) por UPN en `salida`. Devuelve las filas con nombre oculto."""
+    ocultos = 0
+    for f in filas:
+        upn = _upn_de_fila(f)
+        if "@" not in upn:
+            ocultos += 1
+            continue
+        d = salida.setdefault(upn, {})
+        for col, servicio in COLUMNAS_O365.items():
+            v = a_fecha_hora(f.get(col))
+            if v is not None:
+                d[servicio] = v
+    return ocultos
+
+
+def _uso_de_apps_de_escritorio(filas: list[dict], salida: dict) -> int:
+    """Último uso de las apps de escritorio (Windows o Mac) por UPN. Devuelve las filas con nombre oculto."""
+    ocultos = 0
+    for f in filas:
+        upn = _upn_de_fila(f)
+        if "@" not in upn:
+            ocultos += 1
+            continue
+        escritorio = any((f.get(c) or "").strip().lower() == "yes" for c in ("Windows", "Mac"))
+        v = a_fecha_hora(f.get("Last Activity Date"))
+        if escritorio and v is not None:
+            salida.setdefault(upn, {})["apps_escritorio"] = v
+    return ocultos
+
+
 class Microsoft365(ProveedorDeUso):
     clave = "m365"
     etiqueta = "Microsoft 365 / Entra ID"
@@ -207,26 +243,9 @@ class Microsoft365(ProveedorDeUso):
         try:
             filas = _csv(ctx.http.obtener_texto(f"{g}/reports/getOffice365ActiveUserDetail(period='{periodo}')",
                                                 headers=h))
-            for f in filas:
-                upn = (f.get("User Principal Name") or "").strip().lower()
-                if "@" not in upn:
-                    ocultos += 1
-                    continue
-                d = salida.setdefault(upn, {})
-                for col, servicio in COLUMNAS_O365.items():
-                    v = a_fecha_hora(f.get(col))
-                    if v is not None:
-                        d[servicio] = v
+            ocultos += _uso_de_servicios_o365(filas, salida)
             filas = _csv(ctx.http.obtener_texto(f"{g}/reports/getM365AppUserDetail(period='{periodo}')", headers=h))
-            for f in filas:
-                upn = (f.get("User Principal Name") or "").strip().lower()
-                if "@" not in upn:
-                    ocultos += 1
-                    continue
-                escritorio = any((f.get(c) or "").strip().lower() == "yes" for c in ("Windows", "Mac"))
-                v = a_fecha_hora(f.get("Last Activity Date"))
-                if escritorio and v is not None:
-                    salida.setdefault(upn, {})["apps_escritorio"] = v
+            ocultos += _uso_de_apps_de_escritorio(filas, salida)
         except ErrorDeConector as e:
             if e.codigo not in ("FORBIDDEN", "NOT_FOUND", "BAD_REQUEST"):
                 raise

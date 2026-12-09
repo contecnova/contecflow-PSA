@@ -107,6 +107,59 @@ def listar(db: Session, org_id: str) -> list[dict]:
     return salida
 
 
+def _aplicar_fiabilidad(c: ALMUsoConexion, datos: dict) -> None:
+    if "fiabilidad" not in datos:
+        return
+    f = datos.get("fiabilidad") or None
+    if f is not None and f not in FIABILIDADES:
+        raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_RELIABILITY", "message": texto("alm_uso.error.ALM_USAGE_BAD_RELIABILITY")})
+    c.fiabilidad = f
+
+
+def _aplicar_opciones(c: ALMUsoConexion, p, datos: dict) -> None:
+    """Opciones del proveedor: solo las que declara (`p.opciones`)."""
+    if "configuracion" not in datos:
+        return
+    cfg = datos.get("configuracion") or {}
+    if not isinstance(cfg, dict):
+        raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS", "message": texto("alm_uso.error.ALM_USAGE_BAD_OPTIONS")})
+    validas = {k for k, _ in p.opciones}
+    desconocidas = sorted(set(cfg) - validas)
+    if desconocidas:
+        raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS",
+                                   "message": texto("alm_uso.error.opciones_desconocidas", opciones=", ".join(desconocidas))})
+    c.configuracion = volcar_json(cfg)
+
+
+def _guardar_credenciales(db: Session, usuario, org: str, p, datos: dict) -> list[str]:
+    """Guarda las credenciales recibidas (vacío = borrar) y devuelve las claves cambiadas."""
+    from app.services.integration_credentials_service import set_credential
+    cambiadas: list[str] = []
+    if not (p.credencial and isinstance(datos.get("credenciales"), dict)):
+        return cambiadas
+    from app.services.integration_credentials_service import PROVIDER_REGISTRY
+    validas = {f[0] for f in PROVIDER_REGISTRY[p.credencial]["fields"]}
+    for k, v in datos["credenciales"].items():
+        if k not in validas:
+            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_CREDENTIAL", "message": texto("alm_uso.error.campo_desconocido", campo=k)})
+        set_credential(db, p.credencial, k, (v or "").strip() or None, org, usuario.id)
+        cambiadas.append(k)
+    return cambiadas
+
+
+def _aplicar_activa(db: Session, c: ALMUsoConexion, p, org: str, datos: dict) -> None:
+    """Activar exige tener todas las credenciales obligatorias."""
+    if "activa" not in datos:
+        return
+    activar = bool(datos["activa"])
+    if activar and p.credencial:
+        faltan = _faltan(p, credenciales(db, p.credencial, org))
+        if faltan:
+            raise ErrorDeDominio(422, {"code": "ALM_USAGE_MISSING_CREDENTIALS",
+                                       "message": texto("alm_uso.error.faltan_credenciales", campos=", ".join(faltan)), "faltan": faltan})
+    c.activa = activar
+
+
 def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
     """Crea o cambia la conexión de una fuente: activa, fiabilidad, opciones y credenciales.
 
@@ -114,7 +167,6 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
     una clave ausente no se toca (así un secreto no se reescribe sin querer).
     """
     from app.services.audit import audit_log
-    from app.services.integration_credentials_service import set_credential
     org = exigir_org(getattr(usuario, "organization_id", None))
     p = proveedor(clave)
     c = _conexion(db, org, clave)
@@ -122,39 +174,11 @@ def guardar(db: Session, usuario, clave: str, datos: dict) -> dict:
     if nueva:
         c = ALMUsoConexion(organization_id=org, proveedor=clave, activa=False, created_by=usuario.id)
         db.add(c)
-    if "fiabilidad" in datos:
-        f = datos.get("fiabilidad") or None
-        if f is not None and f not in FIABILIDADES:
-            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_RELIABILITY", "message": texto("alm_uso.error.ALM_USAGE_BAD_RELIABILITY")})
-        c.fiabilidad = f
-    if "configuracion" in datos:
-        cfg = datos.get("configuracion") or {}
-        if not isinstance(cfg, dict):
-            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS", "message": texto("alm_uso.error.ALM_USAGE_BAD_OPTIONS")})
-        validas = {k for k, _ in p.opciones}
-        desconocidas = sorted(set(cfg) - validas)
-        if desconocidas:
-            raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_OPTIONS",
-                                       "message": texto("alm_uso.error.opciones_desconocidas", opciones=", ".join(desconocidas))})
-        c.configuracion = volcar_json(cfg)
+    _aplicar_fiabilidad(c, datos)
+    _aplicar_opciones(c, p, datos)
     db.flush()
-    cambiadas = []
-    if p.credencial and isinstance(datos.get("credenciales"), dict):
-        from app.services.integration_credentials_service import PROVIDER_REGISTRY
-        validas = {f[0] for f in PROVIDER_REGISTRY[p.credencial]["fields"]}
-        for k, v in datos["credenciales"].items():
-            if k not in validas:
-                raise ErrorDeDominio(422, {"code": "ALM_USAGE_BAD_CREDENTIAL", "message": texto("alm_uso.error.campo_desconocido", campo=k)})
-            set_credential(db, p.credencial, k, (v or "").strip() or None, org, usuario.id)
-            cambiadas.append(k)
-    if "activa" in datos:
-        activar = bool(datos["activa"])
-        if activar and p.credencial:
-            faltan = _faltan(p, credenciales(db, p.credencial, org))
-            if faltan:
-                raise ErrorDeDominio(422, {"code": "ALM_USAGE_MISSING_CREDENTIALS",
-                                           "message": texto("alm_uso.error.faltan_credenciales", campos=", ".join(faltan)), "faltan": faltan})
-        c.activa = activar
+    cambiadas = _guardar_credenciales(db, usuario, org, p, datos)
+    _aplicar_activa(db, c, p, org, datos)
     audit_log(db, usuario, "CREATE" if nueva else "UPDATE", "alm_uso_conexion", c.id, p.etiqueta,
               new_values={"activa": c.activa, "fiabilidad": c.fiabilidad, "credenciales_cambiadas": cambiadas,
                           "opciones": sorted((cargar_json(c.configuracion, {}) or {}).keys())})

@@ -94,7 +94,7 @@ puede alargarlo en el calendario). Impacto: crítico / alto / medio / bajo. Las 
 
 | # | Tarea | Estado medido / prueba | Impacto | Esfuerzo |
 |---|---|---|---|---|
-| 61 | Refactorizar las 283 funciones complejas registradas hasta dejar la lista vacía | `tests/test_complejidad_no_empeora.py` — **En curso 09-12: quedan 104 de 283; hechos módulos cmdb_software (formatos, avisos, catálogo, importación); reservados por el agente T (los demás agentes, no tocar): ai_chat, ai_modules, ai_provider_service, auditorias, bi_*, bookings_service, bpmn_gobierno, cab_service, clientes_internos, conocimiento, cmdb_software, db/session.py** | Alto | 5–8 días |
+| 61 | Refactorizar las 283 funciones complejas registradas hasta dejar la lista vacía | `tests/test_complejidad_no_empeora.py` — **En curso 09-12: quedan 98 de 283; hechos módulos cmdb_software (formatos, avisos, catálogo, importación), alm_uso; reservados por el agente T (los demás agentes, no tocar): ai_chat, ai_modules, ai_provider_service, auditorias, bi_*, bookings_service, bpmn_gobierno, cab_service, clientes_internos, conocimiento, cmdb_software, db/session.py** | Alto | 5–8 días |
 | 62 | Test completo final (toda la suite, PostgreSQL y extremo a extremo), corregir y subir | Medir además: (a) contadores de guardas (23); (b) 06-12 en Docker PostgreSQL llegó a «too many clients» (100 de 100) con la API `unhealthy` y la migración 268 esperando: tras reiniciar API, worker y beat bajó a 19; buscar la fuga de conexiones | Obligatorio | 1–2 días |
 
 **Total aproximado: 57–89 jornadas (unas 11–18 semanas).** Más incertidumbre en 47, 52, 54, 55, 57 y 61.

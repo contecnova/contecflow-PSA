@@ -72,6 +72,34 @@ def _dias_de_ausencia(periodos: list, desde: date, hasta: date) -> int:
     return len(dias)
 
 
+def _servicios_mas_recientes(evidencias: list[ALMUsoEvidencia]) -> dict:
+    """`{servicio: último uso}` combinando todas las evidencias (gana el más reciente)."""
+    servicios: dict = {}
+    for e in evidencias:
+        for k, v in (cargar_json(e.servicios, {}) or {}).items():
+            if v and (k not in servicios or v > servicios[k]):
+                servicios[k] = v
+    return servicios
+
+
+def _clasificar(u: Umbrales, ultimo, efectivos: int, frecuencia, solo_presencia: bool,
+                cuenta_desactivada: bool) -> tuple[str, str]:
+    """(estado, motivo) según los umbrales; el orden de las reglas es el de prioridad."""
+    if solo_presencia and not cuenta_desactivada:
+        return "sin_datos", "instalada_sin_medida_de_uso"
+    if cuenta_desactivada:
+        return "sin_uso", "cuenta_desactivada"
+    if ultimo is None and efectivos < u.dias_infrautilizada:
+        return "sin_datos", "asignacion_reciente_sin_uso"
+    if efectivos >= u.dias_sin_uso:
+        return "sin_uso", ("nunca_usada" if ultimo is None else "sin_uso_en_plazo")
+    if ultimo is None or efectivos >= u.dias_infrautilizada:
+        return "infrautilizada", ("nunca_usada" if ultimo is None else "uso_antiguo")
+    if frecuencia is not None and u.dias_activos_minimos and frecuencia < u.dias_activos_minimos:
+        return "infrautilizada", "frecuencia_baja"
+    return "en_uso", "uso_reciente"
+
+
 def evaluar(evidencias: list[ALMUsoEvidencia], u: Umbrales, hoy: date, *, referencia: Optional[date] = None,
             ausencias: Optional[list] = None) -> dict:
     """El estado de uso de UN titular con UNA licencia a partir de sus evidencias."""
@@ -90,11 +118,7 @@ def evaluar(evidencias: list[ALMUsoEvidencia], u: Umbrales, hoy: date, *, refere
     desactualizados = leido < ahora() - timedelta(days=u.dias_datos_antiguos)
     cuenta_desactivada = any((cargar_json(e.detalle, {}) or {}).get("cuenta_activa") is False
                              and e.vista_en_ultima_lectura for e in evidencias)
-    servicios: dict = {}
-    for e in evidencias:
-        for k, v in (cargar_json(e.servicios, {}) or {}).items():
-            if v and (k not in servicios or v > servicios[k]):
-                servicios[k] = v
+    servicios = _servicios_mas_recientes(evidencias)
     fuentes = [{"fuente": e.fuente, "ultimo_uso": _iso(aware(e.ultimo_uso_at)), "fiabilidad": e.fiabilidad,
                 "leido_at": _iso(aware(e.leido_at)), "frecuencia": e.frecuencia, "periodo_dias": e.periodo_dias,
                 "asignada_en_fuente": e.asignada_en_fuente, "vista": e.vista_en_ultima_lectura,
@@ -108,20 +132,7 @@ def evaluar(evidencias: list[ALMUsoEvidencia], u: Umbrales, hoy: date, *, refere
 
     frecuencia = mejor.frecuencia
     solo_presencia = ultimo is None and all((cargar_json(e.detalle, {}) or {}).get("solo_presencia") for e in evidencias)
-    if solo_presencia and not cuenta_desactivada:
-        estado, motivo = "sin_datos", "instalada_sin_medida_de_uso"
-    elif cuenta_desactivada:
-        estado, motivo = "sin_uso", "cuenta_desactivada"
-    elif ultimo is None and efectivos < u.dias_infrautilizada:
-        estado, motivo = "sin_datos", "asignacion_reciente_sin_uso"
-    elif efectivos >= u.dias_sin_uso:
-        estado, motivo = "sin_uso", ("nunca_usada" if ultimo is None else "sin_uso_en_plazo")
-    elif ultimo is None or efectivos >= u.dias_infrautilizada:
-        estado, motivo = "infrautilizada", ("nunca_usada" if ultimo is None else "uso_antiguo")
-    elif (frecuencia is not None and u.dias_activos_minimos and frecuencia < u.dias_activos_minimos):
-        estado, motivo = "infrautilizada", "frecuencia_baja"
-    else:
-        estado, motivo = "en_uso", "uso_reciente"
+    estado, motivo = _clasificar(u, ultimo, efectivos, frecuencia, solo_presencia, cuenta_desactivada)
     return {"estado": estado, "motivo": motivo, "ultimo_uso": _iso(ultimo), "dias_sin_uso": dias,
             "dias_sin_uso_efectivos": efectivos, "dias_ausencia": dias_aus, "en_ausencia": en_ausencia,
             "frecuencia": frecuencia, "periodo_dias": mejor.periodo_dias, "fuente": mejor.fuente,

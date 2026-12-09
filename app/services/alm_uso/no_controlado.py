@@ -100,39 +100,53 @@ def _anotar(c: ALMSoftwareNoControlado, origen: str, *, usuarios: int = 0, dispo
     c.ultima_vez = hoy
 
 
+def _grupo(grupos: dict, clave: str, nombre: str) -> dict:
+    return grupos.setdefault(clave, {"nombre": nombre, "usuarios": set(), "equipos": set(), "productos": set()})
+
+
+def _sumar(grupos: dict, ignorados: set, idx, fuente: str, nombre, producto, usuario=None, equipo=None) -> None:
+    """Suma una aparición al grupo de su nombre normalizado."""
+    clave = normalizar(nombre)
+    # Ya está en ALM con ese nombre (aunque el mapeo sea ambiguo): no es «no controlado».
+    if not clave or (fuente, producto) in ignorados or clave in idx.por_nombre:
+        return
+    g = _grupo(grupos, clave, nombre)
+    if usuario:
+        g["usuarios"].add(usuario)
+    if equipo:
+        g["equipos"].add(equipo)
+    g["productos"].add(producto)
+
+
+def _sumar_aplicacion(grupos: dict, idx, a) -> None:
+    """Una aplicación del proveedor (con su número de usuarios) que no está en ALM."""
+    lic, ignorado = idx.licencia(a.nombre, a.nombre, None)
+    if lic is None and not ignorado and normalizar(a.nombre) not in idx.por_nombre:
+        g = _grupo(grupos, normalizar(a.nombre), a.nombre)
+        g["productos"].add(a.nombre)
+        g["n_usuarios"] = max(g.get("n_usuarios", 0), a.usuarios)
+
+
+def _agrupar_lectura(db: Session, org: str, fuente: str, idx, r, apps_sin_licencia: list) -> dict:
+    """`{clave: grupo}` de lo leído que no tiene licencia en ALM."""
+    ignorados = _ignorados(db, org)
+    grupos: dict = {}
+    for ev in r.evidencias:
+        lic, ignorado = idx.licencia(ev.producto, ev.nombre_producto, ev.sku)
+        if lic is None and not ignorado and (ev.asignada or ev.ultimo_uso):
+            _sumar(grupos, ignorados, idx, fuente, ev.nombre_producto or ev.producto, ev.producto, usuario=ev.titular)
+    for a in r.aplicaciones:
+        _sumar_aplicacion(grupos, idx, a)
+    for nombre, equipo, _usuario in apps_sin_licencia:
+        _sumar(grupos, ignorados, idx, fuente, nombre, normalizar(nombre)[:255], usuario=None, equipo=equipo)
+    return grupos
+
+
 def registrar_de_lectura(db: Session, org: str, fuente: str, idx, r, apps_sin_licencia: list) -> int:
     """Candidatos de una lectura de una fuente de uso (productos, aplicaciones y software sin licencia)."""
     if fuente == "contecflow":
         return 0   # la propia plataforma no es software «no controlado»
-    ignorados = _ignorados(db, org)
-    grupos: dict = {}
-
-    def sumar(nombre, producto, usuario=None, equipo=None):
-        clave = normalizar(nombre)
-        # Ya está en ALM con ese nombre (aunque el mapeo sea ambiguo): no es «no controlado».
-        if not clave or (fuente, producto) in ignorados or clave in idx.por_nombre:
-            return
-        g = grupos.setdefault(clave, {"nombre": nombre, "usuarios": set(), "equipos": set(), "productos": set()})
-        if usuario:
-            g["usuarios"].add(usuario)
-        if equipo:
-            g["equipos"].add(equipo)
-        g["productos"].add(producto)
-
-    for ev in r.evidencias:
-        lic, ignorado = idx.licencia(ev.producto, ev.nombre_producto, ev.sku)
-        if lic is None and not ignorado and (ev.asignada or ev.ultimo_uso):
-            sumar(ev.nombre_producto or ev.producto, ev.producto, usuario=ev.titular)
-    for a in r.aplicaciones:
-        lic, ignorado = idx.licencia(a.nombre, a.nombre, None)
-        if lic is None and not ignorado and normalizar(a.nombre) not in idx.por_nombre:
-            g = grupos.setdefault(normalizar(a.nombre), {"nombre": a.nombre, "usuarios": set(), "equipos": set(),
-                                                         "productos": set()})
-            g["productos"].add(a.nombre)
-            g["n_usuarios"] = max(g.get("n_usuarios", 0), a.usuarios)
-    for nombre, equipo, usuario in apps_sin_licencia:
-        sumar(nombre, normalizar(nombre)[:255], usuario=None, equipo=equipo)
-
+    grupos = _agrupar_lectura(db, org, fuente, idx, r, apps_sin_licencia)
     if not grupos:
         return 0
     from app.models.alm_uso import ALMSoftwareNoControlado as M

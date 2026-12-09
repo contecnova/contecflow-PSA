@@ -217,6 +217,60 @@ def _titular_de_equipo(d: Dispositivo) -> str:
     return ((d.serie or "").strip() or (d.nombre or "").strip() or f"id:{d.externo_id}").lower()[:320]
 
 
+def _evidencia_de_equipo(db: Session, idx: Indices, previas: dict, titular: str, producto: str,
+                         contador: dict) -> ALMUsoEvidencia:
+    """La evidencia del equipo para `producto`: la ya guardada o una nueva."""
+    fila = previas.get(producto)
+    if fila is None:
+        fila = ALMUsoEvidencia(organization_id=idx.org, fuente=idx.fuente, titular_tipo=TITULAR_DISPOSITIVO,
+                               titular_externo=titular, producto=producto)
+        db.add(fila)
+        contador["nuevas"] += 1
+    else:
+        contador["actualizadas"] += 1
+    return fila
+
+
+def _guardar_app(db: Session, idx: Indices, conexion, fiabilidad: str, app, producto: str, titular: str,
+                 previas: dict, activo, usuario, leido_at: datetime, contador: dict, sin_licencia: list) -> None:
+    """Evidencia de una aplicación instalada en el equipo y, si tiene licencia, su instalación."""
+    license_id, ignorado = idx.licencia(producto, app.nombre, None)
+    if license_id is None and not ignorado:
+        contador["sin_licencia"] += 1
+        sin_licencia.append((app.nombre, titular, usuario))
+    fila = _evidencia_de_equipo(db, idx, previas, titular, producto, contador)
+    previo = cargar_json(fila.detalle, {}) or {}
+    _rellenar(fila, Evidencia(titular_tipo=TITULAR_DISPOSITIVO, titular=titular, producto=producto,
+                              nombre_producto=app.nombre, ultimo_uso=app.ultimo_uso, asignada=True,
+                              detalle={"version": app.version, "editor": app.editor,
+                                       "install_creada": previo.get("install_creada"),
+                                       # Instalada no es usada: sin dato de uso, no dice «sin uso».
+                                       "solo_presencia": app.ultimo_uso is None}),
+              conexion, fiabilidad, leido_at, license_id)
+    fila.asset_id = activo.id if activo else None
+    fila.user_id = usuario
+    fila.assignment_id = (idx.asignaciones.get((license_id, TITULAR_DISPOSITIVO, activo.id))
+                          if license_id and activo else None)
+    if license_id and activo:
+        _instalacion(db, idx, fila, license_id, activo.id, app.version)
+
+
+def _retirar_no_vistas(db: Session, idx: Indices, previas: dict, vistas: set, leido_at: datetime,
+                       contador: dict) -> None:
+    """Software que ya no aparece en el equipo: no visto y, si la instalación la creó la lectura, retirada."""
+    for producto, fila in previas.items():
+        if producto in vistas:
+            continue
+        fila.vista_en_ultima_lectura = False
+        fila.leido_at = leido_at
+        if fila.install_id and (cargar_json(fila.detalle, {}) or {}).get("install_creada"):
+            inst = db.query(ALMSoftwareInstall).filter(ALMSoftwareInstall.id == fila.install_id,
+                                                       ALMSoftwareInstall.organization_id == idx.org).first()
+            if inst is not None and inst.is_active:
+                inst.is_active = False
+                contador["instalaciones_retiradas"] += 1
+
+
 def guardar_dispositivos(db: Session, idx: Indices, conexion, fiabilidad: str, dispositivos: list[Dispositivo],
                          leido_at: datetime, crear_activos: bool, contador: dict) -> list[tuple]:
     """Evidencias de equipo y de su software; activos e instalaciones. Devuelve las apps sin licencia vistas."""
@@ -229,14 +283,7 @@ def guardar_dispositivos(db: Session, idx: Indices, conexion, fiabilidad: str, d
         previas = {e.producto: e for e in db.query(ALMUsoEvidencia).filter(
             ALMUsoEvidencia.organization_id == idx.org, ALMUsoEvidencia.fuente == idx.fuente,
             ALMUsoEvidencia.titular_tipo == TITULAR_DISPOSITIVO, ALMUsoEvidencia.titular_externo == titular)}
-        equipo = previas.get(PRODUCTO_EQUIPO)
-        if equipo is None:
-            equipo = ALMUsoEvidencia(organization_id=idx.org, fuente=idx.fuente, titular_tipo=TITULAR_DISPOSITIVO,
-                                     titular_externo=titular, producto=PRODUCTO_EQUIPO)
-            db.add(equipo)
-            contador["nuevas"] += 1
-        else:
-            contador["actualizadas"] += 1
+        equipo = _evidencia_de_equipo(db, idx, previas, titular, PRODUCTO_EQUIPO, contador)
         _rellenar(equipo, Evidencia(titular_tipo=TITULAR_DISPOSITIVO, titular=titular, producto=PRODUCTO_EQUIPO,
                                     nombre_producto=d.nombre, ultimo_uso=d.ultimo_contacto,
                                     detalle={**(d.detalle or {}), "usuario": d.usuario, "serie": d.serie,
@@ -251,44 +298,10 @@ def guardar_dispositivos(db: Session, idx: Indices, conexion, fiabilidad: str, d
             if not producto or producto in vistas:
                 continue
             vistas.add(producto)
-            license_id, ignorado = idx.licencia(producto, app.nombre, None)
-            if license_id is None and not ignorado:
-                contador["sin_licencia"] += 1
-                sin_licencia.append((app.nombre, titular, usuario))
-            fila = previas.get(producto)
-            if fila is None:
-                fila = ALMUsoEvidencia(organization_id=idx.org, fuente=idx.fuente, titular_tipo=TITULAR_DISPOSITIVO,
-                                       titular_externo=titular, producto=producto)
-                db.add(fila)
-                contador["nuevas"] += 1
-            else:
-                contador["actualizadas"] += 1
-            previo = cargar_json(fila.detalle, {}) or {}
-            _rellenar(fila, Evidencia(titular_tipo=TITULAR_DISPOSITIVO, titular=titular, producto=producto,
-                                      nombre_producto=app.nombre, ultimo_uso=app.ultimo_uso, asignada=True,
-                                      detalle={"version": app.version, "editor": app.editor,
-                                               "install_creada": previo.get("install_creada"),
-                                               # Instalada no es usada: sin dato de uso, no dice «sin uso».
-                                               "solo_presencia": app.ultimo_uso is None}),
-                      conexion, fiabilidad, leido_at, license_id)
-            fila.asset_id = activo.id if activo else None
-            fila.user_id = usuario
-            fila.assignment_id = (idx.asignaciones.get((license_id, TITULAR_DISPOSITIVO, activo.id))
-                                  if license_id and activo else None)
-            if license_id and activo:
-                _instalacion(db, idx, fila, license_id, activo.id, app.version)
+            _guardar_app(db, idx, conexion, fiabilidad, app, producto, titular, previas, activo, usuario,
+                         leido_at, contador, sin_licencia)
         if d.apps_leidas:
-            for producto, fila in previas.items():
-                if producto in vistas:
-                    continue
-                fila.vista_en_ultima_lectura = False
-                fila.leido_at = leido_at
-                if fila.install_id and (cargar_json(fila.detalle, {}) or {}).get("install_creada"):
-                    inst = db.query(ALMSoftwareInstall).filter(ALMSoftwareInstall.id == fila.install_id,
-                                                               ALMSoftwareInstall.organization_id == idx.org).first()
-                    if inst is not None and inst.is_active:
-                        inst.is_active = False
-                        contador["instalaciones_retiradas"] += 1
+            _retirar_no_vistas(db, idx, previas, vistas, leido_at, contador)
     return sin_licencia
 
 
