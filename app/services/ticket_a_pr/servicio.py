@@ -585,6 +585,57 @@ def _rama(run: TicketPrRun) -> str:
     return f"contecflow/{ref}-{run.id[:8]}"
 
 
+def _diff_del_build(db: Session, run, usuario, res, antes, modelo, cfg) -> Optional[tuple]:
+    """`(después, cambios)` del árbol que devolvió el motor, o `None` si el run termina aquí
+    (cancelado, fallo del motor o diff bloqueado)."""
+    _apuntar_uso(db, run, res, modelo)
+    _anadir_log(db, run, res.log)
+    if run.status == "cancelled":
+        db.commit()
+        return None
+    if not res.ok or res.arbol is None:
+        _fallo(db, run, usuario, res.codigo or "ticket_pr_motor_fallo", res.params)
+        return None
+    run.reasoning_summary = _instr.ocultar(res.texto, db, usuario)[:20000]
+    despues = _diff.quitar_ignorados(antes, res.arbol)
+    cambios = _diff.comparar(antes, despues)
+    run.diff_summary = _json(_diff.resumen(antes, cambios))
+    bloqueo = _diff.comprobar(antes, despues, cambios, protegidos=_config.protegidos(cfg),
+                              max_ficheros=int(_config.limite(cfg, "max_changed_files")),
+                              max_diff_kb=int(_config.limite(cfg, "max_diff_kb")), literales=(modelo.api_key,))
+    if bloqueo is not None:
+        _fijar_estado(run, "blocked", bloqueo.codigo, bloqueo.params)
+        _auditar(db, usuario, "TICKET_PR_BLOCKED", run, {"codigo": bloqueo.codigo, **bloqueo.params})
+        db.commit()
+        return None
+    return despues, cambios
+
+
+def _tests_del_build(db: Session, run, usuario, despues, modelo, cfg) -> bool:
+    """Los tests del repositorio, si están activados. `False` si el run termina aquí (fallo o bloqueo)."""
+    repo = db.get(TicketPrRepo, run.repo_id) if run.repo_id else None
+    if not (cfg.get("run_tests") and repo is not None and repo.test_command):
+        return True
+    try:
+        tres = _motor.obtener_motor(run.engine).ejecutar_tests(
+            _contexto(run, "", despues, modelo, cfg, "build"), repo.test_command)
+    except Exception as exc:   # noqa: BLE001
+        logger.warning("ticket_pr: fallo al ejecutar los tests de %s", run.id, exc_info=True)
+        codigo, params = _codigo_de(exc)
+        _fallo(db, run, usuario, codigo, params)
+        return False
+    run.tests_ran = True
+    run.tests_passed = bool(tres.ok)
+    run.agent_seconds = (run.agent_seconds or 0) + int(tres.segundos or 0)
+    _anadir_log(db, run, tres.log)
+    if not tres.ok and cfg.get("block_on_test_failure", True):
+        _fijar_estado(run, "blocked", "ticket_pr_bloqueo_tests", {"codigo": (tres.params or {}).get("codigo", 1)})
+        _auditar(db, usuario, "TICKET_PR_BLOCKED", run, {"codigo": "ticket_pr_bloqueo_tests"})
+        db.commit()
+        return False
+    return True
+
+
 def ejecutar_build(db: Session, run_id: str) -> Optional[str]:
     """Fase BUILD: cambios en el contenedor, diff comprobado, tests, rama + PR, cambio y CAB."""
     run = _cargar(db, run_id)
@@ -616,45 +667,12 @@ def ejecutar_build(db: Session, run_id: str) -> Optional[str]:
         return run.status
     db.refresh(run)
     run._secretos = (modelo.api_key,)
-    _apuntar_uso(db, run, res, modelo)
-    _anadir_log(db, run, res.log)
-    if run.status == "cancelled":
-        db.commit()
+    diff = _diff_del_build(db, run, usuario, res, antes, modelo, cfg)
+    if diff is None:
         return run.status
-    if not res.ok or res.arbol is None:
-        _fallo(db, run, usuario, res.codigo or "ticket_pr_motor_fallo", res.params)
+    despues, cambios = diff
+    if not _tests_del_build(db, run, usuario, despues, modelo, cfg):
         return run.status
-    run.reasoning_summary = _instr.ocultar(res.texto, db, usuario)[:20000]
-    despues = _diff.quitar_ignorados(antes, res.arbol)
-    cambios = _diff.comparar(antes, despues)
-    run.diff_summary = _json(_diff.resumen(antes, cambios))
-    bloqueo = _diff.comprobar(antes, despues, cambios, protegidos=_config.protegidos(cfg),
-                              max_ficheros=int(_config.limite(cfg, "max_changed_files")),
-                              max_diff_kb=int(_config.limite(cfg, "max_diff_kb")), literales=(modelo.api_key,))
-    if bloqueo is not None:
-        _fijar_estado(run, "blocked", bloqueo.codigo, bloqueo.params)
-        _auditar(db, usuario, "TICKET_PR_BLOCKED", run, {"codigo": bloqueo.codigo, **bloqueo.params})
-        db.commit()
-        return run.status
-    repo = db.get(TicketPrRepo, run.repo_id) if run.repo_id else None
-    if cfg.get("run_tests") and repo is not None and repo.test_command:
-        try:
-            tres = _motor.obtener_motor(run.engine).ejecutar_tests(
-                _contexto(run, "", despues, modelo, cfg, "build"), repo.test_command)
-        except Exception as exc:   # noqa: BLE001
-            logger.warning("ticket_pr: fallo al ejecutar los tests de %s", run_id, exc_info=True)
-            codigo, params = _codigo_de(exc)
-            _fallo(db, run, usuario, codigo, params)
-            return run.status
-        run.tests_ran = True
-        run.tests_passed = bool(tres.ok)
-        run.agent_seconds = (run.agent_seconds or 0) + int(tres.segundos or 0)
-        _anadir_log(db, run, tres.log)
-        if not tres.ok and cfg.get("block_on_test_failure", True):
-            _fijar_estado(run, "blocked", "ticket_pr_bloqueo_tests", {"codigo": (tres.params or {}).get("codigo", 1)})
-            _auditar(db, usuario, "TICKET_PR_BLOCKED", run, {"codigo": "ticket_pr_bloqueo_tests"})
-            db.commit()
-            return run.status
     db.commit()
     db.refresh(run)
     if run.status == "cancelled":

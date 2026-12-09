@@ -93,6 +93,31 @@ def casa(ruta: str, patrones: Iterable[str]) -> Optional[str]:
 
 # ── Tar ──────────────────────────────────────────────────────────────────────
 
+def _nombre_en_el_arbol(nombre: str, quitar_prefijo: bool) -> Optional[str]:
+    """Sin la carpeta de prefijo si se pide; `None` si lo que queda está vacío (la propia carpeta)."""
+    if not quitar_prefijo:
+        return nombre
+    return (nombre.split("/", 1)[1] if "/" in nombre else "") or None
+
+
+def _destino_del_miembro(m, nombre: str, excluir: tuple) -> tuple[Optional[str], Optional[str]]:
+    """`(ruta, None)` se copia; `(clave, motivo)` se rechaza; `(None, None)` se ignora."""
+    if m.isdir():
+        return None, None
+    ruta = ruta_segura(nombre)
+    if ruta is None:
+        return nombre[:300], "ruta"
+    if ruta == ".git" or ruta.startswith(".git/"):
+        return None, None
+    if m.issym() or m.islnk():
+        return ruta, "enlace"
+    if not m.isfile():
+        return ruta, "tipo"
+    if excluir and casa(ruta, excluir):
+        return None, None
+    return ruta, None
+
+
 def leer_tar(datos: bytes, *, quitar_prefijo: bool = False, max_bytes: int = 200 * 1024 * 1024,
              excluir: Iterable[str] = ()) -> Arbol:
     """`{ruta: Fichero}` desde un tar (o tar.gz). Nunca escribe al disco.
@@ -106,26 +131,14 @@ def leer_tar(datos: bytes, *, quitar_prefijo: bool = False, max_bytes: int = 200
     excluir = tuple(excluir)
     with tarfile.open(fileobj=io.BytesIO(datos), mode="r:*") as tar:
         for m in tar:
-            nombre = m.name
-            if quitar_prefijo:
-                nombre = nombre.split("/", 1)[1] if "/" in nombre else ""
-                if not nombre:
-                    continue
-            if m.isdir():
+            nombre = _nombre_en_el_arbol(m.name, quitar_prefijo)
+            if nombre is None:
                 continue
-            ruta = ruta_segura(nombre)
+            ruta, motivo = _destino_del_miembro(m, nombre, excluir)
+            if motivo is not None:
+                arbol.rechazados[ruta] = motivo
+                continue
             if ruta is None:
-                arbol.rechazados[nombre[:300]] = "ruta"
-                continue
-            if ruta == ".git" or ruta.startswith(".git/"):
-                continue
-            if m.issym() or m.islnk():
-                arbol.rechazados[ruta] = "enlace"
-                continue
-            if not m.isfile():
-                arbol.rechazados[ruta] = "tipo"
-                continue
-            if excluir and casa(ruta, excluir):
                 continue
             total += m.size
             if total > max_bytes:
@@ -315,20 +328,24 @@ class Bloqueo:
     params: dict
 
 
-def comprobar(antes: Arbol, despues: Arbol, cambios: list[Cambio], *, protegidos: Iterable[str],
-              max_ficheros: int, max_diff_kb: int, literales: Iterable[str] = ()) -> Optional[Bloqueo]:
-    """El primer motivo para NO abrir el PR, o None si el diff se puede proponer."""
+def _bloqueo_por_forma(despues: Arbol, cambios: list[Cambio], protegidos: tuple,
+                      max_ficheros: int) -> Optional[Bloqueo]:
+    """Ficheros no admitidos, sin cambios, demasiados ficheros o rutas protegidas."""
     for ruta, motivo in sorted(despues.rechazados.items()):
         return Bloqueo("ticket_pr_bloqueo_fichero_no_admitido", {"fichero": ruta[:200], "motivo": motivo})
     if not cambios:
         return Bloqueo("ticket_pr_sin_cambios", {})
     if len(cambios) > max_ficheros:
         return Bloqueo("ticket_pr_bloqueo_demasiados_ficheros", {"n": len(cambios), "max": max_ficheros})
-    protegidos = tuple(protegidos)
     for c in cambios:
         patron = casa(c.ruta, protegidos)
         if patron:
             return Bloqueo("ticket_pr_bloqueo_fichero_protegido", {"fichero": c.ruta[:200], "patron": patron})
+    return None
+
+
+def _bloqueo_por_tamano(cambios: list[Cambio], max_diff_kb: int) -> Optional[Bloqueo]:
+    """Binarios añadidos o un diff que pasa del máximo."""
     total = 0
     for c in cambios:
         if c.accion != "delete" and es_binario(c.contenido):
@@ -336,9 +353,20 @@ def comprobar(antes: Arbol, despues: Arbol, cambios: list[Cambio], *, protegidos
         total += len(c.contenido or b"")
     if total > max_diff_kb * 1024:
         return Bloqueo("ticket_pr_bloqueo_diff_grande", {"kb": total // 1024, "max": max_diff_kb})
-    literales = tuple(literales)
+    return None
+
+
+def _bloqueo_por_secretos(antes: Arbol, cambios: list[Cambio], literales: tuple) -> Optional[Bloqueo]:
     for c in cambios:
         tipo = buscar_secreto(lineas_anadidas(antes, c), literales)
         if tipo:
             return Bloqueo("ticket_pr_bloqueo_secreto", {"fichero": c.ruta[:200], "tipo": tipo})
     return None
+
+
+def comprobar(antes: Arbol, despues: Arbol, cambios: list[Cambio], *, protegidos: Iterable[str],
+              max_ficheros: int, max_diff_kb: int, literales: Iterable[str] = ()) -> Optional[Bloqueo]:
+    """El primer motivo para NO abrir el PR, o None si el diff se puede proponer."""
+    return (_bloqueo_por_forma(despues, cambios, tuple(protegidos), max_ficheros)
+            or _bloqueo_por_tamano(cambios, max_diff_kb)
+            or _bloqueo_por_secretos(antes, cambios, tuple(literales)))

@@ -194,79 +194,103 @@ def _hosts(valor) -> list[str]:
     return hosts
 
 
+_IMAGEN_DEL_PROXY = re.compile(r"^[a-z0-9][a-z0-9._/:-]{0,250}$")
+_MODELO = re.compile(r"^[A-Za-z0-9._:/@-]+$")
+_FASES_CON_PLANTILLA = ("plan", "build")
+
+
+def _uno_de(permitidos, campo: str):
+    def comprobar(valor):
+        if valor not in permitidos:
+            raise _no_valida(campo)
+        return valor
+    return comprobar
+
+
+def _con_patron(patron, campo: str):
+    def comprobar(valor):
+        texto = str(valor or "").strip()
+        if not patron.match(texto):
+            raise _no_valida(campo)
+        return texto
+    return comprobar
+
+
+def _version_fijada(valor) -> str:
+    version = str(valor or "").strip()
+    # Fijada: ni vacía ni «latest» (una imagen que cambia sola no es auditable).
+    if version and (version.lower() == "latest" or not _VERSION.match(version)):
+        raise error(422, "ticket_pr_version_sin_fijar")
+    return version
+
+
+def _id_corto(valor) -> Optional[str]:
+    return (str(valor).strip()[:36] or None) if valor else None
+
+
+def _modelo(valor) -> Optional[str]:
+    modelo = str(valor or "").strip()
+    if len(modelo) > 120 or (modelo and not _MODELO.match(modelo)):
+        raise _no_valida("model")
+    return modelo or None
+
+
+def _plantillas(valor) -> dict:
+    if not isinstance(valor, dict):
+        raise _no_valida("templates")
+    plantillas = {}
+    for fase in _FASES_CON_PLANTILLA:
+        if fase in valor:
+            texto = str(valor[fase] or "").strip()
+            if not texto or len(texto) > 8000:
+                raise _no_valida(f"templates.{fase}")
+            plantillas[fase] = texto
+    return plantillas
+
+
+def _limite(lim: dict, clave: str, minimo, maximo):
+    try:
+        valor = float(lim[clave]) if isinstance(minimo, float) else int(lim[clave])
+    except (TypeError, ValueError):
+        raise _no_valida(f"limits.{clave}") from None
+    if not minimo <= valor <= maximo:
+        raise _no_valida(f"limits.{clave}")
+    return valor
+
+
+def _limites(valor) -> dict:
+    if not isinstance(valor, dict):
+        raise _no_valida("limits")
+    return {clave: _limite(valor, clave, minimo, maximo)
+            for clave, (minimo, maximo) in RANGOS.items() if clave in valor}
+
+
+#: Cada clave conocida con su comprobación (devuelve el valor limpio o lanza 422).
+_VALIDADORES = {
+    "engine": _uno_de(MOTORES, "engine"),
+    "engine_image": _con_patron(_IMAGEN, "engine_image"),
+    "proxy_image": _con_patron(_IMAGEN_DEL_PROXY, "proxy_image"),
+    "engine_version": _version_fijada,
+    "ai_provider_id": _id_corto,
+    "model": _modelo,
+    "protected_paths": lambda v: _lista_de_textos(v, "protected_paths"),
+    "extra_egress_hosts": _hosts,
+    "bash_allow": lambda v: _lista_de_textos(v, "bash_allow", 50, 200),
+    "run_tests": bool,
+    "block_on_test_failure": bool,
+    "plan_requires_other_person": bool,
+    "change_type": _uno_de(TIPOS_DE_CAMBIO, "change_type"),
+    "standard_model_id": _id_corto,
+    "templates": _plantillas,
+    "limits": _limites,
+}
+
+
 def validar(datos: dict) -> dict:
     """Solo las claves conocidas, con su tipo y sus límites."""
     if not isinstance(datos, dict):
         raise _no_valida("*")
-    limpio: dict = {}
-    if "engine" in datos:
-        if datos["engine"] not in MOTORES:
-            raise _no_valida("engine")
-        limpio["engine"] = datos["engine"]
-    for campo, patron in (("engine_image", _IMAGEN), ("proxy_image", re.compile(r"^[a-z0-9][a-z0-9._/:-]{0,250}$"))):
-        if campo in datos:
-            valor = str(datos[campo] or "").strip()
-            if not patron.match(valor):
-                raise _no_valida(campo)
-            limpio[campo] = valor
-    if "engine_version" in datos:
-        version = str(datos["engine_version"] or "").strip()
-        # Fijada: ni vacía ni «latest» (una imagen que cambia sola no es auditable).
-        if version and (version.lower() == "latest" or not _VERSION.match(version)):
-            raise error(422, "ticket_pr_version_sin_fijar")
-        limpio["engine_version"] = version
-    if "ai_provider_id" in datos:
-        limpio["ai_provider_id"] = (str(datos["ai_provider_id"]).strip()[:36] or None) if datos["ai_provider_id"] else None
-    if "model" in datos:
-        modelo = str(datos["model"] or "").strip()
-        if len(modelo) > 120 or (modelo and not re.match(r"^[A-Za-z0-9._:/@-]+$", modelo)):
-            raise _no_valida("model")
-        limpio["model"] = modelo or None
-    if "protected_paths" in datos:
-        limpio["protected_paths"] = _lista_de_textos(datos["protected_paths"], "protected_paths")
-    if "extra_egress_hosts" in datos:
-        limpio["extra_egress_hosts"] = _hosts(datos["extra_egress_hosts"])
-    if "bash_allow" in datos:
-        limpio["bash_allow"] = _lista_de_textos(datos["bash_allow"], "bash_allow", 50, 200)
-    for campo in ("run_tests", "block_on_test_failure", "plan_requires_other_person"):
-        if campo in datos:
-            limpio[campo] = bool(datos[campo])
-    if "change_type" in datos:
-        if datos["change_type"] not in TIPOS_DE_CAMBIO:
-            raise _no_valida("change_type")
-        limpio["change_type"] = datos["change_type"]
-    if "standard_model_id" in datos:
-        limpio["standard_model_id"] = (str(datos["standard_model_id"]).strip()[:36] or None) \
-            if datos["standard_model_id"] else None
-    if "templates" in datos:
-        t = datos["templates"] if isinstance(datos["templates"], dict) else None
-        if t is None:
-            raise _no_valida("templates")
-        plantillas = {}
-        for fase in ("plan", "build"):
-            if fase in t:
-                texto = str(t[fase] or "").strip()
-                if not texto or len(texto) > 8000:
-                    raise _no_valida(f"templates.{fase}")
-                plantillas[fase] = texto
-        limpio["templates"] = plantillas
-    if "limits" in datos:
-        lim = datos["limits"] if isinstance(datos["limits"], dict) else None
-        if lim is None:
-            raise _no_valida("limits")
-        salida = {}
-        for clave, (minimo, maximo) in RANGOS.items():
-            if clave not in lim:
-                continue
-            try:
-                valor = float(lim[clave]) if isinstance(minimo, float) else int(lim[clave])
-            except (TypeError, ValueError):
-                raise _no_valida(f"limits.{clave}") from None
-            if not minimo <= valor <= maximo:
-                raise _no_valida(f"limits.{clave}")
-            salida[clave] = valor
-        limpio["limits"] = salida
-    return limpio
+    return {campo: comprobar(datos[campo]) for campo, comprobar in _VALIDADORES.items() if campo in datos}
 
 
 def guardar(db: Session, org: Optional[str], usuario, datos: dict) -> dict:
