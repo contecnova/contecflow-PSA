@@ -164,6 +164,15 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Crear un flujo de aprobación daba 500.** Configuración › Flujos de aprobación manda `chain_on_approval_workflow_id: ""`
   cuando no se encadena y eso violaba la clave foránea. Vacío = sin encadenar; un flujo inexistente, de otra empresa o
   el propio, 404 `no_encontrado`. Test en `tests/test_approvals.py`.
+- **Barra superior a 1280 px: la ruta se pintaba debajo del buscador.** Con poco hueco, la ruta (migas) partía en líneas
+  y se solapaba con el buscador. Ahora no se parte y el último tramo se recorta con puntos suspensivos
+  (`Breadcrumbs.css`).
+- **E2E al día (`tests_e2e/`, documentado en `tests_e2e/README.md`).** Login con los ids actuales (el selector genérico
+  rellenaba el campo trampa anti-bots), sesión por cookies + CSRF (el `Bearer` daba 401), contraseña del superadmin,
+  rutas de `App.tsx` y menú real (leían `App.jsx`/`Layout.jsx`, que ya no existen: no recorrían nada), vigilante común
+  de consola y 4xx/5xx en cada pantalla, textos desde los diccionarios, y E2E nuevos de Auditorías, Certificaciones,
+  Gestor documental, Preguntar a los datos, Actualizaciones, Almacenamiento por empresa, IA en PIR y Del ticket al PR
+  con recorrido en es/en/zh y tema claro/oscuro. La regla de nombre accesible del test WCAG buscaba un `*` literal.
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
 

@@ -616,6 +616,24 @@ Sin migración, sin rutas, sin capacidades y sin tablas nuevas.
   (Docker dentro de Docker), aislado en sus propias redes; la alternativa es otra máquina (§J.3).
 - **BPM:** `ticket_to_pr` no cambia de pasos; [BPM.md](BPM.md) §10 explica dónde se ejecutan y el nuevo fallo.
 
+## 7.11 Pruebas de extremo a extremo y lo que sacaron (PENDIENTE 48, 09-12-2026; sin migración)
+
+Los E2E (`tests_e2e/`, Playwright) se pasaron contra `./setup.sh demo` en Docker con un vigilante de consola y de
+respuestas 4xx/5xx en cada pantalla. Lo que tocó procesos, GRC o privilegios:
+
+- **Flujos de aprobación (BPM `approval_workflow`).** Crear un flujo desde Configuración daba 500: el formulario manda
+  `chain_on_approval_workflow_id: ""` y violaba la clave foránea. Ahora vacío = sin encadenar; un flujo encadenado que
+  no existe en la empresa o el propio flujo, 404 `no_encontrado`. La consulta va con el contexto de la empresa, así que
+  no se puede encadenar con un flujo de otra. Auditoría: la de siempre del alta/edición del flujo.
+- **Enlaces firmados de colaboración.** Autocontenidos (Fernet con clave derivada de `SECRET_KEY`): valen en cualquier
+  worker, no revelan la ruta interna del fichero y no hay caché en memoria que purgar (sale de `bloqueo_legal.py` la
+  purga técnica `_purge_expired_signed_tokens`; no guardaba datos de negocio). La descarga sigue en la auditoría de
+  colaboración (`registrar_descarga_por_token`).
+- **Motor analítico.** Las vistas `ana_v_*` (solo lectura, sin datos propios) faltaban en las instalaciones nuevas;
+  `scripts/migrar.py` las crea y las recupera. Mismo filtro por empresa y rol de solo lectura que en las migraciones.
+- **Accesibilidad.** `<html lang>` sigue al idioma de la interfaz.
+- RGPD: sin datos personales nuevos ni retención nueva. Privilegios: sin capacidades nuevas ni guardas cambiadas.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

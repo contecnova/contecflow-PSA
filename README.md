@@ -2291,7 +2291,7 @@ regla técnica: [docs/BPM.md](docs/BPM.md) §13.
 |---|---|
 | Backend (pytest) | `python -m pytest tests/ -n auto --tb=short` (`make test`); un módulo: `make test-module M=test_okrs`; marcadores `slow`, `smoke`, `auth`, `crud`, `integration` |
 | Paridad del esquema | `tests/test_alembic_schema_parity.py` (PostgreSQL con `PARITY_POSTGRES_URL` o `scripts/paridad_postgres.py`) |
-| Extremo a extremo | `tests_e2e/` (Playwright, con su `pytest.ini`); `scripts/run-ui-tests-linux-mac.sh` / `run-ui-tests-windows.bat` |
+| Extremo a extremo | `tests_e2e/` (Playwright, con su `pytest.ini`) contra `./setup.sh demo`: cómo, variables y cobertura en [`tests_e2e/README.md`](tests_e2e/README.md); `scripts/run-ui-tests-linux-mac.sh` / `run-ui-tests-windows.bat` (los de `frontend/`) |
 | Frontend | `cd frontend && npm test` (Vitest), `npm run typecheck`, `npm run lint`, `npm run check:i18n` |
 | Todo junto | `./scripts/ci_local.sh` (gates bloqueantes e informativos: ruff, pip-audit, pytest, tsc, vitest, build, eslint, npm audit, i18n…), `--fast` sin pytest ni cobertura, `--info` solo informativos; `make audit` |
 

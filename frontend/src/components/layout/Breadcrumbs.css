@@ -3,7 +3,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
+  min-width: 0;
+  white-space: nowrap;
 }
+/* 09-12-2026 (PENDIENTE 48, visto en las capturas E2E a 1280 px): con el buscador y los botones de la barra
+   ocupando casi todo el ancho, la ruta partía en líneas y se pintaba DEBAJO del buscador. Ahora no se parte ni se
+   sale de su hueco: el último tramo se recorta con puntos suspensivos (el título completo está en la página). */
+.app-topbar-breadcrumb { overflow: hidden; }
+.brea-row-1:last-child { flex: 1 1 auto; }
+.brea-row-1 > span, .brea-row-1 > a { overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Estilos estaticos extraidos de Breadcrumbs.tsx (#17) ── */
 .breadcru-sx1 {

@@ -118,6 +118,10 @@ Una tarea con **«Es una aprobación»** se completa con *Aprobar* / *Rechazar*
 usar el **motor de aprobaciones** (grupos, quórum, niveles, escalados, correo),
 una tarea de servicio con la acción `approval` (sección 5).
 
+Un flujo del motor puede **encadenar** otro al aprobarse («Encadenar con flujo al aprobar»). Vacío = sin encadenar;
+solo se puede encadenar con un flujo de la misma empresa y nunca consigo mismo (si no, 404 `no_encontrado`). Hasta el
+09-12-2026 crear un flujo sin encadenar desde Configuración daba 500 (PENDIENTE 48).
+
 ### Variables
 
 «Variables» en el detalle del proceso declara las variables con su **tipo**,
