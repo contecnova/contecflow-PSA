@@ -6,6 +6,12 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Índice nuevo en `audit_logs` y estadísticas de auditoría contadas en SQL (09-12-2026, PENDIENTE 60; migración
+  287).** La migración crea `ix_audit_logs_org_resource_created` (empresa, recurso, fecha); en una tabla de auditoría
+  grande tarda lo que tarde PostgreSQL en indexarla, con la tabla bloqueada para escrituras durante ese tiempo
+  (medido: 105 000 filas, 0,11 s). En `GET /enterprise/audit-log/stats` los empates del top 10 salen ahora
+  ordenados por nombre (antes, en el orden en que llegaban las filas, que no era fijo).
+
 - **La IA puede proponer respuestas en la PIR y en auditorías (09-12-2026, PENDIENTE 49; migración 281).** Nada cambia
   hasta que se active: la IA de PIR nace apagada (`pir_configuracion.ia_activada`, Configuración › PIR) y la de
   auditorías sigue con su interruptor. Activada, cada propuesta gasta del tope diario de IA de la empresa y queda en la
@@ -85,6 +91,25 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## Rendimiento con volumen real: relaciones que cargaban de más y lecturas de auditoría (PENDIENTE 60, 09-12-2026; migración 287)
+
+Medido en PostgreSQL 16 con datos de volumen reproducibles (`scripts/datos_de_volumen.py`: tres empresas, 3 500
+tareas, 52 500 imputaciones, 700 documentos, 105 000 filas de auditoría; semilla fija). Respuestas comparadas antes y
+después sin campos volátiles: idénticas, y cada empresa solo ve lo suyo. Cifras en
+[docs/propuestas/RENDIMIENTO.md](docs/propuestas/RENDIMIENTO.md#resultado-del-punto-60-09-12-2026-casos-6-y-10); tope
+de consultas en `tests/test_rendimiento_punto_60.py`.
+
+- **Proyectos (caso 6).** Leer un proyecto ya no carga en cascada todas sus tareas con imputaciones y comentarios
+  (las fases las traían y nadie las usaba): el listado pasa de 36 227 a 227 objetos y de 730 a 78 ms.
+- **Tareas e imputaciones (caso 6).** Las personas de un listado llegan con sus empresas en lote (antes, dos consultas
+  por persona) y las horas reales se suman en una consulta de dos columnas (antes, todas las imputaciones de cada
+  tarea): tareas 64 → 19 consultas; imputaciones 68 → 21 y 4 327 → 339 objetos.
+- **Documentos (caso 6).** La marca de agua recalculaba el mapa de carpetas por documento: el listado pasa de 443 a
+  20 consultas y de 1,8 s a 85 ms.
+- **Auditoría (caso 10).** Estadísticas contadas en SQL (un año: 3,3 s → 94 ms); la exportación firmada verifica y
+  exporta en una sola pasada por columnas (5,6 → 2,3 s); la verificación ya no ordena en disco. Migración 287: índice
+  por empresa, recurso y fecha para las lecturas por recurso (recuento 5,1 → 0,4 ms).
 
 ## La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
 

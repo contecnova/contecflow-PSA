@@ -92,3 +92,44 @@ consulta de la métrica y no puede saltarse el rastro; la llamada por lotes de u
 métrica, que es el caso 1 (una sola sesión por petición) y un cambio del frontend (`useCifraDelCatalogo`): queda
 para el caso 1.
 
+
+## Resultado del punto 60 (09-12-2026): casos 6 y 10
+
+Método: el de arriba, con **datos de volumen** en vez de 2 → 8. `scripts/datos_de_volumen.py sembrar` (semilla 60)
+crea tres empresas con volúmenes distintos (escala 1, ½ y ¼; la mayor: 25 personas, 40 proyectos con 4 fases y 2 000
+tareas, 30 000 imputaciones, 4 000 comentarios, 400 documentos con 3 versiones, 2 permisos, 2 etiquetas y un enlace,
+y 60 000 filas de auditoría; en total 3 500 tareas, 52 500 imputaciones y 105 000 filas de auditoría). La auditoría
+lleva la cadena HMAC válida y las filas de las tres empresas intercaladas por fecha, como quedan en uso real (con
+cada empresa en bloque el planificador elegía otros planes). Las fechas son relativas al día de la siembra.
+`scripts/datos_de_volumen.py medir` entra como el administrador de cada empresa y cuenta por ruta consultas, objetos
+cargados por el ORM (`loaded_as_persistent`), mediana de 3 peticiones con las cachés calientes, tamaño y huella de la
+respuesta sin campos volátiles, y el `EXPLAIN ANALYZE` de lo que toca `audit_logs`. **PostgreSQL 16.15 local**
+(esquema de `scripts/migrar.py`, como el setup; dueño de la base, sin RLS: el filtro de empresa de la sesión sí
+actúa). Antes y después sobre la misma base copiada de una plantilla (`CREATE DATABASE … TEMPLATE`).
+
+Respuestas: **idénticas** en todas las rutas del caso 6 y en la lista filtrada y las estadísticas de 30 días; donde
+cambian es por campos que dependen de la hora (los enlaces de descarga firmados con su caducidad, las entradas de
+auditoría que escribe la propia pasada, el borde de la ventana de 365 días). La exportación, comparada por
+estructura: mismas filas, misma primera huella, cadena válida. Cada empresa cuenta solo lo suyo (60 004 / 30 004 /
+15 004 filas verificadas: las sembradas más las 4 que escribe la medida). Vigilante: `tests/test_rendimiento_punto_60.py`.
+
+| Caso | Ruta (empresa mayor) | Antes | Después | Arreglo |
+|---|---|---|---|---|
+| 6 | `GET /projects?page_size=50` | 25 consultas, 36 227 objetos, 730 ms | 15, 227, 78 ms | `ProjectPhase.tasks` sin `selectin`: nadie lo serializa (el `sum(len(p.tasks))` que lo justificaba es de `TemplatePhase`) y arrastraba tareas → imputaciones y comentarios |
+| 6 | `GET /projects/{id}` | 19, 931 objetos, 91 ms | 15, 8, 48 ms | Igual |
+| 6 | `GET /tasks?project_id=…` | 64 (crece con las personas: 38 y 26 en las otras), 927 objetos, 187 ms | 19 fijas, 177, 86 ms | Personas con sus empresas y pertenencias en lote (`UserPublic.organizations` y `organization_ids` hacían 2 consultas por persona); horas reales con una consulta de dos columnas (`anotar_horas_reales`) en vez de cargar las imputaciones |
+| 6 | `GET /imputations?page_size=50` | 68 (41, 28), 4 327 objetos, 335 ms | 21 fijas, 339, 137 ms | Igual; antes `selectinload(Task.imputations)` traía todas las imputaciones de cada tarea de la página |
+| 6 | `GET /documents?page_size=50` | 443 (433, 427), 1 773 ms | 20, 85 ms | La marca de agua construía el mapa de carpetas (4 consultas) por documento y dos veces; ahora usa el del listado (la clasificación no depende de quién pregunta), un solo mapa para filtrar y serializar, y autor y quien subió cada versión en lote |
+| 6 | `GET /tasks/{id}` | 19, 23 objetos | igual | Ya estaba bien |
+| 10 | `GET /enterprise/audit-log/stats?days=365` | 9, 59 836 objetos, 3 300 ms | 12, 3, 94 ms | `GROUP BY` en SQL (total, acción, recurso, persona) |
+| 10 | `GET /enterprise/audit-log/stats?days=30` | 9, 4 931 objetos, 80 ms | 12, 3, 38 ms | Igual |
+| 10 | `GET /enterprise/audit-log/chain/export` | 16, 120 011 objetos (dos pasadas), 5 619 ms | 16, una pasada por columnas, 2 261 ms | Verifica y se queda con las últimas `AUDIT_EXPORT_MAX_ROWS` en la misma pasada (`deque`) |
+| 10 | `GET /enterprise/audit-log/chain/verify` | 11, 60 004 objetos, 1 366 ms; plan: lectura entera y ordenación **en disco** (`seq NULLS FIRST` no usa el índice) | 9, tuplas, 1 152 ms; orden del índice `(organization_id, seq)` | Primero las filas sin encadenar y luego por `seq` (mismo orden), solo columnas. El resto es la huella HMAC de cada fila (perfilado: ~1,2 s de 2,2 s en `huella` y JSON): es lo que la verificación hace a propósito |
+| 10 | `GET /enterprise/audit-log?resource=tasks` (y historiales, ABAC, guardarraíles, BI por recurso) | recuento 5,1 ms (dos índices cruzados), página con `offset` 4,8 ms (31 441 filas descartadas) | 0,4 ms (solo índice) y 0,6 ms (0 descartadas) | Migración 287: `ix_audit_logs_org_resource_created` (empresa, recurso, fecha); creación medida en 0,11 s con 105 000 filas |
+| 10 | `GET /enterprise/audit-log` | 10, 36 ms | igual | Ya usaba el índice por fecha. `(organization_id, created_at)` se probó y el planificador no lo elige con estos datos: no se crea |
+
+Lo que **no** se hizo y por qué (medido): `Task.imputations` y `Task.comments` siguen con `selectin` en el modelo:
+los usan `TaskOut` en muchas rutas de una tarea o de listas (kanban, sprint, épicas) y quitarlo crearía 1+N en ellas;
+en los dos listados medidos se anulan con `lazyload` y se sustituyen por la suma en lote. `Document.versions` y
+`permissions` siguen con `selectin`: el listado los usa (versión vigente, número de versiones) y son 1 consulta por
+página. La verificación de la cadena sigue leyendo la cadena entera: es su función; cuesta ~19 µs por fila en Python.

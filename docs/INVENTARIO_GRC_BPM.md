@@ -475,6 +475,23 @@ Detalle: [AUDITORIAS.md](AUDITORIAS.md) §16.9 y [PIR.md](PIR.md) §11.
 - **Multitenant:** `pir_configuracion` ya tenía `organization_id` y RLS; las fichas se cargan por la empresa activa.
 - **BPM:** proceso nuevo `form_ai_answers` (módulos `pir` y `auditorias`).
 
+## 7.7 Rendimiento con volumen real: auditoría y listados (PENDIENTE 60, 09-12-2026; migración 287)
+
+Detalle: [propuestas/RENDIMIENTO.md](propuestas/RENDIMIENTO.md) («Resultado del punto 60»).
+
+- **Auditoría:** sin cambios de lo que se escribe. La verificación de la cadena sigue recorriéndola entera (mismo orden
+  y mismas roturas que antes: primero las filas sin encadenar, luego por `seq`); la exportación firmada verifica y
+  exporta en la misma pasada (mismas filas y mismo `truncated`). Las estadísticas cuentan en SQL; los empates del top
+  10 salen por nombre. Índice nuevo `ix_audit_logs_org_resource_created` (migración 287, ida y vuelta probada en
+  PostgreSQL y SQLite).
+- **Multitenant:** las consultas nuevas van por la sesión de la petición (filtro de empresa y RLS), igual que las que
+  sustituyen (línea base de `audit_tenant_isolation.py` con su motivo); la verificación y la exportación siguen
+  acotadas a la empresa de quien las pide. Medido con tres empresas: cada una solo cuenta lo suyo.
+- **RGPD y retención:** sin datos personales nuevos ni cambios de retención o bloqueo legal. El script de volumen
+  (`scripts/datos_de_volumen.py`) solo siembra datos inventados y se niega con `ENVIRONMENT=production`.
+- **Privilegios:** sin rutas nuevas ni cambios de guardas.
+- **BPM:** sin procesos nuevos (no cambia ningún flujo).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
