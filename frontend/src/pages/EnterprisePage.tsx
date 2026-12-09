@@ -8,10 +8,11 @@ import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 
 import { useAppT } from '../i18n/AppLangContext'
-import { Building2, Key, KeyRound, Mail, Plug, Plus, ScrollText, Send, ShieldCheck, Webhook } from 'lucide-react'
+import { Building2, Key, KeyRound, Mail, Plug, Plus, ScrollText, Send, ShieldCheck, Store, Webhook } from 'lucide-react'
 import './EnterprisePage.css'
 import { EmailTab, GDPRTab, WebhooksTab } from './EnterpriseWebhooksGdprEmail'
 import { IntegrationsTab } from './EnterpriseIntegraciones'
+import { MarketplaceTab } from './EnterpriseMarketplace'
 import { APIKeysTab, AuditTab } from './EnterpriseAuditoriaYClaves'
 import { SSOTab } from './EnterpriseSso'
 
@@ -31,6 +32,7 @@ export default function EnterprisePage(): JSX.Element {
     { id: 'gdpr',         label: t('pagina_ent.rgpd'), icon: <ShieldCheck size={14} /> },
     { id: 'email',        label: t('pagina_ent.email'), icon: <Mail size={14} /> },
     { id: 'integrations', label: t('pagina_ent.integraciones'), icon: <Plug size={14} /> },
+    { id: 'marketplace',  label: t('pagina_ent.mk_pestana'), icon: <Store size={14} /> },
     { id: 'sso',          label: 'SSO', icon: <KeyRound size={14} /> },
     { id: 'audit',        label: t('pagina_ent.auditoria'), icon: <ScrollText size={14} /> },
     { id: 'apikeys',      label: t('pagina_ent.api_keys'), icon: <Key size={14} /> },
@@ -69,6 +71,7 @@ export default function EnterprisePage(): JSX.Element {
       {tab === 'email'        && <EmailTab showCreate={alta === 'email-plantilla'} setShowCreate={fijarAlta('email-plantilla')}
                                    showSend={alta === 'email-envio'} setShowSend={fijarAlta('email-envio')} />}
       {tab === 'integrations' && <IntegrationsTab />}
+      {tab === 'marketplace'  && <MarketplaceTab />}
       {tab === 'sso'          && <SSOTab showCreate={alta === 'sso'} setShowCreate={fijarAlta('sso')} />}
       {tab === 'audit'        && <AuditTab />}
       {tab === 'apikeys'      && <APIKeysTab showCreate={alta === 'apikeys'} setShowCreate={fijarAlta('apikeys')} />}
