@@ -25,7 +25,9 @@ hay como mucho `--ambiguedad` definiciones (por defecto 1: con más, el grafo se
 Es una ayuda de revisión, no una prueba: lo que lista se lee a mano.
 
 Uso: python scripts/alcance_sin_filtro.py [--ambiguedad N] [--pendientes] [--json salida.json]
-  --pendientes: solo las entradas sin motivo «revisado 09-12-2026».
+  --pendientes: solo las entradas sin motivo «revisado 09-12-2026» ni «leída 09-12-2026».
+  --sin-leer: cuenta y lista las clasificadas por herramienta («sin camino») cuyo motivo aún no
+    dice «leída» (lectura una a una, PENDIENTE 57; las 98 de motivo propio se leyeron a mano antes).
 """
 from __future__ import annotations
 
@@ -279,15 +281,23 @@ def main() -> int:
     ap.add_argument("--ambiguedad", type=int, default=1)
     ap.add_argument("--pendientes", action="store_true")
     ap.add_argument("--json")
+    ap.add_argument("--sin-leer", action="store_true")
     args = ap.parse_args()
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except (AttributeError, ValueError):
         pass
+    if args.sin_leer:
+        sin_leer = [r.partition("  ## ")[0] for r in BASELINE.read_text(encoding="utf-8").splitlines()
+                    if r.strip() and not r.startswith("#") and "sin camino" in r.partition("  ## ")[2]
+                    and not r.partition("  ## ")[2].startswith("leída ")]
+        print("\n".join(sin_leer))
+        print(f"[alcance] sin leer una a una: {len(sin_leer)}")
+        return 0
     filas = entradas(alcance(args.ambiguedad))
     riesgo = [e for e in filas if e["cadena"] or e["en_bloque_libre"]]
     if args.pendientes:
-        riesgo = [e for e in riesgo if "revisado 09-12-2026" not in e["motivo"]]
+        riesgo = [e for e in riesgo if not any(m in e["motivo"] for m in ("revisado 09-12-2026", "leída 09-12-2026"))]
     for e in riesgo:
         cadena = " > ".join(c.split(":")[-1] for c in (e["cadena"] or ["(bloque libre)"]))
         print(f"{e['ident'][:160]}\n    {cadena}")
