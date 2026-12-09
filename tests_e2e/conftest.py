@@ -297,7 +297,9 @@ def cambiar_idioma(page: Page, idioma: str) -> None:
         return
     panel = abrir_perfil(page, "language")
     panel.get_by_role("button", name=IDIOMAS[idioma]).click()
-    panel.get_by_role("button", name=texto("userprofilepanel.guardar_idioma", actual)).click()
+    # Se guarda en el servidor (`PATCH /users/me/preferences`); navegar antes de que responda lo perdía.
+    with page.expect_response(lambda r: "/users/me/preferences" in r.url and r.request.method == "PATCH"):
+        panel.get_by_role("button", name=texto("userprofilepanel.guardar_idioma", actual)).click()
     page.wait_for_function("l => document.documentElement.lang === l", arg=idioma, timeout=10000)
     page.keyboard.press("Escape")
 
@@ -308,6 +310,6 @@ def cambiar_tema(page: Page, tema: str, guardar: bool = False) -> None:
     panel.get_by_role("button", name=texto(f"userprofilepanel.tema_{tema}", idioma_actual(page))).first.click()
     page.wait_for_function("t => document.documentElement.getAttribute('data-theme') === t", arg=tema, timeout=5000)
     if guardar:
-        panel.get_by_role("button", name=texto("userprofilepanel.guardar_apariencia", idioma_actual(page))).click()
-        page.wait_for_timeout(500)
+        with page.expect_response(lambda r: "/users/me/preferences" in r.url and r.request.method == "PATCH"):
+            panel.get_by_role("button", name=texto("userprofilepanel.guardar_apariencia", idioma_actual(page))).click()
     page.keyboard.press("Escape")
