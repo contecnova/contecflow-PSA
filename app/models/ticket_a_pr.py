@@ -67,6 +67,9 @@ class TicketPrRepo(Base):
     repo_full_name = Column(String(256), nullable=False)        # owner/repo o grupo/subgrupo/proyecto
     default_branch = Column(String(200), nullable=False, default="main")
     test_command = Column(String(500), nullable=True)           # p. ej. «npm ci && npm test»; vacío: sin tests
+    # PENDIENTE 45 (migración 300): repositorios grandes. Vacío: lo que diga la empresa / todo el árbol.
+    download_mode = Column(String(20), nullable=True)           # archive | partial_clone
+    sparse_paths = Column(Text, nullable=True)                  # JSON: carpetas o ficheros del clonado parcial
     is_active = Column(Boolean, nullable=False, default=True)
     created_by = _usuario()
     created_at = Column(DateTime(timezone=True), server_default=func.now())
@@ -113,6 +116,7 @@ class TicketPrRun(Base):
     pr_url = Column(String(1024), nullable=True)
     head_sha = Column(String(64), nullable=True)
     pr_status_state = Column(String(20), nullable=True)         # último estado publicado: pending | success | failure
+    ci_state = Column(String(20), nullable=True)                # CI del commit (sin contecflow/cab); migración 300
     change_id = Column(String(36), ForeignKey("sd_change_requests.id", ondelete="SET NULL"), nullable=True,
                        index=True)
     tokens_in = Column(Integer, nullable=False, default=0)

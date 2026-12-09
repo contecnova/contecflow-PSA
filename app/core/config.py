@@ -870,6 +870,10 @@ class Settings(
     TICKET_PR_MAX_REPO_MB: int = Field(default=200, env="TICKET_PR_MAX_REPO_MB")
     TICKET_PR_MAX_CHANGED_FILES: int = Field(default=50, env="TICKET_PR_MAX_CHANGED_FILES")
     TICKET_PR_MAX_DIFF_KB: int = Field(default=512, env="TICKET_PR_MAX_DIFF_KB")
+    # PENDIENTE 45 (09-12-2026): repositorios grandes. Cómo se baja el código (`archive`: archivo del proveedor;
+    # `partial_clone`: git sin contenidos + solo las rutas pedidas) y el tiempo máximo del clonado.
+    TICKET_PR_DOWNLOAD_MODE: str = Field(default="archive", env="TICKET_PR_DOWNLOAD_MODE")
+    TICKET_PR_CLONE_TIMEOUT_S: int = Field(default=300, env="TICKET_PR_CLONE_TIMEOUT_S")
     AI_CONTRACT_MAX_PAGES: int = Field(default=200, env="AI_CONTRACT_MAX_PAGES")
     QB_MINOR_VERSION: int = Field(default=65, env="QB_MINOR_VERSION")
     BI_DELIVERY_ALLOWED_DOMAINS: str = Field(default="", env="BI_DELIVERY_ALLOWED_DOMAINS")

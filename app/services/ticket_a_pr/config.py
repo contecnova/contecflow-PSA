@@ -26,6 +26,8 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+# Cómo se baja el código (PENDIENTE 45): archivo del proveedor o clonado parcial (`clonado.py`).
+from app.services.ticket_a_pr.clonado import MODOS_DE_DESCARGA
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +96,7 @@ def por_defecto() -> dict[str, Any]:
         "plan_requires_other_person": False,
         "change_type": "normal",
         "standard_model_id": None,
+        "download_mode": s.TICKET_PR_DOWNLOAD_MODE,
         "templates": {"plan": PLANTILLA_PLAN, "build": PLANTILLA_BUILD},
         "limits": {
             "max_runs_per_day": s.TICKET_PR_MAX_RUNS_PER_DAY,
@@ -106,6 +109,7 @@ def por_defecto() -> dict[str, Any]:
             "max_changed_files": s.TICKET_PR_MAX_CHANGED_FILES,
             "max_diff_kb": s.TICKET_PR_MAX_DIFF_KB,
             "max_repo_mb": s.TICKET_PR_MAX_REPO_MB,
+            "clone_timeout_s": s.TICKET_PR_CLONE_TIMEOUT_S,
         },
     }
 
@@ -115,7 +119,7 @@ RANGOS = {
     "max_runs_per_day": (0, 1000), "max_cost_per_day_usd": (0.0, 10000.0), "max_concurrent": (1, 20),
     "plan_timeout_min": (1, 120), "build_timeout_min": (1, 240), "cpus": (0.25, 16.0),
     "memory_mb": (256, 65536), "max_changed_files": (1, 1000), "max_diff_kb": (1, 20480),
-    "max_repo_mb": (1, 4096),
+    "max_repo_mb": (1, 4096), "clone_timeout_s": (10, 3600),
 }
 
 
@@ -280,6 +284,7 @@ _VALIDADORES = {
     "block_on_test_failure": bool,
     "plan_requires_other_person": bool,
     "change_type": _uno_de(TIPOS_DE_CAMBIO, "change_type"),
+    "download_mode": _uno_de(MODOS_DE_DESCARGA, "download_mode"),
     "standard_model_id": _id_corto,
     "templates": _plantillas,
     "limits": _limites,
@@ -333,6 +338,20 @@ def protegidos(cfg: dict) -> tuple[str, ...]:
 def limite(cfg: dict, clave: str):
     lim = cfg.get("limits") or {}
     return lim.get(clave, por_defecto()["limits"][clave])
+
+
+def rutas_sparse(valor) -> list[str]:
+    """Carpetas o ficheros del clonado parcial de un repositorio (validadas; 422 si no)."""
+    if valor in (None, "", []):
+        return []
+    if isinstance(valor, str):
+        valor = [x for x in valor.replace(",", "\n").splitlines()]
+    rutas = _lista_de_textos(valor, "sparse_paths", 100, 300)
+    for r in rutas:
+        partes = r.strip("/").split("/")
+        if not r.strip("/") or ".." in partes or r.startswith("!") or any(c in r for c in "\\*?[]"):
+            raise _no_valida("sparse_paths")
+    return [r.strip("/") for r in rutas]
 
 
 def credenciales_git(db: Session, org: Optional[str]) -> dict:

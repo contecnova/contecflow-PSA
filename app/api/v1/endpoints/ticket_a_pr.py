@@ -176,6 +176,7 @@ class ConfigIn(BaseModel):
     plan_requires_other_person: Optional[bool] = None
     change_type: Optional[str] = None
     standard_model_id: Optional[str] = None
+    download_mode: Optional[str] = None          # PENDIENTE 45: archive | partial_clone
     templates: Optional[dict] = None
     limits: Optional[dict] = None
 
@@ -213,6 +214,9 @@ class RepoIn(BaseModel):
     repo_full_name: str = Field(..., max_length=256)
     default_branch: str = Field("main", max_length=200)
     test_command: Optional[str] = Field(None, max_length=500)
+    # PENDIENTE 45: repositorios grandes (vacío: lo de la empresa / todo el árbol).
+    download_mode: Optional[str] = Field(None, max_length=20)
+    sparse_paths: Optional[list[str]] = Field(None, max_length=100)
 
 
 @router.post("/repos", summary="Permitir un repositorio para un proyecto (auditado)")
@@ -227,6 +231,8 @@ class RepoPatch(BaseModel):
     repo_full_name: Optional[str] = Field(None, max_length=256)
     default_branch: Optional[str] = Field(None, max_length=200)
     test_command: Optional[str] = Field(None, max_length=500)
+    download_mode: Optional[str] = Field(None, max_length=20)
+    sparse_paths: Optional[list[str]] = Field(None, max_length=100)
     is_active: Optional[bool] = None
 
 

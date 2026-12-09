@@ -325,6 +325,13 @@ def handle_gitlab_deployment(db: Session, payload: dict) -> None:
                         status, task_id, deployed_at)
 
 
+def _a_ticket_pr(db: Session, org_id: Optional[str], proveedor: str, evento: str, payload: dict) -> None:
+    """PENDIENTE 45: el mismo webhook (y su secreto por empresa) avisa a «Del ticket al PR» de los PR/MR
+    fusionados o cerrados y del estado de la CI de su commit (`ticket_a_pr.servicio.desde_webhook`)."""
+    from app.services.ticket_a_pr.servicio import desde_webhook
+    desde_webhook(db, org_id, proveedor, evento, payload)
+
+
 def process_github_webhook(db: Session, event: str, payload: dict, org_id: Optional[str] = None) -> None:
     """Procesa un evento de GitHub como la empresa del webhook y confirma."""
     from app.services.service_desk.ticket_events import como_organizacion
@@ -333,6 +340,7 @@ def process_github_webhook(db: Session, event: str, payload: dict, org_id: Optio
             handle_github_pr(db, payload)
         elif event == "deployment_status":
             handle_github_deployment(db, payload)
+        _a_ticket_pr(db, org_id, "github", event, payload)
         db.commit()
 
 
@@ -345,6 +353,7 @@ def process_gitlab_webhook(db: Session, event: str, payload: dict, org_id: Optio
             handle_gitlab_mr(db, payload)
         elif event_type == "deployment":
             handle_gitlab_deployment(db, payload)
+        _a_ticket_pr(db, org_id, "gitlab", event_type, payload)
         db.commit()
 
 

@@ -175,6 +175,11 @@ TEXTOS_CONTENIDOS: dict[str, dict[str, str]] = {
          "变更 {numero} 已被拒绝或取消"),
         ("rechazado_sin_cambio", "Rechazado", "Rejected", "已拒绝"),
         ("cancelado", "Cancelado en {marca}", "Cancelled in {marca}", "已在 {marca} 中取消"))),
+    # PENDIENTE 45: lo medido al bajar el código (log de la ejecución).
+    **_g("ticket_pr.log", (
+        ("descarga", "Código descargado ({modo}): {ficheros} ficheros, {mb} MB, {segundos} s",
+         "Code downloaded ({modo}): {ficheros} files, {mb} MB, {segundos} s",
+         "代码已下载（{modo}）：{ficheros} 个文件，{mb} MB，{segundos} 秒"),)),
     **_g("ticket_pr.cambio", (
         ("titulo", "[Agente] {ref}: {titulo}", "[Agent] {ref}: {titulo}", "[代理] {ref}：{titulo}"),
         ("descripcion", "PR {pr} propuesto por el agente de código («Del ticket al PR», para {ref}).\n"

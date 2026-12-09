@@ -42,6 +42,7 @@ from app.models.ticket_a_pr import ACTIVOS, FINALES, TicketPrRepo, TicketPrRun
 from app.services.ticket_a_pr import config as _config
 from app.services.ticket_a_pr import diff as _diff
 from app.services.ticket_a_pr import git_clientes, instruccion as _instr, motor as _motor, sandbox
+from app.services.textos_de_salida import texto as texto_de_salida
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +144,7 @@ def repos_del_proyecto(db: Session, org: Optional[str], project_id: Optional[str
 def serializar_repo(r: TicketPrRepo) -> dict:
     return {"id": r.id, "project_id": r.project_id, "provider": r.provider, "repo_full_name": r.repo_full_name,
             "default_branch": r.default_branch, "test_command": r.test_command, "is_active": bool(r.is_active),
+            "download_mode": r.download_mode, "sparse_paths": _de_json(r.sparse_paths, []),
             "created_at": r.created_at.isoformat() if r.created_at else None}
 
 
@@ -175,6 +177,21 @@ def _validar_repo(datos: dict, parcial: bool = False) -> dict:
         limpio["test_command"] = orden or None
     if "is_active" in datos:
         limpio["is_active"] = bool(datos["is_active"])
+    limpio.update(_validar_descarga(datos))
+    return limpio
+
+
+def _validar_descarga(datos: dict) -> dict:
+    """PENDIENTE 45: cómo se baja el código del repositorio (vacío: lo de la empresa / todo el árbol)."""
+    limpio: dict = {}
+    if "download_mode" in datos:
+        modo = datos.get("download_mode") or None
+        if modo is not None and modo not in _config.MODOS_DE_DESCARGA:
+            raise error(422, "ticket_pr_config_no_valida", campo="download_mode")
+        limpio["download_mode"] = modo
+    if "sparse_paths" in datos:
+        rutas = _config.rutas_sparse(datos.get("sparse_paths"))
+        limpio["sparse_paths"] = _json(rutas) if rutas else None
     return limpio
 
 
@@ -451,10 +468,28 @@ def _cargar(db: Session, run_id: str) -> Optional[TicketPrRun]:
     return db.query(TicketPrRun).filter(TicketPrRun.id == run_id).first()
 
 
-def _arbol_base(cliente: git_clientes.ClienteGit, run: TicketPrRun, cfg: dict) -> _diff.Arbol:
+def opciones_de_descarga(repo: Optional[TicketPrRepo], cfg: dict):
+    """(modo, opciones) de la descarga del código: el del repositorio o, si no tiene, el de la empresa."""
+    from app.services.ticket_a_pr.clonado import OpcionesDeClonado
+    modo = (repo.download_mode if repo is not None and repo.download_mode else None) or cfg.get("download_mode") \
+        or "archive"
+    rutas = tuple(_de_json(repo.sparse_paths, []) or ()) if repo is not None else ()
+    return modo, OpcionesDeClonado(max_bytes=int(_config.limite(cfg, "max_repo_mb")) * 1024 * 1024,
+                                   timeout_s=int(_config.limite(cfg, "clone_timeout_s")), rutas=rutas)
+
+
+def _arbol_base(db: Session, cliente: git_clientes.ClienteGit, run: TicketPrRun, cfg: dict) -> _diff.Arbol:
     if not run.base_sha:
         run.base_sha = cliente.sha_de_rama(run.repo_full_name, run.base_branch)
-    datos = cliente.descargar(run.repo_full_name, run.base_sha)
+    repo = db.get(TicketPrRepo, run.repo_id) if run.repo_id else None
+    modo, opciones = opciones_de_descarga(repo, cfg)
+    datos = cliente.descargar(run.repo_full_name, run.base_sha, modo=modo, opciones=opciones)
+    medidas = cliente.ultima_descarga or {}
+    _anadir_log(db, run, texto_de_salida("ticket_pr.log.descarga", modo=medidas.get("modo", modo),
+                                         segundos=medidas.get("segundos", 0),
+                                         ficheros=medidas.get("ficheros", "—"),
+                                         mb=round((medidas.get("bytes_git") or medidas.get("bytes_archivo") or 0)
+                                                  / 1048576, 2)))
     return _diff.leer_tar(datos, quitar_prefijo=True, max_bytes=int(_config.limite(cfg, "max_repo_mb")) * 1024 * 1024,
                           excluir=_config.NO_SE_COPIAN)
 
@@ -522,7 +557,7 @@ def ejecutar_plan(db: Session, run_id: str) -> Optional[str]:
         modelo = modelo_de_la_empresa(db, run.organization_id, cfg)
         run._secretos = (modelo.api_key,)
         cliente = git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
-        arbol = _arbol_base(cliente, run, cfg)
+        arbol = _arbol_base(db, cliente, run, cfg)
         db.commit()
         motor = _motor.obtener_motor(run.engine)
         res = motor.planificar(_contexto(run, run.instruction, arbol, modelo, cfg, "plan"))
@@ -653,7 +688,7 @@ def ejecutar_build(db: Session, run_id: str) -> Optional[str]:
         modelo = modelo_de_la_empresa(db, run.organization_id, cfg)
         run._secretos = (modelo.api_key,)
         cliente = git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
-        antes = _arbol_base(cliente, run, cfg)
+        antes = _arbol_base(db, cliente, run, cfg)
         texto = _instr.instruccion_de_build(db, usuario, run.instruction, run.repo_full_name, run.base_branch,
                                             run.plan_text or "", cfg)
         motor = _motor.obtener_motor(run.engine)
@@ -874,21 +909,13 @@ def sincronizar(db: Session, run: TicketPrRun, cliente: Optional[git_clientes.Cl
     cliente = cliente or git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
     antes = run.status
     if deseado != run.pr_status_state and run.head_sha:
-        t = _texto_de_la_empresa(db, run)
-        numero = getattr(cambio, "number", None)
-        texto = {"success": t("ticket_pr.estado_pr.aprobado", numero=numero) if cambio
-                 else t("ticket_pr.estado_pr.aprobado_sin_cambio"),
-                 "failure": t("ticket_pr.estado_pr.rechazado", numero=numero) if cambio
-                 else t("ticket_pr.estado_pr.rechazado_sin_cambio"),
-                 "pending": t("ticket_pr.estado_pr.pendiente")}[deseado]
-        cliente.poner_estado(run.repo_full_name, run.head_sha, deseado, texto, _enlace_del_origen(run))
-        if deseado == "success":
-            cliente.actualizar_pr(run.repo_full_name, run.pr_number, listo=True)
-        run.pr_status_state = deseado
+        _publicar_decision(db, cliente, run, deseado, cambio)
     if deseado == "success":
         run.status = "cab_approved"
     elif deseado == "failure":
         _fijar_estado(run, "cab_rejected")
+    if run.head_sha:
+        _leer_ci(cliente, run)
     if run.status not in FINALES:
         pr = cliente.estado_pr(run.repo_full_name, run.pr_number)
         if pr == "merged":
@@ -900,6 +927,112 @@ def sincronizar(db: Session, run: TicketPrRun, cliente: Optional[git_clientes.Cl
                                                         "cambio_estado": estado_cambio})
     db.commit()
     return run
+
+
+def _publicar_decision(db: Session, cliente: git_clientes.ClienteGit, run: TicketPrRun, deseado: str, cambio) -> None:
+    """El estado `contecflow/cab` del PR según el CAB; aprobado, sin borrador; la decisión, también como comentario."""
+    t = _texto_de_la_empresa(db, run)
+    numero = getattr(cambio, "number", None)
+    texto = {"success": t("ticket_pr.estado_pr.aprobado", numero=numero) if cambio
+             else t("ticket_pr.estado_pr.aprobado_sin_cambio"),
+             "failure": t("ticket_pr.estado_pr.rechazado", numero=numero) if cambio
+             else t("ticket_pr.estado_pr.rechazado_sin_cambio"),
+             "pending": t("ticket_pr.estado_pr.pendiente")}[deseado]
+    cliente.poner_estado(run.repo_full_name, run.head_sha, deseado, texto, _enlace_del_origen(run))
+    if deseado == "success":
+        cliente.actualizar_pr(run.repo_full_name, run.pr_number, listo=True)
+    if deseado != "pending":
+        _comentar(cliente, run, texto)
+    run.pr_status_state = deseado
+
+
+def _comentar(cliente: git_clientes.ClienteGit, run: TicketPrRun, cuerpo: str) -> None:
+    """La decisión del CAB, también como comentario en el PR/MR. Un fallo no para la sincronización."""
+    try:
+        cliente.comentar(run.repo_full_name, run.pr_number, cuerpo)
+    except Exception:   # noqa: BLE001 — el estado ya está publicado; el comentario es informativo
+        logger.info("ticket_pr: comentario en el PR de %s no publicado", run.id, exc_info=True)
+
+
+def _leer_ci(cliente: git_clientes.ClienteGit, run: TicketPrRun) -> None:
+    """El estado de la CI del commit del PR (sin contar `contecflow/cab`). Un fallo no para la sincronización."""
+    try:
+        run.ci_state = cliente.estado_ci(run.repo_full_name, run.head_sha)
+    except Exception:   # noqa: BLE001
+        logger.info("ticket_pr: CI del PR de %s no leída", run.id, exc_info=True)
+
+
+#: Estado de una pipeline/estado de commit del proveedor → `ci_state` (webhooks).
+_CI_DEL_WEBHOOK = {"success": "success", "failed": "failed", "failure": "failed", "error": "failed",
+                   "canceled": "canceled", "running": "running", "pending": "pending", "created": "pending"}
+
+
+def _pr_de_gitlab(payload: dict) -> tuple[str, Optional[int], Optional[str]]:
+    attrs = payload.get("object_attributes") or {}
+    final = {"merged": "merged", "closed": "closed", "locked": "closed"}.get(attrs.get("state"))
+    return (payload.get("project") or {}).get("path_with_namespace") or "", attrs.get("iid"), final
+
+
+def _pr_de_github(payload: dict) -> tuple[str, Optional[int], Optional[str]]:
+    pr = payload.get("pull_request") or {}
+    final = ("merged" if pr.get("merged") else "closed") if pr.get("state") == "closed" else None
+    return (payload.get("repository") or {}).get("full_name") or "", pr.get("number"), final
+
+
+def _ci_de_gitlab(payload: dict) -> tuple[str, Optional[str], Optional[str]]:
+    attrs = payload.get("object_attributes") or {}
+    # El estado `contecflow/cab` crea una pipeline externa: no es la CI del repositorio.
+    propia = attrs.get("source") == "external" and attrs.get("name") in (None, git_clientes.CONTEXTO_DE_ESTADO)
+    estado = None if propia else _CI_DEL_WEBHOOK.get(str(attrs.get("status") or ""))
+    return (payload.get("project") or {}).get("path_with_namespace") or "", attrs.get("sha"), estado
+
+
+def _ci_de_github(payload: dict) -> tuple[str, Optional[str], Optional[str]]:
+    propia = payload.get("context") == git_clientes.CONTEXTO_DE_ESTADO
+    estado = None if propia else _CI_DEL_WEBHOOK.get(str(payload.get("state") or ""))
+    return (payload.get("repository") or {}).get("full_name") or "", payload.get("sha"), estado
+
+
+#: Qué se lee de cada evento: (proveedor, evento) → (tipo, lector).
+_LECTORES_DE_WEBHOOK = {
+    ("gitlab", "merge_request"): ("pr", _pr_de_gitlab), ("github", "pull_request"): ("pr", _pr_de_github),
+    ("gitlab", "pipeline"): ("ci", _ci_de_gitlab), ("github", "status"): ("ci", _ci_de_github),
+}
+
+
+def desde_webhook(db: Session, org_id: Optional[str], proveedor: str, evento: str, payload: dict) -> int:
+    """Lleva a las ejecuciones de la empresa lo que avisa el webhook del proveedor (PENDIENTE 45).
+
+    Lo llaman `git_service.process_gitlab_webhook` / `process_github_webhook` (mismas direcciones y
+    secretos por empresa que la integración Git), ya en la empresa del webhook:
+
+    - PR/MR fusionado o cerrado → la ejecución pasa a `merged`/`closed` al momento (sin esperar a la
+      sincronización periódica, que lo sigue comprobando por la API);
+    - pipeline (GitLab) o estado de commit (GitHub) del commit del PR → `ci_state` (los de
+      `contecflow/cab` y las pipelines externas que crea ese estado no cuentan).
+
+    Nunca fusiona ni cambia el estado del CAB. Devuelve cuántas ejecuciones ha tocado.
+    """
+    tipo, lector = _LECTORES_DE_WEBHOOK.get((proveedor, evento), (None, None))
+    if not org_id or lector is None:
+        return 0
+    repo, clave, valor = lector(payload)
+    if not (repo and clave and valor):
+        return 0
+    base = db.query(TicketPrRun).filter(TicketPrRun.organization_id == org_id, TicketPrRun.provider == proveedor,
+                                        TicketPrRun.repo_full_name == repo)
+    if tipo == "ci":
+        runs = base.filter(TicketPrRun.head_sha == clave).all()
+        for run in runs:
+            run.ci_state = valor
+        return len(runs)
+    runs = base.filter(TicketPrRun.pr_number == int(clave),
+                       TicketPrRun.status.in_(("awaiting_cab", "cab_approved"))).all()
+    for run in runs:
+        antes = run.status
+        _fijar_estado(run, valor)
+        _auditar(db, None, "TICKET_PR_CAB_SYNC", run, {"antes": antes, "canal": "webhook", "evento": evento})
+    return len(runs)
 
 
 def sincronizar_empresa(db: Session, org_id: Optional[str] = None) -> dict:
@@ -948,10 +1081,10 @@ def cancelar(db: Session, usuario, run_id: str, ip: Optional[str] = None, ua: Op
     if run.pr_number and run.head_sha:
         try:
             cliente = git_clientes.cliente_para(run.provider, _config.credenciales_git(db, run.organization_id))
-            cliente.poner_estado(run.repo_full_name, run.head_sha, "failure",
-                                 _texto_de_la_empresa(db, run)("ticket_pr.estado_pr.cancelado"),
-                                 _enlace_del_origen(run))
+            cancelado = _texto_de_la_empresa(db, run)("ticket_pr.estado_pr.cancelado")
+            cliente.poner_estado(run.repo_full_name, run.head_sha, "failure", cancelado, _enlace_del_origen(run))
             run.pr_status_state = "failure"
+            _comentar(cliente, run, cancelado)
         except Exception:   # noqa: BLE001
             logger.warning("ticket_pr: no se pudo marcar el PR de %s como cancelado", run.id, exc_info=True)
     run.cancelled_by = usuario.id
@@ -1007,6 +1140,7 @@ def serializar(db: Session, usuario, run: TicketPrRun) -> dict:
         "diff_summary": _de_json(run.diff_summary, None), "tests_ran": bool(run.tests_ran),
         "tests_passed": run.tests_passed, "reasoning_summary": run.reasoning_summary,
         "pr_number": run.pr_number, "pr_url": run.pr_url, "pr_status_state": run.pr_status_state,
+        "ci_state": run.ci_state,
         "change": cambio, "tokens_in": run.tokens_in or 0, "tokens_out": run.tokens_out or 0,
         "cost_usd": round(float(run.cost_usd or 0), 6), "agent_hours": round((run.agent_seconds or 0) / 3600, 3),
         "started_at": run.started_at.isoformat() if run.started_at else None,

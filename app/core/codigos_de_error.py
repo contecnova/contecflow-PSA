@@ -1739,6 +1739,8 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "ticket_pr_estado_no_valido": "La ejecución no admite esa acción en su estado actual ({estado})",
     "ticket_pr_git_credencial": "La credencial Git de la empresa no es válida o no tiene permisos ({paso}, HTTP {estado})",
     "ticket_pr_git_descarga": "No se pudo descargar el código del repositorio ({paso}, HTTP {estado})",
+    "ticket_pr_git_clonado": "No se pudo clonar el repositorio ({paso})",
+    "ticket_pr_git_clonado_tiempo": "El clonado del repositorio superó el tiempo máximo ({segundos} s)",
     "ticket_pr_git_estado": "No se pudo publicar el estado del CAB en el PR ({paso}, HTTP {estado})",
     "ticket_pr_git_pr": "No se pudo abrir o leer el PR ({paso}, HTTP {estado})",
     "ticket_pr_git_publicar": "No se pudo crear la rama con los cambios ({paso}, HTTP {estado})",
