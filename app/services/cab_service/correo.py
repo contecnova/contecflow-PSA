@@ -9,7 +9,6 @@ import json
 from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
-from app.core.config import settings
 from app.models.cab import EmailTemplate
 from app.models.cab import EmailLog
 
@@ -89,17 +88,19 @@ def render_template(template_str: str, variables: dict) -> str:
     return template_str
 
 
-def send_email_smtp(to: list, subject: str, body_html: str, cc: list = None) -> bool:
+def send_email_smtp(to: list, subject: str, body_html: str, cc: list = None, db: Optional[Session] = None,
+                    org_id: Optional[str] = None) -> bool:
     """Envia el correo por el emisor comun (`notification_service.enviar_correo`).
 
-    Sin `SMTP_HOST`/`SMTP_USER` no envia y devuelve True (modo simulado, como
-    siempre). Auditoria 2026-11 (hallazgo 20): ya no abre SMTP aqui.
+    Con el SMTP de la empresa y el de la plataforma de respaldo (PENDIENTE 55 [A2]: antes siempre el global).
+    Sin servidor no envia y devuelve True (modo simulado, como siempre). Auditoria 2026-11 (hallazgo 20): ya no
+    abre SMTP aqui. Sin los destinatarios ni el asunto en el log (datos personales).
     """
-    if not (settings.SMTP_HOST and settings.SMTP_USER):
-        logger.warning(f"[EMAIL SIMULATED] To: {to} | Subject: {subject}")
-        return True
     from app.services.notification_service import ServidorSmtp, enviar_correo
-    servidor = ServidorSmtp.del_entorno()
+    servidor = ServidorSmtp.de_organizacion(db, org_id) if db is not None else ServidorSmtp.del_entorno()
+    if not (servidor.host and servidor.user):
+        logger.warning("[EMAIL SIMULATED] %d destinatarios (SMTP sin configurar)", len(to or []))
+        return True
     resultado = enviar_correo(to, subject, body_html, cc=cc or None,
                               remitente=servidor.remitente or servidor.user, servidor=servidor)
     if not resultado.enviado:
@@ -181,7 +182,8 @@ def send_email_action(payload, db: Session) -> dict:
     )
     template_id_ref = payload.template_id
 
-    sent = send_email_smtp(payload.to, subject, body_html, payload.cc)
+    sent = send_email_smtp(payload.to, subject, body_html, payload.cc, db=db,
+                           org_id=(db.info or {}).get("organization_id"))
 
     resolved_template_id = template_id_ref if db.query(EmailTemplate).filter(
         EmailTemplate.id == template_id_ref

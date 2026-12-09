@@ -240,6 +240,7 @@ def _execute_report(report: ScheduledReport, db) -> None:
         nombre = report.name.replace(" ", "_")[:40]
         marca_fichero = "".join(ch for ch in marca if ch.isalnum() or ch in "-_") or "report"
         try:
+            from app.services.notification_service import ServidorSmtp
             envios.por_correo(
                 destinatarios,
                 texto("programado.asunto", idioma, marca=marca, nombre=report.name,
@@ -250,6 +251,7 @@ def _execute_report(report: ScheduledReport, db) -> None:
                 ),
                 adjunto=(f"{marca_fichero}_{nombre}_{ahora.strftime('%Y%m%d')}.pdf", pdf, "application/pdf")
                 if pdf else None,
+                servidor=ServidorSmtp.de_organizacion(db, org_id),
             )
         except Exception as exc:
             # El correo sí propaga: es la entrega principal, y un informe que

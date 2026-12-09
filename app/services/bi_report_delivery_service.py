@@ -555,7 +555,7 @@ def _entregar_por_webhook(canal: str, sched: dict, title: str, summary: str, idi
 
 
 def _entregar_por_correo(recipients: list, title: str, summary: str,
-                         attachment_bytes, attachment_filename, marca: Optional[str] = None) -> str:
+                         attachment_bytes, attachment_filename, marca: Optional[str] = None, servidor=None) -> str:
     """Entrega por correo, con el informe adjunto si se pudo generar.
 
     18-11-2026: el asunto lleva el nombre de la empresa (`OrgBranding`) o el del
@@ -569,7 +569,8 @@ def _entregar_por_correo(recipients: list, title: str, summary: str,
     adjunto = ((attachment_filename, attachment_bytes, "application/octet-stream")
                if attachment_bytes and attachment_filename else None)
     try:
-        envios.por_correo(recipients, f"[{marca or NOMBRE_DEL_PRODUCTO} BI] {title}", body_html, adjunto=adjunto)
+        envios.por_correo(recipients, f"[{marca or NOMBRE_DEL_PRODUCTO} BI] {title}", body_html, adjunto=adjunto,
+                          servidor=servidor)
     except envios.EnvioParcial:
         logger.warning("BI: el informe '%s' no llegó a todos los destinatarios", title)
         return "partial"
@@ -582,7 +583,8 @@ def _entregar_por_correo(recipients: list, title: str, summary: str,
 def _despachar_a_los_canales(sched: dict, channels: list, recipients: list,
                              title: str, summary: str, attachment_bytes,
                              attachment_filename, schedule_id: str,
-                             errores: list, marca: Optional[str] = None, idioma: Optional[str] = None) -> dict:
+                             errores: list, marca: Optional[str] = None, idioma: Optional[str] = None,
+                             servidor=None) -> dict:
     """Envia por cada canal configurado. Un canal caido no impide los demas.
 
     Ese aislamiento es el motivo del `try` por canal: si Slack no responde, el
@@ -597,7 +599,8 @@ def _despachar_a_los_canales(sched: dict, channels: list, recipients: list,
                 )
             elif channel == "email":
                 resultados["email"] = _entregar_por_correo(
-                    recipients, title, summary, attachment_bytes, attachment_filename, marca=marca
+                    recipients, title, summary, attachment_bytes, attachment_filename, marca=marca,
+                    servidor=servidor,   # PENDIENTE 55 [A2]: el SMTP de la empresa
                 )
             # Un canal desconocido no deja rastro, igual que antes: la
             # configuracion la valida quien crea el programa.
@@ -689,9 +692,11 @@ def send_schedule_now(
     if skipped_no_changes:
         results: Dict[str, Any] = {c: "skipped_no_changes" for c in channels}
     else:
+        from app.services.notification_service import ServidorSmtp
         results = _despachar_a_los_canales(
             sched, channels, recipients, title, summary,
             attachment_bytes, attachment_filename, schedule_id, errors, marca=marca, idioma=idioma,
+            servidor=ServidorSmtp.de_organizacion(db, organization_id),
         )
 
     # La foto se guarda SOLO si todo fue bien: guardarla tras un fallo haria que

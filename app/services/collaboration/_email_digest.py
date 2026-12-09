@@ -28,15 +28,21 @@ from app.services.settings_service import outbound_http_timeout
 logger = logging.getLogger(__name__)
 
 
-def _send(to_email: str, subject: str, html: str) -> bool:
-    """Por el emisor comun (auditoria 2026-11, hallazgo 20)."""
-    if not settings.SMTP_HOST or not to_email:
+def _send(to_email: str, subject: str, html: str, db: Optional[Session] = None,
+          org_id: Optional[str] = None) -> bool:
+    """Por el emisor comun (auditoria 2026-11, hallazgo 20), con el SMTP de la empresa de la persona y el de
+    la plataforma de respaldo (PENDIENTE 55 [A2]: antes siempre el global del `.env`)."""
+    if not to_email:
         return False
     from app.services.notification_service import ServidorSmtp, enviar_correo
-    servidor = ServidorSmtp.del_entorno(timeout=outbound_http_timeout(default=30.0))
+    timeout = outbound_http_timeout(default=30.0)
+    servidor = (ServidorSmtp.de_organizacion(db, org_id, timeout=timeout) if db is not None
+                else ServidorSmtp.del_entorno(timeout=timeout))
+    if not servidor.configurado:
+        return False
     return enviar_correo(
         to_email, subject, html, servidor=servidor,
-        remitente=settings.SMTP_FROM or settings.NOTIFICATION_EMAIL_FROM,
+        remitente=servidor.remitente or settings.SMTP_FROM or settings.NOTIFICATION_EMAIL_FROM,
     ).enviado
 
 
@@ -120,7 +126,7 @@ def run(db: Session, *, dry_run: bool = False, frequency: Optional[str] = None) 
         if dry_run:
             sent += 1
             continue
-        if _send(u.email, subject, html):
+        if _send(u.email, subject, html, db, u.organization_id):
             for n in notifs:
                 n.delivered_email = True
             db.commit()

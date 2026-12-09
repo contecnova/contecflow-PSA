@@ -210,13 +210,16 @@ def vencido(programa, ahora: Optional[datetime] = None, zona=None) -> bool:
 
 # ══ Por dónde ════════════════════════════════════════════════════════════════
 
-def por_correo(destinatarios: List[str], asunto: str, html: str, adjunto: Optional[tuple] = None) -> None:
+def por_correo(destinatarios: List[str], asunto: str, html: str, adjunto: Optional[tuple] = None,
+               servidor=None) -> None:
     """Un mensaje por destinatario por el camino común. Lanza si no sale (`EnvioParcial` si solo a unos).
 
     `adjunto`: (nombre, bytes, tipo MIME) o None. Sin SMTP lanza (antes un envío así quedaba como correcto).
+    `servidor`: el SMTP de la empresa (`ServidorSmtp.de_organizacion`, con la plataforma de respaldo); PENDIENTE 55
+    [A2]: antes los informes salían siempre por el SMTP global del `.env`.
     """
     from app.services.entrega_saliente import enviar_informe_por_correo
-    fallidos = enviar_informe_por_correo(destinatarios, asunto, html, adjunto=adjunto)
+    fallidos = enviar_informe_por_correo(destinatarios, asunto, html, adjunto=adjunto, servidor=servidor)
     if fallidos and len(fallidos) < len(destinatarios):
         raise EnvioParcial(f"El informe no se pudo enviar a {len(fallidos)} de {len(destinatarios)} destinatarios")
     if fallidos:
