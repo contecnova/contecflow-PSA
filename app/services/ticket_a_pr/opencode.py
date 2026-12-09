@@ -29,6 +29,7 @@ import logging
 from typing import Any, Optional
 from urllib.parse import urlparse
 
+from app.core.outbound_url import es_fallo_de_confianza_tls
 from app.services.ticket_a_pr import diff as _diff
 from app.services.ticket_a_pr import sandbox
 from app.services.ticket_a_pr.motor import Contexto, Modelo, MotorDeAgente, ResultadoMotor
@@ -187,6 +188,10 @@ class MotorOpenCode(MotorDeAgente):
         if r.agotado:
             return ResultadoMotor(False, codigo="ticket_pr_tiempo_agotado",
                                   params={"minutos": max(1, ctx.limites.segundos // 60)}, **base)
+        fallo = r.codigo_salida != 0 or (eventos["errores"] and not eventos["texto"].strip())
+        if fallo and es_fallo_de_confianza_tls(base["log"] + "\n" + "\n".join(eventos["errores"])):
+            # PENDIENTE 44: proxy que inspecciona TLS y el agente sin su CA (TICKET_A_PR.md §14).
+            return ResultadoMotor(False, codigo="ticket_pr_tls_no_confiable", params={"paso": "agente"}, **base)
         if r.codigo_salida != 0:
             return ResultadoMotor(False, codigo="ticket_pr_motor_fallo", params={"codigo": r.codigo_salida}, **base)
         if eventos["errores"] and not eventos["texto"].strip():

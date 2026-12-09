@@ -226,6 +226,34 @@ def _hosts_de_proxy() -> set[str]:
     return hosts
 
 
+#: Lo que dicen OpenSSL/Python, Node/Bun, Go, curl y git cuando el certificado no lo firma una CA de
+#: confianza (el caso típico: un proxy que inspecciona TLS con su CA propia). En minúsculas.
+SENALES_TLS_NO_CONFIABLE = (
+    "certificate_verify_failed", "certificate verify failed", "self signed certificate", "self-signed certificate",
+    "unable to get local issuer certificate", "self_signed_cert_in_chain", "unable_to_get_issuer_cert_locally",
+    "unable_to_verify_leaf_signature", "depth_zero_self_signed_cert", "certificate signed by unknown authority",
+    "ssl certificate problem",
+)
+
+
+def es_fallo_de_confianza_tls(origen) -> bool:
+    """¿El fallo (excepción, con su cadena de causas, o texto de un log) es de certificado no confiable?"""
+    import ssl
+    vistos = 0
+    actual = origen
+    while isinstance(actual, BaseException) and vistos < 10:
+        if isinstance(actual, ssl.SSLCertVerificationError):
+            return True
+        if any(senal in str(actual).lower() for senal in SENALES_TLS_NO_CONFIABLE):
+            return True
+        actual = actual.__cause__ or actual.__context__
+        vistos += 1
+    if isinstance(origen, (str, bytes)):
+        texto = origen.decode("utf-8", "replace") if isinstance(origen, bytes) else origen
+        return any(senal in texto.lower() for senal in SENALES_TLS_NO_CONFIABLE)
+    return False
+
+
 class ConexionBloqueada(RuntimeError):
     """La IP a la que se ha conectado es interna (DNS rebinding o redirección).
 
@@ -300,6 +328,27 @@ def _validar_redireccion(response) -> None:
         validate_outbound_url(str(response.next_request.url), field="redireccion")
 
 
+def _montajes_de_proxy(transporte, kwargs) -> None:
+    """Proxy explícito del entorno (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY` y `NO_PROXY`) con el transporte vigilado.
+
+    httpx no aplica los proxies del entorno cuando se le pasa un transporte propio, y este cliente
+    siempre pasa el suyo: detrás de un proxy corporativo las salidas iban directas y fallaban
+    (PENDIENTE 44, medido 09-12-2026). Se montan aquí, uno por patrón, con el mismo transporte, así
+    que la validación de cada petición, de cada redirección y de la IP final (la del proxy, que es
+    legítima: `_hosts_de_proxy`) sigue igual. Si quien llama da su transporte o sus montajes, o
+    `trust_env=False`, no se toca nada.
+    """
+    if "transport" in kwargs or "mounts" in kwargs or not kwargs.get("trust_env", True):
+        return
+    from httpx._utils import get_environment_proxies
+
+    verify = kwargs.get("verify", True)
+    montajes = {patron: (transporte(verify=verify, proxy=url) if url else None)
+                for patron, url in get_environment_proxies().items()}
+    if any(montajes.values()):
+        kwargs["mounts"] = montajes
+
+
 def cliente_httpx(**kwargs):
     """`httpx.Client` con cada petición, cada redirección y la IP final validadas."""
     import httpcore
@@ -330,6 +379,7 @@ def cliente_httpx(**kwargs):
         "request": [_validar_peticion, *hooks.get("request", [])],
         "response": [*hooks.get("response", []), _validar_redireccion],
     }
+    _montajes_de_proxy(_Transporte, kwargs)
     kwargs.setdefault("transport", _Transporte(verify=kwargs.pop("verify", True)))
     return httpx.Client(event_hooks=hooks, **kwargs)
 
@@ -370,6 +420,7 @@ def cliente_httpx_async(**kwargs):
         "request": [_peticion, *hooks.get("request", [])],
         "response": [*hooks.get("response", []), _redireccion],
     }
+    _montajes_de_proxy(_Transporte, kwargs)
     kwargs.setdefault("transport", _Transporte(verify=kwargs.pop("verify", True)))
     _ = httpcore  # httpcore 1.x es requisito del transporte
     return httpx.AsyncClient(event_hooks=hooks, **kwargs)

@@ -791,7 +791,8 @@ conectar el MCP, los enlaces de los correos y los retornos de SSO.
 CAs del equipo en `SSL_CERT_FILE`/`REQUESTS_CA_BUNDLE` (`/etc/ssl/contecflow/ca.pem` = certifi + `deploy/ca/equipo.pem`
 si existe): sin ellas, detrás de un proxy así, la IA y los demás servicios externos fallaban con
 `CERTIFICATE_VERIFY_FAILED`. La imagen de producción se construye en CI, sin las CAs del equipo de desarrollo.
-Excepción conocida: el agente de «Del ticket al PR» (OpenCode) no acepta CAs adicionales (TICKET_A_PR.md §11.1).
+El agente de «Del ticket al PR» corre en su propio contenedor y no hereda estas CAs: se le da su almacén con
+`TICKET_PR_EXTRA_CA_FILE` y el proxy con `TICKET_PR_UPSTREAM_PROXY` (§J.4, TICKET_A_PR.md §14).
 
 **Volúmenes con datos (02-12-2026).** Persistentes y protegidos (externos, `down -v` y `docker-clean` no los borran):
 `contecflow_postgres_data` (base), `contecflow_s3_data` (almacén S3) y `contecflow_uploads_data` (`/app/uploads`:
@@ -888,3 +889,72 @@ no deja saltar a la 3, migración que falla y salud mala con vuelta atrás, firm
 de otra instalación y paquete con rutas fuera. `tests/test_actualizaciones_pendiente53.py`: API (solo superadmin,
 SoD, CAB, origen caído, cadena) y lanzadores. `tests/test_release_firmas.py`: firma del manifiesto al publicar.
 **Pendiente para el 62**: la prueba en un servidor real (Docker) con dos versiones publicadas de verdad.
+
+
+## J. Anfitrión Docker dedicado para los agentes de código (09-12-2026, PENDIENTE 46 y 44)
+
+Los agentes de «Del ticket al PR» ejecutan código que no es de fiar. En producción **no** corren en el Docker de la
+aplicación ni el worker recibe `/var/run/docker.sock`: van a un demonio Docker propio, aislado, al que la API y el
+worker hablan por TCP con TLS mutuo. Detalle técnico y pruebas: [TICKET_A_PR.md §14 y §15](integraciones/TICKET_A_PR.md).
+
+### J.1 En el mismo servidor (perfil `agentes`)
+
+```bash
+docker compose -f docker-compose.yml -f deploy/docker-compose.agentes.yml --profile app --profile agentes up -d
+```
+
+- `agentes` (`docker:27.5.1-dind`, `AGENTES_IMAGE`): demonio propio con TLS mutuo en el 2376; genera sus certificados
+  en el volumen `agentes_certs`. La API y el worker montan solo la subcarpeta `client`, de solo lectura, y reciben
+  `TICKET_PR_DOCKER_HOST=tcp://agentes:2376`, `TICKET_PR_DOCKER_TLS_VERIFY=true`,
+  `TICKET_PR_DOCKER_CERT_PATH=/certs/agentes` y `TICKET_PR_DOCKER_HOST_REQUIRED=true`.
+- Redes: `agentes_control` (interna, sin salida) con la API, el worker y el demonio; `agentes_salida`, solo el demonio.
+  **El demonio no está en la red de la aplicación**: ni él ni sus contenedores llegan a postgres, redis, s3 ni a la
+  API. Dentro, cada agente va en una red `--internal` propia y solo sale por el proxy de la lista blanca, que no
+  conecta con redes privadas.
+- Límites del anfitrión entero: `AGENTES_CPUS` (4), `AGENTES_MEMORIA` (8g), `AGENTES_PIDS` (4096); los de cada agente
+  siguen en `TICKET_PR_CPUS`, `TICKET_PR_MEMORY_MB`, `TICKET_PR_PIDS_LIMIT` y los tiempos máximos.
+- El cliente `docker` (solo el binario) viene en la imagen del backend (`DOCKER_CLI_IMAGE`, `docker:27.5.1-cli`).
+- `docker:dind` necesita `privileged`: es un demonio Docker. Por eso es un servicio aparte en sus propias redes; si
+  eso no basta, J.3.
+
+### J.2 Comprobar
+
+- **Desde la aplicación**: Configuración › Del ticket al PR › Probar: «Anfitrión de los agentes» = correcto, «Anfitrión
+  dedicado · con TLS mutuo · Docker … · N contenedores del agente ahora». Si dice «Docker local» con el anfitrión
+  exigido, no se ejecutará nada (`ticket_pr_anfitrion_no_dedicado`).
+- **Desde el servidor**: `docker compose … ps agentes` (sano) y, desde el worker,
+  `docker -H tcp://agentes:2376 --tlsverify --tlscacert /certs/agentes/ca.pem --tlscert /certs/agentes/cert.pem
+  --tlskey /certs/agentes/key.pem info`.
+- **Aislamiento** (lo mismo que el test `tests/docker/test_anfitrion_agentes_docker.py`, medido el 09-12-2026): un
+  agente no resuelve ni conecta con postgres/redis, sale solo a lo permitido (403 lo demás), corre como uid 1000 sin
+  capacidades, raíz de solo lectura y con sus límites de memoria y procesos, y al acabar no quedan contenedores,
+  redes ni volúmenes.
+
+### J.3 En otra máquina (más aislamiento)
+
+Un servidor (o VM) solo para los agentes, sin acceso a la red de la aplicación salvo el puerto 2376 desde la API y el
+worker: instala Docker, activa TLS mutuo en el demonio ([guía de Docker «Protect the Docker daemon socket»]
+(https://docs.docker.com/engine/security/protect-access/)), copia `ca.pem`, `cert.pem` y `key.pem` del cliente a la
+API y al worker y pon `TICKET_PR_DOCKER_HOST=tcp://<anfitrión>:2376`, `TICKET_PR_DOCKER_CERT_PATH=<carpeta>` y
+`TICKET_PR_DOCKER_HOST_REQUIRED=true`. Cortafuegos: entrada solo 2376 desde la API y el worker; salida solo a lo que
+necesite la lista blanca (API del modelo, registros de paquetes que la empresa permita) o al proxy corporativo.
+Opcional: runtime gVisor o Kata para los agentes.
+
+### J.4 Detrás de un proxy corporativo (con o sin inspección TLS)
+
+- `TICKET_PR_UPSTREAM_PROXY=http://proxy.empresa:8080`: el proxy de la lista blanca reenvía a él y nunca sale directo.
+  En el anfitrión dedicado, el proxy corporativo debe ser alcanzable desde `agentes_salida`.
+- Si el proxy **inspecciona TLS**: `TICKET_PR_EXTRA_CA_FILE` = un PEM **completo** (raíces públicas + CA del proxy;
+  el mismo `deploy/ca/equipo.pem` de §G sirve) en el worker. El agente lo recibe como almacén de confianza en un
+  volumen de solo lectura. Sin él, la ejecución falla con «La conexión TLS con agente no es de confianza…»
+  (`ticket_pr_tls_no_confiable`) en vez de un error genérico; si falta en el servidor, el mismo código con el host de
+  Git.
+- El servidor (API/worker) sale por `HTTPS_PROXY`/`NO_PROXY` del entorno: desde el 09-12-2026 también las peticiones
+  con guardia de salidas (antes las ignoraban).
+
+### J.5 Limpieza
+
+Cada fase borra su contenedor, su red y sus volúmenes al acabar. Lo que quede de un worker caído a mitad lo borra la
+sincronización periódica (cada 5 min) cuando pasa `TICKET_PR_ORPHAN_MAX_AGE_MIN` (300 min; nunca menos de 245). A mano:
+`docker -H … ps -a --filter label=contecflow.ticket_pr=1`.
+

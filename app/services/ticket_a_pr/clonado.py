@@ -123,6 +123,9 @@ def _git(git_bin: str, args: list[str], cwd: str, env: dict, hasta: float, paso:
         raise _error("ticket_pr_git_clonado_tiempo", segundos=timeout_s) from None
     if proc.returncode != 0:
         # El mensaje de git no sale: puede llevar la URL interna; solo el paso y el código.
+        from app.core.outbound_url import es_fallo_de_confianza_tls
+        if es_fallo_de_confianza_tls(err or b""):
+            raise _error("ticket_pr_tls_no_confiable", paso=f"git {paso}")
         raise _error("ticket_pr_git_clonado", paso=f"{paso} ({proc.returncode})")
 
 

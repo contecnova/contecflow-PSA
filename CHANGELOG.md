@@ -17,6 +17,17 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   periodos. Con un mes cerrado de imputaciones, gastos o facturas, cualquier alta, cambio o baja de ese mes responde
   **409 `periodo_cerrado`** (integraciones e importaciones incluidas), salvo registrar el cobro de una factura.
 
+- **Las salidas HTTP respetan el proxy del entorno y el agente de código cambia de aislamiento (09-12-2026, PENDIENTE
+  44 y 46; sin migración).** (1) Las peticiones con guardia de salidas (IA, integraciones, Git) **ignoraban**
+  `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`; ahora los usan. Si el servidor tiene esas variables puestas sin querer que la
+  aplicación salga por ahí, revísalas (y su `NO_PROXY`). (2) El proxy de la lista blanca del agente de «Del ticket al
+  PR» arranca como usuario `proxy` sin capacidades (`TICKET_PR_EGRESS_PROXY_USER`; una imagen propia de squid debe
+  tener ese usuario) y **ya no conecta con redes privadas** aunque el host esté en la lista blanca: un modelo local
+  (Ollama en la red interna) tiene que estar en `OUTBOUND_PRIVATE_HOSTS_ALLOWED`, como ya pedía la guía. (3) La imagen
+  del backend lleva el cliente `docker` (`DOCKER_CLI_IMAGE`); en producción, el anfitrión dedicado
+  (`deploy/docker-compose.agentes.yml`, DESPLIEGUE §J) y `TICKET_PR_DOCKER_HOST_REQUIRED=true`: sin él no se ejecuta
+  ningún agente.
+
 - **La exportación de proyectos deja fuera lo clasificado por encima del máximo (09-12-2026, PENDIENTE 54).** Desde
   ya, `GET /analytics/exports/projects-csv` no incluye los proyectos de un nivel no exportable ni los de base por encima
   de `CLASIFICACION_MAX_EXPORTACION` («confidencial» por defecto) y añade la columna «Clasificación». Quien consuma esa
@@ -141,6 +152,31 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   no revela la ruta interna. Se retiran la caché en memoria, su purga diaria y el ajuste `COLLAB_SIGNED_MAX_ENTRIES`.
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
+
+## «Del ticket al PR» detrás de un proxy con inspección TLS y en un anfitrión Docker dedicado (PENDIENTE 44 y 46, 09-12-2026; sin migración)
+
+- **Proxy corporativo con inspección TLS (44).** Medido: el cliente HTTP con guardia de salidas ignoraba `HTTPS_PROXY`
+  (httpx no aplica los proxies del entorno con un transporte propio); ahora los monta con el mismo transporte vigilado.
+  El agente sale por el proxy corporativo (`TICKET_PR_UPSTREAM_PROXY`: squid reenvía, nunca directo) y confía en su CA
+  con `TICKET_PR_EXTRA_CA_FILE` (PEM completo en un volumen de solo lectura). Sin la CA, la ejecución falla con
+  **`ticket_pr_tls_no_confiable`** y dónde (`paso`: el host de Git o `agente`), en vez de «error interno»; PEM no
+  válido: `ticket_pr_ca_no_valida`. Probado de punta a punta con mitmproxy + GitLab CE en Docker: sin CA falla con
+  el código; con CA sale el MR (3/3). El paso de IA, con dobles del modelo y de la CLI de OpenCode (sin
+  credenciales; DECISIONES §8).
+- **Anfitrión Docker dedicado y aislado (46).** `TICKET_PR_DOCKER_HOST` (+ `_TLS_VERIFY`, `_CERT_PATH`,
+  `_HOST_REQUIRED`): los agentes van a un demonio propio por TLS mutuo; el worker y la API no reciben el socket.
+  `deploy/docker-compose.agentes.yml` (perfil `agentes`): demonio aparte, fuera de la red de la aplicación, con límites
+  propios. Salud del anfitrión en la prueba de conexión (Configuración › Del ticket al PR › Probar). Limpieza de restos
+  de un worker caído en la sincronización periódica (`TICKET_PR_ORPHAN_MAX_AGE_MIN`). Probado en Docker (4/4): el
+  agente no llega a postgres ni a redis, sale solo a lo permitido, sin privilegios, raíz de solo lectura, límites
+  aplicados, tiempo máximo y sin restos.
+- **Fallo corregido**: el proxy squid de la lista blanca moría al arrancar (con `SETUID/SETGID` bajaba a `proxy` y no
+  podía reabrir `/dev/stdout`): el agente se quedaba sin salida. Ahora arranca ya como `proxy`, sin capacidades y con
+  la raíz de solo lectura; además deniega las redes privadas (salvo `OUTBOUND_PRIVATE_HOSTS_ALLOWED`).
+- Docs: [TICKET_A_PR.md](docs/integraciones/TICKET_A_PR.md) §14 y §15, [DESPLIEGUE.md](docs/DESPLIEGUE.md) §J,
+  [BPM.md](docs/BPM.md) §10, [INVENTARIO_GRC_BPM.md](docs/INVENTARIO_GRC_BPM.md) §7.10, 9 ajustes en
+  [REFERENCIA_DE_AJUSTES.md](docs/REFERENCIA_DE_AJUSTES.md). Tests: `tests/test_ticket_a_pr_proxy_y_anfitrion.py`,
+  `tests/docker/test_ticket_a_pr_proxy_tls_docker.py`, `tests/docker/test_anfitrion_agentes_docker.py`.
 
 ## Docker: aviso de actualizaciones sin 500 y construcción con red mala (09-12-2026; sin migración)
 

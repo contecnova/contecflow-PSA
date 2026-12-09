@@ -78,3 +78,40 @@ Detalle: [docs/seguridad/plan_de_dr.md](../../docs/seguridad/plan_de_dr.md).
 un servidor vulnerable de pega. Necesita la imagen `projectdiscovery/nuclei:v3.4.10` (con el límite de Docker Hub:
 `docker pull mirror.gcr.io/projectdiscovery/nuclei:v3.4.10` y `docker tag`). Contra una instalación:
 `./setup.sh pruebas-intrusion <url>` ([docs/seguridad/pruebas_de_intrusion.md](../../docs/seguridad/pruebas_de_intrusion.md)).
+
+## Proxy con inspección TLS: «Del ticket al PR» de punta a punta (PENDIENTE 44)
+
+Necesita el GitLab CE de arriba preparado. Detalle: [TICKET_A_PR.md §14](../../docs/integraciones/TICKET_A_PR.md).
+
+```bash
+tests/docker/preparar_proxy_tls.sh     # PKI de pruebas, doble del motor, mitmproxy + «internet» + modelo, GitLab unido
+.venv/bin/python -m pytest -m docker tests/docker/test_ticket_a_pr_proxy_tls_docker.py -s -p no:cacheprovider
+docker compose -f tests/docker/docker-compose.proxy-tls.yml down -v && rm -rf tests/docker/salida/proxy_tls
+```
+
+- `mitmproxy` (127.0.0.1:18080, `PROXY_TLS_PUERTO`) es el proxy corporativo: abre el TLS y lo firma con su CA
+  («corporativa»). El «internet» (`borde`, nginx) sirve `git.prueba.test` (GitLab) y `api.modelo.prueba.test` (modelo
+  de pruebas) con una CA «pública» de pruebas, en una red a la que solo llega mitmproxy.
+- `salida/proxy_tls/confianza-con-proxy.pem` = raíces del sistema + CA corporativa: es el PEM completo que se pone en
+  `TICKET_PR_EXTRA_CA_FILE` (agente) y `SSL_CERT_FILE` (servidor). Todo caduca en 3 días; nada va a git.
+- **El paso de IA usa dobles** (no hay credenciales): el modelo (`proxy_tls/modelo`, compatible con OpenAI, clave
+  `MODELO_CLAVE`) y la CLI de OpenCode (`proxy_tls/motor`, imagen `MOTOR_DOBLE_IMAGE`). Lo demás es el camino real.
+- Resultado del 09-12-2026: 3/3 en 31,5 s (sin CA en el servidor → `ticket_pr_tls_no_confiable` con el host; sin CA
+  en el agente → el mismo código con `agente`; con la CA → MR en GitLab y mitmproxy vio las llamadas descifradas).
+
+## Anfitrión dedicado y aislado para los agentes (PENDIENTE 46)
+
+Detalle: [TICKET_A_PR.md §15](../../docs/integraciones/TICKET_A_PR.md) y [DESPLIEGUE.md §J](../../docs/DESPLIEGUE.md).
+
+```bash
+docker compose -f tests/docker/docker-compose.agentes.yml up -d
+.venv/bin/python -m pytest -m docker tests/docker/test_anfitrion_agentes_docker.py -s -p no:cacheprovider
+docker compose -f tests/docker/docker-compose.agentes.yml down -v
+```
+
+- Misma topología que `deploy/docker-compose.agentes.yml` sin construir la aplicación: postgres y redis en la red
+  «app», el demonio dedicado (`docker:27.5.1-dind`, TLS mutuo, 127.0.0.1:12376 `AGENTES_PRUEBAS_PUERTO`) en sus redes,
+  un proxy «corporativo» (IP fija 172.31.246.10) y un servidor con `permitido.prueba.test` y `prohibido.prueba.test`.
+- El test hace de worker: copia el certificado de cliente del demonio y le carga las imágenes fijadas (no comparte
+  imágenes con tu Docker).
+- Resultado del 09-12-2026: 4/4 en 12,5 s (lo medido dentro del agente, en TICKET_A_PR.md §15).

@@ -480,7 +480,8 @@ def test_ordenes_de_docker_aislan():
     red, _vol, _relleno = sandbox.ordenes_de_preparacion(nombres, "busybox:1.36.1")
     assert "--internal" in red
     conf = sandbox.configuracion_del_proxy([("api.anthropic.com", 443)])
-    assert "dstdomain api.anthropic.com" in conf and "http_access deny all" in conf
+    assert "dstdomain -n api.anthropic.com" in conf and "http_access deny all" in conf
+    assert "http_access deny privadas" in conf and "never_direct" not in conf
     limpieza = sandbox.ordenes_de_limpieza(nombres)
     assert ["volume", "rm", "-f", nombres["volumen"]] in limpieza and ["network", "rm", nombres["red"]] in limpieza
 

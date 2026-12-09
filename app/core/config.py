@@ -876,6 +876,26 @@ class Settings(
     # `partial_clone`: git sin contenidos + solo las rutas pedidas) y el tiempo máximo del clonado.
     TICKET_PR_DOWNLOAD_MODE: str = Field(default="archive", env="TICKET_PR_DOWNLOAD_MODE")
     TICKET_PR_CLONE_TIMEOUT_S: int = Field(default=300, env="TICKET_PR_CLONE_TIMEOUT_S")
+    # PENDIENTE 46 (09-12-2026): anfitrión Docker DEDICADO para los agentes (docs/DESPLIEGUE.md §J). Vacío: el
+    # Docker local (solo desarrollo). `tcp://anfitrion:2376` con TLS mutuo: el worker no recibe el socket.
+    TICKET_PR_DOCKER_HOST: str = Field(default="", env="TICKET_PR_DOCKER_HOST")
+    TICKET_PR_DOCKER_TLS_VERIFY: bool = Field(default=True, env="TICKET_PR_DOCKER_TLS_VERIFY")
+    TICKET_PR_DOCKER_CERT_PATH: str = Field(default="", env="TICKET_PR_DOCKER_CERT_PATH")
+    # true: sin anfitrión dedicado (o con el socket local) no se ejecuta ningún agente (producción).
+    TICKET_PR_DOCKER_HOST_REQUIRED: bool = Field(default=False, env="TICKET_PR_DOCKER_HOST_REQUIRED")
+    # Red del anfitrión por la que sale el proxy de la lista blanca (la única con salida).
+    TICKET_PR_EGRESS_NETWORK: str = Field(default="bridge", env="TICKET_PR_EGRESS_NETWORK")
+    # Usuario sin privilegios con el que arranca el proxy de la lista blanca (el de su imagen).
+    TICKET_PR_EGRESS_PROXY_USER: str = Field(default="proxy", env="TICKET_PR_EGRESS_PROXY_USER")
+    # Contenedores, redes y volúmenes del agente más viejos que esto se borran en la sincronización
+    # periódica (worker caído a mitad). Nunca por debajo del tiempo máximo de BUILD admitido.
+    TICKET_PR_ORPHAN_MAX_AGE_MIN: int = Field(default=300, env="TICKET_PR_ORPHAN_MAX_AGE_MIN")
+    # PENDIENTE 44 (09-12-2026): detrás de un proxy corporativo (con o sin inspección TLS). El proxy de la
+    # lista blanca reenvía a este (`http://proxy.empresa:8080`); vacío: sale directo.
+    TICKET_PR_UPSTREAM_PROXY: str = Field(default="", env="TICKET_PR_UPSTREAM_PROXY")
+    # Paquete PEM COMPLETO (raíces públicas + la CA del proxy) en el worker que el agente usa como almacén
+    # de confianza (SSL_CERT_FILE, NODE_EXTRA_CA_CERTS…). Vacío: el de la imagen del motor.
+    TICKET_PR_EXTRA_CA_FILE: str = Field(default="", env="TICKET_PR_EXTRA_CA_FILE")
     AI_CONTRACT_MAX_PAGES: int = Field(default=200, env="AI_CONTRACT_MAX_PAGES")
     QB_MINOR_VERSION: int = Field(default=65, env="QB_MINOR_VERSION")
     BI_DELIVERY_ALLOWED_DOMAINS: str = Field(default="", env="BI_DELIVERY_ALLOWED_DOMAINS")

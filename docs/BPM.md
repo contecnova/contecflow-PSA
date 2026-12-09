@@ -435,6 +435,12 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   **al momento por webhook** (mismo secreto por empresa que la integración Git) o en la sincronización periódica.
   La CI del repositorio (`ci_state`) se muestra en el panel pero no decide. La construcción baja el código con el
   **clonado parcial** si la empresa o el repositorio lo piden (rutas, tamaño y tiempo máximos).
+- 09-12-2026 (PENDIENTE 44 y 46, [TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §14 y §15): el proceso `ticket_to_pr`
+  **no cambia de pasos**. «Plan» y «Construcción» se ejecutan, en producción, en el **anfitrión Docker dedicado** (sin
+  acceso a la red de la aplicación; sin él y con el anfitrión exigido, el paso no empieza:
+  `ticket_pr_anfitrion_no_dedicado`), y detrás de un proxy que inspecciona TLS salen por el proxy corporativo con su CA.
+  Un certificado no confiable termina el paso en «Fallo» con `ticket_pr_tls_no_confiable` (antes, error interno). La
+  salud del anfitrión se ve en la prueba de conexión de la configuración.
 
 ## 11. Pruebas
 

@@ -1,7 +1,8 @@
 # Del ticket al PR: agente de código que propone el arreglo como pull request
 
 23-11-2026 · migración `203_ticket_a_pr` · módulo **opcional por empresa, apagado por defecto**. GitLab completo y
-repositorios grandes: 09-12-2026, PENDIENTE 45, migración `300_ticket_a_pr_gitlab_y_repos_grandes` (§13).
+repositorios grandes: 09-12-2026, PENDIENTE 45, migración `300_ticket_a_pr_gitlab_y_repos_grandes` (§13). Detrás de un
+proxy con inspección TLS: PENDIENTE 44 (§14). Anfitrión Docker dedicado y aislado: PENDIENTE 46 (§15). Sin migración.
 
 Desde un ticket, un bug o una tarea, una persona con la capacidad adecuada lanza un agente de código contra el repositorio del cliente. El agente propone qué va a cambiar (plan de solo lectura), una persona lo aprueba, el agente aplica el cambio en un contenedor aislado, contecflow comprueba el diff y abre un pull request (GitHub) o un merge request (GitLab). El PR va unido a un cambio ITSM que pasa por el CAB: **el merge solo se habilita cuando el cambio está aprobado y lo hace siempre una persona. contecflow nunca fusiona.**
 
@@ -62,7 +63,8 @@ Las fases PLAN y BUILD corren en el worker (Celery, `segundo_plano.encolar`; en 
 OpenCode ejecuta órdenes de shell con todos los permisos de quien lo arranca y su análisis de órdenes es aproximado; el código del repositorio del cliente tampoco es de fiar (los tests lo ejecutan). Por eso:
 
 - **Un contenedor efímero por fase** (plan, build, tests), destruido siempre al terminar (`docker rm -f`, red y volumen borrados en `finally`).
-- **Sin red interna**: red Docker `--internal` propia. La única salida es un proxy squid en otro contenedor (`TICKET_PR_EGRESS_PROXY_IMAGE`) que solo acepta `CONNECT` a la **lista blanca**: el host de la API del modelo configurado, los que el motor necesita al arrancar (`TICKET_PR_ENGINE_EGRESS_HOSTS`) y los que añada la empresa (registros de paquetes). El host Git no está en la lista (no hace falta). Los tests, sin el host del modelo.
+- **Anfitrión dedicado** (§15): en producción todo esto ocurre en un demonio Docker aparte (`TICKET_PR_DOCKER_HOST`, TLS mutuo), fuera de la red de la aplicación; el worker y la API no reciben el socket de Docker.
+- **Sin red interna**: red Docker `--internal` propia. La única salida es un proxy squid en otro contenedor (`TICKET_PR_EGRESS_PROXY_IMAGE`; sin privilegios: usuario `proxy`, sin capacidades, raíz de solo lectura; red de salida `TICKET_PR_EGRESS_NETWORK`) que **no conecta con redes privadas** aunque el nombre esté permitido (salvo `OUTBOUND_PRIVATE_HOSTS_ALLOWED`) y solo acepta `CONNECT` a la **lista blanca**: el host de la API del modelo configurado, los que el motor necesita al arrancar (`TICKET_PR_ENGINE_EGRESS_HOSTS`) y los que añada la empresa (registros de paquetes). El host Git no está en la lista (no hace falta). Los tests, sin el host del modelo.
 - **Sin secretos de la plataforma**: no se monta nada del host. El espacio de trabajo es un volumen propio que se rellena por la entrada estándar (tar) con un contenedor auxiliar sin red, y se vacía por la salida estándar. La clave del modelo va en un `--env-file` temporal (0600) que se borra en cuanto se crea el contenedor. Los ficheros `.env`, claves y certificados del repositorio **no se copian** al contenedor.
 - **Usuario sin privilegios** (1000:1000), `--cap-drop ALL`, `no-new-privileges`, **raíz de solo lectura** (`--read-only`, `/tmp` y `HOME` en tmpfs); en PLAN, además, el espacio de trabajo es de solo lectura.
 - **Límites** de CPU, memoria (sin swap), procesos y tiempo (al pasarlo, `docker kill`): `TICKET_PR_CPUS`, `TICKET_PR_MEMORY_MB`, `TICKET_PR_PIDS_LIMIT`, `TICKET_PR_PLAN_TIMEOUT_MIN`, `TICKET_PR_BUILD_TIMEOUT_MIN` (la empresa puede ajustarlos dentro de rangos).
@@ -156,7 +158,7 @@ Real, sin lanzar ningún agente: `docker` (el demonio responde), `imagen_motor`,
 Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está probado con `MotorSimulado` y `ClienteGitSimulado`, y las órdenes de Docker y la configuración de OpenCode con tests puros. Queda por confirmar:
 
 1. **OpenCode** en la versión que se fije: que `opencode run --agent plan|build --format json --model <p>/<m> "<instrucción>"` funciona dentro de la imagen como `ENTRYPOINT`; que lee `OPENCODE_CONFIG_CONTENT`; los nombres exactos de las claves de `permission` (`edit`, `bash`, `webfetch`, `websearch`, `external_directory`, `doom_loop`, `read`) y que «deny» corta de verdad; la forma de los eventos JSON (texto final, `tokens`, `cost`); y qué hosts necesita al arrancar (por defecto `models.dev` y `registry.npmjs.org`, `TICKET_PR_ENGINE_EGRESS_HOSTS`).
-2. **Docker**: que el proxy squid (`TICKET_PR_EGRESS_PROXY_IMAGE`, `ubuntu/squid:6.6-24.04_beta`) arranca con `--cap-drop ALL` + `SETUID/SETGID`, `pid_filename none` y la configuración por variable; que el agente sale solo por él (`HTTPS_PROXY`) y que todo lo demás falla; que el contenedor auxiliar (`busybox:1.36.1`) rellena y vacía el volumen; que el usuario 1000 puede escribir en `/workspace` y que la imagen del motor arranca con `--read-only` y `HOME` en tmpfs; la limpieza en todos los caminos (también con el worker caído: contenedores con la etiqueta `contecflow.ticket_pr=1`).
+2. ~~**Docker**~~ — **verificado el 09-12-2026** (§14 y §15). Encontrado y corregido: con `--cap-add SETUID/SETGID` squid moría al bajar a `proxy` («Cannot open '/dev/stdout'»): ahora arranca ya como `proxy`, sin capacidades. Texto original: que el proxy squid (`TICKET_PR_EGRESS_PROXY_IMAGE`, `ubuntu/squid:6.6-24.04_beta`) arranca con `--cap-drop ALL` + `SETUID/SETGID`, `pid_filename none` y la configuración por variable; que el agente sale solo por él (`HTTPS_PROXY`) y que todo lo demás falla; que el contenedor auxiliar (`busybox:1.36.1`) rellena y vacía el volumen; que el usuario 1000 puede escribir en `/workspace` y que la imagen del motor arranca con `--read-only` y `HOME` en tmpfs; la limpieza en todos los caminos (también con el worker caído: contenedores con la etiqueta `contecflow.ticket_pr=1`).
 3. **GitHub**: token de instalación con `repositories` + `permissions`; descarga del `tarball` (redirección a `codeload.github.com`, validada por el guardia SSRF); blobs/árbol/commit/ref; PR; estado `contecflow/cab`; que la regla de la rama bloquea el merge hasta `success`. Para GitHub Enterprise, `github_api_url`.
 4. **GitLab**: ~~`repository/archive.tar.gz?sha=`, API de commits con `start_sha` y `execute_filemode`, MR «Draft:», `statuses` con `name`, y que «Pipelines must succeed» + Draft bloquean el merge; `personal_access_tokens/self` con un token de proyecto en la prueba~~ — **verificado el 09-12-2026 contra GitLab CE 17.11.7 en Docker** (§13). Queda gitlab.com (misma API v4) con un token de proyecto real.
 5. **Modelo**: proveedores Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral (nativos en OpenCode) y Azure/Ollama como compatibles con OpenAI (`@ai-sdk/openai-compatible`, que OpenCode instala de npm); Ollama local necesita su host en `OUTBOUND_PRIVATE_HOSTS_ALLOWED` y en la lista blanca.
@@ -176,8 +178,11 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
   evento `"type":"error"`), la ejecución pasaba a `awaiting_approval` con el plan vacío. Ahora el evento de error
   da `ticket_pr_motor_error` («El agente de código ha fallado: …») y un plan vacío, `ticket_pr_plan_vacio`.
 - **Producción (decisión del usuario 02-12-2026)**: el worker NO recibe el socket de Docker; los agentes van a un
-  **host Docker dedicado** por TCP+TLS (`DOCKER_HOST`, `DOCKER_TLS_VERIFY`, `DOCKER_CERT_PATH` en el worker y el
-  cliente `docker` en su imagen). Por hacer.
+  **host Docker dedicado** por TCP+TLS. **Hecho el 09-12-2026 (PENDIENTE 46, §15).**
+- **Proxy con inspección TLS**: resuelto sin depender de cómo trate Bun las CAs: el agente recibe un almacén de confianza
+  completo (`TICKET_PR_EXTRA_CA_FILE`) y, sin él, la ejecución falla con un código claro. Probado de punta a punta con
+  mitmproxy el 09-12-2026 (PENDIENTE 44, §14); queda confirmar con la imagen real de OpenCode (aquí, sin acceso a
+  `ghcr.io`, se usó su doble) que su Bun lee `SSL_CERT_FILE`/`NODE_EXTRA_CA_CERTS` del almacén montado.
 
 ## 12. Tests
 
@@ -186,6 +191,12 @@ cliente GitLab contra la API (MR en borrador, estado, CI, notas, instancia autoa
 código), flujo completo con GitLab, misma interfaz en GitHub, webhooks con el secreto de la empresa (y otra empresa sin
 tocar), configuración de descarga validada y auditada, clonado parcial medido con tamaño, tiempo y protocolo, y la
 migración 300 ida y vuelta. `tests/docker/test_ticket_a_pr_gitlab_docker.py` (marcados `docker`): contra GitLab CE real.
+
+`tests/test_ticket_a_pr_proxy_y_anfitrion.py` (PENDIENTE 44 y 46, sin Docker): proxy del entorno en el cliente
+vigilado, `ticket_pr_tls_no_confiable` (Git, clonado, agente), squid (proxy superior, redes privadas, sin privilegios),
+almacén de confianza en volumen de solo lectura, anfitrión dedicado (entorno, exigido, salud, limpieza de restos) y la
+prueba de conexión con el anfitrión. Con Docker: `tests/docker/test_ticket_a_pr_proxy_tls_docker.py` (§14) y
+`tests/docker/test_anfitrion_agentes_docker.py` (§15).
 
 `tests/test_ticket_a_pr.py` (sin Docker, Git ni modelo): módulo apagado por defecto, sin Docker no se ejecuta, versión fijada, capacidades, credencial delegada vetada, flujo plan → aprobación → build → PR → cambio → CAB (aprueba y rechaza), sin CAB el PR queda pendiente, plan rechazado, plan por otra persona, cancelación, bloqueos (protegidos de fábrica y de la empresa, `.env`, secretos, la clave del modelo, enlaces, binarios, sin cambios, tests que fallan), ignorados, límites diarios de ejecuciones y coste, aislamiento por empresa, repositorio de otro proyecto, datos personales ocultos, configuración auditada y sin secretos, retención, y piezas puras (globs, detector de secretos, rutas del tar, órdenes de Docker, configuración de OpenCode, estado del PR según el cambio).
 
@@ -253,3 +264,67 @@ repositorios; el webhook, con el secreto de la empresa).
 
 **Pruebas con Docker** (en la máquina del usuario, `tests/docker/README.md`): `docker compose -f
 tests/docker/docker-compose.gitlab.yml up -d`, `tests/docker/preparar_gitlab.sh` y `pytest -m docker`.
+
+## 14. Detrás de un proxy que inspecciona TLS (PENDIENTE 44, 09-12-2026)
+
+**Problema** (prueba real del 02-12-2026, §11.1): en una red con proxy corporativo que abre el TLS y lo vuelve a firmar
+con su CA, el agente no confiaba en esa CA y no llegaba al modelo. Además, medido el 09-12-2026: **el cliente HTTP con
+guardia de salidas (`cliente_httpx`) ignoraba `HTTPS_PROXY`** (httpx no aplica los proxies del entorno cuando se le da
+un transporte propio), así que detrás de un proxy explícito el servidor tampoco llegaba a GitHub/GitLab.
+
+**Qué hay ahora**
+
+| Pieza | Qué hace |
+|---|---|
+| `app/core/outbound_url.py` | `cliente_httpx` y `cliente_httpx_async` montan los proxies del entorno (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`, `NO_PROXY`) con el **mismo transporte vigilado** (cada petición, redirección e IP final validadas; el proxy es un destino legítimo). Afecta a todas las salidas de la plataforma, no solo a esta. `es_fallo_de_confianza_tls` reconoce el certificado no confiable (OpenSSL/Python, Node/Bun, Go, curl, git). |
+| Servidor (Git) | Sin la CA del proxy, `ticket_pr_tls_no_confiable` con el **host** (`paso`), por API y por clonado parcial; antes, «error interno». Con la CA en `SSL_CERT_FILE` (la imagen ya la pone: DESPLIEGUE §H) sale. |
+| Agente | `TICKET_PR_UPSTREAM_PROXY`: el squid de la lista blanca reenvía al proxy corporativo (`cache_peer … parent`, `never_direct`). `TICKET_PR_EXTRA_CA_FILE`: PEM completo que llega al agente en un **volumen de solo lectura** (`/etc/contecflow/ca/ca.pem`, nunca un montaje del host) con `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`, `CURL_CA_BUNDLE` y `GIT_SSL_CAINFO`. Sin ella, `ticket_pr_tls_no_confiable` con `paso: agente`. Un PEM que no existe o sin certificados: `ticket_pr_ca_no_valida`. |
+
+**Prueba de punta a punta** (`tests/docker/test_ticket_a_pr_proxy_tls_docker.py`, guía en `tests/docker/README.md`):
+mitmproxy 11.0.2 con su CA propia como proxy corporativo; un «internet» (nginx con una CA «pública» de pruebas) con
+`git.prueba.test` → GitLab CE 17.11.7 y `api.modelo.prueba.test` → modelo de pruebas compatible con OpenAI; el agente
+en Docker por el camino real (`MotorOpenCode` → `sandbox.ejecutar` → squid → mitmproxy). **El paso de IA usa dobles**
+(no hay credenciales, DECISIONES §8): el modelo (`tests/docker/proxy_tls/modelo`) y la CLI de OpenCode
+(`tests/docker/proxy_tls/motor`, misma línea de órdenes, `OPENCODE_CONFIG_CONTENT` y eventos JSON; la imagen real no
+se puede bajar de `ghcr.io` desde el entorno del agente). Resultado del 09-12-2026: **3/3 en 31,5 s**:
+
+1. servidor sin la CA → `failed` / `ticket_pr_tls_no_confiable` / `paso: git.prueba.test`;
+2. servidor con la CA y agente sin ella → `failed` / `ticket_pr_tls_no_confiable` / `paso: agente`, sin restos;
+3. con la CA en los dos → plan, aprobación, build y **MR !1 en GitLab** (borrador, rama `contecflow/…`, `app.py` con el
+   cambio del agente); mitmproxy vio descifradas 2 llamadas al modelo y 9 a la API de GitLab; sin restos.
+
+**GRC.** Sin rutas, permisos ni tablas nuevas. Los fallos quedan en la ejecución con su código y en la cadena
+(`TICKET_PR_FAILED`). RGPD: sin datos personales nuevos; el proxy corporativo ve el tráfico descifrado (es su función):
+la instrucción ya va sin datos personales. La CA no es un secreto (es pública); el PEM no se copia al repositorio.
+
+## 15. Anfitrión Docker dedicado y aislado (PENDIENTE 46, 09-12-2026)
+
+Decisión del usuario (02-12-2026): en producción el worker no recibe el socket de Docker. Ahora:
+
+- **Ajustes** (nada fijo; REFERENCIA_DE_AJUSTES): `TICKET_PR_DOCKER_HOST` (`tcp://agentes:2376`),
+  `TICKET_PR_DOCKER_TLS_VERIFY`, `TICKET_PR_DOCKER_CERT_PATH`, `TICKET_PR_DOCKER_HOST_REQUIRED` (sin anfitrión
+  dedicado no se ejecuta nada: `ticket_pr_anfitrion_no_dedicado`), `TICKET_PR_EGRESS_NETWORK`,
+  `TICKET_PR_EGRESS_PROXY_USER`, `TICKET_PR_ORPHAN_MAX_AGE_MIN`. El cliente `docker` de la imagen (solo el binario)
+  habla con el anfitrión con esas variables; el resto del proceso no las ve.
+- **Despliegue**: `deploy/docker-compose.agentes.yml` (perfil `agentes`; guía en DESPLIEGUE §J): demonio propio
+  (`docker:27.5.1-dind`) con TLS mutuo, redes `agentes_control` (interna: solo API y worker) y `agentes_salida` (la
+  única con salida); **fuera de la red de la aplicación**; límites del anfitrión entero (`AGENTES_CPUS`,
+  `AGENTES_MEMORIA`, `AGENTES_PIDS`) además de los de cada agente.
+- **Salud desde la aplicación**: `sandbox.salud()` en la prueba de conexión (`comprobaciones.anfitrion` y
+  `detalle.anfitrion`: responde, dedicado, TLS, versión, CPUs, memoria, opciones de seguridad del demonio,
+  contenedores del agente ahora; nunca la dirección ni rutas). En Configuración › Del ticket al PR › Probar.
+- **Limpieza**: además del `finally` de cada fase, la sincronización periódica (`app.worker.ticket_pr_sincronizar`)
+  borra contenedores, redes y volúmenes con la etiqueta del agente más viejos que `TICKET_PR_ORPHAN_MAX_AGE_MIN`
+  (nunca menos que el BUILD más largo admitido + 5 min).
+
+**Prueba** (`tests/docker/test_anfitrion_agentes_docker.py`, compose `tests/docker/docker-compose.agentes.yml`, misma
+topología sin construir la aplicación). Resultado del 09-12-2026: **4/4 en 12,5 s**. Medido dentro del agente: postgres
+y redis inalcanzables por nombre (`gaierror`) y por IP (`OSError`); por la lista blanca → proxy corporativo,
+`permitido.prueba.test` 200 y `prohibido.prueba.test` 403; directo, sin salida; uid 1000, capacidades `0`, raíz de
+solo lectura, `memory.max` 268 435 456 y `pids.max` 64; el árbol cambiado vuelve a contecflow; el tiempo máximo corta
+(código 124) y no quedan contenedores, redes ni volúmenes; `salud()` = dedicado, TLS, Docker 27.5.1, seccomp.
+
+**GRC.** Sin rutas, capacidades ni tablas nuevas (la salud va en la prueba de conexión, `ticket_pr.config`). Privilegios:
+el demonio dedicado necesita `privileged` (es un Docker dentro de Docker): por eso va aparte, sin la red de la
+aplicación; para más aislamiento, en otra máquina (DESPLIEGUE §J.3). RGPD: nada nuevo.
+

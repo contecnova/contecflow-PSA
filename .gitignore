@@ -102,5 +102,6 @@ versiones/*/.mensaje-etiqueta.txt
 # Certificados de confianza del equipo para los builds de Docker (scripts/docker_stack.py)
 deploy/ca/
 
-# Salidas de los emuladores de tests/docker (kubeconfig de k3s, modelo de Whisper): PENDIENTE 47
+# Salidas de los emuladores de tests/docker (kubeconfig de k3s, modelo de Whisper: PENDIENTE 47; PKI de la prueba
+# del proxy con inspección TLS: PENDIENTE 44)
 tests/docker/salida/

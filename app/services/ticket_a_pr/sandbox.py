@@ -21,7 +21,21 @@ propio contenedor, que se destruye al terminar, con:
   en tmpfs) y el espacio de trabajo de solo lectura en la fase PLAN;
 - **límites** de CPU, memoria (sin swap), procesos y **tiempo** (al pasarlo,
   `docker kill`);
-- **destrucción**: contenedores, red y volumen se borran siempre (`finally`).
+- **destrucción**: contenedores, red y volumen se borran siempre (`finally`), y
+  lo que quede de un worker caído a mitad lo barre `limpiar_huerfanos`.
+
+**Anfitrión dedicado (PENDIENTE 46, docs/DESPLIEGUE.md §J).** Con
+`TICKET_PR_DOCKER_HOST` (`tcp://…:2376`, TLS mutuo con `TICKET_PR_DOCKER_CERT_PATH`)
+todo lo anterior ocurre en otra máquina Docker, sin acceso a la base de datos ni a
+la red interna de la aplicación; el worker no recibe el socket de Docker. Con
+`TICKET_PR_DOCKER_HOST_REQUIRED` el socket local no vale. `salud()` lo comprueba.
+
+**Proxy corporativo (PENDIENTE 44).** `TICKET_PR_UPSTREAM_PROXY`: el proxy de la
+lista blanca reenvía a ese proxy (`cache_peer … parent`, nunca directo). Si el
+proxy inspecciona TLS, `TICKET_PR_EXTRA_CA_FILE` es el almacén de confianza del
+agente (un volumen de solo lectura, nunca un montaje del host). Además, el proxy
+de la lista blanca no conecta con redes privadas aunque el nombre esté permitido
+(salvo los hosts de `OUTBOUND_PRIVATE_HOSTS_ALLOWED`).
 
 Se habla con Docker por su CLI (`TICKET_PR_DOCKER_BIN`), con argumentos en lista
 (nunca `shell=True`). `ordenes_*` construyen las órdenes sin ejecutarlas: los
@@ -46,11 +60,31 @@ USUARIO = "1000:1000"
 ETIQUETA = "contecflow.ticket_pr=1"
 ALIAS_DEL_PROXY = "egress"
 PUERTO_DEL_PROXY = 3128
+#: Almacén de confianza del agente (volumen de solo lectura) y las variables que lo apuntan
+#: (OpenSSL/Python, Node/Bun, requests, curl y git).
+RUTA_CA = "/etc/contecflow/ca"
+FICHERO_CA = "ca.pem"
+VARIABLES_CA = ("SSL_CERT_FILE", "NODE_EXTRA_CA_CERTS", "REQUESTS_CA_BUNDLE", "CURL_CA_BUNDLE", "GIT_SSL_CAINFO")
+#: Redes a las que el proxy de la lista blanca no conecta aunque el nombre esté permitido (RFC 1918,
+#: bucle, enlace local, CGNAT, ULA): un nombre permitido que resuelve a la red interna no la abre.
+#: Solo IPv4: la imagen de squid no tiene IPv6 activado (y por tanto tampoco sale por IPv6).
+REDES_PRIVADAS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16",
+                  "100.64.0.0/10", "0.0.0.0/8")
 
 
 class DockerNoDisponible(RuntimeError):
     """No hay Docker (o no responde): el módulo lo dice y no ejecuta nada."""
     codigo = "ticket_pr_docker_no_disponible"
+
+
+class AnfitrionNoDedicado(DockerNoDisponible):
+    """`TICKET_PR_DOCKER_HOST_REQUIRED` y el Docker es el local: no se ejecuta nada."""
+    codigo = "ticket_pr_anfitrion_no_dedicado"
+
+
+class CaNoValida(RuntimeError):
+    """`TICKET_PR_EXTRA_CA_FILE` no existe o no es un PEM con certificados."""
+    codigo = "ticket_pr_ca_no_valida"
 
 
 @dataclass(frozen=True)
@@ -93,12 +127,43 @@ def _docker() -> str:
     return str(getattr(_settings(), "TICKET_PR_DOCKER_BIN", "docker") or "docker")
 
 
+def es_dedicado() -> bool:
+    """¿Los agentes van a un anfitrión Docker aparte (TCP), no al socket local del worker?"""
+    host = str(getattr(_settings(), "TICKET_PR_DOCKER_HOST", "") or "").strip().lower()
+    return bool(host) and not host.startswith(("unix://", "npipe://"))
+
+
+def entorno_docker() -> dict[str, str]:
+    """Entorno del cliente `docker`: el del proceso con el anfitrión de los agentes encima.
+
+    `DOCKER_TLS_VERIFY` se quita (no se pone a 0) cuando no se verifica: el cliente lo
+    toma como verdadero con cualquier valor.
+    """
+    s = _settings()
+    env = dict(os.environ)
+    host = str(getattr(s, "TICKET_PR_DOCKER_HOST", "") or "").strip()
+    if not host:
+        return env
+    env["DOCKER_HOST"] = host
+    env.pop("DOCKER_CONTEXT", None)
+    if host.lower().startswith("tcp://") and getattr(s, "TICKET_PR_DOCKER_TLS_VERIFY", True):
+        env["DOCKER_TLS_VERIFY"] = "1"
+    else:
+        env.pop("DOCKER_TLS_VERIFY", None)
+    certificados = str(getattr(s, "TICKET_PR_DOCKER_CERT_PATH", "") or "").strip()
+    if certificados:
+        env["DOCKER_CERT_PATH"] = certificados
+    return env
+
+
 def _correr(args: list[str], *, entrada: Optional[bytes] = None, timeout: float = 120,
             binario: bool = False) -> subprocess.CompletedProcess:
+    env = entorno_docker()
     if binario or entrada is not None:
-        return subprocess.run([_docker(), *args], input=entrada, capture_output=True, timeout=timeout, check=False)
+        return subprocess.run([_docker(), *args], input=entrada, capture_output=True, timeout=timeout, check=False,
+                              env=env)
     return subprocess.run([_docker(), *args], capture_output=True, timeout=timeout, check=False,
-                          encoding="utf-8", errors="replace")
+                          encoding="utf-8", errors="replace", env=env)
 
 
 #: Última comprobación (instante, resultado): la pantalla pregunta a menudo y
@@ -125,9 +190,52 @@ def disponible() -> tuple[bool, Optional[str]]:
 
 
 def exigir_docker() -> None:
+    if getattr(_settings(), "TICKET_PR_DOCKER_HOST_REQUIRED", False) and not es_dedicado():
+        raise AnfitrionNoDedicado("anfitrión dedicado obligatorio")
     ok, _ = disponible()
     if not ok:
         raise DockerNoDisponible("docker no disponible")
+
+
+def salud() -> dict:
+    """Salud del anfitrión de los agentes (pantalla de configuración y prueba de conexión).
+
+    Mide con `docker info`: si responde, si es dedicado y por TLS, versión, CPUs, memoria,
+    opciones de seguridad del demonio (seccomp, apparmor, userns, rootless), contenedores del
+    agente que hay ahora y si la imagen del proxy y la del ayudante están. `ok` = responde y,
+    si se exige dedicado, lo es. Nunca devuelve rutas de certificados ni direcciones.
+    """
+    import json as _json
+    s = _settings()
+    dedicado = es_dedicado()
+    exigido = bool(getattr(s, "TICKET_PR_DOCKER_HOST_REQUIRED", False))
+    salida: dict = {"ok": False, "responde": False, "dedicado": dedicado, "exigido": exigido,
+                    "tls": dedicado and bool(getattr(s, "TICKET_PR_DOCKER_TLS_VERIFY", True)),
+                    "version": None, "cpus": None, "memoria_mb": None, "seguridad": [],
+                    "contenedores_del_agente": None, "proxy_superior": bool(getattr(s, "TICKET_PR_UPSTREAM_PROXY", "")),
+                    "ca_extra": bool(getattr(s, "TICKET_PR_EXTRA_CA_FILE", "")), "codigo": None}
+    if not shutil.which(_docker()):
+        salida["codigo"] = DockerNoDisponible.codigo
+        return salida
+    try:
+        r = _correr(["info", "--format", "{{json .}}"], timeout=20)
+        if r.returncode == 0:
+            info = _json.loads(r.stdout or "{}")
+            salida.update(responde=True, version=str(info.get("ServerVersion") or "")[:40] or None,
+                          cpus=info.get("NCPU"), memoria_mb=int(info.get("MemTotal") or 0) // (1024 * 1024) or None,
+                          seguridad=sorted({str(o).split(",")[0].removeprefix("name=")
+                                            for o in (info.get("SecurityOptions") or [])}))
+            r = _correr(["ps", "-q", "--filter", f"label={ETIQUETA}"], timeout=20)
+            if r.returncode == 0:
+                salida["contenedores_del_agente"] = len([x for x in (r.stdout or "").split() if x])
+    except (OSError, subprocess.SubprocessError, ValueError):
+        logger.info("ticket_pr: salud del anfitrión", exc_info=True)
+    if not salida["responde"]:
+        salida["codigo"] = DockerNoDisponible.codigo
+    elif exigido and not dedicado:
+        salida["codigo"] = AnfitrionNoDedicado.codigo
+    salida["ok"] = salida["responde"] and (dedicado or not exigido)
+    return salida
 
 
 def descargar_imagen(imagen: str, timeout: float = 600) -> bool:
@@ -142,16 +250,40 @@ def descargar_imagen(imagen: str, timeout: float = 600) -> bool:
 
 # ── Órdenes (puras: se prueban sin Docker) ───────────────────────────────────
 
-def configuracion_del_proxy(hosts: list[tuple[str, int]]) -> str:
-    """squid.conf: solo esos hosts y puertos; nada de caché; nada más."""
+def _proxy_superior(url: str) -> Optional[tuple[str, int]]:
+    """(host, puerto) de `TICKET_PR_UPSTREAM_PROXY` (`http://host:puerto`); `None` si está vacío."""
+    from urllib.parse import urlparse
+    if not (url or "").strip():
+        return None
+    p = urlparse(url if "://" in url else f"http://{url}")
+    if not p.hostname or p.scheme not in ("http", ""):
+        raise ValueError("ticket_pr_config_no_valida")
+    return p.hostname, p.port or 3128
+
+
+def configuracion_del_proxy(hosts: list[tuple[str, int]], superior: Optional[tuple[str, int]] = None,
+                            privados_permitidos: tuple[str, ...] = ()) -> str:
+    """squid.conf: solo esos hosts y puertos, nunca a redes privadas (salvo los hosts privados
+    declarados), sin caché; con `superior`, todo sale por el proxy corporativo y nunca directo."""
     dominios = sorted({h.lower() for h, _ in hosts})
     puertos = sorted({int(p) for _, p in hosts} | {443})
+    privados = sorted({h.lower() for h in privados_permitidos} & set(dominios))
     lineas = [
         f"http_port {PUERTO_DEL_PROXY}",
         "acl CONNECT method CONNECT",
         f"acl puertos port {' '.join(str(p) for p in puertos)}",
-        f"acl permitidos dstdomain {' '.join(dominios)}" if dominios else "acl permitidos dstdomain .invalid",
+        f"acl permitidos dstdomain -n {' '.join(dominios)}" if dominios else "acl permitidos dstdomain -n .invalid",
+        f"acl privadas dst {' '.join(REDES_PRIVADAS)}",
         "http_access deny !puertos",
+    ]
+    if privados:
+        lineas += [f"acl privados_permitidos dstdomain -n {' '.join(privados)}", "http_access allow privados_permitidos"]
+    if superior is None:
+        # Sin proxy superior el propio squid resuelve y conecta: un nombre permitido que resuelve a la red
+        # interna no pasa. Con proxy superior squid no resuelve (sin DNS externo esperaría 30 s por petición)
+        # y la salida la decide el proxy corporativo.
+        lineas.append("http_access deny privadas")
+    lineas += [
         "http_access allow permitidos",
         "http_access deny all",
         "cache deny all",
@@ -160,8 +292,12 @@ def configuracion_del_proxy(hosts: list[tuple[str, int]]) -> str:
         "access_log stdio:/dev/stdout",
         "cache_log /dev/stderr",
         "pid_filename none",
+        "pinger_enable off",
         "coredump_dir /tmp",
     ]
+    if superior is not None:
+        lineas += [f"cache_peer {superior[0]} parent {int(superior[1])} 0 no-query no-digest default",
+                   "never_direct allow all"]
     return "\n".join(lineas) + "\n"
 
 
@@ -177,16 +313,23 @@ def ordenes_de_preparacion(nombres: dict, helper: str) -> list[list[str]]:
     ]
 
 
-def orden_del_proxy(nombres: dict, imagen: str, hosts: list[tuple[str, int]]) -> list[str]:
-    conf = base64.b64encode(configuracion_del_proxy(hosts).encode()).decode()
-    return ["run", "-d", "--name", nombres["proxy"], "--label", ETIQUETA, "--network", "bridge",
-            "--cap-drop", "ALL", "--cap-add", "SETUID", "--cap-add", "SETGID",
+def orden_del_proxy(nombres: dict, imagen: str, hosts: list[tuple[str, int]], red: str = "bridge",
+                    superior: Optional[tuple[str, int]] = None, privados_permitidos: tuple[str, ...] = ()) -> list[str]:
+    """El proxy de la lista blanca. Arranca ya como su usuario sin privilegios (`TICKET_PR_EGRESS_PROXY_USER`),
+    sin ninguna capacidad y con la raíz de solo lectura. Medido el 09-12-2026: con `SETUID/SETGID` squid
+    bajaba de root a `proxy` y moría al reabrir `/dev/stdout` («Cannot open '/dev/stdout' for writing»), así que
+    el agente se quedaba sin salida (`Try again` al resolver el alias del proxy)."""
+    conf = base64.b64encode(configuracion_del_proxy(hosts, superior, privados_permitidos).encode()).decode()
+    usuario = str(getattr(_settings(), "TICKET_PR_EGRESS_PROXY_USER", "") or "proxy")
+    return ["run", "-d", "--name", nombres["proxy"], "--label", ETIQUETA, "--network", red or "bridge",
+            "--user", usuario, "--cap-drop", "ALL", "--read-only", "--tmpfs", "/tmp:rw,nosuid,size=64m",
             "--security-opt", "no-new-privileges", "--memory", "256m", "--pids-limit", "128",
             "-e", f"SQUID_CONF_B64={conf}", "--entrypoint", "sh", imagen, "-c",
             'echo "$SQUID_CONF_B64" | base64 -d > /tmp/squid.conf && exec squid -N -f /tmp/squid.conf']
 
 
-def orden_del_agente(nombres: dict, pedido: Pedido, fichero_de_entorno: Optional[str]) -> list[str]:
+def orden_del_agente(nombres: dict, pedido: Pedido, fichero_de_entorno: Optional[str],
+                     con_ca: bool = False) -> list[str]:
     lim = pedido.limites
     montaje = f"{nombres['volumen']}:/workspace" + (":ro" if pedido.solo_lectura else "")
     args = ["create", "--name", nombres["agente"], "--label", ETIQUETA,
@@ -201,6 +344,10 @@ def orden_del_agente(nombres: dict, pedido: Pedido, fichero_de_entorno: Optional
         for var in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"):
             args += ["-e", f"{var}={proxy}"]
         args += ["-e", "NO_PROXY=", "-e", "no_proxy="]
+    if con_ca:
+        args += ["-v", f"{nombres['ca']}:{RUTA_CA}:ro"]
+        for var in VARIABLES_CA:
+            args += ["-e", f"{var}={RUTA_CA}/{FICHERO_CA}"]
     if fichero_de_entorno:
         args += ["--env-file", fichero_de_entorno]
     if pedido.entrypoint:
@@ -214,15 +361,89 @@ def orden_de_exportacion(nombres: dict, helper: str) -> list[str]:
             "-v", f"{nombres['volumen']}:/workspace:ro", "--entrypoint", "tar", helper, "-c", "-C", "/workspace", "."]
 
 
+def ordenes_de_ca(nombres: dict, helper: str) -> list[list[str]]:
+    """Volumen con el almacén de confianza del agente, relleno por la entrada estándar (tar)."""
+    return [
+        ["volume", "create", "--label", ETIQUETA, nombres["ca"]],
+        ["run", "--rm", "-i", "--network", "none", "--label", ETIQUETA, "--user", "0:0", "--cap-drop", "ALL",
+         "--security-opt", "no-new-privileges", "-v", f"{nombres['ca']}:/ca", "--entrypoint", "sh", helper, "-c",
+         "tar -x -C /ca && chmod -R a+rX /ca"],
+    ]
+
+
 def ordenes_de_limpieza(nombres: dict) -> list[list[str]]:
     return [["rm", "-f", nombres["agente"]], ["rm", "-f", nombres["proxy"]],
-            ["network", "rm", nombres["red"]], ["volume", "rm", "-f", nombres["volumen"]]]
+            ["network", "rm", nombres["red"]], ["volume", "rm", "-f", nombres["volumen"]],
+            ["volume", "rm", "-f", nombres["ca"]]]
 
 
 def nombres_para(sufijo: Optional[str] = None) -> dict:
     s = sufijo or uuid.uuid4().hex[:12]
     return {"red": f"cf-tpr-net-{s}", "volumen": f"cf-tpr-vol-{s}", "proxy": f"cf-tpr-proxy-{s}",
-            "agente": f"cf-tpr-agent-{s}"}
+            "agente": f"cf-tpr-agent-{s}", "ca": f"cf-tpr-ca-{s}"}
+
+
+def leer_ca(ruta: str) -> bytes:
+    """El paquete PEM de `TICKET_PR_EXTRA_CA_FILE` (al menos un certificado) o `CaNoValida`."""
+    try:
+        with open(ruta, "rb") as f:
+            datos = f.read(8 * 1024 * 1024)
+    except OSError as exc:
+        raise CaNoValida(ruta) from exc
+    if b"-----BEGIN CERTIFICATE-----" not in datos:
+        raise CaNoValida(ruta)
+    return datos
+
+
+def _tar_de_un_fichero(nombre: str, datos: bytes) -> bytes:
+    import io
+    import tarfile
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as tar:
+        info = tarfile.TarInfo(nombre)
+        info.size, info.mode = len(datos), 0o644
+        tar.addfile(info, io.BytesIO(datos))
+    return buffer.getvalue()
+
+
+def _edad_min(creado: str, ahora: float) -> Optional[float]:
+    """Minutos desde `creado` (RFC 3339 de `inspect`, con nanosegundos); `None` si no se entiende."""
+    import re
+    from datetime import datetime
+    m = re.match(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?(Z|[+-]\d\d:\d\d)?", (creado or "").strip())
+    if not m:
+        return None
+    zona = "+00:00" if m.group(3) in (None, "Z") else m.group(3)
+    texto = f"{m.group(1)}.{(m.group(2) or '0')[:6]}{zona}"
+    return (ahora - datetime.fromisoformat(texto).timestamp()) / 60
+
+
+def limpiar_huerfanos(max_edad_min: Optional[int] = None) -> dict:
+    """Borra contenedores, redes y volúmenes del agente (etiqueta `ETIQUETA`) más viejos que
+    `max_edad_min` (por defecto `TICKET_PR_ORPHAN_MAX_AGE_MIN`, nunca menos que el BUILD más largo
+    admitido): lo que dejó un worker caído a mitad. Devuelve cuántos de cada uno."""
+    from app.services.ticket_a_pr.config import RANGOS
+    minimo = int(RANGOS["build_timeout_min"][1]) + 5
+    limite = max(int(max_edad_min if max_edad_min is not None
+                     else getattr(_settings(), "TICKET_PR_ORPHAN_MAX_AGE_MIN", 300)), minimo)
+    ahora = time.time()
+    borrados = {"contenedores": 0, "redes": 0, "volumenes": 0}
+    for tipo, listar, formato, borrar in (
+            ("contenedores", ["ps", "-aq", "--filter", f"label={ETIQUETA}"], "{{.Created}}", ["rm", "-f"]),
+            ("redes", ["network", "ls", "-q", "--filter", f"label={ETIQUETA}"], "{{.Created}}", ["network", "rm"]),
+            ("volumenes", ["volume", "ls", "-q", "--filter", f"label={ETIQUETA}"], "{{.CreatedAt}}",
+             ["volume", "rm", "-f"])):
+        r = _correr(listar, timeout=60)
+        ids = [x for x in (r.stdout or "").split() if x] if r.returncode == 0 else []
+        for ident in ids:
+            orden = ["inspect", "--format", formato, ident] if tipo == "contenedores" else \
+                [listar[0], "inspect", "--format", formato, ident]
+            edad = _edad_min((_correr(orden, timeout=30).stdout or ""), ahora)
+            if edad is not None and edad >= limite and _correr([*borrar, ident], timeout=60).returncode == 0:
+                borrados[tipo] += 1
+    if any(borrados.values()):
+        logger.warning("ticket_pr: restos del agente borrados (más de %s min): %s", limite, borrados)
+    return borrados
 
 
 # ── Ejecución ────────────────────────────────────────────────────────────────
@@ -262,6 +483,10 @@ def ejecutar(pedido: Pedido) -> Resultado:
     helper = s.TICKET_PR_HELPER_IMAGE
     nombres = nombres_para()
     entorno_en_disco: Optional[str] = None
+    ruta_ca = str(getattr(s, "TICKET_PR_EXTRA_CA_FILE", "") or "").strip()
+    ca = leer_ca(ruta_ca) if ruta_ca and pedido.hosts_permitidos else None
+    superior = _proxy_superior(str(getattr(s, "TICKET_PR_UPSTREAM_PROXY", "") or ""))
+    from app.core.outbound_url import _hosts_privados_permitidos
     inicio = time.monotonic()
     try:
         red, volumen, relleno = ordenes_de_preparacion(nombres, helper)
@@ -269,13 +494,22 @@ def ejecutar(pedido: Pedido) -> Resultado:
             _exigir(_correr(red), "network create")
         _exigir(_correr(volumen), "volume create")
         _exigir(_correr(relleno, entrada=pedido.espacio, timeout=300, binario=True), "preparar espacio")
+        if ca is not None:
+            crear_ca, rellenar_ca = ordenes_de_ca(nombres, helper)
+            _exigir(_correr(crear_ca), "volume create ca")
+            _exigir(_correr(rellenar_ca, entrada=_tar_de_un_fichero(FICHERO_CA, ca), timeout=120, binario=True),
+                    "preparar ca")
         if pedido.hosts_permitidos:
-            _exigir(_correr(orden_del_proxy(nombres, s.TICKET_PR_EGRESS_PROXY_IMAGE, pedido.hosts_permitidos),
+            _exigir(_correr(orden_del_proxy(nombres, s.TICKET_PR_EGRESS_PROXY_IMAGE, pedido.hosts_permitidos,
+                                            red=str(getattr(s, "TICKET_PR_EGRESS_NETWORK", "") or "bridge"),
+                                            superior=superior,
+                                            privados_permitidos=tuple(sorted(_hosts_privados_permitidos()))),
                             timeout=120), "proxy")
             _exigir(_correr(["network", "connect", "--alias", ALIAS_DEL_PROXY, nombres["red"], nombres["proxy"]]),
                     "network connect")
         entorno_en_disco = _fichero_de_entorno(pedido.entorno)
-        _exigir(_correr(orden_del_agente(nombres, pedido, entorno_en_disco), timeout=120), "create")
+        _exigir(_correr(orden_del_agente(nombres, pedido, entorno_en_disco, con_ca=ca is not None), timeout=120),
+                "create")
         _borrar(entorno_en_disco)           # Docker ya lo ha leído: no queda en disco
         entorno_en_disco = None
         agotado = False

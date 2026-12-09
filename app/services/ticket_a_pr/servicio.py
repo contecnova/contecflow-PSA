@@ -511,7 +511,7 @@ def _fallo(db: Session, run: TicketPrRun, usuario, codigo: str, params: Optional
 def _codigo_de(exc: Exception) -> tuple[str, dict]:
     if isinstance(exc, git_clientes.ErrorGit):
         return exc.codigo, exc.params
-    if isinstance(exc, sandbox.DockerNoDisponible):
+    if isinstance(exc, (sandbox.DockerNoDisponible, sandbox.CaNoValida)):
         return exc.codigo, {}
     if isinstance(exc, ErrorConCodigo):
         return exc.codigo, exc.params or {}

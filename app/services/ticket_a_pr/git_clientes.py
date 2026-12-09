@@ -149,9 +149,18 @@ class ClienteGit(ABC):
     # ── Lo común ──
     def _pedir(self, metodo: str, repo: str, ruta: str = "", *, url: Optional[str] = None,
                cabeceras: Optional[dict] = None, defecto: float = 30, **kwargs):
-        with _cliente_http(defecto) as c:
-            return c.request(metodo, url or self._url(repo, ruta),
-                             headers=cabeceras if cabeceras is not None else self._cabeceras(repo), **kwargs)
+        import httpx
+        from app.core.outbound_url import es_fallo_de_confianza_tls
+        destino = url or self._url(repo, ruta)
+        try:
+            with _cliente_http(defecto) as c:
+                return c.request(metodo, destino,
+                                 headers=cabeceras if cabeceras is not None else self._cabeceras(repo), **kwargs)
+        except httpx.TransportError as exc:
+            # Detrás de un proxy que inspecciona TLS sin su CA: código claro con el host, no «error interno».
+            if es_fallo_de_confianza_tls(exc):
+                raise ErrorGit("ticket_pr_tls_no_confiable", None, urlparse(destino).hostname or "") from exc
+            raise
 
     def _api(self, metodo: str, repo: str, ruta: str, codigo: str, paso: str, *esperados: int, **kwargs):
         r = self._pedir(metodo, repo, ruta, **kwargs)

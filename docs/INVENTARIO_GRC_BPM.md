@@ -586,6 +586,25 @@ en `tests/docker/` (Alertmanager, GreenMail, OpenSSH, k3s y Whisper) y dobles HT
   (`RUTAS_ESPERADAS` +1, con su motivo). Las credenciales siguen cifradas por empresa.
 - **BPM:** ningún proceso cambia de pasos; [BPM.md](BPM.md) no cambia.
 
+## 7.10 «Del ticket al PR» detrás de un proxy con inspección TLS y en un anfitrión dedicado (PENDIENTE 44 y 46, 09-12-2026)
+
+Detalle: [integraciones/TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §14 y §15; despliegue: [DESPLIEGUE.md](DESPLIEGUE.md) §J.
+Sin migración, sin rutas, sin capacidades y sin tablas nuevas.
+
+- **Auditoría:** los fallos nuevos (`ticket_pr_tls_no_confiable`, `ticket_pr_anfitrion_no_dedicado`,
+  `ticket_pr_ca_no_valida`) quedan en la ejecución con su código y en la cadena HMAC como `TICKET_PR_FAILED`, como
+  los demás. Los ajustes nuevos son de la plataforma (`.env`), no de la empresa: no pasan por `settings_audit`.
+- **Multitenant:** el anfitrión es de la plataforma y los contenedores no llevan datos de otra empresa (uno por fase y
+  ejecución, destruido al terminar); la limpieza periódica solo borra lo que tiene la etiqueta del agente y es más
+  viejo que el límite. `audit_tenant_isolation.py --strict`: sin entradas nuevas.
+- **RGPD:** sin datos personales nuevos. El proxy corporativo ve el tráfico descifrado (es su función); la instrucción
+  ya va sin datos personales. La salud del anfitrión no devuelve direcciones ni rutas.
+- **Privilegios:** el worker y la API no reciben el socket de Docker en producción (TLS mutuo con certificado de cliente
+  de solo lectura); el proxy de la lista blanca arranca sin capacidades, como usuario sin privilegios y con la raíz de
+  solo lectura (antes con `SETUID/SETGID`), y no conecta con redes privadas. El demonio dedicado es `privileged`
+  (Docker dentro de Docker), aislado en sus propias redes; la alternativa es otra máquina (§J.3).
+- **BPM:** `ticket_to_pr` no cambia de pasos; [BPM.md](BPM.md) §10 explica dónde se ejecutan y el nuevo fallo.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

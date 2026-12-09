@@ -1,0 +1,51 @@
+# «Del ticket al PR» detrás de un proxy que inspecciona TLS (PENDIENTE 44, 09-12-2026). Guía: tests/docker/README.md.
+# Necesita el GitLab CE de docker-compose.gitlab.yml arrancado y preparado; lo prepara todo:
+#   tests/docker/preparar_proxy_tls.sh
+# Piezas (solo pruebas, sin secretos reales):
+#   mitmproxy  proxy corporativo con su CA propia: abre el TLS y lo vuelve a firmar (127.0.0.1:18080 para el servidor;
+#              «mitmproxy:8080» en la red de salida para el proxy de la lista blanca del agente).
+#   borde      «internet»: git.prueba.test (GitLab) y api.modelo.prueba.test (modelo de pruebas) por HTTPS con una
+#              CA «pública» de pruebas, en una red a la que solo llega mitmproxy.
+#   modelo     modelo de IA de pruebas compatible con OpenAI (no hay credenciales de ningún proveedor real).
+services:
+  mitmproxy:
+    image: ${MITMPROXY_IMAGE:-mirror.gcr.io/mitmproxy/mitmproxy:11.0.2}
+    container_name: contecflow-pruebas-mitmproxy
+    command: >
+      mitmdump --listen-host 0.0.0.0 --listen-port 8080 --set confdir=/conf
+      --set ssl_verify_upstream_trusted_ca=/pki/internet-ca.crt --set block_global=false
+      --set flow_detail=1
+    volumes:
+      - ./salida/proxy_tls/mitm:/conf
+      - ./salida/proxy_tls/pki:/pki:ro
+    ports:
+      - "127.0.0.1:${PROXY_TLS_PUERTO:-18080}:8080"
+    networks: [salida, internet]
+
+  borde:
+    image: ${BORDE_IMAGE:-mirror.gcr.io/library/nginx:1.27-alpine}
+    container_name: contecflow-pruebas-borde
+    environment:
+      GITLAB_CONTENEDOR: ${GITLAB_PRUEBAS_CONTENEDOR:-contecflow-gitlab-pruebas}
+    volumes:
+      - ./proxy_tls/borde.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./salida/proxy_tls/pki:/pki:ro
+    networks:
+      internet:
+        aliases: [git.prueba.test, api.modelo.prueba.test]
+
+  modelo:
+    image: ${MODELO_IMAGE:-mirror.gcr.io/library/python:3.12-alpine}
+    container_name: contecflow-pruebas-modelo
+    environment:
+      MODELO_CLAVE: ${MODELO_CLAVE:-clave-de-prueba-del-modelo}
+    volumes:
+      - ./proxy_tls/modelo/modelo_de_pruebas.py:/opt/modelo.py:ro
+    command: ["python", "-I", "/opt/modelo.py"]
+    networks: [internet]
+
+networks:
+  salida:
+    name: contecflow-pruebas-salida
+  internet:
+    name: contecflow-pruebas-internet
