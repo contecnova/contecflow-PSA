@@ -132,6 +132,9 @@ código listo para meter la credencial. Tabla medida en
   manda con `http_config.authorization`, sin cabeceras a medida. `X-Contecflow-Event-Token` sigue valiendo igual. Si
   el webhook trae una `version` distinta de `"4"`, queda en el log. Se ha probado contra un Alertmanager v0.27.0 real:
   alerta disparada, notificación con el token, la misma clave por `fingerprint` y el paso a `resolved`.
+- **Buzón IMAP del service desk.** Probado contra GreenMail. Si la carpeta configurada no existe, la lectura y la
+  prueba de conexión fallan en el `SELECT` con «IMAP select». Antes se seguía adelante y el error salía después, sin
+  decir por qué.
 
 ## Rendimiento con volumen real: relaciones que cargaban de más y lecturas de auditoría (PENDIENTE 60, 09-12-2026; migración 287)
 

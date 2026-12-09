@@ -88,7 +88,11 @@ def _leer_imap(cfg: dict, maximo: int) -> Iterator[Mensaje]:
     conexion = _abrir_imap(cfg, outbound_http_timeout(default=30))
     try:
         conexion.login(cfg["user"], cfg["password"])
-        conexion.select(cfg.get("folder") or "INBOX")
+        # PENDIENTE 47 (probado con GreenMail): una carpeta que no existe da NO en el
+        # SELECT; antes se seguía y el error salía después, en el SEARCH, sin decir por qué.
+        estado, _ = conexion.select(cfg.get("folder") or "INBOX")
+        if estado != "OK":
+            raise RuntimeError(f"IMAP select: {estado}")
         estado, datos = conexion.uid("search", None, "UNSEEN")
         if estado != "OK":
             raise RuntimeError(f"IMAP search: {estado}")
@@ -209,7 +213,9 @@ def probar_buzon(db: Session, org_id: Optional[str]) -> dict:
             conexion = _abrir_imap(cfg, outbound_http_timeout(db, default=20))
             try:
                 conexion.login(cfg["user"], cfg["password"])
-                conexion.select(cfg.get("folder") or "INBOX", readonly=True)
+                estado, _ = conexion.select(cfg.get("folder") or "INBOX", readonly=True)
+                if estado != "OK":
+                    raise RuntimeError(f"IMAP select: {estado}")
                 _, datos = conexion.uid("search", None, "UNSEEN")
                 return {"ok": True, "protocol": "imap", "unread": len((datos[0] or b"").split()),
                         "code": "buzon_prueba_ok"}
