@@ -453,3 +453,13 @@ def test_crear_flujo_sin_encadenar_con_cadena_vacia(client, admin_token, db):
     r = client.patch(f"/api/v1/approvals/workflows/{segundo['id']}", json={"chain_on_approval_workflow_id": segundo["id"]},
                    headers=cab)
     assert r.status_code == 404, r.text                            # no puede encadenarse consigo mismo
+
+
+def test_anadir_paso_sin_recordatorio(client, admin_token, db):
+    """09-12-2026 (PENDIENTE 48): `reminder_hours: ""` (formulario sin recordatorio) daba 422; ahora es «sin recordatorio»."""
+    wf = create_workflow(client, admin_token, entity_type="change_request", is_default=False, name="Paso sin recordatorio")
+    r = client.post(f"/api/v1/approvals/workflows/{wf['id']}/steps", json={
+        "step_order": 1, "name": "Revisión", "approver_type": "role", "approver_role": "admin", "reminder_hours": "",
+    }, headers=auth(admin_token))
+    assert r.status_code in (200, 201), r.text
+    assert r.json()["data"]["reminder_hours"] is None

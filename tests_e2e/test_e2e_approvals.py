@@ -22,8 +22,8 @@ def test_approvals_workflow_crud(page, vigilante):
     step_name = f"Paso E2E {suffix}"
 
     abrir(page, "/settings/approval-workflows", vigilante)
-    panel = page.locator("#approvals-panel-workflows")
-    panel.get_by_role("button", name=texto("approvals.new_workflow")).click()
+    # El de la cabecera (el del estado vacío solo sale si la empresa no tiene flujos).
+    page.get_by_role("button", name=texto("approvals.new_workflow")).first.click()
     dialog = page.get_by_role("dialog")
     dialog.locator('input[id$="-name"]').fill(workflow_name)
     dialog.locator('select[id$="-entity-type"]').select_option("change_request")

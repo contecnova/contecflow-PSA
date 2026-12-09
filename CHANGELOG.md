@@ -164,6 +164,8 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Crear un flujo de aprobación daba 500.** Configuración › Flujos de aprobación manda `chain_on_approval_workflow_id: ""`
   cuando no se encadena y eso violaba la clave foránea. Vacío = sin encadenar; un flujo inexistente, de otra empresa o
   el propio, 404 `no_encontrado`. Test en `tests/test_approvals.py`.
+- **Añadir un paso de aprobación sin recordatorio daba 422.** El formulario manda `reminder_hours: ""`; ahora vacío =
+  sin recordatorio (como los demás campos opcionales del paso). Test en `tests/test_approvals.py`.
 - **Barra superior a 1280 px: la ruta se pintaba debajo del buscador.** Con poco hueco, la ruta (migas) partía en líneas
   y se solapaba con el buscador. Ahora no se parte y el último tramo se recorta con puntos suspensivos
   (`Breadcrumbs.css`).

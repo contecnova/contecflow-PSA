@@ -124,7 +124,9 @@ class StepIn(BaseModel):
     requires_attachment: bool = Field(False, description="Indica si la decisión requiere adjuntar evidencia")
     reminder_hours: Optional[int] = Field(None, description="Horas tras las que se envía recordatorio")
 
-    @field_validator("approver_user_id", "escalate_to_user_id", "approver_group_id", mode="before")
+    # 09-12-2026 (PENDIENTE 48, visto con los E2E): el formulario manda `reminder_hours: ""` cuando no hay
+    # recordatorio y el paso no se podía añadir (422 «debe ser un número entero»). Vacío = sin recordatorio.
+    @field_validator("approver_user_id", "escalate_to_user_id", "approver_group_id", "reminder_hours", mode="before")
     @classmethod
     def _empty_str_to_none(cls, v):
         return None if v == "" else v
