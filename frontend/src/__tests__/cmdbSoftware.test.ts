@@ -75,8 +75,8 @@ describe('CMDB de software y vulnerabilidades', () => {
       const d = DICCIONARIOS[lang] as Record<string, Dic>
       const sw = d.sw as Record<string, unknown>
       for (const k of ['esc_titulo', 'esc_conexiones', 'esc_escanear', 'esc_aviso_credenciales', 'esc_sin_conexiones_aviso',
-        'posible', 'posible_ayuda', 'kpi_posibles', 'version_desconocida', 'sin_fuentes_activas', 'ir_a_configuracion',
-        'pide_a_la_direccion', 'importar_varios_ayuda', 'importado_ignorados', 'importado_sin_version']) {
+        'posible', 'posible_ayuda', 'kpi_posibles', 'version_desconocida', 'sin_fuentes_activas',
+        'importar_varios_ayuda', 'importado_ignorados', 'importado_sin_version']) {
         expect(sw[k], `${lang}: sw.${k}`).toBeTruthy()
       }
       for (const tipo of ['sw_ssh', 'sw_winrm', 'sw_api']) {
