@@ -26,8 +26,6 @@ from __future__ import annotations
 import importlib
 import pkgutil
 
-import pytest
-
 import app.models  # noqa: F401 — registra todos los modelos
 from app.db.base import Base
 from app.db.session import _is_tenant_exempt
@@ -153,16 +151,5 @@ def test_las_exenciones_son_las_esperadas():
     )
 
 
-@pytest.mark.parametrize("tabla", sorted(MODELOS))
-def test_cada_modelo_declara_como_se_le_filtra(tabla):
-    """Uno por modelo, para que el fallo señale al culpable.
-
-    El test agregado de arriba dice cuántos hay; éste dice cuál.
-    """
-    modelo = MODELOS[tabla]
-    via = _via_de(modelo)
-    if via is None:
-        assert _is_tenant_exempt(modelo), (
-            f"{tabla} no tiene ninguna de las vías de filtrado {VIAS} ni está "
-            f"declarado exento: TenantSession lanzará al consultarlo"
-        )
+# PENDIENTE 55 [A4]: fuera `test_cada_modelo_declara_como_se_le_filtra` (un test por modelo, 587): repetía la misma
+# comprobación que `test_ningun_modelo_haria_lanzar_el_filtro_de_tenant`, que ya nombra a cada culpable en su mensaje.

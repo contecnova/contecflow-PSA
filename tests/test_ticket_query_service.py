@@ -14,7 +14,7 @@ def test_build_ticket_list_query_superadmin(db_session):
         organization_id = None
         id = "admin"
     q = build_ticket_list_query(db_session, DummyUser())
-    assert hasattr(q, "all")
+    assert q.all() == []
 
 def test_build_ticket_list_query_employee_scope(db_session):
     class DummyUser:
@@ -23,4 +23,8 @@ def test_build_ticket_list_query_employee_scope(db_session):
         organization_id = "org-1"
         id = "emp-1"
     q = build_ticket_list_query(db_session, DummyUser())
-    assert hasattr(q, "all")
+    assert q.all() == []
+    # El empleado no ve la consulta del superadmin: lleva su acotado (PENDIENTE 55, antes solo `hasattr(q, "all")`).
+    class Super(DummyUser):
+        is_superadmin = True
+    assert str(q.statement) != str(build_ticket_list_query(db_session, Super()).statement)

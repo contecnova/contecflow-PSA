@@ -231,7 +231,6 @@ def test_la_funcion_mal_nombrada_sigue_sin_existir(db):
     tener dos caminos y el hasattr podría reaparecer. La implementación se llama
     `run_adhoc_query` y se invoca directamente.
     """
-    assert hasattr(adhoc_analytics_service, "run_adhoc_query")
     assert not hasattr(adhoc_analytics_service, "run_analytics_adhoc"), (
         "no crear alias: el endpoint llama directamente a run_adhoc_query"
     )

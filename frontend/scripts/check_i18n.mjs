@@ -9,8 +9,9 @@ for (const language of allLanguages) {
   const missing = []
 
   for (const entry of allKeys) {
-    const modulePack = langPack[entry.module] || {}
-    if (!(entry.key in modulePack)) {
+    // Las claves pueden ir anidadas (`tipo.report` dentro del módulo): se recorre la ruta (PENDIENTE 55).
+    const valor = entry.key.split('.').reduce((nodo, parte) => (nodo && typeof nodo === 'object' ? nodo[parte] : undefined), langPack[entry.module])
+    if (typeof valor !== 'string') {
       missing.push(entry)
     }
   }

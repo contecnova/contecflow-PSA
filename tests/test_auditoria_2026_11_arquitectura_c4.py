@@ -141,6 +141,43 @@ def test_enviar_tarea_encola_por_nombre_sin_importar_el_worker(monkeypatch):
     assert "app.worker" in sys.modules
 
 
+def test_el_cliente_celery_real_usa_el_worker_o_el_broker_de_redis_url(monkeypatch):
+    """PENDIENTE 55 [A4]: la suite encola en un broker en memoria (`conftest._broker_en_memoria`); aquí se ejerce el
+    `_celery` de verdad: con el worker cargado, su app; sin él, un cliente único con `REDIS_URL` (sin conectar)."""
+    import sys
+    import types
+
+    from app.core import segundo_plano
+    from app.core.config import settings
+
+    worker = types.SimpleNamespace(celery_app=object())
+    monkeypatch.setitem(sys.modules, "app.worker", worker)
+    assert segundo_plano._celery_real() is worker.celery_app
+
+    monkeypatch.delitem(sys.modules, "app.worker")
+    monkeypatch.setattr(segundo_plano, "_cliente_celery", None)
+    monkeypatch.setattr(settings, "REDIS_URL", "redis://broker-de-prueba:6379/0")
+    cliente = segundo_plano._celery_real()
+    assert cliente.conf.broker_url == "redis://broker-de-prueba:6379/0"
+    assert segundo_plano._celery_real() is cliente
+
+
+def test_sin_broker_el_ticket_no_falla_y_lo_recoge_la_tarea_periodica(monkeypatch):
+    """`_tras_confirmar` no propaga el fallo del broker y deja de tener eventos pendientes en la sesión."""
+    import types
+
+    from app.core import segundo_plano
+    from app.services.service_desk import ticket_events
+
+    def _sin_broker(*_a, **_k):
+        raise ConnectionError("broker caído")
+
+    monkeypatch.setattr(segundo_plano, "enviar_tarea", _sin_broker)
+    sesion = types.SimpleNamespace(info={ticket_events._PENDIENTES: True})
+    ticket_events._tras_confirmar(sesion)
+    assert ticket_events._PENDIENTES not in sesion.info
+
+
 # ── #38 Valores fijos: esperas, hosts y modelos ────────────────────────────────
 #
 # Medido antes (ast, `timeout=<numero>` en `app/`): 65 en 32 ficheros. Hosts

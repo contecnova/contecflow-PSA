@@ -72,6 +72,7 @@ detector no vale hasta ejecutarla contra el código defectuoso.**
 from __future__ import annotations
 
 import ast
+import functools
 import io
 from collections import defaultdict
 from pathlib import Path
@@ -102,6 +103,7 @@ def _hereda_de_enum(nodo: ast.ClassDef) -> bool:
     return False
 
 
+@functools.cache
 def _arboles() -> dict[str, ast.Module]:
     salida = {}
     for ruta in sorted(RAIZ.rglob("*.py")):
@@ -246,16 +248,6 @@ def test_el_estado_inicial_de_un_ticket_es_el_mismo_en_todas_las_vias():
         + "; ".join(culpables))
 
 
-def _origen_del_import(arbol: ast.Module, nombre: str) -> str | None:
-    """De qué módulo importa este fichero la clase `nombre`, si lo importa."""
-    for nodo in ast.walk(arbol):
-        if isinstance(nodo, ast.ImportFrom) and nodo.module:
-            for alias in nodo.names:
-                if (alias.asname or alias.name) == nombre:
-                    return nodo.module
-    return None
-
-
 def _modulo_de(fichero: str) -> str:
     """`app/x/y.py` -> `app.x.y`; un `__init__.py` es su propio paquete."""
     modulo = fichero[:-3].replace("/", ".")
@@ -350,24 +342,30 @@ def test_ningun_fichero_usa_un_miembro_que_su_propio_import_no_tiene():
             pendientes.extend(estrellas.get(actual, []))
         return None
 
+    # PENDIENTE 55: una sola pasada por fichero (antes, una por fichero y enumerado: 239 s medidos).
     culpables = []
     for fichero, arbol in arboles.items():
-        for nombre in definiciones:
-            modulo = _origen_del_import(arbol, nombre)
-            if modulo is None:
+        importados: dict[str, str] = {}
+        usos: list[ast.Attribute] = []
+        for nodo in ast.walk(arbol):
+            if isinstance(nodo, ast.ImportFrom) and nodo.module:
+                for alias in nodo.names:
+                    importados.setdefault(alias.asname or alias.name, nodo.module)
+            elif (isinstance(nodo, ast.Attribute) and isinstance(nodo.value, ast.Name)
+                  and not nodo.attr.startswith("_")):
+                usos.append(nodo)
+        miembros_de: dict[str, set[str] | None] = {}
+        for nodo in usos:
+            nombre = nodo.value.id
+            if nombre not in definiciones or nombre not in importados:
                 continue
-            miembros = _miembros_reales(nombre, modulo)
-            if miembros is None:
-                continue
-            for nodo in ast.walk(arbol):
-                if (isinstance(nodo, ast.Attribute)
-                        and isinstance(nodo.value, ast.Name)
-                        and nodo.value.id == nombre
-                        and not nodo.attr.startswith("_")
-                        and nodo.attr not in miembros):
-                    culpables.append(
-                        f"{fichero}:{nodo.lineno} usa {nombre}.{nodo.attr} pero "
-                        f"importa {nombre} de {modulo}, que no lo tiene")
+            if nombre not in miembros_de:
+                miembros_de[nombre] = _miembros_reales(nombre, importados[nombre])
+            miembros = miembros_de[nombre]
+            if miembros is not None and nodo.attr not in miembros:
+                culpables.append(
+                    f"{fichero}:{nodo.lineno} usa {nombre}.{nodo.attr} pero "
+                    f"importa {nombre} de {importados[nombre]}, que no lo tiene")
 
     assert not culpables, (
         "estos sitios usan un miembro que la definición que importan no tiene: "

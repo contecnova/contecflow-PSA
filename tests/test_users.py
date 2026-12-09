@@ -1,5 +1,4 @@
 """Tests de usuarios — perfil propio, preferencias, permisos."""
-import pytest
 from tests.conftest import auth, TEST_PASSWORD
 
 
@@ -22,12 +21,6 @@ def test_list_users_accepts_large_page_size(client, admin_token, db):
     data = res.json()
     assert isinstance(data, dict)
     assert data.get("meta", {}).get("page_size") == 500
-
-
-def test_get_me(client, admin_token, db):
-    res = client.get("/api/v1/auth/me", headers=auth(admin_token))
-    assert res.status_code == 200
-    assert res.json()["username"] == "admin"
 
 
 def test_patch_me_name(client, dev_token, db):

@@ -130,20 +130,6 @@ def test_la_tabla_de_mensajes_cubre_los_cuatro_tipos_del_cliente():
     assert set(modulo._MENSAJES) == {"ping", "typing", "presence", "resync"}
 
 
-def test_el_endpoint_ya_no_es_una_funcion_gigante():
-    """El handshake, el ciclo de vida y el despacho son piezas separadas.
-
-    Sin esto, el refactor se puede deshacer sin que nada se queje.
-    """
-    for nombre in ("_abrir_conexion", "_correr_conexion", "_manejar_mensaje"):
-        assert hasattr(modulo, nombre), f"falta {nombre}"
-    for metodo in ("producer", "consumer", "watchdog", "resync",
-                   "usuario_sigue_activo", "controlar_caudal"):
-        assert hasattr(modulo._ConexionColab, metodo), f"falta el método {metodo}"
-
-
-# ── Despacho por tipo ─────────────────────────────────────────────────────────
-
 def test_ping_responde_pong():
     ws = _WebSocketFalso()
     asyncio.run(modulo._manejar_mensaje(_conexion(ws), {"type": "ping"}))

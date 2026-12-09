@@ -2,13 +2,6 @@
 from tests.conftest import auth
 
 
-def test_dashboard_kpis(client, admin_token, db):
-    res = client.get("/api/v1/dashboard/kpis", headers=auth(admin_token))
-    assert res.status_code == 200
-    data = res.json()
-    assert isinstance(data, dict)
-
-
 def test_dashboard_kpis_no_auth(client, db):
     res = client.get("/api/v1/dashboard/kpis")
     assert res.status_code in (401, 403)

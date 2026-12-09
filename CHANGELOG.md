@@ -87,6 +87,15 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   208 hizo imposible con `organization_id` NOT NULL). `time.sleep` cambiado por reloj falso en el cronómetro de
   imputaciones (ahora comprueba las horas exactas: 1,5 h y 1,25 h restando pausas) y en la invalidación del almacén por
   empresa. Informe y recuentos en `docs/auditoria/55_TESTING_Y_USABILIDAD.md`.
+- Tests más rápidos sin perder cobertura (medido: 0 líneas de `app/` dejan de cubrirse): la suite encola en un broker
+  Celery en memoria (antes cada test que tocaba tickets dormía 12 s reintentando un broker inexistente); el par
+  contraseña/hash de prueba se comprueba con bcrypt una vez y se recuerda (las fixtures `*_token` pagaban 0,3 s por
+  login); `test_miembros_de_enum_existen` recorre cada fichero una vez (282 s → ~25 s). Fuera 587 tests por modelo que
+  repetían el test agregado del filtro de tenant, 11 tests repetidos en otro fichero y 11 `assert hasattr/callable`
+  que solo probaban que algo existe (quedan 15, todos con motivo: coherencia de configuración y modelos).
+- `npm run check:i18n` daba 1690 claves «sin traducir» en los tres idiomas por no recorrer las claves anidadas; ahora
+  las recorre (28 834 claves, ninguna falta).
+
 ## 09-12-2026 — PENDIENTE 55 [A2]: auditoría de seguridad y arquitectura
 
 Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md).

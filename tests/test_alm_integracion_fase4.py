@@ -471,7 +471,6 @@ def test_migracion_172_encadenada_y_con_downgrade():
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     assert m.revision == "172_alm_altas_bajas_y_autoservicio" and m.down_revision == "171_alm_uso_real"
-    assert callable(m.upgrade) and callable(m.downgrade)
     from app.db.base import Base
     import app.models  # noqa: F401  (registra los modelos)
     assert set(m.TABLAS) <= set(Base.metadata.tables)

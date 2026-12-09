@@ -116,15 +116,6 @@ class TestMultiCurrency:
                        headers=auth(admin_token))
         assert r.status_code == 404
 
-    def test_list_exchange_rates(self, client, admin_token, db):
-        _upsert_rate(client, admin_token, from_c="GBP", to_c="EUR", rate=1.17)
-        r = client.get("/api/v1/currency/rates", headers=auth(admin_token))
-        assert r.status_code == 200
-        data = r.json()
-        # bookings.py returns {"base": ..., "rates": {...}, "currencies": [...]}
-        # v238 returns a list — accept either format
-        assert isinstance(data, (list, dict))
-
     def test_multicurrency_report(self, client, admin_token, db):
         r = client.get("/api/v1/currency/report",
                        params={"base_currency": "EUR"},

@@ -60,12 +60,6 @@ def test_delete_automation(client, admin_token, db):
     assert db.query(AutomationRule).filter(AutomationRule.id == rule["id"]).first() is None
 
 
-def test_automation_templates(client, admin_token, db):
-    res = client.get("/api/v1/automations/templates/list", headers=auth(admin_token))
-    assert res.status_code == 200
-    assert isinstance(res.json()["items"], list)
-
-
 def test_automation_executions(client, admin_token, db):
     rule = client.post("/api/v1/automations", json={
         "name": "Regla con historial",

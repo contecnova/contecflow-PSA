@@ -339,10 +339,8 @@ def test_capacidades_y_aislamiento(client, db, admin_token, dev_token, sub_token
 
 
 def test_version_borrador_no_vale():
-    from app.services.auditorias import ejecucion
     fuente = (REPO / "app" / "services" / "auditorias" / "ejecucion.py").read_text(encoding="utf8")
     assert 'raise error(409, "aud_version_no_publicada"' in fuente
-    assert hasattr(ejecucion, "crear")
 
 
 def test_rutas_con_su_capacidad_en_literal_y_registro_abac():

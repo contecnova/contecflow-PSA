@@ -104,38 +104,3 @@ def test_invoice_pdf_content_disposition(client, pm_token, db):
 
 
 # ─── 3. Configurable log level ────────────────────────────────────────────────
-
-def test_get_log_level(client, admin_token, db):
-    """GET /settings/log-level returns current levels."""
-    r = client.get("/api/v1/settings/log-level", headers=auth(admin_token))
-    assert r.status_code == 200, r.text
-    data = r.json()["data"]
-    assert "root" in data
-    assert "valid_levels" in data
-    assert isinstance(data["valid_levels"], list)
-    assert "INFO" in data["valid_levels"]
-
-
-def test_set_log_level(client, admin_token, db):
-    """POST /settings/log-level changes log level at runtime."""
-    r = client.post("/api/v1/settings/log-level",
-                    json={"level": "DEBUG"},
-                    headers=auth(admin_token))
-    assert r.status_code == 200, r.text
-    assert r.json()["data"]["level"] == "DEBUG"
-
-
-def test_set_invalid_log_level(client, admin_token, db):
-    """POST /settings/log-level with invalid level returns 400."""
-    r = client.post("/api/v1/settings/log-level",
-                    json={"level": "NONSENSE"},
-                    headers=auth(admin_token))
-    assert r.status_code == 400
-
-
-def test_set_log_level_non_admin(client, dev_token, db):
-    """Only admins can change log level — non-admin gets 403."""
-    r = client.post("/api/v1/settings/log-level",
-                    json={"level": "DEBUG"},
-                    headers=auth(dev_token))
-    assert r.status_code in (403, 401)

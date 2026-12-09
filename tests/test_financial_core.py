@@ -272,6 +272,8 @@ class TestContracts:
         assert r.status_code in (401, 403)
 
     def test_list_contracts(self, client, admin_token, db):
+        vacia = client.get("/api/v1/contracts", headers=auth(admin_token))   # PENDIENTE 55: antes en test_contracts
+        assert vacia.status_code == 200 and vacia.json()["items"] == []
         self._create_contract(client, admin_token, "CNT-FC03")
         r = client.get("/api/v1/contracts", headers=auth(admin_token))
         assert r.status_code == 200
@@ -328,11 +330,6 @@ class TestProfitabilityEdgeCases:
     def test_profitability_not_found(self, client, admin_token, db):
         res = client.get("/api/v1/profitability/non-existent-id", headers=auth(admin_token))
         assert res.status_code == 404
-
-    def test_profitability_employee_no_access_to_summary(self, client, dev_token, db):
-        res = client.get("/api/v1/profitability/summary", headers=auth(dev_token))
-        assert res.status_code in (401, 403)
-
 
 # ── Gastos — Aprobación y rechazo ─────────────────────────────────────────────
 

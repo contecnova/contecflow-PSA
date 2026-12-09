@@ -79,11 +79,6 @@ def test_cae_al_valor_configurable_si_no_hay_ningun_dato(db):
     assert tasa == float(settings.DEFAULT_SIMULATION_HOURLY_RATE)
 
 
-def test_el_valor_por_defecto_es_configurable():
-    """La clave: ya no es un literal enterrado en un servicio."""
-    assert hasattr(settings, "DEFAULT_SIMULATION_HOURLY_RATE")
-
-
 def test_ya_no_queda_el_literal_en_el_servicio():
     import inspect
 

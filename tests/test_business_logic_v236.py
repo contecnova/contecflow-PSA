@@ -379,6 +379,7 @@ class TestLogLevelSecurity:
         assert r.status_code == 200
         assert "root" in r.json()["data"]
         assert "valid_levels" in r.json()["data"]
+        assert "INFO" in r.json()["data"]["valid_levels"]
 
     def test_admin_sets_valid_log_level(self, client, admin_token, db):
         r = client.post("/api/v1/settings/log-level", json={"level": "WARNING"}, headers=auth(admin_token))

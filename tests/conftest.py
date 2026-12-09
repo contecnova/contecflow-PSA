@@ -287,6 +287,47 @@ app.dependency_overrides[get_db] = override_get_db
 HASH_DE_PRUEBA = get_password_hash(_TEST_PASSWORD)
 
 
+#: PENDIENTE 55 [A4]: cada fixture `*_token` hace un login real y pagaba un `bcrypt.checkpw` de 0,3 s con el MISMO
+#: par contraseña/hash. Medido el 09-12-2026: setup mediano 0,46 s con token frente a 0,06 s sin él, en 2439 tests.
+#: Se comprueba de verdad UNA vez (abajo) y se recuerda solo ese par; cualquier otra contraseña o hash (contraseña
+#: mala, usuario inexistente, hashes de los tests) sigue pasando por bcrypt. Las rondas no se tocan.
+def _memorizar_checkpw_de_prueba() -> None:
+    import bcrypt
+
+    real = bcrypt.checkpw
+    par = (_TEST_PASSWORD.encode(), HASH_DE_PRUEBA.encode())
+    assert real(*par), "el hash de prueba no corresponde a la contraseña de prueba"
+
+    def checkpw(password: bytes, hashed_password: bytes) -> bool:
+        if (password, hashed_password) == par:
+            return True
+        return real(password, hashed_password)
+
+    bcrypt.checkpw = checkpw
+
+
+_memorizar_checkpw_de_prueba()
+
+
+def _broker_en_memoria() -> None:
+    """PENDIENTE 55 [A4]: en pruebas no hay `REDIS_URL` y Celery reintentaba conectar con un broker que no existe.
+
+    Medido el 09-12-2026 con cProfile: `ticket_events._tras_confirmar` -> `enviar_tarea` dormía 16 x 0,75 s = 12 s en
+    `time.sleep` por cada test que crea o cambia tickets (100 tests de 10 s o más en la suite). Con el transporte en
+    memoria de kombu el envío es inmediato y se sigue ejerciendo `send_task`; quien quiera comprobar qué se encola
+    sigue sustituyendo `segundo_plano._celery` con `monkeypatch`.
+    """
+    from celery import Celery
+    from app.core import segundo_plano
+
+    cliente = Celery("contecflow-pruebas", broker="memory://", backend="cache+memory://")
+    segundo_plano._celery_real = segundo_plano._celery   # lo ejerce test_auditoria_2026_11_arquitectura_c4
+    segundo_plano._celery = lambda: cliente
+
+
+_broker_en_memoria()
+
+
 #: Se crea el esquema una sola vez y entre tests se vacían las filas.
 #:
 #: La fixture hacía `create_all` + `drop_all` en **cada test**, y este proyecto

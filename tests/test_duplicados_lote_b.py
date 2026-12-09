@@ -38,7 +38,6 @@ def test_migraciones_encadenadas_y_autonomas():
         assert m.revision == nombre and m.down_revision == anterior, nombre
         fuente = (VERSIONES / f"{nombre}.py").read_text(encoding="utf8")
         assert "from app.services" not in fuente and "import app.services" not in fuente, nombre
-        assert hasattr(m, "upgrade") and hasattr(m, "downgrade"), nombre
 
 
 def test_una_sola_cabeza():

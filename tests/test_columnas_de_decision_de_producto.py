@@ -126,11 +126,6 @@ def test_la_comprobacion_de_cumplimiento_ya_es_evaluable(db):
     """
     from app.models.service_desk import MajorIncident as MI
 
-    assert hasattr(MI, "tickets"), (
-        "sin esta relación la comprobación de cumplimiento vuelve a quedar "
-        "declarada no evaluable"
-    )
-
     mi = MI(number="MI-2", title="Otra caída")
     db.add(mi)
     db.flush()

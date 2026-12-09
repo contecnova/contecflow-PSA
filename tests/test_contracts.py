@@ -11,11 +11,6 @@ def _create_project(client, token):
     return r.json()["data"]["id"]
 
 
-def test_list_contracts(client, admin_token, db):
-    res = client.get("/api/v1/contracts", headers=auth(admin_token))
-    assert res.status_code == 200
-
-
 def test_create_contract(client, admin_token, db):
     pid = _create_project(client, admin_token)
     res = client.post("/api/v1/contracts",
