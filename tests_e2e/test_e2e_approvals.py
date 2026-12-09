@@ -41,7 +41,7 @@ def test_approvals_workflow_crud(page, vigilante):
     page.get_by_role("button", name=texto("approvals.back")).click()
     tarjeta = page.locator('[role="button"]').filter(has_text=workflow_name).first
     tarjeta.wait_for(state="visible", timeout=10000)
-    tarjeta.get_by_role("button").click()
+    tarjeta.get_by_role("button", name=texto("approvals.workflow_delete_aria").replace("{name}", workflow_name)).click()
     page.get_by_role("dialog").get_by_role("button", name=texto("common.confirm")).click()
     page.wait_for_timeout(1200)
     assert page.locator('[role="button"]').filter(has_text=workflow_name).count() == 0
