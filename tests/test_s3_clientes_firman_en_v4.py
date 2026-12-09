@@ -73,7 +73,7 @@ def test_esign_lee_con_el_cliente_configurado(monkeypatch):
     class _Cliente:
         def get_object(self, Bucket, Key):
             leidos.append((Bucket, Key))
-            return {"Body": types.SimpleNamespace(read=lambda: b"%PDF firmado")}
+            return {"Body": types.SimpleNamespace(read=lambda: b"%PDF firmado", close=lambda: None)}
 
     almacen = s3_service.S3Service.__new__(s3_service.S3Service)
     almacen.client = _Cliente()

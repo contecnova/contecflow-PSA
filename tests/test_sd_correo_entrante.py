@@ -128,7 +128,8 @@ def test_un_correo_mime_con_adjunto_guarda_el_documento(db, contacto, monkeypatc
     from app.services.service_desk.inbound_mail import desde_mime
 
     monkeypatch.setattr(file_storage, "upload_file",
-                        lambda file_content, file_name, document_id, version_num, content_type: (f"k/{file_name}", len(file_content)))
+                        lambda file_content, file_name, document_id, version_num, content_type, organization_id=None:
+                        (f"k/{file_name}", len(file_content)))
     m = EmailMessage()
     m["From"] = "Ana <ana@cliente.com>"
     m["To"] = "soporte@empresa.com"

@@ -282,7 +282,7 @@ def almacen(monkeypatch):
     from app.services import s3_service
     guardados = {}
 
-    def subir(file_content, file_name, document_id, version_num, content_type="x"):
+    def subir(file_content, file_name, document_id, version_num, content_type="x", organization_id=None):
         clave = f"documents/{document_id}/v{version_num}/{file_name}"
         guardados[clave] = file_content
         return clave, len(file_content)

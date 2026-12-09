@@ -89,7 +89,11 @@ def s3(monkeypatch, db):
     plataforma = s3_service.S3Service()
     monkeypatch.setattr(s3_service, "almacen_de_plataforma", plataforma)
     monkeypatch.setattr(s3_service.file_storage, "plataforma", plataforma)
-    monkeypatch.setattr(alm, "_abrir_sesion", TestSession)
+    def _sesion(org):
+        from app.db.contexto_de_tenant import fijar_contexto
+        return fijar_contexto(TestSession(), org, "prueba del almacén por empresa")
+
+    monkeypatch.setattr(alm, "_abrir_sesion", _sesion)
     from app.services.integration_credentials_service import invalidate_cache
     invalidate_cache()                    # la caché de credenciales sobrevive a la base entre tests
     alm.olvidar()

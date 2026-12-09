@@ -64,17 +64,19 @@ def completo(cfg: Optional[dict]) -> bool:
     return bool(cfg and cfg.get("bucket") and cfg.get("access_key") and cfg.get("secret_key"))
 
 
-def _abrir_sesion() -> Session:
+def _abrir_sesion(org: str) -> Session:
+    """Sesión propia en el contexto de esa empresa (filtro, sellado y RLS): el enrutador no tiene sesión."""
+    from app.db.contexto_de_tenant import fijar_contexto
     from app.db.session import SessionLocal
-    return SessionLocal()
+    db = SessionLocal()
+    fijar_contexto(db, org, "almacén por empresa")
+    return db
 
 
 def _cargar(org: str) -> Optional[dict]:
-    """La configuración de la empresa con una sesión propia en su contexto (el enrutador no tiene sesión)."""
-    from app.db.contexto_de_tenant import fijar_contexto
-    db = _abrir_sesion()
+    """La configuración de la empresa, leída con su sesión propia."""
+    db = _abrir_sesion(org)
     try:
-        fijar_contexto(db, org, "almacén por empresa")
         return leer(db, org)
     except Exception:  # noqa: BLE001 - sin configuración legible, la plataforma (nunca se pierde un fichero)
         logger.warning("almacén por empresa: no se pudo leer la configuración de %s; se usa la plataforma", org,

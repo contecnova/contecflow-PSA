@@ -93,7 +93,8 @@ def almacen(monkeypatch):
     ficheros = {}
 
     class Falso:
-        def upload_file(self, file_content, file_name, document_id, version_num, content_type="application/octet-stream"):
+        def upload_file(self, file_content, file_name, document_id, version_num, content_type="application/octet-stream",
+                        organization_id=None):   # PENDIENTE 52: las subidas pasan la empresa
             clave = f"documents/{document_id}/v{version_num}/{file_name}"
             ficheros[clave] = file_content
             return clave, len(file_content)
