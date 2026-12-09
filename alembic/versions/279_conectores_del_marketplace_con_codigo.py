@@ -26,7 +26,7 @@ como lo dejó la 277 (desactivados, sin `is_certified`, descripciones de la 277)
 Compatible con SQLite y PostgreSQL. Idempotente.
 
 Revision ID: 279_conectores_del_marketplace_con_codigo
-Revises: 274_auditorias_en_campo
+Revises: 280_procesos_bpm_siempre_de_una_empresa
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "279_conectores_del_marketplace_con_codigo"
-down_revision = "274_auditorias_en_campo"
+down_revision = "280_procesos_bpm_siempre_de_una_empresa"
 branch_labels = None
 depends_on = None
 
