@@ -42,8 +42,56 @@ def _miembro(db: Session, a, worker, role, allocation_pct):
     return m
 
 
+def _ajustar_a_la_disponibilidad(worker, datos: dict) -> None:
+    """Sin fin y con disponibilidad limitada, acaba cuando ella; fuera de su ventana, 400."""
+    ini, fin = datos.get("start_date"), datos.get("end_date")
+    if worker.available_until and not fin:
+        datos["end_date"] = worker.available_until
+        return
+    if (worker.available_from and ini and ini < worker.available_from) or \
+       (worker.available_until and fin and fin > worker.available_until):
+        raise ErrorDeDominio(400, "Las fechas de la asignación salen de la disponibilidad de la persona.",
+                             code="externo_fuera_de_ventana",
+                             params={"desde": str(worker.available_from or ""),
+                                     "hasta": str(worker.available_until or "")})
+
+
+def _persona_del_proveedor(db: Session, sub, datos: dict):
+    from app.models.enterprise import SubcontractorWorker
+    worker = db.query(SubcontractorWorker).filter(
+        SubcontractorWorker.id == datos["worker_id"], SubcontractorWorker.subcontractor_id == sub.id,
+        SubcontractorWorker.is_active == True).first()  # noqa: E712
+    if worker is None:
+        raise ErrorDeDominio(400, "La persona no es de este proveedor o está de baja.",
+                             code="externo_persona_no_valida")
+    _ajustar_a_la_disponibilidad(worker, datos)
+    return worker
+
+
+def _exigir_tarifa_del_proveedor(db: Session, sub, rate_id) -> None:
+    from app.models.enterprise import SubcontractorRate
+    ok = db.query(SubcontractorRate.id).filter(
+        SubcontractorRate.id == rate_id, SubcontractorRate.subcontractor_id == sub.id,
+        SubcontractorRate.is_active == True).first()  # noqa: E712
+    if not ok:
+        raise ErrorDeDominio(400, "La tarifa no es de este proveedor.", code="externo_tarifa_no_valida")
+
+
+def _usuario_de_la_persona(db: Session, sub, worker, actor) -> None:
+    """La persona necesita su usuario (sin acceso) para ser miembro del proyecto."""
+    if worker.user_id:
+        return
+    from app.services.externos.ciclo import crear_usuario
+    user, _ = crear_usuario(db, sub, {"name": worker.name, "email": worker.email, "role": worker.role,
+                                      "cost_rate": worker.cost_rate, "currency": worker.currency,
+                                      "weekly_capacity_hours": worker.weekly_capacity_hours,
+                                      "internal_owner_id": worker.internal_owner_id}, actor, False)
+    worker.user_id = user.id
+    worker.has_access = False
+
+
 def crear(db: Session, sub, payload, actor) -> dict:
-    from app.models.enterprise import SubcontractorAssignment, SubcontractorRate, SubcontractorWorker
+    from app.models.enterprise import SubcontractorAssignment
     from app.models.project import Project
     from app.services.audit import audit_log
     datos = payload.model_dump()
@@ -58,45 +106,15 @@ def crear(db: Session, sub, payload, actor) -> dict:
                                   "a la empresa crea un paquete de trabajo.", code="proveedor_asignacion_sin_persona")
     from app.services.proveedores.ficha import exigir_activo
     exigir_activo(sub)
-    worker = None
-    if datos.get("worker_id"):
-        worker = db.query(SubcontractorWorker).filter(
-            SubcontractorWorker.id == datos["worker_id"], SubcontractorWorker.subcontractor_id == sub.id,
-            SubcontractorWorker.is_active == True).first()  # noqa: E712
-        if worker is None:
-            raise ErrorDeDominio(400, "La persona no es de este proveedor o está de baja.",
-                                 code="externo_persona_no_valida")
-        ini, fin = datos.get("start_date"), datos.get("end_date")
-        if (worker.available_from and ini and ini < worker.available_from) or \
-           (worker.available_until and fin and fin > worker.available_until) or \
-           (worker.available_until and not fin):
-            if worker.available_until and not fin:
-                datos["end_date"] = worker.available_until
-            else:
-                raise ErrorDeDominio(400, "Las fechas de la asignación salen de la disponibilidad de la persona.",
-                                     code="externo_fuera_de_ventana",
-                                     params={"desde": str(worker.available_from or ""),
-                                             "hasta": str(worker.available_until or "")})
+    worker = _persona_del_proveedor(db, sub, datos)
     if datos.get("rate_id"):
-        ok = db.query(SubcontractorRate.id).filter(
-            SubcontractorRate.id == datos["rate_id"], SubcontractorRate.subcontractor_id == sub.id,
-            SubcontractorRate.is_active == True).first()  # noqa: E712
-        if not ok:
-            raise ErrorDeDominio(400, "La tarifa no es de este proveedor.", code="externo_tarifa_no_valida")
+        _exigir_tarifa_del_proveedor(db, sub, datos["rate_id"])
     a = SubcontractorAssignment(subcontractor_id=sub.id, organization_id=actor.organization_id, **datos)
     a.subcontractor = sub
     db.add(a)
     db.flush()
-    if worker is not None:
-        if not worker.user_id:
-            from app.services.externos.ciclo import crear_usuario
-            user, _ = crear_usuario(db, sub, {"name": worker.name, "email": worker.email, "role": worker.role,
-                                              "cost_rate": worker.cost_rate, "currency": worker.currency,
-                                              "weekly_capacity_hours": worker.weekly_capacity_hours,
-                                              "internal_owner_id": worker.internal_owner_id}, actor, False)
-            worker.user_id = user.id
-            worker.has_access = False
-        a.project_member_id = _miembro(db, a, worker, role, allocation).id
+    _usuario_de_la_persona(db, sub, worker, actor)
+    a.project_member_id = _miembro(db, a, worker, role, allocation).id
     audit_log(db, actor, "CREATE", "subcontractor_assignments", a.id, sub.name,
               new_values={"project_id": a.project_id, "worker_id": a.worker_id, "rate_id": a.rate_id,
                           "project_member_id": a.project_member_id})

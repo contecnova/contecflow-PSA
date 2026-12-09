@@ -590,6 +590,62 @@ def _upsert_credential(
     return row
 
 
+def _numero_validado(provider: str, key: str, value) -> str:
+    # Incidencia 10 de usuarios (23-11-2026): un número que no lo es se guardaba
+    # tal cual y `_coerce` reventaba después al leerlo (prueba y lectura del
+    # buzón con 500). Se valida al guardar, con código traducible.
+    try:
+        numero = int(str(value).strip())
+    except ValueError:
+        raise ErrorConCodigo("integracion_valor_no_numerico", proveedor=provider, campo=key) from None
+    if key == "port" and not 1 <= numero <= 65535:
+        raise ErrorConCodigo("integracion_puerto_no_valido", proveedor=provider, campo=key)
+    return str(numero)
+
+
+def _exigir_destino_permitido(provider: str, key: str, value) -> None:
+    """23-11-2026 (02 M94): los campos de destino (`*url*`, `host`) se validan al
+    guardar con el guardia SSRF central; la llamada lo vuelve a comprobar con
+    la IP conectada. Un host interno legítimo va en OUTBOUND_PRIVATE_HOSTS_ALLOWED."""
+    if "url" not in key.lower() and key.lower() != "host":
+        return
+    from app.core.outbound_url import validar_host_saliente, validate_outbound_url
+    if key.lower() == "host":
+        validar_host_saliente(str(value), field=f"{provider}.{key}")
+    else:
+        validate_outbound_url(str(value).strip(), field=f"{provider}.{key}")
+
+
+def _valor_validado(provider: str, key: str, type_: str, value):
+    if value in (None, ""):
+        return value
+    if type_ == "int":
+        value = _numero_validado(provider, key, value)
+    if provider == "sd_mailbox" and key == "protocol":
+        value = str(value).strip().lower()
+        if value not in ("imap", "graph"):
+            raise ErrorConCodigo("buzon_protocolo_no_valido", valor=value[:20])
+    _exigir_destino_permitido(provider, key, value)
+    return value
+
+
+def _crudo_de(fila, is_secret: bool) -> Optional[str]:
+    """El valor tal como está guardado (cifrado si es secreto), o None sin fila."""
+    if fila is None:
+        return None
+    return fila.value_encrypted if is_secret else fila.value
+
+
+def _confirmar_o_aplazar(db: Session, provider: str, row, confirmar: bool) -> None:
+    if not confirmar:
+        _invalidar_al_confirmar(db, provider)
+        return
+    db.commit()
+    invalidate_cache(provider)   # después del commit: nadie relee el valor viejo
+    if row is not None and row.id is not None:
+        db.refresh(row)
+
+
 def set_credential(
     db: Session,
     provider: str,
@@ -613,31 +669,7 @@ def set_credential(
         raise ErrorConCodigo("integracion_campo_desconocido", detail=f"unknown integration field: {provider}.{key}", proveedor=provider, campo=key)
     _, type_, is_secret, _, _ = field
 
-    # Incidencia 10 de usuarios (23-11-2026): un número que no lo es se guardaba
-    # tal cual y `_coerce` reventaba después al leerlo (prueba y lectura del
-    # buzón con 500). Se valida al guardar, con código traducible.
-    if value not in (None, "") and type_ == "int":
-        try:
-            numero = int(str(value).strip())
-        except ValueError:
-            raise ErrorConCodigo("integracion_valor_no_numerico", proveedor=provider, campo=key) from None
-        if key == "port" and not 1 <= numero <= 65535:
-            raise ErrorConCodigo("integracion_puerto_no_valido", proveedor=provider, campo=key)
-        value = str(numero)
-    if provider == "sd_mailbox" and key == "protocol" and value not in (None, ""):
-        value = str(value).strip().lower()
-        if value not in ("imap", "graph"):
-            raise ErrorConCodigo("buzon_protocolo_no_valido", valor=value[:20])
-
-    # 23-11-2026 (02 M94): los campos de destino (`*url*`, `host`) se validan al
-    # guardar con el guardia SSRF central; la llamada lo vuelve a comprobar con
-    # la IP conectada. Un host interno legítimo va en OUTBOUND_PRIVATE_HOSTS_ALLOWED.
-    if value not in (None, "") and ("url" in key.lower() or key.lower() == "host"):
-        from app.core.outbound_url import validar_host_saliente, validate_outbound_url
-        if key.lower() == "host":
-            validar_host_saliente(str(value), field=f"{provider}.{key}")
-        else:
-            validate_outbound_url(str(value).strip(), field=f"{provider}.{key}")
+    value = _valor_validado(provider, key, type_, value)
 
     # 29-11-2026 (multitenant §6.1): el número de WhatsApp o de Twilio que enruta
     # mensajes hacia una empresa no puede declararlo otra (409 `identificador_ya_reclamado`).
@@ -646,19 +678,14 @@ def set_credential(
 
     # Capture old value pre-write (raw — encrypted form for secrets).
     pre_row = _read_row(db, provider, key, org_id)
-    if pre_row is not None:
-        old_raw = pre_row.value_encrypted if is_secret else pre_row.value
-    else:
-        old_raw = None
+    old_raw = _crudo_de(pre_row, is_secret)
 
     row = _upsert_credential(db, provider, key, value, org_id, updated_by)
 
     # Persistent audit log. For secrets we pass the ENCRYPTED ciphertext to
     # record_change as the "raw" — the audit service hashes it (sha256), so
     # the plaintext never reaches the audit table either.
-    new_raw: Optional[str] = None
-    if row is not None:
-        new_raw = row.value_encrypted if is_secret else row.value
+    new_raw = _crudo_de(row, is_secret)
 
     logger.info(
         "integration_credential_changed provider=%s key=%s org=%s by=%s reset=%s secret=%s",
@@ -683,13 +710,7 @@ def set_credential(
         organization_id=org_id,
         en_la_transaccion=True,
     )
-    if not confirmar:
-        _invalidar_al_confirmar(db, provider)
-    else:
-        db.commit()
-        invalidate_cache(provider)   # después del commit: nadie relee el valor viejo
-        if row is not None and row.id is not None:
-            db.refresh(row)
+    _confirmar_o_aplazar(db, provider, row, confirmar)
 
     if row is None:
         return {"provider": provider, "key": key, "configured": False, "source": "unset"}

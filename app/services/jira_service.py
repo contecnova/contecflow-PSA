@@ -522,6 +522,64 @@ def _extract_adf_text(node) -> list:
     return parts
 
 
+def _exigir_proyecto_visible(db: Session, project_id: str, org_id: Optional[str], viewer) -> None:
+    from app.models.project import Project
+    q_proyecto = db.query(Project.id).filter(Project.id == project_id)
+    if org_id:
+        q_proyecto = q_proyecto.filter(Project.organization_id == org_id)
+    if viewer is not None:
+        from app.services.project_service import scope_projects_query
+        q_proyecto = scope_projects_query(q_proyecto, db, viewer)
+    if q_proyecto.first() is None:
+        raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
+
+
+def _datos_de_la_incidencia(iss: dict) -> dict:
+    """Lo que se usa de una incidencia de Jira, ya traducido a nuestros valores."""
+    f = iss.get("fields", {})
+    raw_priority = ((f.get("priority") or {}).get("name") or "").lower()
+    desc_adf = f.get("description")
+    desc_text = None
+    if desc_adf and isinstance(desc_adf, dict):
+        desc_text = " ".join(_extract_adf_text(desc_adf)).strip() or None
+    return {
+        "key": iss["key"],
+        "id": iss["id"],
+        "title": f.get("summary") or iss["key"],
+        "status": estado_de_incidencia(f.get("status")),          # A57
+        "priority": JIRA_PRIORITY_MAP.get(raw_priority),
+        "due_date": _fecha_de_jira(f.get("duedate")),             # M96: fecha, no texto
+        "description": desc_text,
+    }
+
+
+def _actualizar_tarea(existing: Task, datos: dict, now) -> None:
+    if datos["status"]:
+        _aplicar_estado(existing, datos["status"])
+    if datos["priority"]:
+        existing.priority = datos["priority"]
+    existing.jira_issue_id = datos["id"]
+    existing.jira_synced_at = now
+    if datos["due_date"]:
+        existing.due_date = datos["due_date"]
+
+
+def _tarea_nueva(datos: dict, project_id: str, current_user_id: str, org_id: Optional[str], now) -> Task:
+    return Task(
+        title=datos["title"],
+        description=datos["description"],
+        status=datos["status"] or "todo",
+        priority=datos["priority"] or "medium",
+        due_date=datos["due_date"],
+        project_id=project_id,
+        jira_issue_key=datos["key"],
+        jira_issue_id=datos["id"],
+        jira_synced_at=now,
+        created_by=current_user_id,
+        organization_id=org_id,
+    )
+
+
 def sync_jira_issues(
     db: Session,
     issues: list,
@@ -548,70 +606,28 @@ def sync_jira_issues(
       (lo mismo que hace la sincronizacion periodica del worker).
     """
     if project_id:
-        from app.models.project import Project
-        q_proyecto = db.query(Project.id).filter(Project.id == project_id)
-        if org_id:
-            q_proyecto = q_proyecto.filter(Project.organization_id == org_id)
-        if viewer is not None:
-            from app.services.project_service import scope_projects_query
-            q_proyecto = scope_projects_query(q_proyecto, db, viewer)
-        if q_proyecto.first() is None:
-            raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
+        _exigir_proyecto_visible(db, project_id, org_id, viewer)
 
     created = updated = skipped = sin_proyecto = 0
     now = datetime.datetime.now(datetime.timezone.utc)
 
     for iss in issues:
-        f = iss.get("fields", {})
-        jira_key     = iss["key"]
-        jira_id      = iss["id"]
-        title        = f.get("summary") or jira_key
-        raw_priority = ((f.get("priority") or {}).get("name") or "").lower()
-        nm_status    = estado_de_incidencia(f.get("status"))          # A57
-        nm_priority  = JIRA_PRIORITY_MAP.get(raw_priority)
-        due_date     = _fecha_de_jira(f.get("duedate"))                # M96: fecha, no texto
-
-        desc_adf  = f.get("description")
-        desc_text = None
-        if desc_adf and isinstance(desc_adf, dict):
-            parts = _extract_adf_text(desc_adf)
-            desc_text = " ".join(parts).strip() or None
-
-        q = db.query(Task).filter(Task.jira_issue_key == jira_key)
+        datos = _datos_de_la_incidencia(iss)
+        q = db.query(Task).filter(Task.jira_issue_key == datos["key"])
         if org_id:
             q = q.filter(Task.organization_id == org_id)
         existing = q.first()
 
         if existing:
             if not dry_run:
-                if nm_status:
-                    _aplicar_estado(existing, nm_status)
-                if nm_priority:
-                    existing.priority   = nm_priority
-                existing.jira_issue_id  = jira_id
-                existing.jira_synced_at = now
-                if due_date:
-                    existing.due_date = due_date
+                _actualizar_tarea(existing, datos, now)
             updated += 1
         elif not project_id:
             skipped += 1
             sin_proyecto += 1
         else:
             if not dry_run:
-                task = Task(
-                    title=title,
-                    description=desc_text,
-                    status=nm_status or "todo",
-                    priority=nm_priority or "medium",
-                    due_date=due_date,
-                    project_id=project_id,
-                    jira_issue_key=jira_key,
-                    jira_issue_id=jira_id,
-                    jira_synced_at=now,
-                    created_by=current_user_id,
-                    organization_id=org_id,
-                )
-                db.add(task)
+                db.add(_tarea_nueva(datos, project_id, current_user_id, org_id, now))
             created += 1
 
     if not dry_run:
