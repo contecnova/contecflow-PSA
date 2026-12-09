@@ -106,13 +106,18 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `FRONTEND_URL` | `'http://localhost:5173'` | URL pública de la SPA (correos, redirecciones). |
 | `BACKEND_URL` | `'http://localhost:8000'` | URL pública de la API (enlace de documentación en el log). |
 | `PDF_STORAGE_PATH` | `'./storage/pdfs'` | Directorio local de los PDF generados. |
-| `AWS_S3_BUCKET` | `'contecflow-documents'` | Bucket de documentos. S3 solo se usa si están definidas AWS_ACCESS_KEY y AWS_SECRET_KEY (app/services/s3_service.py); si no, los ficheros van a UPLOAD_DIR. |
+| `AWS_S3_BUCKET` | `'contecflow-documents'` | Bucket de documentos de la plataforma. S3 solo se usa si están definidas AWS_ACCESS_KEY y AWS_SECRET_KEY (app/services/s3_service.py); si no, los ficheros van a UPLOAD_DIR. PENDIENTE 52: una empresa puede usar su propio S3 (credenciales en su registro cifrado, nunca aquí): docs/ALMACENAMIENTO.md. |
 | `AWS_REGION` | `'eu-west-1'` | Región de S3 (debe coincidir con `VGW_REGION` de versitygw). |
 | `AWS_ACCESS_KEY` | `None` | Clave de acceso de S3. |
 | `AWS_SECRET_KEY` | `None` | Clave secreta de S3. |
 | `AWS_S3_ENDPOINT_URL` | `None` | Endpoint compatible con S3 (versitygw/MinIO). |
 | `AWS_S3_FORCE_PATH_STYLE` | `None` | Fuerza el direccionamiento path-style (None = automático). |
 | `S3_URL_EXPIRATION_HOURS` | `24` | Duración de las URL prefirmadas. |
+| `AWS_S3_SSE` | `''` | PENDIENTE 52: cifrado en reposo de cada objeto que escribe la plataforma: `AES256` (SSE-S3), `aws:kms` (SSE-KMS) o vacío (sin cabecera: el cifrado por defecto del bucket; versitygw no acepta la cabecera). |
+| `AWS_S3_SSE_KMS_KEY_ID` | `None` | Clave KMS de la plataforma con `AWS_S3_SSE=aws:kms`. |
+| `ALMACEN_CIFRADO_POR_DEFECTO` | `'AES256'` | Cifrado en reposo propuesto al configurar el destino S3 propio de una empresa (docs/ALMACENAMIENTO.md). Cada empresa lo cambia en Configuración › Empresa › Almacenamiento. |
+| `ALMACEN_MIGRACION_LOTE` | `50` | Ficheros por lote de una migración entre destinos de almacenamiento; cada lote confirma su progreso y su cursor (lo que hace la migración reanudable). |
+| `ALMACEN_CACHE_SEGUNDOS` | `60` | Segundos que cada proceso recuerda el destino de almacenamiento de una empresa (se olvida al guardar en ese proceso; los demás, al caducar). |
 | `MAX_FILE_SIZE_MB` | `100` | Tamaño máximo de subida. |
 | `SLACK_WEBHOOK_URL` | `None` | Webhook entrante de Slack para notificaciones. |
 | `NOTIFICATION_EMAIL_FROM` | `'alerts@contecflow.local'` | Dirección de remitente del correo de alertas. 19-11-2026: en staging/production, un remitente `.local` o de ejemplo sin SMTP_FROM impide arrancar (`app/core/comprobacion_de_produccion.py`). |

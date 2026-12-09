@@ -640,6 +640,20 @@ const textos: TextosLineales = {
       "Borrar a petición (RGPD) salvo bloqueo legal"
     ]
   },
+  "storage_destination_change": {
+    "name": "Cambio de destino del almacenamiento de ficheros",
+    "description": "La empresa pasa a guardar sus ficheros en su propio S3 compatible (o vuelve al de la plataforma): las claves se guardan cifradas, la conexión se prueba de verdad (escribir cifrado, leer y borrar) antes de activarlo, y los ficheros existentes se trasladan por lotes reanudables; lo que retiene un bloqueo legal no se toca y el origen se borra tras copiar. Todo queda en la cadena de auditoría.",
+    "steps": [
+      "Destino propio: bucket, región, endpoint y claves cifradas de la empresa",
+      "Probar la conexión: bucket, escribir con cifrado, leer el cifrado aplicado y borrar",
+      "Activar el destino propio (exige la prueba buena tras el último cambio)",
+      "Migrar los ficheros existentes por lotes, con progreso y cursor",
+      "Bloqueo legal: lo retenido no se toca y sigue legible donde está",
+      "Copiar cifrado, comprobar el tamaño y borrar del origen (RGPD)",
+      "Interrumpida o con fallos: reanudar desde el cursor",
+      "Terminada: cada paso en la cadena de auditoría"
+    ]
+  },
   "document_image_analysis": {
     "name": "Análisis de imágenes y datos personales al indexar",
     "description": "Antes de indexar un documento se detectan sus datos personales (se cuentan y, si la empresa lo pide, se enmascaran en el índice) y se analizan sus imágenes y los fotogramas de sus vídeos: una descripción con IA de visión y un vector de imagen local para buscarlas por lo que se ve. Lo confidencial, y lo que lleva datos personales sin enmascarar, solo va a una IA local; sin ella no se manda a nadie y queda un aviso visible.",

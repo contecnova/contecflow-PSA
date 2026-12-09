@@ -229,7 +229,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "interno": ("internal_chargeback", "flujo:demanda"),
     "mcp": ("ai_assistant_action",),
     "okr": ("okr_cycle",),
-    "org": ("user_onboarding",),
+    "org": ("user_onboarding", "storage_destination_change"),   # PENDIENTE 52: almacenamiento de la empresa
     "partes": ("timesheet_approval",),
     "personas": ("user_onboarding", "user_offboarding"),
     "pir": ("post_implementation_review", "form_ai_answers"),

@@ -639,6 +639,20 @@ const textos: TextosLineales = {
       "Delete on request (GDPR) unless under legal hold"
     ]
   },
+  "storage_destination_change": {
+    "name": "Change of file storage destination",
+    "description": "The company starts storing its files in its own S3-compatible storage (or returns to the platform's): keys are stored encrypted, the connection is really tested (write encrypted, read and delete) before activation, and existing files are moved in resumable batches; anything under legal hold is not touched and the source is deleted after copying. Everything goes to the audit chain.",
+    "steps": [
+      "Own destination: bucket, region, endpoint and the company's encrypted keys",
+      "Test the connection: bucket, encrypted write, read the applied encryption and delete",
+      "Activate the own destination (requires a good test after the last change)",
+      "Migrate existing files in batches, with progress and cursor",
+      "Legal hold: retained items are not touched and remain readable where they are",
+      "Copy encrypted, check the size and delete from the source (GDPR)",
+      "Interrupted or with failures: resume from the cursor",
+      "Finished: every step in the audit chain"
+    ]
+  },
   "document_image_analysis": {
     "name": "Image analysis and personal data at indexing",
     "description": "Before a document is indexed, its personal data is detected (counted and, if the company asks, masked in the index) and its images and video frames are analysed: a vision AI description and a local image vector to search them by what they show. Confidential content, and content with unmasked personal data, only goes to a local AI; without one nothing is sent and a visible notice remains.",

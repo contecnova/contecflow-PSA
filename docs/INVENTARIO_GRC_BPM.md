@@ -437,6 +437,22 @@ Detalle: [DESPLIEGUE.md «I»](DESPLIEGUE.md) y [BPM.md §16](BPM.md).
 - **Multitenant:** la versión es de la instalación; ninguna empresa la ve ni decide; lecturas de la cadena con
   `fila_de_plataforma`. `audit_tenant_isolation.py --strict`: 0 nuevas.
 - **BPM:** proceso nuevo `platform_update` (8 pasos, es/en/zh) en el módulo `plataforma`.
+## 7.6 Almacenamiento S3 por empresa (PENDIENTE 52, 09-12-2026; migración 284)
+
+Detalle: [ALMACENAMIENTO.md](ALMACENAMIENTO.md).
+
+- **Auditoría** (cadena HMAC): `TEST almacen_de_empresa` (resultado y pasos de la prueba), `UPDATE almacen_de_empresa`
+  (modo y cifrado antes/después), `CREATE almacen_migracion`, un `UPDATE almacen_migracion` por lote (recuentos,
+  cursor y versiones renombradas) y otro con el resultado; las credenciales, con el rastro de `set_credential`.
+- **Privilegios:** 5 rutas en `/settings/almacen` con `org.administrar` (`RUTAS_ESPERADAS` +4, las de escritura); las
+  credenciales, con la ruta de siempre del registro (`/settings/integrations/almacen_empresa/{campo}`).
+- **Multitenant:** `almacenes_de_empresa` y `almacen_migraciones` con `organization_id` NOT NULL y RLS; el proveedor
+  `almacen_empresa` sin respaldo global ni del entorno (`_SIN_RESPALDO_GLOBAL`); un cliente S3 por destino, nunca el de
+  otra empresa; la empresa de cada fichero va en su clave.
+- **RGPD:** el borrado (supresión, retención, papelera, baja de módulo) alcanza a los dos destinos; la migración borra
+  el origen tras copiar y comprobar (ninguna copia olvidada). **Bloqueo legal:** lo retenido no se migra
+  (`bloqueo_legal.documento_retenido`). **Cifrado en reposo:** SSE-S3 o SSE-KMS por empresa (y de la plataforma).
+- **BPM:** proceso nuevo `storage_destination_change` (capacidad `org`).
 
 ## 7.6 La IA propone respuestas en la PIR y en auditorías (PENDIENTE 49, 09-12-2026; migración 281)
 

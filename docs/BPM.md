@@ -392,6 +392,11 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   públicos), IA activada y RGPD → clasificación y D6 → punto único de IA con tope de gasto → propuesta validada con la
   evaluación común y rastro `IA_PROPUESTA` → la persona acepta, edita o descarta → guardado por la ruta de siempre con
   `IA_DECISION`).
+  PENDIENTE 52 (09-12-2026, migración 284, [ALMACENAMIENTO.md](ALMACENAMIENTO.md)): **Cambio de destino del
+  almacenamiento de ficheros** (`storage_destination_change`, capacidad `org`: destino propio con claves cifradas →
+  prueba de conexión de verdad (bucket, escribir cifrado, leer y borrar) → activar (exige la prueba buena tras el último
+  cambio) → migrar por lotes con progreso y cursor → lo retenido por bloqueo legal no se toca → copiar cifrado,
+  comprobar y borrar del origen → reanudar si se interrumpe → terminada, todo en la cadena de auditoría).
   Auditorías F0 (30-11-2026, migración 225, [AUDITORIAS.md](AUDITORIAS.md) §8): **Ciclo de una auditoría**
   (`audit_execution`: planificada → asignada con independencia si el tipo la exige → en curso con la versión congelada
   → respuestas y evidencias → enviada → revisión por otra persona → hallazgos propuestos → cerrada con nota y semáforo,

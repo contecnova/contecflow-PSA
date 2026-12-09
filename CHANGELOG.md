@@ -172,6 +172,25 @@ cláusulas de guarda; cada una se quita de la lista al bajar del umbral. Medido 
 - Probado con dobles de LiveKit y del STT (`tests/test_grabacion_en_servidor_p51.py`, 18 tests); la prueba con un
   LiveKit real queda para la prueba general (PENDIENTE 62). Sin avisos al actualizar: apagado por defecto y la
   migración solo crea una tabla. Detalle: [docs/portal/CHAT_DEL_PORTAL.md](docs/portal/CHAT_DEL_PORTAL.md) §12.1.
+## Almacenamiento S3 por empresa (PENDIENTE 52, 09-12-2026; migración 284)
+
+- **Configuración › Empresa › Almacenamiento** (administración de la empresa): cada empresa puede guardar sus ficheros
+  en su propio S3 compatible (bucket, región, endpoint y claves en su registro de credenciales cifrado, nunca en el
+  código ni en el `.env`) o seguir en el de la plataforma. Prueba de conexión de verdad (bucket, escribir cifrado, leer
+  el cifrado aplicado y borrar); activarlo exige la prueba buena tras el último cambio.
+- **Cifrado en reposo:** SSE-S3 (`AES256`) o SSE-KMS por empresa; la plataforma, con `AWS_S3_SSE` /
+  `AWS_S3_SSE_KMS_KEY_ID` (vacío por defecto: el cifrado del bucket).
+- **Migración de ficheros** entre destinos (`MIG-0001`…) en el worker, por lotes con progreso y cursor: reanudable,
+  sin duplicar; lo retenido por un bloqueo legal no se toca; el origen se borra tras copiar y comprobar. Las claves
+  antiguas sin empresa se renombran con ella.
+- `s3_service.file_storage` pasa a enrutar por empresa (escribe en el destino activo, lee de los dos, borra en los
+  dos: el borrado RGPD y la retención alcanzan al destino de la empresa). Siete subidas que no pasaban la empresa
+  (correo y canales del Service Desk, actas de reuniones, cuaderno, ausencias, demanda y portal del proveedor) la pasan.
+  e-firma y los canales del Service Desk ya no usan el cliente S3 global directamente.
+- **Fuera** (siguen en la plataforma): adjuntos y grabaciones de los chats, audio del asistente de reuniones y copias
+  de la base de las actualizaciones ([ALMACENAMIENTO.md](docs/ALMACENAMIENTO.md) §1).
+- Ajustes nuevos: `AWS_S3_SSE`, `AWS_S3_SSE_KMS_KEY_ID`, `ALMACEN_CIFRADO_POR_DEFECTO`, `ALMACEN_MIGRACION_LOTE`,
+  `ALMACEN_CACHE_SEGUNDOS`. Proceso BPM `storage_destination_change`. Rutas: 5 en `/settings/almacen`.
 
 ## Relevo de los puntos 35–43, 58 y 59: vigilantes al día tras cruzarse los agentes (09-12-2026; sin migración)
 

@@ -71,6 +71,7 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'form_ai_answers', category: 'admin', pasos: 7 },  // 09-12-2026: PENDIENTE 49, la IA propone respuestas en PIR y auditorías
   { id: 'document_media_transcription', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F5 (docs/DOCUMENTOS.md §27.2)
   { id: 'document_image_analysis', category: 'admin', pasos: 8 },  // 09-12-2026: PENDIENTE 50, visión y datos personales al indexar (docs/DOCUMENTOS.md §29)
+  { id: 'storage_destination_change', category: 'admin', pasos: 8 },  // 09-12-2026: PENDIENTE 52, S3 por empresa (docs/ALMACENAMIENTO.md)
   { id: 'portal_knowledge_question', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F5 (docs/DOCUMENTOS.md §27.1)
   { id: 'access_review_campaign', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
   { id: 'security_change_request', category: 'admin', pasos: 6 },  // 30-11-2026: inventario GRC/BPM
