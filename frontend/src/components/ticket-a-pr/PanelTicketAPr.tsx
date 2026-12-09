@@ -173,6 +173,10 @@ function Ejecucion({ run, tipo, id }: { run: EjecucionTicketAPr; tipo: OrigenTic
         )}
         {run.pr_status_state && <StatusBadge kind={run.pr_status_state === 'success' ? 'success' : run.pr_status_state === 'failure' ? 'danger' : 'warning'}>
           {t(`ticket_pr.merge_${run.pr_status_state}`)}</StatusBadge>}
+        {run.ci_state && run.ci_state !== 'none' && (
+          <StatusBadge kind={run.ci_state === 'success' ? 'success' : run.ci_state === 'failed' || run.ci_state === 'canceled' ? 'danger' : 'warning'}>
+            {t('ticket_pr.ci', { estado: t(`ticket_pr.ci_${run.ci_state}`) })}</StatusBadge>
+        )}
         {run.change && <span className="u-text2-sm">{t('ticket_pr.cambio', { numero: run.change.number, estado: t(`ticket_pr.cambio_${run.change.status}`) })}</span>}
       </div>
       <p className="u-text3-xs">{t('ticket_pr.consumo', { horas: fmtNumber(run.agent_hours, 2), coste: fmtNumber(run.cost_usd, 4), tokens: fmtNumber(run.tokens_in + run.tokens_out, 0) })}

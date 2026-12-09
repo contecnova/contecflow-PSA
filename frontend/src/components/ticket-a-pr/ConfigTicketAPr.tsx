@@ -7,10 +7,12 @@
  *   empresa (o uno elegido) y modelo.
  * - Credenciales Git cifradas (GitHub App o token de proyecto de GitLab): se
  *   escriben, nunca se leen en claro.
- * - Repositorios permitidos por proyecto (rama base y orden de tests).
+ * - Repositorios permitidos por proyecto (rama base, orden de tests y, para los grandes, clonado
+ *   parcial con sus rutas; PENDIENTE 45).
  * - Seguridad: ficheros protegidos, salida extra, órdenes de shell permitidas,
  *   tests, aprobación del plan por otra persona y tipo de cambio.
- * - Límites, plantillas de instrucción, prueba de conexión real y coste por proyecto.
+ * - Límites (también el tiempo máximo del clonado), modo de descarga de la empresa, plantillas de
+ *   instrucción, prueba de conexión real y coste por proyecto.
  */
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -22,12 +24,12 @@ import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtNumber } from '../../utils/helpers'
 import { aiProvidersApi, projectsApi } from '../../services/api'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
-import { CLAVES_TICKET_A_PR, ticketAPrApi } from '../../services/api/ticketAPr'
-import type { ConfigTicketAPr as Config, LimitesTicketAPr, PruebaTicketAPr, VistaDeConfigTicketAPr } from '../../services/api/ticketAPr'
+import { CLAVES_TICKET_A_PR, MODOS_DE_DESCARGA, ticketAPrApi } from '../../services/api/ticketAPr'
+import type { ConfigTicketAPr as Config, LimitesTicketAPr, ModoDeDescarga, PruebaTicketAPr, VistaDeConfigTicketAPr } from '../../services/api/ticketAPr'
 
 const lineas = (texto: string): string[] => texto.split('\n').map(x => x.trim()).filter(Boolean)
 const LIMITES: (keyof LimitesTicketAPr)[] = ['max_runs_per_day', 'max_cost_per_day_usd', 'max_concurrent', 'plan_timeout_min',
-  'build_timeout_min', 'cpus', 'memory_mb', 'max_changed_files', 'max_diff_kb', 'max_repo_mb']
+  'build_timeout_min', 'cpus', 'memory_mb', 'max_changed_files', 'max_diff_kb', 'max_repo_mb', 'clone_timeout_s']
 
 function useGuardar() {
   const t = useAppT()
@@ -110,6 +112,7 @@ function Credenciales({ vista }: { vista: VistaDeConfigTicketAPr }) {
       <h3 className="u-row-center-8"><KeyRound size={16} aria-hidden />{t('ticket_pr.credenciales_titulo')}</h3>
       <div className="u-stack-12">
         <p className="u-text2-sm">{t('ticket_pr.credenciales_intro')}</p>
+        <p className="u-text2-sm">{t('ticket_pr.webhook_ayuda')}</p>
         {vista.credentials.items.map(c => (
           c.key === 'github_private_key'
             ? <Textarea key={c.key} label={t(`ticket_pr.cred_${c.key}`)} rows={4} value={valores[c.key] ?? ''}
@@ -135,11 +138,13 @@ function Repositorios() {
     queryKey: ['ticket-pr', 'proyectos'],
     queryFn: () => projectsApi.list({ page_size: SELECTOR_LIST_SIZE, status: 'active' }).then(r => (r.data ?? []) as unknown as { id: string; name: string; code?: string }[]),
   })
-  const [nuevo, setNuevo] = useState({ project_id: '', provider: 'github', repo_full_name: '', default_branch: 'main', test_command: '' })
+  const [nuevo, setNuevo] = useState({ project_id: '', provider: 'github', repo_full_name: '', default_branch: 'main', test_command: '',
+    download_mode: '' as ModoDeDescarga | '', sparse_paths: '' })
   const refrescar = () => void qc.invalidateQueries({ queryKey: CLAVES_TICKET_A_PR.repos })
   const crear = useMutation({
-    mutationFn: () => ticketAPrApi.crearRepo({ ...nuevo, test_command: nuevo.test_command || undefined }),
-    onSuccess: () => { setNuevo({ ...nuevo, repo_full_name: '', test_command: '' }); refrescar() },
+    mutationFn: () => ticketAPrApi.crearRepo({ ...nuevo, test_command: nuevo.test_command || undefined,
+      download_mode: nuevo.download_mode || null, sparse_paths: lineas(nuevo.sparse_paths) }),
+    onSuccess: () => { setNuevo({ ...nuevo, repo_full_name: '', test_command: '', sparse_paths: '' }); refrescar() },
     onError: e => toast.error(extractErr(e)),
   })
   const quitar = useMutation({ mutationFn: (id: string) => ticketAPrApi.quitarRepo(id), onSuccess: refrescar, onError: e => toast.error(extractErr(e)) })
@@ -154,12 +159,20 @@ function Repositorios() {
             options={proyectos.map(p => ({ value: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name }))} />
           <Select label={t('ticket_pr.proveedor_git')} value={nuevo.provider} placeholder={false} onChange={e => setNuevo({ ...nuevo, provider: e.target.value })}
             options={[{ value: 'github', label: 'GitHub' }, { value: 'gitlab', label: 'GitLab' }]} />
-          <Input label={t('ticket_pr.repositorio')} value={nuevo.repo_full_name} maxLength={256} placeholder="owner/repo"
+          <Input label={t('ticket_pr.repositorio')} value={nuevo.repo_full_name} maxLength={256}
+            placeholder={nuevo.provider === 'gitlab' ? 'grupo/subgrupo/proyecto' : 'owner/repo'}
             onChange={e => setNuevo({ ...nuevo, repo_full_name: e.target.value })} />
           <Input label={t('ticket_pr.rama_base')} value={nuevo.default_branch} maxLength={200} onChange={e => setNuevo({ ...nuevo, default_branch: e.target.value })} />
           <Input label={t('ticket_pr.orden_tests')} value={nuevo.test_command} maxLength={500} placeholder="npm ci && npm test"
             onChange={e => setNuevo({ ...nuevo, test_command: e.target.value })} />
+          <Select label={t('ticket_pr.modo_descarga')} value={nuevo.download_mode} placeholder={false}
+            onChange={e => setNuevo({ ...nuevo, download_mode: e.target.value as ModoDeDescarga | '' })}
+            options={[{ value: '', label: t('ticket_pr.modo_de_la_empresa') }, ...MODOS_DE_DESCARGA.map(m => ({ value: m, label: t(`ticket_pr.modo_${m}`) }))]} />
         </div>
+        {nuevo.download_mode === 'partial_clone' && (
+          <Textarea label={t('ticket_pr.rutas_sparse')} rows={3} value={nuevo.sparse_paths} hint={t('ticket_pr.rutas_sparse_ayuda')}
+            onChange={e => setNuevo({ ...nuevo, sparse_paths: e.target.value })} />
+        )}
         <div className="u-actions-8">
           <Button onClick={() => crear.mutate()} loading={crear.isPending} disabled={!nuevo.project_id || !nuevo.repo_full_name.trim()}>{t('ticket_pr.anadir_repo')}</Button>
         </div>
@@ -167,7 +180,7 @@ function Repositorios() {
           <TablaSimple etiqueta={t('ticket_pr.repos_titulo')} densidad="compacta">
             <thead>
               <tr><th>{t('ticket_pr.proyecto')}</th><th>{t('ticket_pr.repositorio')}</th><th>{t('ticket_pr.rama_base')}</th>
-                <th>{t('ticket_pr.orden_tests')}</th><th><span className="u-sr-only">{t('ticket_pr.quitar')}</span></th></tr>
+                <th>{t('ticket_pr.orden_tests')}</th><th>{t('ticket_pr.modo_descarga')}</th><th><span className="u-sr-only">{t('ticket_pr.quitar')}</span></th></tr>
             </thead>
             <tbody>
               {repos.filter(r => r.is_active).map(r => (
@@ -176,6 +189,8 @@ function Repositorios() {
                   <td><code className="u-mono">{r.provider} · {r.repo_full_name}</code></td>
                   <td>{r.default_branch}</td>
                   <td><code className="u-mono">{r.test_command || '—'}</code></td>
+                  <td>{r.download_mode ? t(`ticket_pr.modo_${r.download_mode}`) : t('ticket_pr.modo_de_la_empresa')}
+                    {r.sparse_paths.length > 0 && <span className="u-text3-xs"> · {t('ticket_pr.rutas_n', { n: r.sparse_paths.length })}</span>}</td>
                   <td>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('ticket_pr.quitar')}
                       onClick={async () => { if (await confirmar({ message: t('ticket_pr.quitar_confirmar', { repo: r.repo_full_name }), danger: true })) quitar.mutate(r.id) }}>
@@ -240,9 +255,10 @@ function LimitesYPlantillas({ cfg }: { cfg: Config }) {
   const t = useAppT()
   const guardar = useGuardar()
   const [lim, setLim] = useState(cfg.limits)
+  const [modo, setModo] = useState<ModoDeDescarga>(cfg.download_mode)
   const [plan, setPlan] = useState(cfg.templates.plan)
   const [build, setBuild] = useState(cfg.templates.build)
-  useEffect(() => { setLim(cfg.limits); setPlan(cfg.templates.plan); setBuild(cfg.templates.build) }, [cfg])
+  useEffect(() => { setLim(cfg.limits); setModo(cfg.download_mode); setPlan(cfg.templates.plan); setBuild(cfg.templates.build) }, [cfg])
   return (
     <Card>
       <h3 className="u-row-center-8"><Wallet size={16} aria-hidden />{t('ticket_pr.limites_titulo')}</h3>
@@ -253,10 +269,13 @@ function LimitesYPlantillas({ cfg }: { cfg: Config }) {
               onChange={e => setLim({ ...lim, [k]: Number(e.target.value) })} />
           ))}
         </div>
+        <Select label={t('ticket_pr.modo_descarga_empresa')} value={modo} placeholder={false} hint={t('ticket_pr.modo_descarga_ayuda')}
+          onChange={e => setModo(e.target.value as ModoDeDescarga)}
+          options={MODOS_DE_DESCARGA.map(m => ({ value: m, label: t(`ticket_pr.modo_${m}`) }))} />
         <Textarea label={t('ticket_pr.plantilla_plan')} rows={6} value={plan} onChange={e => setPlan(e.target.value)} hint={t('ticket_pr.plantilla_ayuda')} />
         <Textarea label={t('ticket_pr.plantilla_build')} rows={6} value={build} onChange={e => setBuild(e.target.value)} />
         <div className="u-actions-8">
-          <Button loading={guardar.isPending} onClick={() => guardar.mutate({ limits: lim, templates: { plan, build } })}>{t('ticket_pr.guardar')}</Button>
+          <Button loading={guardar.isPending} onClick={() => guardar.mutate({ limits: lim, download_mode: modo, templates: { plan, build } })}>{t('ticket_pr.guardar')}</Button>
         </div>
       </div>
     </Card>

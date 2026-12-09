@@ -21,8 +21,16 @@ export interface RepoTicketAPr {
   default_branch: string
   test_command: string | null
   is_active: boolean
+  /** PENDIENTE 45: cómo se baja el código de este repositorio (null: lo de la empresa) y rutas del clonado parcial. */
+  download_mode: ModoDeDescarga | null
+  sparse_paths: string[]
   created_at: string | null
 }
+
+export type ModoDeDescarga = 'archive' | 'partial_clone'
+/** Estado de la CI del commit del PR/MR (sin contar `contecflow/cab`). */
+export type EstadoDeCi = 'success' | 'failed' | 'canceled' | 'running' | 'pending' | 'none'
+export const MODOS_DE_DESCARGA: ModoDeDescarga[] = ['archive', 'partial_clone']
 
 export interface EjecucionTicketAPr {
   id: string
@@ -55,6 +63,7 @@ export interface EjecucionTicketAPr {
   pr_number: number | null
   pr_url: string | null
   pr_status_state: 'pending' | 'success' | 'failure' | null
+  ci_state: EstadoDeCi | null
   change: { id: string; number: string; status: string; change_type: string } | null
   tokens_in: number
   tokens_out: number
@@ -87,6 +96,7 @@ export interface LimitesTicketAPr {
   max_changed_files: number
   max_diff_kb: number
   max_repo_mb: number
+  clone_timeout_s: number
 }
 
 export interface ConfigTicketAPr {
@@ -104,6 +114,7 @@ export interface ConfigTicketAPr {
   plan_requires_other_person: boolean
   change_type: 'normal' | 'standard_if_fits'
   standard_model_id: string | null
+  download_mode: ModoDeDescarga
   templates: { plan: string; build: string }
   limits: LimitesTicketAPr
 }
@@ -169,9 +180,10 @@ export const ticketAPrApi = {
   cambiarConfig: (c: Partial<ConfigTicketAPr> & { enabled?: boolean }) =>
     D<VistaDeConfigTicketAPr>(api.patch('/ticket-pr/config', c)),
   repos: () => D<RepoTicketAPr[]>(api.get('/ticket-pr/repos')),
-  crearRepo: (c: { project_id: string; provider: string; repo_full_name: string; default_branch: string; test_command?: string }) =>
+  crearRepo: (c: { project_id: string; provider: string; repo_full_name: string; default_branch: string; test_command?: string
+    download_mode?: ModoDeDescarga | null; sparse_paths?: string[] }) =>
     D<RepoTicketAPr>(api.post('/ticket-pr/repos', c)),
-  editarRepo: (id: string, c: Partial<Pick<RepoTicketAPr, 'default_branch' | 'test_command' | 'is_active' | 'repo_full_name'>>) =>
+  editarRepo: (id: string, c: Partial<Pick<RepoTicketAPr, 'default_branch' | 'test_command' | 'is_active' | 'repo_full_name' | 'download_mode' | 'sparse_paths'>>) =>
     D<RepoTicketAPr>(api.patch(`/ticket-pr/repos/${id}`, c)),
   quitarRepo: (id: string) => D<unknown>(api.delete(`/ticket-pr/repos/${id}`)),
   probar: () => D<PruebaTicketAPr>(api.post('/ticket-pr/prueba')),
