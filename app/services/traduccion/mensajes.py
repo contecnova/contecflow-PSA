@@ -166,13 +166,7 @@ def _de_plantilla(m: Mensaje, destino: str, salida: list) -> bool:
     return True
 
 
-def traducir_mensajes(db: Session, usuario, items: list[dict], destino: Optional[str] = None) -> dict:
-    """Las versiones en el idioma de quien mira (o `destino`) de los mensajes pedidos."""
-    if len(items) > MAX_POR_PETICION:
-        raise ErrorDeDominio(422, "trad_demasiados_mensajes")
-    destino_n = normalizar(destino) if destino else idioma_de_usuario(db, usuario)
-    if not destino_n:
-        raise ErrorDeDominio(422, "trad_idioma_no_soportado")
+def _mensajes_sin_repetir(db: Session, usuario, items: list[dict]) -> list:
     vistos, mensajes = set(), []
     for it in items:
         clave = (it.get("type"), it.get("id"))
@@ -180,16 +174,20 @@ def traducir_mensajes(db: Session, usuario, items: list[dict], destino: Optional
             continue
         vistos.add(clave)
         mensajes.append(cargar(db, usuario, clave[0], clave[1]))
+    return mensajes
 
-    salida: list[dict] = []
-    # Lo ya guardado, por tipo.
+
+def _guardadas_por_tipo(db: Session, org_id, mensajes: list, destino_n: str) -> dict:
+    """Lo ya guardado, por `(tipo, id, campo)`."""
     previas: dict = {}
     for tipo in {m.tipo for m in mensajes}:
         previas.update({(tipo, *k): v for k, v in
-                        guardadas(db, usuario.organization_id, tipo, [m.id for m in mensajes if m.tipo == tipo],
-                                  destino_n).items()})
+                        guardadas(db, org_id, tipo, [m.id for m in mensajes if m.tipo == tipo], destino_n).items()})
+    return previas
 
-    # Agrupar por (empresa, canal) lo que falta: una llamada por grupo.
+
+def _repartir(mensajes: list, previas: dict, destino_n: str, salida: list) -> dict:
+    """Lo que ya tiene respuesta va a `salida`; lo que falta, agrupado por (empresa, canal): una llamada por grupo."""
     pendientes: dict[tuple, list[tuple[Mensaje, str]]] = {}
     for m in mensajes:
         if _de_plantilla(m, destino_n, salida):
@@ -204,20 +202,38 @@ def traducir_mensajes(db: Session, usuario, items: list[dict], destino: Optional
                 salida.append(_salida(m, campo, status=MISMO_IDIOMA, text=None, target_language=destino_n))
             else:
                 pendientes.setdefault((m.org_id, m.canal), []).append((m, campo))
+    return pendientes
 
+
+def _anotar_resultado(db: Session, usuario, org_id, m, campo: str, r, destino_n: str) -> dict:
+    """Guarda lo traducido (y el idioma detectado del mensaje) y devuelve la entrada de salida."""
+    if r.origen and not m.idioma and hasattr(m.objeto, "language"):
+        m.objeto.language = r.origen
+        m.idioma = r.origen
+    traducido = r.estado == TRADUCIDO
+    if traducido:
+        guardar(db, org_id, m.tipo, m.id, campo, r.origen, destino_n, r.texto, "auto", r.proveedor, usuario.id)
+    return _salida(m, campo, status=r.estado, text=r.texto if traducido else None,
+                   target_language=destino_n, origin="auto" if traducido else None,
+                   provider=r.proveedor, reason=r.motivo, source_language=r.origen or m.idioma)
+
+
+def traducir_mensajes(db: Session, usuario, items: list[dict], destino: Optional[str] = None) -> dict:
+    """Las versiones en el idioma de quien mira (o `destino`) de los mensajes pedidos."""
+    if len(items) > MAX_POR_PETICION:
+        raise ErrorDeDominio(422, "trad_demasiados_mensajes")
+    destino_n = normalizar(destino) if destino else idioma_de_usuario(db, usuario)
+    if not destino_n:
+        raise ErrorDeDominio(422, "trad_idioma_no_soportado")
+    mensajes = _mensajes_sin_repetir(db, usuario, items)
+    salida: list[dict] = []
+    previas = _guardadas_por_tipo(db, usuario.organization_id, mensajes, destino_n)
+    pendientes = _repartir(mensajes, previas, destino_n, salida)
     for (org_id, canal), lista in pendientes.items():
         resultados = traducir(db, org_id, [m.campos[c] for m, c in lista], destino_n, canal=canal,
                               origenes=[m.idioma for m, _ in lista], user_id=usuario.id)
         for (m, campo), r in zip(lista, resultados):
-            if r.origen and not m.idioma and hasattr(m.objeto, "language"):
-                m.objeto.language = r.origen
-                m.idioma = r.origen
-            if r.estado == TRADUCIDO:
-                guardar(db, org_id, m.tipo, m.id, campo, r.origen, destino_n, r.texto, "auto", r.proveedor,
-                        usuario.id)
-            salida.append(_salida(m, campo, status=r.estado, text=r.texto if r.estado == TRADUCIDO else None,
-                                  target_language=destino_n, origin="auto" if r.estado == TRADUCIDO else None,
-                                  provider=r.proveedor, reason=r.motivo, source_language=r.origen or m.idioma))
+            salida.append(_anotar_resultado(db, usuario, org_id, m, campo, r, destino_n))
     db.commit()
     return {"target_language": destino_n, "enabled": ajustes.habilitada(db, usuario.organization_id),
             "items": salida}

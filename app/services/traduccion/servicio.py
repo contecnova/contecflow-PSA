@@ -130,23 +130,67 @@ def traducir(db: Session, org_id: Optional[str], textos: list[str], destino: str
     return [r for r in resultados if r is not None]
 
 
-def _traducir_pendientes(db, org_id, textos, destino, pendientes, fuentes, glosarios, claves, resultados, *,
-                         user_id, proveedor):
+def _proveedor_o_motivo(db, org_id, proveedor, user_id, destino):
+    """El proveedor listo para `destino`, o el motivo por el que no lo hay: `(prov, None)` / `(None, motivo)`."""
     from app.services.ai_provider_service import PresupuestoDeIAAgotado, _exigir_presupuesto
-
-    def _falla(indices, motivo):
-        for i in indices:
-            resultados[i] = Resultado(NO_DISPONIBLE, destino, None, fuentes[i], proveedor, motivo)
-
     try:
         _exigir_presupuesto(db, org_id)
         prov = proveedor_de(db, org_id, proveedor, user_id)
     except PresupuestoDeIAAgotado:
-        return _falla(pendientes, "budget_exhausted")
+        return None, "budget_exhausted"
     except ErrorDeTraduccion as e:
-        return _falla(pendientes, e.codigo)
+        return None, e.codigo
     if not prov.admite(destino):
-        return _falla(pendientes, "unsupported_language")
+        return None, "unsupported_language"
+    return prov, None
+
+
+def _traducir_lote(db, org_id, prov, lote, textos, destino, fuente, glosarios, user_id):
+    """Llama al proveedor con un lote: `(salida, None)` o `(None, motivo)`. Anota el uso de los externos."""
+    from app.services.ai_provider_service import PresupuestoDeIAAgotado, _exigir_presupuesto
+    externo = prov.nombre != "ai"
+    inicio = time.time()
+    caracteres = sum(len(textos[i]) for i in lote)
+    try:
+        if externo:
+            _exigir_presupuesto(db, org_id)
+        salida = prov.traducir([textos[i] for i in lote], destino, fuente, [glosarios[i] for i in lote])
+    except PresupuestoDeIAAgotado:
+        return None, "budget_exhausted"
+    except ErrorDeTraduccion as e:
+        logger.warning("traduccion: %s fallo (%s)", prov.nombre, e)
+        if externo:
+            _registrar_uso_externo(db, org_id, prov.nombre, caracteres, user_id,
+                                   int((time.time() - inicio) * 1000), e.codigo)
+        return None, e.codigo
+    except Exception:
+        logger.exception("traduccion: error inesperado del proveedor %s", prov.nombre)
+        return None, "provider_error"
+    if externo:
+        _registrar_uso_externo(db, org_id, prov.nombre, caracteres, user_id,
+                               int((time.time() - inicio) * 1000), None)
+    return salida, None
+
+
+def _anotar_lote(db, org_id, prov, lote, salida, textos, destino, fuente, claves, resultados):
+    """Resultado y caché de cada texto traducido (si ya estaba en el destino, se guarda el original)."""
+    for i, t in zip(lote, salida):
+        origen_real = t.origen or fuente
+        mismo = origen_real == destino
+        texto = textos[i] if mismo else t.texto
+        resultados[i] = Resultado(MISMO_IDIOMA if mismo else TRADUCIDO, destino, texto, origen_real, prov.nombre)
+        _cache.guardar(db, org_id, claves[i], origen_real, destino, texto, prov.nombre, len(textos[i]))
+
+
+def _traducir_pendientes(db, org_id, textos, destino, pendientes, fuentes, glosarios, claves, resultados, *,
+                         user_id, proveedor):
+    def _falla(indices, motivo):
+        for i in indices:
+            resultados[i] = Resultado(NO_DISPONIBLE, destino, None, fuentes[i], proveedor, motivo)
+
+    prov, motivo = _proveedor_o_motivo(db, org_id, proveedor, user_id, destino)
+    if prov is None:
+        return _falla(pendientes, motivo)
 
     # Por origen: un lote no mezcla un origen dado con «detectalo».
     por_origen: dict[Optional[str], list[int]] = {}
@@ -155,37 +199,11 @@ def _traducir_pendientes(db, org_id, textos, destino, pendientes, fuentes, glosa
     maximo = ajustes.max_caracteres_por_lote(db, org_id)
     for fuente, indices in por_origen.items():
         for lote in _lotes(indices, textos, maximo):
-            inicio = time.time()
-            caracteres = sum(len(textos[i]) for i in lote)
-            try:
-                if prov.nombre != "ai":
-                    _exigir_presupuesto(db, org_id)
-                salida = prov.traducir([textos[i] for i in lote], destino, fuente, [glosarios[i] for i in lote])
-            except PresupuestoDeIAAgotado:
-                _falla(lote, "budget_exhausted")
+            salida, motivo = _traducir_lote(db, org_id, prov, lote, textos, destino, fuente, glosarios, user_id)
+            if motivo is not None:
+                _falla(lote, motivo)
                 continue
-            except ErrorDeTraduccion as e:
-                logger.warning("traduccion: %s fallo (%s)", prov.nombre, e)
-                if prov.nombre != "ai":
-                    _registrar_uso_externo(db, org_id, prov.nombre, caracteres, user_id,
-                                           int((time.time() - inicio) * 1000), e.codigo)
-                _falla(lote, e.codigo)
-                continue
-            except Exception:
-                logger.exception("traduccion: error inesperado del proveedor %s", prov.nombre)
-                _falla(lote, "provider_error")
-                continue
-            if prov.nombre != "ai":
-                _registrar_uso_externo(db, org_id, prov.nombre, caracteres, user_id,
-                                       int((time.time() - inicio) * 1000), None)
-            for i, t in zip(lote, salida):
-                origen_real = t.origen or fuente
-                if origen_real == destino:
-                    resultados[i] = Resultado(MISMO_IDIOMA, destino, textos[i], origen_real, prov.nombre)
-                else:
-                    resultados[i] = Resultado(TRADUCIDO, destino, t.texto, origen_real, prov.nombre)
-                _cache.guardar(db, org_id, claves[i], origen_real, destino,
-                               t.texto if origen_real != destino else textos[i], prov.nombre, len(textos[i]))
+            _anotar_lote(db, org_id, prov, lote, salida, textos, destino, fuente, claves, resultados)
 
 
 def traducir_uno(db: Session, org_id: Optional[str], texto: str, destino: str, *, canal: str,

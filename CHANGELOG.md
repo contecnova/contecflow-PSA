@@ -172,7 +172,7 @@ de consultas en `tests/test_rendimiento_punto_60.py`.
 Sin cambios de comportamiento: las funciones de `app/` por encima de complejidad 10 que estaban registradas como deuda en
 `tests/test_complejidad_no_empeora.py` (`CONOCIDAS`) se reescriben con funciones auxiliares con nombre, tablas y
 cláusulas de guarda; cada una se quita de la lista al bajar del umbral. Medido con `scripts/audit_complejidad.py`:
-**quedan 277 de 283** (exceso 1575, máximo 42). Módulos hechos: demanda/definicion, webhooks_entrantes/recepciones, user_service.
+**quedan 275 de 283** (exceso 1563, máximo 42). Módulos hechos: demanda/definicion, webhooks_entrantes/recepciones, user_service, traduccion.
 
 ## Redirecciones antiguas en una sola tabla (PENDIENTE 34, 09-12-2026; sin migración)
 
