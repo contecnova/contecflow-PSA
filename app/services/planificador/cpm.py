@@ -139,61 +139,72 @@ def _orden_topologico(ids: list[str], vinculos: list[Vinculo]) -> tuple[list[str
 
 # ── El cálculo ───────────────────────────────────────────────────────────────
 
-def calcular(
-    tareas: list[TareaPlan],
-    vinculos: list[Vinculo],
-    inicio_proyecto: date,
-    cal_proyecto: Calendario,
-    umbral_critico: float = 0.0,
-) -> ResultadoPlan:
-    """Pasada adelante, pasada atrás, holguras. Ver el docstring del módulo."""
-    por_id = {t.id: t for t in tareas}
-    vinculos = [v for v in vinculos
-                if v.predecesora in por_id and v.sucesora in por_id and v.predecesora != v.sucesora]
-    inicio_proyecto = cal_proyecto.siguiente(inicio_proyecto)
-    if not tareas:
-        return ResultadoPlan(inicio_proyecto=inicio_proyecto, fin_proyecto=inicio_proyecto)
-
-    orden, ciclo = _orden_topologico([t.id for t in tareas], vinculos)
+def _vinculos_por_tarea(por_id: dict, orden: list[str], vinculos: list[Vinculo]):
+    """`(predecesoras, sucesoras)` de cada tarea. Un vínculo que va «hacia atrás» en el
+    orden cierra un ciclo: no se usa."""
     posicion = {tid: i for i, tid in enumerate(orden)}
     preds: dict[str, list[Vinculo]] = {tid: [] for tid in por_id}
     sucs: dict[str, list[Vinculo]] = {tid: [] for tid in por_id}
     for v in vinculos:
-        # Un vínculo que va «hacia atrás» en el orden cierra un ciclo: no se usa.
         if posicion[v.predecesora] < posicion[v.sucesora]:
             preds[v.sucesora].append(v)
             sucs[v.predecesora].append(v)
+    return preds, sucs
 
+
+def _con_restriccion_de_inicio(t: TareaPlan, inicio: date) -> date:
+    cal = t.calendario
+    if not t.fecha_restriccion:
+        return inicio
+    if t.restriccion == "snet":
+        return max(inicio, cal.siguiente(t.fecha_restriccion))
+    if t.restriccion == "mso":
+        return cal.siguiente(t.fecha_restriccion)
+    if t.restriccion == "mfo":
+        return cal.inicio_desde(t.fecha_restriccion, t.duracion)
+    return inicio
+
+
+def _inicio_temprano(t: TareaPlan, preds: list[Vinculo], es: dict, ef: dict, inicio_proyecto: date,
+                     cal_proyecto: Calendario) -> date:
+    cal = t.calendario
+    if preds:
+        # Nada pendiente empieza antes que el proyecto, aunque su predecesora
+        # (terminada, con fechas reales) acabara antes.
+        inicio = max(
+            cal.siguiente(inicio_proyecto),
+            *(inicio_minimo(v.tipo, v.desfase, es[v.predecesora], ef[v.predecesora],
+                            cal_proyecto, cal, t.duracion)
+              for v in preds),
+        )
+    else:
+        inicio = cal.siguiente(max(inicio_proyecto, t.inicio_fijado or inicio_proyecto))
+    return _con_restriccion_de_inicio(t, inicio)
+
+
+def _pasada_adelante(orden, por_id, preds, inicio_proyecto, cal_proyecto) -> tuple[dict, dict]:
     es: dict[str, date] = {}
     ef: dict[str, date] = {}
     for tid in orden:
         t = por_id[tid]
-        cal = t.calendario
         if t.fijada and t.inicio_real and t.fin_real:
             es[tid], ef[tid] = t.inicio_real, t.fin_real
             continue
-        if preds[tid]:
-            # Nada pendiente empieza antes que el proyecto, aunque su predecesora
-            # (terminada, con fechas reales) acabara antes.
-            inicio = max(
-                cal.siguiente(inicio_proyecto),
-                *(inicio_minimo(v.tipo, v.desfase, es[v.predecesora], ef[v.predecesora],
-                                cal_proyecto, cal, t.duracion)
-                  for v in preds[tid]),
-            )
-        else:
-            inicio = cal.siguiente(max(inicio_proyecto, t.inicio_fijado or inicio_proyecto))
-        if t.fecha_restriccion and t.restriccion == "snet":
-            inicio = max(inicio, cal.siguiente(t.fecha_restriccion))
-        elif t.fecha_restriccion and t.restriccion == "mso":
-            inicio = cal.siguiente(t.fecha_restriccion)
-        elif t.fecha_restriccion and t.restriccion == "mfo":
-            inicio = cal.inicio_desde(t.fecha_restriccion, t.duracion)
-        es[tid] = inicio
-        ef[tid] = cal.fin_desde(inicio, t.duracion)
+        es[tid] = _inicio_temprano(t, preds[tid], es, ef, inicio_proyecto, cal_proyecto)
+        ef[tid] = t.calendario.fin_desde(es[tid], t.duracion)
+    return es, ef
 
-    fin_proyecto = max(ef.values())
 
+def _con_restriccion_de_fin(t: TareaPlan, fin: date) -> date:
+    cal = t.calendario
+    if t.fecha_restriccion and t.restriccion in ("fnlt", "mfo"):
+        return min(fin, cal.anterior(t.fecha_restriccion))
+    if t.fecha_restriccion and t.restriccion == "mso":
+        return min(fin, cal.fin_desde(t.fecha_restriccion, t.duracion))
+    return fin
+
+
+def _pasada_atras(orden, por_id, sucs, es, ef, fin_proyecto, cal_proyecto) -> tuple[dict, dict, dict]:
     lf: dict[str, date] = {}
     ls: dict[str, date] = {}
     libre: dict[str, int] = {}
@@ -210,13 +221,33 @@ def calcular(
                 fin_maximo(v.tipo, v.desfase, es[v.sucesora], ef[v.sucesora],
                            cal_proyecto, cal, t.duracion),
             )
-        if t.fecha_restriccion and t.restriccion in ("fnlt", "mfo"):
-            fin = min(fin, cal.anterior(t.fecha_restriccion))
-        elif t.fecha_restriccion and t.restriccion == "mso":
-            fin = min(fin, cal.fin_desde(t.fecha_restriccion, t.duracion))
+        fin = _con_restriccion_de_fin(t, fin)
         lf[tid] = fin
         ls[tid] = cal.inicio_desde(fin, t.duracion)
         libre[tid] = cal.distancia(ef[tid], fin_sin_mover_sucesoras)
+    return ls, lf, libre
+
+
+def calcular(
+    tareas: list[TareaPlan],
+    vinculos: list[Vinculo],
+    inicio_proyecto: date,
+    cal_proyecto: Calendario,
+    umbral_critico: float = 0.0,
+) -> ResultadoPlan:
+    """Pasada adelante, pasada atrás, holguras. Ver el docstring del módulo."""
+    por_id = {t.id: t for t in tareas}
+    vinculos = [v for v in vinculos
+                if v.predecesora in por_id and v.sucesora in por_id and v.predecesora != v.sucesora]
+    inicio_proyecto = cal_proyecto.siguiente(inicio_proyecto)
+    if not tareas:
+        return ResultadoPlan(inicio_proyecto=inicio_proyecto, fin_proyecto=inicio_proyecto)
+
+    orden, ciclo = _orden_topologico([t.id for t in tareas], vinculos)
+    preds, sucs = _vinculos_por_tarea(por_id, orden, vinculos)
+    es, ef = _pasada_adelante(orden, por_id, preds, inicio_proyecto, cal_proyecto)
+    fin_proyecto = max(ef.values())
+    ls, lf, libre = _pasada_atras(orden, por_id, sucs, es, ef, fin_proyecto, cal_proyecto)
 
     resultado = ResultadoPlan(inicio_proyecto=inicio_proyecto, fin_proyecto=fin_proyecto,
                               orden=orden, ciclo=ciclo)

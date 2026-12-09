@@ -109,27 +109,80 @@ def _carga_actual(db: Session, user_ids: set[str], cals: dict[str, Calendario], 
     return carga
 
 
+def _proyectos_a_planificar(db: Session, user, project_id: Optional[str], org) -> list:
+    from app.services.planificador.servicio import proyecto_visible
+    if project_id:
+        return [proyecto_visible(db, user, project_id)]
+    q = db.query(Project).filter(Project.is_active.is_(True)) if hasattr(Project, "is_active") else db.query(Project)
+    if org:
+        q = q.filter(Project.organization_id == org)
+    proyectos = []
+    for p in q.all():
+        try:
+            proyectos.append(proyecto_visible(db, user, p.id))
+        except Exception:  # noqa: BLE001 — sin acceso a ese proyecto: no se planifica
+            logging.getLogger(__name__).debug("proponer: excepcion ignorada", exc_info=True)
+    return proyectos
+
+
+def _desde_por_predecesoras(preds: list, fin_de: dict, cal, hoy: date) -> tuple[date, bool]:
+    """No antes de hoy ni antes de que acaben (más su desfase) sus predecesoras. `(desde, espera)`."""
+    desde, espera = hoy, False
+    for v in preds:
+        fin_pred = fin_de.get(v.predecessor_id)
+        if fin_pred:
+            # Como fin-inicio: el laborable siguiente a su fin más el desfase
+            # (en laborables). Entre tareas sin fecha no hay otro tipo útil.
+            minimo = cal.adelante(fin_pred, 1 + max(0, int(v.lag_days or 0)))
+            if minimo > desde:
+                desde, espera = minimo, True
+    return desde, espera
+
+
+def _libre_del_dia(t: Task, cal, carga, d: date, tope: float) -> float:
+    if not cal.es_laborable(d):
+        return 0.0
+    capacidad = cal.horas(d) * (tope if t.assignee_id else 1.0)
+    usado = carga[t.assignee_id][d] if t.assignee_id else 0.0
+    return max(0.0, capacidad - usado)
+
+
+def _reservar_huecos(t: Task, cal, carga, desde: date, horas: float, tope: float):
+    """Reparte las horas en los huecos libres desde `desde` (y las anota en la carga).
+    `(inicio, fin, días usados)`; inicio `None` si no hay hueco en el horizonte."""
+    d = cal.siguiente(desde)
+    inicio = fin = None
+    quedan, dias_usados = horas, 0
+    for _ in range(_MAX_DIAS_DE_BUSQUEDA):
+        if quedan <= 1e-6:
+            break
+        libre = _libre_del_dia(t, cal, carga, d, tope)
+        if libre > 1e-6:
+            toma = min(libre, quedan)
+            if t.assignee_id:
+                carga[t.assignee_id][d] += toma
+            quedan -= toma
+            inicio = inicio or d
+            fin = d
+            dias_usados += 1
+        d += timedelta(days=1)
+    return inicio, fin, dias_usados
+
+
+def _nombres(db: Session, personas: set) -> dict:
+    if not personas:
+        return {}
+    from app.models.user import User
+    return {u.id: u.full_name for u in db.query(User).filter(User.id.in_(personas)).all()}
+
+
 def proponer(db: Session, user, *, project_id: Optional[str] = None, max_tareas: int = 20) -> dict:
     """El plan propuesto (no guarda nada). Lo aplica `bulk-dates` desde la pantalla."""
-    from app.services.planificador.servicio import proyecto_visible
     from app.services.settings_service import get_runtime_float
     from app.services.settings_service.por_empresa import jornada_de_empresa
 
     org = (db.info or {}).get("organization_id") or getattr(user, "organization_id", None)
-    if project_id:
-        proyectos = [proyecto_visible(db, user, project_id)]
-    else:
-        q = db.query(Project).filter(Project.is_active.is_(True)) if hasattr(Project, "is_active") else db.query(Project)
-        if org:
-            q = q.filter(Project.organization_id == org)
-        proyectos = []
-        for p in q.all():
-            try:
-                proyectos.append(proyecto_visible(db, user, p.id))
-            except Exception:  # noqa: BLE001 — sin acceso a ese proyecto: no se planifica
-                logging.getLogger(__name__).debug("proponer: excepcion ignorada", exc_info=True)
-                continue
-    ids_proyecto = [p.id for p in proyectos]
+    ids_proyecto = [p.id for p in _proyectos_a_planificar(db, user, project_id, org)]
     if not ids_proyecto:
         return {"scheduled": [], "unscheduled_count": 0, "message_code": "sin_tareas"}
 
@@ -146,54 +199,23 @@ def proponer(db: Session, user, *, project_id: Optional[str] = None, max_tareas:
     vinculos_todos = vinculos_de(db, {t.id for t in base.all()})
     tareas = _orden(base.all(), vinculos_todos)[:max(1, int(max_tareas))]
     elegidas = {t.id for t in tareas}
-    vinculos = [v for v in vinculos_todos if v.predecessor_id in elegidas and v.successor_id in elegidas]
     preds: dict[str, list] = defaultdict(list)
-    for v in vinculos:
-        preds[v.successor_id].append(v)
+    for v in vinculos_todos:
+        if v.predecessor_id in elegidas and v.successor_id in elegidas:
+            preds[v.successor_id].append(v)
 
     personas = {t.assignee_id for t in tareas if t.assignee_id}
     empresa, cals = cargar_calendarios(db, org, personas, hoy)
     carga = _carga_actual(db, personas, cals, hoy)
-    nombres = {}
-    if personas:
-        from app.models.user import User
-        nombres = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(personas)).all()}
+    nombres = _nombres(db, personas)
 
     fin_de: dict[str, date] = {}
     propuestas = []
     for t in tareas:
-        cal = cals.get(t.assignee_id) if t.assignee_id else None
-        cal = cal or empresa
+        cal = (cals.get(t.assignee_id) if t.assignee_id else None) or empresa
         horas, origen = _pendiente(t, jornada)
-        # No antes de hoy ni antes de que acaben (más su desfase) sus predecesoras.
-        desde, espera = hoy, False
-        for v in preds[t.id]:
-            fin_pred = fin_de.get(v.predecessor_id)
-            if fin_pred:
-                # Como fin-inicio: el laborable siguiente a su fin más el desfase
-                # (en laborables). Entre tareas sin fecha no hay otro tipo útil.
-                minimo = cal.adelante(fin_pred, 1 + max(0, int(v.lag_days or 0)))
-                if minimo > desde:
-                    desde, espera = minimo, True
-        d = cal.siguiente(desde)
-        inicio = fin = None
-        quedan, dias_usados = horas, 0
-        for _ in range(_MAX_DIAS_DE_BUSQUEDA):
-            if quedan <= 1e-6:
-                break
-            if cal.es_laborable(d):
-                capacidad = cal.horas(d) * (tope if t.assignee_id else 1.0)
-                usado = carga[t.assignee_id][d] if t.assignee_id else 0.0
-                libre = max(0.0, capacidad - usado)
-                if libre > 1e-6:
-                    toma = min(libre, quedan)
-                    if t.assignee_id:
-                        carga[t.assignee_id][d] += toma
-                    quedan -= toma
-                    inicio = inicio or d
-                    fin = d
-                    dias_usados += 1
-            d += timedelta(days=1)
+        desde, espera = _desde_por_predecesoras(preds[t.id], fin_de, cal, hoy)
+        inicio, fin, dias_usados = _reservar_huecos(t, cal, carga, desde, horas, tope)
         if inicio is None:  # sin hueco en el horizonte: se señala, no se inventa
             propuestas.append({"task_id": t.id, "task_code": t.code, "title": t.title, "project_id": t.project_id,
                                "suggested_start": None, "suggested_due": None,

@@ -121,6 +121,72 @@ def obtener(db: Session, user, template_id: str) -> dict:
 
 # ── Alta y baja ──────────────────────────────────────────────────────────────
 
+def _crear_fases_y_tareas(db: Session, org, t: ProjectTemplate, fases) -> dict[str, str]:
+    """Fases y tareas; devuelve `{clave de la tarea: id}` para resolver las dependencias."""
+    claves: dict[str, str] = {}
+    for i, fd in enumerate(fases or []):
+        fase = TemplatePhase(organization_id=org, template_id=t.id, name=fd.get("name") or f"{i + 1}",
+                             description=fd.get("description"),
+                             order=fd.get("order", fd.get("phase_order", i)),
+                             estimated_weeks=fd.get("estimated_weeks"), estimated_hours=fd.get("estimated_hours"))
+        db.add(fase)
+        db.flush()
+        for j, kd in enumerate(fd.get("tasks") or []):
+            tarea = TemplateTask(organization_id=org, phase_id=fase.id, title=kd.get("title") or "",
+                                 description=kd.get("description"), estimated_hours=kd.get("estimated_hours"),
+                                 skill_required=kd.get("skill_required") or kd.get("role_required"),
+                                 role_name=kd.get("role_name"), duration_days=kd.get("duration_days"),
+                                 order=kd.get("order", kd.get("task_order", j)))
+            db.add(tarea)
+            db.flush()
+            claves[str(kd.get("key") or f"{i}.{j}")] = tarea.id
+    return claves
+
+
+def _dependencia(org, t: ProjectTemplate, dd: dict, claves: dict[str, str]) -> TemplateTaskDependency:
+    pred, suc = claves.get(str(dd.get("predecessor"))), claves.get(str(dd.get("successor")))
+    tipo = (dd.get("dependency_type") or "FS").upper()
+    if not pred or not suc or pred == suc:
+        raise error(422, "plantilla_dependencia_rota")
+    if tipo not in TIPOS_DE_DEPENDENCIA:
+        raise error(422, "tipo_de_dependencia_no_valido", detail=f"Tipo de dependencia no válido: {tipo}", valor=tipo)
+    return TemplateTaskDependency(organization_id=org, template_id=t.id, predecessor_id=pred,
+                                  successor_id=suc, dependency_type=tipo, lag_days=int(dd.get("lag_days") or 0))
+
+
+def _riesgo(org, t, rd: dict) -> TemplateRisk:
+    return TemplateRisk(organization_id=org, template_id=t.id, title=rd.get("title") or "",
+                        category=rd.get("category"), probability=rd.get("probability") or "medium",
+                        impact=rd.get("impact") or "moderate", mitigation_plan=rd.get("mitigation_plan"))
+
+
+def _entregable(org, t, ed: dict) -> TemplateDeliverable:
+    return TemplateDeliverable(
+        organization_id=org, template_id=t.id, name=ed.get("name") or ed.get("title") or "",
+        format=ed.get("format"), acceptance_criteria=ed.get("acceptance_criteria"),
+        week_offset=ed.get("week_offset") if ed.get("week_offset") is not None else ed.get("deliverable_order"),
+        billing_pct=ed.get("billing_pct"))
+
+
+def _documento(org, t, dd: dict) -> TemplateDocument:
+    return TemplateDocument(organization_id=org, template_id=t.id, name=dd.get("name") or "",
+                            document_type=dd.get("document_type") or "spec", description=dd.get("description"),
+                            url=dd.get("url"), is_required=bool(dd.get("is_required")),
+                            due_week_offset=dd.get("due_week_offset"))
+
+
+def _rol(org, t, rd: dict) -> TemplateRole:
+    return TemplateRole(organization_id=org, template_id=t.id,
+                        role_name=rd.get("role_name") or rd.get("name") or "",
+                        skill_required=rd.get("skill_required"), min_seniority=rd.get("min_seniority"),
+                        estimated_hours=rd.get("estimated_hours"),
+                        is_mandatory=bool(rd.get("is_mandatory", True)), notes=rd.get("notes"))
+
+
+#: Lo que cuelga de la plantilla sin más relación: clave del cuerpo y cómo se construye cada fila.
+_ANEXOS = (("risks", _riesgo), ("deliverables", _entregable), ("documents", _documento), ("roles", _rol))
+
+
 def crear(db: Session, user, datos: dict) -> ProjectTemplate:
     """Plantilla con fases, tareas, dependencias, riesgos, entregables, documentos y roles.
 
@@ -138,53 +204,12 @@ def crear(db: Session, user, datos: dict) -> ProjectTemplate:
                         estimated_hours=datos.get("estimated_hours"), created_by=getattr(user, "id", None))
     db.add(t)
     db.flush()
-    claves: dict[str, str] = {}
-    for i, fd in enumerate(datos.get("phases") or []):
-        fase = TemplatePhase(organization_id=org, template_id=t.id, name=fd.get("name") or f"{i + 1}",
-                             description=fd.get("description"),
-                             order=fd.get("order", fd.get("phase_order", i)),
-                             estimated_weeks=fd.get("estimated_weeks"), estimated_hours=fd.get("estimated_hours"))
-        db.add(fase)
-        db.flush()
-        for j, kd in enumerate(fd.get("tasks") or []):
-            tarea = TemplateTask(organization_id=org, phase_id=fase.id, title=kd.get("title") or "",
-                                 description=kd.get("description"), estimated_hours=kd.get("estimated_hours"),
-                                 skill_required=kd.get("skill_required") or kd.get("role_required"),
-                                 role_name=kd.get("role_name"), duration_days=kd.get("duration_days"),
-                                 order=kd.get("order", kd.get("task_order", j)))
-            db.add(tarea)
-            db.flush()
-            claves[str(kd.get("key") or f"{i}.{j}")] = tarea.id
+    claves = _crear_fases_y_tareas(db, org, t, datos.get("phases"))
     for dd in datos.get("dependencies") or []:
-        pred, suc = claves.get(str(dd.get("predecessor"))), claves.get(str(dd.get("successor")))
-        tipo = (dd.get("dependency_type") or "FS").upper()
-        if not pred or not suc or pred == suc:
-            raise error(422, "plantilla_dependencia_rota")
-        if tipo not in TIPOS_DE_DEPENDENCIA:
-            raise error(422, "tipo_de_dependencia_no_valido", detail=f"Tipo de dependencia no válido: {tipo}", valor=tipo)
-        db.add(TemplateTaskDependency(organization_id=org, template_id=t.id, predecessor_id=pred,
-                                      successor_id=suc, dependency_type=tipo, lag_days=int(dd.get("lag_days") or 0)))
-    for rd in datos.get("risks") or []:
-        db.add(TemplateRisk(organization_id=org, template_id=t.id, title=rd.get("title") or "",
-                            category=rd.get("category"), probability=rd.get("probability") or "medium",
-                            impact=rd.get("impact") or "moderate", mitigation_plan=rd.get("mitigation_plan")))
-    for ed in datos.get("deliverables") or []:
-        db.add(TemplateDeliverable(
-            organization_id=org, template_id=t.id, name=ed.get("name") or ed.get("title") or "",
-            format=ed.get("format"), acceptance_criteria=ed.get("acceptance_criteria"),
-            week_offset=ed.get("week_offset") if ed.get("week_offset") is not None else ed.get("deliverable_order"),
-            billing_pct=ed.get("billing_pct")))
-    for dd in datos.get("documents") or []:
-        db.add(TemplateDocument(organization_id=org, template_id=t.id, name=dd.get("name") or "",
-                                document_type=dd.get("document_type") or "spec", description=dd.get("description"),
-                                url=dd.get("url"), is_required=bool(dd.get("is_required")),
-                                due_week_offset=dd.get("due_week_offset")))
-    for rd in datos.get("roles") or []:
-        db.add(TemplateRole(organization_id=org, template_id=t.id,
-                            role_name=rd.get("role_name") or rd.get("name") or "",
-                            skill_required=rd.get("skill_required"), min_seniority=rd.get("min_seniority"),
-                            estimated_hours=rd.get("estimated_hours"),
-                            is_mandatory=bool(rd.get("is_mandatory", True)), notes=rd.get("notes")))
+        db.add(_dependencia(org, t, dd, claves))
+    for clave, construir in _ANEXOS:
+        for fila in datos.get(clave) or []:
+            db.add(construir(org, t, fila))
     audit_log(db, user, "CREATE", "project_templates", t.id, t.name)
     db.commit()
     db.refresh(t)

@@ -78,6 +78,127 @@ def _umbral(db: Session, org_id: Optional[str]) -> tuple[float, int]:
     return pct / 100.0, max(1, horizonte)
 
 
+_EPS = 1e-9
+
+
+class _Nivelacion:
+    """Carga diaria de las personas del proyecto (en todos sus proyectos) y los retrasos que la alivian."""
+
+    def __init__(self, db: Session, org, personas: set, todas: list, propias: list, tardios: dict,
+                 factor: float, hoy: date, hasta: date):
+        self.hoy, self.hasta, self.tardios = hoy, hasta, tardios
+        self.cal_empresa, self.por_persona = cargar_calendarios(db, org, personas, hoy)
+        self.carga: dict[str, dict[date, float]] = defaultdict(lambda: defaultdict(float))
+        self.reparto: dict[str, dict[date, float]] = {}
+        self.sin_estimar = 0
+        for t in todas:
+            self._anotar_carga(t)
+        self.capacidad = {uid: self._capacidad_de(uid, factor) for uid in personas}
+        self.por_id = {t.id: t for t in propias}
+        deps = db.query(TaskDependency).filter(
+            TaskDependency.predecessor_id.in_(list(self.por_id)), TaskDependency.is_active.is_(True),
+            TaskDependency.link_type == "schedule").all()
+        self.sucesoras: dict[str, list] = defaultdict(list)
+        for d in deps:
+            if d.successor_id in self.por_id:
+                self.sucesoras[d.predecessor_id].append(d)
+
+    def cal(self, uid: Optional[str]) -> Calendario:
+        return self.por_persona.get(uid, self.cal_empresa)
+
+    def _capacidad_de(self, uid: str, factor: float):
+        c = self.cal(uid)
+        return lambda d: c.horas(d) * factor
+
+    def _anotar_carga(self, t: Task) -> None:
+        r = _horas_por_dia(t, self.cal(t.assignee_id), t.start_date, t.due_date)
+        if not r:
+            self.sin_estimar += 1
+            return
+        self.reparto[t.id] = r
+        for d, h in r.items():
+            self.carga[t.assignee_id][d] += h
+
+    def sobrecargas(self) -> list[dict]:
+        out = []
+        for uid, dias in self.carga.items():
+            for d, h in sorted(dias.items()):
+                if self.hoy <= d <= self.hasta and h > self.capacidad[uid](d) + _EPS:
+                    out.append({"user_id": uid, "date": d.isoformat(), "hours": round(h, 2),
+                                "capacity": round(self.capacidad[uid](d), 2)})
+        return out
+
+    def _cumple(self, dep, ini: date, fin: date) -> bool:
+        s = self.por_id[dep.successor_id]
+        if not s.start_date or not s.due_date:
+            return True
+        cs = self.cal(s.assignee_id)
+        dur_s = cs.duracion(s.start_date, s.due_date)
+        minimo = inicio_minimo(str(getattr(dep.dependency_type, "value", dep.dependency_type) or "FS"),
+                               int(dep.lag_days or 0), ini, fin, self.cal_empresa, cs, dur_s)
+        return s.start_date >= minimo
+
+    def retraso_maximo(self, t: Task, c: Calendario, duracion: int) -> int:
+        """Días laborables que la tarea puede retrasarse sin mover a nadie."""
+        limite = self.tardios.get(t.id, t.due_date)
+        if t.constraint_date and t.constraint_type in ("fnlt", "mfo"):
+            limite = min(limite, t.constraint_date)
+        if t.constraint_type == "mso":
+            return 0
+        maximo = max(0, c.distancia(t.due_date, c.anterior(limite)))
+        for k in range(maximo, 0, -1):
+            nuevo_ini = c.adelante(t.start_date, k)
+            nuevo_fin = c.fin_desde(nuevo_ini, duracion)
+            if all(self._cumple(dep, nuevo_ini, nuevo_fin) for dep in self.sucesoras.get(t.id, [])):
+                return k
+        return 0
+
+    def _mejor_retraso(self, t: Task, c: Calendario, duracion: int, maximo: int, actuales: list):
+        """`(k, reparto)` con menos sobrecarga entre 0 y `maximo` días (con la tarea ya fuera de la carga)."""
+        uid = t.assignee_id
+        mejor_k, mejor_exceso = 0, _sobrecarga(
+            {d: self.carga[uid].get(d, 0) + h for d, h in self.reparto[t.id].items()}, self.capacidad[uid], actuales)
+        mejor_reparto = self.reparto[t.id]
+        for k in range(1, maximo + 1):
+            ini = c.adelante(t.start_date, k)
+            r = _horas_por_dia(t, c, ini, c.fin_desde(ini, duracion))
+            exceso = _sobrecarga({d: self.carga[uid].get(d, 0) + h for d, h in r.items()}, self.capacidad[uid], r)
+            if exceso < mejor_exceso - _EPS:
+                mejor_k, mejor_exceso, mejor_reparto = k, exceso, r
+            if exceso <= _EPS:
+                break
+        return mejor_k, mejor_reparto
+
+    def mover(self, t: Task) -> Optional[dict]:
+        """Retrasa la tarea lo que menos sobrecarga deje (en memoria); devuelve el movimiento o None."""
+        uid, c = t.assignee_id, self.cal(t.assignee_id)
+        actuales = list(self.reparto[t.id])
+        if _sobrecarga(self.carga[uid], self.capacidad[uid], actuales) <= _EPS:
+            return None
+        duracion = c.duracion(t.start_date, t.due_date)
+        maximo = self.retraso_maximo(t, c, duracion)
+        if maximo <= 0:
+            return None
+        for d, h in self.reparto[t.id].items():          # se quita para medir sin ella
+            self.carga[uid][d] -= h
+        mejor_k, mejor_reparto = self._mejor_retraso(t, c, duracion, maximo, actuales)
+        for d, h in mejor_reparto.items():
+            self.carga[uid][d] += h
+        if not mejor_k:
+            return None
+        ini = c.adelante(t.start_date, mejor_k)
+        fin = c.fin_desde(ini, duracion)
+        movimiento = {
+            "task_id": t.id, "code": t.code, "title": t.title, "assignee_id": uid,
+            "old_start": t.start_date.isoformat(), "old_due": t.due_date.isoformat(),
+            "new_start": ini.isoformat(), "new_due": fin.isoformat(),
+            "delay_days": mejor_k, "max_delay_days": maximo,
+        }
+        self.reparto[t.id] = mejor_reparto
+        t.start_date, t.due_date = ini, fin      # en memoria: las siguientes ven la nueva fecha
+        return movimiento
+
+
 def _calcular(db: Session, user, project_id: str) -> dict:
     from app.services.planificador.servicio import calcular_plan, proyecto_visible, tareas_planificables
 
@@ -103,117 +224,17 @@ def _calcular(db: Session, user, project_id: str) -> dict:
                      Task.start_date.isnot(None), Task.due_date.isnot(None),
                      Task.due_date >= hoy, Task.start_date <= hasta)
              .all())
-    cal_empresa, por_persona = cargar_calendarios(db, org, personas, hoy)
-
-    def cal(uid: Optional[str]) -> Calendario:
-        return por_persona.get(uid, cal_empresa)
-
-    carga: dict[str, dict[date, float]] = defaultdict(lambda: defaultdict(float))
-    reparto: dict[str, dict[date, float]] = {}
-    sin_estimar = 0
-    for t in todas:
-        r = _horas_por_dia(t, cal(t.assignee_id), t.start_date, t.due_date)
-        if not r:
-            sin_estimar += 1
-            continue
-        reparto[t.id] = r
-        for d, h in r.items():
-            carga[t.assignee_id][d] += h
-    def capacidad_de(uid: str):
-        c = cal(uid)
-        return lambda d: c.horas(d) * factor
-    capacidad = {uid: capacidad_de(uid) for uid in personas}
-
-    def sobrecargas() -> list[dict]:
-        out = []
-        for uid, dias in carga.items():
-            for d, h in sorted(dias.items()):
-                if hoy <= d <= hasta and h > capacidad[uid](d) + 1e-9:
-                    out.append({"user_id": uid, "date": d.isoformat(), "hours": round(h, 2),
-                                "capacity": round(capacidad[uid](d), 2)})
-        return out
-
-    antes = sobrecargas()
-
-    por_id = {t.id: t for t in propias}
-    deps = db.query(TaskDependency).filter(
-        TaskDependency.predecessor_id.in_(list(por_id)), TaskDependency.is_active.is_(True),
-        TaskDependency.link_type == "schedule").all()
-    sucesoras: dict[str, list] = defaultdict(list)
-    for d in deps:
-        if d.successor_id in por_id:
-            sucesoras[d.predecessor_id].append(d)
-
-    def retraso_maximo(t: Task, c: Calendario, duracion: int) -> int:
-        """Días laborables que la tarea puede retrasarse sin mover a nadie."""
-        limite = tardios.get(t.id, t.due_date)
-        if t.constraint_date and t.constraint_type in ("fnlt", "mfo"):
-            limite = min(limite, t.constraint_date)
-        if t.constraint_type == "mso":
-            return 0
-        maximo = max(0, c.distancia(t.due_date, c.anterior(limite)))
-        for k in range(maximo, 0, -1):
-            nuevo_ini = c.adelante(t.start_date, k)
-            nuevo_fin = c.fin_desde(nuevo_ini, duracion)
-            if all(_cumple(dep, nuevo_ini, nuevo_fin, c) for dep in sucesoras.get(t.id, [])):
-                return k
-        return 0
-
-    def _cumple(dep, ini: date, fin: date, c: Calendario) -> bool:
-        s = por_id[dep.successor_id]
-        if not s.start_date or not s.due_date:
-            return True
-        cs = cal(s.assignee_id)
-        dur_s = cs.duracion(s.start_date, s.due_date)
-        minimo = inicio_minimo(str(getattr(dep.dependency_type, "value", dep.dependency_type) or "FS"),
-                               int(dep.lag_days or 0), ini, fin, cal_empresa, cs, dur_s)
-        return s.start_date >= minimo
+    niv = _Nivelacion(db, org, personas, todas, propias, tardios, factor, hoy, hasta)
+    antes = niv.sobrecargas()
 
     candidatas = [t for t in propias
-                  if t.assignee_id and t.id in reparto and t.id not in criticas
+                  if t.assignee_id and t.id in niv.reparto and t.id not in criticas
                   and t.status not in _ESTADOS_FUERA and t.start_date and t.due_date]
     holgura = {n["id"]: n["total_float"] for n in plan["nodes"]}
     candidatas.sort(key=lambda t: (-(holgura.get(t.id) or 0), t.start_date))
+    movimientos = [m for m in (niv.mover(t) for t in candidatas) if m is not None]
 
-    movimientos = []
-    for t in candidatas:
-        uid, c = t.assignee_id, cal(t.assignee_id)
-        actuales = list(reparto[t.id])
-        if _sobrecarga(carga[uid], capacidad[uid], actuales) <= 1e-9:
-            continue
-        duracion = c.duracion(t.start_date, t.due_date)
-        maximo = retraso_maximo(t, c, duracion)
-        if maximo <= 0:
-            continue
-        for d, h in reparto[t.id].items():          # se quita para medir sin ella
-            carga[uid][d] -= h
-        mejor_k, mejor_exceso = 0, _sobrecarga(
-            {d: carga[uid].get(d, 0) + h for d, h in reparto[t.id].items()}, capacidad[uid], actuales)
-        mejor_reparto = reparto[t.id]
-        for k in range(1, maximo + 1):
-            ini = c.adelante(t.start_date, k)
-            fin = c.fin_desde(ini, duracion)
-            r = _horas_por_dia(t, c, ini, fin)
-            exceso = _sobrecarga({d: carga[uid].get(d, 0) + h for d, h in r.items()}, capacidad[uid], r)
-            if exceso < mejor_exceso - 1e-9:
-                mejor_k, mejor_exceso, mejor_reparto = k, exceso, r
-            if exceso <= 1e-9:
-                break
-        for d, h in mejor_reparto.items():
-            carga[uid][d] += h
-        if mejor_k:
-            ini = c.adelante(t.start_date, mejor_k)
-            fin = c.fin_desde(ini, duracion)
-            movimientos.append({
-                "task_id": t.id, "code": t.code, "title": t.title, "assignee_id": uid,
-                "old_start": t.start_date.isoformat(), "old_due": t.due_date.isoformat(),
-                "new_start": ini.isoformat(), "new_due": fin.isoformat(),
-                "delay_days": mejor_k, "max_delay_days": maximo,
-            })
-            reparto[t.id] = mejor_reparto
-            t.start_date, t.due_date = ini, fin      # en memoria: las siguientes ven la nueva fecha
-
-    despues = sobrecargas()
+    despues = niv.sobrecargas()
     return {
         "project_id": project_id,
         "moves": movimientos,
@@ -221,7 +242,7 @@ def _calcular(db: Session, user, project_id: str) -> dict:
         "overallocations_after": despues,
         "overallocated_hours_before": round(sum(o["hours"] - o["capacity"] for o in antes), 2),
         "overallocated_hours_after": round(sum(o["hours"] - o["capacity"] for o in despues), 2),
-        "skipped_without_estimate": sin_estimar,
+        "skipped_without_estimate": niv.sin_estimar,
     }
 
 
