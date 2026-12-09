@@ -7,7 +7,6 @@ from sqlalchemy import func, or_
 from app.models.imputation import Imputation
 from app.models.pipeline import Risk
 from app.models.project import Project
-from app.models.task import Task
 from app.services.ai_chat.context_service import build_tenant_context
 from app.services.ai_chat.tool_execution.politica import buscar_proyecto, proyectos_visibles
 from app.services.ai_chat.tool_execution.textos import mensaje as _msg
@@ -17,9 +16,10 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
     pid = tool_input.get("project_id", "")
     p = buscar_proyecto(db, user, pid)
     if not p: return {"error": _msg(db, user, "proyecto_no_encontrado")}
-    tasks = db.query(Task).filter(Task.project_id == p.id).all()
-    done = sum(1 for t in tasks if t.status == "done")
-    overdue_count = sum(1 for t in tasks if t.status != "done" and t.due_date and t.due_date < now.date())
+    # Punto 41 (09-12-2026, caso 5): contadas en SQL (antes, las tareas enteras con imputaciones y comentarios).
+    from app.services.project_service import contar_tareas
+    c = contar_tareas(db, [p.id], now.date()).get(p.id, {})
+    done, overdue_count = c.get("hechas", 0), c.get("vencidas", 0)
     hours = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
     risks_count = db.query(func.count(Risk.id)).filter(
         Risk.project_id == p.id, Risk.status.notin_(["closed"])
@@ -39,7 +39,7 @@ def _get_project_status(tool_input, db, user, now, is_financial_role):
         "risk_level": str(p.risk_level), "client": p.client_name,
         "budget_amount": p.budget_amount, "contract_amount": p.contract_amount,
         "budget_hours": p.budget_hours, "hours_logged": round(hours, 1),
-        "tasks_total": len(tasks), "tasks_done": done, "tasks_overdue": overdue_count,
+        "tasks_total": c.get("total", 0), "tasks_done": done, "tasks_overdue": overdue_count,
         "active_risks": risks_count,
         "start_date": str(p.start_date) if p.start_date else None,
         "end_date_planned": str(p.end_date_planned) if p.end_date_planned else None,

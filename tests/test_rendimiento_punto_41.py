@@ -78,7 +78,7 @@ def sembrar(db, n: int, pref: str = "a") -> dict:
     """`n` personas, proyectos (con `n` tareas e imputaciones en 8 semanas), tickets, entradas de ingresos,
     reservas, planes de capacidad y un cliente con `n` licencias y contratos enlazados."""
     from tests.conftest import usuario_de_prueba
-    from app.models.clients import Client, ClientContractLink, ClientLicenseLink
+    from app.models.clients import Client
     from app.models.imputation import Imputation
     from app.models.project import Project
     from app.models.task import Task
@@ -103,6 +103,10 @@ def sembrar(db, n: int, pref: str = "a") -> dict:
             for k in range(8):
                 s.nuevo(Imputation, id=f"p41-{s.pref}i-{i}-{j}-{k}", user_id=personas[(j + k) % n].id, project_id=p.id,
                         task_id=t.id, date=HOY - dt.timedelta(days=7 * k + j % 5), hours=1.0 + (k % 4) * 2.5)
+    for k in range(4):  # una persona sobrecargada en las 4 últimas semanas (la rama de agotamiento del Oracle)
+        for d in range(5):
+            s.nuevo(Imputation, id=f"p41-{s.pref}sob-{k}-{d}", user_id=personas[0].id, project_id=proyectos[0].id,
+                    date=HOY - dt.timedelta(days=7 * k + d), hours=11.0)
     _sembrar_salud(s, proyectos, cliente)
     _sembrar_previsiones(s, proyectos)
     _sembrar_tickets(s, n, proyectos, cliente, personas)
@@ -371,7 +375,8 @@ RUTAS_DEL_MOTOR = [
 
 
 @pytest.mark.parametrize("nombre,metodo,ruta,cuerpo,techo", RUTAS_DEL_MOTOR, ids=[r[0] for r in RUTAS_DEL_MOTOR])
-def test_el_coste_por_metrica_no_crece(nombre, metodo, ruta, cuerpo, techo, client, admin_token, motor, ajustes_f2):
+def test_el_coste_por_metrica_no_crece(nombre, metodo, ruta, cuerpo, techo, client, admin_token, motor,  # noqa: F811
+                                       ajustes_f2):  # noqa: F811
     _certificar(motor)
     cabeceras = auth(admin_token)
     kw = {"json": cuerpo} if cuerpo is not None else {}
@@ -384,3 +389,89 @@ def test_el_coste_por_metrica_no_crece(nombre, metodo, ruta, cuerpo, techo, clie
     informar(nombre, medidas)
     assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
     assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"
+
+
+# ── Caso 5: módulos de IA con 1 + N ───────────────────────────────────────────────────────────
+
+def _usuario(db, uid="admin-test-id"):
+    from app.models.user import User
+    return db.get(User, uid)
+
+
+def _predicciones(db) -> list:
+    from app.models.ai_chat import AIPrediction
+    return sorted(([p.prediction_type, p.entity_id, p.probability, p.severity, p.title, p.explanation,
+                    p.recommended_action, p.features_used] for p in db.query(AIPrediction).all()),
+                  key=lambda f: (f[0], f[1]))
+
+
+def _oracle(db):
+    from app.services.ai_modules.oracle import run_oracle_analysis
+    r = run_oracle_analysis(db, _usuario(db))
+    return {"alerts": r["alerts"], "predicciones": _predicciones(db)}
+
+
+def _voz(db):
+    from app.services.ai_modules.voice import _voice_handle_get_summary
+    salida: dict = {}
+    _voice_handle_get_summary(db, _usuario(db), {"project_name": "Proyecto a0"}, salida)
+    return salida
+
+
+def _herramienta(nombre, entrada):
+    def llamar(db):
+        from app.services.ai_chat.tool_execution import projects, resources
+        modulo = projects if nombre == "_get_project_status" else resources
+        return getattr(modulo, nombre)(entrada, db, _usuario(db), dt.datetime.now(dt.timezone.utc), True)
+    return llamar
+
+
+def _datos_del_portal(db):
+    from app.models.client_portal import ClientUser
+    from app.services.ai_modules.client_portal import get_client_project_data
+    return get_client_project_data(db.query(ClientUser).first(), db)
+
+
+#: (nombre, función(db) -> resultado comparable, techo de consultas con el volumen mayor). Antes → después (2 → 8):
+#: Oracle 62 → 163 (tareas, horas y coste interno por proyecto, cuatro semanas por persona, la predicción vigente
+#: y el idioma de cada alerta) → 14 fijas; disponibilidad de Nexus 9 → 15 (horas por persona) → 3; estado de
+#: proyecto de Nexus 9 → 7 y resumen por voz 8 → 6 (tareas contadas en SQL, no cargadas con sus imputaciones).
+FUNCIONES_DE_IA = [
+    ("ia_oracle", _oracle, 14),
+    ("ia_voz_resumen", _voz, 6),
+    ("ia_estado_de_proyecto", _herramienta("_get_project_status", {"project_id": "p41-aproy-0"}), 7),
+    ("ia_disponibilidad", _herramienta("_get_resource_availability", {}), 3),
+]
+
+
+@pytest.mark.parametrize("nombre,funcion,techo", FUNCIONES_DE_IA, ids=[f[0] for f in FUNCIONES_DE_IA])
+def test_la_ia_no_hace_una_consulta_por_elemento(nombre, funcion, techo, db):
+    from app.db.contexto_de_tenant import con_empresa
+    medidas = []
+    with con_empresa(db, "1"):
+        for n, pref in ((2, "a"), (8, "b")):
+            sembrar(db, 2 if pref == "a" else 6, pref)
+            funcion(db)  # calienta las cachés de ajustes
+            db.rollback()
+            q, seg, datos = contar(lambda: funcion(db))
+            medidas.append((n, q, seg))
+            db.rollback()
+    volcar(nombre, datos)
+    informar(nombre, medidas)
+    assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
+    assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"
+
+
+def test_contar_tareas_da_lo_mismo_que_contarlas_en_memoria(db):
+    """El recuento en SQL que sustituye a cargar las tareas (portal, voz, Nexus) da lo mismo que el de antes."""
+    from app.models.task import Task
+    from app.services.project_service import contar_tareas
+    ctx = sembrar(db, 3, "a")
+    hoy = HOY
+    cuentas = contar_tareas(db, ctx["proyectos"], hoy)
+    for pid in ctx["proyectos"]:
+        tareas = db.query(Task).filter(Task.project_id == pid).all()
+        antes = {"total": len(tareas), "hechas": sum(1 for t in tareas if t.status == "done"),
+                 "vencidas": sum(1 for t in tareas if t.status != "done" and t.due_date and t.due_date < hoy)}
+        assert cuentas[pid] == antes
+    assert contar_tareas(db, []) == {}

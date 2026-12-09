@@ -33,12 +33,14 @@ def _get_resource_availability(tool_input, db, user, now, is_financial_role):
     if tool_input.get("week_offset", 0):
         week_start += timedelta(weeks=tool_input["week_offset"])
     week_end = week_start + timedelta(days=6)
+    # Punto 41 (09-12-2026, caso 5): las horas de todas con un `GROUP BY user_id` (antes, una consulta por persona).
+    horas = dict(db.query(Imputation.user_id, func.sum(Imputation.hours)).filter(
+        Imputation.user_id.in_([u.id for u in users]),
+        Imputation.date >= week_start, Imputation.date <= week_end,
+    ).group_by(Imputation.user_id).all()) if users else {}
     result = []
     for u in users:
-        hours = db.query(func.sum(Imputation.hours)).filter(
-            Imputation.user_id == u.id,
-            Imputation.date >= week_start, Imputation.date <= week_end,
-        ).scalar() or 0
+        hours = horas.get(u.id) or 0
         cap = capacidad_semanal(db, u)
         result.append({"id": u.id, "name": u.full_name, "role": u.role,
                        "hours_logged": round(hours, 1), "capacity": cap,

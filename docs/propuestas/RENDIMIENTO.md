@@ -73,6 +73,10 @@ reservas, planes, licencias y contratos enlazados). Respuesta guardada antes y d
 | 4 | `GET /dashboard/kpis` (en frío) · `/dashboard/projects-health` · `/enterprise/revenue-forecast/portfolio` · `GET /sd/catalog` · `GET /portal/dashboard` | 15 · 5 · 6 · 25 · 7, sin crecer | igual | No crecen con los datos sembrados; quedan vigiladas. Las cifras de producción del inventario (23–73) incluyen el coste fijo de la petición (caso 1) y monedas distintas en la cartera, que aquí no se siembran |
 | 3 | `POST /analitica/metricas/{clave}/consultar` (coste por métrica de un panel) | 24 → 24 | 17 → 17 | El catálogo de etiquetas y el enrutador reutilizan las filas que ya leyó `esquema_de` (antes, entidades y columnas otra vez); la siembra se comprueba con la misma lectura; la respuesta se monta antes de confirmar (antes se releían pregunta, recibo y métrica caducados, y en PostgreSQL con una transacción nueva y su contexto de empresa) |
 | 3 | `GET /analytics/query/load_by_week` · `productivity_by_person` (sin caché) | 9 · 19, sin crecer | igual | Lecturas en lote; quedan vigiladas |
+| 5 | Oracle (`run_oracle_analysis`) | 62 → 163, 256 → 602 ms | 14 → 14, 47 → 56 ms | Tareas (por columnas), horas y coste interno de todos los proyectos en lote (antes, dos veces por proyecto), horas de 4 semanas por persona con `CASE` + `GROUP BY`, predicciones vigentes en una consulta y el idioma de la empresa una vez por pasada |
+| 5 | Coste interno de proyecto (`_project_internal_cost`, también el caso 7 `_base.py:296`) | imputaciones enteras por proyecto | solo 5 columnas, todos los proyectos a la vez (`_costes_internos`) | Mismo cálculo |
+| 5 | Nexus `_get_resource_availability` | 9 → 15 | 3 → 3 | Horas con `GROUP BY user_id` |
+| 5 | Nexus `_get_project_status` · resumen por voz | 9 · 8, tareas enteras con imputaciones y comentarios | 7 · 6 | Tareas contadas en SQL (`project_service.contar_tareas`, también en el asistente del portal) |
 
 Caso 7, además: el panel SLA, la antigüedad y el wallboard daban **500 en SQLite** con cualquier ticket con
 vencimiento (fecha guardada sin zona comparada con la hora con zona). Arreglado (las fechas sin zona se leen como

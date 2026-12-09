@@ -7,7 +7,6 @@ from datetime import timedelta
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.timeutil import utcnow
 
-from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -17,7 +16,6 @@ from app.models.ai_chat import (
 )
 from app.models.imputation import Imputation
 from app.models.project import Project
-from app.models.task import Task
 
 _log = logging.getLogger(__name__)
 
@@ -49,13 +47,13 @@ def get_client_project_data(client_user, db: Session) -> dict:
     # proyecto, y los proyectos otra vez con sus fases).
     projects = db.query(Project.id, Project.name, Project.status, Project.start_date, Project.end_date_planned) \
         .filter(Project.id.in_(ids)).limit(5).all() if ids else []
-    cuentas = {pid: (total, hechas or 0) for pid, total, hechas in db.query(
-        Task.project_id, func.count(Task.id), func.sum(case((Task.status == "done", 1), else_=0)),
-    ).filter(Task.project_id.in_([p.id for p in projects])).group_by(Task.project_id).all()} if projects else {}
+    from app.services.project_service import contar_tareas
+    cuentas = contar_tareas(db, [p.id for p in projects])
 
     result = []
     for p in projects:
-        total, done = cuentas.get(p.id, (0, 0))
+        c = cuentas.get(p.id, {})
+        total, done = c.get("total", 0), c.get("hechas", 0)
         result.append({
             "name": p.name, "status": getattr(p.status, "value", p.status),
             "progress_pct": round(done / max(total, 1) * 100),

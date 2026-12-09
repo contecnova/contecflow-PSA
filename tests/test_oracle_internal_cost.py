@@ -14,8 +14,9 @@ from unittest.mock import MagicMock
 from app.services.ai_modules import _project_internal_cost
 
 
-def _mock_imp(user_id, hours, imp_date=None, cost_amount=None):
+def _mock_imp(user_id, hours, imp_date=None, cost_amount=None, project_id="p"):
     m = MagicMock()
+    m.project_id = project_id
     m.user_id = user_id
     m.hours = hours
     m.date = imp_date or date.today()
@@ -45,10 +46,11 @@ def _patch_db(imps, profiles):
     prof_q.all.return_value = profiles
     prof_q.filter.return_value = prof_q
 
-    def _query(model):
+    def _query(model, *columnas):
         from app.models.imputation import Imputation
         from app.models.user_cost import UserCostProfile
-        if model is Imputation:
+        # Punto 41 (09-12-2026): las imputaciones se piden por columnas (`Imputation.project_id`, ...).
+        if model is Imputation or getattr(model, "class_", None) is Imputation:
             return imp_q
         if model is UserCostProfile:
             return prof_q

@@ -666,3 +666,24 @@ def proyectos_para_exportar(db: Session, current_user):
         .order_by(Project.code)
         .all()
     )
+
+
+def contar_tareas(db: Session, project_ids: list, hoy: Optional[date] = None) -> dict:
+    """Tareas de cada proyecto contadas en SQL: `{project_id: {"total", "hechas", "vencidas"}}` (una consulta).
+
+    Punto 41 (09-12-2026, casos 4 y 5 de RENDIMIENTO): el asistente del portal, el resumen por voz y el estado de
+    proyecto de Nexus cargaban las tareas enteras (con sus imputaciones y comentarios) solo para contarlas.
+    «Vencida»: no hecha y con fecha límite anterior a `hoy`. Los proyectos sin tareas no aparecen.
+    """
+    if not project_ids:
+        return {}
+    hoy = hoy or timeutil.today()
+    hecha = Task.status == TaskStatus.done
+    filas = db.query(
+        Task.project_id, func.count(Task.id),
+        func.sum(case((hecha, 1), else_=0)),
+        func.sum(case((~hecha & Task.due_date.isnot(None) & (Task.due_date < hoy), 1), else_=0)),
+    ).filter(Task.project_id.in_(list(project_ids))).group_by(Task.project_id).all()
+    return {pid: {"total": total or 0, "hechas": hechas or 0, "vencidas": vencidas or 0}
+            for pid, total, hechas, vencidas in filas}
+

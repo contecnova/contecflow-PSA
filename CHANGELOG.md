@@ -101,6 +101,9 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
 - **Motor analítico (caso 3).** Cada métrica gobernada de un panel pasa de 24 a 17 consultas: el catálogo de la
   empresa se lee una vez por petición y la respuesta se prepara antes de confirmar el rastro (pregunta, recibo y
   auditoría se guardan igual).
+- **IA (caso 5).** El análisis del Oracle pasa de 62–163 consultas (crecía con proyectos, tickets y personas) a 14
+  fijas; la disponibilidad de recursos de Nexus de una consulta por persona a 3 fijas; el estado de proyecto de
+  Nexus, el resumen por voz y el asistente del portal cuentan las tareas en SQL en vez de cargarlas.
 
 ## BPM: las 29 plantillas del frontend sin sembrar, resueltas (PENDIENTE 38, 09-12-2026)
 

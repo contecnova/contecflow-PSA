@@ -285,15 +285,33 @@ def _project_internal_cost(db: Session, project_id: str) -> dict:
     donde ``coverage_pct`` indica qué porcentaje de las horas se calculó con
     datos reales (cost_amount o cost_profile) vs fallback global.
     """
+    return _costes_internos(db, [project_id])[project_id]
+
+
+def _costes_internos(db: Session, project_ids: list) -> dict:
+    """El coste interno de varios proyectos con dos consultas: `{project_id: {"cost_eur", "method", "coverage_pct"}}`.
+
+    Punto 41 (09-12-2026, casos 5 y 7 de RENDIMIENTO): antes, por proyecto, sus imputaciones enteras y sus perfiles
+    de coste (dos consultas por proyecto, y dos veces por proyecto en el Oracle). Ahora solo las columnas que usa el
+    cálculo, de todos los proyectos a la vez, y los perfiles de todas las personas implicadas.
+    """
     from app.models.user_cost import UserCostProfile
     from app.core.config import settings as _s
 
     fallback_rate = float(getattr(_s, "AI_REVENUE_HOURLY_RATE_FALLBACK", 85.0) or 85.0)
-    imps = db.query(Imputation).filter(Imputation.project_id == project_id).all()
+    por_proyecto: dict = {pid: [] for pid in project_ids}
+    if project_ids:
+        for imp in db.query(Imputation.project_id, Imputation.user_id, Imputation.hours, Imputation.cost_amount,
+                            Imputation.date).filter(Imputation.project_id.in_(list(set(project_ids)))).all():
+            por_proyecto[imp.project_id].append(imp)
+    profiles_by_user = _perfiles_por_usuario(db, UserCostProfile, [i for imps in por_proyecto.values() for i in imps])
+    return {pid: _coste_interno(imps, profiles_by_user, fallback_rate) for pid, imps in por_proyecto.items()}
+
+
+def _coste_interno(imps: list, profiles_by_user: dict, fallback_rate: float) -> dict:
+    """El coste interno de las imputaciones de un proyecto (ver `_project_internal_cost`)."""
     if not imps:
         return {"cost_eur": 0.0, "method": "no_data", "coverage_pct": 0.0}
-
-    profiles_by_user = _perfiles_por_usuario(db, UserCostProfile, imps)
 
     total_cost = 0.0
     real_hours = 0.0

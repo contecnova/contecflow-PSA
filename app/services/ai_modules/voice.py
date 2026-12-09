@@ -14,7 +14,6 @@ from app.models.ai_chat import (
 )
 from app.models.imputation import Imputation
 from app.models.project import Project
-from app.models.task import Task
 from app.core.segundo_plano import enviar_tarea
 from app.core import timeutil
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
@@ -231,11 +230,12 @@ def _voice_handle_get_summary(db, current_user, entities: dict, result: dict) ->
     """Handler para intent ``get_summary`` (sólo lectura)."""
     project = _voice_find_project_scoped(db, entities['project_name'], current_user)
     if project:
-        tasks = db.query(Task).filter(Task.project_id == project.id).all()
-        done = sum(1 for t in tasks if t.status == "done")
-        open_tasks = sum(1 for t in tasks if t.status != "done")
+        # Punto 41 (09-12-2026, caso 5): contadas en SQL (antes, las tareas enteras con imputaciones y comentarios).
+        from app.services.project_service import contar_tareas
+        c = contar_tareas(db, [project.id]).get(project.id, {})
+        total, done = c.get("total", 0), c.get("hechas", 0)
         result["action"] = _t(db, current_user, "resumen_proyecto", proyecto=project.name,
-                              pct=round(done / max(len(tasks), 1) * 100), abiertas=open_tasks, estado=project.status)
+                              pct=round(done / max(total, 1) * 100), abiertas=total - done, estado=project.status)
     else:
         result["action"] = _t(db, current_user, "proyecto_no_encontrado", nombre=entities['project_name'])
 

@@ -175,11 +175,10 @@ app/services/ai_chat/tool_execution/projects.py:hours = db.query(func.sum(Imputa
 app/services/ai_chat/tool_execution/projects.py:projects = db.query(Project).filter(
 app/services/ai_chat/tool_execution/projects.py:q = scope_projects_query(db.query(Project), db, user)  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/ai_chat/tool_execution/projects.py:risks_count = db.query(func.count(Risk.id)).filter(
-app/services/ai_chat/tool_execution/projects.py:tasks = db.query(Task).filter(Task.project_id == p.id).all()
 app/services/ai_chat/tool_execution/resources.py:for p in db.query(Project).filter(Project.id.in_(ids)).all()
 app/services/ai_chat/tool_execution/resources.py:for p in db.query(Project).filter(Project.id.in_({i.project_id for i in imps})).all()
 app/services/ai_chat/tool_execution/resources.py:for u in db.query(User).filter(User.id.in_({i.user_id for i in imps})).all()
-app/services/ai_chat/tool_execution/resources.py:hours = db.query(func.sum(Imputation.hours)).filter(
+app/services/ai_chat/tool_execution/resources.py:horas = dict(db.query(Imputation.user_id, func.sum(Imputation.hours)).filter(  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
 app/services/ai_chat/tool_execution/resources.py:nombres = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(ids)).all()}
 app/services/ai_chat/tool_execution/resources.py:pmap = {p.id: p.name for p in db.query(Project).filter(Project.id.in_(proj_ids)).all()}
 app/services/ai_chat/tool_execution/resources.py:q = db.query(CapacityPlan).filter(CapacityPlan.user_id.in_(_ids_de_personas(db, user)))  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
@@ -207,8 +206,7 @@ app/services/ai_copilot_service.py:cerrados = db.query(Project).filter(
 app/services/ai_copilot_service.py:entries = db.query(Imputation).filter(
 app/services/ai_copilot_service.py:objetivo = db.query(_User).filter(_User.id == user_id).first()
 app/services/ai_modules/_base.py:for fila in db.query(UserCostProfile).filter(
-app/services/ai_modules/_base.py:imps = db.query(Imputation).filter(Imputation.project_id == project_id).all()
-app/services/ai_modules/client_portal.py:cuentas = {pid: (total, hechas or 0) for pid, total, hechas in db.query(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
+app/services/ai_modules/_base.py:for imp in db.query(Imputation.project_id, Imputation.user_id, Imputation.hours, Imputation.cost_amount,  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
 app/services/ai_modules/client_portal.py:db.query(Imputation.date, Imputation.hours)
 app/services/ai_modules/client_portal.py:db.query(Invoice.issue_date, Invoice.total)
 app/services/ai_modules/client_portal.py:history = db.query(AIClientChatMessage).filter(
@@ -221,11 +219,10 @@ app/services/ai_modules/kb.py:q = db.query(KBArticle).filter(KBArticle.is_ai_gen
 app/services/ai_modules/kb.py:ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
 app/services/ai_modules/meetings.py:m = db.query(AIMeeting).options(joinedload(AIMeeting.actions)).filter(
 app/services/ai_modules/meetings.py:q = db.query(AIMeeting).options(joinedload(AIMeeting.actions))
-app/services/ai_modules/oracle.py:existing = db.query(AIPrediction).filter(
-app/services/ai_modules/oracle.py:h = db.query(func.sum(Imputation.hours)).filter(
-app/services/ai_modules/oracle.py:hours = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
-app/services/ai_modules/oracle.py:hours_total = db.query(func.sum(Imputation.hours)).filter(Imputation.project_id == p.id).scalar() or 0
-app/services/ai_modules/oracle.py:tasks = db.query(Task).filter(Task.project_id == p.id).all()
+app/services/ai_modules/oracle.py:for pred in db.query(AIPrediction).filter(  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
+app/services/ai_modules/oracle.py:for t in db.query(Task.project_id, Task.status, Task.due_date).filter(Task.project_id.in_(pids)).all():  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
+app/services/ai_modules/oracle.py:for uid, n, h in db.query(Imputation.user_id, semana, func.sum(Imputation.hours)).filter(  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
+app/services/ai_modules/oracle.py:self.horas = dict(db.query(Imputation.project_id, func.sum(Imputation.hours)).filter(  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
 app/services/ai_modules/predictions.py:for fila in db.query(modelo).filter(modelo.id.in_(ids)).all():
 app/services/ai_modules/predictions.py:pred = db.query(AIPrediction).filter(AIPrediction.id == pred_id).first()
 app/services/ai_modules/predictions.py:project = db.query(Project).filter(Project.id == project_id).first()
@@ -1423,9 +1420,6 @@ app/services/documentos/cumplimiento.py:fallidos = db.query(func.count(Document.
 app/services/documentos/cumplimiento.py:por_nivel = dict(db.query(func.coalesce(Document.clasificacion, "por_defecto"), func.count(Document.id))  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/documentos/enlaces.py:e = db.query(DocumentoEnlace).filter(DocumentoEnlace.id == enlace_id, DocumentoEnlace.documento_id == doc.id).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
 app/services/documentos/enlaces.py:fila = (db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id == doc.id,  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/documentos/enlaces.py:for e in db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id == doc.id)]  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/documentos/enlaces.py:if db.query(DocumentoEnlace.id).filter(DocumentoEnlace.documento_id == doc.id, DocumentoEnlace.entidad == entidad,  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/documentos/enlaces.py:if db.query(M.id).filter(M.id == entidad_id).first() is None:  ## revisado 01-12-2026: alias o subconsulta de un modelo; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/documentos/papelera.py:carpetas = db.query(DocumentoCarpeta).filter(DocumentoCarpeta.eliminado_lote == lote).all()  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/documentos/papelera.py:carpetas_por_lote = dict(db.query(DocumentoCarpeta.eliminado_lote, func.count(DocumentoCarpeta.id))
 app/services/documentos/papelera.py:docs = db.query(Document).filter(Document.carpeta_id.in_(ids), Document.eliminado_en.is_(None)).all()  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
@@ -2225,6 +2219,7 @@ app/services/project_service.py:activos = self.db.query(Project.id).filter(
 app/services/project_service.py:db.query(ProjectMember)
 app/services/project_service.py:db.query(UserModel)
 app/services/project_service.py:existing = db.query(ProjectMember).filter(
+app/services/project_service.py:filas = db.query(  ## revisado 09-12-2026 (punto 41): lote por IN de ids ya acotados a la empresa (proyectos, personas, tickets); filtro de sesion y RLS
 app/services/project_service.py:imp_rows = self.db.query(
 app/services/project_service.py:m = db.query(ProjectMember).filter(
 app/services/project_service.py:member_project_ids = db.query(ProjectMember.project_id).filter(  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
