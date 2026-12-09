@@ -81,6 +81,13 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Complejidad: refactorización de las funciones registradas (PENDIENTE 61, 09-12-2026; sin migración)
+
+Sin cambios de comportamiento: las funciones de `app/` por encima de complejidad 10 que estaban registradas como deuda en
+`tests/test_complejidad_no_empeora.py` (`CONOCIDAS`) se reescriben con funciones auxiliares con nombre, tablas y
+cláusulas de guarda; cada una se quita de la lista al bajar del umbral. Medido con `scripts/audit_complejidad.py`:
+**quedan 280 de 283** (exceso 1586, máximo 42). Módulos hechos: demanda/definicion.
+
 ## Redirecciones antiguas en una sola tabla (PENDIENTE 34, 09-12-2026; sin migración)
 
 - Las redirecciones de Ajustes (19, conservan `?consulta` y `#ancla`) y las de BI con parámetro (`/bi/<sección>`,

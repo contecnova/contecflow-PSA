@@ -183,113 +183,126 @@ def _destino_valido(defn: dict, destino: Optional[str]) -> bool:
     return destino in (None, "", "next", FIN_APROBADA, FIN_RECHAZADA) or fase(defn, destino) is not None
 
 
-def validar(defn: Any) -> list[dict]:
-    """Errores `{path, code}` de una definición. Lista vacía = válida."""
-    errores: list[dict] = []
-    if not isinstance(defn, dict):
-        return [{"path": "", "code": "definicion_no_es_objeto"}]
-    claves_campo = set()
+def _clave_unica(errores: list, ruta: str, clave: Any, vistas: set) -> None:
+    """`clave_invalida` si no tiene forma de clave; `clave_duplicada` si ya salió."""
+    if not isinstance(clave, str) or not _CLAVE.match(clave):
+        _err(errores, ruta, "clave_invalida")
+    elif clave in vistas:
+        _err(errores, ruta, "clave_duplicada")
+    vistas.add(clave)
+
+
+def _validar_campos(defn: dict, errores: list) -> set:
+    """Valida `fields[]` y devuelve las claves declaradas."""
+    claves_campo: set = set()
     for i, c in enumerate(campos(defn)):
         ruta = f"fields[{i}]"
-        k = c.get("key")
-        if not isinstance(k, str) or not _CLAVE.match(k):
-            _err(errores, f"{ruta}.key", "clave_invalida")
-        elif k in claves_campo:
-            _err(errores, f"{ruta}.key", "clave_duplicada")
-        claves_campo.add(k)
+        _clave_unica(errores, f"{ruta}.key", c.get("key"), claves_campo)
         if not nombre(c.get("label")):
             _err(errores, f"{ruta}.label", "nombre_obligatorio")
         if c.get("type", "text") not in TIPOS_DE_CAMPO:
             _err(errores, f"{ruta}.type", "tipo_campo_invalido")
         if c.get("owner", "client") not in ("client", "internal"):
             _err(errores, f"{ruta}.owner", "valor_invalido")
-    conocidos = claves_campo | {"title"}
-    for k in defn.get("submit_required") or []:
-        if k not in conocidos:
-            _err(errores, "submit_required", "campo_inexistente")
-    lista = fases(defn)
-    if not lista:
-        _err(errores, "phases", "sin_fases")
-    claves_fase = set()
-    for i, f in enumerate(lista):
-        ruta = f"phases[{i}]"
-        k = f.get("key")
-        if not isinstance(k, str) or not _CLAVE.match(k):
-            _err(errores, f"{ruta}.key", "clave_invalida")
-        elif k in claves_fase:
-            _err(errores, f"{ruta}.key", "clave_duplicada")
-        claves_fase.add(k)
-        if not nombre(f.get("name")):
-            _err(errores, f"{ruta}.name", "nombre_obligatorio")
-        if f.get("kind", "approval") not in FASES_KIND:
-            _err(errores, f"{ruta}.kind", "kind_invalido")
-        if not pasos(f):
-            _err(errores, f"{ruta}.steps", "sin_pasos")
-        claves_paso = set()
-        for j, p in enumerate(pasos(f)):
-            rp = f"{ruta}.steps[{j}]"
-            pk = p.get("key")
-            if not isinstance(pk, str) or not _CLAVE.match(pk):
-                _err(errores, f"{rp}.key", "clave_invalida")
-            elif pk in claves_paso:
-                _err(errores, f"{rp}.key", "clave_duplicada")
-            claves_paso.add(pk)
-            if p.get("mode", "approval") not in MODOS_DE_PASO:
-                _err(errores, f"{rp}.mode", "valor_invalido")
-            a = p.get("assignee") or {}
-            if a.get("type") not in TIPOS_DE_ASIGNADO:
-                _err(errores, f"{rp}.assignee", "asignado_invalido")
-            elif a.get("type") not in SIN_VALOR and not a.get("value"):
-                _err(errores, f"{rp}.assignee", "asignado_invalido")
-            if p.get("quorum", "any") not in QUORUMS:
-                _err(errores, f"{rp}.quorum", "valor_invalido")
-        for d in f.get("decisions") or []:
-            if d not in DECISIONES:
-                _err(errores, f"{ruta}.decisions", "decision_invalida")
-        for k2 in (f.get("required_fields") or []) + (f.get("internal_editable") or []):
-            if k2 not in conocidos:
-                _err(errores, f"{ruta}.required_fields", "campo_inexistente")
-        for n in f.get("notify") or []:
-            if n.get("event") not in EVENTOS or (n.get("to") or {}).get("type") not in DESTINOS_DE_AVISO:
-                _err(errores, f"{ruta}.notify", "aviso_invalido")
-        sla = f.get("sla_hours")
-        if sla not in (None, "") and (_numero(sla) is None or _numero(sla) < 0):
-            _err(errores, f"{ruta}.sla_hours", "valor_invalido")
-        if f.get("kind") == "gate":
-            g = f.get("gate") or {}
-            if not g.get("if_true") or not g.get("if_false"):
-                _err(errores, f"{ruta}.gate", "gate_sin_destinos")
-            for c in g.get("conditions") or []:
-                if c.get("op", "eq") not in OPERADORES:
-                    _err(errores, f"{ruta}.gate.conditions", "valor_invalido")
-    # Destinos: después de conocer todas las fases.
-    for i, f in enumerate(lista):
-        ruta = f"phases[{i}]"
-        for campo_destino in ("on_approve", "on_reject"):
-            if not _destino_valido(defn, f.get(campo_destino)):
-                _err(errores, f"{ruta}.{campo_destino}", "fase_inexistente")
-        for k2 in f.get("return_targets") or []:
-            if not fase(defn, k2):
-                _err(errores, f"{ruta}.return_targets", "fase_inexistente")
-        for k2 in ((f.get("segregation") or {}).get("not_actor_of_phases") or []):
-            if not fase(defn, k2):
-                _err(errores, f"{ruta}.segregation", "fase_inexistente")
-        if f.get("kind") == "gate":
-            g = f.get("gate") or {}
-            for d in ("if_true", "if_false"):
-                if g.get(d) and not _destino_valido(defn, g.get(d)):
-                    _err(errores, f"{ruta}.gate.{d}", "fase_inexistente")
-    for i, f in enumerate(lista):
-        ruta = f"phases[{i}]"
-        for c in ((f.get("condition") or {}).get("conditions") or []):
-            if c.get("op", "eq") not in OPERADORES:
-                _err(errores, f"{ruta}.condition", "valor_invalido")
-        esc = (f.get("escalation") or {}).get("to")
-        if esc and esc.get("type") not in TIPOS_DE_ASIGNADO:
-            _err(errores, f"{ruta}.escalation", "asignado_invalido")
-        for dec, destino in (f.get("targets") or {}).items():
-            if dec not in DECISIONES or not _destino_valido(defn, destino):
-                _err(errores, f"{ruta}.targets", "fase_inexistente")
+    return claves_campo
+
+
+def _asignado_valido(a: dict) -> bool:
+    if a.get("type") not in TIPOS_DE_ASIGNADO:
+        return False
+    return a.get("type") in SIN_VALOR or bool(a.get("value"))
+
+
+def _validar_pasos(f: dict, ruta: str, errores: list) -> None:
+    claves_paso: set = set()
+    for j, p in enumerate(pasos(f)):
+        rp = f"{ruta}.steps[{j}]"
+        _clave_unica(errores, f"{rp}.key", p.get("key"), claves_paso)
+        if p.get("mode", "approval") not in MODOS_DE_PASO:
+            _err(errores, f"{rp}.mode", "valor_invalido")
+        if not _asignado_valido(p.get("assignee") or {}):
+            _err(errores, f"{rp}.assignee", "asignado_invalido")
+        if p.get("quorum", "any") not in QUORUMS:
+            _err(errores, f"{rp}.quorum", "valor_invalido")
+
+
+def _sla_invalido(sla: Any) -> bool:
+    if sla in (None, ""):
+        return False
+    n = _numero(sla)
+    return n is None or n < 0
+
+
+def _validar_puerta(f: dict, ruta: str, errores: list) -> None:
+    if f.get("kind") != "gate":
+        return
+    g = f.get("gate") or {}
+    if not g.get("if_true") or not g.get("if_false"):
+        _err(errores, f"{ruta}.gate", "gate_sin_destinos")
+    for c in g.get("conditions") or []:
+        if c.get("op", "eq") not in OPERADORES:
+            _err(errores, f"{ruta}.gate.conditions", "valor_invalido")
+
+
+def _validar_listas_de_fase(f: dict, ruta: str, conocidos: set, errores: list) -> None:
+    """Decisiones, campos referenciados y avisos de una fase."""
+    for d in f.get("decisions") or []:
+        if d not in DECISIONES:
+            _err(errores, f"{ruta}.decisions", "decision_invalida")
+    for k2 in (f.get("required_fields") or []) + (f.get("internal_editable") or []):
+        if k2 not in conocidos:
+            _err(errores, f"{ruta}.required_fields", "campo_inexistente")
+    for n in f.get("notify") or []:
+        if n.get("event") not in EVENTOS or (n.get("to") or {}).get("type") not in DESTINOS_DE_AVISO:
+            _err(errores, f"{ruta}.notify", "aviso_invalido")
+
+
+def _validar_fase(f: dict, ruta: str, claves_fase: set, conocidos: set, errores: list) -> None:
+    _clave_unica(errores, f"{ruta}.key", f.get("key"), claves_fase)
+    if not nombre(f.get("name")):
+        _err(errores, f"{ruta}.name", "nombre_obligatorio")
+    if f.get("kind", "approval") not in FASES_KIND:
+        _err(errores, f"{ruta}.kind", "kind_invalido")
+    if not pasos(f):
+        _err(errores, f"{ruta}.steps", "sin_pasos")
+    _validar_pasos(f, ruta, errores)
+    _validar_listas_de_fase(f, ruta, conocidos, errores)
+    if _sla_invalido(f.get("sla_hours")):
+        _err(errores, f"{ruta}.sla_hours", "valor_invalido")
+    _validar_puerta(f, ruta, errores)
+
+
+def _validar_destinos(defn: dict, f: dict, ruta: str, errores: list) -> None:
+    """Destinos de una fase; se mira cuando ya se conocen todas las fases."""
+    for campo_destino in ("on_approve", "on_reject"):
+        if not _destino_valido(defn, f.get(campo_destino)):
+            _err(errores, f"{ruta}.{campo_destino}", "fase_inexistente")
+    for k2 in f.get("return_targets") or []:
+        if not fase(defn, k2):
+            _err(errores, f"{ruta}.return_targets", "fase_inexistente")
+    for k2 in ((f.get("segregation") or {}).get("not_actor_of_phases") or []):
+        if not fase(defn, k2):
+            _err(errores, f"{ruta}.segregation", "fase_inexistente")
+    if f.get("kind") == "gate":
+        g = f.get("gate") or {}
+        for d in ("if_true", "if_false"):
+            if g.get(d) and not _destino_valido(defn, g.get(d)):
+                _err(errores, f"{ruta}.gate.{d}", "fase_inexistente")
+
+
+def _validar_condicion_y_escalado(defn: dict, f: dict, ruta: str, errores: list) -> None:
+    for c in ((f.get("condition") or {}).get("conditions") or []):
+        if c.get("op", "eq") not in OPERADORES:
+            _err(errores, f"{ruta}.condition", "valor_invalido")
+    esc = (f.get("escalation") or {}).get("to")
+    if esc and esc.get("type") not in TIPOS_DE_ASIGNADO:
+        _err(errores, f"{ruta}.escalation", "asignado_invalido")
+    for dec, destino in (f.get("targets") or {}).items():
+        if dec not in DECISIONES or not _destino_valido(defn, destino):
+            _err(errores, f"{ruta}.targets", "fase_inexistente")
+
+
+def _validar_cierre(defn: dict, errores: list) -> None:
     for m in defn.get("execution") or []:
         if m not in MODOS_DE_EJECUCION:
             _err(errores, "execution", "valor_invalido")
@@ -298,6 +311,32 @@ def validar(defn: Any) -> list[dict]:
             _err(errores, f"on_close_actions[{i}].action", "valor_invalido")
         if a.get("when", "approved") not in ("approved", "rejected", "any"):
             _err(errores, f"on_close_actions[{i}].when", "valor_invalido")
+
+
+def validar(defn: Any) -> list[dict]:
+    """Errores `{path, code}` de una definición. Lista vacía = válida.
+
+    El orden de los errores es el de siempre: campos, `submit_required`, cada fase,
+    destinos (cuando ya se conocen todas las fases), condiciones/escalado y cierre.
+    """
+    if not isinstance(defn, dict):
+        return [{"path": "", "code": "definicion_no_es_objeto"}]
+    errores: list[dict] = []
+    conocidos = _validar_campos(defn, errores) | {"title"}
+    for k in defn.get("submit_required") or []:
+        if k not in conocidos:
+            _err(errores, "submit_required", "campo_inexistente")
+    lista = fases(defn)
+    if not lista:
+        _err(errores, "phases", "sin_fases")
+    claves_fase: set = set()
+    for i, f in enumerate(lista):
+        _validar_fase(f, f"phases[{i}]", claves_fase, conocidos, errores)
+    for i, f in enumerate(lista):
+        _validar_destinos(defn, f, f"phases[{i}]", errores)
+    for i, f in enumerate(lista):
+        _validar_condicion_y_escalado(defn, f, f"phases[{i}]", errores)
+    _validar_cierre(defn, errores)
     return errores
 
 
