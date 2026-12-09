@@ -852,6 +852,7 @@ Hasta la segunda auditoría de 2026-11 (hallazgo 16) estas variables se leían c
 | `WHISPER_LOCAL_MODEL` | `''` | Modelo del proveedor de STT (prevalece sobre WHISPER_MODEL). |
 | `WHISPER_LOCAL_LANGUAGE` | `'es'` | Idioma por defecto del proveedor de STT. |
 | `WHISPER_LOCAL_TIMEOUT_SEGUNDOS` | `300` | Tiempo máximo de Whisper local por audio (PENDIENTE 47; antes fijo en el código). |
+| `WHISPER_LOCAL_TIPO` | `''` | Tipo del STT local: `whisper` (openai-whisper) o `whisper.cpp`; vacío = por el nombre del binario (`whisper-cli` es whisper.cpp). PENDIENTE 47. |
 | `GEOIP_LOOKUP_ENABLED` | `False` | Envía la IP pública de cada inicio de sesión o refresco a GEOIP_LOOKUP_URL (tercero; desactivado por defecto desde el 23-11-2026 por el RGPD: requiere base jurídica, registro de actividades y contrato de encargado). |
 | `GEOIP_LOOKUP_URL` | `'https://ipapi.co/{ip}/json/'` | Servicio de geolocalización por IP; se sustituye `{ip}`. |
 | `GEOIP_CACHE_TTL_SECONDS` | `86400` | Caché por IP de las respuestas de geolocalización (s). |

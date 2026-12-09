@@ -56,3 +56,32 @@ class STTProvider(abc.ABC):
         language: Optional[str] = None,
     ) -> STTResult:
         """Transcribe el audio recibido. Lanza ``STTError`` en fallo."""
+
+
+def cuerpo_de_transcripcion(proveedor: str, resp, etiqueta: str = "") -> dict:
+    """El JSON de un `POST …/audio/transcriptions` (OpenAI y compatibles) o `STTError` (PENDIENTE 47, 09-12-2026).
+
+    Probado contra whisper.cpp `whisper-server` en Docker: ante un audio ilegible responde **200** con
+    `{"error": "failed to read audio data"}`; OpenAI responde 4xx con `{"error": {"message": …}}`; un proxy delante
+    puede devolver HTML. Antes el 200 con `error` se tomaba por «audio sin habla» y una respuesta que no era JSON
+    escapaba como `ValueError`, sin pasar al proveedor de reserva. El cuerpo remoto va solo al log, no al mensaje.
+    """
+    import logging
+
+    quien = etiqueta or proveedor
+    if resp.status_code != 200:
+        logging.getLogger(__name__).info("STT %s: HTTP %s %s", quien, resp.status_code, resp.text[:300])
+        raise STTError(proveedor, f"{quien} devolvió {resp.status_code}", status_code=resp.status_code)
+    try:
+        cuerpo = resp.json()
+    except ValueError as exc:
+        logging.getLogger(__name__).info("STT %s: respuesta no JSON %s", quien, resp.text[:300])
+        raise STTError(proveedor, f"{quien}: respuesta no JSON", status_code=502) from exc
+    if not isinstance(cuerpo, dict):
+        raise STTError(proveedor, f"{quien}: respuesta inesperada", status_code=502)
+    error = cuerpo.get("error")
+    if error:
+        motivo = error.get("message") if isinstance(error, dict) else error
+        logging.getLogger(__name__).info("STT %s: error en la respuesta: %s", quien, str(motivo)[:300])
+        raise STTError(proveedor, f"{quien}: el servidor no pudo transcribir el audio", status_code=422)
+    return cuerpo

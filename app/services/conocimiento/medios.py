@@ -206,6 +206,14 @@ def _faster_whisper(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[
             "duracion_s": getattr(info, "duration", None), "aproximada": False}
 
 
+def segmentos_de_whisper_cpp(datos: dict) -> dict:
+    """El JSON de `whisper-cli -oj` (`transcription[].offsets` en ms y `result.language`) con la forma de openai-whisper."""
+    segmentos = [{"start": (t.get("offsets") or {}).get("from", 0) / 1000.0,
+                  "end": (t.get("offsets") or {}).get("to", 0) / 1000.0, "text": t.get("text") or ""}
+                 for t in datos.get("transcription") or []]
+    return {"segments": segmentos, "language": (datos.get("result") or {}).get("language")}
+
+
 def _whisper_cli(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[dict]:
     from app.core.config import settings
     binario = settings.WHISPER_LOCAL_BIN or settings.WHISPER_BIN or "whisper"
@@ -217,15 +225,23 @@ def _whisper_cli(raw: bytes, nombre: str, idioma: Optional[str]) -> Optional[dic
         ruta = os.path.join(td, f"entrada{ext}")
         with open(ruta, "wb") as f:
             f.write(raw)
-        cmd = [binario, ruta, "--model", modelo, "--output_format", "json", "--output_dir", td]
-        if idioma:
-            cmd += ["--language", idioma]
+        from app.services.stt.whisper_local_stt import es_whisper_cpp
+        cpp = es_whisper_cpp(binario)
+        if cpp:  # PENDIENTE 47: whisper.cpp (`whisper-cli`) tiene otras opciones y otro JSON (probado en Docker)
+            cmd = [binario, "-m", modelo, "-oj", "-of", os.path.join(td, "entrada"), "-np", "-f", ruta,
+                   "-l", idioma or "auto"]
+        else:
+            cmd = [binario, ruta, "--model", modelo, "--output_format", "json", "--output_dir", td]
+            if idioma:
+                cmd += ["--language", idioma]
         subprocess.run(cmd, check=True, capture_output=True, timeout=3600)
         salida = os.path.join(td, "entrada.json")
         if not os.path.exists(salida):
             return None
         with open(salida, encoding="utf-8") as f:
             datos = json.load(f)
+    if cpp:
+        datos = segmentos_de_whisper_cpp(datos)
     lista = _segmentos_de(datos.get("segments"))
     return {"proveedor": f"whisper:{modelo}", "segmentos": lista, "idioma": datos.get("language") or idioma,
             "duracion_s": lista[-1]["fin"] if lista else None, "aproximada": False}
@@ -256,10 +272,12 @@ def _servidor_local(db, org, raw: bytes, nombre: str, idioma: Optional[str]) -> 
         datos["language"] = idioma
     ficheros = {"file": ("audio.wav", audio, "audio/wav") if audio else (nombre or "medio", raw,
                                                                        "application/octet-stream")}
-    r = httpx.post(f"{url}/audio/transcriptions", data=datos, files=ficheros,
-                   timeout=outbound_ai_timeout(db, default=3600))
-    r.raise_for_status()
-    cuerpo = r.json()
+    from app.core.reintentos_http import con_reintentos
+    from app.services.stt.base import cuerpo_de_transcripcion
+    # PENDIENTE 47: 429/503 con `Retry-After` se reintentan; un 200 con `error` (whisper.cpp) es un fallo, no vacío.
+    r = con_reintentos(lambda: httpx.post(f"{url}/audio/transcriptions", data=datos, files=ficheros,
+                                          timeout=outbound_ai_timeout(db, default=3600)), que="STT local")
+    cuerpo = cuerpo_de_transcripcion("local", r)
     lista = _segmentos_de(cuerpo.get("segments"))
     aproximada = False
     if not lista and (cuerpo.get("text") or "").strip():

@@ -45,9 +45,19 @@ services:
     ports: ["127.0.0.1:16443:6443"]
 
   whisper:
-    # Servidor de Whisper (faster-whisper) con la API de OpenAI (/v1/audio/transcriptions):
-    # lo usa el proveedor STT `openai` con OPENAI_API_URL apuntando aquí. Descarga el modelo
-    # de Hugging Face la primera vez que el test lo pide (necesita salida a huggingface.co).
-    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
-    ports: ["127.0.0.1:18000:8000"]
+    # whisper.cpp `whisper-server` con la ruta de OpenAI (/v1/audio/transcriptions): lo usan el STT `ia`
+    # (proveedor `stt_local` del centro de IA), el `openai` con OPENAI_API_URL apuntando aquí y el servidor
+    # local de la base de conocimiento. El modelo tiny (75 MB) se baja de Hugging Face la primera vez a
+    # ./salida/whisper (o se copia si la imagen ya lo trae). PENDIENTE 47, agente W2 (09-12-2026).
+    image: ${WHISPER_CPP_IMAGE:-ghcr.io/ggml-org/whisper.cpp:main@sha256:35c7069e5693ef8064dc9edb4b1ce2bdb4298ce312fe19525391a20e1eccdc03}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        [ -s /modelos/ggml-tiny.bin ] || cp models/ggml-tiny.bin /modelos/ 2>/dev/null
+        || ./models/download-ggml-model.sh tiny /modelos;
+        exec ./build/bin/whisper-server -m /modelos/ggml-tiny.bin --host 0.0.0.0 --port 8080
+        --inference-path /v1/audio/transcriptions
+    volumes:
+      - ./salida/whisper:/modelos
+    ports: ["127.0.0.1:18000:8080"]
     profiles: ["stt"]

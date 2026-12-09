@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 from typing import Optional
 
-from app.services.stt.base import STTError, STTProvider, STTResult
+from app.services.stt.base import STTError, STTProvider, STTResult, cuerpo_de_transcripcion
 
 logger = logging.getLogger(__name__)
 
@@ -106,18 +106,19 @@ class HubSTTProvider(STTProvider):
         datos = {"model": self._modelo}
         if language:
             datos["language"] = language
+        from app.core.reintentos_http import con_reintentos
         try:
-            resp = _http("POST", f"{base}/audio/transcriptions",
-                         headers={"Authorization": f"Bearer {clave}"} if clave else {},
-                         files={"file": (filename, audio_bytes, content_type or "audio/wav")}, data=datos,
-                         timeout=espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS"))
+            # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (reintentos comunes de los conectores).
+            resp = con_reintentos(lambda: _http(
+                "POST", f"{base}/audio/transcriptions",
+                headers={"Authorization": f"Bearer {clave}"} if clave else {},
+                files={"file": (filename, audio_bytes, content_type or "audio/wav")}, data=datos,
+                timeout=espera_de_ia("OUTBOUND_AI_TIMEOUT_SECONDS")), que=f"STT {tipo}")
         except httpx.TimeoutException as exc:
             raise STTError(self.name, "Timeout esperando respuesta", status_code=504) from exc
         except Exception as exc:  # noqa: BLE001
-            raise STTError(self.name, f"Error de red: {exc}") from exc
-        if resp.status_code != 200:
-            raise STTError(self.name, f"{tipo} devolvió {resp.status_code}", status_code=resp.status_code)
-        texto = (resp.json().get("text") or "").strip()
+            raise STTError(self.name, f"Error de red: {type(exc).__name__}") from exc
+        texto = (cuerpo_de_transcripcion(self.name, resp, tipo).get("text") or "").strip()
         if not texto:
             raise STTError(self.name, "Resultado vacío (audio sin habla detectable)", status_code=422)
         return STTResult(text=texto, provider=f"{self.name}:{tipo}", model=self._modelo, language=language)

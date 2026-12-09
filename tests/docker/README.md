@@ -7,7 +7,7 @@ Decisión del usuario: [DECISIONES §8](../../docs/DECISIONES.md). La tabla de q
 
 ```bash
 docker compose -f tests/docker/docker-compose.yml up -d            # alertmanager, greenmail, openssh, k3s
-docker compose -f tests/docker/docker-compose.yml --profile stt up -d whisper   # opcional: STT (descarga el modelo)
+docker compose -f tests/docker/docker-compose.yml --profile stt up -d whisper   # opcional: STT whisper.cpp (baja el modelo tiny, 75 MB)
 .venv/bin/python -m pytest -m docker tests/docker -p no:cacheprovider
 .venv/bin/python -m pytest -m red_publica -p no:cacheprovider     # BCE, NVD, OSV, EPSS, KEV (internet, sin clave)
 docker compose -f tests/docker/docker-compose.yml down -v
@@ -21,7 +21,12 @@ docker compose -f tests/docker/docker-compose.yml down -v
 - Las credenciales del compose son solo de prueba (`clave-de-prueba`). No hay ningún secreto real.
 - El test de Alertmanager levanta un receptor en el puerto 18099 del equipo. El contenedor llega a él por
   `host.docker.internal` (`host-gateway`).
-- `tests/docker/salida/` (por ejemplo, el kubeconfig de k3s) no va a git.
+- `tests/docker/salida/` (el kubeconfig de k3s, el modelo de Whisper) no va a git (`.gitignore`).
+- STT (`test_stt_whisper_docker.py`): whisper.cpp `whisper-server` con `--inference-path /v1/audio/transcriptions`.
+  El test de `whisper-cli` lo ejecuta con `docker run` sobre la misma imagen, con la carpeta temporal compartida.
+  Si tu red no llega a `ghcr.io`, cualquier imagen de whisper.cpp con `build/bin/whisper-server` sirve:
+  `WHISPER_CPP_IMAGE=mirror.gcr.io/mukesh20120/whisper-tiny:1.0.1` (la usada el 09-12; trae el modelo tiny con el
+  SHA1 oficial `bd577a113a864445d4c299885e0cb97d4ba92b5f`, compruébalo con `sha1sum tests/docker/salida/whisper/ggml-tiny.bin`).
 
 ## GitLab CE: «Del ticket al PR» con GitLab (PENDIENTE 45)
 

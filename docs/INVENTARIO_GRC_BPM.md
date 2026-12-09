@@ -197,6 +197,12 @@ la propia empresa (`stt/hub_stt.py`). RGPD: en reuniones sin STT externo permiti
 lo confidencial sigue sin salir a vectores externos (D6). Gasto: los vectores de un proveedor de IA quedan en
 `ai_usage_logs` (módulo `vectores`) y suman al tope diario. Vigilante: `tests/test_ia_agnostica_vigilante.py`.
 
+**Voz a texto probada contra whisper.cpp en Docker (PENDIENTE 47, 09-12-2026, agente W2, sin migración).** RGPD: el
+texto de error del proveedor (que puede repetir parte de lo enviado) ya no llega a la pantalla ni a la respuesta de la
+API, solo al log; el STT `whisper_local` con whisper.cpp funciona de verdad, así que el audio puede quedarse en el
+servidor sin proveedor externo. Sin datos nuevos ni cambio de proceso (BPM igual); el uso y el coste siguen en
+`ai_usage_logs` (módulo `voice`). Pruebas: `tests/docker/test_stt_whisper_docker.py`, `tests/test_stt_respuestas_2026_12_09.py`.
+
 **Capacidades, privilegios y SoD (PENDIENTE 59, 09-12-2026, sin migración).** Revisión medida de toda la API
 (`scripts/revision_de_privilegios.py`, vigilante `tests/test_revision_de_privilegios_2026_12_09.py`): 3 168 pares;
 129 escrituras sin capacidad, todas con control de objeto; 55 lecturas sensibles abiertas (23 huecos); 70

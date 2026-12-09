@@ -13,7 +13,7 @@ from typing import Optional
 import httpx
 
 from app.core.config import settings
-from app.services.stt.base import STTError, STTProvider, STTResult
+from app.services.stt.base import STTError, STTProvider, STTResult, cuerpo_de_transcripcion
 import logging
 from app.services.settings_service import outbound_ai_timeout
 
@@ -62,27 +62,22 @@ class OpenAISTTProvider(STTProvider):
         if language:
             data["language"] = language
 
+        from app.core.reintentos_http import con_reintentos
         try:
             with httpx.Client(timeout=outbound_ai_timeout(default=60)) as client:
-                resp = client.post(
+                # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (reintentos comunes de los conectores).
+                resp = con_reintentos(lambda: client.post(
                     f"{self._base_url}/audio/transcriptions",
                     headers={"Authorization": f"Bearer {self._api_key}"},
                     files={"file": (filename, audio_bytes, content_type or "audio/wav")},
                     data=data,
-                )
+                ), que="STT openai")
         except httpx.TimeoutException as exc:
             raise STTError(self.name, "Timeout esperando respuesta", status_code=504) from exc
         except Exception as exc:
-            raise STTError(self.name, f"Error de red: {exc}") from exc
+            raise STTError(self.name, f"Error de red: {type(exc).__name__}") from exc
 
-        if resp.status_code != 200:
-            raise STTError(
-                self.name,
-                f"API devolvió {resp.status_code}: {resp.text[:200]}",
-                status_code=resp.status_code,
-            )
-
-        text = (resp.json().get("text") or "").strip()
+        text = (cuerpo_de_transcripcion(self.name, resp).get("text") or "").strip()
         if not text:
             raise STTError(self.name, "Resultado vacío (audio sin habla detectable)", status_code=422)
 

@@ -280,6 +280,14 @@ código listo para meter la credencial. Tabla medida en
   `tests/docker`, perfil `stt`.
 - **Reuniones.** Los conectores de Teams, Zoom y Meet y los bots de Recall reintentan el 429 con `Retry-After`. Teams
   lee el calendario entero siguiendo `@odata.nextLink`; antes llegaban como mucho 50 eventos.
+- **Voz a texto (STT) probada contra whisper.cpp real en Docker** (agente W2; completa lo de «Whisper local»). El servicio `whisper` del compose de
+  pruebas pasa a ser `whisper-server` de whisper.cpp con la ruta de OpenAI y el modelo tiny. Arreglos: un audio
+  ilegible ya no se toma por «audio sin habla» (whisper.cpp responde 200 con `error`; ahora es «no se pudo
+  transcribir», 422); una respuesta que no es JSON (un proxy con HTML) ya no corta la cadena de proveedores de
+  reserva; el texto de error del proveedor ya no llega a la pantalla (va al log); 429 y 503 con `Retry-After` se
+  reintentan (reintentos comunes) en el STT `ia`, el `openai` y el servidor local de la base de conocimiento. La base de
+  conocimiento también usa ahora las opciones y el JSON de `whisper-cli`. whisper.cpp se detecta por el nombre del binario o con el ajuste
+  nuevo `WHISPER_LOCAL_TIPO`; el tiempo máximo es `WHISPER_LOCAL_TIMEOUT_SEGUNDOS`.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 
