@@ -73,3 +73,4 @@
 /* Formas de GrupoDeOpciones además de las tarjetas (`ds-opciones`). */
 .ui-opciones-lista { display: flex; flex-direction: column; gap: var(--space-2); }
 .ui-opciones-fila { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+.ui-opciones-chips { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }

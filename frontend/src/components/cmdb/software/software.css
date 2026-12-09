@@ -31,7 +31,7 @@ ul.sw-incumplimientos { list-style: none; display: flex; flex-direction: column;
 
 /* Árbol de dependencias */
 .sw-arbol, .sw-arbol ul { list-style: none; margin: 0; padding: 0; }
-.sw-arbol ul { padding-left: var(--space-6); border-left: 1px solid var(--border); margin-left: var(--space-3); }
+.sw-arbol ul { padding-left: var(--space-6); border-left: 1px solid var(--surface-4); margin-left: var(--space-3); }
 .sw-nodo { padding: var(--space-0-5) 0; }
 .sw-nodo__fila { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); min-height: 30px; }
 .sw-nodo__hueco { display: inline-block; width: 28px; flex: none; }

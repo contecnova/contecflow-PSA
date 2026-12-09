@@ -46,7 +46,7 @@ Fuera de `components/ui` no se escribe marcado propio para lo que resuelve el ki
 | Barra de filtros bajo la cabecera | `BarraDeFiltros acciones={…}` (`ds-toolbar`) | `<div className="mi-toolbar">` |
 | Desplegable | `Select` (con `label` en formularios; `suelto` en barras y celdas; `tamano="sm"`; opciones por `options` o como hijos) | `<select>` (tampoco `<select className="ds-input">`) |
 | Casilla / interruptor | `Checkbox` (`indeterminado`, `ayuda`, `tarjeta`, `chip`), `Radio chip`, `Switch` (ajuste que se aplica al momento) | `<input type="checkbox">`, `.x-chip` sobre una casilla, interruptor dibujado a mano |
-| Varias opciones con leyenda | `GrupoDeOpciones` (`tipo` `radio` o `checkbox`; `forma` `tarjetas`, `lista` o `fila`) | `<fieldset>` + `<input type="radio">` |
+| Varias opciones con leyenda | `GrupoDeOpciones` (`tipo` `radio` o `checkbox`; `forma` `tarjetas`, `lista`, `fila` o `chips`) | `<fieldset>` + `<input type="radio">` |
 | Estado / etiqueta | `StatusBadge kind="…"`, o `Badge label="approved"` / `<Badge tono="warning">…</Badge>` (la misma pastilla `ds-pill`) | `.mi-badge`, `.pill`, `.chip` propios |
 | Tabla de datos | `Tabla` | `<table>` |
 | Tabla con celdas combinadas o grupos de filas | `TablaSimple` (mismo estilo; dentro, `<thead>/<tbody>/<tr>/<td>`) + `CeldaEditable` si se edita | `<table className="contecflow-table">` |
@@ -205,7 +205,7 @@ Regla completa: `docs/GUIA_DE_DISENO.md` §8.1.1 y §11.
 - **09-12-2026 (PENDIENTE 56, deuda del kit a cero)**: `Chip` gana `href`/`target` (enlace a otra pantalla, con `rel` seguro),
   `alternable={false}` (el `onClick` navega o abre: sin `aria-pressed`), `ariaLabel` (reacción «👍 3») y `compacta` (dentro de
   un texto, p. ej. el chip vivo del cuaderno). `Checkbox`/`Radio` ganan `chip` (`ui-casilla--chip`: días de la semana,
-  canales, modos; marcada en acento). Tests en `src/__tests__/kitPiezasNuevas.test.tsx`.
+  canales, modos; marcada en acento) y `GrupoDeOpciones forma="chips"`. Tests en `src/__tests__/kitPiezasNuevas.test.tsx`.
 - **Pastillas**: toda pastilla de estado es `StatusBadge` (`kind`, `color` para el color de un dato, `outline`, `caps={false}` para etiquetas de texto); filtro o etiqueta con aspa, `Chip`; contador, `Contador`.
 - Lo vigila `scripts/kit/comprobarEstados.mjs` (sección `estados`: `pastillaPropia`, `cargaAMano`, `vacioAMano`, `avisoPropio`). Regla completa: `docs/GUIA_DE_DISENO.md` §8.4 y §8.6.
 

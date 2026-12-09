@@ -222,12 +222,12 @@ es opcional y vacío por defecto.
 
 ### 4.1 Familias
 
-- **Texto:** `--font-sans` = DM Sans, luego Geist y la del sistema. El tema
-  `freight` invierte el orden (Geist primero).
-- **Monoespaciada:** `--font-mono` = Geist Mono, luego Space Mono. Para
+- **Texto:** `--font-sans` = Geist y la del sistema, en todos los temas (09-12-2026, PENDIENTE 56: fuera DM Sans,
+  que solo usaban los temas distintos del de por defecto `freight`).
+- **Monoespaciada:** `--font-mono` = Geist Mono y la monoespaciada del sistema. Para
   números de registro, código, horas y claves.
-- Se cargan de Google Fonts desde `index.css` (DM Sans 400–800, Geist 300–800,
-  Geist Mono 400–500 y Space Mono 400/700).
+- Se sirven desde el propio host con `@fontsource` (`src/fuentes.ts`): Geist 400–800 y Geist Mono 400–500.
+  Vigilante: `src/__tests__/guiaLoQueQuedaACero.test.ts`.
 
 ### 4.2 Escala
 
@@ -594,8 +594,10 @@ Ahora el ancho lo da el kit, nunca la pantalla.
   ficha de PIR (la carga con su `Spinner` va igual de ancha para que no salte); ficha de software y detalle de hallazgo
   (pestañas y tablas); plan de riesgo de software (tabla de 7 columnas); certificaciones: aplicabilidad (3 tablas) y NIS2
   (relojes + tabla de comunicaciones de 5 columnas); dibujo del cuaderno (el lienzo fija el ancho); adjunto del chat
-  (vista previa); traza de la instancia BPM. Un `xl` nuevo exige subir a mano el cupo `modalXl` de `kit-pendientes.json` y
-  apuntar aquí el motivo.
+  (vista previa); traza de la instancia BPM; y, desde el 09-12-2026, plan de auditoría de certificaciones (agenda editable
+  en tabla de 7 columnas y tabla de muestras). Desde el 09-12-2026 (PENDIENTE 56) no son cupo de deuda: están, con su
+  motivo y cuántos, en `XL_PERMITIDOS` de `scripts/kit/comprobarModales.mjs`. Un `xl` nuevo o de más cuenta como
+  `modalXl`: se baja a `lg` o se añade a mano a `XL_PERMITIDOS` con su motivo, y aquí.
 - Atrapa el foco, cierra con Esc y al pulsar fuera, y devuelve el foco al elemento que lo abrió. Lleva `role="dialog"` y `aria-modal`.
 - **Estructura:** título (16 px, 700), subtítulo opcional, el contenido y el **pie**.
 - **Pie:** `PieDeModal` del kit (o la prop `footer` de `Modal`/`PortalModal`, que lo pinta igual): línea fina arriba, botones
@@ -1277,11 +1279,14 @@ especificidad ni del orden de carga. En una solución nueva, igual.
 
 ## 15. Defectos: arreglados y lo que no se debe copiar
 
-Medido el 02-11-2026. Los puntos 1 a 8, 10 a 12, 16, 18 y 19 eran defectos de
+Medido el 02-11-2026. Los puntos 1 a 8, 10 a 19 eran defectos de
 contecflow y **están arreglados** en contecflow; se dejan aquí con la medida de
 antes y la de después, porque una solución nueva que copie código antiguo los
 puede traer de vuelta. El 9 se corrigió en la guía corta. Los puntos 13, 14,
-15 y 17 siguen en contecflow: **no se deben copiar**.
+15 y 17 se cerraron el 09-12-2026 (PENDIENTE 56); con ellos, la deuda registrada
+del kit (`frontend/kit-pendientes.json`) quedó a **0** (al empezar: cupo de 67 en 46
+ficheros más 1 `modalXl` nuevo por encima del cupo; 73 en 55 cuando se abrió el punto; medido con
+`node scripts/kit_pendientes.mjs`).
 
 ### Arreglados
 
@@ -1302,15 +1307,16 @@ puede traer de vuelta. El 9 se corrigió en la guía corta. Los puntos 13, 14,
 | 16 | Las fechas salían siempre en formato español | `fmtDate` fijaba `dd/MM/yyyy` y el locale `es` | `Intl.DateTimeFormat` en el idioma activo (apartado 10), en `fmtDate`, `fmtDateTime`, `fmtMonth`, `fmtRelative` y el `fmtDate` del Service Desk |
 | 18 | Fechas y números formateados a mano, fuera de `fmtDate`, seguían en español; `fmtNumber` y `fmtCurrency` fijaban `es-ES` | Medido el 03-11-2026 sobre 318 ficheros `.ts`/`.tsx` de `src` (sin pruebas): 64 `toLocale(Date\|Time)?String('es-ES'\|'es')` en 33 ficheros, 9 `Intl.NumberFormat`/`DateTimeFormat('es-ES')` en 4 y 7 `lang === 'en' ? 'en-US' : 'es-ES'` (el chino salía en español) en 5 | 0, 0 y 0. Todos pasan por `localeActivo()` (apartado 10), también las 40 llamadas sin locale (`toLocaleString()` y familia, en 22 ficheros) que usaban el idioma del navegador en vez del de la interfaz: ahora 0 |
 | 19 | Filas de pestañas hechas a mano en páginas, sin teclado | 9 filas `role="tablist"` fuera de `Tabs` y `PortalTabs`, en 8 ficheros; 0 con flechas; dos con `aria-pressed` en vez de `aria-selected` | 9 de 9 con `useTabListKeys`: una sola en el orden de Tab, flechas, Inicio y Fin. Mismo aspecto; `.ds-segmented` pinta también `[aria-selected="true"]` |
+| 13 | Casi todo el estilo iba en línea | 11.508 `style={{` en 220 ficheros el 02-11-2026; 648 en 144 ficheros el 16-11-2026 | 374 `style={{` en 139 ficheros, **todos** solo con variables CSS calculadas (lo permitido): `estiloEnLineaNoVariable` 0 en `kit-pendientes.json` y en la regla `contec/solo-variables-css-en-style` |
+| 14 | Cada pantalla redefinía sus `IS` y `LS` | Decenas de ficheros el 02-11-2026; 5 el 16-11-2026 (`IS_BASE`/`LS_BASE` del Service Desk y `IS`/`LS` de reglas de enrutado) | 0: los campos llevan la prop `label` del kit (`Select`, `Input`, `GrupoDeOpciones forma="chips"` para los días); vigilante `src/__tests__/guiaLoQueQuedaACero.test.ts` |
+| 15 | Tres capas de alias de color (`--bg`, `--surface`, `--color-background-primary`…) | 7 alias de compatibilidad + 21 `--color-*` en `:root` y `--bg` redefinido en 5 temas; usos: 62 `var(--border)` y 2 `var(--bg)` | 0 alias definidos y 0 usos: `--surface-4` y `--surface-0` (en cada tema `--bg` era igual a su `--surface-0`); vigilante en el mismo test |
+| 17 | Tres familias de fuente cargadas | DM Sans, Geist y Geist Mono: en latín 12 ficheros y 152 KB (DM Sans 5 / 69 KB, Geist 5 / 64 KB, Geist Mono 2 / 19 KB) | Geist y Geist Mono: 7 ficheros y 83 KB. Todos los temas con Geist, la del tema por defecto `freight` (cambio visible en los otros cinco) |
 
 ### Lo que queda y no se debe copiar
 
-| # | Qué pasa en contecflow | Medida | En una solución nueva |
-|---|---|---|---|
-| 13 | Casi todo el estilo va en línea | 11.508 `style={{` en 220 ficheros el 02-11-2026; 648 en 144 ficheros `.tsx`/`.jsx` el 16-11-2026 (incluidos los que solo pasan variables CSS, que son lo permitido) | Componentes y clases desde el principio; en `style`, solo variables CSS (`contec/solo-variables-css-en-style`) |
-| 14 | Cada pantalla redefine sus `IS` y `LS` | El mismo objeto copiado en decenas de ficheros el 02-11-2026; 5 ficheros el 16-11-2026 | `.ds-input` y `.ds-field__label`, o un `<Field>` |
-| 15 | Tres capas de alias de color (`--bg`, `--surface`, `--color-background-primary`…) | Heredadas de versiones anteriores | Un solo nombre por token |
-| 17 | Cuatro familias de fuente cargadas | DM Sans, Geist, Geist Mono y Space Mono, con varios pesos. Recortado el 03-11-2026: fuera Space Mono (sólo era respaldo de Geist Mono) y el 300 de Geist (0 usos); en latín, de 10 ficheros y 148 KB a 6 y 121 KB. Quedan tres familias porque `freight` usa Geist y los demás temas DM Sans | Una familia de texto y una monoespaciada, sólo con los pesos usados (en contecflow: 400, 500, 600, 700 y 800) |
+Nada desde el 09-12-2026: los puntos 13, 14, 15 y 17 están en la tabla de arreglados. En una solución nueva, lo mismo
+desde el principio: componentes y clases (en `style`, solo variables CSS), `<Field>`/prop `label` del kit, un solo nombre
+por token y una familia de texto más una monoespaciada, solo con los pesos usados.
 
 **Arreglado después (03-11-2026):** `--danger` no llegaba a 4,5 sobre
 `surface-3` en freight (4,36) ni sobre `surface-1` en el claro (4,41), y el

@@ -14,7 +14,7 @@ import { DialogoDeVersionesDeContenido } from '../../components/traduccion/Versi
 import { COLOR_CATEGORIA_POR_DEFECTO, COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
 import { sdCatalogApi, sdGroupsApi, approvalsApi } from '../../services/api'
 import { PBadge, etiquetaSd } from './sdUtils'
-import { type Cat, IS_BASE, LS_BASE, PRIORITY_LABEL_MAP, type Svc, type Traduciendo, useAvisoDeDesactualizadas } from './ConfigTabComun'
+import { type Cat, PRIORITY_LABEL_MAP, type Svc, type Traduciendo, useAvisoDeDesactualizadas } from './ConfigTabComun'
 
 // ── Catalog Config ────────────────────────────────────────────────────────────
 export function CatalogConfig() {
@@ -72,8 +72,6 @@ export function CatalogConfig() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const IS = IS_BASE
-  const LS = LS_BASE
 
   return (
     <div>
@@ -131,25 +129,25 @@ export function CatalogConfig() {
 
       {showNewCat && (
         <NewCategoryModal onClose={() => { setShowNewCat(false); camposCat.limpiar() }}
-          onSave={d => createCat(d)} isPending={creatingCat} IS={IS} LS={LS} errorDe={camposCat.de} />
+          onSave={d => createCat(d)} isPending={creatingCat} errorDe={camposCat.de} />
       )}
       {editingCat && (
         <NewCategoryModal
           initial={editingCat}
           onClose={() => { setEditingCat(null); camposCat.limpiar() }}
           onSave={d => updateCat({id: editingCat.id, ...d})}
-          isPending={false} IS={IS} LS={LS} errorDe={camposCat.de} />
+          isPending={false} errorDe={camposCat.de} />
       )}
       {showNewSvc && (
         <NewServiceModal catalog={catalog} onClose={() => { setShowNewSvc(false); camposSvc.limpiar() }}
-          onSave={d => createSvc(d)} isPending={creatingSvc} LS={LS} errorDe={camposSvc.de} />
+          onSave={d => createSvc(d)} isPending={creatingSvc} errorDe={camposSvc.de} />
       )}
       {editingSvc && (
         <NewServiceModal
           catalog={catalog} initial={editingSvc}
           onClose={() => { setEditingSvc(null); camposSvc.limpiar() }}
           onSave={d => updateSvc({id: editingSvc.id, ...d})}
-          isPending={false} LS={LS} errorDe={camposSvc.de} />
+          isPending={false} errorDe={camposSvc.de} />
       )}
       {traduciendo && (
         <DialogoDeVersionesDeContenido tipo={traduciendo.tipo} id={traduciendo.id} etiqueta={traduciendo.etiqueta} onClose={() => setTraduciendo(null)} />
@@ -158,7 +156,7 @@ export function CatalogConfig() {
   )
 }
 
-function NewCategoryModal({ onClose, onSave, isPending, IS, LS: _LS, initial, errorDe }: { onClose: () => void; onSave: (d: Record<string, unknown>) => void; isPending: boolean; IS: string; LS: string; initial?: Cat | null; errorDe?: (campo: string) => string | undefined }) {
+function NewCategoryModal({ onClose, onSave, isPending, initial, errorDe }: { onClose: () => void; onSave: (d: Record<string, unknown>) => void; isPending: boolean; initial?: Cat | null; errorDe?: (campo: string) => string | undefined }) {
   const idCampo = useId()
   const t = useAppT()
   const [form, setForm] = useState({
@@ -172,7 +170,7 @@ function NewCategoryModal({ onClose, onSave, isPending, IS, LS: _LS, initial, er
         <div className="sdcfg-cat-grid">
           <Input id={`${idCampo}-1`} label={t('common.name')} required value={form.name} onChange={set('name')} error={errorDe?.('name')} />
           <div><Input label={t('config.icono')} id={`${idCampo}-2`} value={form.icon} onChange={set('icon')} className="sdcfg-input--icon" /></div>
-          <div><label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="uiinde-estiloetiqueta">{t('config.color')}</label><input id={`${idCampo}-3`} aria-labelledby={`${idCampo}-et3`} type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : COLOR_DATO_POR_DEFECTO} onChange={set('color')} className={`${IS} sdcfg-input--color`} /></div>
+          <div><label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="uiinde-estiloetiqueta">{t('config.color')}</label><input id={`${idCampo}-3`} aria-labelledby={`${idCampo}-et3`} type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : COLOR_DATO_POR_DEFECTO} onChange={set('color')} className="ds-input sdcfg-input--color" /></div>
         </div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
@@ -183,7 +181,7 @@ function NewCategoryModal({ onClose, onSave, isPending, IS, LS: _LS, initial, er
   )
 }
 
-function NewServiceModal({ catalog, onClose, onSave, isPending, LS, initial, errorDe }: { catalog: Cat[]; onClose: () => void; onSave: (d: Record<string, unknown>) => void; isPending: boolean; LS: string; initial?: Svc | null; errorDe?: (campo: string) => string | undefined }) {
+function NewServiceModal({ catalog, onClose, onSave, isPending, initial, errorDe }: { catalog: Cat[]; onClose: () => void; onSave: (d: Record<string, unknown>) => void; isPending: boolean; initial?: Svc | null; errorDe?: (campo: string) => string | undefined }) {
   const idCampo = useId()
   const t = useAppT()
   const { data: usuarios = [] } = useListaDeUsuarios()
@@ -269,7 +267,7 @@ function NewServiceModal({ catalog, onClose, onSave, isPending, LS, initial, err
           </div>
         )}
         <div className="sdcfg-full-stack" role="group" aria-labelledby={`${idCampo}-ff-et`}>
-          <span id={`${idCampo}-ff-et`} className={LS}>{t('sd_cfg.ff_tasks')}</span>
+          <span id={`${idCampo}-ff-et`} className="uiinde-estiloetiqueta">{t('sd_cfg.ff_tasks')}</span>
           <span className="u-text3-xs">{t('sd_cfg.ff_help')}</span>
           {tareas.map((tarea, i) => (
             <div key={i} className="u-wrap-8">

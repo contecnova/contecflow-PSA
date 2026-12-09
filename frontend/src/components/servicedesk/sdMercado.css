@@ -1,10 +1,10 @@
 /* Service desk — mejoras de mercado (16-11-2026). Solo variables del tema: claro y oscuro. */
 .sdm-card { display: flex; flex-direction: column; gap: var(--space-2); }
 .sdm-card__head { display: flex; align-items: center; gap: var(--space-1-5); flex-wrap: wrap; font-weight: var(--font-semibold); font-size: var(--text-sm); color: var(--text-1); }
-.sdm-bar { position: relative; height: 6px; border-radius: var(--radius-full); background: var(--border); overflow: hidden; min-width: 60px; }
+.sdm-bar { position: relative; height: 6px; border-radius: var(--radius-full); background: var(--surface-4); overflow: hidden; min-width: 60px; }
 .sdm-bar__fill { position: absolute; inset: 0 auto 0 0; width: var(--sdm-w, 0%); background: var(--accent); border-radius: inherit; }
 .sdm-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.sdm-list__item { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.sdm-list__item { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--surface-4); }
 .sdm-list__item:first-child { border-top: 0; padding-top: 0; }
 .sdm-wrap { overflow-wrap: anywhere; }
 /* Botón del kit con el número y el título del ticket en una celda (paso 4): el texto baja de línea. */

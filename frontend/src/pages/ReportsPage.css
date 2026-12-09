@@ -633,7 +633,7 @@
   justify-content: center;
   width: 32px;
   height: 30px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--surface-4);
   border-radius: var(--radius-sm);
   background: var(--surface-2);
   color: var(--text-2);
@@ -672,7 +672,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1) var(--space-3);
-  border: 1px solid var(--border);
+  border: 1px solid var(--surface-4);
   border-radius: var(--radius-sm);
   color: var(--text-2);
   font-size: var(--text-xs);

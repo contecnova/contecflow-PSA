@@ -47,7 +47,7 @@
   font-weight: 700;
   color: var(--text-3);
   letter-spacing: 0.06em;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
   background: var(--surface-3);
 }
 .raci-th { padding: var(--space-3) var(--space-4); text-align: left; white-space: nowrap; min-width: 180px; }
@@ -57,10 +57,10 @@
 .raci-stack { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .raci-box { font-size: var(--text-2xs); white-space: nowrap; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 .raci-tr:hover { background: var(--surface-3); }
-.raci-td-base { padding: var(--space-3) var(--space-4); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--border); }
-.raci-td { padding: var(--space-3) var(--space-3); text-align: center; border-bottom: 1px solid var(--border); }
-.raci-td-2 { padding: var(--space-2); text-align: center; border-bottom: 1px solid var(--border); }
-.raci-td-3 { padding: var(--space-2); border-bottom: 1px solid var(--border); }
+.raci-td-base { padding: var(--space-3) var(--space-4); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--surface-4); }
+.raci-td { padding: var(--space-3) var(--space-3); text-align: center; border-bottom: 1px solid var(--surface-4); }
+.raci-td-2 { padding: var(--space-2); text-align: center; border-bottom: 1px solid var(--surface-4); }
+.raci-td-3 { padding: var(--space-2); border-bottom: 1px solid var(--surface-4); }
 .raci-tr:last-child > td { border-bottom: none; }
 .raci-row-5 { display: flex; justify-content: center; }
 .raci-box-2 { position: relative; }

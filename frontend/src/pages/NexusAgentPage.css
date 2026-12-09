@@ -112,7 +112,7 @@ textarea.nexus-instruccion {
 .nexus-pasos {
   margin-top: var(--space-4);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--surface-4);
 }
 
 /* Paso */
@@ -259,7 +259,7 @@ textarea.nexus-instruccion {
   color: var(--text-1);
   background: transparent;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
   padding: var(--space-3) var(--space-1);
   cursor: pointer;
 }

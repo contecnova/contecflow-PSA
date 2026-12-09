@@ -12,7 +12,7 @@ import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, StatusBadge, 
 import { settingsApi, sdSlaPoliciesApi, slaCalendarsApi, clientsApi, contractsApi } from '../../services/api'
 import { PBadge } from './sdUtils'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
-import { type Calendario, LS_BASE, PRIORITY_LABEL_MAP, type Policy } from './ConfigTabComun'
+import { type Calendario, PRIORITY_LABEL_MAP, type Policy } from './ConfigTabComun'
 
 // ── SLA Config ────────────────────────────────────────────────────────────────
 export function SLAConfig() {
@@ -47,7 +47,6 @@ export function SLAConfig() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const LS = LS_BASE
 
   return (
     <div>
@@ -95,17 +94,17 @@ export function SLAConfig() {
 
       {showNew && (
         <Modal open title={t('sd_cfg.cfg_sla_new')} onClose={() => setShowNew(false)} size="lg">
-          <NewSLAForm LS={LS} onSave={d => create(d)} isPending={isPending} onClose={() => setShowNew(false)} />
+          <NewSLAForm onSave={d => create(d)} isPending={isPending} onClose={() => setShowNew(false)} />
         </Modal>
       )}
       {asignando && (
         <Modal open title={`${t('sd_cfg.sla_assign')} · ${asignando.name}`} onClose={() => setAsignando(null)}>
-          <AsignarPolitica politica={asignando} LS={LS} onHecho={() => { qc.invalidateQueries({queryKey:['sd-sla-policies']}); setAsignando(null) }} />
+          <AsignarPolitica politica={asignando} onHecho={() => { qc.invalidateQueries({queryKey:['sd-sla-policies']}); setAsignando(null) }} />
         </Modal>
       )}
       {editing && (
         <Modal open title={t('sd_cfg.cfg_sla_edit')} onClose={() => setEditing(null)} size="lg">
-          <NewSLAForm LS={LS} initial={editing}
+          <NewSLAForm initial={editing}
             onSave={d => update({id: editing.id, ...d})}
             isPending={false} onClose={() => setEditing(null)} />
         </Modal>
@@ -114,7 +113,7 @@ export function SLAConfig() {
   )
 }
 
-function AsignarPolitica({ politica, LS: _LS, onHecho }: { politica: Policy; LS: string; onHecho: () => void }) {
+function AsignarPolitica({ politica, onHecho }: { politica: Policy; onHecho: () => void }) {
   const t = useAppT()
   const toast = useToast()
   const [tipo, setTipo] = useState<'client' | 'contract'>('client')
@@ -156,7 +155,7 @@ function horarioDe(p?: Policy | null): string {
   return p.calendar_id ? `cal:${p.calendar_id}` : 'own'
 }
 
-function NewSLAForm({ LS, onSave, isPending, onClose, initial }: { LS: string; onSave: (d: Record<string, unknown>) => void; isPending: boolean; onClose: () => void; initial?: Policy | null }) {
+function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Record<string, unknown>) => void; isPending: boolean; onClose: () => void; initial?: Policy | null }) {
   const idCampo = useId()
   const t = useAppT()
   const { data: calendarios = [] } = useQuery<Calendario[]>({
@@ -262,7 +261,7 @@ function NewSLAForm({ LS, onSave, isPending, onClose, initial }: { LS: string; o
             <div className="sdcfg-span2"><Input label={t('sd_cfg.timezone')} id="sla-zona" list="sla-zonas" value={form.timezone} placeholder={t('sd_cfg.timezone_org')} onChange={set('timezone')} />
               <datalist id="sla-zonas">{ZONAS.map(z => <option key={z} value={z} aria-label={z} />)}</datalist></div>
             <div className="u-col-full" role="group" aria-labelledby="sla-dias-et">
-              <span id="sla-dias-et" className={LS}>{t('sd_cfg.workdays')}</span>
+              <span id="sla-dias-et" className="uiinde-estiloetiqueta">{t('sd_cfg.workdays')}</span>
               <div className="u-wrap-6">
                 {nombresDias.map((nombre, i) => {
                   const d = i + 1

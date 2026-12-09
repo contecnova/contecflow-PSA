@@ -46,7 +46,7 @@
   gap: var(--space-2);
   margin-top: auto;
   padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--surface-4);
 }
 .rc-tarjeta__dato {
   display: inline-flex;
@@ -70,7 +70,7 @@
   letter-spacing: 0.06em;
   white-space: nowrap;
 }
-.rc-tr + .rc-tr { border-top: 1px solid var(--border); }
+.rc-tr + .rc-tr { border-top: 1px solid var(--surface-4); }
 .rc-tr:hover { background: var(--surface-3); }
 .rc-td { padding: var(--space-3) var(--space-4); color: var(--text-1); vertical-align: middle; }
 .rc-td--nombre { font-weight: 600; }

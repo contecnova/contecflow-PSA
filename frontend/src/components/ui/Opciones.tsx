@@ -93,8 +93,8 @@ interface GrupoBase {
   opciones: OpcionDeGrupo[]
   name?: string
   disabled?: boolean
-  /** `tarjetas` (por defecto, `ds-opcion`), `lista` (vertical) o `fila` (en línea). */
-  forma?: 'tarjetas' | 'lista' | 'fila'
+  /** `tarjetas` (por defecto, `ds-opcion`), `lista` (vertical), `fila` (en línea) o `chips` (en línea, cada opción un chip). */
+  forma?: 'tarjetas' | 'lista' | 'fila' | 'chips'
   className?: string
 }
 
@@ -108,14 +108,15 @@ export function GrupoDeOpciones(props: GrupoDeOpcionesProps) {
   const generado = useId()
   const name = props.name ?? `grupo-${generado}`
   const tarjeta = forma === 'tarjetas'
-  const claseOpciones = forma === 'tarjetas' ? 'ds-opciones' : forma === 'fila' ? 'ui-opciones-fila' : 'ui-opciones-lista'
+  const chip = forma === 'chips'
+  const claseOpciones = forma === 'tarjetas' ? 'ds-opciones' : forma === 'fila' ? 'ui-opciones-fila' : chip ? 'ui-opciones-chips' : 'ui-opciones-lista'
   return (
     <fieldset className={`ds-grupo-opciones${className ? ` ${className}` : ''}`} aria-label={leyenda ? undefined : props['aria-label']}
       role={props.tipo === 'checkbox' ? undefined : 'radiogroup'}>
       {leyenda && <legend className="ds-eyebrow">{leyenda}</legend>}
       <div className={claseOpciones}>
         {opciones.map(o => {
-          const comunes = { name, value: o.valor, label: o.titulo, ayuda: o.ayuda, tarjeta, disabled: disabled || o.disabled }
+          const comunes = { name, value: o.valor, label: o.titulo, ayuda: o.ayuda, tarjeta, chip, disabled: disabled || o.disabled }
           if (props.tipo === 'checkbox') {
             const elegidos = props.valor
             return <Checkbox key={o.valor} {...comunes} checked={elegidos.includes(o.valor)}

@@ -120,7 +120,7 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
   - aviso de privacidad.
 
   Apagado, el riesgo de sesión usa solo las cabeceras `cf-ipcountry`/`x-asn` del proxy.
-- **Fuentes (RGPD), resuelto 23-11-2026:** las tipografías (DM Sans y Geist 400-800, Geist Mono 400-500) se sirven desde el propio host con los paquetes `@fontsource/dm-sans`, `@fontsource/geist` y `@fontsource/geist-mono` (importados en `frontend/src/fuentes.ts`, que carga `main.tsx`). El navegador ya no pide nada a `fonts.googleapis.com` ni a `fonts.gstatic.com`, así que **la IP del visitante (operadores y clientes del portal) ya no llega a Google**. La CSP de `app/main.py`, `frontend/nginx.frontend.conf` y `vite.config.js` deja `font-src 'self' data:` y `style-src` sin Google. Se retira `VITE_FONTS_CSS_URL`. El chino sigue cayendo a la fuente del sistema, como antes (ninguna de las tres familias trae CJK).
+- **Fuentes (RGPD), resuelto 23-11-2026:** las tipografías (Geist 400-800 y Geist Mono 400-500; DM Sans retirada el 09-12-2026, PENDIENTE 56) se sirven desde el propio host con los paquetes `@fontsource/geist` y `@fontsource/geist-mono` (importados en `frontend/src/fuentes.ts`, que carga `main.tsx`). El navegador ya no pide nada a `fonts.googleapis.com` ni a `fonts.gstatic.com`, así que **la IP del visitante (operadores y clientes del portal) ya no llega a Google**. La CSP de `app/main.py`, `frontend/nginx.frontend.conf` y `vite.config.js` deja `font-src 'self' data:` y `style-src` sin Google. Se retira `VITE_FONTS_CSS_URL`. El chino sigue cayendo a la fuente del sistema, como antes (ninguna de las dos familias trae CJK).
 
 ## 6. Exportaciones CSV/XLSX
 

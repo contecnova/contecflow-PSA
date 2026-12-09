@@ -18,7 +18,7 @@ import { useToast } from '../../context/ToastContext'
 import { sdRoutingApi, sdGroupsApi, sdSlaPoliciesApi, ticketsApi } from '../../services/api'
 import type { SdIncidenteMayor, SdReglaDeEnrutado, SdTicket } from '../../services/api/tipos-sd'
 import type { AxiosResponse } from 'axios'
-import { Buscador, Button, IconButton, Pulsable, Select, TablaSimple, EmptyState, Modal, PieDeModal, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
+import { Buscador, Button, IconButton, Pulsable, Select, GrupoDeOpciones, TablaSimple, EmptyState, Modal, PieDeModal, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Pagination from '../../components/ui/Pagination'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -509,9 +509,6 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
     onError: (e: unknown) => { camposB.recoger(e); toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
 
-  const IS = 'campo-form'
-  const LS = 'campo-etiqueta'
-
   const usedCondKeys = conditions.map(c => c.key)
   const availCondTypes = COND_TYPES.filter(type => !usedCondKeys.includes(type.key))
 
@@ -530,23 +527,25 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
   const removeAction = (i: number) => setActions(prev => prev.filter((_, idx) => idx !== i))
   const updateAct = (i: number, patch: Partial<Entry>) => setActions(prev => prev.map((a, idx) => idx === i ? { ...a, ...patch } : a))
 
+  // Campo «Valor» de una condición o acción: siempre el control del kit con su `label` (antes IS/LS sueltos).
+  const etiquetaValor = t('service_desk.cond_value')
   const renderCondValue = (cond: Entry, i: number) => {
     const upd = (v: string) => updateCond(i, { value: v })
     if (cond.key === 'ticket_type') return (
-      <Select suelto placeholder={false} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('service_desk.cond_any_type')}</option>
         {['incident', 'service_request', 'change', 'problem'].map(v =>
           <option key={v} value={v}>{etiquetaSd('type', v)}</option>)}
       </Select>
     )
     if (cond.key === 'priority') return (
-      <Select suelto placeholder={false} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('service_desk.cond_any_priority')}</option>
         {Object.entries(PRIORITY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </Select>
     )
     if (cond.key === 'sla_policy_id') return (
-      <Select suelto placeholder={false} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('service_desk.cond_any_policy')}</option>
         {slaPolices.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
       </Select>
@@ -558,57 +557,48 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
         .map((v, n) => [v, diaCorto.format(new Date(2024, 0, 1 + n))])
       const selected = cond.value ? cond.value.split(',') : []
       return (
-        <div id={`${idCampo}-cv-${i}`} role="group" aria-labelledby={`${idCampo}-cv-${i}-et`} className="sdqr-days">
-          {DAYS.map(([v, l]) => (
-            <Pulsable key={v} aria-pressed={selected.includes(v)}
-              onClick={() => {
-                const next = selected.includes(v) ? selected.filter(d => d !== v) : [...selected, v]
-                upd(next.join(','))
-              }}
-              className="sdqr-day">
-              {l}
-            </Pulsable>
-          ))}
-        </div>
+        <GrupoDeOpciones tipo="checkbox" forma="chips" leyenda={etiquetaValor} valor={selected}
+          onChange={dias => upd(DAYS.map(([v]) => v).filter(v => dias.includes(v)).join(','))}
+          opciones={DAYS.map(([v, l]) => ({ valor: v, titulo: l }))} />
       )
     }
     return (
-      <Input id={`${idCampo}-cv-${i}`} aria-labelledby={`${idCampo}-cv-${i}-et`} value={cond.value} onChange={e => upd(e.target.value)} placeholder={
+      <Input label={etiquetaValor} id={`${idCampo}-cv-${i}`} value={cond.value} onChange={e => upd(e.target.value)} placeholder={
           cond.key === 'keyword_in_title' ? t('queueandrouting.ph_keyword') :
           cond.key === 'requester_domain' ? t('queueandrouting.ph_domain') :
           cond.key === 'tag_contains' ? t('queueandrouting.ph_tag') :
           cond.key === 'time_of_day' ? '08:00-17:00' : ''
-        } inputClassName="campo-form" />
+        } />
     )
   }
 
   const renderActValue = (act: Entry, i: number) => {
     const upd = (v: string) => updateAct(i, { value: v })
     if (act.key === 'assign_group') return (
-      <Select suelto placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('service_desk.act_no_group')}</option>
         {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
       </Select>
     )
     if (act.key === 'assign_user') return (
-      <Select suelto placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('service_desk.act_no_agent')}</option>
         {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
       </Select>
     )
     if (act.key === 'set_support_level') return (
-      <Select suelto placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('service_desk.act_no_change')}</option>
         {['l1', 'l2', 'l3'].map(v => <option key={v} value={v}>{t(`queueandrouting.level_${v}`)}</option>)}
       </Select>
     )
     if (act.key === 'set_priority') return (
-      <Select suelto placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)} className={IS}>
+      <Select label={etiquetaValor} placeholder={false} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)}>
         <option value="">{t('queueandrouting.no_cambiar')}</option>
         {Object.entries(PRIORITY_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
       </Select>
     )
-    return <Input id={`${idCampo}-av-${i}`} aria-labelledby={`${idCampo}-av-${i}-et`} value={act.value} onChange={e => upd(e.target.value)} inputClassName="campo-form" />
+    return <Input label={etiquetaValor} id={`${idCampo}-av-${i}`} value={act.value} onChange={e => upd(e.target.value)} />
   }
 
   const handleSave = () => {
@@ -664,10 +654,7 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
                     <option key={type.key} value={type.key}>{type.label}</option>
                   )}
                 </Select>
-              <div>
-                <label id={`${idCampo}-cv-${i}-et`} htmlFor={`${idCampo}-cv-${i}`} className={LS}>{t('service_desk.cond_value')}</label>
-                {renderCondValue(cond, i)}
-              </div>
+              {renderCondValue(cond, i)}
               <div className="sdqr-entry__remove-cell">
                 <IconButton onClick={() => removeCondition(i)} ariaLabel={t('queueandrouting.quitar_condicion')}
                   title={t('queueandrouting.quitar_condicion')} className="sdqr-remove">
@@ -693,10 +680,7 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
                     <option key={type.key} value={type.key}>{type.label}</option>
                   )}
                 </Select>
-              <div>
-                <label id={`${idCampo}-av-${i}-et`} htmlFor={`${idCampo}-av-${i}`} className={LS}>{t('service_desk.cond_value')}</label>
-                {renderActValue(act, i)}
-              </div>
+              {renderActValue(act, i)}
               <div className="sdqr-entry__remove-cell">
                 <IconButton onClick={() => removeAction(i)} ariaLabel={t('queueandrouting.quitar_accion')}
                   title={t('queueandrouting.quitar_accion')} className="sdqr-remove">

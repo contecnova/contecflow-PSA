@@ -28,7 +28,7 @@
 .swr-barra-celda .sdm-bar { flex: 1; }
 
 .swr-superficies { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
-.swr-superficie.ui-btn { height: auto; justify-content: flex-start; align-items: flex-start; text-align: left; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); border: 1px solid var(--border); color: var(--text-1); font: inherit; cursor: pointer; }
+.swr-superficie.ui-btn { height: auto; justify-content: flex-start; align-items: flex-start; text-align: left; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); border: 1px solid var(--surface-4); color: var(--text-1); font: inherit; cursor: pointer; }
 .swr-superficie.ui-btn:hover, .swr-superficie.ui-btn:focus-visible { border-color: var(--accent); }
 .swr-superficie.ui-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
 .swr-superficie__n { font-size: var(--text-xl, 20px); font-weight: var(--font-semibold); font-variant-numeric: tabular-nums; }

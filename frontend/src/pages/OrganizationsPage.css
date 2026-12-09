@@ -152,7 +152,7 @@
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-1-5) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
 }
 .orgs-usuario:last-child { border-bottom: none; }
 .orgs-usuario__nombre { font-size: var(--text-sm); color: var(--text-1); }

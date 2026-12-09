@@ -59,15 +59,15 @@
   color: var(--text-1);
 }
 .reu-aviso--warning {
-  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--surface-4));
   background: color-mix(in srgb, var(--warning) 10%, var(--surface-1));
 }
 .reu-aviso--danger {
-  border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--surface-4));
   background: color-mix(in srgb, var(--danger) 10%, var(--surface-1));
 }
 .reu-aviso--info {
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--surface-4));
   background: var(--accent-muted);
 }
 .reu-aviso__texto {
@@ -173,8 +173,8 @@
 }
 .reu-punto-texto {
   padding: var(--space-2) 0 var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  border-left: 3px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
+  border-left: 3px solid var(--surface-4);
   font-size: var(--text-base);
   line-height: 1.5;
   color: var(--text-1);
@@ -194,7 +194,7 @@
   align-items: flex-start;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
 }
 .reu-accion:last-child,
 .reu-participante:last-child { border-bottom: none; }
@@ -281,7 +281,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-1-5) var(--space-1);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
 }
 .reu-trozo:last-child { border-bottom: none; }
 .reu-trozo--activo { background: var(--accent-muted); }
@@ -311,7 +311,7 @@
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   padding: var(--space-1-5) 0;
-  border-bottom: 1px dashed var(--border);
+  border-bottom: 1px dashed var(--surface-4);
   font-size: var(--text-sm);
 }
 .reu-evento:last-child { border-bottom: none; }
@@ -330,7 +330,7 @@
 }
 .reu-config__bloque {
   padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--surface-4);
 }
 .reu-config__bloque:last-child { border-bottom: none; }
 .reu-config__campos {
@@ -373,7 +373,7 @@
   align-items: center;
   gap: var(--space-2) var(--space-3);
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--surface-4));
   background: color-mix(in srgb, var(--danger) 12%, var(--surface-1));
   color: var(--text-1);
   font-size: var(--text-sm);

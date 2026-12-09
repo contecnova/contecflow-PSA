@@ -82,7 +82,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 2px solid var(--border);
+  border: 2px solid var(--surface-4);
   background: var(--m365-muestra);
   cursor: pointer;
   padding: 0;

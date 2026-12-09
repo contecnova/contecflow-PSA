@@ -34,11 +34,6 @@ export type Ann = SdAnuncio
 
 export const PRIORITY_LABEL_MAP = PRIORITY_LABEL as Record<string, string>
 
-/** Clases de los formularios: el campo del sistema de diseño (`ds-input`). */
-export const IS_BASE = 'ds-input sdcfg-input'
-
-export const LS_BASE = 'sdcfg-label'
-
 /** Lo que se está traduciendo (versiones en los idiomas del portal, 17-11-2026). */
 export type Traduciendo = { tipo: TipoDeContenidoDelPortal; id: string; etiqueta: string }
 

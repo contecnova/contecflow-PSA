@@ -132,6 +132,6 @@
   margin-inline: auto;
   touch-action: none;
   cursor: crosshair;
-  border: 1px solid var(--border);
+  border: 1px solid var(--surface-4);
   border-radius: var(--radius-sm);
 }

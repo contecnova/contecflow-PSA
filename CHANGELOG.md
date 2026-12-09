@@ -43,6 +43,25 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Kit de diseño sin deuda (PENDIENTE 56, 09-12-2026; sin migración)
+
+- **Deuda del kit a 0.** `frontend/kit-pendientes.json` pasa de 67 incumplimientos con cupo en 46 ficheros (más 1
+  `modalXl` nuevo por encima del cupo) a **0** en todas sus secciones (medido con `node scripts/kit_pendientes.mjs`;
+  `--comprobar` en verde). Campos con la prop `label` del kit; selectores de proyecto en `SelectorDeContexto`
+  (Facturas, Conversaciones gobernadas) o dentro de su formulario (alta rápida de tarea, análisis de contratos, opciones
+  del informe); interruptores dibujados a mano a `Switch`; pastillas propias a `Chip`/`Checkbox chip`; cargas a
+  `Cargando`; vacíos a `EmptyState` o `Aviso`; valores en px a tokens (`--shadow-sticky`, `--shadow-nav`,
+  `--hueco-boton-menu`, `--alto-control-*`); sin `size="lg"` fuera de pantallas sueltas.
+- **Kit:** `Chip` con `href`/`target`, `alternable`, `ariaLabel` y `compacta`; `Checkbox`/`Radio` con `chip`;
+  `GrupoDeOpciones forma="chips"`. Tests en `kitPiezasNuevas.test.tsx`; ficha en `components/ui/DESIGN_SYSTEM.md`.
+- **Modales `xl`:** dejan de ser cupo de deuda; los 14 permitidos (13 de antes y el plan de auditoría de
+  certificaciones) están con su motivo en `XL_PERMITIDOS` de `scripts/kit/comprobarModales.mjs`. Uno nuevo cuenta.
+- **«Lo que queda» de GUIA_DE_DISENO §15 a cero:** 13 (estilo en línea: solo variables CSS, `estiloEnLineaNoVariable`
+  0), 14 (`IS`/`LS` del Service Desk: 0), 15 (alias de color: 28 definiciones y 64 usos a 0) y 17 (una familia de
+  texto: **Geist en todos los temas**, fuera DM Sans; fuentes en latín de 12 ficheros y 152 KB a 7 y 83 KB). Vigilante
+  `src/__tests__/guiaLoQueQuedaACero.test.ts`. Cambio visible: los temas distintos del de por defecto (`freight`)
+  pasan de DM Sans a Geist.
+
 ## Auditorías en campo (PENDIENTE 37, 09-12-2026; migración 274)
 
 - **Ámbitos y QR.** Nueva pestaña «Ámbitos» en Auditorías: el árbol de lo que se audita (antes solo existía en los

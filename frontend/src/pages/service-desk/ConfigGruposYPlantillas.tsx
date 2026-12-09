@@ -12,7 +12,7 @@ import { FileText, Pencil, Plus, Star, Trash2, Users } from 'lucide-react'
 import { Button, Spinner, EmptyState, Modal, StatusBadge, Select, Input, Textarea, IconButton, Chip } from '../../components/ui'
 import { sdGroupsApi, sdTemplatesApi } from '../../services/api'
 import { PBadge, etiquetaSd } from './sdUtils'
-import { type Group, LS_BASE, type Member, PRIORITY_LABEL_MAP, type Template, type User } from './ConfigTabComun'
+import { type Group, type Member, PRIORITY_LABEL_MAP, type Template, type User } from './ConfigTabComun'
 
 // ── Groups Config ─────────────────────────────────────────────────────────────
 export function GroupsConfig() {
@@ -60,7 +60,6 @@ export function GroupsConfig() {
     onConfirm: () => removeMember({ gid, uid }),
   })
 
-  const LS = LS_BASE
 
   return (
     <div>
@@ -114,14 +113,14 @@ export function GroupsConfig() {
       {showNew && (
         <Modal open title={t('sd_cfg.cfg_group_new')} onClose={() => setShowNew(false)}>
           <div className="u-stack-14">
-            <NewGroupForm LS={LS} onSave={createGroup} isPending={isPending} onClose={() => setShowNew(false)} />
+            <NewGroupForm onSave={createGroup} isPending={isPending} onClose={() => setShowNew(false)} />
           </div>
         </Modal>
       )}
       {editing && (
         <Modal open title={t('sd_cfg.cfg_group_edit')} onClose={() => setEditing(null)}>
           <div className="u-stack-14">
-            <NewGroupForm LS={LS} initial={editing}
+            <NewGroupForm initial={editing}
               onSave={d => updateGroup({id: editing.id, ...d})}
               isPending={false} onClose={() => setEditing(null)} />
           </div>
@@ -131,7 +130,7 @@ export function GroupsConfig() {
   )
 }
 
-function NewGroupForm({ LS: _LS, onSave, isPending, onClose, initial }: { LS: string; onSave: (d: Record<string, unknown>) => void; isPending: boolean; onClose: () => void; initial?: Group | null }) {
+function NewGroupForm({ onSave, isPending, onClose, initial }: { onSave: (d: Record<string, unknown>) => void; isPending: boolean; onClose: () => void; initial?: Group | null }) {
   const idCampo = useId()
   const t = useAppT()
   const [form, setForm] = useState({
@@ -193,7 +192,6 @@ export function TemplatesConfig() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const LS = LS_BASE
 
   return (
     <div>
@@ -235,12 +233,12 @@ export function TemplatesConfig() {
 
       {showNew && (
         <Modal open title={t('sd_cfg.cfg_tmpl_new')} onClose={() => setShowNew(false)}>
-          <NewTemplateForm LS={LS} onSave={create} isPending={isPending} onClose={() => setShowNew(false)} />
+          <NewTemplateForm onSave={create} isPending={isPending} onClose={() => setShowNew(false)} />
         </Modal>
       )}
       {editing && (
         <Modal open title={t('sd_cfg.cfg_tmpl_edit')} onClose={() => setEditing(null)}>
-          <NewTemplateForm LS={LS} initial={editing}
+          <NewTemplateForm initial={editing}
             onSave={d => update({id: editing.id, ...d})}
             isPending={false} onClose={() => setEditing(null)} />
         </Modal>
@@ -249,7 +247,7 @@ export function TemplatesConfig() {
   )
 }
 
-function NewTemplateForm({ LS: _LS, onSave, isPending, onClose, initial }: { LS: string; onSave: (d: Record<string, unknown>) => void; isPending: boolean; onClose: () => void; initial?: Template | null }) {
+function NewTemplateForm({ onSave, isPending, onClose, initial }: { onSave: (d: Record<string, unknown>) => void; isPending: boolean; onClose: () => void; initial?: Template | null }) {
   const idCampo = useId()
   const t = useAppT()
   const [form, setForm] = useState({

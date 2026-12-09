@@ -88,7 +88,7 @@
   text-align: left;
   color: var(--text-1);
 }
-.meet-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.meet-item:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--surface-4)); }
 .meet-item--activa {
   border-color: var(--accent);
   background: var(--accent-muted);

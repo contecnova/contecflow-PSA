@@ -162,6 +162,16 @@ describe('controles del kit', () => {
     expect(onC).toHaveBeenCalledWith(true, expect.anything())
   })
 
+  it('GrupoDeOpciones forma="chips": casillas como chip con su leyenda', () => {
+    const onC = vi.fn()
+    const { container } = render(<GrupoDeOpciones tipo="checkbox" forma="chips" leyenda="Días" valor={['mon']} onChange={onC}
+      opciones={[{ valor: 'mon', titulo: 'Lun' }, { valor: 'tue', titulo: 'Mar' }]} />)
+    expect(screen.getByRole('group', { name: 'Días' })).not.toBeNull()
+    expect(container.querySelectorAll('.ui-opciones-chips .ui-casilla--chip')).toHaveLength(2)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mar' }))
+    expect(onC).toHaveBeenCalledWith(['mon', 'tue'])
+  })
+
   it('Badge es la pastilla del kit con tono', () => {
     const { container } = render(<><Badge label="approved" /><Badge tono="warning">Pendiente</Badge></>)
     expect(container.querySelector('.ds-pill--success')).not.toBeNull()

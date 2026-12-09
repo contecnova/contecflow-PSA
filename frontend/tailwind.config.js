@@ -12,7 +12,7 @@ export default {
         sm: '480px',
       },
       fontFamily: {
-        sans: ['DM Sans', 'system-ui', 'sans-serif'],
+        sans: ['Geist', 'system-ui', 'sans-serif'],
         mono: ['Geist Mono', 'Space Mono', 'monospace'],
       },
     },

@@ -272,7 +272,7 @@
 .orgc-eslabon__linea {
   width: 2px;
   height: 16px;
-  background: var(--border);
+  background: var(--surface-4);
 }
 .orgc-eslabon__caja {
   display: flex;

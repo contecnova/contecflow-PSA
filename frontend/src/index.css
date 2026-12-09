@@ -92,7 +92,7 @@
   --coral-bg:             rgb(244 63 94 / 8%);
 
   /* Tipografía — familia */
-  --font-sans:    'DM Sans', 'Geist', system-ui, sans-serif;
+  --font-sans:    'Geist', system-ui, sans-serif;
   --font-mono:    'Geist Mono', ui-monospace, monospace;
 
   /* Tipografía — escala completa. Tokens nombrados (semánticos) y por número
@@ -295,38 +295,6 @@
   --z-banner:         99999;    /* system banners (offline, maintenance) */
   --z-toast:          99999;    /* toast / snackbar — top-most messaging */
 
-  /* Alias compatibilidad con código existente */
-  --bg:          var(--surface-0);
-  --surface:     var(--surface-2);
-  --surface-alt: var(--surface-3);
-  --border:      var(--surface-4);
-  --text:        var(--text-1);
-  --text-muted:  var(--text-2);
-  --text-dim:    var(--text-3);
-
-  /* Alias --color-* (usado por v15/v16) */
-  --color-background-primary:   var(--surface-2);
-  --color-background-secondary: var(--surface-3);
-  --color-background-tertiary:  var(--surface-4);
-  --color-background-success:   var(--success-bg);
-  --color-background-danger:    var(--danger-bg);
-  --color-background-warning:   var(--warning-bg);
-  --color-background-info:      var(--info-bg);
-  --color-text-primary:   var(--text-1);
-  --color-text-secondary: var(--text-2);
-  --color-text-tertiary:  var(--text-3);
-  --color-text-success:   var(--success);
-  --color-text-danger:    var(--danger);
-  --color-text-warning:   var(--warning);
-  --color-text-info:      var(--info);
-  --color-border-primary:   var(--surface-4);
-  --color-border-secondary: var(--surface-4);
-  --color-border-tertiary:  var(--surface-4);
-  --color-border-success:   var(--success-border);
-  --color-border-danger:    var(--danger-border);
-  --color-border-warning:   var(--warning-border);
-  --color-border-info:      var(--info-border);
-
   /* Safe areas for iOS notch / PWA standalone */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -370,7 +338,7 @@ html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 }
 
 body {
-  background: var(--bg);
+  background: var(--surface-0);
   color: var(--text-1);
   font-family: var(--font-sans);
   font-size: var(--text-md);
@@ -532,7 +500,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);
-  background: var(--bg);
+  background: var(--surface-0);
   /* fade hint al hacer scroll bajo */
   margin-left: calc(var(--page-pad-x) * -1);
   margin-right: calc(var(--page-pad-x) * -1);
@@ -676,8 +644,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   --purple:         #b79df2;
   --purple-bg:      rgb(183 157 242 / 10%);
 
-  --bg:             #0a0b0f;
-  --font-sans:      'Geist', 'DM Sans', system-ui, sans-serif;
   color-scheme: dark;
 }
 
@@ -733,7 +699,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   --purple:         #7c3aed;
   --purple-bg:      rgb(124 58 237 / 8%);
 
-  --bg:             #f8fafc;
 
   /* Sombras de las capas nuevas: sobre fondo claro, mas ligeras (tinte pizarra) */
   --shadow-menu:            0 8px 24px rgb(15 23 42 / 16%);
@@ -793,7 +758,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   --purple:         #c4b5fd;
   --purple-bg:      rgb(196 181 253 / 12%);
 
-  --bg:             #000;
   color-scheme: dark;
 }
 
@@ -820,7 +784,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   --accent-glow:    rgb(91 156 246 / 15%);
   --accent-muted:   rgb(91 156 246 / 8%);
 
-  --bg:             #02040a;
   color-scheme: dark;
 }
 
@@ -843,7 +806,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   --accent-glow:    rgb(68 147 248 / 15%);
   --accent-muted:   rgb(68 147 248 / 8%);
 
-  --bg:             #0d1117;
   color-scheme: dark;
 }
 
@@ -2242,10 +2204,10 @@ textarea.ds-input { min-height: 76px; }
 .recharts-tooltip-cursor {
   fill: var(--surface-3);
   fill-opacity: 0.6;
-  stroke: var(--border);
+  stroke: var(--surface-4);
 }
 .recharts-default-tooltip {
   background: var(--surface-2) !important;
-  border-color: var(--border) !important;
+  border-color: var(--surface-4) !important;
   color: var(--text-1);
 }
