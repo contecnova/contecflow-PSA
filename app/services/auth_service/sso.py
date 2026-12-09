@@ -182,6 +182,71 @@ def _dominio_permitido(config, email: str) -> bool:
     return not dominios or email.rsplit("@", 1)[-1].lower() in dominios
 
 
+def _crear_usuario_sso(db: Session, config, email: str, name, claims: dict, rol_mapeado):
+    """Autoalta del usuario del SSO (si el proveedor la permite), respetando el límite de usuarios."""
+    if not config.auto_create_users:
+        raise error(403, "sso_sin_autoalta", detail="El proveedor SSO no permite autocrear usuarios")
+    org_id = resolve_sso_organization_id(db, config, email)
+    org = db.query(Organization).filter(Organization.id == org_id).first()
+    if org is not None:
+        from app.services.organizations_service import check_org_user_limit
+        check_org_user_limit(org, db)
+    user = User(
+        id=str(uuid.uuid4()),
+        email=email,
+        full_name=name or email.split("@")[0],
+        username=email.split("@")[0],
+        role=rol_mapeado or resolve_sso_role(config.default_role),
+        status=UserStatus.active,
+        is_active=True,
+        organization_id=org_id,
+        sso_provider=getattr(config.provider, "value", config.provider),
+        sso_subject=claims.get("sub"),
+    )
+    db.add(user)
+    db.flush()
+    try:
+        from app.models.user import UserOrganizationMembership
+        db.add(UserOrganizationMembership(user_id=user.id, organization_id=org_id))
+    except Exception:
+        logger.debug("sin pertenencia para el usuario SSO", exc_info=True)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def _exigir_acceso_sso(db: Session, user, claims: dict) -> None:
+    """Un usuario ya existente solo entra por SSO activo, sin ser superadmin, con su `sub` y su empresa activa."""
+    if not user.is_active:
+        raise error(403, "usuario_desactivado")
+    # Auditoria 2026-11: el IdP lo controla el admin de una empresa; no puede
+    # emitir la identidad del superadmin de la plataforma.
+    if user.is_superadmin:
+        raise error(403, "sso_superadmin_no_permitido")
+    # Patron nOAuth: si la cuenta ya esta ligada a un `sub`, otro `sub` con el
+    # mismo email (p. ej. otro tenant de Azure) no entra.
+    sub = claims.get("sub")
+    if user.sso_subject and sub and user.sso_subject != sub:
+        raise error(403, "sso_identidad_distinta")
+    org = db.query(Organization).filter(Organization.id == user.organization_id).first()
+    if org is not None and not org.is_active:
+        raise error(403, "empresa_desactivada", detail="La organización de este usuario está desactivada")
+
+
+def _sincronizar_usuario_sso(db: Session, config, user, claims: dict, rol_mapeado) -> None:
+    """Rol por mapeo de grupos y vínculo con el proveedor; confirma solo si algo cambió."""
+    cambios = False
+    if rol_mapeado is not None and user.role != rol_mapeado and not user.is_superadmin:
+        user.role = rol_mapeado
+        cambios = True
+    if not user.sso_provider:
+        user.sso_provider = getattr(config.provider, "value", config.provider)
+        user.sso_subject = user.sso_subject or claims.get("sub")
+        cambios = True
+    if cambios:
+        db.commit()
+
+
 def create_or_update_sso_user(db: Session, config, email: str, name, claims: dict):
     """Busca o crea al usuario del SSO. Returns User.
 
@@ -204,59 +269,9 @@ def create_or_update_sso_user(db: Session, config, email: str, name, claims: dic
         raise error(409, "correo_de_otra_empresa", detail="Este correo pertenece a otra organización")
     rol_mapeado = rol_desde_grupos(config, claims)
     if not user:
-        if not config.auto_create_users:
-            raise error(403, "sso_sin_autoalta", detail="El proveedor SSO no permite autocrear usuarios")
-        org_id = resolve_sso_organization_id(db, config, email)
-        org = db.query(Organization).filter(Organization.id == org_id).first()
-        if org is not None:
-            from app.services.organizations_service import check_org_user_limit
-            check_org_user_limit(org, db)
-        user = User(
-            id=str(uuid.uuid4()),
-            email=email,
-            full_name=name or email.split("@")[0],
-            username=email.split("@")[0],
-            role=rol_mapeado or resolve_sso_role(config.default_role),
-            status=UserStatus.active,
-            is_active=True,
-            organization_id=org_id,
-            sso_provider=getattr(config.provider, "value", config.provider),
-            sso_subject=claims.get("sub"),
-        )
-        db.add(user)
-        db.flush()
-        try:
-            from app.models.user import UserOrganizationMembership
-            db.add(UserOrganizationMembership(user_id=user.id, organization_id=org_id))
-        except Exception:
-            logger.debug("sin pertenencia para el usuario SSO", exc_info=True)
-        db.commit()
-        db.refresh(user)
-        return user
-    if not user.is_active:
-        raise error(403, "usuario_desactivado")
-    # Auditoria 2026-11: el IdP lo controla el admin de una empresa; no puede
-    # emitir la identidad del superadmin de la plataforma.
-    if user.is_superadmin:
-        raise error(403, "sso_superadmin_no_permitido")
-    # Patron nOAuth: si la cuenta ya esta ligada a un `sub`, otro `sub` con el
-    # mismo email (p. ej. otro tenant de Azure) no entra.
-    sub = claims.get("sub")
-    if user.sso_subject and sub and user.sso_subject != sub:
-        raise error(403, "sso_identidad_distinta")
-    org = db.query(Organization).filter(Organization.id == user.organization_id).first()
-    if org is not None and not org.is_active:
-        raise error(403, "empresa_desactivada", detail="La organización de este usuario está desactivada")
-    cambios = False
-    if rol_mapeado is not None and user.role != rol_mapeado and not user.is_superadmin:
-        user.role = rol_mapeado
-        cambios = True
-    if not user.sso_provider:
-        user.sso_provider = getattr(config.provider, "value", config.provider)
-        user.sso_subject = user.sso_subject or claims.get("sub")
-        cambios = True
-    if cambios:
-        db.commit()
+        return _crear_usuario_sso(db, config, email, name, claims, rol_mapeado)
+    _exigir_acceso_sso(db, user, claims)
+    _sincronizar_usuario_sso(db, config, user, claims, rol_mapeado)
     return user
 
 

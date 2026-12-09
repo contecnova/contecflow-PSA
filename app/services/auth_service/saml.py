@@ -284,9 +284,8 @@ def _atributos(asercion) -> dict:
     return salida
 
 
-def validar_respuesta(config, saml_response_b64: str, peticion_id: str,
-                      ahora: Optional[datetime] = None, holgura: Optional[int] = None) -> IdentidadSaml:
-    """Valida la Response del IdP (ver docstring del módulo) y devuelve la identidad."""
+def _leer_response(saml_response_b64: str):
+    """Decodifica y parsea la Response; rechaza la vacía, la cifrada y la que el IdP no dio por buena."""
     if not saml_response_b64 or len(saml_response_b64) > MAX_BYTES * 2:
         raise ErrorSaml("saml_respuesta_vacia", "Falta SAMLResponse")
     try:
@@ -302,24 +301,25 @@ def validar_respuesta(config, saml_response_b64: str, peticion_id: str,
     estado = raiz.find("samlp:Status/samlp:StatusCode", NS)
     if estado is None or estado.get("Value") != EXITO:
         raise ErrorSaml("saml_idp_rechazo", f"El IdP no autenticó: {estado.get('Value') if estado is not None else '?'}")
+    return xml, raiz
 
-    u = urls_sp()
+
+def _comprobar_destino_de_la_response(raiz, u: dict, peticion_id: str) -> None:
     destino = raiz.get("Destination")
     if destino and destino != u["acs"]:
         raise ErrorSaml("saml_destino_no_valido", "Destination no es el ACS de este SP")
     if raiz.get("InResponseTo") and raiz.get("InResponseTo") != peticion_id:
         raise ErrorSaml("saml_in_response_to", "InResponseTo no corresponde a la petición pendiente")
 
-    asercion = _verificar_firma(xml, raiz, certificado_pem(config.saml_certificate))
-    ahora = ahora or _ahora()
-    if holgura is None:
-        from app.services.auth_service.sso import sso_holgura_de_reloj
-        holgura = sso_holgura_de_reloj()
 
+def _comprobar_emisor(config, asercion) -> None:
     emisor = _texto(asercion, "saml:Issuer")
     if not config.saml_entity_id or emisor != config.saml_entity_id.strip():
         raise ErrorSaml("saml_emisor_no_valido", "Issuer de la aserción distinto del IdP configurado")
 
+
+def _comprobar_condiciones(asercion, u: dict, ahora: datetime, holgura: int) -> None:
+    """Conditions obligatorias: ventana de validez y este SP entre las audiencias."""
     condiciones = asercion.find("saml:Conditions", NS)
     if condiciones is None:
         raise ErrorSaml("saml_sin_condiciones", "La aserción no trae Conditions")
@@ -329,31 +329,37 @@ def validar_respuesta(config, saml_response_b64: str, peticion_id: str,
     if u["entity_id"] not in audiencias:
         raise ErrorSaml("saml_audiencia_no_valida", "La aserción no está dirigida a este SP (Audience)")
 
+
+def _comprobar_confirmacion(datos, u: dict, peticion_id: str, ahora: datetime, holgura: int) -> None:
+    """Una SubjectConfirmationData bearer: destinatario, petición y ventana (NotOnOrAfter obligatorio)."""
+    if datos.get("Recipient") != u["acs"]:
+        raise ErrorSaml("saml_destino_no_valido", "Recipient no es el ACS de este SP")
+    if datos.get("InResponseTo") != peticion_id:
+        raise ErrorSaml("saml_in_response_to", "InResponseTo no corresponde a la petición pendiente")
+    no_despues = _leer_instante(datos.get("NotOnOrAfter"))
+    if no_despues is None:
+        raise ErrorSaml("saml_caducada", "SubjectConfirmationData sin NotOnOrAfter")
+    _comprobar_ventana(_leer_instante(datos.get("NotBefore")), no_despues, ahora, holgura, "La confirmación")
+
+
+def _sujeto_confirmado(asercion, u: dict, peticion_id: str, ahora: datetime, holgura: int):
+    """El Subject, exigiendo una SubjectConfirmation bearer válida (se comprueba la primera que trae datos)."""
     sujeto = asercion.find("saml:Subject", NS)
     if sujeto is None:
         raise ErrorSaml("saml_sin_sujeto", "La aserción no trae Subject")
-    confirmada = False
     for confirmacion in sujeto.findall("saml:SubjectConfirmation", NS):
         if confirmacion.get("Method") != BEARER:
             continue
         datos = confirmacion.find("saml:SubjectConfirmationData", NS)
         if datos is None:
             continue
-        if datos.get("Recipient") != u["acs"]:
-            raise ErrorSaml("saml_destino_no_valido", "Recipient no es el ACS de este SP")
-        if datos.get("InResponseTo") != peticion_id:
-            raise ErrorSaml("saml_in_response_to", "InResponseTo no corresponde a la petición pendiente")
-        no_despues = _leer_instante(datos.get("NotOnOrAfter"))
-        if no_despues is None:
-            raise ErrorSaml("saml_caducada", "SubjectConfirmationData sin NotOnOrAfter")
-        _comprobar_ventana(_leer_instante(datos.get("NotBefore")), no_despues, ahora, holgura, "La confirmación")
-        confirmada = True
-        break
-    if not confirmada:
-        raise ErrorSaml("saml_sin_confirmacion", "Sin SubjectConfirmation bearer válida")
+        _comprobar_confirmacion(datos, u, peticion_id, ahora, holgura)
+        return sujeto
+    raise ErrorSaml("saml_sin_confirmacion", "Sin SubjectConfirmation bearer válida")
 
-    name_id = _texto(sujeto, "saml:NameID")
-    atributos = _atributos(asercion)
+
+def _correo_y_nombre(config, atributos: dict, name_id: str) -> tuple[str, str]:
+    """Correo (atributo configurado o, si parece un correo, el NameID) y nombre (o el correo)."""
     clave_correo = (config.saml_attribute_email or "email").strip()
     clave_nombre = (config.saml_attribute_name or "displayName").strip()
     correo = (atributos.get(clave_correo) or [""])[0]
@@ -362,6 +368,29 @@ def validar_respuesta(config, saml_response_b64: str, peticion_id: str,
     if not correo or "@" not in correo:
         raise ErrorSaml("saml_sin_email", "La aserción no trae el correo del usuario")
     nombre = (atributos.get(clave_nombre) or [""])[0] or correo
+    return correo, nombre
+
+
+def validar_respuesta(config, saml_response_b64: str, peticion_id: str,
+                      ahora: Optional[datetime] = None, holgura: Optional[int] = None) -> IdentidadSaml:
+    """Valida la Response del IdP (ver docstring del módulo) y devuelve la identidad."""
+    xml, raiz = _leer_response(saml_response_b64)
+    u = urls_sp()
+    _comprobar_destino_de_la_response(raiz, u, peticion_id)
+
+    asercion = _verificar_firma(xml, raiz, certificado_pem(config.saml_certificate))
+    ahora = ahora or _ahora()
+    if holgura is None:
+        from app.services.auth_service.sso import sso_holgura_de_reloj
+        holgura = sso_holgura_de_reloj()
+
+    _comprobar_emisor(config, asercion)
+    _comprobar_condiciones(asercion, u, ahora, holgura)
+    sujeto = _sujeto_confirmado(asercion, u, peticion_id, ahora, holgura)
+
+    name_id = _texto(sujeto, "saml:NameID")
+    atributos = _atributos(asercion)
+    correo, nombre = _correo_y_nombre(config, atributos, name_id)
     autenticacion = asercion.find("saml:AuthnStatement", NS)
     sesion = autenticacion.get("SessionIndex") if autenticacion is not None else None
     return IdentidadSaml(config_id=config.id, email=correo.strip().lower(), nombre=nombre,
