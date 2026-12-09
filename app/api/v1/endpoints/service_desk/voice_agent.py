@@ -119,7 +119,7 @@ def get_voice_sessions(
     status: Optional[str] = Query(None, description="active | closed"),
     limit: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("sd.administrar")),
 ):
     org_id = getattr(current_user, "organization_id", None)
     items = list_sessions(db, str(org_id) if org_id else None, status=status, limit=limit)
@@ -132,7 +132,7 @@ def get_voice_session(
     request: Request,
     session_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("sd.administrar")),
 ):
     org_id = getattr(current_user, "organization_id", None)
     sessions_svc = list_sessions(db, str(org_id) if org_id else None, limit=10000)

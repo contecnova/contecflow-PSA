@@ -156,7 +156,7 @@ const textos: TextosCatalogo = {
   },
   deliverable_management: {
     name: 'Gestión de Entregables',
-    description: 'Entregable formal de un proyecto con su código y fecha prevista: se planifica, se trabaja, se revisa y se marca entregado (con su fecha y documento). Solo un entregable entregado se acepta o se rechaza con motivo, por un responsable del proyecto; si pasa la fecha prevista sin entregar, se ve vencido. Las pruebas de aceptación con el cliente son el proceso de UAT y la facturación por hito, el suyo.',
+    description: 'Entregable formal de un proyecto con su código y fecha prevista: se planifica, se trabaja, se revisa y se marca entregado (con su fecha y documento). Solo un entregable entregado se acepta o se rechaza con motivo, por un responsable del proyecto que no sea quien lo entregó (segregación de funciones); si pasa la fecha prevista sin entregar, se ve vencido. Las pruebas de aceptación con el cliente son el proceso de UAT y la facturación por hito, el suyo.',
     owner: 'Project Manager',
     sla: 'Según la fecha prevista',
     steps: ['Planificado (código y fecha prevista)', 'En curso', 'En revisión', 'Entregado (fecha y documento)', 'Aceptado, o rechazado con motivo (solo si está entregado)'],
@@ -363,7 +363,7 @@ const textos: TextosCatalogo = {
   },
   gdpr_request: {
     name: 'Solicitud de Derechos RGPD',
-    description: 'Solicitud RGPD (acceso, portabilidad, supresión, rectificación o limitación) en un solo registro, también la de BI, que registra la administración o la propia persona (avisa a los administradores) con su plazo legal: se comprueba la persona y que no haya bloqueo legal, se procesa en una sola transacción y la copia se guarda cifrada y caduca; la limitación queda vigente hasta que se levanta con motivo; el rechazo lleva motivo.',
+    description: 'Solicitud RGPD (acceso, portabilidad, supresión, rectificación o limitación) en un solo registro, también la de BI, que registra la administración o la propia persona (avisa a los administradores) con su plazo legal: se comprueba la persona y que no haya bloqueo legal, se procesa en una sola transacción y la copia se guarda cifrada y caduca; la limitación queda vigente hasta que se levanta con motivo; el rechazo lleva motivo y no lo hace el interesado ni quien la registró (segregación de funciones).',
     owner: 'DPO',
     sla: '30 días por defecto (RGPD; configurable)',
     steps: ['Registrar solicitud (administración o la propia persona) y fijar plazo (máximo configurable)', 'Comprobar la persona en la empresa y los bloqueos legales', 'Procesar: copia, supresión, rectificación o limitación según el tipo', 'Completar, o rechazar con motivo (art. 12.4)', 'Copia cifrada y con caducidad (acceso y portabilidad)', 'Descarga auditada, purga de la copia caducada y levantamiento motivado de la limitación'],

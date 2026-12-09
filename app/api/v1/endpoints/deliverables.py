@@ -90,7 +90,7 @@ def update_deliverable(
     if cambios.get("status") in ("accepted", "rejected") and cambios["status"] != str(getattr(d.status, "value", d.status)) \
             and str(getattr(d.status, "value", d.status)) != "delivered":
         raise error_http(400, "entregable_solo_entregado", detail="Sólo se acepta o rechaza un entregable entregado")
-    d = deliverable_service.update_deliverable(db, d, cambios)
+    d = deliverable_service.update_deliverable(db, d, cambios, current_user)
     return APIResponse.ok(data=_del_out(d))
 
 
@@ -107,7 +107,7 @@ def deliver(
     if not d:
         raise error_http(404, "no_encontrado_generico")
     enforce_abac(db, current_user, "deliverable", del_id, action="update")
-    d = deliverable_service.mark_delivered(db, d, document_url)
+    d = deliverable_service.mark_delivered(db, d, document_url, current_user)
     return APIResponse.ok(data=_del_out(d))
 
 
@@ -124,7 +124,7 @@ def accept(
     if d.status != "delivered":
         raise error_http(400, "entregable_solo_entregado", detail="Solo se pueden aceptar entregables entregados")
     enforce_abac(db, current_user, "deliverable", del_id, action="update")
-    d = deliverable_service.mark_accepted(db, d)
+    d = deliverable_service.mark_accepted(db, d, current_user)
     return APIResponse.ok(data=_del_out(d))
 
 
@@ -142,7 +142,7 @@ def reject(
     if d.status != "delivered":
         raise error_http(400, "entregable_solo_entregado", detail="Solo se pueden rechazar entregables entregados")
     enforce_abac(db, current_user, "deliverable", del_id, action="update")
-    d = deliverable_service.mark_rejected(db, d, reason)
+    d = deliverable_service.mark_rejected(db, d, reason, current_user)
     return APIResponse.ok(data=_del_out(d))
 
 

@@ -232,6 +232,9 @@ export interface SolicitudRgpd {
   /** null si la persona ya no existe (`subject_deleted`). */
   subject_name: string | null
   subject_deleted: boolean
+  /** PENDIENTE 59: el interesado y quien la registró (no se muestran); no pueden rechazarla. */
+  subject_user_id?: string | null
+  requestor_id?: string | null
   /** Interesado que solo existe en los consentimientos de BI (migración 263); nunca se enseña su identificador. */
   subject_bi?: boolean
   deadline: string | null

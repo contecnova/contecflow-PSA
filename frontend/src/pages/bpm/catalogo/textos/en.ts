@@ -156,7 +156,7 @@ const textos: TextosCatalogo = {
   },
   deliverable_management: {
     name: 'Deliverable Management',
-    description: 'Formal project deliverable with its code and planned date: it is planned, worked on, reviewed and marked delivered (with its date and document). Only a delivered deliverable can be accepted, or rejected with a reason, by a project lead; if the planned date passes without delivery, it shows as overdue. Acceptance testing with the customer is the UAT process and milestone billing has its own.',
+    description: 'Formal project deliverable with its code and planned date: it is planned, worked on, reviewed and marked delivered (with its date and document). Only a delivered deliverable can be accepted, or rejected with a reason, by a project lead other than whoever delivered it (segregation of duties); if the planned date passes without delivery, it shows as overdue. Acceptance testing with the customer is the UAT process and milestone billing has its own.',
     owner: 'Project Manager',
     sla: 'According to the planned date',
     steps: ['Planned (code and planned date)', 'In progress', 'In review', 'Delivered (date and document)', 'Accepted, or rejected with a reason (only if delivered)'],
@@ -363,7 +363,7 @@ const textos: TextosCatalogo = {
   },
   gdpr_request: {
     name: 'GDPR Rights Request',
-    description: 'GDPR request (access, portability, erasure, rectification or restriction) in a single register, BI ones included, registered by the administration or by the person themselves (administrators are notified) with its legal deadline: the person and the absence of legal holds are checked, it is processed in a single transaction and the copy is stored encrypted and expires; a restriction stays active until lifted with a reason; a rejection carries a reason.',
+    description: 'GDPR request (access, portability, erasure, rectification or restriction) in a single register, BI ones included, registered by the administration or by the person themselves (administrators are notified) with its legal deadline: the person and the absence of legal holds are checked, it is processed in a single transaction and the copy is stored encrypted and expires; a restriction stays active until lifted with a reason; a rejection carries a reason and is not made by the data subject or whoever registered it (segregation of duties).',
     owner: 'DPO',
     sla: '30 days by default (GDPR; configurable)',
     steps: ['Register the request (administration or the person) and set the deadline (configurable maximum)', 'Check the person in the company and the legal holds', 'Process: copy, erasure, rectification or restriction by type', 'Complete, or reject with a reason (art. 12.4)', 'Encrypted copy with expiry (access and portability)', 'Audited download, purge of the expired copy and reasoned lifting of the restriction'],

@@ -176,7 +176,7 @@ def get_project_profitability(
 def get_milestones(
     project_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("finanzas.gestionar")),
     response: Response = None,
 ):
     milestones = profitability_service.list_milestones(db, project_id)

@@ -69,7 +69,9 @@ export interface RelacionSw { id: string; source_instance_id: string; target_ins
 export interface FotoDeConfiguracion { id: string; config: Record<string, unknown> | null; config_hash: string | null; version: string | null; changed_keys: string[]; source: string; created_by: string | null; created_at: string | null }
 export interface ViolacionDeLineaBase { key: string; op: string; expected: unknown; actual: unknown; severity: string; description?: string | null }
 export interface ReglaDeLineaBase { key: string; op: string; value?: unknown; severity: string; description?: string | null }
-export interface LineaBase { id: string; product_id: string; name: string; rules: ReglaDeLineaBase[]; environment: string | null; is_active: boolean; approved_by: string | null; approved_at: string | null }
+export interface LineaBase { id: string; product_id: string; name: string; rules: ReglaDeLineaBase[]; environment: string | null; is_active: boolean; approved_by: string | null; approved_at: string | null
+  /** PENDIENTE 59: quien la creó y quien cambió sus reglas (no se muestran; no la pueden aprobar). */
+  created_by?: string | null; updated_by?: string | null }
 
 export interface ComponenteSw {
   id: string; parent_version_id: string; component_product_id: string; component_name: string | null

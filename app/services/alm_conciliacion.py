@@ -291,6 +291,9 @@ def aceptar(db: Session, actor, fid: str, nota: Optional[str]) -> dict:
         raise ErrorDeDominio(409, "alm_factura_sin_discrepancia")
     if not (nota or "").strip():
         raise ErrorDeDominio(422, "alm_motivo_obligatorio")
+    # PENDIENTE 59 (09-12-2026, decisión del usuario): quien registró la factura no acepta su discrepancia.
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    exigir_que_no_sea_suyo(db, f.created_by, actor, "supplier_invoice", f.id)
     f.status = "accepted"
     f.notes = ((f.notes + "\n") if f.notes else "") + nota.strip()
     f.reconciled_by = getattr(actor, "id", None)
@@ -327,6 +330,8 @@ def serializar(db: Session, f: ALMFacturaProveedor) -> dict:
         "expense_id": f.expense_id, "expense": gasto, "status": f.status,
         "expected_amount": f.expected_amount, "difference": f.difference, "issues": problemas,
         "notes": f.notes, "reconciled_at": f.reconciled_at.isoformat() if f.reconciled_at else None,
+        # PENDIENTE 59: quien la registró (no se muestra; la pantalla no le deja aceptar la discrepancia).
+        "created_by": f.created_by,
     }
 
 

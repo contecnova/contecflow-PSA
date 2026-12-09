@@ -205,6 +205,18 @@ decisión pendiente (cambian quién ve o aprueba), con su recomendación en `doc
 RGPD: dos de los huecos son datos de personas (IP y anomalías de acceso del SOC, rendimiento por agente) y uno es
 el trámite de la propia solicitud RGPD. BPM: sin cambios de flujo.
 
+**Privilegios y SoD: los 30 huecos, cerrados (PENDIENTE 59, segunda parte, 09-12-2026, migración 285).** Decisión del
+usuario (`docs/DECISIONES.md` §7). Privilegios: 22 lecturas con su capacidad en la firma (SOC 12 y voz 2 solo
+dirección; ABAC 3 solo dirección; tarifas 3 y rendimiento por agente para responsables; hitos de rentabilidad para
+dirección y PM) y el histórico 360 con `_can_view_subject`. SoD: 7 aprobaciones con `exigir_que_no_sea_suyo` (factura
+de ALM, líneas base 2, entregables 2 con `delivered_by`, análisis de causa, rechazo RGPD). Auditoría: todo intento
+bloqueado deja `sod_violation_detected` en la cadena aunque la empresa no tenga regla de ese módulo; entregar, aceptar
+y rechazar entregables y aprobar un análisis de causa, antes sin rastro, van a la cadena. RGPD: la IP y las anomalías
+de acceso del SOC y el rendimiento por persona dejan de verse fuera de quien los gestiona; `delivered_by` y
+`updated_by` guardan el id de una persona (FK `SET NULL`, se vacía al suprimirla). BPM: *Gestión de Entregables* y
+*Solicitud GDPR* describen la regla (es/en/zh). Medido: 0 huecos (lecturas sensibles abiertas 55 → 33, todas con
+motivo; aprobaciones con SoD 40 → 47).
+
 **Caminos de `TenantSession.execute` (PENDIENTE 58, 09-12-2026, sin migración).** Aislamiento: 16 caminos (14 que
 alcanzaban otra empresa sin RLS debajo y 2 sin contexto que no cerraban: lecturas Core en alias/JOIN/subconsulta/EXISTS/UNION, INSERT y UPDATE
 masivos fuera de la empresa, recarga de un objeto fabricado, sesión de otra fábrica) cerrados y con un

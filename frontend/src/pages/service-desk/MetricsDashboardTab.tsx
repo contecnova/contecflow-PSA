@@ -30,6 +30,7 @@ import { STALE_DEFAULT_MS } from '../../constants/timings'
 import { useTono } from '../../hooks/useOrgSettings'
 import { TIPOS_DE_TICKET } from '../../constants/catalogos'
 import './MetricsDashboardTab.css'
+import { useAuth } from '../../context/AuthContext'
 
 /* ── Helpers ──────────────────────────────────────────────────────────────── */
 function fmtMinutes(m: number | null | undefined) {
@@ -88,6 +89,7 @@ type AgentPerf = SdRendimientoDeAgente
 
 export default function MetricsDashboardTab() {
   const { t } = useAppLang()
+  const { puede } = useAuth()
   const tono = useTono()
   // Periodo libre (16-11-2026): antes 7/30/90 propio con date_from/date_to.
   // Los tickets tienen instante: admite agrupación por hora.
@@ -99,9 +101,12 @@ export default function MetricsDashboardTab() {
     staleTime: STALE_DEFAULT_MS,
   })
 
+  // PENDIENTE 59 (09-12-2026): el rendimiento por persona (resueltos, CSAT, SLA) pide `sd.gestionar`.
+  const verAgentes = puede('sd.gestionar')
   const { data: agents } = useQuery({
     queryKey: ['sd-agent-perf', periodoSel.params],
     queryFn: () => sdMetricsApi.agentPerformance({ ...periodoSel.params }).then(r => r.data),
+    enabled: verAgentes,
     staleTime: STALE_DEFAULT_MS,
   })
   const errorDePeriodo = codigoDeErrorDePeriodo(error)
@@ -244,6 +249,7 @@ export default function MetricsDashboardTab() {
       </div>
 
       {/* ── Rendimiento de agentes ── */}
+      {verAgentes && (
       <Card>
         <Section
           title={t('metricsdashboard.rendimiento_de_agentes')}
@@ -291,6 +297,7 @@ export default function MetricsDashboardTab() {
           )}
         </Section>
       </Card>
+      )}
     </div>
   )
 }

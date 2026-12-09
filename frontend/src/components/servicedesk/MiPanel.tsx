@@ -16,7 +16,7 @@
  * `@container` según el hueco del panel, no según la ventana: con un ticket
  * abierto al lado se recolocan igual que en una pantalla estrecha.
  */
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -42,6 +42,7 @@ import type {
   RendimientoDeAgente, TicketDeCola,
 } from './WidgetsDelPanel'
 import './sdMercado.css'
+import type { Capacidad } from '../../permisos/capacidades'
 
 /** Ruta y parámetros de cada widget (los mismos que declara el servidor). */
 const ORIGEN: Record<string, { ruta: string; params?: Record<string, unknown> }> = {
@@ -54,6 +55,9 @@ const ORIGEN: Record<string, { ruta: string; params?: Record<string, unknown> }>
   cab_pending: { ruta: '/sd/changes/cab-dashboard', params: { page: 1, page_size: 6 } },
   my_approvals: { ruta: '/sd/approvals/mine' },
 }
+
+/** PENDIENTE 59 (09-12-2026): widgets que piden una capacidad (el servidor responde 403 sin ella). */
+const CAPACIDAD_DE_WIDGET: Record<string, Capacidad> = { agent_performance: 'sd.gestionar' }
 
 const ICONO: Record<string, ReactNode> = {
   my_queue_prioritized: <ListOrdered size={16} />,
@@ -141,7 +145,8 @@ export default function MiPanel({ onAbrir, onIrA }: PropsDeMiPanel) {
   const [editando, setEditando] = useState(false)
   const { data, isLoading } = useQuery({ queryKey: ['sdm-panel', rol], queryFn: () => puestoDelAgenteApi.panel(rol) })
   const [widgets, setWidgets] = useState<string[]>([])
-  useEffect(() => { if (data) setWidgets(data.layout.widgets) }, [data])
+  const permitido = useCallback((w: string) => !CAPACIDAD_DE_WIDGET[w] || puede(CAPACIDAD_DE_WIDGET[w]), [puede])
+  useEffect(() => { if (data) setWidgets(data.layout.widgets.filter(permitido)) }, [data, permitido])
   const err = (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
   const guardar = useMutation({
     mutationFn: (scope: 'user' | 'org') => puestoDelAgenteApi.guardarPanel(rol, widgets, scope),
@@ -153,7 +158,7 @@ export default function MiPanel({ onAbrir, onIrA }: PropsDeMiPanel) {
     onSuccess: () => { setEditando(false); qc.invalidateQueries({ queryKey: ['sdm-panel', rol] }) },
     onError: err,
   })
-  const disponibles = (data?.widgets ?? Object.keys(ORIGEN)).filter(w => !widgets.includes(w))
+  const disponibles = (data?.widgets ?? Object.keys(ORIGEN)).filter(w => !widgets.includes(w) && permitido(w))
   const mover = (i: number, d: number) => { const n = [...widgets]; const [x] = n.splice(i, 1); n.splice(i + d, 0, x); setWidgets(n) }
   return (
     <Section title={<span className="u-row-center-6"><LayoutDashboard size={16} aria-hidden="true" />{t('sd_mercado.panel_titulo')}</span>}
@@ -179,7 +184,7 @@ export default function MiPanel({ onAbrir, onIrA }: PropsDeMiPanel) {
             <Button key={w} size="sm" variant="secondary" icon={<Plus />} onClick={() => setWidgets([...widgets, w])}>{etiquetaCodigo(t, 'sd_mercado.widget', w)}</Button>
           ))}</div>}
           <div className="u-actions-8">
-            <Button variant="secondary" onClick={() => { setEditando(false); if (data) setWidgets(data.layout.widgets) }}>{t('common.cancel')}</Button>
+            <Button variant="secondary" onClick={() => { setEditando(false); if (data) setWidgets(data.layout.widgets.filter(permitido)) }}>{t('common.cancel')}</Button>
             {esAdmin && <Button variant="secondary" onClick={() => guardar.mutate('org')} disabled={widgets.length === 0}>{t('sd_mercado.guardar_empresa')}</Button>}
             <Button onClick={() => guardar.mutate('user')} loading={guardar.isPending} disabled={widgets.length === 0}>{t('sd_mercado.guardar_mio')}</Button>
           </div>

@@ -184,7 +184,7 @@ def soc_overview(
     p: Periodo = Depends(periodo(dias_por_defecto=1, granularidades=CON_HORA, serie=False,
                                  alias_horas=("hours",))),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     """Returns KPI tiles: event counts, auth failure rate, open detections/incidents, MTTD/MTTR."""
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
@@ -205,7 +205,7 @@ def list_events(
     page:       int           = Query(1, ge=1),
     page_size:  int           = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session               = Depends(get_db),
-    current_user: User        = Depends(get_current_user),
+    current_user: User        = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
     total, items = svc.list_events_paginated(
@@ -229,7 +229,7 @@ def list_detections(
     page:     int           = Query(1, ge=1),
     page_size:int           = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session             = Depends(get_db),
-    current_user: User      = Depends(get_current_user),
+    current_user: User      = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
     total, items = svc.list_detections_paginated(
@@ -245,7 +245,7 @@ def list_detections(
 def get_detection(
     detection_id: str,
     db: Session  = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityEventService(db=db, org_id=_org(current_user))
     det = svc.get_detection_by_id(detection_id)
@@ -318,7 +318,7 @@ def list_incidents(
     page:      int  = Query(1, ge=1),
     page_size: int  = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session     = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
     total, items = svc.list_incidents_paginated(
@@ -334,7 +334,7 @@ def list_incidents(
 def get_incident(
     incident_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityEventService(db=db, org_id=_org(current_user))
     inc = svc.get_incident_by_id(incident_id)
@@ -377,7 +377,7 @@ def list_login_anomalies(
     page:            int           = Query(1, ge=1),
     page_size:       int           = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session                    = Depends(get_db),
-    current_user: User             = Depends(get_current_user),
+    current_user: User             = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
     total, items = svc.list_login_anomalies_paginated(
@@ -415,7 +415,7 @@ def attack_indicators(
                                  alias_horas=("hours",))),
     limit: int = Query(15, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
     return APIListResponse.ok(items=svc.top_attack_indicators(limit=limit, p=p))
@@ -425,7 +425,7 @@ def attack_indicators(
 def mttd_mttr_trend(
     p: Periodo = Depends(periodo(dias_por_defecto=30, granularidades=CON_HORA, serie=True, dias_alias_max=365)),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     """Serie por tramos de `granularidad` (todos los del periodo); cada punto con
     `t`, `clave` y `date` (compatibilidad)."""
@@ -437,7 +437,7 @@ def mttd_mttr_trend(
 def auth_heatmap(
     p: Periodo = Depends(periodo(dias_por_defecto=7, granularidades=CON_HORA, serie=True, dias_alias_max=90)),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     """Mapa de calor por tramo y pais. Es horario por naturaleza: con
     `granularidad=auto` se agrupa por hora mientras quepa en el maximo de puntos
@@ -458,7 +458,7 @@ def top_ips(
                                  alias_horas=("hours",))),
     limit: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("soc.administrar")),
 ):
     svc = SecurityAnalyticsService(db=db, org_id=_org(current_user))
     return APIListResponse.ok(items=svc.top_offending_ips(limit=limit, p=p))
@@ -472,7 +472,7 @@ def event_timeline(
                                           description="Compatibilidad: tramos de N minutos (sin rellenar). "
                                                       "Si llega y no se pide `granularidad`, manda sobre ella."),
     db: Session         = Depends(get_db),
-    current_user: User  = Depends(get_current_user),
+    current_user: User  = Depends(requiere_capacidad("soc.administrar")),
 ):
     """Serie por tramos de `granularidad` en la zona del periodo (rellena con
     ceros por severidad); cada punto con `t`, `clave` y `ts` (= `t`)."""

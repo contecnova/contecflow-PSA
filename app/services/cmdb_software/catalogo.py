@@ -646,9 +646,21 @@ def retirar_instancia(db: Session, org, i: SoftwareInstance, usuario=None, motiv
     audit_log(db, usuario, "DELETE", "sw_instance", i.id, i.name or p.name, metadata={"reason": motivo})
 
 
+def _autor_de_la_configuracion(db: Session, i: SoftwareInstance):
+    """Quien cargó la configuración actual (la última foto con esa huella); `None` si vino del descubrimiento."""
+    foto = (db.query(SoftwareConfigSnapshot)
+            .filter(SoftwareConfigSnapshot.organization_id == i.organization_id,
+                    SoftwareConfigSnapshot.instance_id == i.id, SoftwareConfigSnapshot.config_hash == i.config_hash)
+            .order_by(SoftwareConfigSnapshot.created_at.desc()).first())
+    return foto.created_by if foto is not None else None
+
+
 def aprobar_linea_base_de_instancia(db: Session, i: SoftwareInstance, usuario=None) -> None:
     if not i.config_json:
         raise error(422, "sw_sin_configuracion")
+    # PENDIENTE 59 (09-12-2026, decisión del usuario): quien cargó la configuración no la aprueba como línea base.
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    exigir_que_no_sea_suyo(db, _autor_de_la_configuracion(db, i), usuario, "software_baseline", i.id)
     i.baseline_config_json = i.config_json
     i.baseline_approved_at = ahora()
     i.baseline_approved_by = getattr(usuario, "id", None)
@@ -762,7 +774,9 @@ def _validar_reglas(reglas: Any) -> list[dict]:
 def serializar_linea_base(b: SoftwareBaseline) -> dict:
     return {"id": b.id, "product_id": b.product_id, "name": b.name, "rules": _json(b.rules_json, []),
             "environment": b.environment, "is_active": b.is_active, "approved_by": b.approved_by,
-            "approved_at": b.approved_at.isoformat() if b.approved_at else None}
+            "approved_at": b.approved_at.isoformat() if b.approved_at else None,
+            # PENDIENTE 59: quién la creó y quién cambió sus reglas (no se muestran; no la pueden aprobar).
+            "created_by": b.created_by, "updated_by": b.updated_by}
 
 
 def guardar_linea_base(db: Session, org, p: SoftwareProduct, datos: dict, usuario=None,
@@ -776,6 +790,7 @@ def guardar_linea_base(db: Session, org, p: SoftwareProduct, datos: dict, usuari
     if b is None:
         b = SoftwareBaseline(organization_id=org, product_id=p.id, created_by=getattr(usuario, "id", None))
         db.add(b)
+    b.updated_by = getattr(usuario, "id", None)
     b.name, b.rules_json, b.environment = nombre[:200], json.dumps(reglas), entorno
     if "is_active" in datos:
         b.is_active = bool(datos["is_active"])
@@ -800,6 +815,10 @@ def producto_y_ci_de(db: Session, i: SoftwareInstance):
 
 
 def aprobar_linea_base(db: Session, b: SoftwareBaseline, usuario) -> None:
+    # PENDIENTE 59 (09-12-2026, decisión del usuario): ni quien la creó ni quien cambió sus reglas la aprueba.
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    exigir_que_no_sea_suyo(db, b.created_by, usuario, "software_baseline", b.id)
+    exigir_que_no_sea_suyo(db, b.updated_by, usuario, "software_baseline", b.id)
     b.approved_by, b.approved_at = usuario.id, ahora()
     db.flush()
     audit_log(db, usuario, "APPROVE", "sw_baseline", b.id, b.name)

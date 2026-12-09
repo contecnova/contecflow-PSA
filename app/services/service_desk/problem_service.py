@@ -80,6 +80,8 @@ def list_problems_payload(db: Session, current_user: User, page: int, page_size:
             "fix_description": p.fix_description,
             "ci_name": p.ci.name if p.ci else None,
             "owner_name": p.owner.full_name if p.owner else None,
+            # PENDIENTE 59: el responsable (no se muestra) no aprueba su propio análisis de causa.
+            "owner_user_id": p.owner_user_id,
             "related_ticket_count": len(p.related_tickets),
             "created_at": str(p.created_at)[:10],
             "resolved_at": str(p.resolved_at)[:10] if p.resolved_at else None,

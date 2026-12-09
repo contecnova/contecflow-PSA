@@ -14,6 +14,7 @@ import Pagination from '../../components/ui/Pagination'
 import DateInput from '../../components/ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { almExtApi, vendorsApi } from '../../services/api'
 import { almApi } from '../../services/api/alm'
@@ -159,6 +160,7 @@ export default function ConciliacionTab() {
   const [editar, setEditar] = useState<FacturaDeProveedor | null | undefined>(undefined)
   const [enlazar, setEnlazar] = useState<FacturaDeProveedor | null>(null)
   const [aceptar, setAceptar] = useState<FacturaDeProveedor | null>(null)
+  const { user } = useAuth()
   const facturas = useQuery({
     queryKey: ['alm-invoices', estado, pagina],
     queryFn: () => almApi.facturas({ status: estado || undefined, page: pagina, page_size: POR_PAGINA }),
@@ -239,7 +241,7 @@ export default function ConciliacionTab() {
                 <Button size="sm" variant="secondary" icon={<Link2 />} onClick={() => setEnlazar(f)}>
                   {f.expense_id ? t('alm.invoice_change_expense') : t('alm.invoice_link_expense_short')}
                 </Button>
-                {f.status === 'discrepancy' && <Button size="sm" variant="secondary" onClick={() => setAceptar(f)}>{t('alm.invoice_accept')}</Button>}
+                {f.status === 'discrepancy' && <Button size="sm" variant="secondary" disabled={!!f.created_by && f.created_by === user?.id} title={f.created_by && f.created_by === user?.id ? t('err_srv.sod_no_puedes_aprobar_lo_tuyo') : undefined} onClick={() => setAceptar(f)}>{t('alm.invoice_accept')}</Button>}
                 <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => reconciliar.mutate(f.id)}>{t('alm.invoice_reconcile')}</Button>
                 <label className="almf-subir">
                   {t('alm.invoice_pdf')}

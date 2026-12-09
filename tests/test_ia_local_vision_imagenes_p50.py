@@ -417,8 +417,10 @@ def test_migracion_282_autonoma_una_cabeza_e_igual_que_los_modelos():
     hijas = [p.name for p in (RAIZ / "alembic/versions").glob("*.py")
              if re.search(rf'^down_revision\s*=\s*"{m.down_revision}"', p.read_text(encoding="utf-8"), re.M)]
     assert hijas == ["282_analisis_del_indice.py"]
-    assert not [p.name for p in (RAIZ / "alembic/versions").glob("*.py")
-                if re.search(rf'^down_revision\s*=\s*"{m.revision}"', p.read_text(encoding="utf-8"), re.M)]
+    # De la 282 cuelga la 286 (PENDIENTE 51; la 285 del PENDIENTE 59 va detrás de la 286); ninguna otra.
+    assert [p.name for p in (RAIZ / "alembic/versions").glob("*.py")
+            if re.search(rf'^down_revision\s*=\s*"{m.revision}"', p.read_text(encoding="utf-8"), re.M)] \
+        in ([], ["286_grabacion_de_llamadas_en_el_servidor.py"])
 
 
 def test_migracion_282_sube_y_baja_en_sqlite():

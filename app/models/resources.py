@@ -253,6 +253,8 @@ class Deliverable(Base):
     planned_date = Column(Date, nullable=True)
     delivered_date = Column(Date, nullable=True)
     accepted_date = Column(Date, nullable=True)
+    # PENDIENTE 59 (migración 285): quien lo marcó entregado; no puede aceptarlo ni rechazarlo (SoD).
+    delivered_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Ownership
     owner_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)  # Responsible

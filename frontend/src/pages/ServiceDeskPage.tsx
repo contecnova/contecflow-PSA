@@ -144,7 +144,8 @@ export default function ServiceDeskPage() {
     { id: 'autoresolve', label: t('service_desk.tab_autoresolve') },
     { id: 'alertcorr',   label: t('service_desk.tab_alertcorr') },
     { id: 'rollout',     label: t('service_desk.tab_rollout') },
-    { id: 'voice',       label: t('service_desk.tab_voice') },
+    // PENDIENTE 59 (09-12-2026): las sesiones de llamada (huella y transcripción) piden `sd.administrar`.
+    ...(puede('sd.administrar') ? [{ id: 'voice', label: t('service_desk.tab_voice') }] : []),
     { id: 'riskqueue',   label: t('sd_mercado.tool_cola_riesgo') },
     { id: 'agent',       label: t('sd_mercado.tool_agente') },
   ]
@@ -231,7 +232,7 @@ export default function ServiceDeskPage() {
             {tab === 'tools' && (
               <Tabs items={HERRAMIENTAS} active={herramienta} onChange={setHerramienta} ariaLabel={t('sd_cfg.tab_tools')} />
             )}
-            {tab === 'tools' && herramienta === 'voice'    && <div id="sd-panel-voice" role="tabpanel" aria-label={etiquetaDePanel('voice')}><VoiceAgentPanel /></div>}
+            {tab === 'tools' && herramienta === 'voice' && puede('sd.administrar') && <div id="sd-panel-voice" role="tabpanel" aria-label={etiquetaDePanel('voice')}><VoiceAgentPanel /></div>}
             {tab === 'tools' && herramienta === 'assign'   && <div id="sd-panel-assign" role="tabpanel" aria-label={etiquetaDePanel('assign')}><IncidentAssignmentPanel /></div>}
             {tab === 'tools' && herramienta === 'rollout'     && <div id="sd-panel-rollout" role="tabpanel" aria-label={etiquetaDePanel('rollout')}><ChangeRolloutPanel /></div>}
             {tab === 'tools' && herramienta === 'autoresolve' && <div id="sd-panel-autoresolve" role="tabpanel" aria-label={etiquetaDePanel('autoresolve')}><AutoResolutionPanel /></div>}

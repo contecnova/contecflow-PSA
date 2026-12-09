@@ -911,6 +911,8 @@ export interface Entregable {
   planned_date: string | null
   delivered_date: string | null
   accepted_date: string | null
+  /** PENDIENTE 59: quien lo marcó entregado (no se muestra; deshabilita aceptar o rechazar a esa persona). */
+  delivered_by?: string | null
   owner_id: string | null
   owner_name: string | null
   client_contact: string | null

@@ -309,6 +309,8 @@ export type Campana360 = {
 /** aggregate_campaign (campanas_360.py). */
 export type PanelDeCampana360 = {
   campaign: Campana360
+  /** PENDIENTE 59: si quien mira puede abrir el histórico 360 de la persona evaluada. */
+  can_view_history?: boolean
   questions: PreguntaDeEvaluacion[]
   groups: Record<string, {
     count: number

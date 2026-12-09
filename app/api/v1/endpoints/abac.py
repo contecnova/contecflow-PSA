@@ -30,7 +30,7 @@ router = APIRouter(tags=["ABAC"])
 @router.get("/attribute-definitions", response_model=APIListResponse[AttributeDefinitionSchema])
 def list_attribute_definitions(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
     active_only: bool = Query(True),
 ):
     """List available attribute definitions for org."""
@@ -172,7 +172,7 @@ def revoke_user_attribute(
 @router.get("/policies", response_model=APIListResponse[ABACPolicySchema])
 def list_policies(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
     active_only: bool = Query(True),
 ):
     """List ABAC policies for org."""
@@ -218,7 +218,7 @@ def create_policy(
 def get_policy(
     policy_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
 ):
     """Get a specific policy."""
     org_id = current_user.organization_id

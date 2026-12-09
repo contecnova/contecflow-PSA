@@ -6,6 +6,20 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Cambia quién ve y quién aprueba: privilegios y SoD cerrados (09-12-2026, PENDIENTE 59; migración 285).** Lecturas que
+  antes veía cualquier sesión responden ahora **403 `capacidad_requerida`**: telemetría del SOC
+  (`/security-observability/soc/*`) y políticas ABAC solo dirección (`soc.administrar`, `gobierno.administrar`);
+  tarifas (`/rate-cards`) solo responsables (`tarifas.gestionar`); hitos de rentabilidad solo dirección y PM
+  (`finanzas.gestionar`); rendimiento por agente solo responsables (`sd.gestionar`; el widget desaparece de «Mi panel» de
+  los agentes); sesiones de voz solo dirección (`sd.administrar`). El histórico 360 de una persona lo ven ella, su
+  responsable directo, RRHH y admin (antes cualquier PM o jefe de equipo; ahora 403 `sin_permiso`). **Quien prepara no
+  aprueba** (403 `sod_no_puedes_aprobar_lo_tuyo`, con rastro en la cadena de auditoría): aceptar la discrepancia de
+  una factura de ALM que registraste, aprobar una línea base de software que creaste o cambiaste (o la configuración
+  que cargaste), aceptar o rechazar un entregable que entregaste, aprobar el análisis de causa de un problema del que
+  eres responsable y rechazar una solicitud RGPD sobre ti o registrada por ti. Integraciones o roles personalizados que
+  leían estas rutas necesitan la capacidad; las aprobaciones las hace otra persona. Los entregables ya entregados antes
+  de la migración no tienen autor guardado (la regla aplica desde la próxima entrega).
+
 - **El índice de documentos manda imágenes a la IA de visión y trata los datos personales (09-12-2026, PENDIENTE 50;
   migración 282).** Al indexar (o reindexar), las imágenes subidas y los fotogramas de los vídeos con clasificación
   hasta el tope de la IA externa se describen con el proveedor de IA de la empresa **si tiene visión** (coste en el uso
@@ -66,6 +80,22 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## Privilegios y SoD: los 30 huecos de la revisión, cerrados (PENDIENTE 59, 09-12-2026; migración 285)
+
+- Decisión del usuario (docs/DECISIONES.md §7): 23 lecturas sensibles con su capacidad en la firma del endpoint
+  (SOC 12, ABAC 3, tarifas 3, hitos de rentabilidad, rendimiento por agente, voz 2) y el histórico 360 con
+  `_can_view_subject`; 7 aprobaciones con «quien prepara no aprueba» (`exigir_que_no_sea_suyo`).
+- Migración 285: `deliverables.delivered_by` y `sw_baselines.updated_by` (FK `SET NULL`, índice; ida y vuelta probada).
+  Entregar, aceptar y rechazar un entregable y aprobar un análisis de causa quedan en la cadena de auditoría (antes no).
+- Toda autoaprobación bloqueada deja el evento `sod_violation_detected` en la cadena aunque la empresa no tenga regla SoD
+  de ese módulo (antes solo el 403).
+- Pantallas: herramienta «Voz» y rendimiento por agente ocultos sin la capacidad; aceptar/rechazar/aprobar
+  deshabilitado con su explicación (es/en/zh) para quien preparó; el histórico 360 del panel de campaña solo si se
+  puede ver.
+- Medido: lecturas sensibles abiertas 55 → 33 (todas con motivo), aprobaciones con SoD 40 → 47, **0 huecos**; vigilantes
+  `tests/test_revision_de_privilegios_2026_12_09.py` y `tests/test_privilegios_cerrados_2026_12_09.py`. Detalle:
+  [docs/seguridad/guardas_por_capacidad.md](docs/seguridad/guardas_por_capacidad.md) §«Revisión del 09-12-2026».
 
 ## Actualizaciones desde Configuración (PENDIENTE 53, 09-12-2026; sin migración)
 

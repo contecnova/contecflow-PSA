@@ -241,6 +241,11 @@ encuentra procesos de la misma empresa.
 La aprobación por el enlace del correo corre en la empresa de la solicitud,
 también si quien aprueba es un superadmin (PENDIENTE 57, 09-12-2026; antes su
 sesión quedaba sin filtro de empresa).
+Quien prepara no aprueba también fuera de la bandeja (PENDIENTE 59, 09-12-2026, migración 285): en *Gestión de
+Entregables* acepta o rechaza un responsable distinto de quien lo entregó (`delivered_by`); en *Solicitud GDPR* el
+rechazo no lo hace el interesado ni quien la registró; el análisis de causa de un problema no lo aprueba su
+responsable; la discrepancia de una factura de ALM no la acepta quien la registró y una línea base de software no la
+aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la cadena de auditoría.
 
 ## 8. GRC
 

@@ -34,7 +34,7 @@ def get_itil_metrics(
 @router.get("/metrics/agent-performance", summary="Rendimiento por agente")
 def get_agent_performance(
     p: Periodo = Depends(_PERIODO_SD),
-    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.gestionar")),
 ):
     return APIListResponse.ok(items=get_agent_performance_payload(db, p))
 

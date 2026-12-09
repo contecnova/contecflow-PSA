@@ -213,6 +213,8 @@ export type SdProblema = {
   fix_description: string | null
   ci_name: string | null
   owner_name: string | null
+  /** PENDIENTE 59: el responsable (no se muestra; no aprueba su propio análisis de causa). */
+  owner_user_id?: string | null
   related_ticket_count: number
   created_at: string
   resolved_at: string | null

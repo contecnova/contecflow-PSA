@@ -6,6 +6,7 @@ import { openConfirmGlobal, pedirTexto } from '../context/ConfirmContext'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
+import { useAuth } from '../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useListaDeUsuarios } from '../hooks/useListas'
 import { esFichaCompleta, webhooksApi, autoWorkflowsApi, gdprApi, emailApi, apiUrl } from '../services/api'
@@ -113,6 +114,7 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
 
 export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
   const { t } = useAppLang()
+  const { user } = useAuth()
   const idCampo = useId()
   const traducir = useAppT()
   const toast = useToast()
@@ -197,7 +199,7 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
               {(r.status === 'pending' || r.status === 'processing') && (
                 <div className="u-row-6">
                   <Button size="sm" onClick={() => openConfirmGlobal({ message: t('pagina_ent.rgpd_confirmar_procesar'), onConfirm: () => process(r.id), danger: r.request_type === 'erasure' })}>{t('pagina_ent.procesar')}</Button>
-                  <Button variant="secondary" size="sm" onClick={() => rechazar(r.id)}>{t('pagina_ent.rgpd_rechazar')}</Button>
+                  <Button variant="secondary" size="sm" disabled={!!user?.id && (r.subject_user_id === user.id || r.requestor_id === user.id)} title={user?.id && (r.subject_user_id === user.id || r.requestor_id === user.id) ? t('err_srv.sod_no_puedes_aprobar_lo_tuyo') : undefined} onClick={() => rechazar(r.id)}>{t('pagina_ent.rgpd_rechazar')}</Button>
                 </div>
               )}
               {r.has_export && <Button variant="secondary" size="sm" onClick={() => descargar(r.id)}>{t('pagina_ent.rgpd_descargar')}</Button>}

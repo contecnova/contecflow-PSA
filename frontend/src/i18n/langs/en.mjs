@@ -12045,6 +12045,7 @@ const en = {
     rechazar_mensaje: "Give the reason for the rejection.",
     rechazar_motivo: "Rejection reason",
     rechazar_confirmar: "Reject",
+    sod_lo_entregaste_tu: "You delivered it: someone else accepts or rejects it (segregation of duties)",
     editar_n: "Edit {nombre}",
     eliminar_n: "Delete {nombre}",
     confirmar_eliminar: "Delete this deliverable?",

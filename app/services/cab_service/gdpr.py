@@ -42,6 +42,8 @@ def list_gdpr_requests(db: Session, pagina: Optional[Paginacion] = None, org: Op
         # Migración 263: el interesado que solo existe en BI no es «persona eliminada»; nunca se enseña su id.
         "subject_deleted": r.subject_user is None and not r.subject_ref,
         "subject_bi": bool(r.subject_ref),
+        # PENDIENTE 59: el interesado y quien la registró (no se muestran) no pueden rechazarla.
+        "subject_user_id": r.subject_user_id, "requestor_id": r.requestor_id,
         "deadline": str(r.deadline) if r.deadline else None,
         "completed_at": str(r.completed_at)[:10] if r.completed_at else None,
         "processor": r.processor.full_name if r.processor else None,
@@ -498,6 +500,11 @@ def reject_gdpr_request(request_id: str, motivo: str, current_user, db: Session)
     req = _de_la_empresa_o_404(db, request_id, current_user.organization_id)
     if req.status in (GDPRRequestStatus.completed, GDPRRequestStatus.rejected):
         raise error(409, "solicitud_ya_cerrada")
+    # PENDIENTE 59 (09-12-2026, decisión del usuario): nadie rechaza una solicitud sobre sus propios datos ni la que
+    # registró él mismo; la tramita otra persona (403 `sod_no_puedes_aprobar_lo_tuyo`, infracción en la cadena).
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    exigir_que_no_sea_suyo(db, req.subject_user_id, current_user, "gdpr_request", req.id)
+    exigir_que_no_sea_suyo(db, req.requestor_id, current_user, "gdpr_request", req.id)
     req.status = GDPRRequestStatus.rejected
     req.processed_by = current_user.id
     req.completed_at = datetime.now(timezone.utc)

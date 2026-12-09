@@ -419,7 +419,12 @@ def campaign_dashboard(campaign_id: str, db: Session = Depends(get_db),
         raise error_http(404, "no_encontrado", detail="Campaña no encontrada", que="campana")
     if not _can_view_campaign(cu, camp, db):
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
-    return APIResponse.ok(data=performance_service.aggregate_campaign(db, camp))
+    datos = performance_service.aggregate_campaign(db, camp)
+    # PENDIENTE 59: la pantalla solo ofrece el histórico 360 a quien lo puede ver (`_can_view_subject`).
+    sujeto = performance_service.usuario_de_la_organizacion(db, cu, camp.subject_id)
+    if isinstance(datos, dict):
+        datos["can_view_history"] = bool(sujeto is not None and _can_view_subject(cu, sujeto))
+    return APIResponse.ok(data=datos)
 
 
 @router.get("/campaigns/{campaign_id}/dashboard.pdf",
@@ -466,10 +471,10 @@ def campaign_reviews(campaign_id: str, db: Session = Depends(get_db),
             summary="Histórico 360° de un subject a lo largo de varios ciclos")
 def user_360_history(user_id: str, db: Session = Depends(get_db),
                      cu: User = Depends(get_current_user)):
-    # El propio interesado puede consultar su histórico; managers/HR/admin
-    # pueden consultar el de cualquiera.
-    is_priv = cu.is_superadmin or cu.role in (UserRole.admin, UserRole.hr, UserRole.pm, UserRole.team_lead)
-    if not is_priv and cu.id != user_id:
+    # PENDIENTE 59 (09-12-2026, decisión del usuario): la misma regla que el resto del módulo (`_can_view_subject`:
+    # la persona, su responsable directo, RRHH y admin). Antes cualquier PM o jefe de equipo veía el de cualquiera.
+    target = performance_service.usuario_propio(db, cu, user_id)
+    if not _can_view_subject(cu, target):
         raise error_http(403, "sin_permiso", detail="Solo puedes consultar tu propio histórico")
     return APIResponse.ok(data=performance_service.history_360_for_subject(db, user_id))
 

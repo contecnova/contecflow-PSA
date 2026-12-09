@@ -254,10 +254,10 @@ propia). Por clave única (sin el prefijo de versión):
 | Lecturas de tema sensible con audiencia que incluye empleado o subcontratado (o solo sesión) | 55; 32 justificadas (lo propio, metadatos, control en el cuerpo) y **23 huecos** |
 | Aprobaciones (último segmento: aprobar, rechazar, decidir, revisar, firmar, aceptar, confirmar, certificar) | 70; 40 alcanzan la regla «quien pide no aprueba» (`exigir_que_no_sea_suyo`, `exigir_segregacion` o la comparación en línea); 23 sin solicitante interno (decide un tercero, la IA o el sistema, o firma la propia persona) y **7 huecos** |
 
-**Huecos medidos: decisión pendiente** (cambian quién puede ver o aprobar algo; no están en `docs/DECISIONES.md`, así
-que no se aplican; cada uno con su recomendación en `scripts/privilegios_clasificados.py`):
+**Huecos medidos** (cambian quién puede ver o aprobar algo). **Cerrados el 09-12-2026** por decisión del usuario
+(`docs/DECISIONES.md` §7), tal como se recomendaba; ver «Segunda parte» debajo:
 
-| Hueco | Hoy | Recomendado |
+| Hueco | Antes | Aplicado |
 |---|---|---|
 | SOC (`/security-observability/soc/*`, 12 lecturas): incidentes, detecciones, anomalías de acceso, IP | cualquier sesión, sin pantalla que lo lea; sus escrituras ya piden `soc.administrar` | `soc.administrar` |
 | Políticas y atributos ABAC (`/abac/policies`, `/abac/policies/{id}`, `/abac/attribute-definitions`) | cualquier sesión, sin pantalla | `gobierno.administrar` |
@@ -272,7 +272,26 @@ que no se aplican; cada uno con su recomendación en `scripts/privilegios_clasif
 | Aprobar el análisis de causa de un problema | lo aprueba su responsable (`owner_user_id`) | `exigir_que_no_sea_suyo` |
 | Rechazar una solicitud RGPD | el administrador puede rechazar la suya | que la tramite otra persona |
 
-Al decidir uno, se corrige la ruta en origen, sale de `privilegios_clasificados.py` y el vigilante lo comprueba.
+**Segunda parte (09-12-2026): los 30 huecos, cerrados.** Medido después con el mismo script: lecturas sensibles
+abiertas a empleado o subcontratado 55 → **33**, todas con motivo (la del histórico 360 sigue con «solo sesión» porque
+el control es de objeto, `_can_view_subject`); aprobaciones con la regla alcanzable 40 → **47** (de 72; entraron 2 de
+actualizaciones de la plataforma, PENDIENTE 53, clasificadas con motivo); **0 huecos**. El vigilante
+(`tests/test_revision_de_privilegios_2026_12_09.py`) ya no admite ninguna entrada «DECISIÓN PENDIENTE» y comprueba que
+las 23 lecturas y las 7 aprobaciones siguen cerradas; `tests/test_privilegios_cerrados_2026_12_09.py` lo prueba con
+la API real (quién recibe 403 `capacidad_requerida`, quién sigue viendo, 403 `sod_no_puedes_aprobar_lo_tuyo` y el
+evento `sod_violation_detected` en la cadena).
+
+- Guardas en la firma del endpoint: `requiere_capacidad(...)` en las 22 lecturas; el 360 usa `_can_view_subject`.
+- SoD en el servicio con `exigir_que_no_sea_suyo` (403 con texto es/en/zh). La infracción va a la cadena de auditoría
+  común: con regla SoD de la empresa (factura de ALM → `invoices`, análisis de causa → `sd`) también como infracción;
+  sin regla (entregables, líneas base, RGPD), solo el evento (antes no quedaba nada).
+- Entregables: `delivered_by` (migración 285) y cada cambio de estado (entregar, aceptar, rechazar, también por la
+  edición) en la cadena; antes no dejaban rastro. Líneas base: `updated_by` (misma migración). Análisis de causa:
+  la aprobación queda en la cadena (antes no).
+- Pantallas: la herramienta «Voz» del service desk solo con `sd.administrar`; el rendimiento por agente (pestaña de
+  métricas y widget de «Mi panel») solo con `sd.gestionar`; el botón del histórico 360 en el panel de campaña solo si
+  `can_view_history`; aceptar/rechazar (entregable, discrepancia de ALM, línea base, análisis de causa, rechazo RGPD)
+  deshabilitado con la explicación para quien preparó. Sin ids en pantalla (los ids viajan para comparar, no se pintan).
 
 Comprobaciones mixtas «propietario o rol» en el cuerpo (18 en `app/api`, p. ej. competencias y certificaciones
 propias o RRHH/admin): siguen como control de objeto, tal como se decidió el 23-11-2026 (arriba).

@@ -144,7 +144,7 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
 export default function DeliverablesPage(): JSX.Element {
   const t = useAppT()
   const toast = useToast()
-  const { puede } = useAuth()
+  const { puede, user } = useAuth()
   const qc = useQueryClient()
   const [selectedProject, setSelectedProject] = useState('')
   const [showCreate, setShowCreate] = useState(false)
@@ -261,8 +261,8 @@ export default function DeliverablesPage(): JSX.Element {
                         <div className="u-row-6">
                           {d.status === 'delivered' && puede('proyectos.gestionar') && (
                             <>
-                              <Button size="sm" onClick={() => accept(d.id)}>{t('deliverables.aceptar')}</Button>
-                              <Button size="sm" variant="danger" onClick={async () => { const r = await pedirTexto({ title: t('deliverables.rechazar_titulo'), message: t('deliverables.rechazar_mensaje'), label: t('deliverables.rechazar_motivo'), required: true, multiline: true, danger: true, confirmLabel: t('deliverables.rechazar_confirmar') }); if (r) reject({ id: d.id, reason: r }) }}>{t('deliverables.rechazar')}</Button>
+                              <Button size="sm" disabled={!!d.delivered_by && d.delivered_by === user?.id} title={d.delivered_by && d.delivered_by === user?.id ? t('deliverables.sod_lo_entregaste_tu') : undefined} onClick={() => accept(d.id)}>{t('deliverables.aceptar')}</Button>
+                              <Button size="sm" variant="danger" disabled={!!d.delivered_by && d.delivered_by === user?.id} title={d.delivered_by && d.delivered_by === user?.id ? t('deliverables.sod_lo_entregaste_tu') : undefined} onClick={async () => { const r = await pedirTexto({ title: t('deliverables.rechazar_titulo'), message: t('deliverables.rechazar_mensaje'), label: t('deliverables.rechazar_motivo'), required: true, multiline: true, danger: true, confirmLabel: t('deliverables.rechazar_confirmar') }); if (r) reject({ id: d.id, reason: r }) }}>{t('deliverables.rechazar')}</Button>
                             </>
                           )}
                           {puede('proyectos.gestionar') && <IconButton variante="caja" onClick={() => setEditing(d)}

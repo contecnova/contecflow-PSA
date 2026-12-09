@@ -279,6 +279,7 @@ class SoftwareBaseline(Base):
     approved_by = _usuario()
     approved_at = Column(DateTime(timezone=True), nullable=True)
     created_by = _usuario()
+    updated_by = _usuario()   # quien cambió las reglas por última vez (migración 285, SoD)
     created_at = _creado()
     updated_at = _actualizado()
 

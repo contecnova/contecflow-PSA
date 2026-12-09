@@ -195,6 +195,8 @@ export interface Renovacion {
 
 /** `alm_conciliacion.serializar`. */
 export interface FacturaDeProveedor {
+  /** PENDIENTE 59: quien la registró (no se muestra; no puede aceptar su discrepancia). */
+  created_by?: string | null
   id: string; number: string; vendor_id: string | null; vendor_name: string | null
   contract_id: string | null; contract_title: string | null; license_id: string | null; license_name: string | null
   issue_date: string | null; period_from: string | null; period_to: string | null

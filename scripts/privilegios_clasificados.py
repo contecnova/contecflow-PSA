@@ -1,8 +1,8 @@
 """Lo que `scripts/revision_de_privilegios.py` encuentra y se acepta, cada cosa con su motivo (PENDIENTE 59, 09-12-2026).
 
 Clave: «MÉTODO /ruta» sin el prefijo de versión. Cada motivo se comprobó leyendo el cuerpo del endpoint o su servicio.
-Los que empiezan por «DECISIÓN PENDIENTE» son huecos medidos cuyo arreglo cambia quién puede ver o aprobar algo: no se
-aplican sin decisión del usuario (CLAUDE.md, docs/DECISIONES.md); al decidirse, se corrige la ruta y sale de aquí.
+Un hueco cuyo arreglo cambia quién puede ver o aprobar algo se apuntaba con «DECISIÓN PENDIENTE»; el 09-12-2026 el
+usuario decidió cerrarlos todos (docs/DECISIONES.md) y se cerraron: el vigilante exige que no quede ninguno.
 """
 
 #: Escrituras con sesión pero sin `requiere_capacidad`: el control es de objeto (lo propio, alcance) o la ruta es anónima con credencial propia.
@@ -269,12 +269,6 @@ ESCRITURAS_SIN_CAPACIDAD: dict[str, str] = {
 
 #: Lecturas de tema sensible cuya audiencia incluye al empleado o al subcontratado (o solo piden sesión).
 LECTURAS_SENSIBLES_ABIERTAS: dict[str, str] = {
-    "GET /abac/attribute-definitions":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): definición de las políticas ABAC abierta a toda sesión (sin pantalla); sus escrituras piden `gobierno.administrar`. Recomendado: `gobierno.administrar`",
-    "GET /abac/policies":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): definición de las políticas ABAC abierta a toda sesión (sin pantalla); sus escrituras piden `gobierno.administrar`. Recomendado: `gobierno.administrar`",
-    "GET /abac/policies/{policy_id}":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): definición de las políticas ABAC abierta a toda sesión (sin pantalla); sus escrituras piden `gobierno.administrar`. Recomendado: `gobierno.administrar`",
     "GET /abac/users/{user_id}/attributes":
         "Atributos ABAC propios o de cualquiera solo para admin (comprobación mixta en el cuerpo)",
     "GET /alm/cost-centers":
@@ -321,52 +315,14 @@ LECTURAS_SENSIBLES_ABIERTAS: dict[str, str] = {
         "Evaluaciones: control de objeto en el cuerpo (`_can_view_review`, `_can_view_campaign`, `_can_view_subject`, `can_view_plan`, lo propio); la lista de ciclos solo da nombre y recuentos",
     "GET /performance/my-reviews":
         "Evaluaciones: control de objeto en el cuerpo (`_can_view_review`, `_can_view_campaign`, `_can_view_subject`, `can_view_plan`, lo propio); la lista de ciclos solo da nombre y recuentos",
-    "GET /performance/users/{user_id}/360-history":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): el histórico 360 de cualquier persona lo ve cualquier PM o jefe de equipo; el resto del módulo usa `_can_view_subject` (la persona, su responsable, RRHH, admin). Recomendado: `_can_view_subject`",
     "GET /performance/users/{user_id}/dev-plans":
         "Evaluaciones: control de objeto en el cuerpo (`_can_view_review`, `_can_view_campaign`, `_can_view_subject`, `can_view_plan`, lo propio); la lista de ciclos solo da nombre y recuentos",
     "GET /performance/users/{user_id}/history":
         "Evaluaciones: control de objeto en el cuerpo (`_can_view_review`, `_can_view_campaign`, `_can_view_subject`, `can_view_plan`, lo propio); la lista de ciclos solo da nombre y recuentos",
-    "GET /profitability/{project_id}/milestones":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): hitos de rentabilidad abiertos a toda sesión; las pantallas de rentabilidad piden `finanzas.gestionar`. Recomendado: `finanzas.gestionar`",
-    "GET /rate-cards":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): tarifas de venta abiertas a toda sesión; la pantalla es de Ajustes con `tarifas.config` (admin, PM) y las escrituras piden `tarifas.gestionar`. Recomendado: `tarifas.gestionar`",
-    "GET /rate-cards/effective":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): tarifas de venta abiertas a toda sesión; la pantalla es de Ajustes con `tarifas.config` (admin, PM) y las escrituras piden `tarifas.gestionar`. Recomendado: `tarifas.gestionar`",
-    "GET /rate-cards/{table_id}":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): tarifas de venta abiertas a toda sesión; la pantalla es de Ajustes con `tarifas.config` (admin, PM) y las escrituras piden `tarifas.gestionar`. Recomendado: `tarifas.gestionar`",
+    "GET /performance/users/{user_id}/360-history":
+        "Evaluaciones: `_can_view_subject` en el cuerpo (la persona, su responsable directo, RRHH, admin); cerrado el 09-12-2026 por decisión del usuario (PENDIENTE 59)",
     "GET /sd/governance/metrics/catalog":
         "Catálogo fijo de métricas (texto), sin datos de nadie",
-    "GET /sd/metrics/agent-performance":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): rendimiento por agente (resueltos, CSAT, SLA por persona) para cualquiera del service desk; el widget lo puede añadir cualquiera a su panel. Recomendado: `sd.gestionar`",
-    "GET /sd/voice/sessions":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): sesiones de llamada (huella del llamante y transcripción) para cualquier sesión; todas sus acciones piden `sd.administrar` y el panel está en Herramientas. Recomendado: `sd.administrar`",
-    "GET /sd/voice/sessions/{session_id}":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): sesiones de llamada (huella del llamante y transcripción) para cualquier sesión; todas sus acciones piden `sd.administrar` y el panel está en Herramientas. Recomendado: `sd.administrar`",
-    "GET /security-observability/soc/detections":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/detections/{detection_id}":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/events":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/incidents":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/incidents/{incident_id}":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/login-anomalies":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/metrics/attack-indicators":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/metrics/auth-heatmap":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/metrics/mttd-mttr":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/metrics/timeline":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/metrics/top-ips":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
-    "GET /security-observability/soc/overview":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): telemetría de seguridad (IP, anomalías de acceso, incidentes) abierta a toda sesión; las escrituras del SOC ya piden `soc.administrar` y no hay pantalla que la lea. Recomendado: `soc.administrar`",
     "GET /security/me/devices":
         "Datos de la propia cuenta (MFA, passkeys, sesiones, dispositivos) o ticket de WebSocket propio",
     "GET /supplier-portal/autoevaluaciones":
@@ -391,8 +347,6 @@ APROBACIONES_SIN_SOD: dict[str, str] = {
         "Firma de la propia persona (acta de entrega, participante de la auditoría): no aprueba lo de otro",
     "POST /alm/integracion/propuestas/{pid}/confirmar":
         "Decisión sobre una propuesta que genera el sistema (ajuste, recuperación, descubrimiento): no hay solicitante humano",
-    "POST /alm/invoices/{fid}/accept":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): aceptar la discrepancia de una factura de proveedor la puede hacer quien la registró (pago sin cuatro ojos). Recomendado: `exigir_que_no_sea_suyo` con quien registró la factura",
     "POST /alm/uso/ajuste/decidir":
         "Decisión sobre una propuesta que genera el sistema (ajuste, recuperación, descubrimiento): no hay solicitante humano",
     "POST /alm/uso/recuperaciones/{rec_id}/decidir":
@@ -401,16 +355,10 @@ APROBACIONES_SIN_SOD: dict[str, str] = {
         "Firma de la propia persona (acta de entrega, participante de la auditoría): no aprueba lo de otro",
     "POST /certificaciones/catalogo/correspondencias/{correspondencia_id}/revisada":
         "Revisar una correspondencia del catálogo de controles (sembrada o sugerida): no hay solicitante",
-    "POST /cmdb/software/baselines/{baseline_id}/approve":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): quien crea la línea base (`created_by`) la puede aprobar; las excepciones ya lo impiden. Recomendado: `exigir_que_no_sea_suyo` con `created_by`",
-    "POST /cmdb/software/instances/{instance_id}/approve-baseline":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): quien crea la línea base (`created_by`) la puede aprobar; las excepciones ya lo impiden. Recomendado: `exigir_que_no_sea_suyo` con `created_by`",
-    "POST /deliverables/{project_id}/{del_id}/accept":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): el entregable no guarda quién lo entregó; el responsable que lo entrega puede aceptarlo. Recomendado: guardar `delivered_by` y aplicar la regla",
-    "POST /deliverables/{project_id}/{del_id}/reject":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): el entregable no guarda quién lo entregó; el responsable que lo entrega puede aceptarlo. Recomendado: guardar `delivered_by` y aplicar la regla",
-    "POST /gdpr/requests/{request_id}/reject":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): un administrador puede rechazar su propia solicitud RGPD (`subject_user_id`). Recomendado: que la tramite otra persona",
+    "POST /plataforma/actualizaciones/solicitudes/{codigo}/aprobar":
+        "SoD en el servicio (`actualizaciones.servicio.aprobar`: `sol[\"propuesta_por\"] == user.id` → 403 `act_sod`); el detector no lee la forma de diccionario",
+    "POST /plataforma/actualizaciones/solicitudes/{codigo}/rechazar":
+        "Rechazar una actualización propuesta no aprueba nada: si la rechaza quien la propuso equivale a retirarla (solo superadmin)",
     "POST /portal/autoevaluaciones/{auditoria_id}/firmas":
         "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
     "POST /portal/collaboration/calls/{call_id}/accept":
@@ -431,8 +379,6 @@ APROBACIONES_SIN_SOD: dict[str, str] = {
         "Decisión sobre una propuesta que genera el sistema (ajuste, recuperación, descubrimiento): no hay solicitante humano",
     "POST /sd/portal-assistant/actions/{action_id}/confirm":
         "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
-    "POST /sd/problems/{problem_id}/approve-rca":
-        "DECISIÓN PENDIENTE (PENDIENTE 59): el responsable del problema (`owner_user_id`) aprueba su propio análisis de causa. Recomendado: `exigir_que_no_sea_suyo` con `owner_user_id`",
     "POST /sd/tickets/{ticket_id}/auto-resolution/validate":
         "Aceptar o validar una propuesta de la IA: no hay solicitante humano",
     "POST /supplier-portal/autoevaluaciones/{auditoria_id}/firmas":

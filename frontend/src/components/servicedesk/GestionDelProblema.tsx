@@ -32,6 +32,8 @@ import './sdMercado.css'
 interface SdProblema {
   id: string | number; number?: string; title: string
   root_cause?: string | null; workaround?: string | null; fix_description?: string | null
+  /** PENDIENTE 59: el responsable (no se muestra; no aprueba su propio análisis de causa). */
+  owner_user_id?: string | null
 }
 
 export default function GestionDelProblema({ problema, onClose }: { problema: SdProblema; onClose: () => void }) {
@@ -121,6 +123,8 @@ function Rca({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean }) 
   const err = useErr()
   const [asistente, setAsistente] = useState(false)
   const [evidencia, setEvidencia] = useState('')
+  const { user } = useAuth()
+  const esSuyo = !!problema.owner_user_id && problema.owner_user_id === user?.id
   const aprobar = useMutation({
     mutationFn: () => problemasApi.aprobarRca(String(problema.id), evidencia.trim() || undefined),
     onSuccess: () => { setEvidencia(''); qc.invalidateQueries({ queryKey: ['sd-problems'] }); toast.success(t('sd_mercado.rca_aprobado')) },
@@ -139,7 +143,7 @@ function Rca({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean }) 
           <div className="sdm-card__head"><CheckCircle2 size={14} aria-hidden="true" />{t('sd_mercado.rca_aprobar')}</div>
           <Textarea label={t('sd_mercado.evidencia')} rows={3} value={evidencia} onChange={e => setEvidencia(e.target.value)} />
           <div className="u-text2-xs">{t('sd_mercado.rca_aprobar_hint')}</div>
-          <div className="u-row-end"><Button size="sm" onClick={() => aprobar.mutate()} loading={aprobar.isPending} disabled={!problema.root_cause}>{t('sd_mercado.aprobar')}</Button></div>
+          <div className="u-row-end"><Button size="sm" onClick={() => aprobar.mutate()} loading={aprobar.isPending} disabled={!problema.root_cause || esSuyo} title={esSuyo ? t('err_srv.sod_no_puedes_aprobar_lo_tuyo') : undefined}>{t('sd_mercado.aprobar')}</Button></div>
         </div>
       )}
       {asistente && <RcaWizardModal problem={problema} onClose={() => setAsistente(false)} onCompleted={() => { setAsistente(false); qc.invalidateQueries({ queryKey: ['sd-problems'] }) }} />}

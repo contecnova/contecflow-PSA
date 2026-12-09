@@ -417,7 +417,14 @@ def test_conciliacion_contrato_factura_gasto(db):
     mal = conc.crear(db, admin, {"number": f"F-{_sufijo()}", "contract_id": c.id, "issue_date": "2026-11-30",
                                  "period_from": "2026-11-01", "period_to": "2026-11-30", "amount": 150})
     assert "amount_mismatch" in mal["issues"]
-    aceptada = conc.aceptar(db, admin, mal["id"], "Subida de precio pactada")
+    # PENDIENTE 59 (09-12-2026): quien registró la factura no acepta su discrepancia; la acepta otra persona.
+    from app.core.errores import ErrorDeDominio
+    from app.models.user import User
+    with pytest.raises(ErrorDeDominio) as e:
+        conc.aceptar(db, admin, mal["id"], "Subida de precio pactada")
+    assert e.value.status_code == 403
+    otra = db.query(User).filter(User.username == "pm_test").first()
+    aceptada = conc.aceptar(db, otra, mal["id"], "Subida de precio pactada")
     assert aceptada["status"] == "accepted"
 
 

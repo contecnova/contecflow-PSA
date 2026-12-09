@@ -15,7 +15,7 @@ GRAVEDAD_POR_RIESGO = {"critical": "critical", "high": "critical", "medium": "wa
 def _log_sod_violation_event(
     db: Session,
     user_id: Optional[str],
-    rule_id: str,
+    rule_id: Optional[str],
     context_type: Optional[str],
     context_id: Optional[str],
     organization_id: Optional[str] = None,
@@ -97,6 +97,9 @@ MODULO_GRC_DE_ENTIDAD: dict[str, str] = {
     # Migración 191: estado de cuenta del proveedor = factura recibida; la regla
     # «quien crea facturas no las aprueba» (módulo invoices) es la que aplica.
     "supplier_statement": "invoices",
+    # PENDIENTE 59 (09-12-2026): factura de proveedor de ALM (regla de facturas) y análisis de causa (service desk).
+    "supplier_invoice": "invoices",
+    "problem_rca": "sd",
 }
 
 
@@ -194,5 +197,9 @@ def record_self_approval_violation_for_request(
             context_id=request_id,
             organization_id=organization_id or matching.organization_id,
         )
+    else:
+        # PENDIENTE 59 (09-12-2026): sin regla SoD de ese módulo en la empresa el 403 se daba igual pero no quedaba
+        # rastro; ahora el intento queda en la cadena de auditoría común (sin infracción, que necesita regla).
+        _log_sod_violation_event(db, actor_id, None, context_type, request_id, organization_id)
 
     return True

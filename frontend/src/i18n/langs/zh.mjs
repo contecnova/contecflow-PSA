@@ -12042,6 +12042,7 @@ const zh = {
     rechazar_mensaje: "请说明拒绝原因。",
     rechazar_motivo: "拒绝原因",
     rechazar_confirmar: "拒绝",
+    sod_lo_entregaste_tu: "此交付物由你提交：须由他人接受或拒绝（职责分离）",
     editar_n: "编辑 {nombre}",
     eliminar_n: "删除 {nombre}",
     confirmar_eliminar: "删除此交付物？",

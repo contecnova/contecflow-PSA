@@ -641,8 +641,10 @@ function LineasBase({ producto, lineas }: { producto: ProductoSw; lineas: LineaB
   const qc = useQueryClient()
   const err = useErr()
   const meta = useMetaSw()
-  const { puede } = useAuth()
+  const { puede, user } = useAuth()
   const gestiona = puede('software.gestionar')
+  // PENDIENTE 59: ni quien la creó ni quien cambió sus reglas la aprueba (el servidor responde 403).
+  const esSuya = (l: LineaBase) => !!user?.id && (l.created_by === user.id || l.updated_by === user.id)
   const [form, setForm] = useState<LineaForm | null>(null)
   const refrescar = () => qc.invalidateQueries({ queryKey: ['sw'] })
   const guardar = useMutation({
@@ -672,7 +674,7 @@ function LineasBase({ producto, lineas }: { producto: ProductoSw; lineas: LineaB
               ))}</ul>
             </div>
             <div className="u-actions-8">
-              {puede('software.aprobar') && !l.approved_at && <Button size="sm" variant="secondary" loading={aprobar.isPending} onClick={() => aprobar.mutate(l.id)}>{t('sw.aprobar')}</Button>}
+              {puede('software.aprobar') && !l.approved_at && <Button size="sm" variant="secondary" loading={aprobar.isPending} disabled={esSuya(l)} title={esSuya(l) ? t('err_srv.sod_no_puedes_aprobar_lo_tuyo') : undefined} onClick={() => aprobar.mutate(l.id)}>{t('sw.aprobar')}</Button>}
               {gestiona && <Button size="sm" variant="ghost" onClick={() => setForm({ id: l.id, name: l.name, environment: l.environment ?? '', rules: l.rules.map(r => ({ ...r })) })}>{t('sw.editar')}</Button>}
               {gestiona && <IconButton variante="caja" tono="peligro" ariaLabel={t('sw.borrar')} onClick={async () => { if (await confirmar({ message: t('sw.borrar_linea_base_confirmar', { nombre: l.name }), danger: true })) borrar.mutate(l.id) }}><Trash2 /></IconButton>}
             </div>

@@ -21,7 +21,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from app.db.session import get_db
-from app.core.deps import get_current_user, requiere_capacidad
+from app.core.deps import requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
@@ -71,7 +71,7 @@ def list_rate_tables(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
     tables = _svc.list_rate_tables(db, current_user.organization_id, current_user.is_superadmin)
     items = [_table_out(t) for t in tables]
@@ -95,7 +95,7 @@ def get_effective_rate(
     project_id:  Optional[str]  = Query(None),
     as_of:       Optional[str]  = Query(None),   # YYYY-MM-DD, default hoy
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
     """
     Jerarquía de tarifas:
@@ -115,7 +115,7 @@ def get_effective_rate(
 def get_rate_table(
     table_id: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
     t = _svc.get_rate_table_or_404(db, table_id, current_user.organization_id, current_user.is_superadmin)
     return APIResponse.ok(data=_table_out(t, include_entries=True))

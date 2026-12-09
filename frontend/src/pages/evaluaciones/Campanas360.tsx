@@ -440,10 +440,12 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
 
         <div className="perf-row-9">
           <div className="perf-row-6">
+            {data.can_view_history !== false && (
             <Button variant="secondary"
               onClick={() => onOpenHistory?.(c.subject_id, c.subject_name)}>
               <TrendingUp /> {traducir('performancereviews.ver_evolucion_historica')}
             </Button>
+            )}
             <Button variant="secondary" onClick={downloadPdf}>
               <FileDown />{' '}{t('pagina_perf.descargar_pdf')}
             </Button>

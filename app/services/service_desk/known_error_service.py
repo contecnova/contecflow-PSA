@@ -318,12 +318,21 @@ def approve_rca(
     Optionally attaches evidence text/JSON.
     Returns updated problem summary.
     """
+    # PENDIENTE 59 (09-12-2026, decisión del usuario): el responsable del problema no aprueba su propio análisis.
+    from app.models.user import User
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    aprobador = db.get(User, approver_user_id)
+    if aprobador is not None:
+        exigir_que_no_sea_suyo(db, problem.owner_user_id, aprobador, "problem_rca", problem.id)
     now = datetime.now(timezone.utc)
     problem.rca_approved_by = approver_user_id
     problem.rca_approved_at = now
     if evidence is not None:
         problem.rca_evidence = evidence
     db.flush()
+    from app.services.audit import audit_log
+    audit_log(db, aprobador, "APPROVE", "problem_rca", problem.id, problem.number,
+              new_values={"rca_approved_at": now.isoformat(), "evidence": evidence is not None})
     _logger.info("RCA for Problem %s approved by user %s", problem.number, approver_user_id)
     return {
         "problem_id": problem.id,

@@ -63,41 +63,71 @@ def create_deliverable(
     return d
 
 
-def update_deliverable(db: Session, d: Deliverable, updates: dict) -> Deliverable:
+def _exigir_otra_persona(db: Session, d: Deliverable, actor) -> None:
+    """PENDIENTE 59 (09-12-2026, decisión del usuario): quien lo entregó no lo acepta ni lo rechaza (403 SoD)."""
+    from app.services.approval_engine._base import exigir_que_no_sea_suyo
+    exigir_que_no_sea_suyo(db, d.delivered_by, actor, "deliverable", d.id)
+
+
+def _auditar(db: Session, actor, d: Deliverable, antes: str, extra: Optional[dict] = None) -> None:
+    from app.services.audit import audit_log
+    accion = {"accepted": "APPROVE", "rejected": "REJECT"}.get(str(getattr(d.status, "value", d.status)), "UPDATE")
+    audit_log(db, actor, accion, "deliverable", d.id, d.code, old_values={"status": antes},
+              new_values={"status": str(getattr(d.status, "value", d.status)), **(extra or {})})
+
+
+def update_deliverable(db: Session, d: Deliverable, updates: dict, actor=None) -> Deliverable:
+    antes = str(getattr(d.status, "value", d.status))
+    nuevo = updates.get("status")
+    if nuevo in ("accepted", "rejected") and nuevo != antes:
+        _exigir_otra_persona(db, d, actor)
     for k, v in updates.items():
         setattr(d, k, v)
 
+    if nuevo == "delivered" and nuevo != antes:
+        d.delivered_by = getattr(actor, "id", None)
     if updates.get("status") == "delivered" and not d.delivered_date:
         d.delivered_date = timeutil.today()
     if updates.get("status") == "accepted" and not d.accepted_date:
         d.accepted_date = timeutil.today()
 
+    if nuevo and nuevo != antes:
+        _auditar(db, actor, d, antes)
     db.commit()
     db.refresh(d)
     return d
 
 
 def mark_delivered(
-    db: Session, d: Deliverable, document_url: Optional[str] = None
+    db: Session, d: Deliverable, document_url: Optional[str] = None, actor=None,
 ) -> Deliverable:
+    antes = str(getattr(d.status, "value", d.status))
     d.status = DeliverableStatus.delivered
     d.delivered_date = timeutil.today()
+    d.delivered_by = getattr(actor, "id", None)
     if document_url:
         d.document_url = document_url
+    _auditar(db, actor, d, antes)
     db.commit()
     return d
 
 
-def mark_accepted(db: Session, d: Deliverable) -> Deliverable:
+def mark_accepted(db: Session, d: Deliverable, actor=None) -> Deliverable:
+    _exigir_otra_persona(db, d, actor)
+    antes = str(getattr(d.status, "value", d.status))
     d.status = DeliverableStatus.accepted
     d.accepted_date = timeutil.today()
+    _auditar(db, actor, d, antes)
     db.commit()
     return d
 
 
-def mark_rejected(db: Session, d: Deliverable, reason: str) -> Deliverable:
+def mark_rejected(db: Session, d: Deliverable, reason: str, actor=None) -> Deliverable:
+    _exigir_otra_persona(db, d, actor)
+    antes = str(getattr(d.status, "value", d.status))
     d.status = DeliverableStatus.rejected
     d.rejection_reason = reason
+    _auditar(db, actor, d, antes, {"reason": reason})
     db.commit()
     return d
 
@@ -141,6 +171,8 @@ def serialize_deliverable(d) -> dict:
         "planned_date": str(d.planned_date) if d.planned_date else None,
         "delivered_date": str(d.delivered_date) if d.delivered_date else None,
         "accepted_date": str(d.accepted_date) if d.accepted_date else None,
+        # PENDIENTE 59: quien lo entregó (la pantalla deshabilita aceptar o rechazar si es la propia persona).
+        "delivered_by": d.delivered_by,
         "owner_id": d.owner_id,
         "owner_name": d.owner.full_name if d.owner else None,
         "client_contact": d.client_contact,

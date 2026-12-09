@@ -10481,6 +10481,7 @@ const es = {
     rechazar_mensaje: "Indica el motivo del rechazo.",
     rechazar_motivo: "Motivo del rechazo",
     rechazar_confirmar: "Rechazar",
+    sod_lo_entregaste_tu: "Lo entregaste tú: lo acepta o rechaza otra persona (segregación de funciones)",
     editar_n: "Editar {nombre}",
     eliminar_n: "Eliminar {nombre}",
     confirmar_eliminar: "¿Eliminar este entregable?",

@@ -112,3 +112,18 @@ revisión uno a uno de los hallazgos de la línea base multitenant, la revisión
 `TenantSession.execute` y la de capacidades y SoD); refactor de las funciones de complejidad > 10 registradas en
 `tests/test_complejidad_no_empeora.py` (lo último); prueba completa de la suite en una pasada y corregir; subir. El
 detalle y el estado están en [`auditoria/PENDIENTE.md`](auditoria/PENDIENTE.md).
+
+## 7. Privilegios y SoD: cerrar todos los huecos de la revisión (09-12-2026)
+
+Decisión del usuario (09-12-2026) sobre la revisión del PENDIENTE 59 (`docs/seguridad/guardas_por_capacidad.md`
+§«Revisión del 09-12-2026»): **cerrar todos los huecos**, aunque cambie quién ve o aprueba.
+
+- Lecturas: SOC (12) → `soc.administrar`; ABAC (3) → `gobierno.administrar`; tarifas (3) → `tarifas.gestionar`;
+  hitos de rentabilidad → `finanzas.gestionar`; rendimiento por agente → `sd.gestionar`; sesiones de voz (2) →
+  `sd.administrar`; histórico 360 → `_can_view_subject` (la persona, su responsable directo, RRHH, admin).
+- SoD (quien prepara no aprueba): aceptar la discrepancia de una factura de ALM (no quien la registró); aprobar una
+  línea base de software (ni quien la creó ni quien cambió sus reglas; en la instancia, no quien cargó la
+  configuración); aceptar o rechazar un entregable (no quien lo entregó, `delivered_by`, migración 285); aprobar el
+  análisis de causa (no el responsable del problema); rechazar una solicitud RGPD (ni el interesado ni quien la registró).
+- Cada intento bloqueado deja rastro en la cadena de auditoría común aunque la empresa no tenga regla SoD de ese módulo.
+
