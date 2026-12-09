@@ -64,46 +64,61 @@ def _partir(texto: str, tam: int, solape: int) -> list[str]:
     return piezas
 
 
+class _EnCurso:
+    """Párrafos que se van juntando en el fragmento en curso (de una sola página u hoja)."""
+
+    def __init__(self, trozos: list[Trozo]) -> None:
+        self.trozos = trozos
+        self.textos: list[str] = []
+        self.inicio: Optional[Bloque] = None
+        self.ultimo: Optional[Bloque] = None
+
+    def emitir(self) -> None:
+        """Cierra el fragmento en curso (si hay) con la ubicación de su primer párrafo."""
+        inicio = self.inicio
+        if self.textos and inicio is not None:
+            fin = (self.ultimo or inicio).segundo_fin
+            self.trozos.append(Trozo("\n".join(self.textos), len(self.trozos), inicio.pagina, inicio.parrafo,
+                                     inicio.hoja, inicio.segundo_ini, fin if fin is not None else inicio.segundo_ini))
+        self.textos, self.inicio, self.ultimo = [], None, None
+
+    def cambia_de_ubicacion(self, b: Bloque) -> bool:
+        return self.inicio is not None and (b.pagina != self.inicio.pagina or b.hoja != self.inicio.hoja)
+
+    def juntar(self, b: Bloque, texto: str, tam: int, solape: int) -> None:
+        """Añade el párrafo; si no cabe, cierra el fragmento y empieza otro."""
+        largo = sum(len(x) + 1 for x in self.textos)
+        if self.textos and largo + len(texto) > tam:
+            anterior = self.textos[-1]
+            self.emitir()
+            if solape and len(anterior) <= solape and len(anterior) + 1 + len(texto) <= tam:
+                # El párrafo anterior entero como solape, si es corto (contexto de un título).
+                self.textos, self.inicio = [anterior], b
+        if self.inicio is None:
+            self.inicio = b
+        self.ultimo = b
+        self.textos.append(texto)
+
+
 def trocear(bloques: Iterable[Bloque], tam: int, solape: int, maximo: int) -> tuple[list[Trozo], bool]:
     """`(fragmentos, truncado)`."""
     trozos: list[Trozo] = []
-    actual: list[str] = []
-    inicio: Optional[Bloque] = None
-    ultimo: Optional[Bloque] = None
+    en_curso = _EnCurso(trozos)
     cortado = False
-
-    def emitir() -> None:
-        nonlocal actual, inicio, ultimo
-        if actual and inicio is not None:
-            fin = (ultimo or inicio).segundo_fin
-            trozos.append(Trozo("\n".join(actual), len(trozos), inicio.pagina, inicio.parrafo, inicio.hoja,
-                                inicio.segundo_ini, fin if fin is not None else inicio.segundo_ini))
-        actual, inicio, ultimo = [], None, None
-
     for b in bloques:
         texto = (b.texto or "").strip()
         if not texto:
             continue
-        if inicio is not None and (b.pagina != inicio.pagina or b.hoja != inicio.hoja):
-            emitir()
+        if en_curso.cambia_de_ubicacion(b):
+            en_curso.emitir()
         if len(texto) > tam:
-            emitir()
+            en_curso.emitir()
             for pieza in _partir(texto, tam, solape):
                 trozos.append(Trozo(pieza, len(trozos), b.pagina, b.parrafo, b.hoja, b.segundo_ini, b.segundo_fin))
             continue
-        largo = sum(len(x) + 1 for x in actual)
-        if actual and largo + len(texto) > tam:
-            anterior = actual[-1]
-            emitir()
-            if solape and len(anterior) <= solape and len(anterior) + 1 + len(texto) <= tam:
-                # El párrafo anterior entero como solape, si es corto (contexto de un título).
-                actual, inicio = [anterior], b
-        if inicio is None:
-            inicio = b
-        ultimo = b
-        actual.append(texto)
+        en_curso.juntar(b, texto, tam, solape)
         if len(trozos) >= maximo:
             cortado = True
             break
-    emitir()
+    en_curso.emitir()
     return trozos[:maximo], cortado or len(trozos) > maximo

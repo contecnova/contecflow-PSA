@@ -379,6 +379,29 @@ def _imagen(raw: bytes, mime: str = "image/png") -> Extraccion:
 
 # ── Entrada ──────────────────────────────────────────────────────────────────
 
+def _extraer_pdf(raw: bytes, paginas_max: int, ocr_paginas_max: int, docling: bool, tablas: bool) -> Extraccion:
+    """PDF: docling primero si se pide (F5); si no da nada, `pypdf`."""
+    if docling:
+        hecho = _pdf_docling(raw, paginas_max)
+        if hecho is not None:
+            return hecho
+    return _pdf(raw, paginas_max, ocr_paginas_max, tablas)
+
+
+def _extraer_ofimatica(raw: bytes, ext: str, mime: str) -> Optional[Extraccion]:
+    """Word, Excel, PowerPoint y OpenDocument; `None` si no es ofimática."""
+    if ext in _WORD or "wordprocessingml" in mime:
+        return _docx(raw)
+    if ext in _EXCEL or "spreadsheetml" in mime:
+        return _xlsx(raw)
+    if ext in _POWERPOINT or "presentationml" in mime:
+        return _pptx(raw)
+    if ext in _OPENDOCUMENT or "opendocument" in mime:
+        from app.services.documents_service import _texto_de_ofimatica
+        return Extraccion(_como_parrafos(_texto_de_ofimatica(raw) or ""), "ofimatica-xml")
+    return None
+
+
 def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max: int, ocr_paginas_max: int,
             docling: bool = False, tablas: bool = False) -> Extraccion:
     """Texto con ubicación de `raw` según su extensión (y su MIME de respaldo). Nunca lanza.
@@ -389,22 +412,12 @@ def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max:
     ext, mime = _extension(nombre), (mime or "").lower()
     try:
         if ext == ".pdf" or "pdf" in mime:
-            if docling:
-                hecho = _pdf_docling(raw, paginas_max)
-                if hecho is not None:
-                    return hecho
-            return _pdf(raw, paginas_max, ocr_paginas_max, tablas)
+            return _extraer_pdf(raw, paginas_max, ocr_paginas_max, docling, tablas)
         if es_medio(nombre, mime):
             return Extraccion(aviso="medio_sin_transcripcion")
-        if ext in _WORD or "wordprocessingml" in mime:
-            return _docx(raw)
-        if ext in _EXCEL or "spreadsheetml" in mime:
-            return _xlsx(raw)
-        if ext in _POWERPOINT or "presentationml" in mime:
-            return _pptx(raw)
-        if ext in _OPENDOCUMENT or "opendocument" in mime:
-            from app.services.documents_service import _texto_de_ofimatica
-            return Extraccion(_como_parrafos(_texto_de_ofimatica(raw) or ""), "ofimatica-xml")
+        hecho = _extraer_ofimatica(raw, ext, mime)
+        if hecho is not None:
+            return hecho
         if ext in _HTML or "html" in mime:
             return _html(raw)
         if ext in _TEXTO or mime.startswith("text/"):

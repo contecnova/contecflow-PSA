@@ -291,6 +291,59 @@ def _con_umbrales(similitudes: dict[str, float], firma_de: dict[str, str],
 
 # ── Entrada ──────────────────────────────────────────────────────────────────
 
+def _acotado(db, org, documento_ids: Optional[list[str]], carpeta_id: Optional[str]) -> Optional[dict]:
+    """Documentos a los que se limita la búsqueda (los pedidos, los de la carpeta o ambos); `None` = sin límite."""
+    from app.services.conocimiento.fuentes import documento
+    if not (documento_ids or carpeta_id):
+        return None
+    ids = set(documento_ids or [])
+    if carpeta_id:
+        en_carpeta = set(documento.de_la_carpeta(db, org, carpeta_id))
+        ids = (ids & en_carpeta) if documento_ids else en_carpeta
+    return {documento.FUENTE: ids}
+
+
+def _busqueda_vacia(db, consultas) -> Busqueda:
+    """La búsqueda sin resultados, con su modo y, si no es híbrida completa, el motivo."""
+    busqueda = Busqueda(texto_completo=vectores_pg.hay_texto_completo(db))
+    if consultas:
+        busqueda.modo = "hibrida"
+        if not vectores_pg.hay_pgvector(db):
+            busqueda.motivo = "sin_pgvector"
+    else:
+        busqueda.motivo = "sin_vectores"
+    return busqueda
+
+
+def _fusion_rrf(ordenes, rrf_k: float) -> dict[str, float]:
+    """Fusión por rango recíproco (RRF) de las listas ordenadas."""
+    puntos: dict[str, float] = {}
+    for orden in ordenes:
+        for rango, i in enumerate(orden, start=1):
+            puntos[i] = puntos.get(i, 0.0) + 1.0 / (rrf_k + rango)
+    return puntos
+
+
+def _clasificaciones(db, user, filas: dict, m) -> dict[str, dict]:
+    """Clasificación vigente de cada fuente de los fragmentos elegidos, por adaptador."""
+    clasificaciones: dict[str, dict] = {}
+    for nombre, adaptador in fuentes.adaptadores().items():
+        ids = {f.fuente_id for f in filas.values() if f.fuente == nombre}
+        clasificaciones[nombre] = adaptador.clasificaciones(db, user, ids, m)
+    return clasificaciones
+
+
+def _resultado(f, clasificaciones: dict, m, puntuacion: float, similitud, rango_texto) -> Resultado:
+    return Resultado(
+        fragmento_id=f.id, fuente=f.fuente, fuente_id=f.fuente_id, titulo=f.titulo, texto=f.texto,
+        version_id=f.version_id, version_num=f.version_num, pagina=f.pagina, parrafo=f.parrafo, hoja=f.hoja,
+        segundo_ini=f.segundo_ini, segundo_fin=f.segundo_fin,
+        origen="imagen" if (f.modelo_vector or "").startswith(vectores.PREFIJO_IMAGEN) else None,
+        clasificacion=(clasificaciones.get(f.fuente, {}).get(f.fuente_id) or f.clasificacion
+                       or (m.defecto if m is not None else "interno")),
+        puntuacion=puntuacion, similitud=similitud, rango_texto=rango_texto)
+
+
 def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_ids: Optional[list[str]] = None,
            carpeta_id: Optional[str] = None, org: Optional[str] = None, fuentes_solo: Optional[tuple] = None,
            alcance: Optional[dict] = None, idioma: Optional[str] = None) -> Busqueda:
@@ -310,13 +363,7 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
     necesita_mapa = user is not None and (not fuentes_solo or documento.FUENTE in fuentes_solo)
     m = mapa_de(db, user, org=org) if necesita_mapa else None
 
-    acotado = None
-    if documento_ids or carpeta_id:
-        ids = set(documento_ids or [])
-        if carpeta_id:
-            en_carpeta = set(documento.de_la_carpeta(db, org, carpeta_id))
-            ids = (ids & en_carpeta) if documento_ids else en_carpeta
-        acotado = {documento.FUENTE: ids}
+    acotado = _acotado(db, org, documento_ids, carpeta_id)
     condiciones = _condiciones(db, user, org, F, m, fuentes_ids=acotado, fuentes_solo=fuentes_solo, alcance=alcance)
 
     terms = terminos(consulta)
@@ -328,40 +375,20 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
     por_vector = _por_vector(db, F, condiciones, consultas, k * 3, aj.candidatos_max, _umbrales(consultas, aj))
     por_vector = {i: s for i, s in por_vector.items() if s >= aj.umbral_similitud or i in por_texto}
 
-    busqueda = Busqueda(texto_completo=vectores_pg.hay_texto_completo(db))
-    if consultas:
-        busqueda.modo = "hibrida"
-        if not vectores_pg.hay_pgvector(db):
-            busqueda.motivo = "sin_pgvector"
-    else:
-        busqueda.motivo = "sin_vectores"
-
-    puntos: dict[str, float] = {}
-    for orden in (por_texto, por_vector):
-        for rango, i in enumerate(orden, start=1):
-            puntos[i] = puntos.get(i, 0.0) + 1.0 / (aj.rrf_k + rango)
+    busqueda = _busqueda_vacia(db, consultas)
+    puntos = _fusion_rrf((por_texto, por_vector), aj.rrf_k)
     elegidos = [i for i, _ in sorted(puntos.items(), key=lambda kv: kv[1], reverse=True)[:k]]
     if not elegidos:
         busqueda.abstencion = True
         return busqueda
 
     filas = {f.id: f for f in db.query(F).filter(F.id.in_(elegidos), F.organization_id == org).all()}
-    clasificaciones: dict[str, dict] = {}
-    for nombre, adaptador in fuentes.adaptadores().items():
-        ids = {f.fuente_id for f in filas.values() if f.fuente == nombre}
-        clasificaciones[nombre] = adaptador.clasificaciones(db, user, ids, m)
+    clasificaciones = _clasificaciones(db, user, filas, m)
     for i in elegidos:
         f = filas.get(i)
         if f is None:
             continue
-        busqueda.resultados.append(Resultado(
-            fragmento_id=f.id, fuente=f.fuente, fuente_id=f.fuente_id, titulo=f.titulo, texto=f.texto,
-            version_id=f.version_id, version_num=f.version_num, pagina=f.pagina, parrafo=f.parrafo, hoja=f.hoja,
-            segundo_ini=f.segundo_ini, segundo_fin=f.segundo_fin,
-            origen="imagen" if (f.modelo_vector or "").startswith(vectores.PREFIJO_IMAGEN) else None,
-            clasificacion=(clasificaciones.get(f.fuente, {}).get(f.fuente_id) or f.clasificacion
-                           or (m.defecto if m is not None else "interno")),
-            puntuacion=puntos[i], similitud=por_vector.get(i), rango_texto=por_texto.get(i)))
+        busqueda.resultados.append(_resultado(f, clasificaciones, m, puntos[i], por_vector.get(i), por_texto.get(i)))
     busqueda.abstencion = not busqueda.resultados
     return busqueda
 
