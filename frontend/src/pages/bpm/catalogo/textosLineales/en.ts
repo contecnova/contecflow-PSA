@@ -950,6 +950,18 @@ const textos: TextosLineales = {
       "Audit without link or password"
     ]
   },
+  "sso_federated_access": {
+    "name": "SSO sign-in and provisioning (Entra ID)",
+    "description": "A company person signs in to the application, or a portal user (customer or internal unit) to the portal, with their Entra ID or other OIDC provider account. Tenant, issuer, audience and signature are validated; depending on the setting the account is created automatically (role by group; on the portal, customer or unit by group or domain) or only existing accounts may sign in. Sign-in and creation are audited; offboarding is disabling the account, and signing out also ends the provider session.",
+    "steps": [
+      "Configure the provider (tenant, certificate or secret, application or portal)",
+      "Sign in with the company account (Entra MFA if trusted)",
+      "Validate tenant, issuer, audience, signature and domain",
+      "Automatic creation by group or domain, or existing accounts only",
+      "Session and sign-in audited in the chain",
+      "Offboarding: disable the account; signing out also ends the provider session"
+    ]
+  },
   "platform_update": {
     "name": "Platform update",
     "description": "The version belongs to the installation and only the platform superadministrator decides it. Published versions are checked (audited); a version allowed by the N-1 policy (a major version is never skipped) is proposed with a reason and, if required, a CAB reference; another person approves it (whoever proposes does not approve). The rest is automatic: signed order, download with verified signature and checksum, prior backup of the database and files, installation, migrations, restart and health check; if anything fails, it rolls back by itself. Every step goes to the platform audit chain.",

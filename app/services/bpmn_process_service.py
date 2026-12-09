@@ -402,6 +402,11 @@ PROCESS_CATALOGUE: list[dict] = [
      "name": "Acceso de un usuario del portal (invitación)",
      "description": "El equipo da acceso al portal a una persona del cliente (alta, «Reenviar acceso» o «Establecer contraseña» con envío). Nunca se manda una contraseña por correo: el titular recibe una invitación con un enlace de un solo uso y con caducidad, elige su contraseña con la política de la empresa y se cierran sus sesiones anteriores. Todo queda auditado sin el enlace ni la contraseña.",
      "steps": ["Alta, reenvío o contraseña puesta por el equipo", "Contraseña aleatoria que nadie conoce (o la puesta a mano, con la política)", "Invitación por correo con enlace de un solo uso y caducidad", "El titular elige su contraseña con la política de la empresa", "Cierre de las sesiones anteriores del portal", "Auditoría sin enlace ni contraseña"]},
+    # PENDIENTE 63 [M4] (09-12-2026): entrada y alta por SSO (Entra ID) en la aplicación y en el portal.
+    {"key": "sso_federated_access", "category": "admin", "icon": "🪪",
+     "name": "Entrada y alta por SSO (Entra ID)",
+     "description": "La persona de la empresa entra en la aplicación, o el usuario del portal (cliente o unidad interna) en el portal, con su cuenta de Entra ID u otro proveedor OIDC. Se valida el inquilino, el emisor, la audiencia y la firma; según el ajuste se da de alta sola (rol por grupo; en el portal, cliente o unidad por grupo o dominio) o solo entran las cuentas existentes. La entrada y el alta quedan auditadas; la baja es desactivar la cuenta y al salir se cierra también la sesión del proveedor.",
+     "steps": ["Configurar el proveedor (inquilino, certificado o secreto, aplicación o portal)", "Entrar con la cuenta de la empresa (MFA de Entra si se confía en ella)", "Validar inquilino, emisor, audiencia, firma y dominio", "Alta automática por grupo o dominio, o solo cuentas existentes", "Sesión y entrada auditadas en la cadena", "Baja: desactivar la cuenta; al salir se cierra también en el proveedor"]},
     # PENDIENTE 53 (09-12-2026): actualización de la plataforma (docs/DECISIONES.md §4, docs/DESPLIEGUE.md «I»).
     {"key": "platform_update", "category": "admin", "icon": "⬆️",
      "name": "Actualización de la plataforma",

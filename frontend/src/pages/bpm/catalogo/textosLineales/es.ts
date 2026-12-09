@@ -951,6 +951,18 @@ const textos: TextosLineales = {
       "Auditoría sin enlace ni contraseña"
     ]
   },
+  "sso_federated_access": {
+    "name": "Entrada y alta por SSO (Entra ID)",
+    "description": "La persona de la empresa entra en la aplicación, o el usuario del portal (cliente o unidad interna) en el portal, con su cuenta de Entra ID u otro proveedor OIDC. Se valida el inquilino, el emisor, la audiencia y la firma; según el ajuste se da de alta sola (rol por grupo; en el portal, cliente o unidad por grupo o dominio) o solo entran las cuentas existentes. La entrada y el alta quedan auditadas; la baja es desactivar la cuenta y al salir se cierra también la sesión del proveedor.",
+    "steps": [
+      "Configurar el proveedor (inquilino, certificado o secreto, aplicación o portal)",
+      "Entrar con la cuenta de la empresa (MFA de Entra si se confía en ella)",
+      "Validar inquilino, emisor, audiencia, firma y dominio",
+      "Alta automática por grupo o dominio, o solo cuentas existentes",
+      "Sesión y entrada auditadas en la cadena",
+      "Baja: desactivar la cuenta; al salir se cierra también en el proveedor"
+    ]
+  },
   "platform_update": {
     "name": "Actualización de la plataforma",
     "description": "La versión es de la instalación y solo la decide el superadministrador de plataforma. Se consultan las versiones publicadas (auditado); se propone una permitida por la política N-1 (nunca se salta una versión mayor) con motivo y, si se exige, referencia del CAB; la aprueba otra persona (quien propone no aprueba). Lo demás es automático: orden firmada, descarga con firma y huella verificadas, copia previa de la base y los ficheros, instalación, migraciones, reinicio y comprobación de salud; si algo falla, vuelve atrás sola. Cada paso queda en la cadena de auditoría de la plataforma.",

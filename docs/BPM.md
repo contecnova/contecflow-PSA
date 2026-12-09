@@ -830,6 +830,18 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
   pasan por la máquina de estados, con historial, ciclo de vida, SLA y auditoría con su `origen`.
 - Informe: [auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md](auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md).
 
+## 20. Entrada y alta por SSO (09-12-2026, PENDIENTE 63 [M4])
+
+- Proceso nuevo `sso_federated_access`: la persona de la empresa (aplicación) o el usuario del portal (cliente o unidad
+  interna) entra con Entra ID u otro OIDC. Pasos: configurar el proveedor (inquilino, certificado o secreto, ámbito);
+  entrar (MFA de Entra si se confía en ella); validar inquilino, emisor, audiencia, firma y dominio; alta automática
+  (rol por grupo; en el portal, cliente o unidad por grupo o dominio) o solo cuentas existentes; sesión y entrada en la
+  cadena de auditoría; baja (desactivar la cuenta y quitarla del grupo o asignación en Entra; al salir se cierra también
+  la sesión del proveedor).
+- Se apoya en `user_onboarding`/`user_offboarding` (personal) y `portal_user_access` (portal, alta con invitación); SCIM
+  sigue siendo la vía de altas y bajas automáticas desde Entra.
+- Detalle: [integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md).
+
 ## Sin ids a la vista (30-11-2026)
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

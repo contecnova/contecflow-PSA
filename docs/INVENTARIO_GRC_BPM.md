@@ -696,6 +696,27 @@ Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
   orden, OpenAPI idéntica byte a byte; `test_rutas_tapadas` y `test_guardas_deniegan` en verde sin recontar.
 - **BPM:** sin procesos nuevos ni cambiados.
 
+## 7.14 Entrada con Entra ID en la aplicación y el portal (PENDIENTE 63 [M4], 09-12-2026; migración 308)
+
+Detalle y guía: [integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md).
+
+- **BPM.** Proceso nuevo `sso_federated_access` («Entrada y alta por SSO (Entra ID)», 6 pasos, lineal, es/en/zh):
+  configurar el proveedor, entrar, validar inquilino/emisor/audiencia/firma/dominio, alta automática o solo
+  existentes, auditoría, baja. Ligado al módulo `auth`.
+- **Auditoría (cadena HMAC).** `LOGIN` del portal por SSO (`metodo=sso`, proveedor, configuración) y `CREATE` de la
+  cuenta del portal dada de alta por SSO (`via=sso_jit`, cliente asignado, huella no reversible de la identidad). Alta,
+  edición y borrado del proveedor ya se auditaban; ahora la clave privada sale como «***» y el certificado como
+  «(certificado)».
+- **Privilegios.** Rutas nuevas públicas por diseño (login): `GET /portal/auth/sso/providers`,
+  `GET /portal/auth/sso/{id}/authorize`, `POST /portal/auth/sso/{id}/callback`, `GET /portal/auth/sso/{id}/logout`,
+  `GET /auth/sso/{id}/logout`, con `SSO_RATE_LIMIT`. Configurar sigue con `empresa.administrar` + ABAC. Ámbitos `app` y
+  `portal` separados (un proveedor no abre la sesión del otro). Superadmin nunca por SSO de empresa.
+- **Multitenant.** Proveedor por empresa; `tid` obligatorio; la asignación de clientes solo admite clientes de la empresa
+  del proveedor; la cuenta del portal se busca solo en esa empresa.
+- **RGPD.** Datos nuevos: `client_users.sso_subject`/`sso_config_id` (seudónimo por aplicación). No se guardan tokens,
+  grupos, `oid` ni `tid`. La supresión (personas y contactos del portal) los borra. Retención y bloqueo legal sin cambios.
+- **Proveedores.** Entra ID es encargado del tratamiento de la empresa cliente; sin credenciales nuevas de contecflow.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

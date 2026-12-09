@@ -6,6 +6,28 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 
 
+## 09-12-2026 — PENDIENTE 63 [M4]: entrar con Entra ID (Azure AD) en la aplicación y en el portal
+
+Guía para el administrador de Entra y detalle medido: [docs/integraciones/SSO_ENTRA_ID.md](docs/integraciones/SSO_ENTRA_ID.md).
+
+- **Portal de clientes con Microsoft.** Los usuarios del portal (clientes y unidades internas, p. ej. plantas) entran con
+  su cuenta de Entra ID: botón «Entrar con {nombre}» en 8 idiomas; alta automática en el cliente o unidad que diga su
+  grupo de Entra o su dominio, o solo cuentas existentes (ajuste). Rutas `/portal/auth/sso/*`.
+- **Inquilino y emisor de Entra.** El id_token tiene que ser del inquilino de la empresa (`tid`) y su emisor el del
+  discovery con ese inquilino; un proveedor `common`/`organizations` sin «Inquilinos admitidos» ya no deja entrar a nadie
+  (antes, a cualquier empresa con Microsoft 365).
+- **Certificado en lugar de secreto** (`private_key_jwt`): clave privada cifrada en el almacén común; nunca vuelve.
+- **MFA delegada en Entra** por ajuste (`amr` con `mfa`); **cierre de sesión** también en el proveedor al salir (app y
+  portal); el estado del login queda ligado al proveedor que lo emitió.
+- **RGPD**: la supresión borra también el vínculo con la identidad del proveedor (`sso_subject`).
+- Nuevo proceso BPM `sso_federated_access` (alta y baja por SSO).
+
+**Avisos al actualizar**
+- Migración `308_sso_entra_id_app_y_portal` (columnas nuevas en `sso_configs` y `client_users`; con `downgrade`).
+- Un proveedor **Azure AD** con discovery `common` u `organizations` y sin «Inquilinos admitidos» **deja de admitir
+  entradas** hasta que se rellene la lista de `tenant ID`. Los de un solo inquilino (GUID en la URL) siguen igual.
+- Los proveedores existentes quedan con ámbito `app` (sin cambios para el personal).
+
 ## 09-12-2026 — Errores 500 con referencia en pantalla
 
 - Un error inesperado del servidor salía en pantalla solo como «Internal Server Error», sin forma de encontrarlo en el

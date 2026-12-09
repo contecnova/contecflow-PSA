@@ -41,7 +41,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "auditorias": ("audit_execution", "audit_nonconformity_capa", "audit_template_publication", "audit_program",
                    "layered_process_audit", "lpa_escalation", "external_audit", "supplier_audit", "audit_ai_assist",
                    "form_ai_answers"),
-    "auth": ("user_onboarding", "anomaly_detection"),
+    "auth": ("user_onboarding", "anomaly_detection", "sso_federated_access"),  # PENDIENTE 63
     # FLUJOS_EN_BPM P4: los flujos de automatización ejecutan en el motor BPMN común.
     "automations": ("automation_workflow", "flujo:automatizacion_regla"),
     "bi": ("data_governance_review", "etl_pipeline", "metric_certification"),
