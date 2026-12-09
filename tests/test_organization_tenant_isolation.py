@@ -252,6 +252,9 @@ ORG_ID_ROUTE_GUARDS = {
     ("POST", "/api/v1/webhooks/meetings/recall/{org_id}"): "machine",
     ("POST", "/api/v1/webhooks/meetings/zoom/{org_id}"): "machine",
     ("POST", "/api/v1/webhooks/meetings/teams/{org_id}"): "machine",
+    # PENDIENTE 55 [A2]: aviso de LiveKit egress (PENDIENTE 51) verificado con el secreto de ESA empresa
+    # (`egress.verificar_aviso`, JWT HS256 + huella del cuerpo); el org_id solo elige la credencial.
+    ("POST", "/api/v1/webhooks/livekit-egress/{org_id}"): "machine",
 }
 
 

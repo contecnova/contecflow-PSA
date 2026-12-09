@@ -157,7 +157,9 @@ def decode_token(token: str) -> Optional[dict]:
             kid = jwt.get_unverified_header(token).get("kid")
         # intentional: best-effort fallback, log noise outweighs diagnostic value
         except Exception:
-            logger.warning("decode_token: excepcion ignorada", exc_info=True)
+            # PENDIENTE 55 [A2]: un token mal formado es entrada del cliente; con `warning` y traza, cada
+            # petición basura escribía una traza completa (el ZAP las multiplicó). Sin traza y en debug.
+            logger.debug("decode_token: cabecera de token no legible")
             kid = None
 
         if kid and kid not in keys:

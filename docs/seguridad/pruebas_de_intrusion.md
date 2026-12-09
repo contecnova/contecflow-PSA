@@ -74,8 +74,33 @@ umbral `high`.
 Las tres medias son la misma CSP de todas las respuestas (ZAP las vio en el callback OAuth porque es la única página
 HTML de la API). Cerradas el 09-12: las dos primeras corregidas y la tercera aceptada con motivo (tabla de arriba;
 tests `test_la_csp_de_la_spa_solo_conecta_consigo_misma`, `test_connect_src_sale_de_backend_url` y
-`test_la_csp_de_nginx_permite_lo_que_la_spa_usa`). Falta el escaneo **autenticado** (con token de una persona de pruebas) para llegar detrás de
-las guardas; sin token, 10 000 respuestas fueron 401/403/404 como se espera.
+`test_la_csp_de_nginx_permite_lo_que_la_spa_usa`). El escaneo **autenticado** está en §3.2; sin token, 10 000 respuestas fueron 401/403/404 como se espera.
+
+### 3.2 ZAP autenticado (PENDIENTE 55 [A2], 09-12-2026)
+
+`INTRUSION_TOKEN=<token> ./setup.sh pruebas-intrusion <url>`: ZAP manda `Authorization: Bearer <token>` en cada
+petición (`ZAP_AUTH_HEADER*`, pasado al contenedor por nombre: el token no sale en la orden ni en `ps`) y quita del
+OpenAPI las rutas que cerrarían su propia sesión (`INTRUSION_EXCLUIR_AUTENTICADO`). Persona de pruebas:
+administrador de una empresa de pruebas, contraseña aleatoria en memoria, token de su login (cookie `HttpOnly`).
+
+Objetivo: la API en desarrollo sobre SQLite y sin Redis (`uvicorn`, 127.0.0.1:8000). ZAP 2.16.1, OpenAPI del código
+(2 526 rutas tras quitar las de sesión), 15 min de escaneo activo.
+
+- **Primera pasada (medido)**: a los 2 s el escaneo llamó a `POST /auth/sessions/revoke-all` y el resto fue 401
+  (41 981 de 99 128): la revocación funciona al instante, pero el escaneo no llegó a nada. De ahí la exclusión.
+- **Segunda pasada**: 80 711 peticiones, **2 815 respuestas 200** detrás de las guardas, 217 401, 152 403,
+  29 488 422, 2 945 429 (límite de tasa). ZAP: **0 críticas, 0 altas**, 2 medias, 4 bajas, 5 informativas
+  (superada con `high`).
+
+| Gravedad | Regla | Hallazgo | Análisis | CAPA |
+|---|---|---|---|---|
+| media | 10055 | CSP `style-src 'unsafe-inline'` | la misma de §3.1 | aceptado con motivo (09-12) |
+| media | 10098 | `Access-Control-Allow-Origin: *` en `GET /sd/status-page` | página de estado pública a propósito (`cors_publico`), sin credenciales ni datos privados | **aceptado con motivo** |
+| baja | 100000, 90022, 10023 | 132 respuestas 500 en 21 rutas (el cuerpo es solo «Internal Server Error», sin trazas) | 65 clave ajena inexistente (`IntegrityError`), 15 enum sin validar (presencia, categoría de competencia), 1 zona horaria de 300 caracteres (`OSError`), 48 Celery sin Redis (entorno de la prueba), 2 formulario multiparte con texto en vez de fichero (FastAPI) | **corregido**: `IntegrityError` → 409 `datos_relacionados_no_validos` sin texto de la base (`app/main.py`), enums en los esquemas, `OSError` en las 4 validaciones de zona; Celery/Redis y el multiparte aceptados (entorno y librería) |
+| baja | 100001 | Content-Type inesperado | flujo SSE `/activity/events/stream`, callback OAuth en HTML | aceptado con motivo |
+
+Además, una traza completa en `warning` por cada token mal formado (`decode_token`) inundaba el log: ahora `debug`
+sin traza. Tests: `tests/test_errores_de_entrada_p55.py`, `tests/test_pruebas_intrusion_p54.py`.
 
 ## 4. Tests
 

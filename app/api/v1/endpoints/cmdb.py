@@ -273,7 +273,7 @@ class SLACalendarIn(BaseModel):
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo(v)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
             raise ErrorConCodigo("zona_horaria_desconocida", detail=f"zona horaria desconocida: {v}", zona=v) from exc
         return v
 

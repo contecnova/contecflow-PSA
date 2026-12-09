@@ -1,4 +1,5 @@
 """Pydantic schemas for collaboration domain."""
+from app.models.collaboration import PresenceStatus
 from app.schemas._enlaces import EnlaceSeguro, UrlHttpOpcional
 from datetime import datetime
 from typing import List, Optional
@@ -241,7 +242,8 @@ class DraftIn(BaseModel):
 
 # ── Presence ─────────────────────────────────────────────────────────────────
 class PresenceIn(BaseModel):
-    status: str = Field("online", description="Estado de presencia (online, away, busy, offline)")
+    # PENDIENTE 55 [A2]: el enum (un valor desconocido daba 500; medido con el ZAP autenticado).
+    status: PresenceStatus = Field(PresenceStatus.online, description="Estado de presencia (online, away, busy, do_not_disturb, offline)")
     custom_message: Optional[str] = Field(None, description="Mensaje personalizado de estado")
 
 

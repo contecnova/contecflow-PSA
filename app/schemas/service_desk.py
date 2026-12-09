@@ -232,7 +232,7 @@ class SLAPolicyIn(BaseModel):
         from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
         try:
             ZoneInfo(v)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
+        except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
             raise ValueError(f"zona horaria desconocida: {v}") from exc
         return v
 

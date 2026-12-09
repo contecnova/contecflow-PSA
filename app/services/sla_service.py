@@ -261,7 +261,7 @@ def _zona(nombre: Optional[str]) -> tzinfo:
     """La zona por nombre IANA; una desconocida es un error de configuración."""
     try:
         return ZoneInfo(nombre or settings.DEFAULT_TIMEZONE)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
+    except (ZoneInfoNotFoundError, ValueError, OSError) as exc:
         raise ErrorConCodigo("zona_horaria_desconocida", detail=f"zona horaria desconocida: {nombre!r}", zona=nombre) from exc
 
 

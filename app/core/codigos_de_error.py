@@ -769,6 +769,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "control_desconocido": "Control desconocido en {marco}: {control}",
     "correo_de_otra_empresa": "Este correo pertenece a otra empresa",
     "correo_solo_admin": "Solo un administrador puede cambiar el correo de una cuenta",
+    "datos_relacionados_no_validos": "Algún dato relacionado no existe o ya está en uso: revisa lo que has elegido",
     "correo_propio_por_enlace": "Tu correo se cambia desde tu perfil y se confirma con el enlace que llega al correo nuevo",
     "cr_no_eliminable": "No se puede eliminar una CR aprobada o implementada",
     "cr_pendiente_de_aprobacion": "La petición de cambio está pendiente en la bandeja de aprobaciones: se decide allí",

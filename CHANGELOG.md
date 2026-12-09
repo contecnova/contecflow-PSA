@@ -157,6 +157,11 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
   `cambiar_estado_por_automatismo`: historial, ciclo de vida, SLA y entrada en la cadena de auditoría con su
   `origen`. Quedan 2 con motivo (alta del ticket y deshacer una espera). Vigilante
   `tests/test_estado_de_ticket_por_la_maquina_p55.py`. La resolución del duplicado sale de `textos_de_salida`.
+- Escaneo ZAP **autenticado** en Docker (`INTRUSION_TOKEN`, cabecera por el entorno; `INTRUSION_EXCLUIR_AUTENTICADO`
+  quita las rutas que cerrarían su sesión): 0 críticas y 0 altas con 2 815 respuestas detrás de las guardas. Lo que
+  sacó: una clave ajena inexistente ya no da 500 (409 `datos_relacionados_no_validos`, sin texto de la base), estado
+  de presencia y categoría de competencia validados (422), zona horaria absurda sin 500 y sin traza por cada token mal
+  formado en el log.
 - Dependencias: `pip-audit` sobre los 4 `requirements*.lock` y `npm audit` del frontend: 0 vulnerabilidades conocidas.
 - Estado del canal SMS: «configurado» mira la credencial de Twilio de la empresa (antes solo el `.env`).
 - **Avisos al actualizar**: un `*_url` con otro esquema (o, en webhooks e integraciones, sin `http(s)://servidor`)

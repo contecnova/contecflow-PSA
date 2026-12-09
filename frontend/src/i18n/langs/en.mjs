@@ -8926,6 +8926,7 @@ const en = {
     correo_de_otra_empresa: "This email belongs to another company",
     correo_solo_admin: "Only an administrator can change an account's email",
     correo_propio_por_enlace: "Change your email from your profile and confirm it with the link sent to the new address",
+    datos_relacionados_no_validos: "A related item does not exist or is already in use: check what you selected",
     cr_no_eliminable: "An approved or implemented change request cannot be deleted",
     cr_pendiente_de_aprobacion: "The change request is pending in the approvals inbox: it is decided there",
     cr_ya_decidida: "The change request is already approved or implemented: the estimate can no longer be rejected",

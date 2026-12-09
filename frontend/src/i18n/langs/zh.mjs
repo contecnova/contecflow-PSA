@@ -8923,6 +8923,7 @@ const zh = {
     correo_de_otra_empresa: "该邮箱属于其他公司",
     correo_solo_admin: "只有管理员可以更改账户的电子邮件",
     correo_propio_por_enlace: "请在个人资料中更改你的电子邮件，并通过发送到新邮箱的链接确认",
+    datos_relacionados_no_validos: "某个关联数据不存在或已被使用：请检查你的选择",
     cr_no_eliminable: "不能删除已批准或已实施的变更请求",
     cr_pendiente_de_aprobacion: "变更请求正在审批收件箱中等待：请在那里决定",
     cr_ya_decidida: "变更请求已批准或已实施：不能再拒绝该报价",

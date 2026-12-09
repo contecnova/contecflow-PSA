@@ -74,3 +74,18 @@ def test_valores_de_partida_iguales_que_env_example():
     texto = (RAIZ / ".env.example").read_text(encoding="utf-8")
     for clave, valor in pi.AJUSTES.items():
         assert f"{clave}={valor}" in texto, clave
+
+
+def test_escaneo_autenticado_quita_las_rutas_que_cierran_su_sesion(tmp_path, monkeypatch):
+    """PENDIENTE 55 [A2]: el token va por el entorno (nunca en la orden) y no se escanean logout/revocaciones."""
+    import json
+    import pruebas_intrusion as pi
+    f = tmp_path / "openapi.json"
+    f.write_text(json.dumps({"paths": {"/api/v1/auth/sessions/revoke-all": {}, "/api/v1/auth/logout": {},
+                                       "/api/v1/users": {}}}))
+    assert pi.quitar_operaciones_de_sesion(f, pi.AJUSTES["INTRUSION_EXCLUIR_AUTENTICADO"]) == 2
+    assert list(json.loads(f.read_text())["paths"]) == ["/api/v1/users"]
+    monkeypatch.delenv("INTRUSION_TOKEN", raising=False)
+    assert pi.entorno_de_autenticacion() == {}
+    monkeypatch.setenv("INTRUSION_TOKEN", "abc")
+    assert pi.entorno_de_autenticacion()["ZAP_AUTH_HEADER_VALUE"] == "Bearer abc"

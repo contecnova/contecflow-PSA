@@ -1,4 +1,5 @@
 from datetime import date
+from app.models.resources import SkillCategory
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
@@ -6,7 +7,8 @@ from pydantic import BaseModel, Field
 
 class SkillIn(BaseModel):
     name: str = Field(..., description="Nombre de la skill")
-    category: str = Field(..., description="Categoría a la que pertenece la skill")
+    # PENDIENTE 55 [A2]: el enum (un valor desconocido daba 500 al guardar; medido con el ZAP autenticado).
+    category: SkillCategory = Field(..., description="Categoría a la que pertenece la skill")
     description: Optional[str] = Field(None, description="Descripción de la skill")
 
 

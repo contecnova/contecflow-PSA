@@ -90,7 +90,10 @@ def test_organization_es_el_unico_modelo_exento():
         if getattr(m.class_, "_tenant_exempt", False) is True
         and not m.class_.__name__.startswith("_")  # excluye los fixtures de este fichero
     }
-    assert exentos == {"Organization"}, (
+    # PENDIENTE 55 [A2] (revisado 09-12-2026): `FlujoMotorViejo` (dos filas, una por motor M4/M5) es estado de la
+    # instalación, no de una empresa; solo lo escribe el reloj de sistema `flujos_retirada` y ninguna ruta lo
+    # expone (`retirada.estado()` da estado, fecha y recuento; medido con grep: solo flujos_comunes/retirada.py).
+    assert exentos == {"Organization", "FlujoMotorViejo"}, (
         f"cambió el conjunto de modelos exentos del filtro de tenant: {sorted(exentos)}"
     )
 

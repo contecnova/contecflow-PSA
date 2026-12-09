@@ -142,7 +142,7 @@ def zona_de(nombre: Optional[str]) -> ZoneInfo | timezone:
         return UTC
     try:
         return ZoneInfo(nombre)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OSError):
         raise ErrorDePeriodo("zona_invalida", f"Zona horaria desconocida: {nombre}", tz=nombre)
 
 

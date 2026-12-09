@@ -866,6 +866,22 @@ async def http_exception_sanitizer(_request: Request, exc: HTTPException):
                         headers=getattr(exc, "headers", None))
 
 
+from sqlalchemy.exc import IntegrityError as _IntegrityError  # noqa: E402
+
+
+@app.exception_handler(_IntegrityError)
+async def integridad_de_datos(_request: Request, exc: _IntegrityError):
+    """PENDIENTE 55 [A2]: el ZAP autenticado midió 36 respuestas 500 por claves ajenas inexistentes (ids que no
+    existen en el cuerpo). Es un error del que pide, no del servidor: 409 con código traducible y sin el texto de la
+    base de datos (tablas y restricciones)."""
+    logger.warning("IntegrityError en %s %s: %s", _request.method, _request.url.path, type(exc.orig).__name__)
+    from app.core.metricas_empresa import anotar_codigo_de_error
+    anotar_codigo_de_error(_request, "datos_relacionados_no_validos")
+    from app.core.codigos_de_error import MENSAJES_DEL_OPERADOR
+    return JSONResponse(status_code=409, content={"detail": MENSAJES_DEL_OPERADOR["datos_relacionados_no_validos"],
+                                                  "code": "datos_relacionados_no_validos", "params": {}})
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_exception_sanitizer(_request: Request, exc: RequestValidationError):
     # 17-11-2026: con codigo traducible (`app/core/validacion.py`): `detail` en

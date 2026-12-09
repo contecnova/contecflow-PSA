@@ -65,7 +65,25 @@ E = efecto de negocio (6), F = falso positivo del análisis (5, `resource_foreca
 
 ## 4. Escaneo autenticado con ZAP (Docker)
 
-Ver §4 de este informe al cierre (rellenado con la ejecución medida) y `docs/seguridad/pruebas_de_intrusion.md` §3.2.
+Detalle en [`docs/seguridad/pruebas_de_intrusion.md`](../seguridad/pruebas_de_intrusion.md) §3.2. Script:
+`INTRUSION_TOKEN` (cabecera `Authorization` por el entorno) y exclusión de las rutas de sesión
+(`INTRUSION_EXCLUIR_AUTENTICADO`). Medido:
+
+| Pasada | Peticiones | 200 | 401 | 500 | ZAP |
+|---|---:|---:|---:|---:|---|
+| 1 (sin exclusión) | 99 128 | 54 | 41 981 | 1 | el escaneo llamó a `POST /auth/sessions/revoke-all` a los 2 s: revocación inmediata correcta, escaneo inútil |
+| 2 (con exclusión) | 80 711 | 2 815 | 217 | 132 | 0 críticas, 0 altas, 2 medias, 4 bajas: **superada** |
+
+| Hallazgo | Gravedad | Corrección |
+|---|---|---|
+| 65 × 500 por `IntegrityError` (ids inexistentes en el cuerpo) | baja | 409 `datos_relacionados_no_validos` sin texto de la base, manejador común en `app/main.py` |
+| 15 × 500 por enum sin validar (`PresenceIn.status`, `SkillIn.category`); una categoría basura guardada rompía `GET /skills/matrix` | baja | enums en los esquemas (422) |
+| 1 × 500 por zona horaria de 300 caracteres (`OSError` de `ZoneInfo`) | baja | `OSError` en las 4 validaciones de zona |
+| Traza completa en `warning` por cada token mal formado | baja | `debug` sin traza (inundación del log) |
+| 48 × 500 Celery sin Redis; 2 × 500 multiparte con texto (FastAPI) | — | aceptados: entorno de la prueba y librería |
+| CORS `*` en la página de estado pública, CSP `style-src 'unsafe-inline'`, Content-Type de SSE/OAuth | media/baja | aceptados con motivo |
+
+Tests: `tests/test_errores_de_entrada_p55.py`, `tests/test_pruebas_intrusion_p54.py` (exclusión y token por entorno).
 
 ## 5. Tests ejecutados (solo lo tocado) y fallos ajenos encontrados
 
@@ -78,6 +96,13 @@ Medido con 15 GB libres y 4 CPU (`-n 4`). Todo lo tocado en verde. Fallos que **
 - `test_incidencias_usuarios_2026_11_23.py::test_9_…azure_ad…`: `SSOConfig.provider` de 8 caracteres en `String(6)`.
 - `test_textos_de_salida_sin_frases_fijas.py`: frases fijas en `actualizaciones/ejecutor.py`, `pir/ia.py`, `conocimiento/vision.py`, `client_portal_service/peticiones.py`.
 - `test_revision_grc_2026_11_16.py` (3), `test_seguridad_de_cuentas_2026_11_23.py::test_historial_impide_reutilizar`, `test_vigilantes_grc_bpm_2026_11_30.py` (2).
+- `test_errores_sin_codigo.py`: `analitica_ocupada` en `analitica/sql/sesion.py` sin catálogo.
+- Arreglados aquí por ser de seguridad: `test_organization_tenant_isolation.py` (ruta nueva
+  `POST /webhooks/livekit-egress/{org_id}` del PENDIENTE 51 sin revisar: firmada con el secreto de esa empresa, se
+  registra como `machine`) y `test_tenant_filter_fail_closed.py` (`FlujoMotorViejo` exento desde el 09-12 sin
+  anotar: estado de la instalación, solo lo escribe el reloj de sistema; registrado con motivo).
+- Aviso: un `.env` en la raíz (el que crea `preparar_local.py env` para levantar la API) hace fallar 6 tests del
+  portal en otros idiomas; sin él pasan (33/33). El de esta ejecución se retiró.
 - `test_auditoria_2026_11_arquitectura_c2.py::test_37…` (`except Exception` en `app/worker.py:1154`),
   `test_informes_unicos.py::test_la_identidad_de_sistema…` (`rgpd_tratamiento` con `db=None`),
   `test_motor_analitico_f5.py::test_el_data_explorer_se_retiro…`, `test_multitenant_abiertos_2026_11_29.py::test_el_tenant_declarado…`.

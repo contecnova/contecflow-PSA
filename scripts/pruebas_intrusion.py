@@ -46,6 +46,9 @@ AJUSTES = {
     "INTRUSION_FALLA_DESDE": "high",
     "INTRUSION_DIR": "informes/intrusion",
     "INTRUSION_PLANTILLAS_NUCLEI": "",
+    # Escaneo autenticado: operaciones que cierran o cambian la sesión de la propia persona de pruebas. Medido el
+    # 09-12-2026: sin esto, `POST /auth/sessions/revoke-all` a los 2 s dejó el resto del escaneo en 401.
+    "INTRUSION_EXCLUIR_AUTENTICADO": r"/auth/(logout|sessions|password|change-password|mfa|passkeys|select-organization|switch-organization|refresh)|/saml/.*logout|/portal/auth/logout|/users/me/confirmar-correo",
 }
 
 
@@ -75,6 +78,17 @@ def _docker_run(imagen: str, volumenes: dict, *args: str, entorno: Optional[dict
         orden += ["-e", nombre]
     return subprocess.run(orden + [imagen, *args], capture_output=True, text=True,
                           env={**os.environ, **(entorno or {})} if entorno else None)
+
+
+def quitar_operaciones_de_sesion(fichero: Path, patron: str) -> int:
+    """Quita del OpenAPI las rutas que casan con `patron` (cerrarían la sesión del escaneo). Devuelve cuántas."""
+    import re
+    spec = json.loads(fichero.read_text(encoding="utf-8"))
+    fuera = [ruta for ruta in spec.get("paths", {}) if re.search(patron, ruta)]
+    for ruta in fuera:
+        del spec["paths"][ruta]
+    fichero.write_text(json.dumps(spec), encoding="utf-8")
+    return len(fuera)
 
 
 def entorno_de_autenticacion() -> dict:
@@ -207,6 +221,8 @@ def pruebas(url: str, openapi: Optional[str], con_zap: bool, con_nuclei: bool) -
         especificacion = Path(openapi) if openapi else generar_openapi(url, salida / "openapi.json")
         if especificacion.parent != salida:
             (salida / "openapi.json").write_bytes(especificacion.read_bytes())
+        if entorno_de_autenticacion():
+            quitar_operaciones_de_sesion(salida / "openapi.json", ajuste("INTRUSION_EXCLUIR_AUTENTICADO", env))
         hallazgos += ejecutar_zap("zap-api-scan.py", ["-t", "/zap/wrk/openapi.json", "-f", "openapi", "-O", url],
                                   salida, "zap-api", env)
         herramientas += ["ZAP baseline", "ZAP API scan" + (" (autenticado)" if entorno_de_autenticacion() else "")]
