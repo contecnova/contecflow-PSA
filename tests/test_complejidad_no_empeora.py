@@ -118,10 +118,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/bi_collaboration_service/rgpd.py", "suprimir"): 18,
     ("app/services/bi_etl_service.py", "configurar"): 12,
     ("app/services/bookings_service/facturacion_recurrente.py", "generate_recurring_now_record"): 11,
-    ("app/services/bpm/flujos/adaptadores.py", "leer"): 14,
-    ("app/services/bpm/flujos/grafo.py", "_capas"): 13,
-    ("app/services/bpm/flujos/grafo.py", "a_bpmn"): 25,
-    ("app/services/bpm/flujos/registro.py", "sincronizar_origen"): 11,
     ("app/services/bpmn_gobierno.py", "suprimir"): 12,
     ("app/services/cab_service/gdpr.py", "_ejecutar_solicitud"): 19,
     ("app/services/clientes_internos/unidades.py", "validar"): 22,
@@ -233,5 +229,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 412  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 389  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

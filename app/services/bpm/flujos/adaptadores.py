@@ -101,6 +101,34 @@ class Adaptador:
 
 # ── Aprobaciones ──────────────────────────────────────────────────────────────
 
+def _texto_del_paso(p) -> str:
+    """Nombre del paso de aprobación con su plazo y su quórum, si los tiene."""
+    partes = [limpiar(p.name)]
+    if p.timeout_hours:
+        partes.append(ficha("bpm_flujos.d_plazo_horas", n=p.timeout_hours,
+                            accion=p.on_timeout or "", _=f"{p.timeout_hours} h"))
+    if p.parallel_quorum and (p.required_approvals or 1) > 1:
+        partes.append(ficha("bpm_flujos.d_quorum", n=p.required_approvals))
+    return " · ".join(x for x in partes if x)
+
+
+def _nodos_de_la_etapa(g: Grafo, orden, nombres: list, anterior: str, salida: str) -> str:
+    """Los pasos de una etapa (uno solo, o en paralelo entre dos compuertas); devuelve su último nodo."""
+    if len(nombres) == 1:
+        p, texto = nombres[0]
+        nid = g.nodo(f"paso_{p.id}", "envio" if p.kind == "inform" else "usuario", texto)
+        g.arista(anterior, nid, salida)
+        return nid
+    abre = g.nodo(f"par_{orden}", "paralelo")
+    cierra = g.nodo(f"par_{orden}_fin", "paralelo")
+    g.arista(anterior, abre, salida)
+    for p, texto in nombres:
+        nid = g.nodo(f"paso_{p.id}", "envio" if p.kind == "inform" else "usuario", texto)
+        g.arista(abre, nid)
+        g.arista(nid, cierra)
+    return cierra
+
+
 class Aprobacion(Adaptador):
     tipo = "aprobacion"
     categoria = "admin"
@@ -136,15 +164,7 @@ class Aprobacion(Adaptador):
         for p in pasos:
             etapas.setdefault(p.step_order or 0, []).append(p)
         for orden, grupo in sorted(etapas.items()):
-            nombres = []
-            for p in grupo:
-                partes = [limpiar(p.name)]
-                if p.timeout_hours:
-                    partes.append(ficha("bpm_flujos.d_plazo_horas", n=p.timeout_hours,
-                                        accion=p.on_timeout or "", _=f"{p.timeout_hours} h"))
-                if p.parallel_quorum and (p.required_approvals or 1) > 1:
-                    partes.append(ficha("bpm_flujos.d_quorum", n=p.required_approvals))
-                nombres.append((p, " · ".join(x for x in partes if x)))
+            nombres = [(p, _texto_del_paso(p)) for p in grupo]
             condicion = next((p.step_condition for p in grupo if p.step_condition), None)
             if condicion:
                 cid = g.nodo(f"cond_{orden}", "decision", ficha("bpm_flujos.d_si_cumple", c=_resumen(condicion)))
@@ -152,20 +172,7 @@ class Aprobacion(Adaptador):
                 anterior, salida, saltar_desde = cid, ficha("bpm_flujos.d_si"), cid
             else:
                 saltar_desde = None
-            if len(nombres) == 1:
-                p, texto = nombres[0]
-                nid = g.nodo(f"paso_{p.id}", "envio" if p.kind == "inform" else "usuario", texto)
-                g.arista(anterior, nid, salida)
-                fin_etapa = nid
-            else:
-                abre = g.nodo(f"par_{orden}", "paralelo")
-                cierra = g.nodo(f"par_{orden}_fin", "paralelo")
-                g.arista(anterior, abre, salida)
-                for p, texto in nombres:
-                    nid = g.nodo(f"paso_{p.id}", "envio" if p.kind == "inform" else "usuario", texto)
-                    g.arista(abre, nid)
-                    g.arista(nid, cierra)
-                fin_etapa = cierra
+            fin_etapa = _nodos_de_la_etapa(g, orden, nombres, anterior, salida)
             salida = ""
             if any(p.kind != "inform" for p, _t in nombres):
                 did = g.nodo(f"dec_{orden}", "decision", ficha("bpm_flujos.d_aprobado_pregunta"))

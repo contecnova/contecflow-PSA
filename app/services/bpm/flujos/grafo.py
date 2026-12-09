@@ -169,12 +169,17 @@ def _completar(g: Grafo) -> Grafo:
 def _capas(g: Grafo) -> tuple[dict[str, int], set[int]]:
     """Capa de cada nodo y las aristas que vuelven atrás (índices), por recorrido en profundidad."""
     orden = [n.id for n in g.nodos]
+    atras = _aristas_atras(g, orden)
+    return _capa_por_camino_mas_largo(g, orden, atras), atras
+
+
+def _aristas_atras(g: Grafo, orden: list[str]) -> set[int]:
+    """Índices de las aristas que cierran un ciclo (recorrido en profundidad, primero desde los inicios)."""
     salen: dict[str, list[tuple[int, str]]] = {i: [] for i in orden}
     for k, a in enumerate(g.aristas):
         salen[a.origen].append((k, a.destino))
     atras: set[int] = set()
     estado: dict[str, int] = {}
-
     inicios = [n.id for n in g.nodos if n.tipo == "inicio"] + orden
     for raiz in inicios:
         if raiz in estado:
@@ -194,8 +199,12 @@ def _capas(g: Grafo) -> tuple[dict[str, int], set[int]]:
             elif destino not in estado:
                 estado[destino] = 1
                 pila.append((destino, iter(salen[destino])))
+    return atras
+
+
+def _capa_por_camino_mas_largo(g: Grafo, orden: list[str], atras: set[int]) -> dict[str, int]:
+    """Camino más largo sobre el grafo sin las vueltas atrás (acíclico): relajación en orden topológico."""
     capa = {i: 0 for i in orden}
-    # Camino más largo sobre el grafo sin las vueltas atrás (acíclico): relajación en orden topológico.
     grados = {i: 0 for i in orden}
     adelante = [(a.origen, a.destino) for k, a in enumerate(g.aristas) if k not in atras]
     for _o, d in adelante:
@@ -209,17 +218,11 @@ def _capas(g: Grafo) -> tuple[dict[str, int], set[int]]:
                 grados[d] -= 1
                 if grados[d] == 0:
                     cola.append(d)
-    return capa, atras
+    return capa
 
 
-def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo, *, ejecutable: bool = False,
-           errores: dict | None = None) -> str:
-    """XML BPMN 2.0 (proceso + BPMNDI) del grafo. `clave_proceso` da los ids del proceso.
-
-    `ejecutable` (P4): `isExecutable="true"`, extensiones `contecflow:*` de cada nodo, condición de
-    cada flujo, salida por defecto de las compuertas y eventos de borde. `errores`: {id: errorCode}
-    de los `bpmn:error` que usan los fines y bordes de error."""
-    g = _completar(grafo)
+def _ids_de_nodos(g: Grafo) -> dict[str, str]:
+    """Id XML de cada nodo: el suyo si lo trae y no está repetido; si no, uno derivado de su id."""
     usados: set = set()
     xid: dict[str, str] = {}
     for n in g.nodos:
@@ -229,13 +232,11 @@ def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo, *, ejecutable: bool = 
     for n in g.nodos:
         if n.id not in xid:
             xid[n.id] = _id_xml(n.id, usados)
-    capa, atras = _capas(g)
-    anfitrion = {n.id: n.attrs.get("attachedToRef") for n in g.nodos if n.tipo == "borde"}
-    for b, host in anfitrion.items():
-        if host in capa:
-            capa[b] = capa[host]
+    return xid
 
-    # Posiciones: columna por capa, fila por orden de aparición dentro de la capa.
+
+def _cajas(g: Grafo, capa: dict[str, int], anfitrion: dict) -> dict[str, tuple[int, int, int, int]]:
+    """Posiciones: columna por capa, fila por orden de aparición dentro de la capa; los bordes, sobre su tarea."""
     filas: dict[int, int] = {}
     caja: dict[str, tuple[int, int, int, int]] = {}
     for n in g.nodos:
@@ -251,45 +252,93 @@ def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo, *, ejecutable: bool = 
     for b, host in anfitrion.items():
         hx, hy, hw, hh = caja.get(host, (_X0, _Y0, 120, 80))
         caja[b] = (hx + hw - 28, hy + hh - 18, 36, 36)   # en el borde inferior de su tarea
-    fondo = max((y + h for (_x, y, _w, h) in caja.values()), default=_Y0) + 50
+    return caja
 
+
+def _flujos_con_id(g: Grafo) -> list[tuple[str, Arista]]:
+    """(id XML, arista) de cada flujo: el suyo si no está repetido; si no, `F_<n>`."""
     usados_f: set = set()
     flujos = []
     for k, a in enumerate(g.aristas):
         fid = a.xml_id if a.xml_id and a.xml_id not in usados_f else f"F_{k + 1}"
         usados_f.add(fid)
         flujos.append((fid, a))
+    return flujos
+
+
+def _atributos_ejecutables(n: Nodo, xid: dict[str, str], defecto: dict[str, str]) -> str:
+    """Atributos BPMN del nodo, salida por defecto y extensiones `contecflow:*` (solo en modo ejecutable)."""
+    extra = ""
+    for k, v in n.attrs.items():
+        valor = xid.get(v, v) if k == "attachedToRef" else v
+        extra += f' {k}="{escape(str(valor), _ATRIBUTO)}"'
+    if n.id in defecto:
+        extra += f' default="{defecto[n.id]}"'
+    for k, v in n.ext.items():
+        extra += f' contecflow:{k}="{escape(str(v), _ATRIBUTO)}"'
+    return extra
+
+
+def _xml_de_nodo(n: Nodo, xid: dict[str, str], flujos: list, defecto: dict[str, str], ejecutable: bool) -> str:
+    el = ELEMENTOS[n.tipo][0]
+    entradas = "".join(f"<bpmn:incoming>{fid}</bpmn:incoming>" for fid, a in flujos if a.destino == n.id)
+    salidas = "".join(f"<bpmn:outgoing>{fid}</bpmn:outgoing>" for fid, a in flujos if a.origen == n.id)
+    cuerpo = entradas + salidas
+    if n.cuerpo:
+        cuerpo += n.cuerpo.replace("{id}", xid[n.id])
+    elif n.tipo == "espera":
+        cuerpo += f'<bpmn:timerEventDefinition id="{xid[n.id]}_t" />'
+    extra = _atributos_ejecutables(n, xid, defecto) if ejecutable else ""
+    return (f'<bpmn:{el} id="{xid[n.id]}" name="{escape(n.nombre or "", _ATRIBUTO)}"{extra}>'
+            f'{cuerpo}</bpmn:{el}>')
+
+
+def _xml_de_flujo(fid: str, a: Arista, xid: dict[str, str], ejecutable: bool) -> str:
+    nombre_attr = f' name="{escape(a.nombre, _ATRIBUTO)}"' if a.nombre else ""
+    if ejecutable and a.condicion:
+        return (f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
+                f'targetRef="{xid[a.destino]}"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">'
+                f'{escape(a.condicion)}</bpmn:conditionExpression></bpmn:sequenceFlow>')
+    return (f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
+            f'targetRef="{xid[a.destino]}" />')
+
+
+def _puntos_de_arista(origen: tuple, destino: tuple, hacia_atras: bool, fondo: int) -> list[tuple[int, int]]:
+    """Recorrido de la arista: por debajo de todo si vuelve atrás; si avanza, en escalón por el medio."""
+    xo, yo, wo, ho = origen
+    xd, yd, wd, hd = destino
+    if hacia_atras:
+        return [(xo + wo // 2, yo + ho), (xo + wo // 2, fondo), (xd + wd // 2, fondo), (xd + wd // 2, yd + hd)]
+    ys, yt = yo + ho // 2, yd + hd // 2
+    puntos = [(xo + wo, ys)]
+    if ys != yt:
+        medio = xo + wo + (xd - xo - wo) // 2
+        puntos += [(medio, ys), (medio, yt)]
+    puntos.append((xd, yt))
+    return puntos
+
+
+def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo, *, ejecutable: bool = False,
+           errores: dict | None = None) -> str:
+    """XML BPMN 2.0 (proceso + BPMNDI) del grafo. `clave_proceso` da los ids del proceso.
+
+    `ejecutable` (P4): `isExecutable="true"`, extensiones `contecflow:*` de cada nodo, condición de
+    cada flujo, salida por defecto de las compuertas y eventos de borde. `errores`: {id: errorCode}
+    de los `bpmn:error` que usan los fines y bordes de error."""
+    g = _completar(grafo)
+    xid = _ids_de_nodos(g)
+    capa, atras = _capas(g)
+    anfitrion = {n.id: n.attrs.get("attachedToRef") for n in g.nodos if n.tipo == "borde"}
+    for b, host in anfitrion.items():
+        if host in capa:
+            capa[b] = capa[host]
+    caja = _cajas(g, capa, anfitrion)
+    fondo = max((y + h for (_x, y, _w, h) in caja.values()), default=_Y0) + 50
+
+    flujos = _flujos_con_id(g)
     defecto = {a.origen: fid for fid, a in flujos if a.por_defecto}
-    partes: list[str] = []
-    for n in g.nodos:
-        el = ELEMENTOS[n.tipo][0]
-        entradas = "".join(f"<bpmn:incoming>{fid}</bpmn:incoming>" for fid, a in flujos if a.destino == n.id)
-        salidas = "".join(f"<bpmn:outgoing>{fid}</bpmn:outgoing>" for fid, a in flujos if a.origen == n.id)
-        cuerpo = entradas + salidas
-        if n.cuerpo:
-            cuerpo += n.cuerpo.replace("{id}", xid[n.id])
-        elif n.tipo == "espera":
-            cuerpo += f'<bpmn:timerEventDefinition id="{xid[n.id]}_t" />'
-        extra = ""
-        if ejecutable:
-            for k, v in n.attrs.items():
-                valor = xid.get(v, v) if k == "attachedToRef" else v
-                extra += f' {k}="{escape(str(valor), _ATRIBUTO)}"'
-            if n.id in defecto:
-                extra += f' default="{defecto[n.id]}"'
-            for k, v in n.ext.items():
-                extra += f' contecflow:{k}="{escape(str(v), _ATRIBUTO)}"'
-        partes.append(f'<bpmn:{el} id="{xid[n.id]}" name="{escape(n.nombre or "", _ATRIBUTO)}"{extra}>'
-                      f'{cuerpo}</bpmn:{el}>')
-    for fid, a in flujos:
-        nombre_attr = f' name="{escape(a.nombre, _ATRIBUTO)}"' if a.nombre else ""
-        if ejecutable and a.condicion:
-            partes.append(f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
-                          f'targetRef="{xid[a.destino]}"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">'
-                          f'{escape(a.condicion)}</bpmn:conditionExpression></bpmn:sequenceFlow>')
-        else:
-            partes.append(f'<bpmn:sequenceFlow id="{fid}"{nombre_attr} sourceRef="{xid[a.origen]}" '
-                          f'targetRef="{xid[a.destino]}" />')
+    partes = [_xml_de_nodo(n, xid, flujos, defecto, ejecutable) for n in g.nodos]
+    partes += [_xml_de_flujo(fid, a, xid, ejecutable) for fid, a in flujos]
 
     formas: list[str] = []
     for n in g.nodos:
@@ -297,17 +346,8 @@ def a_bpmn(clave_proceso: str, nombre: str, grafo: Grafo, *, ejecutable: bool = 
         formas.append(f'<bpmndi:BPMNShape id="{xid[n.id]}_di" bpmnElement="{xid[n.id]}">'
                       f'<dc:Bounds x="{x}" y="{y}" width="{w}" height="{h}" /></bpmndi:BPMNShape>')
     for k, (fid, a) in enumerate(flujos):
-        xo, yo, wo, ho = caja[a.origen]
-        xd, yd, wd, hd = caja[a.destino]
-        if k in atras or capa[a.destino] <= capa[a.origen]:
-            puntos = [(xo + wo // 2, yo + ho), (xo + wo // 2, fondo), (xd + wd // 2, fondo), (xd + wd // 2, yd + hd)]
-        else:
-            ys, yt = yo + ho // 2, yd + hd // 2
-            puntos = [(xo + wo, ys)]
-            if ys != yt:
-                medio = xo + wo + (xd - xo - wo) // 2
-                puntos += [(medio, ys), (medio, yt)]
-            puntos.append((xd, yt))
+        hacia_atras = k in atras or capa[a.destino] <= capa[a.origen]
+        puntos = _puntos_de_arista(caja[a.origen], caja[a.destino], hacia_atras, fondo)
         formas.append(f'<bpmndi:BPMNEdge id="{fid}_di" bpmnElement="{fid}">'
                       + "".join(f'<di:waypoint x="{px}" y="{py}" />' for px, py in puntos)
                       + "</bpmndi:BPMNEdge>")

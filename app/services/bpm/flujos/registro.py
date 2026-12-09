@@ -86,6 +86,54 @@ def vinculo_del_proceso(db: Session, proc: BPMNProcess) -> Optional[BPMFlujoOrig
                     BPMFlujoOrigen.process_id == proc.id).first())
 
 
+def _vinculo_con_proceso(db: Session, org: str, tipo: str, origen_id: str):
+    """(vínculo, proceso) del origen; si el proceso ya no existe, el vínculo se borra y ambos son None."""
+    vinculo = vinculo_de(db, org, tipo, origen_id)
+    if vinculo is None:
+        return None, None
+    proc = (db.query(BPMNProcess)
+            .filter(BPMNProcess.id == vinculo.process_id, BPMNProcess.organization_id == org).first())
+    if proc is None:
+        # Alguien borró el proceso a mano (o una restauración parcial): el vínculo se rehace.
+        db.delete(vinculo)
+        db.flush()
+        return None, None
+    return vinculo, proc
+
+
+def _archivar(db: Session, vinculo: Optional[BPMFlujoOrigen], proc, defn) -> str:
+    """Origen borrado o inactivo: su proceso se archiva (si tenía y no lo estaba ya). Confirma."""
+    if vinculo is None or vinculo.estado == "archivado":
+        db.commit()
+        return "omitido" if vinculo is None else "sin_cambios"
+    vinculo.estado = "archivado"
+    vinculo.archivado_at = vinculo.sincronizado_at = _ahora()
+    proc.status = BPMNProcessStatus.archived
+    proc.updated_at = _ahora()
+    _auditar(db, "ARCHIVE", proc, vinculo, motivo="origen_borrado" if defn is None else "origen_inactivo")
+    db.commit()
+    return "archivado"
+
+
+def _reenlazar_huerfano(db: Session, org: str, tipo: str, origen_id: str, clave: str, defn):
+    """(vínculo, proceso) si el proceso existe pero perdió su vínculo; si no, (None, None).
+
+    Se vuelve a enlazar y la huella vacía fuerza una versión con la definición de hoy."""
+    huerfano = (db.query(BPMNProcess)
+                .filter(BPMNProcess.organization_id == org, BPMNProcess.key == clave,
+                        BPMNProcess.source_kind == SOURCE_KIND).first())
+    if huerfano is None:
+        return None, None
+    proc = huerfano
+    proc.is_active = True
+    proc.status = BPMNProcessStatus.draft
+    vinculo = BPMFlujoOrigen(organization_id=org, process_id=proc.id, tipo=tipo, origen_id=origen_id,
+                             nombre=defn.nombre[:255], huella="", estado="activo")
+    db.add(vinculo)
+    db.flush()
+    return vinculo, proc
+
+
 def sincronizar_origen(db: Session, org: str, tipo: str, origen_id: str) -> str:
     """Pone al día el proceso de un origen. Devuelve lo hecho: creado, version, archivado,
     reactivado, sin_cambios u omitido. Confirma la transacción."""
@@ -95,45 +143,14 @@ def sincronizar_origen(db: Session, org: str, tipo: str, origen_id: str) -> str:
     if adaptador is None or not org or not origen_id:
         return "omitido"
     defn = adaptador.leer(db, org, origen_id)
-    vinculo = vinculo_de(db, org, tipo, origen_id)
-    proc = None
-    if vinculo is not None:
-        proc = (db.query(BPMNProcess)
-                .filter(BPMNProcess.id == vinculo.process_id, BPMNProcess.organization_id == org).first())
-        if proc is None:
-            # Alguien borró el proceso a mano (o una restauración parcial): el vínculo se rehace.
-            db.delete(vinculo)
-            db.flush()
-            vinculo = None
-
+    vinculo, proc = _vinculo_con_proceso(db, org, tipo, origen_id)
     if defn is None or not defn.activo:
-        if vinculo is None or vinculo.estado == "archivado":
-            db.commit()
-            return "omitido" if vinculo is None else "sin_cambios"
-        vinculo.estado = "archivado"
-        vinculo.archivado_at = vinculo.sincronizado_at = _ahora()
-        proc.status = BPMNProcessStatus.archived
-        proc.updated_at = _ahora()
-        _auditar(db, "ARCHIVE", proc, vinculo, motivo="origen_borrado" if defn is None else "origen_inactivo")
-        db.commit()
-        return "archivado"
+        return _archivar(db, vinculo, proc, defn)
 
     nueva = huella(defn)
     clave = clave_de_proceso(tipo, origen_id)
     if vinculo is None:
-        huerfano = (db.query(BPMNProcess)
-                    .filter(BPMNProcess.organization_id == org, BPMNProcess.key == clave,
-                            BPMNProcess.source_kind == SOURCE_KIND).first())
-        if huerfano is not None:
-            # El proceso existe pero perdió su vínculo: se vuelve a enlazar y la huella vacía fuerza
-            # una versión con la definición de hoy.
-            proc = huerfano
-            proc.is_active = True
-            proc.status = BPMNProcessStatus.draft
-            vinculo = BPMFlujoOrigen(organization_id=org, process_id=proc.id, tipo=tipo, origen_id=origen_id,
-                                     nombre=defn.nombre[:255], huella="", estado="activo")
-            db.add(vinculo)
-            db.flush()
+        vinculo, proc = _reenlazar_huerfano(db, org, tipo, origen_id, clave, defn)
     if vinculo is None:
         xml = xml_de(clave, defn)
         proc = svc.create_process(
