@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from app.db.buscar_texto import empieza_por
 from typing import Optional
 
 from sqlalchemy.exc import IntegrityError
@@ -157,7 +158,7 @@ def _maximo_usado(db: Session, entity: str, org_id: Optional[str], prefijo_compl
     modelo, col = destino
     from app.db.session import sin_filtro_de_tenant
     with sin_filtro_de_tenant(db):
-        codigos = _consulta_de_la_empresa(db, modelo, org_id, col).filter(col.like(f"{prefijo_completo}%"))
+        codigos = _consulta_de_la_empresa(db, modelo, org_id, col).filter(empieza_por(col, prefijo_completo))
         return maximo_numerico(c for (c,) in codigos)
 
 

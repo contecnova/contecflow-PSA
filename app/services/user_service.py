@@ -16,6 +16,7 @@ Funciones exportadas:
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import json
 import re
 import uuid
@@ -832,7 +833,7 @@ def list_users_paged(
         # Buscar por correo solo quien lo ve (si no, sería un oráculo del correo).
         campos = [User.full_name, User.username] + (
             [User.email] if politica_de_visibilidad.ve_contacto_ajeno(current_user) else [])
-        q = q.filter(or_(*(c.ilike(f"%{search}%") for c in campos)))
+        q = q.filter(or_(*(contiene(c, search) for c in campos)))
     total = q.count()
     users = q.offset((page - 1) * page_size).limit(page_size).all()
     return users, total
@@ -848,7 +849,7 @@ def list_directory(db: Session, current_user, search: Optional[str] = None) -> l
     q = scope_users_query(db.query(User).filter(User.is_active == True), current_user)
     q = politica_de_visibilidad.acotar_personas(q, db, current_user)
     if search:
-        q = q.filter(User.full_name.ilike(f"%{search}%") | User.username.ilike(f"%{search}%"))
+        q = q.filter(contiene(User.full_name, search) | contiene(User.username, search))
     return [politica_de_visibilidad.ficha_minima(u) for u in q.order_by(User.full_name).all()]
 
 

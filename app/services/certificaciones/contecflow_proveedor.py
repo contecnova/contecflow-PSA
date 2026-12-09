@@ -22,6 +22,7 @@ Los datos (objetivos, SOC 1, justificaciones, cobertura y carencias) están en
 empresas activas (carencia «aviso a clientes de vulnerabilidades»), auditado.
 """
 from __future__ import annotations
+from app.db.buscar_texto import empieza_por
 import logging
 
 import hashlib
@@ -214,7 +215,7 @@ def crear(db: Session, usuario) -> dict:
             f.estado = "en_curso"
         f.ultima_revision = hoy()
         ya = db.query(CertEvidencia.id).filter(CertEvidencia.aplicabilidad_id == f.id,
-                                              CertEvidencia.titulo.like(f"{TITULO_COBERTURA}%")).first()
+                                              empieza_por(CertEvidencia.titulo, TITULO_COBERTURA)).first()
         if ya is not None:
             continue
         contenido = {"control": clave, "estado": cob["estado"], "nota": cob.get("nota"),

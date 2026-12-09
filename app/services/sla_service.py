@@ -5,6 +5,7 @@ independently of the HTTP layer.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import hashlib
 import logging
 from dataclasses import dataclass
@@ -573,7 +574,7 @@ def _siguiente_numero(db: Session, modelo, prefijo: str, org_id: Optional[str], 
     def _maximo() -> int:
         with sin_filtro_de_tenant(db):
             return _de_la_empresa(
-                db.query(func.max(cast(func.substr(col, len(prefijo) + 2), Integer))).filter(col.like(f"{prefijo}-%"))
+                db.query(func.max(cast(func.substr(col, len(prefijo) + 2), Integer))).filter(empieza_por(col, f"{prefijo}-"))
             ).scalar() or 0
 
     def _existe(codigo: str) -> bool:

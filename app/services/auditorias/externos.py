@@ -30,6 +30,7 @@ ejecutor.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import hashlib
 import hmac
 import logging
@@ -941,7 +942,7 @@ def _correo(db: Session, org: str, para: str, idioma: Optional[str], clave: str,
 
 def _claves_de(prefijos: list[str]):
     from sqlalchemy import or_
-    return lambda col: or_(*[col.like(f"{p}%") for p in prefijos])
+    return lambda col: or_(*[empieza_por(col, p) for p in prefijos])
 
 
 def copia_de_ips(db: Session, org: str, prefijos: list[str]) -> list[dict]:

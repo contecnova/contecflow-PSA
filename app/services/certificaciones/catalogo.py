@@ -26,6 +26,7 @@ Fuente: `app/data/certificaciones/` (formato en docs/CERTIFICACIONES_CONTENIDO.m
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import hashlib
 import json
 import logging
@@ -672,7 +673,7 @@ def controles(db: Session, usuario, *, marco: Optional[str] = None, dominio: Opt
     if dominio:
         query = query.filter(CertControl.dominio == dominio)
     if q:
-        query = query.filter(CertControl.titulo.ilike(f"%{q}%") | CertControl.clave_comun.ilike(f"%{q}%"))
+        query = query.filter(contiene(CertControl.titulo, q) | contiene(CertControl.clave_comun, q))
     salida = []
     for c in query.order_by(CertControl.clave_comun).all():
         propias = corr.get(c.id, [])

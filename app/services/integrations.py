@@ -20,6 +20,7 @@ impide que vuelva a aparecer otro `send_slack_message`.
   - transition_jira_issue(config, issue_key, transition_name)
   - notify_event(event_type, entity, db) → despacha a todas las integraciones activas
 """
+from app.db.buscar_texto import empieza_por
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.config import settings
 import json
@@ -971,7 +972,7 @@ def find_user_by_slack_name(db, user_name: str, team_id: Optional[str] = None):
         return None
     consulta = db.query(User).filter(
         User.is_active == True,  # noqa: E712
-        (func.lower(User.username) == nombre) | (func.lower(User.email).like(f"{nombre}@%")),
+        (func.lower(User.username) == nombre) | (empieza_por(func.lower(User.email), f"{nombre}@")),
     )
     try:
         org = _organizacion_para_buscar_usuario(db, "SLACK_TEAM_ID", team_id, "Slack")

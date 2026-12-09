@@ -20,6 +20,7 @@ resuelve el problema, no hace falta abrir el ticket (y se cuenta en `deflection_
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import logging
 import re
 from typing import Optional
@@ -82,8 +83,8 @@ def _por_palabras(q, texto: str, limite: int) -> list[tuple[float, KBArticle]]:
     raices = _raices(texto)
     if not raices:
         return []
-    candidatos = q.filter(or_(*[KBArticle.title.ilike(f"%{r}%") for r in raices],
-                              *[KBArticle.body.ilike(f"%{r}%") for r in raices])).limit(50).all()
+    candidatos = q.filter(or_(*[contiene(KBArticle.title, r) for r in raices],
+                              *[contiene(KBArticle.body, r) for r in raices])).limit(50).all()
     puntuados = [(_fraccion(raices, a), a) for a in candidatos]
     puntuados.sort(key=lambda x: x[0], reverse=True)
     return puntuados[:limite]

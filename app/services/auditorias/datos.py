@@ -8,6 +8,7 @@ planificación y la API son de F1–F3.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import uuid
 from typing import Optional
 
@@ -75,7 +76,7 @@ def siguiente_codigo(db: Session, modelo, org: str, prefijo: Optional[str] = Non
         # Sin el filtro polimórfico ni el de sesión: la empresa se nombra explícitamente.
         with sin_filtro_de_tenant(db):
             return db.query(base.codigo).filter(base.organization_id == org,
-                                                base.codigo.like(f"{prefijo}-%")).all()
+                                                empieza_por(base.codigo, f"{prefijo}-")).all()
 
     def _maximo() -> int:
         return maximo_numerico(c for (c,) in _filas())
@@ -127,7 +128,7 @@ def arbol(db: Session, usuario, *, solo_activos: bool = True) -> list[dict]:
 
 def descendientes(db: Session, org: str, ambito: AudAmbito) -> list[str]:
     return [i for (i,) in db.query(AudAmbito.id).filter(AudAmbito.organization_id == org,
-                                                       AudAmbito.ruta.like(f"{ambito.ruta}%"))]
+                                                       empieza_por(AudAmbito.ruta, ambito.ruta))]
 
 
 # ── Lectura de auditorías, hallazgos y acciones (ambos orígenes) ─────────────

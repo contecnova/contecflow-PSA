@@ -20,6 +20,7 @@ comprueba que todas la tienen y que su ruta existe).
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from dataclasses import dataclass
 from typing import Optional
 
@@ -199,7 +200,7 @@ def buscar_proyecto(db: Session, user, texto: str, limite: int = 1):
     if not texto:
         return [] if limite > 1 else None
     q = scope_projects_query(db.query(Project), db, user).filter(
-        or_(Project.id == texto, Project.name.ilike(f"%{texto}%"), Project.code.ilike(f"%{texto}%"))
+        or_(Project.id == texto, contiene(Project.name, texto), contiene(Project.code, texto))
     )
     return q.limit(limite).all() if limite > 1 else q.first()
 
@@ -221,7 +222,7 @@ def buscar_persona(db: Session, user, nombre: str):
     from app.models.user import User
     from app.services import politica_de_visibilidad
     from app.services.user_service import scope_users_query
-    q = scope_users_query(db.query(User), user).filter(User.full_name.ilike(f"%{nombre}%"))
+    q = scope_users_query(db.query(User), user).filter(contiene(User.full_name, nombre))
     from app.services import rgpd_tratamiento as rt
     q = politica_de_visibilidad.acotar_personas(q, db, user)
     # PENDIENTE 7b: una persona fuera del tratamiento con IA no se encuentra desde el agente.

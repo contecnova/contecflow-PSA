@@ -5,6 +5,7 @@ dependencias de tareas viven solo en task_service / TaskDependency).
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from typing import Optional, List
 
 from sqlalchemy.orm import Session, joinedload
@@ -374,9 +375,9 @@ def fts_search(
     for term in terms:
         query = query.filter(
             or_(
-                FTSEntry.title.ilike(f"%{term}%"),
-                FTSEntry.body.ilike(f"%{term}%"),
-                FTSEntry.tags.ilike(f"%{term}%"),
+                contiene(FTSEntry.title, term),
+                contiene(FTSEntry.body, term),
+                contiene(FTSEntry.tags, term),
             )
         )
     results = query.order_by(FTSEntry.updated_at.desc()).limit(limit).all()

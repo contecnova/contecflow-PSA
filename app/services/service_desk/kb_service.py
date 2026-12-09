@@ -1,3 +1,4 @@
+from app.db.buscar_texto import contiene
 from datetime import datetime, timezone
 from typing import Optional
 
@@ -46,9 +47,9 @@ def list_kb_articles_scoped(
         q = q.filter(KBArticle.category_id == category_id)
     if search:
         q = q.filter(or_(
-            KBArticle.title.ilike(f"%{search}%"),
-            KBArticle.body.ilike(f"%{search}%"),
-            KBArticle.tags.ilike(f"%{search}%"),
+            contiene(KBArticle.title, search),
+            contiene(KBArticle.body, search),
+            contiene(KBArticle.tags, search),
         ))
 
     if not public_only and authorization and authorization.startswith("Bearer "):

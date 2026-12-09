@@ -13,6 +13,7 @@ Soporta operadores avanzados (`from:`, `in:`, `before:`, `after:`, `has:`,
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import logging
 from typing import Optional, Protocol
 
@@ -196,7 +197,7 @@ class SimpleSqlSearch:
         )
         if parsed.text:
             for term in parsed.text.split()[:5]:
-                q = q.filter(M.body.ilike(f"%{term}%"))
+                q = q.filter(contiene(M.body, term))
         rows = q.order_by(M.sent_at.desc()).limit(limit).all()
         return [_serialize_hit(m, score=1.0) for m in rows]
 

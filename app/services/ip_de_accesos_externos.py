@@ -14,6 +14,7 @@ Docs: docs/seguridad/ip_de_accesos_externos.md (decisión, base legal y plazos).
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import hashlib
 import hmac
 from datetime import datetime, timedelta, timezone
@@ -94,7 +95,7 @@ def copia(db: Session, org: str, prefijos: list[str]) -> list[dict]:
     from sqlalchemy import or_
     filas = (db.query(IpDeAccesoExterno)
              .filter(IpDeAccesoExterno.organization_id == org,
-                     or_(*[IpDeAccesoExterno.externo.like(f"{p}%") for p in prefijos]))
+                     or_(*[empieza_por(IpDeAccesoExterno.externo, p) for p in prefijos]))
              .order_by(IpDeAccesoExterno.created_at.desc()).limit(5000).all())
     return [{"origen": f.origen, "acceso_id": f.acceso_id, "ip": f.ip,
              "en": f.created_at.isoformat() if f.created_at else None} for f in filas]
@@ -108,7 +109,7 @@ def suprimir(db: Session, org: str, prefijos: list[str]) -> dict:
     from app.db.bloqueo_legal import _condicion_bloqueada, bloqueos_activos
     bloqueos = bloqueos_activos(db, org)
     base = db.query(IpDeAccesoExterno).filter(IpDeAccesoExterno.organization_id == org,
-                                              or_(*[IpDeAccesoExterno.externo.like(f"{p}%") for p in prefijos]))
+                                              or_(*[empieza_por(IpDeAccesoExterno.externo, p) for p in prefijos]))
     total = base.count()
     borradas = base.filter(~_condicion_bloqueada(TIPO_DE_BLOQUEO, IpDeAccesoExterno, bloqueos)) \
                    .delete(synchronize_session=False)

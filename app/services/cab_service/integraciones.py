@@ -149,14 +149,18 @@ def sync_calendar(db: Session, config, payload: dict):
     if not token:
         return 0, [texto("cab.calendario.falta_google")]
     # SSRF: host fijo de plataforma (www.googleapis.com)
-    base = f"https://www.googleapis.com/calendar/v3/calendars/{calendario}/events"
+    # PENDIENTE 55 [A2]: el id de calendario lo escribe la empresa; se escapa para que no cambie la ruta.
+    base = f"https://www.googleapis.com/calendar/v3/calendars/{quote(calendario, safe='')}/events"
     cabeceras = {"Authorization": f"Bearer {token}"}
-    sprints = db.query(Sprint).filter(Sprint.start_date != None, Sprint.end_date != None).all()
+    # PENDIENTE 55 [A2]: solo los sprints de la empresa de la integración (antes, todos los de la instalación).
+    sprints = db.query(Sprint).filter(Sprint.organization_id == config.organization_id,
+                                      Sprint.start_date != None, Sprint.end_date != None).all()  # noqa: E711
     ya = {e.sprint_id: e for e in db.query(CalendarEvent).filter(
-        CalendarEvent.integration_id == config.id, CalendarEvent.sprint_id != None).all()}
+        CalendarEvent.organization_id == config.organization_id,
+        CalendarEvent.integration_id == config.id, CalendarEvent.sprint_id != None).all()}  # noqa: E711
     synced, errors = 0, []
     for sprint in sprints:
-        cuerpo = {"summary": f"Sprint: {sprint.name}",
+        cuerpo = {"summary": texto("cab.calendario.sprint", nombre=sprint.name),
                   "start": {"date": sprint.start_date.isoformat()},
                   "end": {"date": (sprint.end_date + timedelta(days=1)).isoformat()}}
         previo = ya.get(sprint.id)
@@ -173,6 +177,7 @@ def sync_calendar(db: Session, config, payload: dict):
             continue
         if previo is None:
             db.add(CalendarEvent(
+                organization_id=config.organization_id,   # PENDIENTE 55 [A2]: antes sin empresa
                 integration_id=config.id, external_id=r.json().get("id"),
                 title=cuerpo["summary"], all_day=True, sprint_id=sprint.id, project_id=sprint.project_id,
                 start_dt=datetime.combine(sprint.start_date, datetime.min.time()),

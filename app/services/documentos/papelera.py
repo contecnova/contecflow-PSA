@@ -15,6 +15,7 @@ Manual: docs/DOCUMENTOS.md §6.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import logging
 import uuid
 from datetime import timedelta
@@ -285,7 +286,7 @@ def purgar_vencidos(db, org) -> dict:
     for c in (db.query(DocumentoCarpeta).filter(DocumentoCarpeta.eliminado_en.isnot(None),
                                                 DocumentoCarpeta.eliminado_en < corte)
               .order_by(DocumentoCarpeta.profundidad.desc()).all()):
-        rama = db.query(DocumentoCarpeta.id).filter(DocumentoCarpeta.ruta.like(f"{c.ruta}%"))
+        rama = db.query(DocumentoCarpeta.id).filter(empieza_por(DocumentoCarpeta.ruta, c.ruta))
         if db.query(Document.id).filter(Document.carpeta_id.in_(rama)).first() is not None:
             continue
         if db.query(DocumentoCarpeta.id).filter(DocumentoCarpeta.padre_id == c.id).first() is not None:

@@ -12,6 +12,7 @@ Exports:
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy.orm import Session, joinedload, lazyload, selectinload
@@ -230,7 +231,7 @@ def build_task_list_query(
     if status:
         q = _filtrar_por_estado(q, status)
     if search:
-        q = q.filter(Task.title.ilike(f"%{search}%") | Task.code.ilike(f"%{search}%"))
+        q = q.filter(contiene(Task.title, search) | contiene(Task.code, search))
     if overdue_only:
         # Vencida es «pasó la fecha y sigue viva»: una tarea hecha tarde ya no
         # está vencida, está hecha.

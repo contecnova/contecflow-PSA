@@ -1,3 +1,4 @@
+from app.db.buscar_texto import contiene
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -65,9 +66,9 @@ def list_projects(
         q = q.filter(Project.pm_id == pm_id)
     if search:
         q = q.filter(
-            (Project.name.ilike(f"%{search}%")) |
-            (Project.code.ilike(f"%{search}%")) |
-            (Project.client_name.ilike(f"%{search}%"))
+            (contiene(Project.name, search)) |
+            (contiene(Project.code, search)) |
+            (contiene(Project.client_name, search))
         )
 
     total = q.count()

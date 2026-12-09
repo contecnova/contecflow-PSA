@@ -45,6 +45,7 @@ retenido. Y si un caso activo no nombra a nadie, no retiene nada — en vez de
 retenerlo todo.
 """
 from __future__ import annotations
+from app.db.buscar_texto import contiene
 import logging
 
 import json
@@ -544,7 +545,7 @@ def ediscovery_export(
     if date_to:
         q = q.filter(CollaborationMessage.sent_at <= date_to)
     for kw in (keywords or [])[:MAX_PALABRAS_CLAVE]:
-        q = q.filter(CollaborationMessage.body.ilike(f"%{kw}%"))
+        q = q.filter(contiene(CollaborationMessage.body, kw))
 
     filas = (
         q.order_by(CollaborationMessage.sent_at.asc())

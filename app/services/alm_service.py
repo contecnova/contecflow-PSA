@@ -5,6 +5,7 @@ Covers: input data cleaning, serialisers for Vendor / Contract / License / Asset
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import logging
 from datetime import date, timedelta
 from typing import Any, Optional
@@ -488,10 +489,7 @@ def delete_vendor_record(vid: str, db: Session, actor=None) -> dict:
 
 # ── Contract record operations ────────────────────────────────────────────────
 
-def _contiene(columna, texto: str):
-    """``columna`` contiene ``texto`` sin distinguir mayúsculas; % y _ cuentan como texto."""
-    escapado = texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return columna.ilike(f"%{escapado}%", escape="\\")
+_contiene = contiene   # PENDIENTE 55 [A2]: la común de `app/db/buscar_texto.py`
 
 
 def list_contracts_records(
@@ -823,10 +821,10 @@ def list_assets_records(
         query = query.filter(ALMAsset.assigned_to_id == assigned_to)
     if q:
         query = query.filter(or_(
-            ALMAsset.name.ilike(f"%{q}%"),
-            ALMAsset.serial_number.ilike(f"%{q}%"),
-            ALMAsset.asset_tag.ilike(f"%{q}%"),
-            ALMAsset.hostname.ilike(f"%{q}%"),
+            contiene(ALMAsset.name, q),
+            contiene(ALMAsset.serial_number, q),
+            contiene(ALMAsset.asset_tag, q),
+            contiene(ALMAsset.hostname, q),
         ))
     from app.services.alm_asignaciones import nombres_de_titulares
     resultado = paginar(query.order_by(ALMAsset.name), pagina, "alm.assets")

@@ -9,6 +9,7 @@ Los servicios no confirman: confirma la ruta.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from typing import List, Optional
 
 from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, UploadFile
@@ -154,7 +155,7 @@ def listar(status: Optional[str] = None, project_id: Optional[str] = None, q: Op
     if project_id:
         consulta = consulta.filter(AIMeeting.project_id == project_id)
     if q and q.strip():
-        consulta = consulta.filter(func.lower(AIMeeting.title).like(f"%{q.strip().lower()}%"))
+        consulta = consulta.filter(contiene(AIMeeting.title, q.strip()))
     filas = consulta.order_by(AIMeeting.created_at.desc()).limit(200).all()
     return APIListResponse.ok(items=[consultas.resumen(db, current_user, m) for m in filas])
 

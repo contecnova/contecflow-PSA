@@ -1,3 +1,4 @@
+from app.db.buscar_texto import contiene
 import uuid
 from typing import Optional
 
@@ -23,9 +24,9 @@ def list_canned_responses_query(
     if search:
         q = q.filter(
             or_(
-                CannedResponse.title.ilike(f"%{search}%"),
-                CannedResponse.body.ilike(f"%{search}%"),
-                CannedResponse.shortcut.ilike(f"%{search}%"),
+                contiene(CannedResponse.title, search),
+                contiene(CannedResponse.body, search),
+                contiene(CannedResponse.shortcut, search),
             )
         )
     return q

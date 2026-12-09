@@ -4,6 +4,7 @@ Emits realtime events on the bus and writes audit entries.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import asyncio
 import re
 from dataclasses import dataclass
@@ -1053,7 +1054,7 @@ def link_candidates(db: Session, user, message_id: str, *, kind: str, q: str,
         if canal and canal.project_id:
             consulta = consulta.filter(Task.project_id == canal.project_id)
         if q:
-            consulta = consulta.filter(Task.title.ilike(f"%{q}%"))
+            consulta = consulta.filter(contiene(Task.title, q))
         filas = consulta.order_by(Task.created_at.desc()).limit(limit).all()
         return [{"id": t.id, "label": f"{t.code or '?'} · {t.title}"} for t in filas]
 
@@ -1062,7 +1063,7 @@ def link_candidates(db: Session, user, message_id: str, *, kind: str, q: str,
 
         consulta = db.query(Ticket).filter(Ticket.organization_id == org)
         if q:
-            consulta = consulta.filter(Ticket.title.ilike(f"%{q}%"))
+            consulta = consulta.filter(contiene(Ticket.title, q))
         filas = consulta.order_by(Ticket.created_at.desc()).limit(limit).all()
         return [{"id": t.id, "label": f"{t.number} · {t.title}"} for t in filas]
 
@@ -1082,7 +1083,7 @@ def link_candidates(db: Session, user, message_id: str, *, kind: str, q: str,
         if canal and canal.project_id:
             consulta = consulta.filter(modelo.project_id == canal.project_id)
         if q:
-            consulta = consulta.filter(texto.ilike(f"%{q}%"))
+            consulta = consulta.filter(contiene(texto, q))
         filas = consulta.order_by(modelo.code).limit(limit).all()
         return [{"id": f.id, "label": f"{f.code} · {getattr(f, 'name', None) or getattr(f, 'title', '')}"} for f in filas]
 

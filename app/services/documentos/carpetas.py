@@ -5,6 +5,7 @@ herencia (una consulta para el árbol entero) y mover una rama (se reescribe el 
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import uuid
 
 from app.core.codigos_de_error import error
@@ -103,7 +104,7 @@ def cadena(db, carpeta) -> list:
 
 def descendientes(db, carpeta, *, incluida: bool = True) -> list:
     from app.models.documents import DocumentoCarpeta
-    q = db.query(DocumentoCarpeta).filter(DocumentoCarpeta.ruta.like(f"{carpeta.ruta}%"))
+    q = db.query(DocumentoCarpeta).filter(empieza_por(DocumentoCarpeta.ruta, carpeta.ruta))
     filas = q.all()
     return filas if incluida else [c for c in filas if c.id != carpeta.id]
 

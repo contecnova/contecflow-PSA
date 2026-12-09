@@ -1,5 +1,6 @@
 """SCIM service — provisioning helpers (RFC 7644)."""
 from __future__ import annotations
+from app.db.buscar_texto import empieza_por
 import logging
 
 import hashlib
@@ -570,7 +571,7 @@ def list_scim_users_filtered(
             q = q.filter(User.is_active == is_active)
         elif "userName sw " in f:
             val = f.split("userName sw ", 1)[1].strip().strip("\"'")
-            q = q.filter(User.username.ilike(f"{val}%"))
+            q = q.filter(empieza_por(User.username, val, sin_mayusculas=True))
     total = q.count()
     users = q.offset(start_index - 1).limit(count).all()
     return total, users

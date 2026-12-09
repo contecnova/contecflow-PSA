@@ -1,6 +1,7 @@
 """Herramientas de recursos: disponibilidad, usuarios, imputaciones, ausencias, timesheets, skills y planes de capacidad."""
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from datetime import timedelta
 
 from sqlalchemy import func
@@ -229,7 +230,7 @@ def _get_timesheets(tool_input, db, user, now, is_financial_role):
 def _get_skills(tool_input, db, user, now, is_financial_role):
     q = db.query(UserSkill).join(Skill, UserSkill.skill_id == Skill.id)
     if tool_input.get("skill_name"):
-        q = q.filter(Skill.name.ilike(f"%{tool_input['skill_name']}%"))
+        q = q.filter(contiene(Skill.name, tool_input['skill_name']))
     if tool_input.get("category"):
         q = q.filter(Skill.category == tool_input["category"])
     if tool_input.get("user_name"):

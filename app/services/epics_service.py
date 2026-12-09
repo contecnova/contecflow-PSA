@@ -4,6 +4,7 @@ Covers: Wiki page serialisation, epic serialisation, mentions,
         block-to-text conversion, and NQL parsing.
 """
 from __future__ import annotations
+from app.db.buscar_texto import contiene
 import logging
 
 import json
@@ -431,7 +432,7 @@ def search_wiki_pages(q: str, space_id, db, viewer) -> list:
     espacios = acotar_espacios(db.query(WikiSpace.id), db, viewer).subquery()
     query = db.query(WikiPage).filter(
         # M86: texto buscado escapado (`%` y `_` literales).
-        or_(WikiPage.title.ilike(f"%{_esc(q)}%", escape="\\"), WikiPage.content_text.ilike(f"%{_esc(q)}%", escape="\\")),
+        or_(contiene(WikiPage.title, q or ""), contiene(WikiPage.content_text, q or "")),
         WikiPage.is_active == True,
         WikiPage.space_id.in_(db.query(espacios.c.id)),
     )
@@ -707,10 +708,6 @@ _ENTIDADES_NQL: dict[str, dict] = {
     },
 }
 
-
-def _esc(texto: str) -> str:
-    from app.services.service_desk.ticket_query_service import escapar_like
-    return escapar_like(texto or "")
 
 
 def _condicion_nql(col, op: str, valor: str, parcial: bool):

@@ -11,6 +11,7 @@
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 from typing import Optional
 
 from sqlalchemy import and_, or_
@@ -149,7 +150,7 @@ def de_la_carpeta(db, org, carpeta_id) -> list[str]:
         return []
     # `ruta` materializada `/id/id/…/id/` (F1): la rama es todo lo que empieza por la suya.
     ramas = [i for (i,) in db.query(DocumentoCarpeta.id).filter(
-        DocumentoCarpeta.organization_id == org, DocumentoCarpeta.ruta.like(f"{carpeta.ruta}%"))]
+        DocumentoCarpeta.organization_id == org, empieza_por(DocumentoCarpeta.ruta, carpeta.ruta))]
     return [i for (i,) in db.query(Document.id).filter(Document.carpeta_id.in_(ramas))] if ramas else []
 
 

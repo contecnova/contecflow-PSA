@@ -18,6 +18,7 @@ proyectos permitidos (`client.get_project_ids()`).
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from dataclasses import dataclass
 from typing import Optional
 
@@ -71,7 +72,7 @@ def opciones_de_alcance(db: Session, org_id: Optional[str], tipo: str, q: Option
     if org_id:
         consulta = consulta.filter(M.organization_id == org_id)
     if q:
-        consulta = consulta.filter(M.name.ilike(f"%{q.strip()}%"))
+        consulta = consulta.filter(contiene(M.name, q.strip()))
     salida = []
     for x in consulta.order_by(M.name).limit(limite).all():
         codigo = getattr(x, "code", None)

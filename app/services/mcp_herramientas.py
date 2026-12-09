@@ -25,6 +25,7 @@ límite de uso y el modo de escritura los pone `mcp_service`.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import logging
 from dataclasses import dataclass, field
 from datetime import date
@@ -441,7 +442,7 @@ def list_projects(db: Session, user, args: dict) -> dict:
     q = scope_projects_query(db.query(Project), db, user)
     texto = args.get("query")
     if texto:
-        q = q.filter(or_(Project.name.ilike(f"%{texto}%"), Project.code.ilike(f"%{texto}%")))
+        q = q.filter(or_(contiene(Project.name, texto), contiene(Project.code, texto)))
     if args.get("status"):
         from app.models.project import ProjectStatus
         if args["status"] not in {s.value for s in ProjectStatus}:

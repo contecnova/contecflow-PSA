@@ -1,6 +1,7 @@
 """ai_modules.meetings — extracted from the former ai_modules_service god-file."""
 
 from __future__ import annotations
+from app.db.buscar_texto import contiene
 import json
 import time
 import logging
@@ -77,7 +78,7 @@ def _resolver_responsable(db: Session, nombre: str, current_user):
     Corrección multi-tenant: sin el filtro de organización, un «Juan» en la
     transcripción podía resolverse a un Juan de cualquier otro cliente.
     """
-    q = db.query(User).filter(User.full_name.ilike(f"%{nombre}%"))
+    q = db.query(User).filter(contiene(User.full_name, nombre))
     org = getattr(current_user, "organization_id", None)
     if org and not bool(getattr(current_user, "is_superadmin", False)):
         q = q.filter(User.organization_id == org)

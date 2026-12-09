@@ -23,6 +23,7 @@ Cada adaptador:
 - `uso(db, org, origen_id, desde)`: las cifras medidas (`uso.Uso`).
 """
 from __future__ import annotations
+from app.db.buscar_texto import contiene
 import logging
 
 import json
@@ -694,7 +695,7 @@ class Politica(Adaptador):
         if p is None:
             return U.Uso(con_ejecuciones=True, fuente="politica_evaluaciones", ejecuciones=0)
         n = (db.query(E.id).filter(E.organization_id == org, E.dominio == p.dominio, E.created_at >= desde,
-                                   E.explicacion.like(f"%{origen_id}%"))
+                                   contiene(E.explicacion, origen_id))
              .order_by(E.created_at.desc()).limit(U.LIMITE_FILAS).count())
         # Una evaluación es instantánea: no hay duración ni pasos con espera.
         return U.Uso(con_ejecuciones=True, fuente="politica_evaluaciones", ejecuciones=n)

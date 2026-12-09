@@ -1,6 +1,7 @@
 """Herramientas financieras: gastos, facturas, rentabilidad y aprobaciones."""
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from sqlalchemy import func
 
 from app.models.billing_reports import Invoice, ApprovalRequest
@@ -62,8 +63,8 @@ def _total_en_moneda(db, partidas) -> tuple[float, str, list]:
 def _proyecto_de_la_empresa(db, user, texto: str):
     """Proyecto por id, nombre o código entre los de la empresa de `user` (superadmin: todos)."""
     from sqlalchemy import or_
-    q = db.query(Project).filter(or_(Project.id == texto, Project.name.ilike(f"%{texto}%"),
-                                     Project.code.ilike(f"%{texto}%")))
+    q = db.query(Project).filter(or_(Project.id == texto, contiene(Project.name, texto),
+                                     contiene(Project.code, texto)))
     if not getattr(user, "is_superadmin", False) and getattr(user, "organization_id", None):
         q = q.filter(Project.organization_id == user.organization_id)
     return q.order_by((Project.id == texto).desc(), Project.code).first()
@@ -78,7 +79,7 @@ def _get_invoices(tool_input, db, user, now, is_financial_role):
     if tool_input.get("project_id"):
         q = por_proyecto_visible(q, Invoice.project_id, tool_input, db, user)
     if tool_input.get("client_name"):
-        q = q.filter(Invoice.client_name.ilike(f"%{tool_input['client_name']}%"))
+        q = q.filter(contiene(Invoice.client_name, tool_input['client_name']))
     invoices = q.order_by(Invoice.issue_date.desc()).limit(tool_input.get("limit", 30)).all()
     # M13: totales de todo el filtro y en la moneda de la empresa.
     todas = q.all()

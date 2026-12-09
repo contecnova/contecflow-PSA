@@ -26,6 +26,7 @@ consentimiento; la supresión los seudonimiza igual que el resto, la retención 
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import json
 import logging
 import re
@@ -105,7 +106,7 @@ def _filas(db: Session, empresas: Iterable[str], pistas: Iterable[str]):
         return []
     return (db.query(AppSetting)
             .filter(AppSetting.key.like(PREFIJO_BI + "%"), AppSetting.organization_id.in_(empresas),
-                    or_(*[AppSetting.value.ilike(f"%{p}%") for p in pistas]))
+                    or_(*[contiene(AppSetting.value, p) for p in pistas]))
             .order_by(AppSetting.key).all())
 
 

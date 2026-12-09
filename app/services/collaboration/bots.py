@@ -18,6 +18,7 @@ Slash commands (handled inline if message body starts with /):
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import logging
 import re
 from app.core.timeutil import utcnow
@@ -492,7 +493,7 @@ def _nexus_answer(db: Session, user, query: str) -> tuple[Optional[str], Optiona
         from app.models.service_desk import KBArticle
         rows = db.query(KBArticle).filter(
             KBArticle.organization_id == _org(user),
-            KBArticle.title.ilike(f"%{query.split()[0]}%") | KBArticle.summary.ilike(f"%{query}%"),
+            contiene(KBArticle.title, query.split()[0]) | contiene(KBArticle.summary, query),
         ).limit(3).all()
         if rows:
             top = rows[0]

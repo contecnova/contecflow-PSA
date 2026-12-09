@@ -5,6 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene, escapar_like
 from typing import Optional
 from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
@@ -149,9 +150,9 @@ def mention_suggestions(
     if q:
         ql = q.lstrip("@").lower()
         consulta = consulta.filter(or_(
-            func.lower(User.username).like(f"{ql}%"),
-            func.lower(User.full_name).like(f"%{ql}%"),
-            *([func.lower(User.email).like(f"{ql}%")] if ve_contacto else []),
+            func.lower(User.username).like(f"{escapar_like(ql)}%", escape="\\"),
+            contiene(User.full_name, ql),
+            *([func.lower(User.email).like(f"{escapar_like(ql)}%", escape="\\")] if ve_contacto else []),
         ))
     filas = consulta.limit(_CANDIDATOS_A_MENCIONAR).all()
     if ids_permitidos is not None:

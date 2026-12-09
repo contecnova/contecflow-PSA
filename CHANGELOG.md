@@ -22,6 +22,18 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   208 hizo imposible con `organization_id` NOT NULL). `time.sleep` cambiado por reloj falso en el cronómetro de
   imputaciones (ahora comprueba las horas exactas: 1,5 h y 1,25 h restando pausas) y en la invalidación del almacén por
   empresa. Informe y recuentos en `docs/auditoria/55_TESTING_Y_USABILIDAD.md`.
+## 09-12-2026 — PENDIENTE 55 [A2]: auditoría de seguridad y arquitectura
+
+Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md).
+
+- Búsquedas «contiene» y «empieza por» sin comodines del usuario: 50 `ilike(f"%{…}%")` y 18 `like`/`ilike` con
+  f-string sin escapar pasan por `app/db/buscar_texto.py` (`contiene`, `empieza_por`). Buscar «_» o «%» ya no
+  devuelve todo; el filtro SCIM `userName sw` y las rutas de carpetas (papelera, ámbitos de auditoría, fuentes de
+  conocimiento) ya no casan carpetas hermanas («/a_b» arrastraba «/aXb»). Vigilante `tests/test_buscar_texto_p55.py`.
+- Google Calendar del CAB: solo publica los sprints de la empresa de la integración (antes, los de toda la
+  instalación), guarda el evento con su empresa (antes fallaba sin empresa en la sesión) y escapa el id de calendario
+  en la URL; el título «Sprint: …» sale de `textos_de_salida` (es/en/zh).
+- **Avisos al actualizar**: en las búsquedas, `%` y `_` ahora son texto literal (antes comodines).
 
 ## 09-12-2026 — PENDIENTE 54: CAPA del ZAP (CSP)
 

@@ -8,6 +8,7 @@ siempre) sobre el texto `[mm:ss] Hablante: texto`. Antes de analizar:
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 import json
 import logging
 import time
@@ -64,7 +65,7 @@ def _responsable(db: Session, reunion, nombre: Optional[str], actor):
             return p.user_id
     from app.models.user import User
     from app.db.session import _miembros_de
-    q = db.query(User).filter(User.full_name.ilike(f"%{nombre.strip()}%"), User.is_active.is_(True))
+    q = db.query(User).filter(contiene(User.full_name, nombre.strip()), User.is_active.is_(True))
     if reunion.organization_id:
         q = q.filter(_miembros_de(User, reunion.organization_id))
     usuario = q.first()

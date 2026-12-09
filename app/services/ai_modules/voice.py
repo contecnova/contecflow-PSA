@@ -1,6 +1,7 @@
 """ai_modules.voice — extracted from the former ai_modules_service god-file."""
 
 from __future__ import annotations
+from app.db.buscar_texto import contiene
 import json
 import time
 import logging
@@ -74,7 +75,7 @@ def _voice_find_project_scoped(db, name_pattern: str, current_user):
     de organizacion + rol + permisos por proyecto que el listado.
     """
     from app.services.project_service import scope_projects_query
-    q = db.query(Project).filter(Project.name.ilike(f"%{name_pattern}%"))
+    q = db.query(Project).filter(contiene(Project.name, name_pattern))
     return scope_projects_query(q, db, current_user).order_by(Project.name).first()
 
 # ── Propuesta firmada (auditoría 22-11-2026, A6) ─────────────────────────────

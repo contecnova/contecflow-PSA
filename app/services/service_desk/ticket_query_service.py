@@ -94,9 +94,8 @@ def build_ticket_list_query(
     return q
 
 
-def escapar_like(texto: str) -> str:
-    """El texto con `\\`, `%` y `_` escapados para un LIKE con `escape='\\'`."""
-    return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+# PENDIENTE 55 [A2]: una sola implementación en `app/db/buscar_texto.py`; se reexporta por compatibilidad.
+from app.db.buscar_texto import escapar_like  # noqa: E402,F401
 
 
 def _ids_con_sla_incumplido(q, db: Session) -> list[str]:

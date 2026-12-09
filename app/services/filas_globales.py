@@ -31,6 +31,7 @@ una vez asignadas ya no lo son. Sin `aplicar` no escribe nada.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import empieza_por
 import re
 from typing import Optional
 
@@ -86,7 +87,7 @@ def asignar(db, *, aplicar: bool = False) -> list[dict]:
     empresas = {o for (o,) in db.query(Organization.id).all()}
     filas = db.query(AppSetting).filter(
         AppSetting.organization_id.is_(None),
-        or_(*[AppSetting.key.like(f"{p}%") for p in PREFIJOS]),
+        or_(*[empieza_por(AppSetting.key, p) for p in PREFIJOS]),
     ).order_by(AppSetting.key).all()
     informe = []
     for fila in filas:

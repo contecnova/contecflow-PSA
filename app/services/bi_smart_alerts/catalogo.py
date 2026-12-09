@@ -9,6 +9,7 @@ Docs: docs/MOTOR_ANALITICO.md §14. Cada métrica de alerta es la métrica de se
 - las reglas aceptan la clave con o sin prefijo y guardan la clave sin prefijo (la de siempre).
 """
 from __future__ import annotations
+from app.db.buscar_texto import empieza_por
 import logging
 
 from typing import Optional
@@ -29,7 +30,7 @@ def retiradas(db: Session, organization_id: Optional[str]) -> set[str]:
     from app.models.analitica import AnaliticaMetrica
     filas = db.query(AnaliticaMetrica.clave).filter(
         AnaliticaMetrica.organization_id == organization_id, AnaliticaMetrica.estado == "retirada",
-        AnaliticaMetrica.clave.like(f"{PREFIJO_SERIE}%")).all()
+        empieza_por(AnaliticaMetrica.clave, PREFIJO_SERIE)).all()
     return {normalizar(c) for (c,) in filas}
 
 

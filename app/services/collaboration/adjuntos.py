@@ -17,6 +17,7 @@ servicios del chat no cambien de forma.
 """
 from __future__ import annotations
 
+from app.db.buscar_texto import contiene
 from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
@@ -118,7 +119,7 @@ def buscar(db: Session, org: str, texto: Optional[str], limite: int) -> list:
     from app.models.documents import Document
     q = _adjuntos.consulta(db, MODULO, org=org)
     if texto:
-        q = q.filter(Document.title.ilike(f"%{texto}%"))
+        q = q.filter(contiene(Document.title, texto))
     return AdjuntoDelChat.de(q.order_by(Document.created_at.desc()).limit(limite).all())
 
 

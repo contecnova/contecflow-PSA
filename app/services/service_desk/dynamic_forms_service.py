@@ -24,6 +24,7 @@ contexto. En `regla_json` quedan la versión, las opciones de contexto y las pis
 dialecto. `_get_json`/`_set_json` siguen dando y recibiendo las reglas completas (con `fields`).
 """
 from __future__ import annotations
+from app.db.buscar_texto import contiene
 import logging
 
 import json
@@ -449,9 +450,9 @@ def _cis_visibles(db: Session, org_id, *, portal_client, qn: str, limit: int):
 
     if qn:
         q = q.filter(
-            ConfigurationItem.name.ilike(f"%{qn}%")
-            | ConfigurationItem.code.ilike(f"%{qn}%")
-            | ConfigurationItem.environment.ilike(f"%{qn}%")
+            contiene(ConfigurationItem.name, qn)
+            | contiene(ConfigurationItem.code, qn)
+            | contiene(ConfigurationItem.environment, qn)
         )
     return q.order_by(ConfigurationItem.name.asc()).limit(max(5, limit)).all()
 

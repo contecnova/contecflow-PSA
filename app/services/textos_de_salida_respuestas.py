@@ -566,6 +566,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "cab.calendario.gitlab": {"es": "GitLab se integra por webhook: Configuración → Git.", "en": "GitLab connects through a webhook: Settings → Git.", "zh": "GitLab 通过 Webhook 集成：设置 → Git。"},
     "cab.calendario.falta_repo": {"es": "Faltan el repositorio (propietario/repositorio) o el token.", "en": "The repository (owner/repo) or the token is missing.", "zh": "缺少仓库（所有者/仓库）或令牌。"},
     "cab.calendario.outlook": {"es": "Outlook se integra con Microsoft 365: Configuración → Microsoft 365.", "en": "Outlook connects through Microsoft 365: Settings → Microsoft 365.", "zh": "Outlook 通过 Microsoft 365 集成：设置 → Microsoft 365。"},
+    "cab.calendario.sprint": {"es": "Sprint: {nombre}", "en": "Sprint: {nombre}", "zh": "冲刺：{nombre}"},
     "cab.calendario.falta_google": {"es": "Falta el token de acceso de Google.", "en": "The Google access token is missing.", "zh": "缺少 Google 访问令牌。"},
     "riesgo.recomendacion.critical": {"es": "Escalar de inmediato a dirección. Revisar alcance y recursos.", "en": "Escalate to management immediately. Review scope and resources.", "zh": "立即上报管理层。审查范围和资源。"},
     "riesgo.recomendacion.high": {"es": "Revisarlo con el jefe de proyecto en la próxima reunión. Valorar ajustar fechas.", "en": "Review it with the project manager at the next meeting. Consider adjusting dates.", "zh": "在下次会议上与项目经理一起审查。考虑调整日期。"},
