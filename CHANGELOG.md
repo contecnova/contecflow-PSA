@@ -104,6 +104,16 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Docker: aviso de actualizaciones sin 500 y construcción con red mala (09-12-2026; sin migración)
+
+- **Aviso de versión daba 500 en cada pantalla en Docker** (`GET /api/v1/plataforma/actualizaciones/aviso`,
+  `PermissionError` en `/app/backups/actualizaciones`): la carpeta de trabajo de las actualizaciones no se montaba y la
+  imagen la tiene de solo lectura. Ahora `docker-compose.yml` monta `./backups/actualizaciones` en la API (la misma que
+  usa el ejecutor del anfitrión) y `scripts/docker_stack.py` la crea y le da el dueño correcto. Además, si la carpeta
+  falla, el aviso responde igualmente y lo deja en el log. Tests en `tests/test_actualizaciones_pendiente53.py`.
+- `frontend/.npmrc`: más reintentos y margen para `npm ci` (la imagen web no se construía con una red lenta).
+- Al actualizar: `setup start` recrea la API con el montaje nuevo; no hay que hacer nada más.
+
 ## Certificar contecflow: elevación temporal, clasificación, cifrado con KMS, cierre de periodos, zonas y conductos (PENDIENTE 54, 09-12-2026; migraciones 288-289)
 
 - **Elevación temporal de privilegios (JIT)** ([docs/seguridad/elevacion_temporal.md](docs/seguridad/elevacion_temporal.md)):

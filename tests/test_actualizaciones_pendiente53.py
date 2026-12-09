@@ -212,3 +212,24 @@ def test_setup_sh_y_bat_tienen_actualizar():
     bat = (raiz / "setup.bat").read_text(encoding="utf-8")
     assert "  actualizar)" in sh and "scripts/actualizar.py" in sh
     assert '"%CMD%"=="actualizar"' in bat and "scripts\\actualizar.py" in bat
+
+
+def test_aviso_no_da_500_si_la_carpeta_no_se_puede_escribir(client, superadmin_token, plataforma, monkeypatch):
+    """09-12-2026: en Docker la carpeta de trabajo era de solo lectura y el aviso (pedido en cada pantalla) daba 500."""
+    def sin_permiso(_db):
+        raise PermissionError(13, "Permission denied", str(plataforma["origen"]))
+    monkeypatch.setattr(act, "incorporar_diario", sin_permiso)
+    r = client.get(URL + "/aviso", headers=auth(superadmin_token))
+    assert r.status_code == 200, r.text
+    assert set(r.json()["data"]) >= {"instalada", "hay_nueva", "obligatoria"}
+
+
+def test_docker_comparte_la_carpeta_de_actualizaciones_con_el_anfitrion():
+    """La API escribe las órdenes donde las lee `setup actualizar`: mismo montaje y la carpeta la crea el arranque."""
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    compose = (raiz / "docker-compose.yml").read_text(encoding="utf-8")
+    api = compose.split("container_name: contecflow-api", 1)[1].split("container_name:", 1)[0]
+    assert "./backups/actualizaciones:/app/backups/actualizaciones" in api
+    pila = (raiz / "scripts" / "docker_stack.py").read_text(encoding="utf-8")
+    assert "asegurar_carpeta_de_actualizaciones()" in pila.split("def arrancar(", 1)[1]

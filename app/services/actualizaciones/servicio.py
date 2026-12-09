@@ -17,6 +17,7 @@ la actualización se revierte y la base vuelve a la copia previa, lo que se hubi
 """
 from __future__ import annotations
 
+import logging
 import os
 import subprocess
 import sys
@@ -37,6 +38,8 @@ from app.services.actualizaciones import ejecutor as eje
 from app.services.actualizaciones import origen as ori
 from app.services.actualizaciones import versiones as ver
 from app.services.audit import audit_log, metadatos
+
+logger = logging.getLogger(__name__)
 
 RECURSO = "actualizacion_de_plataforma"
 A_CONSULTA = "ACTUALIZACION_CONSULTA"
@@ -308,7 +311,14 @@ def estado(db: Session, user, *, forzar: bool = False) -> dict:
 
 def aviso(db: Session, user) -> dict:
     """Para el aviso de la aplicación: hay versión nueva y si es obligatoria (fuera de N-1)."""
-    incorporar_diario(db)
+    # 09-12-2026: el aviso se pide en cada pantalla; si la carpeta de trabajo no se puede escribir (instalación mal
+    # montada) se registra y el aviso sigue respondiendo, en vez de un 500 en toda la aplicación. El diario no se
+    # pierde: se incorpora en la siguiente llamada que pueda (y en la pantalla de Actualizaciones, que sí falla).
+    try:
+        incorporar_diario(db)
+    except OSError:
+        logger.warning("actualizaciones: no se puede usar ACTUALIZACIONES_DIR (%s); el diario queda para luego",
+                       trabajo(), exc_info=True)
     plan = _plan(consultar(db, user)["lista"]) or {}
     return {"instalada": instalada()["version"], "hay_nueva": bool(plan.get("hay_nueva")),
             "obligatoria": bool(plan.get("fuera_de_n1")), "ultima": plan.get("ultima"),

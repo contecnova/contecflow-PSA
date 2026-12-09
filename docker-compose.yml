@@ -262,6 +262,11 @@ services:
       # 02-12-2026: ficheros de la app (adjuntos de conversaciones, documentos sin S3...). Antes vivían dentro
       # del contenedor y se perdían en cada recreación (setup start/update). Persistente y protegido.
       - uploads_data:/app/uploads
+      # 09-12-2026 (PENDIENTE 53): carpeta de trabajo de las actualizaciones (`ACTUALIZACIONES_DIR`, por defecto
+      # backups/actualizaciones). La API deja ahí las órdenes firmadas y lee el diario y la versión instalada; el
+      # ejecutor del anfitrión (`setup actualizar`) trabaja sobre la MISMA carpeta. Sin compartirla, la imagen la
+      # tiene de solo lectura y el aviso de versión daba 500 (PermissionError) en cada pantalla. Solo la API.
+      - ./backups/actualizaciones:/app/backups/actualizaciones
     environment:
       <<: *app-env
       ANALITICA_ALMACEN_DIR: /var/contecflow/analitica

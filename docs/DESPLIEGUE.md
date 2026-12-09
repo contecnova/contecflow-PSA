@@ -695,6 +695,10 @@ cita.
 
 ## G. Docker detrás de un proxy y saltos de línea de los lanzadores (30-11-2026)
 
+**Red lenta o inestable (09-12-2026).** `frontend/.npmrc` da a `npm ci` hasta 6 reintentos por descarga y más margen
+(`fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`): con una conexión mala la
+construcción de la imagen web cortaba con `ETIMEDOUT` a los ~450 s. En una red buena no cambia nada.
+
 **Proxy corporativo que inspecciona TLS.** Dentro del build, `npm ci` y `pip install` fallaban con
 `SELF_SIGNED_CERT_IN_CHAIN`: el contenedor no confía en la CA de la empresa, que el equipo sí tiene instalada.
 `setup docker` (`scripts/docker_stack.py`) ahora:
@@ -841,6 +845,13 @@ La **vuelta atrás** es automática: restaura ficheros y base de la copia previa
 `MANIFIESTO.json.sig` y `contecflow-<v>.tar.gz` (y las notas en el cuerpo). Sin salida a internet: copiar la carpeta
 `versiones/<v>/` (con `NOTAS.md` opcional) a una carpeta y poner su ruta en `ACTUALIZACIONES_ORIGEN`. Solo claves
 `ssh-ed25519`; el ancla de confianza es siempre el fichero de firmantes **local**, nunca el del paquete.
+
+**En Docker, carpeta compartida (09-12-2026).** La API y el ejecutor del anfitrión trabajan sobre la misma carpeta:
+`docker-compose.yml` monta `./backups/actualizaciones` en `/app/backups/actualizaciones` (solo en la API) y el arranque
+(`scripts/docker_stack.py`, `asegurar_carpeta_de_actualizaciones`) la crea y, en Linux, la deja del usuario de la app
+(uid 10001) sin sudo. Antes no se montaba: la imagen la tenía de solo lectura y `GET …/actualizaciones/aviso`, que se
+pide en cada pantalla, daba 500 (`PermissionError`). Si la carpeta falla, el aviso ahora responde igualmente y lo
+registra en el log; la pantalla de Actualizaciones sí muestra el error.
 
 **Versión instalada.** `ACTUALIZACIONES_DIR/instalada.json` (versión, ficheros e historial) tras la primera
 actualización; antes, `VERSION` del `.env` o la de fábrica (`VERSION_DE_FABRICA` en

@@ -158,6 +158,21 @@ def asegurar_volumenes_persistentes() -> None:
                         "find /datos ! -user 10001 -exec chown 10001:10001 {} +"], capture_output=True, check=False)
 
 
+
+def asegurar_carpeta_de_actualizaciones() -> None:
+    """Carpeta del anfitrión que comparten la API y el ejecutor de actualizaciones (docker-compose.yml, api).
+
+    09-12-2026 (PENDIENTE 53): sin ella, la API (appuser, uid 10001) no podía escribir en `ACTUALIZACIONES_DIR` y el
+    aviso de versión daba 500. Se crea si falta y se deja del usuario de la app con el mismo método que el volumen de
+    `uploads` (un contenedor efímero), así funciona sin sudo en Linux; en Docker Desktop no hace falta.
+    """
+    carpeta = RAIZ / "backups" / "actualizaciones"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    if os.name == "posix":
+        subprocess.run(["docker", "run", "--rm", "-v", f"{carpeta}:/datos", "alpine", "sh", "-c",
+                        "find /datos ! -user 10001 -exec chown 10001:10001 {} +"], capture_output=True, check=False)
+
+
 # ── .env ──────────────────────────────────────────────────────────────────────
 
 class Env:
@@ -692,6 +707,7 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
         comprobar()
     env = asegurar_env()
     asegurar_volumenes_persistentes()
+    asegurar_carpeta_de_actualizaciones()
     preparar_base(env)
 
     n = exportar_certificados_del_equipo()
