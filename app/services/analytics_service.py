@@ -377,6 +377,7 @@ def get_advanced_utilization(weeks_ahead: int, project_id, project_type, client_
 # ── Metric breaches ───────────────────────────────────────────────────────────
 
 def get_metric_breaches(margin_threshold_pct: float, top_n: int, current_user, db) -> dict:
+    from app.services.textos_de_salida import texto
     d_from, d_to = parse_date_range(None, None)
     rows = []
     if "margin_by_project" in MODULAR_METRICS_REGISTRY:
@@ -395,8 +396,8 @@ def get_metric_breaches(margin_threshold_pct: float, top_n: int, current_user, d
             "revenue": r.get("revenue", 0),
             "cost":    r.get("cost", 0),
             "severity": "critical" if r.get("margin", 0) < 0 else "warning",
-            "title": f"Margen bajo en {r.get('label')}",
-            "description": f"El margen está en {r.get('margin', 0)}% (umbral {margin_threshold_pct}%)",
+            "title": texto("analitica.margen_bajo.titulo", proyecto=r.get("label")),
+            "description": texto("analitica.margen_bajo.descripcion", margen=r.get("margin", 0), umbral=margin_threshold_pct),
         }
         for r in rows if r.get("margin", 0) < margin_threshold_pct
     ]

@@ -395,6 +395,9 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     # ── Analítica: métricas del catálogo (endpoints/analytics.py) ──
     "analitica.metrica.sin_calculo": {"es": "Esta métrica no tiene cálculo", "en": "This metric has no calculation", "zh": "该指标没有计算方法"},
     "analitica.metrica.no_calculada": {"es": "No se pudo calcular esta métrica", "en": "This metric could not be calculated", "zh": "无法计算该指标"},
+    "analitica.consulta_datos_no_validos": {"es": "Datos de la consulta no válidos: {motivo}", "en": "Invalid query data: {motivo}", "zh": "查询数据无效：{motivo}"},
+    "analitica.margen_bajo.titulo": {"es": "Margen bajo en {proyecto}", "en": "Low margin on {proyecto}", "zh": "{proyecto} 利润率偏低"},
+    "analitica.margen_bajo.descripcion": {"es": "El margen está en {margen}% (umbral {umbral}%)", "en": "Margin is {margen}% (threshold {umbral}%)", "zh": "利润率为 {margen}%（阈值 {umbral}%）"},
     "analitica.consulta_error_interno": {"es": "Error interno al ejecutar la consulta.", "en": "Internal error while running the query.", "zh": "执行查询时发生内部错误。"},
     # ── Conexiones en tiempo real (WebSocket): motivos de cierre ──
     "ws.token_en_url": {"es": "No se admite el token en la dirección: usa un ticket de conexión.", "en": "A token in the address is not allowed: use a connection ticket.", "zh": "不允许在地址中携带令牌：请使用连接票据。"},

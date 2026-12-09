@@ -345,7 +345,7 @@ def exportar(db: Session, actor, periodo: str, reexportar: bool = False, formato
     from app.services.analitica.salida.exportar import csv_texto
     if legible:
         from app.services.textos_de_salida import texto
-        return csv_texto([texto(f"export.col.{k}", idioma) for k in COLUMNAS_LEGIBLES], apuntes)
+        return csv_texto([texto(f"export.col.{k}", idioma) for k in COLUMNAS_LEGIBLES], apuntes, idioma=idioma)
     # Delimitador `;` (lo espera el ERP). Las columnas de texto ya van neutralizadas arriba y los
     # importes son texto con signo ("-12.00" de un abono): el común no debe ponerles comilla.
     return csv_texto(COLUMNAS_DE_INTERCAMBIO, apuntes, delimitador=";", neutralizar=False)

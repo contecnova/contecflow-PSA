@@ -70,7 +70,8 @@ def adhoc_analytics(
     except (HTTPException, ErrorDeDominio):
         raise
     except ValueError as e:
-        return JSONResponse(status_code=400, content={"detail": f"Error de datos: {str(e)}"})
+        return JSONResponse(status_code=400, content={"detail": texto("analitica.consulta_datos_no_validos", motivo=str(e)[:300]),
+                                                      "code": "consulta_no_valida"})
     except Exception as e:
         logger.error("Error inesperado en analytics_adhoc: %s", e, exc_info=True)
         return JSONResponse(status_code=500, content={"detail": texto("analitica.consulta_error_interno"), "code": "error_interno"})
@@ -101,11 +102,12 @@ def analytics_drilldown(
             return APIResponse.ok(data=result)
         return APIResponse.ok(data={"metric": metric, "dimension": dimension, "value": value, "rows": [], "page": page, "page_size": page_size})
     except ValueError as e:
-        return JSONResponse(status_code=400, content={"detail": f"Error de datos: {str(e)}"})
+        return JSONResponse(status_code=400, content={"detail": texto("analitica.consulta_datos_no_validos", motivo=str(e)[:300]),
+                                                      "code": "consulta_no_valida"})
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).error(f"Error inesperado en analytics_drilldown: {e}", exc_info=True)
-        return JSONResponse(status_code=500, content={"detail": f"Error interno: {str(e)}"})
+        logger.error("Error inesperado en analytics_drilldown: %s", e, exc_info=True)
+        # PENDIENTE 55 [A3]: sin el texto de la excepción hacia fuera y en el idioma de quien pide.
+        return JSONResponse(status_code=500, content={"detail": texto("analitica.consulta_error_interno"), "code": "error_interno"})
 
 @router.post("/cross-filter", summary="Analytics cross-filter", status_code=status.HTTP_200_OK)
 def analytics_cross_filter(
@@ -121,11 +123,12 @@ def analytics_cross_filter(
             return APIResponse.ok(data=result)
         return APIResponse.ok(data={"active_filters": payload.get("active_filters", {}), "results": {}})
     except ValueError as e:
-        return JSONResponse(status_code=400, content={"detail": f"Error de datos: {str(e)}"})
+        return JSONResponse(status_code=400, content={"detail": texto("analitica.consulta_datos_no_validos", motivo=str(e)[:300]),
+                                                      "code": "consulta_no_valida"})
     except Exception as e:
-        import logging
-        logging.getLogger(__name__).error(f"Error inesperado en analytics_cross_filter: {e}", exc_info=True)
-        return JSONResponse(status_code=500, content={"detail": f"Error interno: {str(e)}"})
+        logger.error("Error inesperado en analytics_cross_filter: %s", e, exc_info=True)
+        # PENDIENTE 55 [A3]: sin el texto de la excepción hacia fuera y en el idioma de quien pide.
+        return JSONResponse(status_code=500, content={"detail": texto("analitica.consulta_error_interno"), "code": "error_interno"})
 
 
 # ── Response Models ───────────────────────────────────────────────────────
