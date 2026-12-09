@@ -143,6 +143,9 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
 
 ## 09-12-2026 — PENDIENTE 55 [A4]: testing y usabilidad
 
+Índice de la auditoría completa (A1–A5): `docs/auditoria/AUDITORIA_55.md`. Propuesta de umbral de cobertura en
+`docs/DECISIONES.md` §10, pendiente de confirmar (medido: backend 78 %, frontend 16,1 %).
+
 - Tests: retirados los 2 tests con skip permanente (`test_tickets_ia_por_tenant.py`, relleno de la migración 093 que la
   208 hizo imposible con `organization_id` NOT NULL). `time.sleep` cambiado por reloj falso en el cronómetro de
   imputaciones (ahora comprueba las horas exactas: 1,5 h y 1,25 h restando pausas) y en la invalidación del almacén por

@@ -717,6 +717,22 @@ Detalle y guía: [integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md).
   grupos, `oid` ni `tid`. La supresión (personas y contactos del portal) los borra. Retención y bloqueo legal sin cambios.
 - **Proveedores.** Entra ID es encargado del tratamiento de la empresa cliente; sin credenciales nuevas de contecflow.
 
+## 7.15 Testing y usabilidad (PENDIENTE 55 [A4], 09-12-2026; sin migración)
+
+Informe: [auditoria/55_TESTING_Y_USABILIDAD.md](auditoria/55_TESTING_Y_USABILIDAD.md). Lo que toca procesos, GRC,
+RGPD o privilegios:
+
+- **Auditoría.** El alta de un cliente importado de Xero guarda el identificador de Xero en los metadatos de su
+  entrada de la cadena (`xero_id`) y ya no en la nota visible del cliente («Importado desde Xero»).
+- **Pruebas de los controles.** Ningún vigilante de seguridad, multitenant, privilegios o auditoría se ha retirado: los
+  587 tests por modelo del filtro de tenant repetían el test agregado, que sigue y nombra a cada culpable. La
+  cobertura de `app/` de los ficheros tocados es la misma (0 líneas perdidas). La contraseña de prueba cumple siempre la
+  política (antes, el 44 % de las sesiones fallaba al azar el test del historial de contraseñas).
+- **Diseño.** El aviso de versión nueva (BPM de actualizaciones, PENDIENTE 53) lleva a Configuración con
+  `AvisoDeConfiguracion`: sin permiso de la sección no enseña el enlace.
+- RGPD: sin datos personales nuevos ni cambios de retención o bloqueo legal. Privilegios: sin rutas ni capacidades
+  nuevas (`RUTAS_ESPERADAS` igual). BPM: sin procesos nuevos ni cambiados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

@@ -842,6 +842,12 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
   sigue siendo la vía de altas y bajas automáticas desde Entra.
 - Detalle: [integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md).
 
+## 21. Testing y usabilidad (09-12-2026, PENDIENTE 55 [A4])
+
+- Sin procesos nuevos ni pasos cambiados. El aviso de versión nueva del proceso de actualizaciones enlaza a
+  Configuración solo a quien puede abrir la sección (`AvisoDeConfiguracion`). Detalle:
+  [auditoria/55_TESTING_Y_USABILIDAD.md](auditoria/55_TESTING_Y_USABILIDAD.md).
+
 ## Sin ids a la vista (30-11-2026)
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

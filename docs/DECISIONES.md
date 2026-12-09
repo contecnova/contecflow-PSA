@@ -166,3 +166,25 @@ de la instalación. El literal `'es'` queda en **una** constante por lado (backe
 salvo que el usuario diga otro (por ejemplo `en`, para instalaciones fuera de España).
 
 **Qué decidir:** (1) si se acepta la cadena; (2) el valor de fábrica de `DEFAULT_LANGUAGE` (`es` o `en`).
+
+## 10. Umbral de cobertura — **PENDIENTE DE CONFIRMAR** (propuesta medida, PENDIENTE 55 [A4], 09-12-2026)
+
+No es una decisión tomada: es la propuesta para que el usuario la confirme o la cambie. Mientras tanto
+`./setup.sh cobertura` (`scripts/cobertura.py`) sigue sin umbrales.
+
+**Medido hoy** (suite entera por lotes, `-n 4`, cobertura de líneas; detalle en
+[`auditoria/55_TESTING_Y_USABILIDAD.md`](auditoria/55_TESTING_Y_USABILIDAD.md) §5):
+
+| | Líneas | Cubiertas | Detalle |
+|---|---:|---:|---|
+| Backend (`app/`, pytest) | 194.702 | **78 %** | modelos 99,4 %, esquemas 97,9 %, `core` 88,1 %, API 79,1 %, servicios del Service Desk 75,4 %, colaboración 65,0 %; 124 ficheros de 20 o más sentencias por debajo del 50 % y 1 al 0 % |
+| Frontend (`src/`, vitest) | 51.369 | **16,1 %** | `utils` 89,2 %, `lib` 76,5 %, `hooks` 44,7 %, componentes 15,2 %, páginas 9,8 % (las pantallas se prueban sobre todo con los e2e de `tests_e2e/`, que no entran en esta cifra) |
+
+**Propuesta:** un trinquete como el de la complejidad, no un número redondo que haya que alcanzar: el suelo es lo
+medido (backend 78 %, frontend 16 %), solo puede subir y se comprueba en la prueba general (punto 62) con
+`./setup.sh cobertura --umbral` (sale con error si baja). Además, que lo nuevo nazca cubierto: un fichero nuevo de
+`app/` de 20 o más sentencias, al menos al 80 %. Subir el suelo del frontend (páginas al 10 %) depende de cuánto
+se quiera probar en vitest y no solo en los e2e.
+
+**Qué decidir:** (1) si se acepta el trinquete con los suelos medidos; (2) el mínimo para ficheros nuevos (80 % o
+otro); (3) si el frontend lleva suelo o solo informe.
