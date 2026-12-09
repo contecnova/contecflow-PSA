@@ -172,27 +172,35 @@ def _identificadores(datos: dict, actual: Optional[SoftwareProduct] = None) -> d
     return salida
 
 
+#: Campos enumerados del producto: (campo, valores permitidos, ¿obligatorio?).
+_ENUMERADOS_PRODUCTO = (("category", CATEGORIAS, True), ("origin", ORIGENES, True),
+                        ("criticality", CRITICIDADES, True), ("lifecycle_status", CICLOS, True),
+                        ("distribution", DISTRIBUCIONES, False))
+#: Campos libres del producto (texto recortado; vacío → None).
+_LIBRES_PRODUCTO = ("vendor_name", "vendor_id", "description", "license_spdx", "homepage", "repository_url",
+                    "owner_user_id", "project_id", "service_ci_id", "notes")
+_LISTAS_PRODUCTO = ("aliases", "tags")
+_MAX_NOMBRE = 200
+
+
+def _aplicar_enumerados(obj, datos: dict, enumerados) -> None:
+    """Valida y pone los campos enumerados que vengan en `datos`."""
+    for campo, permitidos, obligatorio in enumerados:
+        if campo in datos:
+            setattr(obj, campo, _validar(campo, datos[campo], permitidos, obligatorio))
+
+
 def _aplicar_producto(p: SoftwareProduct, datos: dict) -> None:
     if "name" in datos:
         nombre = (datos.get("name") or "").strip()
         if not nombre:
             raise error(422, "sw_nombre_obligatorio")
-        p.name = nombre[:200]
-    if "category" in datos:
-        p.category = _validar("category", datos["category"], CATEGORIAS, True)
-    if "origin" in datos:
-        p.origin = _validar("origin", datos["origin"], ORIGENES, True)
-    if "criticality" in datos:
-        p.criticality = _validar("criticality", datos["criticality"], CRITICIDADES, True)
-    if "lifecycle_status" in datos:
-        p.lifecycle_status = _validar("lifecycle_status", datos["lifecycle_status"], CICLOS, True)
-    if "distribution" in datos:
-        p.distribution = _validar("distribution", datos["distribution"], DISTRIBUCIONES)
-    for k in ("vendor_name", "vendor_id", "description", "license_spdx", "homepage", "repository_url",
-              "owner_user_id", "project_id", "service_ci_id", "notes"):
+        p.name = nombre[:_MAX_NOMBRE]
+    _aplicar_enumerados(p, datos, _ENUMERADOS_PRODUCTO)
+    for k in _LIBRES_PRODUCTO:
         if k in datos:
             setattr(p, k, (datos[k] if not isinstance(datos[k], str) else (datos[k].strip() or None)))
-    for k in ("aliases", "tags"):
+    for k in _LISTAS_PRODUCTO:
         if k in datos:
             v = datos[k]
             setattr(p, k, json.dumps([str(x) for x in v]) if isinstance(v, list) and v else None)
@@ -268,12 +276,12 @@ def retirar_producto(db: Session, p: SoftwareProduct, usuario=None) -> None:
     audit_log(db, usuario, "DELETE", "sw_product", p.id, p.name)
 
 
-def buscar_o_crear_producto(db: Session, org, nombre: Optional[str], purl: Optional[str] = None,
-                            tipo: Optional[str] = None, espacio: Optional[str] = None, cpe: Optional[str] = None,
-                            categoria: Optional[str] = None, origen: Optional[str] = None,
-                            licencia: Optional[str] = None, fabricante: Optional[str] = None,
-                            usuario=None) -> tuple[SoftwareProduct, bool]:
-    """Conciliación: el producto con la misma clave, o uno nuevo (sin auditar cada componente)."""
+#: Separador entre el espacio de nombres y el nombre, por tipo purl, para el nombre visible.
+_SEPARADOR_DE_ESPACIO = {"composer": "/", "npm": "/", "golang": "/", "maven": ":"}
+
+
+def _datos_de_conciliacion(nombre, purl, tipo, espacio, cpe) -> dict:
+    """Lo que identifica al producto: el purl si viene; si no, sus partes (un genérico conocido va sin purl)."""
     datos: dict = {"name": nombre}
     if purl:
         datos["purl"] = purl
@@ -283,28 +291,51 @@ def buscar_o_crear_producto(db: Session, org, nombre: Optional[str], purl: Optio
         datos.update(purl_type="generic", purl_namespace=espacio, purl_name=nombre)
     if cpe:
         datos["cpe"] = cpe
-    idents = _identificadores(datos)
+    return datos
+
+
+def _producto_por_alias(db: Session, org, nombre: Optional[str]) -> Optional[SoftwareProduct]:
+    """El producto que tiene `nombre` registrado entre sus `aliases` (el mismo con otro nombre)."""
+    normal = ids.normalizar_texto(nombre)
+    if not normal:
+        return None
+    for cand in _q(db, SoftwareProduct, org).filter(SoftwareProduct.aliases.isnot(None)).all():
+        if normal in {ids.normalizar_texto(a) for a in _json(cand.aliases, [])}:
+            return cand
+    return None
+
+
+def _nombre_con_espacio(nombre: str, espacio: Optional[str], tipo: Optional[str]) -> str:
+    """«espacio/nombre» (o «grupo:artefacto» en Maven) si el nombre no lo lleva ya."""
+    sep = _SEPARADOR_DE_ESPACIO.get(tipo)
+    if not espacio or sep is None or nombre.startswith(espacio):
+        return nombre
+    return f"{espacio}{sep}{nombre}"
+
+
+def buscar_o_crear_producto(db: Session, org, nombre: Optional[str], purl: Optional[str] = None,
+                            tipo: Optional[str] = None, espacio: Optional[str] = None, cpe: Optional[str] = None,
+                            categoria: Optional[str] = None, origen: Optional[str] = None,
+                            licencia: Optional[str] = None, fabricante: Optional[str] = None,
+                            usuario=None) -> tuple[SoftwareProduct, bool]:
+    """Conciliación: el producto con la misma clave, o uno nuevo (sin auditar cada componente)."""
+    idents = _identificadores(_datos_de_conciliacion(nombre, purl, tipo, espacio, cpe))
     p = por_clave(db, org, idents["match_key"])
     if p is None:
         # Alias: el mismo producto con otro nombre (registrado en `aliases`).
-        normal = ids.normalizar_texto(nombre)
-        if normal:
-            for cand in _q(db, SoftwareProduct, org).filter(SoftwareProduct.aliases.isnot(None)).all():
-                if normal in {ids.normalizar_texto(a) for a in _json(cand.aliases, [])}:
-                    return cand, False
-    if p is not None:
+        cand = _producto_por_alias(db, org, nombre)
+        if cand is not None:
+            return cand, False
+    else:
         if not p.license_spdx and licencia:
-            p.license_spdx = licencia[:200]
+            p.license_spdx = licencia[:_MAX_NOMBRE]
         return p, False
-    nombre_final = (nombre or idents.get("purl_name") or "?")
-    if espacio and idents.get("purl_type") not in (None, "generic") and not nombre_final.startswith(espacio):
-        nombre_final = f"{espacio}/{nombre_final}" if idents.get("purl_type") in ("composer", "npm", "golang") \
-            else (f"{espacio}:{nombre_final}" if idents.get("purl_type") == "maven" else nombre_final)
-    conocido = ids.datos_de_conocido(nombre)
-    p = SoftwareProduct(organization_id=org, name=(conocido or {}).get("name", nombre_final)[:200],
-                        category=categoria if categoria in CATEGORIAS else (conocido or {}).get("category", "library"),
+    nombre_final = _nombre_con_espacio(nombre or idents.get("purl_name") or "?", espacio, idents.get("purl_type"))
+    conocido = ids.datos_de_conocido(nombre) or {}
+    p = SoftwareProduct(organization_id=org, name=conocido.get("name", nombre_final)[:_MAX_NOMBRE],
+                        category=categoria if categoria in CATEGORIAS else conocido.get("category", "library"),
                         origin=origen if origen in ORIGENES else "open_source",
-                        license_spdx=(licencia or None) and licencia[:200], vendor_name=fabricante,
+                        license_spdx=(licencia or None) and licencia[:_MAX_NOMBRE], vendor_name=fabricante,
                         created_by=getattr(usuario, "id", None))
     for k, v in idents.items():
         setattr(p, k, v)
@@ -313,12 +344,9 @@ def buscar_o_crear_producto(db: Session, org, nombre: Optional[str], purl: Optio
     return p, True
 
 
-def fusionar_productos(db: Session, org, origen: SoftwareProduct, destino: SoftwareProduct, usuario=None) -> dict:
-    """Funde `origen` en `destino`: versiones, componentes, instancias, hallazgos y licencias."""
-    from app.models.cmdb_software import VulnerabilityFinding
-    if origen.id == destino.id:
-        raise error(422, "sw_fusion_misma")
-    movidas = {"versions": 0, "components": 0, "instances": 0, "findings": 0, "licenses": 0}
+def _fusionar_versiones(db: Session, org, origen: SoftwareProduct, destino: SoftwareProduct) -> int:
+    """Pasa las versiones de `origen` a `destino`; si ya tiene esa versión, le reasigna lo que colgaba de ella."""
+    movidas = 0
     for v in _q(db, SoftwareVersion, org).filter(SoftwareVersion.product_id == origen.id).all():
         igual = _q(db, SoftwareVersion, org).filter(SoftwareVersion.product_id == destino.id,
                                                     SoftwareVersion.version == v.version).first()
@@ -331,23 +359,42 @@ def fusionar_productos(db: Session, org, origen: SoftwareProduct, destino: Softw
                     setattr(fila, col.key, igual.id)
             db.flush()
             db.delete(v)
-        movidas["versions"] += 1
-    for c in _q(db, SoftwareComponent, org).filter(SoftwareComponent.component_product_id == origen.id).all():
-        c.component_product_id = destino.id
-        movidas["components"] += 1
-    for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.product_id == origen.id).all():
-        i.product_id = destino.id
-        movidas["instances"] += 1
-    for f in _q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.product_id == origen.id).all():
-        f.product_id = destino.id
-        movidas["findings"] += 1
+        movidas += 1
+    return movidas
+
+
+def _reasignar(db: Session, org, columna, origen_id: str, destino_id: str) -> int:
+    """Cambia `columna` de `origen_id` a `destino_id` en las filas de la empresa; devuelve cuántas."""
+    modelo = columna.class_
+    filas = _q(db, modelo, org).filter(columna == origen_id).all()
+    for fila in filas:
+        setattr(fila, columna.key, destino_id)
+    return len(filas)
+
+
+def _fusionar_licencias(db: Session, org, origen: SoftwareProduct, destino: SoftwareProduct) -> int:
+    """Pasa los vínculos de licencia; el que `destino` ya tiene se borra en vez de duplicarse."""
+    movidas = 0
     for l in _q(db, SoftwareProductLicense, org).filter(SoftwareProductLicense.product_id == origen.id).all():
         if _q(db, SoftwareProductLicense, org).filter(SoftwareProductLicense.product_id == destino.id,
                                                       SoftwareProductLicense.license_id == l.license_id).first():
             db.delete(l)
         else:
             l.product_id = destino.id
-        movidas["licenses"] += 1
+        movidas += 1
+    return movidas
+
+
+def fusionar_productos(db: Session, org, origen: SoftwareProduct, destino: SoftwareProduct, usuario=None) -> dict:
+    """Funde `origen` en `destino`: versiones, componentes, instancias, hallazgos y licencias."""
+    from app.models.cmdb_software import VulnerabilityFinding
+    if origen.id == destino.id:
+        raise error(422, "sw_fusion_misma")
+    movidas = {"versions": _fusionar_versiones(db, org, origen, destino),
+               "components": _reasignar(db, org, SoftwareComponent.component_product_id, origen.id, destino.id),
+               "instances": _reasignar(db, org, SoftwareInstance.product_id, origen.id, destino.id),
+               "findings": _reasignar(db, org, VulnerabilityFinding.product_id, origen.id, destino.id),
+               "licenses": _fusionar_licencias(db, org, origen, destino)}
     alias = set(_json(destino.aliases, [])) | {origen.name} | set(_json(origen.aliases, []))
     destino.aliases = json.dumps(sorted(alias))
     origen.is_active = False
@@ -542,36 +589,49 @@ def registrar_configuracion(db: Session, i: SoftwareInstance, config: Optional[d
     return cambiadas
 
 
-def _aplicar_instancia(db, org, i: SoftwareInstance, datos: dict) -> None:
+#: Enumerados de la instancia que, si llegan con valor, son obligatoriamente válidos.
+_ENUMERADOS_INSTANCIA = (("environment", ENTORNOS), ("status", ESTADOS_INSTANCIA), ("exposure", EXPOSICIONES))
+_CIS_INSTANCIA = ("ci_id", "own_ci_id", "service_ci_id")
+_LIBRES_INSTANCIA = ("name", "install_path", "config_path", "owner_user_id", "notes", "external_key")
+
+
+def _referencia_de_empresa(db, org, columna_id, campo: str, valor) -> Optional[str]:
+    """`valor` si existe en la empresa (o None si viene vacío); 422 si no existe."""
+    if valor and not _q(db, columna_id.class_, org).filter(columna_id == valor).first():
+        raise error(422, "sw_valor_no_valido", campo=campo, valor=valor)
+    return valor or None
+
+
+def _puertos(valor) -> Optional[str]:
+    puertos = [int(p) for p in (valor or []) if str(p).strip().isdigit()]
+    return json.dumps(sorted(set(puertos))) if puertos else None
+
+
+def _aplicar_vinculos_de_instancia(db, org, i: SoftwareInstance, datos: dict) -> None:
+    """CI (anfitrión, propio y de servicio), cliente, licencia e instalación ALM, validados en la empresa."""
     from app.models.alm import ALMLicense, ALMSoftwareInstall
     from app.models.clients import Client
-    for k, permitidos in (("environment", ENTORNOS), ("status", ESTADOS_INSTANCIA), ("exposure", EXPOSICIONES)):
+    for k in _CIS_INSTANCIA:
+        if k in datos:
+            setattr(i, k, _ci_opcional(db, org, datos[k]))
+    for k, columna_id in (("client_id", Client.id), ("license_id", ALMLicense.id),
+                          ("alm_install_id", ALMSoftwareInstall.id)):
+        if k in datos:
+            setattr(i, k, _referencia_de_empresa(db, org, columna_id, k, datos[k]))
+
+
+def _aplicar_instancia(db, org, i: SoftwareInstance, datos: dict) -> None:
+    for k, permitidos in _ENUMERADOS_INSTANCIA:
         if k in datos and datos[k]:
             setattr(i, k, _validar(k, datos[k], permitidos, True))
     if "criticality" in datos:
         i.criticality = _validar("criticality", datos["criticality"], CRITICIDADES)
-    for k in ("ci_id", "own_ci_id", "service_ci_id"):
-        if k in datos:
-            setattr(i, k, _ci_opcional(db, org, datos[k]))
-    if "client_id" in datos:
-        if datos["client_id"] and not _q(db, Client, org).filter(Client.id == datos["client_id"]).first():
-            raise error(422, "sw_valor_no_valido", campo="client_id", valor=datos["client_id"])
-        i.client_id = datos["client_id"] or None
-    if "license_id" in datos:
-        if datos["license_id"] and not _q(db, ALMLicense, org).filter(ALMLicense.id == datos["license_id"]).first():
-            raise error(422, "sw_valor_no_valido", campo="license_id", valor=datos["license_id"])
-        i.license_id = datos["license_id"] or None
-    if "alm_install_id" in datos:
-        if datos["alm_install_id"] and not _q(db, ALMSoftwareInstall, org).filter(
-                ALMSoftwareInstall.id == datos["alm_install_id"]).first():
-            raise error(422, "sw_valor_no_valido", campo="alm_install_id", valor=datos["alm_install_id"])
-        i.alm_install_id = datos["alm_install_id"] or None
-    for k in ("name", "install_path", "config_path", "owner_user_id", "notes", "external_key"):
+    _aplicar_vinculos_de_instancia(db, org, i, datos)
+    for k in _LIBRES_INSTANCIA:
         if k in datos:
             setattr(i, k, (str(datos[k]).strip() or None) if datos[k] is not None else None)
     if "ports" in datos:
-        puertos = [int(p) for p in (datos["ports"] or []) if str(p).strip().isdigit()]
-        i.ports = json.dumps(sorted(set(puertos))) if puertos else None
+        i.ports = _puertos(datos["ports"])
 
 
 def crear_instancia(db: Session, org, datos: dict, usuario=None, origen: str = "manual",

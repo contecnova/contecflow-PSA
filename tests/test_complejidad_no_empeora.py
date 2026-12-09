@@ -141,31 +141,14 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/cmdb_software/analisis.py", "donde_se_usa"): 11,
     ("app/services/cmdb_software/analisis.py", "grafo"): 29,
     ("app/services/cmdb_software/analisis.py", "impacto"): 15,
-    ("app/services/cmdb_software/avisos.py", "desde_csv"): 12,
-    ("app/services/cmdb_software/avisos.py", "desde_nvd"): 14,
-    ("app/services/cmdb_software/avisos.py", "desde_osv"): 12,
-    ("app/services/cmdb_software/avisos.py", "guardar_avisos"): 21,
-    ("app/services/cmdb_software/avisos.py", "leer_fichero"): 11,
-    ("app/services/cmdb_software/catalogo.py", "_aplicar_instancia"): 15,
-    ("app/services/cmdb_software/catalogo.py", "_aplicar_producto"): 12,
-    ("app/services/cmdb_software/catalogo.py", "buscar_o_crear_producto"): 13,
-    ("app/services/cmdb_software/catalogo.py", "fusionar_productos"): 11,
     ("app/services/cmdb_software/configuracion.py", "evaluar_regla"): 12,
     ("app/services/cmdb_software/configuracion.py", "parsear_nginx"): 12,
     ("app/services/cmdb_software/correlacion.py", "reevaluar"): 14,
     ("app/services/cmdb_software/escaneos.py", "guardar"): 11,
     ("app/services/cmdb_software/escaneos.py", "recoger_api"): 12,
     ("app/services/cmdb_software/escaneos.py", "recoger_linux"): 12,
-    ("app/services/cmdb_software/formatos.py", "_pom_info"): 11,
-    ("app/services/cmdb_software/formatos.py", "cyclonedx_xml"): 18,
-    ("app/services/cmdb_software/formatos.py", "leer"): 22,
-    ("app/services/cmdb_software/formatos.py", "pom_xml"): 16,
-    ("app/services/cmdb_software/formatos.py", "spdx_tag_value"): 14,
     ("app/services/cmdb_software/gestion.py", "listar"): 12,
     ("app/services/cmdb_software/gestion.py", "remediar"): 11,
-    ("app/services/cmdb_software/importacion.py", "aplicar_componentes"): 11,
-    ("app/services/cmdb_software/importacion.py", "aplicar_inventario"): 15,
-    ("app/services/cmdb_software/importacion.py", "importar_csv"): 12,
     ("app/services/cmdb_software/riesgo/alertas.py", "revisar"): 13,
     ("app/services/cmdb_software/riesgo/calculo.py", "contexto"): 14,
     ("app/services/cmdb_software/riesgo/calculo.py", "plan"): 11,
@@ -266,5 +249,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 578  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 508  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

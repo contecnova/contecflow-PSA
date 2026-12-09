@@ -123,59 +123,71 @@ def cyclonedx_json(datos: dict) -> Resultado:
     return Resultado("cyclonedx", raiz, componentes)
 
 
+# Lectura de XML con espacios de nombres (CycloneDX y POM): por nombre local de etiqueta.
+
+def _xml_local(tag):
+    return tag.rsplit("}", 1)[-1]
+
+
+def _xml_hijos(nodo) -> list:
+    return list(nodo) if nodo is not None else []
+
+
+def _xml_hijo(nodo, nombre):
+    """Primer hijo de `nodo` con ese nombre local (None si no hay o si `nodo` es None)."""
+    for h in _xml_hijos(nodo):
+        if _xml_local(h.tag) == nombre:
+            return h
+    return None
+
+
+def _xml_texto(nodo, nombre):
+    h = _xml_hijo(nodo, nombre)
+    return h.text.strip() if h is not None and h.text else None
+
+
+def _cdx_xml_licencia(c) -> Optional[str]:
+    lic = []
+    for l in _xml_hijos(_xml_hijo(c, "licenses")):
+        if _xml_local(l.tag) == "expression" and l.text:
+            lic.append(l.text.strip())
+        elif _xml_local(l.tag) == "license":
+            lic.append(_xml_texto(l, "id") or _xml_texto(l, "name") or "")
+    return " AND ".join(x for x in lic if x) or None
+
+
+def _cdx_xml_componentes(nodo, componentes: list[dict]) -> None:
+    """Añade a `componentes` los ``<component>`` de `nodo` y, recursivamente, sus subcomponentes."""
+    for c in _xml_hijos(nodo):
+        if _xml_local(c.tag) != "component":
+            continue
+        componentes.append(_componente(_xml_texto(c, "name") or "", _xml_texto(c, "version"), "generic",
+                                       _xml_texto(c, "group"), _xml_texto(c, "purl"), _cdx_xml_licencia(c),
+                                       "optional" if c.get("scope") == "optional" else "required",
+                                       c.get("bom-ref"), _xml_texto(c, "cpe"),
+                                       _CATEGORIA_CDX.get(c.get("type") or "library")))
+        _cdx_xml_componentes(_xml_hijo(c, "components"), componentes)
+
+
+def _cdx_xml_grafo(arbol) -> dict:
+    grafo: dict = {}
+    for d in _xml_hijos(_xml_hijo(arbol, "dependencies")):
+        if d.get("ref"):
+            grafo[d.get("ref")] = [x.get("ref") for x in list(d) if x.get("ref")]
+    return grafo
+
+
 def cyclonedx_xml(texto: str) -> Resultado:
     from defusedxml import ElementTree as ET
     arbol = ET.fromstring(texto)
-
-    def local(tag):
-        return tag.rsplit("}", 1)[-1]
-
-    def hijo(nodo, nombre):
-        for h in list(nodo):
-            if local(h.tag) == nombre:
-                return h
-        return None
-
-    def texto_de(nodo, nombre):
-        h = hijo(nodo, nombre)
-        return h.text.strip() if h is not None and h.text else None
-
-    componentes = []
     raiz = {}
-    meta = hijo(arbol, "metadata")
-    if meta is not None and hijo(meta, "component") is not None:
-        rc = hijo(meta, "component")
-        raiz = {"name": texto_de(rc, "name"), "version": texto_de(rc, "version"), "ref": rc.get("bom-ref")}
-
-    def recorrer(nodo):
-        if nodo is None:
-            return
-        for c in list(nodo):
-            if local(c.tag) != "component":
-                continue
-            lic = []
-            lics = hijo(c, "licenses")
-            if lics is not None:
-                for l in list(lics):
-                    if local(l.tag) == "expression" and l.text:
-                        lic.append(l.text.strip())
-                    elif local(l.tag) == "license":
-                        lic.append(texto_de(l, "id") or texto_de(l, "name") or "")
-            componentes.append(_componente(texto_de(c, "name") or "", texto_de(c, "version"), "generic",
-                                           texto_de(c, "group"), texto_de(c, "purl"),
-                                           " AND ".join(x for x in lic if x) or None,
-                                           "optional" if c.get("scope") == "optional" else "required",
-                                           c.get("bom-ref"), texto_de(c, "cpe"),
-                                           _CATEGORIA_CDX.get(c.get("type") or "library")))
-            recorrer(hijo(c, "components"))
-    recorrer(hijo(arbol, "components"))
+    rc = _xml_hijo(_xml_hijo(arbol, "metadata"), "component")
+    if rc is not None:
+        raiz = {"name": _xml_texto(rc, "name"), "version": _xml_texto(rc, "version"), "ref": rc.get("bom-ref")}
+    componentes: list[dict] = []
+    _cdx_xml_componentes(_xml_hijo(arbol, "components"), componentes)
     componentes = [c for c in componentes if c["name"]]
-    grafo: dict = {}
-    deps = hijo(arbol, "dependencies")
-    if deps is not None:
-        for d in list(deps):
-            if d.get("ref"):
-                grafo[d.get("ref")] = [x.get("ref") for x in list(d) if x.get("ref")]
+    grafo = _cdx_xml_grafo(arbol)
     directos = set(grafo.get(raiz.get("ref"), [])) if raiz.get("ref") in grafo else None
     _calcular_vias(componentes, directos, grafo)
     return Resultado("cyclonedx", raiz, componentes)
@@ -224,6 +236,49 @@ def spdx_json(datos: dict) -> Resultado:
     return Resultado("spdx", raiz, componentes)
 
 
+#: Etiquetas SPDX etiqueta-valor que se guardan tal cual en el paquete en curso.
+_SPDX_TV_CAMPOS = {"SPDXID": "id", "PackageVersion": "version"}
+_SPDX_TV_LICENCIAS = ("PackageLicenseConcluded", "PackageLicenseDeclared")
+_SPDX_TV_DEL_PAQUETE = (*_SPDX_TV_CAMPOS, *_SPDX_TV_LICENCIAS, "ExternalRef")
+
+
+def _spdx_tv_dato_paquete(actual: dict, k: str, v: str) -> None:
+    """Aplica al paquete en curso una línea suya (id, versión, licencia o referencia externa)."""
+    if k in _SPDX_TV_CAMPOS:
+        actual[_SPDX_TV_CAMPOS[k]] = v
+    elif k in _SPDX_TV_LICENCIAS:
+        actual.setdefault("license", _licencia_spdx(v))
+    else:  # ExternalRef: «<categoría> <tipo> <localizador>»
+        partes = v.split()
+        if len(partes) >= 3 and partes[1].lower() == "purl":
+            actual["purl"] = partes[2]
+        elif len(partes) >= 3 and partes[1].lower().startswith("cpe"):
+            actual["cpe"] = partes[2]
+
+
+def _spdx_tv_relacion(v: str, rels: list, describe: Optional[str]) -> Optional[str]:
+    """Registra una línea «Relationship» y devuelve el elemento que describe el documento."""
+    partes = v.split()
+    if len(partes) != 3:
+        return describe
+    rels.append((partes[0], partes[1], partes[2]))
+    if partes[1] == "DESCRIBES" and partes[0] == "SPDXRef-DOCUMENT":
+        return partes[2]
+    return describe
+
+
+def _spdx_tv_a_json(paquetes: list[dict], rels: list, describe: Optional[str]) -> dict:
+    """Lo leído en etiqueta-valor con la forma del SPDX JSON, para parsearlo igual."""
+    def refs_externas(p):
+        return (([{"referenceType": "purl", "referenceLocator": p["purl"]}] if p.get("purl") else [])
+                + ([{"referenceType": "cpe23Type", "referenceLocator": p["cpe"]}] if p.get("cpe") else []))
+    return {"packages": [{"SPDXID": p.get("id"), "name": p.get("name"), "versionInfo": p.get("version"),
+                          "licenseConcluded": p.get("license"), "externalRefs": refs_externas(p)} for p in paquetes],
+            "documentDescribes": [describe] if describe else [],
+            "relationships": [{"spdxElementId": a, "relationshipType": t, "relatedSpdxElement": b}
+                              for a, t, b in rels]}
+
+
 def spdx_tag_value(texto: str) -> Resultado:
     paquetes: list[dict] = []
     actual: Optional[dict] = None
@@ -237,34 +292,13 @@ def spdx_tag_value(texto: str) -> Resultado:
         if k == "PackageName":
             actual = {"name": v}
             paquetes.append(actual)
-        elif actual is not None and k == "SPDXID":
-            actual["id"] = v
-        elif actual is not None and k == "PackageVersion":
-            actual["version"] = v
-        elif actual is not None and k in ("PackageLicenseConcluded", "PackageLicenseDeclared"):
-            actual.setdefault("license", _licencia_spdx(v))
-        elif actual is not None and k == "ExternalRef":
-            partes = v.split()
-            if len(partes) >= 3 and partes[1].lower() == "purl":
-                actual["purl"] = partes[2]
-            elif len(partes) >= 3 and partes[1].lower().startswith("cpe"):
-                actual["cpe"] = partes[2]
+        elif actual is not None and k in _SPDX_TV_DEL_PAQUETE:
+            _spdx_tv_dato_paquete(actual, k, v)
         elif k == "Relationship":
-            partes = v.split()
-            if len(partes) == 3:
-                rels.append((partes[0], partes[1], partes[2]))
-                if partes[1] == "DESCRIBES" and partes[0] == "SPDXRef-DOCUMENT":
-                    describe = partes[2]
-        elif k == "DocumentDescribes" or (k == "Relationship" and "DESCRIBES" in v):
+            describe = _spdx_tv_relacion(v, rels, describe)
+        elif k == "DocumentDescribes":
             describe = describe or v.split()[0]
-    datos = {"packages": [{"SPDXID": p.get("id"), "name": p.get("name"), "versionInfo": p.get("version"),
-                           "licenseConcluded": p.get("license"),
-                           "externalRefs": ([{"referenceType": "purl", "referenceLocator": p["purl"]}] if p.get("purl")
-                                            else []) + ([{"referenceType": "cpe23Type", "referenceLocator": p["cpe"]}]
-                                                        if p.get("cpe") else [])} for p in paquetes],
-             "documentDescribes": [describe] if describe else [],
-             "relationships": [{"spdxElementId": a, "relationshipType": t, "relatedSpdxElement": b} for a, t, b in rels]}
-    return spdx_json(datos)
+    return spdx_json(_spdx_tv_a_json(paquetes, rels, describe))
 
 
 # ── PHP ──────────────────────────────────────────────────────────────────────
@@ -422,52 +456,42 @@ def pipfile_lock(datos: dict) -> Resultado:
 
 # ── Java ─────────────────────────────────────────────────────────────────────
 
+def _pom_dependencias(nodo) -> list[dict]:
+    """Los ``<dependency>`` (con artifactId) de un ``<dependencies>``."""
+    return [{"groupId": _xml_texto(d, "groupId"), "artifactId": _xml_texto(d, "artifactId"),
+             "version": _xml_texto(d, "version"), "scope": _xml_texto(d, "scope"), "type": _xml_texto(d, "type")}
+            for d in _xml_hijos(nodo) if _xml_local(d.tag) == "dependency" and _xml_texto(d, "artifactId")]
+
+
 def _pom_info(texto: str) -> dict:
     """Coordenadas, padre, propiedades, dependencyManagement y dependencias de un POM."""
     from defusedxml import ElementTree as ET
     raiz_x = ET.fromstring(texto)
-
-    def local(tag):
-        return tag.rsplit("}", 1)[-1]
-
-    def hijo(nodo, nombre):
-        for h in list(nodo) if nodo is not None else []:
-            if local(h.tag) == nombre:
-                return h
-        return None
-
-    def txt(nodo, nombre):
-        h = hijo(nodo, nombre)
-        return h.text.strip() if h is not None and h.text else None
-
-    padre = hijo(raiz_x, "parent")
-    info = {"groupId": txt(raiz_x, "groupId") or txt(padre, "groupId"), "artifactId": txt(raiz_x, "artifactId"),
-            "version": txt(raiz_x, "version") or txt(padre, "version"),
-            "parent": (txt(padre, "groupId"), txt(padre, "artifactId"), txt(padre, "version")) if padre is not None
-            else None, "props": {}, "managed": {}, "deps": []}
-    pr = hijo(raiz_x, "properties")
-    for p in list(pr) if pr is not None else []:
-        info["props"][local(p.tag)] = (p.text or "").strip()
-
-    def leer_deps(nodo):
-        salida = []
-        for d in list(nodo) if nodo is not None else []:
-            if local(d.tag) == "dependency" and txt(d, "artifactId"):
-                salida.append({"groupId": txt(d, "groupId"), "artifactId": txt(d, "artifactId"),
-                               "version": txt(d, "version"), "scope": txt(d, "scope"), "type": txt(d, "type")})
-        return salida
-    dm = hijo(raiz_x, "dependencyManagement")
-    for d in leer_deps(hijo(dm, "dependencies")):
+    padre = _xml_hijo(raiz_x, "parent")
+    info = {"groupId": _xml_texto(raiz_x, "groupId") or _xml_texto(padre, "groupId"),
+            "artifactId": _xml_texto(raiz_x, "artifactId"),
+            "version": _xml_texto(raiz_x, "version") or _xml_texto(padre, "version"),
+            "parent": (_xml_texto(padre, "groupId"), _xml_texto(padre, "artifactId"), _xml_texto(padre, "version"))
+            if padre is not None else None, "props": {}, "managed": {}, "deps": []}
+    for p in _xml_hijos(_xml_hijo(raiz_x, "properties")):
+        info["props"][_xml_local(p.tag)] = (p.text or "").strip()
+    dm = _xml_hijo(raiz_x, "dependencyManagement")
+    for d in _pom_dependencias(_xml_hijo(dm, "dependencies")):
         info["managed"][(d["groupId"], d["artifactId"])] = d
-    info["deps"] = leer_deps(hijo(raiz_x, "dependencies"))
+    info["deps"] = _pom_dependencias(_xml_hijo(raiz_x, "dependencies"))
     return info
 
 
-def pom_xml(texto: str, otros: Optional[dict] = None) -> Resultado:
-    """`pom.xml` con propiedades (``${x}``, ``${project.version}``…) del propio POM y de sus padres
-    si vienen en la misma importación (`otros`: ``"groupId:artifactId"`` → texto), y versiones de
-    `dependencyManagement` (propias, de los padres y de BOMs importados en la misma importación)."""
-    info = _pom_info(texto)
+#: Ámbito Maven → ámbito normalizado (el resto, incluido «compile», es «required»).
+_POM_SCOPE = {"test": "test", "provided": "optional", "system": "optional"}
+#: Profundidad máxima de la cadena de POM padres que se sigue.
+_POM_MAX_PADRES = 10
+#: Pasadas máximas de sustitución de ``${propiedad}`` anidadas.
+_POM_MAX_PASADAS = 5
+
+
+def _pom_otros(otros: Optional[dict]) -> dict:
+    """Los POM del mismo lote por ``"groupId:artifactId"`` (los rotos se ignoran)."""
     poms = {}
     for t in (otros or {}).values():
         try:
@@ -476,15 +500,24 @@ def pom_xml(texto: str, otros: Optional[dict] = None) -> Resultado:
         except Exception:  # noqa: BLE001 - un POM roto no impide leer el resto
             logging.getLogger(__name__).debug("pom_xml: excepcion ignorada", exc_info=True)
             continue
+    return poms
+
+
+def _pom_cadena(info: dict, poms: dict) -> list[dict]:
+    """El POM y sus padres presentes en el lote, del hijo hacia arriba (sin ciclos)."""
     cadena = [info]
     visto = set()
-    while cadena[-1]["parent"] and len(cadena) < 10:
+    while cadena[-1]["parent"] and len(cadena) < _POM_MAX_PADRES:
         g, a, _v = cadena[-1]["parent"]
         clave = f"{g}:{a}"
         if clave in visto or clave not in poms:
             break
         visto.add(clave)
         cadena.append(poms[clave])
+    return cadena
+
+
+def _pom_propiedades(cadena: list[dict], info: dict) -> dict:
     props: dict = {}
     for p in reversed(cadena):          # el hijo manda sobre el padre
         props.update(p["props"])
@@ -492,13 +525,20 @@ def pom_xml(texto: str, otros: Optional[dict] = None) -> Resultado:
                       "project.artifactId": p["artifactId"] or "", "pom.version": p["version"] or ""})
     if info["parent"]:
         props.update({"project.parent.version": info["parent"][2] or "", "parent.version": info["parent"][2] or ""})
+    return props
 
-    def resolver(v):
-        for _ in range(5):
-            if not v or "${" not in v:
-                break
-            v = re.sub(r"\$\{([^}]+)\}", lambda m: props.get(m.group(1), m.group(0)), v)
-        return v
+
+def _pom_resolver(v, props: dict):
+    """Sustituye ``${propiedad}`` (también anidadas); lo que no se conoce queda tal cual."""
+    for _ in range(_POM_MAX_PASADAS):
+        if not v or "${" not in v:
+            break
+        v = re.sub(r"\$\{([^}]+)\}", lambda m: props.get(m.group(1), m.group(0)), v)
+    return v
+
+
+def _pom_gestionadas(cadena: list[dict], poms: dict) -> dict:
+    """Versiones de `dependencyManagement` de la cadena y de los BOM importados que vengan en el lote."""
     gestionadas: dict = {}
     for p in reversed(cadena):
         for clave, d in p["managed"].items():
@@ -508,16 +548,28 @@ def pom_xml(texto: str, otros: Optional[dict] = None) -> Resultado:
                     gestionadas[c2] = d2.get("version")
                 continue
             gestionadas[clave] = d.get("version")
+    return gestionadas
+
+
+def pom_xml(texto: str, otros: Optional[dict] = None) -> Resultado:
+    """`pom.xml` con propiedades (``${x}``, ``${project.version}``…) del propio POM y de sus padres
+    si vienen en la misma importación (`otros`: ``"groupId:artifactId"`` → texto), y versiones de
+    `dependencyManagement` (propias, de los padres y de BOMs importados en la misma importación)."""
+    info = _pom_info(texto)
+    poms = _pom_otros(otros)
+    cadena = _pom_cadena(info, poms)
+    props = _pom_propiedades(cadena, info)
+    gestionadas = _pom_gestionadas(cadena, poms)
     componentes = []
     for d in info["deps"]:
-        g, a = resolver(d["groupId"]), resolver(d["artifactId"])
-        version = resolver(d["version"]) or resolver(gestionadas.get((d["groupId"], d["artifactId"])))
+        g, a = _pom_resolver(d["groupId"], props), _pom_resolver(d["artifactId"], props)
+        version = (_pom_resolver(d["version"], props)
+                   or _pom_resolver(gestionadas.get((d["groupId"], d["artifactId"])), props))
         if version and "${" in version:
             version = None
-        scope = {"test": "test", "provided": "optional", "system": "optional"}.get(d.get("scope") or "compile",
-                                                                                 "required")
+        scope = _POM_SCOPE.get(d.get("scope") or "compile", "required")
         componentes.append(_componente(a, version, "maven", g, scope=scope, ref=f"{g}:{a}"))
-    raiz = {"name": info["artifactId"], "version": resolver(info["version"])}
+    raiz = {"name": info["artifactId"], "version": _pom_resolver(info["version"], props)}
     return Resultado("pom.xml", raiz, componentes)
 
 
@@ -637,51 +689,115 @@ FORMATOS = ("cyclonedx", "spdx", "composer.lock", "package-lock.json", "yarn.loc
             "packages.lock.json")
 
 
+# Detección del formato. Cada regla: (valor de `formato` que lo fuerza, nombres de fichero que lo
+# delatan, firma del contenido o None, parseador). Se prueban en orden; gana la primera que encaja.
+
+def _firma_cyclonedx_json(datos: dict, base: str) -> bool:
+    return datos.get("bomFormat") == "CycloneDX"
+
+
+def _firma_spdx_json(datos: dict, base: str) -> bool:
+    return "spdxVersion" in datos
+
+
+def _firma_composer(datos: dict, base: str) -> bool:
+    return "packages" in datos and "content-hash" in datos
+
+
+def _firma_package_lock(datos: dict, base: str) -> bool:
+    return "lockfileVersion" in datos
+
+
+def _firma_pipfile(datos: dict, base: str) -> bool:
+    return "_meta" in datos and "default" in datos
+
+
+def _firma_spdx_tv(texto: str, base: str) -> bool:
+    return texto.lstrip().startswith("SPDXVersion:")
+
+
+def _firma_yarn(texto: str, base: str) -> bool:
+    return "# yarn lockfile v1" in texto[:200]
+
+
+def _firma_gemfile(texto: str, base: str) -> bool:
+    return texto.startswith("GEM\n")
+
+
+def _firma_go_mod(texto: str, base: str) -> bool:
+    return texto.lstrip().startswith("module ")
+
+
+def _firma_go_sum(texto: str, base: str) -> bool:
+    return bool(re.search(r"^\S+ v[\d.]+\S*(/go\.mod)? h1:", texto, re.M))
+
+
+def _firma_requirements(texto: str, base: str) -> bool:
+    return base.endswith(".txt") or base.startswith("requirements")
+
+
+_REGLAS_JSON = (
+    ("cyclonedx", (), _firma_cyclonedx_json, cyclonedx_json),
+    ("spdx", (), _firma_spdx_json, spdx_json),
+    ("composer.lock", ("composer.lock",), _firma_composer, composer_lock),
+    ("package-lock.json", ("package-lock.json", "npm-shrinkwrap.json"), _firma_package_lock, package_lock),
+    ("pipfile.lock", ("pipfile.lock",), _firma_pipfile, pipfile_lock),
+    ("packages.lock.json", ("packages.lock.json",), None, nuget_lock),
+)
+
+_REGLAS_TEXTO = (
+    ("spdx", (), _firma_spdx_tv, spdx_tag_value),
+    ("yarn.lock", ("yarn.lock",), _firma_yarn, yarn_lock),
+    ("poetry.lock", ("poetry.lock",), None, poetry_lock),
+    ("cargo.lock", ("cargo.lock",), None, cargo_lock),
+    ("gemfile.lock", ("gemfile.lock",), _firma_gemfile, gemfile_lock),
+    ("go.mod", ("go.mod",), _firma_go_mod, go_mod),
+    ("go.sum", ("go.sum",), _firma_go_sum, go_sum),
+    ("requirements.txt", (), _firma_requirements, requirements_txt),
+)
+
+
+def _parseador_por_reglas(reglas, contenido, f: str, base: str):
+    """El parseador de la primera regla que encaja (por formato pedido, nombre o firma); None si ninguna."""
+    for formato, nombres, firma, parseador in reglas:
+        if f == formato or base in nombres or (firma is not None and firma(contenido, base)):
+            return parseador
+    return None
+
+
+def _parseador_xml(texto: str, f: str, base: str):
+    cabecera = texto[:2000]
+    if "<project" in cabecera and ("maven" in cabecera or base == "pom.xml" or f == "pom.xml"):
+        return pom_xml
+    if "cyclonedx" in cabecera.lower() or f == "cyclonedx":
+        return cyclonedx_xml
+    return None
+
+
+def _json_o_none(texto: str):
+    if not texto.lstrip().startswith(("{", "[")):
+        return None
+    try:
+        return json.loads(texto)
+    except json.JSONDecodeError:
+        return None
+
+
 def leer(contenido: bytes | str, nombre: Optional[str] = None, formato: Optional[str] = None) -> Resultado:
     """Detecta el formato (por `formato`, por el nombre del fichero o por el contenido) y lo parsea."""
     texto = contenido.decode("utf-8-sig", errors="replace") if isinstance(contenido, bytes) else contenido
     base = (nombre or "").replace("\\", "/").rsplit("/", 1)[-1].lower()
     f = (formato or "").lower()
-    datos = None
-    if texto.lstrip().startswith(("{", "[")):
-        try:
-            datos = json.loads(texto)
-        except json.JSONDecodeError:
-            datos = None
+    datos = _json_o_none(texto)
     if isinstance(datos, dict):
-        if f == "cyclonedx" or datos.get("bomFormat") == "CycloneDX":
-            return cyclonedx_json(datos)
-        if f == "spdx" or "spdxVersion" in datos:
-            return spdx_json(datos)
-        if f == "composer.lock" or base == "composer.lock" or ("packages" in datos and "content-hash" in datos):
-            return composer_lock(datos)
-        if f == "package-lock.json" or base in ("package-lock.json", "npm-shrinkwrap.json") or "lockfileVersion" in datos:
-            return package_lock(datos)
-        if f == "pipfile.lock" or base == "pipfile.lock" or ("_meta" in datos and "default" in datos):
-            return pipfile_lock(datos)
-        if f == "packages.lock.json" or base == "packages.lock.json":
-            return nuget_lock(datos)
-    if texto.lstrip().startswith("<"):
-        if "<project" in texto[:2000] and ("maven" in texto[:2000] or base == "pom.xml" or f == "pom.xml"):
-            return pom_xml(texto)
-        if "cyclonedx" in texto[:2000].lower() or f == "cyclonedx":
-            return cyclonedx_xml(texto)
-    if f == "spdx" or texto.lstrip().startswith("SPDXVersion:"):
-        return spdx_tag_value(texto)
-    if f == "yarn.lock" or base == "yarn.lock" or "# yarn lockfile v1" in texto[:200]:
-        return yarn_lock(texto)
-    if f == "poetry.lock" or base == "poetry.lock":
-        return poetry_lock(texto)
-    if f == "cargo.lock" or base == "cargo.lock":
-        return cargo_lock(texto)
-    if f == "gemfile.lock" or base == "gemfile.lock" or texto.startswith("GEM\n"):
-        return gemfile_lock(texto)
-    if f == "go.mod" or base == "go.mod" or texto.lstrip().startswith("module "):
-        return go_mod(texto)
-    if f == "go.sum" or base == "go.sum" or re.search(r"^\S+ v[\d.]+\S*(/go\.mod)? h1:", texto, re.M):
-        return go_sum(texto)
-    if f == "requirements.txt" or base.endswith(".txt") or base.startswith("requirements"):
-        return requirements_txt(texto)
+        parseador = _parseador_por_reglas(_REGLAS_JSON, datos, f, base)
+        if parseador is not None:
+            return parseador(datos)
+    parseador = _parseador_xml(texto, f, base) if texto.lstrip().startswith("<") else None
+    if parseador is None:
+        parseador = _parseador_por_reglas(_REGLAS_TEXTO, texto, f, base)
+    if parseador is not None:
+        return parseador(texto)
     if "[[package]]" in texto:
         return poetry_lock(texto) if "python-versions" in texto or "[metadata]" in texto else cargo_lock(texto)
     raise FormatoNoReconocido(nombre or formato or "?")
