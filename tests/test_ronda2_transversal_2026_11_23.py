@@ -217,27 +217,18 @@ def test_docusign_ya_no_dice_ok_sin_verificar_nada(monkeypatch, db):
     assert not r["ok"] and r["verificado"] == "nada"
 
 
-def test_la_prueba_de_salesforce_dice_que_verifico_y_que_no_hay_salida(monkeypatch, db):
+def test_la_prueba_de_salesforce_dice_que_verifico_y_si_puede_escribir(monkeypatch, db):
+    # 09-12-2026 (PENDIENTE 42, segunda parte): la salida existe; la prueba dice si el usuario puede
+    # crear y editar oportunidades (`describe`), sin escribir nada.
     from app.services import salesforce_service as sf
-    vistas = []
-
-    class _Cliente:
-        def __init__(self, **k):
-            pass
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def get(self, url, params=None, headers=None):
-            vistas.append(url.rsplit("/", 1)[-1])
-            return SimpleNamespace(status_code=200)
+    from tests.conectores_dobles import Doble, Resp
     monkeypatch.setattr(sf, "preparar_sincronizacion", lambda db, i, o: (None, "https://x.my.salesforce.com", "t"))
-    from app.core import outbound_url
-    monkeypatch.setattr(outbound_url, "cliente_httpx", _Cliente)
-    monkeypatch.setattr(outbound_url, "validate_outbound_url", lambda url, **k: url)
-    r = sf.probar_conexion(db, "inst", "1")
-    assert r["ok"] and r["verificado"] == "credencial_y_uso" and r["salida"] == "no_implementada"
-    assert vistas == ["limits", "query"]
+    monkeypatch.setattr(sf, "_instancia_y_config", lambda db, i, o: (
+        SimpleNamespace(id="inst", organization_id="1"), {"instance_url": "https://x.my.salesforce.com",
+                                                          "access_token": "t"}))
+    http = Doble([("GET", r"/limits$", Resp(200, {})), ("GET", r"/query$", Resp(200, {"records": []})),
+                  ("GET", r"/describe$", Resp(200, {"createable": True, "updateable": False}))])
+    r = sf.probar_conexion(db, "inst", "1", http=http)
+    assert r["ok"] and r["verificado"] == "credencial_y_uso" and r["salida"] is False
+    assert [u.rsplit("/", 1)[-1] for _, u, _ in http.hechas] == ["limits", "query", "describe"]
+    assert all(m == "GET" for m, _, _ in http.hechas)

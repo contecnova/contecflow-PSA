@@ -22,24 +22,25 @@ def test_salesforce_connection(
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
     """23-11-2026: credencial (`/limits`) y lectura de oportunidades contra la
-    instancia real; dice qué ha verificado (`verificado`) y que la salida no
-    existe. docs/integraciones/pruebas_de_conexion.md."""
+    instancia real; dice qué ha verificado (`verificado`) y, desde el 09-12-2026, si
+    el usuario puede crear y editar oportunidades (`salida`, para la salida y lo
+    bidireccional). docs/integraciones/pruebas_de_conexion.md."""
     org_id = getattr(current_user, "organization_id", None)
     return APIResponse.ok(data=salesforce_service.probar_conexion(db, instance_id, org_id))
 
 
 @router.post(
     "/integrations/salesforce/sync-opportunities",
-    summary="Traer oportunidades de Salesforce al pipeline (solo entrada)",
+    summary="Sincronizar oportunidades con Salesforce (entrada, salida o bidireccional)",
 )
 def sync_salesforce_opportunities(
     instance_id: str = Query(..., description="IntegrationInstance ID for Salesforce"),
-    direction: str = Query(default="inbound", description="inbound (la salida no existe: 422)"),
+    direction: str = Query(default="inbound", description="inbound | outbound | bidirectional"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
     org_id = getattr(current_user, "organization_id", None)
-    # 09-12-2026 (PENDIENTE 42): «outbound» y «bidirectional» se aceptaban y no hacían nada.
+    # 09-12-2026 (PENDIENTE 42): «outbound» y «bidirectional» hacen lo que dicen (salesforce_service).
     from app.services.marketplace_service import sentido_para
     direction = sentido_para("salesforce", direction)
     # Las comprobaciones (instancia, conector, credenciales) siguen en la
