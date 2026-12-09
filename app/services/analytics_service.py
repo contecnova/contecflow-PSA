@@ -211,19 +211,18 @@ def get_hours_by_week(weeks: int, current_user, db) -> dict:
 
 # ── Advanced utilization ──────────────────────────────────────────────────────
 
-def _horas_reservadas(db: Session, user_id, desde, hasta, project_ids) -> float:
-    """Horas de reserva **firme** de una persona que caen dentro de una ventana.
+def _reservas_firmes(db: Session, user_ids: list, desde, hasta, project_ids) -> dict:
+    """Las reservas **firmes** de varias personas que tocan `[desde, hasta]`, por persona (una consulta).
 
-    Auditoría 2026-09 (hallazgo 18): este bucle estaba escrito **dos veces**
-    dentro de `get_advanced_utilization` —una para la semana en curso y otra
-    para cada semana proyectada— con la misma aritmética de solapamiento.
-
-    Sólo cuentan las reservas `hard`: las blandas son intenciones, no compromiso
-    de capacidad. El `+1` del solapamiento es porque los dos extremos del rango
-    están incluidos: una reserva de lunes a lunes es un día, no cero.
+    Punto 41 (09-12-2026, caso 8 de RENDIMIENTO): antes, una consulta por persona y por semana
+    (`_horas_reservadas`): 1 + 4 consultas por persona con 4 semanas de proyección.
+    Sólo cuentan las reservas `hard`: las blandas son intenciones, no compromiso de capacidad.
     """
-    q = db.query(ResourceBooking).filter(
-        ResourceBooking.user_id == user_id,
+    if not user_ids:
+        return {}
+    q = db.query(ResourceBooking.user_id, ResourceBooking.start_date, ResourceBooking.end_date,
+                 ResourceBooking.hours_per_day).filter(
+        ResourceBooking.user_id.in_(user_ids),
         ResourceBooking.booking_type == BookingType.hard,
         ResourceBooking.start_date <= hasta,
         ResourceBooking.end_date >= desde,
@@ -231,9 +230,22 @@ def _horas_reservadas(db: Session, user_id, desde, hasta, project_ids) -> float:
     # Auditoría 22-11-2026 (A11): `[]` (proyecto ajeno o inexistente) es «ninguno», no «todos».
     if project_ids is not None:
         q = q.filter(ResourceBooking.project_id.in_(project_ids))
+    por_persona: dict = {}
+    for r in q.all():
+        por_persona.setdefault(r.user_id, []).append(r)
+    return por_persona
 
+
+def _horas_reservadas(reservas: list, desde, hasta) -> float:
+    """Horas de las `reservas` de una persona que caen dentro de la ventana `[desde, hasta]`.
+
+    Auditoría 2026-09 (hallazgo 18): la aritmética de solapamiento, una sola vez. El `+1` es porque los
+    dos extremos del rango están incluidos: una reserva de lunes a lunes es un día, no cero.
+    """
     horas = 0.0
-    for reserva in q.all():
+    for reserva in reservas:
+        if reserva.start_date > hasta or reserva.end_date < desde:
+            continue
         dias = (min(hasta, reserva.end_date) - max(desde, reserva.start_date)).days + 1
         if dias > 0:
             horas += dias * float(reserva.hours_per_day or 0)
@@ -246,26 +258,16 @@ def _porcentaje(parte: float, total: float) -> float:
 
 
 def _fila_de_utilizacion(db: Session, usuario, *, period_start, period_end,
-                         weeks_ahead: int, project_ids) -> dict:
-    """La utilización de una persona: la semana en curso y las proyectadas."""
+                         weeks_ahead: int, horas_reales: float, reservas: list) -> dict:
+    """La utilización de una persona: la semana en curso y las proyectadas (sin consultas por semana)."""
     capacidad = float(capacidad_semanal(db, usuario))
-
-    horas_q = db.query(func.sum(Imputation.hours)).filter(
-        Imputation.user_id == usuario.id,
-        Imputation.date >= period_start,
-        Imputation.date <= period_end,
-    )
-    if project_ids is not None:   # A11
-        horas_q = horas_q.filter(Imputation.project_id.in_(project_ids))
-    horas_reales = float(horas_q.scalar() or 0.0)
-
-    reservadas = _horas_reservadas(db, usuario.id, period_start, period_end, project_ids)
+    reservadas = _horas_reservadas(reservas, period_start, period_end)
 
     proyectadas = []
     for i in range(1, weeks_ahead + 1):
         inicio = period_start + timedelta(days=7 * i)
         fin = inicio + timedelta(days=6)
-        semana = _horas_reservadas(db, usuario.id, inicio, fin, project_ids)
+        semana = _horas_reservadas(reservas, inicio, fin)
         proyectadas.append({
             "week_start": str(inicio),
             "booked_hours": round(semana, 1),
@@ -284,6 +286,20 @@ def _fila_de_utilizacion(db: Session, usuario, *, period_start, period_end,
         "booked_utilization_pct": _porcentaje(reservadas, capacidad),
         "projected": proyectadas,
     }
+
+
+def _horas_imputadas_por_persona(db: Session, user_ids: list, desde, hasta, project_ids) -> dict:
+    """Horas imputadas de cada persona en `[desde, hasta]` (una consulta `GROUP BY user_id`)."""
+    if not user_ids:
+        return {}
+    q = db.query(Imputation.user_id, func.sum(Imputation.hours)).filter(
+        Imputation.user_id.in_(user_ids),
+        Imputation.date >= desde,
+        Imputation.date <= hasta,
+    )
+    if project_ids is not None:   # A11
+        q = q.filter(Imputation.project_id.in_(project_ids))
+    return {uid: float(h or 0.0) for uid, h in q.group_by(Imputation.user_id).all()}
 
 
 def get_advanced_utilization(weeks_ahead: int, project_id, project_type, client_id,
@@ -317,12 +333,17 @@ def get_advanced_utilization(weeks_ahead: int, project_id, project_type, client_
     if current_user.organization_id:
         usuarios_q = usuarios_q.filter(User.organization_id == current_user.organization_id)
 
+    usuarios = usuarios_q.all()
+    ids = [u.id for u in usuarios]
+    # Punto 41 (caso 8): dos consultas para todo el equipo en vez de 2 + semanas por persona.
+    horas = _horas_imputadas_por_persona(db, ids, period_start, period_end, project_ids)
+    reservas = _reservas_firmes(db, ids, period_start, period_end + timedelta(days=7 * weeks_ahead), project_ids)
     filas = [
         _fila_de_utilizacion(
-            db, u, period_start=period_start, period_end=period_end,
-            weeks_ahead=weeks_ahead, project_ids=project_ids,
+            db, u, period_start=period_start, period_end=period_end, weeks_ahead=weeks_ahead,
+            horas_reales=horas.get(u.id, 0.0), reservas=reservas.get(u.id, []),
         )
-        for u in usuarios_q.all()
+        for u in usuarios
     ]
     filas.sort(key=lambda f: f["actual_utilization_pct"], reverse=True)
 

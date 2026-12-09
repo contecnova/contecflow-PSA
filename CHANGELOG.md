@@ -36,6 +36,15 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Rendimiento de paneles, pantallas pesadas, agregados, capacidad e IA (PENDIENTE 41, 09-12-2026)
+
+Sin cambios de resultado (respuestas comparadas byte a byte antes y después) ni de operación. Cifras medidas en
+[docs/propuestas/RENDIMIENTO.md](docs/propuestas/RENDIMIENTO.md#resultado-del-punto-41-09-12-2026-casos-3-4-7-8-y-5);
+cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`.
+
+- **Capacidad (caso 8).** La utilización avanzada del equipo hacía 2 + semanas consultas por persona (84 con 13
+  personas); ahora 8 fijas. La vista de capacidad calcula la capacidad de cada persona una vez, no una por semana.
+
 ## BPM: las 29 plantillas del frontend sin sembrar, resueltas (PENDIENTE 38, 09-12-2026)
 
 - **Antes:** el catálogo del BPM enseñaba a todas las empresas 29 diagramas que el backend no sembraba (sin pasos

@@ -1,0 +1,248 @@
+"""Rendimiento, punto 41 de PENDIENTE (casos 3, 4, 7, 8 y 5 de `docs/propuestas/RENDIMIENTO.md`).
+
+Cada ruta o función arreglada queda aquí con su **tope de consultas** medido con un contador
+`before_cursor_execute` sobre el motor de la suite, y con datos sembrados a dos volúmenes (2 y 8 de cada cosa):
+el número de consultas **no puede crecer con los datos** (sin consultas por fila, semana o mes) y no puede pasar
+de su techo. Las cifras antes/después están en `docs/propuestas/RENDIMIENTO.md` («Resultado del punto 41»).
+
+Con `MEDIR41_VOLCADO=<carpeta>` cada caso guarda su respuesta (sin marcas de tiempo ni ids aleatorios) para
+compararla byte a byte entre el código de antes y el de después (regla 2 del plan).
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import time
+from pathlib import Path
+
+import pytest
+from sqlalchemy import Boolean, Date, DateTime, Enum, Float, Integer, JSON, Numeric
+from sqlalchemy import event as sa_event
+from sqlalchemy import inspect as sa_inspect
+
+from tests.conftest import auth, engine
+
+HOY = dt.date.today()
+
+
+# ── Semillas deterministas (mismos datos en cada pasada, para comparar respuestas) ──────────────
+
+class _Sembrador:
+    def __init__(self, db, pref):
+        self.db = db
+        self.n = 0
+        self.pref = pref
+
+    def nuevo(self, modelo, **campos):
+        from app.services.settings_service.catalogos_de_clave import CATALOGOS, _VIGILADOS
+        claves = {atr: CATALOGOS[cat][1][0][0] for _m, nombre, atr, cat in _VIGILADOS if nombre == modelo.__name__}
+        for col in sa_inspect(modelo).columns:
+            if col.key in campos:
+                continue
+            if col.key in claves and not col.nullable:
+                campos[col.key] = claves[col.key]
+                continue
+            if col.nullable or col.default is not None or col.server_default is not None or col.foreign_keys:
+                continue
+            self.n += 1
+            t = col.type
+            if col.primary_key:
+                if not isinstance(t, Integer):
+                    campos[col.key] = f"p41-{self.pref}{modelo.__tablename__}-{self.n}"
+                continue
+            if isinstance(t, Enum):
+                campos[col.key] = list(t.enum_class)[0] if t.enum_class else t.enums[0]
+            elif isinstance(t, Boolean):
+                campos[col.key] = False
+            elif isinstance(t, Integer):
+                campos[col.key] = 1
+            elif isinstance(t, (Float, Numeric)):
+                campos[col.key] = 1.0
+            elif isinstance(t, DateTime):
+                campos[col.key] = dt.datetime.combine(HOY, dt.time(9, 0), tzinfo=dt.timezone.utc)
+            elif isinstance(t, Date):
+                campos[col.key] = HOY
+            elif isinstance(t, JSON):
+                campos[col.key] = {}
+            else:
+                campos[col.key] = f"v{self.pref}{self.n}"
+        atributos = set(sa_inspect(modelo).attrs.keys())
+        fila = modelo(**{k: v for k, v in campos.items() if k in atributos})
+        self.db.add(fila)
+        self.db.flush()
+        return fila
+
+
+def sembrar(db, n: int, pref: str = "a") -> dict:
+    """`n` personas, proyectos (con `n` tareas e imputaciones en 8 semanas), tickets, entradas de ingresos,
+    reservas, planes de capacidad y un cliente con `n` licencias y contratos enlazados."""
+    from tests.conftest import usuario_de_prueba
+    from app.models.clients import Client, ClientContractLink, ClientLicenseLink
+    from app.models.imputation import Imputation
+    from app.models.project import Project
+    from app.models.task import Task
+    s = _Sembrador(db, pref)
+    personas = [usuario_de_prueba(db, f"p41-{pref}u{i}", 1) for i in range(n)]
+    for i, u in enumerate(personas):
+        u.full_name = f"Persona {pref}{i}"
+        u.weekly_capacity_hours = None if i % 2 else 40.0  # sin la suya: la de la empresa (ajuste)
+    cliente = db.get(Client, "p41-cliente") or s.nuevo(Client, id="p41-cliente", name="Cliente 41",
+                                                       created_by="admin-test-id", is_active=True)
+    proyectos = []
+    for i in range(n):
+        p = s.nuevo(Project, id=f"p41-{s.pref}proy-{i}", name=f"Proyecto {s.pref}{i}", code=f"P41-{s.pref}{i}", owner_id="pm-test-id",
+                    client_id=cliente.id, budget_amount=1000.0 * (i + 1), start_date=HOY - dt.timedelta(days=60),
+                    end_date_planned=HOY + dt.timedelta(days=7 * i))
+        proyectos.append(p)
+        for j in range(n):
+            t = s.nuevo(Task, id=f"p41-{s.pref}t-{i}-{j}", title=f"T{j}", project_id=p.id,
+                        assignee_id=personas[j % n].id, reporter_id="pm-test-id",
+                        status="done" if j % 3 == 0 else "todo", due_date=HOY - dt.timedelta(days=j))
+            for k in range(8):
+                s.nuevo(Imputation, id=f"p41-{s.pref}i-{i}-{j}-{k}", user_id=personas[(j + k) % n].id, project_id=p.id,
+                        task_id=t.id, date=HOY - dt.timedelta(days=7 * k + j % 5), hours=1.0 + (k % 4) * 2.5)
+    _sembrar_tickets(s, n, proyectos, cliente, personas)
+    _sembrar_ingresos(s, n, proyectos)
+    _sembrar_reservas(s, n, proyectos, personas)
+    _sembrar_enlaces(s, n, cliente, proyectos)
+    db.commit()
+    return {"cliente": cliente.id, "proyecto": proyectos[0].id, "proyectos": [p.id for p in proyectos],
+            "personas": [u.id for u in personas]}
+
+
+def _sembrar_tickets(s, n, proyectos, cliente, personas):
+    from app.models.service_desk.tickets import Ticket
+    ahora = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    for i in range(n):
+        s.nuevo(Ticket, id=f"p41-{s.pref}tk-{i}", number=f"TK-41-{s.pref}{i}", title=f"Ticket {i}", project_id=proyectos[i].id,
+                client_id=cliente.id, requester_user_id="dev-test-id",
+                assigned_to_user_id=personas[i].id if i % 2 else None,
+                status="in_progress" if i % 3 else "resolved", priority=["p1_critical", "p2_high", "p3_medium", "p4_low"][i % 4],
+                created_at=ahora - dt.timedelta(hours=5 * i + 1),
+                sla_resolution_due=ahora + dt.timedelta(hours=3 * i - 4),
+                resolved_at=ahora - dt.timedelta(hours=1) if i % 3 == 0 else None)
+
+
+def _sembrar_ingresos(s, n, proyectos):
+    from app.models.revenue import RevenueContract, RevenueEntry, EntryType
+    tipos = list(EntryType)
+    for i, p in enumerate(proyectos):
+        contrato = s.nuevo(RevenueContract, id=f"p41-{s.pref}rc-{i}", project_id=p.id,
+                           contract_value=10000.0, is_active=True)
+        for mes in range(1, 7):
+            s.nuevo(RevenueEntry, id=f"p41-{s.pref}re-{i}-{mes}", rev_contract_id=contrato.id,
+                    entry_type=tipos[(i + mes) % len(tipos)], amount=100.0 + i * 10 + mes,
+                    period_year=HOY.year, period_month=mes + i % 6)
+
+
+def _sembrar_reservas(s, n, proyectos, personas):
+    from app.models.financial import CapacityPlan
+    from app.models.bookings import ResourceBooking, BookingType
+    lunes = HOY - dt.timedelta(days=HOY.weekday())
+    for i, u in enumerate(personas):
+        for k in range(3):
+            s.nuevo(ResourceBooking, id=f"p41-{s.pref}rb-{i}-{k}", user_id=u.id, project_id=proyectos[(i + k) % n].id,
+                    booking_type=BookingType.hard if k % 2 == 0 else list(BookingType)[-1],
+                    start_date=lunes + dt.timedelta(days=7 * k), end_date=lunes + dt.timedelta(days=7 * k + 9),
+                    hours_per_day=2.0 + k)
+            s.nuevo(CapacityPlan, id=f"p41-{s.pref}cp-{i}-{k}", user_id=u.id, project_id=proyectos[(i + k) % n].id,
+                    week_start=lunes + dt.timedelta(days=7 * k), planned_hours=10.0 + k)
+
+
+def _sembrar_enlaces(s, n, cliente, proyectos):
+    from app.models.alm import ALMLicense
+    from app.models.clients import ClientContractLink, ClientLicenseLink
+    from app.models.pipeline import Contract
+    from app.models.enterprise import Subcontractor
+    proveedor = s.nuevo(Subcontractor, id=f"p41-{s.pref}sub", name="Proveedor 41", code=f"SUB-P41{s.pref}", roles=["fabricante"])
+    for i in range(n):
+        lic = s.nuevo(ALMLicense, id=f"p41-{s.pref}lic-{i}", name=f"Licencia {i}", vendor_id=proveedor.id,
+                      expiry_date=HOY + dt.timedelta(days=20 * (i + 1)))
+        s.nuevo(ClientLicenseLink, id=f"p41-{s.pref}cll-{i}", license_id=lic.id, client_id=cliente.id, is_active=True)
+        con = s.nuevo(Contract, id=f"p41-{s.pref}con-{i}", client_name="Cliente 41", total_amount=500.0 * (i + 1),
+                    project_id=proyectos[i].id)
+        s.nuevo(ClientContractLink, id=f"p41-{s.pref}ccl-{i}", contract_id=con.id, client_id=cliente.id, is_active=True)
+
+
+# ── Medida ────────────────────────────────────────────────────────────────────
+
+#: Claves que cambian en cada ejecución (hora, ids aleatorios, tiempos): fuera de la comparación.
+_VOLATILES = {"generated_at", "timestamp", "pregunta_id", "ms", "frescura", "recibo", "id_de_recibo",
+              "created_at", "linked_at", "cargado_en"}
+
+
+def _sin_volatiles(x):
+    if isinstance(x, dict):
+        return {k: _sin_volatiles(v) for k, v in x.items() if k not in _VOLATILES}
+    if isinstance(x, list):
+        return [_sin_volatiles(v) for v in x]
+    return x
+
+
+def volcar(nombre: str, datos) -> None:
+    carpeta = os.environ.get("MEDIR41_VOLCADO")
+    if carpeta:
+        Path(carpeta).mkdir(parents=True, exist_ok=True)
+        Path(carpeta, f"{nombre}.json").write_text(
+            json.dumps(_sin_volatiles(datos), sort_keys=True, ensure_ascii=False, indent=1, default=str))
+
+
+def contar(funcion):
+    """(consultas, segundos, resultado) de `funcion()`."""
+    cuenta = {"n": 0}
+
+    def _sumar(*_a, **_k):
+        cuenta["n"] += 1
+
+    sa_event.listen(engine, "before_cursor_execute", _sumar)
+    t = time.perf_counter()
+    try:
+        r = funcion()
+    finally:
+        sa_event.remove(engine, "before_cursor_execute", _sumar)
+    return cuenta["n"], time.perf_counter() - t, r
+
+
+def medir_ruta(client, metodo, ruta, cabeceras, **kw):
+    getattr(client, metodo)(ruta, headers=cabeceras, **kw)  # la primera calienta las cachés de ajustes
+    n, seg, r = contar(lambda: getattr(client, metodo)(ruta, headers=cabeceras, **kw))
+    assert r.status_code == 200, f"{ruta}: {r.status_code} {r.text[:300]}"
+    return n, seg, r.json()
+
+
+def informar(caso: str, medidas: list) -> None:
+    linea = f"{caso}: " + " | ".join(f"n={v}: {q} consultas {s * 1000:.0f} ms" for v, q, s in medidas)
+    carpeta = os.environ.get("MEDIR41_VOLCADO")
+    if carpeta:
+        with open(Path(carpeta, "medidas.txt"), "a", encoding="utf-8") as f:
+            f.write(linea + "\n")
+
+
+# ── Casos 4, 7 y 8: rutas ──────────────────────────────────────────────────────
+
+#: (nombre, método, ruta, techo de consultas con el volumen mayor). Antes → después, con 2 → 8 de cada cosa.
+RUTAS = [
+    # Caso 8, capacidad: utilización avanzada 48 → 84 consultas antes (2 + semanas por persona), 8 → 8 después.
+    # La vista y la disponibilidad ya no crecían (la capacidad sale de la caché de ajustes); ahora se calcula una
+    # vez por persona y no una por semana: 7 y 6 consultas, igual que antes.
+    ("capacidad_vista", "get", "/api/v1/capacity/overview?weeks=8", 7),
+    ("capacidad_disponible", "get", "/api/v1/capacity/availability?weeks=4", 6),
+    ("utilizacion_avanzada", "get", "/api/v1/analytics/utilization/advanced?weeks_ahead=4", 8),
+]
+
+
+@pytest.mark.parametrize("nombre,metodo,ruta,techo", RUTAS, ids=[r[0] for r in RUTAS])
+def test_la_ruta_no_crece_con_los_datos(nombre, metodo, ruta, techo, client, admin_token, db):
+    cabeceras = auth(admin_token)
+    medidas = []
+    ctx = sembrar(db, 2, "a")
+    for n, pref in ((2, None), (8, "b")):
+        if pref:
+            sembrar(db, 6, pref)
+        q, seg, cuerpo = medir_ruta(client, metodo, ruta.format(**ctx), cabeceras)
+        medidas.append((n, q, seg))
+    volcar(nombre, cuerpo)
+    informar(nombre, medidas)
+    assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
+    assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"

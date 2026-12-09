@@ -45,3 +45,18 @@ Esfuerzo: S < 1 h · M 1–3 h · L > 3 h. Impacto: lo que gana el usuario en co
 4. **Caso 6** al final, con datos de volumen real, porque es el que más consumidores toca.
 
 Estimación total: **3–4 jornadas**, cada caso medido, comparado y con sus tests.
+
+## Resultado del punto 41 (09-12-2026): casos 3, 4, 7, 8 y 5
+
+Método: el de arriba. Consultas contadas con `before_cursor_execute` sobre el motor de la suite (SQLite, usuario
+administrador de empresa, cachés de ajustes calientes) con datos sembrados deterministas a dos volúmenes: 2 y 8 de
+cada cosa (personas, proyectos con 8 tareas y 64 imputaciones cada uno, tickets, contratos de ingresos con 6 meses,
+reservas, planes, licencias y contratos enlazados). Respuesta guardada antes y después y comparada byte a byte
+(sin marcas de tiempo ni ids aleatorios): **idéntica** en todos los casos salvo donde se dice. Vigilante:
+`tests/test_rendimiento_punto_41.py` (el número de consultas no crece con los datos y no pasa de su techo).
+
+| Caso | Ruta o función | Antes (2 → 8) | Después (2 → 8) | Arreglo |
+|---|---|---|---|---|
+| 8 | `GET /analytics/utilization/advanced` | 48 → 84 consultas, 176 → 289 ms | 8 → 8, 31 → 39 ms | Horas imputadas con un `GROUP BY user_id` y reservas firmes de toda la ventana en una consulta; el solapamiento por semana se calcula en memoria |
+| 8 | `GET /capacity/overview` | 7 → 7 | 7 → 7 | La capacidad se calculaba por semana (sin consulta: sale de la caché de ajustes); ahora una vez por persona |
+| 8 | `GET /capacity/availability` | 6 → 6 | 6 → 6 | Ya estaba bien; queda vigilada |

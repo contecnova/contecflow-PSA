@@ -69,13 +69,14 @@ def get_capacity_overview(
 
     result = []
     for user in users:
+        # Punto 41 (caso 8): la capacidad de la persona, una vez (antes, una por semana y otra para la fila).
+        capacity = capacidad_semanal(db, user)
         weeks_data = []
         for ws in week_list:
             key = (user.id, str(ws))
             is_past = ws < today - timedelta(days=today.weekday())
             actual = actual_by_user_week.get(key, 0)
             planned = planned_by_user_week.get(key, 0)
-            capacity = capacidad_semanal(db, user)
             hours = actual if is_past else planned
             load_pct = round((hours / capacity) * 100, 1) if capacity > 0 else 0
             weeks_data.append({
@@ -92,7 +93,7 @@ def get_capacity_overview(
             "user_name": user.full_name,
             "department": user.department,
             "role": user.role,
-            "capacity": capacidad_semanal(db, user),
+            "capacity": capacity,
             "weeks": weeks_data,
         })
 

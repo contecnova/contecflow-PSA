@@ -420,11 +420,11 @@ app/services/analitica/salida/cifras.py:abiertos = db.query(func.count(Project.i
 app/services/analitica/salida/cifras.py:db.query(Ticket.created_at, Ticket.resolved_at, Ticket.status, Ticket.sla_resolution_status)  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/analitica/salida/cifras.py:db.query(mes_factura, func.sum(Invoice.total))  ## revisado 08-12-2026 (PENDIENTE 33): por id o en peticion/tarea de una empresa; lo acotan el filtro de empresa de la sesion (sin contexto: cerrar) y RLS
 app/services/analytics_service.py:db.query(ResourceUtilizationSnapshot)
-app/services/analytics_service.py:horas_q = db.query(func.sum(Imputation.hours)).filter(
 app/services/analytics_service.py:q = db.query(Document).filter(Document.created_at >= cutoff_dt, Document.is_archived == False,  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/analytics_service.py:q = db.query(Imputation)
 app/services/analytics_service.py:q = db.query(Imputation).filter(and_(Imputation.user_id == user_id, Imputation.date >= cutoff_date))  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
-app/services/analytics_service.py:q = db.query(ResourceBooking).filter(
+app/services/analytics_service.py:q = db.query(Imputation.user_id, func.sum(Imputation.hours)).filter(  ## revisado 09-12-2026 (punto 41): lote por personas ya acotadas a la empresa (IN de ids); filtro de sesion y RLS
+app/services/analytics_service.py:q = db.query(ResourceBooking.user_id, ResourceBooking.start_date, ResourceBooking.end_date,  ## revisado 09-12-2026 (punto 41): lote por personas ya acotadas a la empresa (IN de ids); filtro de sesion y RLS
 app/services/analytics_service.py:q = db.query(func.sum(Imputation.hours)).join(
 app/services/analytics_service.py:return db.query(User).filter(User.is_active == True).all()
 app/services/approval_engine/_base.py:candidates = db.query(ApprovalWorkflow).filter(
