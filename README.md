@@ -1643,7 +1643,7 @@ Para **crear o restablecer** el admin sin borrar nada (también en producción):
 1. `GET /health` → 200 y `GET /ready` → 200 con `db` y `redis` en `ok`.
 2. `python -m alembic current` igual a `python -m alembic heads`.
 3. `curl -H "Authorization: Bearer $METRICS_AUTH_TOKEN" http://api:8000/metrics` → 200; sin cabecera → 401.
-4. `python scripts/smoke_check.py`: entra como `admin` (contraseña en `SMOKE_ADMIN_PASS` o `DEFAULT_USER_PASSWORD`) y crea un ticket sin cliente. Apunta a `http://127.0.0.1:8000`: en Docker, la API no publica ese puerto; ejecútalo dentro del contenedor `api` o en local.
+4. `python scripts/smoke_check.py`: entra como `admin` (contraseña en `SMOKE_ADMIN_PASS` o `SUPERADMIN_PASSWORD`) y crea un ticket sin cliente. Apunta a `http://127.0.0.1:8000`: en Docker, la API no publica ese puerto; ejecútalo dentro del contenedor `api` o en local.
 5. Resto (correo entrante, Stripe, Jira, Slack/Teams, Twilio, passkeys): `docs/DESPLIEGUE.md`, «C».
 
 ### 12.5 Versiones del producto: revisión independiente, SBOM y firma

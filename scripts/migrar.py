@@ -63,13 +63,20 @@ def main() -> int:
             motor = sa.create_engine(url)
             try:
                 Base.metadata.create_all(bind=motor)
+                # 09-12-2026 (PENDIENTE 48): las vistas semánticas `ana_v_*` del motor analítico no son modelos:
+                # las crean las migraciones 215/235/237/239, que aquí no corren. Sin ellas, en una instalación
+                # nueva cada métrica (`/analitica/metricas/*/consultar`) daba 500 «relation ana_v_… does not
+                # exist» en los cuadros de mando. Se crean con el mismo generador que usan esas migraciones.
+                from app.services.analitica.catalogo import vistas
+                with motor.begin() as conexion:
+                    n_vistas = vistas.aplicar(conexion)
             finally:
                 motor.dispose()
             command.stamp(cfg, "head")
         except Exception as e:  # noqa: BLE001
             print(f"[ERROR] No se pudo crear el esquema de la base nueva: {type(e).__name__}: {e}")
             return 1
-        print(f"[OK] Base nueva: esquema creado desde los modelos y marcado en {cabezas[0]}")
+        print(f"[OK] Base nueva: esquema creado desde los modelos ({n_vistas} vistas analíticas) y marcado en {cabezas[0]}")
         return 0
 
     directorio = settings.MIGRATION_BACKUP_DIR
@@ -84,8 +91,34 @@ def main() -> int:
         print(f"[ERROR] Las migraciones han fallado: {type(e).__name__}: {e}")
         return 1
     print(f"[OK] Migraciones aplicadas hasta {cabezas[0]}")
+    _asegurar_vistas_analiticas(url)
     _asignar_filas_globales()
     return 0
+
+
+def _asegurar_vistas_analiticas(url: str) -> None:
+    """Recupera las vistas `ana_v_*` que falten (09-12-2026, PENDIENTE 48).
+
+    Las bases nuevas creadas desde el 01-12-2026 con «modelos + stamp head» nacieron sin ellas (ver arriba) y
+    `upgrade head` ya no las crea: están en la cabeza. Solo actúa si falta alguna de las que tocan con las tablas
+    presentes; si están todas, no toca nada. Un fallo aquí no tumba el arranque: se avisa y se sigue."""
+    import sqlalchemy as sa
+    try:
+        from app.services.analitica.catalogo import vistas
+        motor = sa.create_engine(url)
+        try:
+            insp = sa.inspect(motor)
+            datos = vistas.solo_con_tablas(vistas.semilla("entidades"), set(insp.get_table_names()))
+            faltan = set(vistas.vistas_de_semilla(datos)) - set(insp.get_view_names())
+            if not faltan:
+                return
+            with motor.begin() as conexion:
+                n = vistas.aplicar(conexion)
+        finally:
+            motor.dispose()
+        print(f"[OK] Vistas analíticas recuperadas ({len(faltan)} faltaban; {n} al día)")
+    except Exception as e:  # noqa: BLE001 - el arranque sigue; las métricas avisarán
+        print(f"[WARN] No se pudieron comprobar las vistas analíticas: {type(e).__name__}: {e}")
 
 
 def _asignar_filas_globales() -> None:

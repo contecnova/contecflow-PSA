@@ -118,6 +118,17 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Setup: paquetes opcionales de la imagen desde el `.env`.** `CON_MEDIOS`, `CON_OFIMATICA`, `CON_OCR` y
   `CON_EXTRAS_DOCUMENTOS` (vacío = 1, de serie) llegan a la construcción (`docker-compose.yml`, `args`). Antes el setup
   ignoraba el `.env` y no había forma de pedir una imagen ligera. DESPLIEGUE §F.7 corregido (`CON_OCR` es `1` de serie).
+- **Instalación nueva: las métricas daban 500 en los cuadros de mando.** Una base nueva se crea desde los modelos y se
+  marca en la cabeza (`scripts/migrar.py`), así que no corrían las migraciones que crean las vistas `ana_v_*` del motor
+  analítico (215/235/237/239). Resultado: `POST /analitica/metricas/*/consultar` respondía 500 («relation
+  "ana_v_imputaciones" does not exist») en Mi día, Salud del portfolio, Soporte, Finanzas y Equipo. Ahora la base nueva
+  crea las vistas y, en una instalación ya creada así, la migración las recupera sola («Vistas analíticas recuperadas»;
+  medido en Docker: 13 faltaban). Tests en `tests/test_migrar_base_nueva_vistas.py`.
+- **`<html lang>` sigue al idioma de la interfaz.** Se quedaba en el `es` del `index.html` aunque se trabajase en inglés
+  o chino (lectores de pantalla con la voz equivocada; WCAG 3.1.1). Vitest `htmlLangSigueAlIdioma.test.tsx`.
+- **La siembra anunciaba una contraseña de `admin` que no entraba.** `admin` es el superadmin y entra con
+  `SUPERADMIN_PASSWORD` (la siembra la re-afirma); el resumen decía `admin / <DEFAULT_USER_PASSWORD>` (401). Ahora remite
+  a `SUPERADMIN_PASSWORD`. Igual en `scripts/smoke_check.py` y en `tests_e2e/conftest.py` (respaldo de `ADMIN_PASS`).
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
 

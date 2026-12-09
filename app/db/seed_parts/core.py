@@ -701,7 +701,9 @@ def seed():
 
     db.close()
     print("\nSeed completado!")
-    print(f"  admin / {seed_pwd}")
+    # 09-12-2026 (PENDIENTE 48): `admin` es el superadmin y entra con SUPERADMIN_PASSWORD (arriba se re-afirma en cada
+    # siembra), no con la contraseña demo: anunciar la demo daba una credencial que respondía 401.
+    print("  admin / SUPERADMIN_PASSWORD del .env (superadmin)")
     print(f"  ana.torres / {seed_pwd}")
     print(f"  luis.vega / {seed_pwd}")
     print(f"  rrhh / {seed_pwd}")

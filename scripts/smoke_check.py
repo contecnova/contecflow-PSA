@@ -4,12 +4,12 @@ import requests
 
 def main() -> None:
     base = "http://127.0.0.1:8000/api/v1"
-    # Admin password viene de env var (idealmente DEFAULT_USER_PASSWORD del .env
+    # Admin password viene de env var (idealmente SUPERADMIN_PASSWORD del .env: `admin` es el superadmin; PENDIENTE 48, 09-12-2026
     # local o SMOKE_ADMIN_PASS). Sin valores hardcoded.
-    admin_pass = os.getenv("SMOKE_ADMIN_PASS") or os.getenv("DEFAULT_USER_PASSWORD")
+    admin_pass = os.getenv("SMOKE_ADMIN_PASS") or os.getenv("SUPERADMIN_PASSWORD")
     if not admin_pass:
         raise SystemExit(
-            "SMOKE FAIL: configura SMOKE_ADMIN_PASS o DEFAULT_USER_PASSWORD en el entorno"
+            "SMOKE FAIL: configura SMOKE_ADMIN_PASS o SUPERADMIN_PASSWORD en el entorno"
         )
 
     login = requests.post(

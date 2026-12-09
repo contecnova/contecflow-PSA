@@ -149,6 +149,13 @@ export function AppLangProvider({ children }: { children?: ReactNode }) {
     return () => { cancelled = true }
   }, [inTest, lang, customTrans])
 
+  // 09-12-2026 (PENDIENTE 48, visto con los E2E): `<html lang>` se quedaba en el `es` fijo del index.html aunque la
+  // interfaz cambiase a inglés o chino; los lectores de pantalla leían el inglés y el chino con voz castellana
+  // (WCAG 3.1.1). Sigue al idioma activo.
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.lang = lang
+  }, [lang])
+
   // Revisión 2026-11: este proveedor está por fuera del de sesión, así que el
   // `user` que miraba era siempre null y el idioma no se guardaba nunca. Ahora
   // avisa con un evento y quien tiene sesión lo guarda.
