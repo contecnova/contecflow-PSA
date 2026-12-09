@@ -14274,6 +14274,7 @@ const zh = {
   },
   errors: {
     generic: "意外错误",
+    interno_con_referencia: "服务器意外错误（参考编号 {ref}）。请将参考编号提供给管理员。",
   },
   forbidden: {
     title: "访问被拒绝",

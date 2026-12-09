@@ -184,7 +184,13 @@ export function extractErr(e: unknown, fallbackPasado?: string): string {
   // 17-11-2026: los errores con código del operador (`err_srv.*`) salen en su idioma.
   const delOperador = textoDeErrorDelOperador(e)
   if (delOperador) return delOperador
-  const d = (e as { response?: { data?: { detail?: unknown } } } | null | undefined)?.response?.data?.detail
+  // 09-12-2026: un 500 sin código («Internal Server Error») lleva el `request_id` con el que el servidor lo registró
+  // (app/main.py, ExceptionHandlerMiddleware): se muestra para poder encontrar la traza en el registro.
+  const resp = (e as { response?: { status?: number; data?: { detail?: unknown; request_id?: unknown } } } | null | undefined)?.response
+  if (resp?.status === 500 && typeof resp.data?.request_id === 'string' && resp.data.request_id) {
+    return traducirSinHook('errors.interno_con_referencia').replace('{ref}', resp.data.request_id.slice(0, 8))
+  }
+  const d = resp?.data?.detail
   if (!d) return fallback
   if (typeof d === 'string') return d
   if (Array.isArray(d)) {

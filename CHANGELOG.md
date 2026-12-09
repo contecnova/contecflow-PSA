@@ -5,6 +5,14 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 
+
+## 09-12-2026 — Errores 500 con referencia en pantalla
+
+- Un error inesperado del servidor salía en pantalla solo como «Internal Server Error», sin forma de encontrarlo en el
+  registro. Ahora el aviso dice «Error inesperado del servidor (referencia xxxxxxxx)» en el idioma del operador: son los 8
+  primeros caracteres del `request_id` con el que `ExceptionHandlerMiddleware` registra la traza
+  (`docker logs contecflow-api 2>&1 | grep "req_id=xxxxxxxx"`). `frontend/src/utils/helpers.ts::extractErr`, textos
+  es/en/zh `errors.interno_con_referencia`, test en `helpers.test.ts`.
 ## 09-12-2026 — PENDIENTE 55 [A3]: calidad, código muerto, valores fijos y deuda menor
 
 Informe con recuentos antes/después en [docs/auditoria/55_CALIDAD_Y_DEUDA.md](docs/auditoria/55_CALIDAD_Y_DEUDA.md).

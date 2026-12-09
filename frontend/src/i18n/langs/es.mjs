@@ -13779,6 +13779,8 @@ const es = {
 
   errors: {
     generic: 'Error inesperado',
+    // 09-12-2026: un 500 lleva la referencia del registro del servidor (request_id) para poder buscarlo.
+    interno_con_referencia: 'Error inesperado del servidor (referencia {ref}). Pásale la referencia a tu administrador.',
   },
 
   forbidden: {

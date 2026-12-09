@@ -53,3 +53,15 @@ describe('extractErr: texto genérico en el idioma del operador', () => {
     expect(extractErr(sinDetalle, 'Otro texto')).toBe('Otro texto')
   })
 })
+
+describe('extractErr: un 500 muestra la referencia del registro', () => {
+  it('con request_id, el aviso lleva sus 8 primeros caracteres', () => {
+    const err = { response: { status: 500, data: { detail: 'Internal Server Error', request_id: '5dd7ac1f-7f4d-4549-9b5e-ae34234c82d5' } } }
+    const texto = extractErr(err)
+    expect(texto).toContain('5dd7ac1f')
+    expect(texto).not.toContain('Internal Server Error')
+  })
+  it('sin request_id, sigue como antes', () => {
+    expect(extractErr({ response: { status: 500, data: { detail: 'Internal Server Error' } } })).toBe('Internal Server Error')
+  })
+})

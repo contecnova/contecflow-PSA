@@ -14252,6 +14252,7 @@ const en = {
 
   errors: {
     generic: 'Unexpected error',
+    interno_con_referencia: 'Unexpected server error (reference {ref}). Give the reference to your administrator.',
   },
 
   forbidden: {
