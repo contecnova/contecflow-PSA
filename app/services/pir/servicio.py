@@ -222,6 +222,39 @@ def _beneficios_del_proyecto(db: Session, project_id: str) -> list[dict]:
              "conseguido": b.actual, "comentario": ""} for b in filas]
 
 
+def _origen_de_la_pir(db: Session, usuario, origen_tipo: str, origen_id: str, milestone_id: Optional[str]):
+    """`(objeto, empresa, tipo, referencia, nombre, responsable por defecto, filtro de sus PIR)`."""
+    if origen_tipo == "change":
+        o = _cambio(db, usuario, origen_id)
+        return (o, o.organization_id, _valor(o.change_type), o.number, o.title,
+                o.owner_id or o.implementer_id or o.requester_id, PirRevision.change_id == o.id)
+    o = _proyecto(db, usuario, origen_id)
+    if milestone_id:
+        from app.models.financial import ProjectMilestone
+        if db.query(ProjectMilestone.id).filter(ProjectMilestone.id == milestone_id,
+                                                ProjectMilestone.project_id == o.id).first() is None:
+            raise error(404, "no_encontrado", que="hito")
+    return o, o.organization_id, o.project_type, o.code, o.name, o.pm_id, PirRevision.project_id == o.id
+
+
+def _ya_programada(db: Session, filtro, motivo: str, milestone_id: Optional[str]):
+    """Una programación automática repetida (mismo origen, motivo e hito) devuelve la que ya existe."""
+    if motivo == "manual":
+        return None
+    return db.query(PirRevision).filter(filtro, PirRevision.motivo == motivo,
+                                        PirRevision.milestone_id.is_(None) if not milestone_id
+                                        else PirRevision.milestone_id == milestone_id,
+                                        PirRevision.estado != "descartado").first()
+
+
+def _iniciar_cuestionario(db: Session, pir, r: dict, usuario, idioma) -> None:
+    if r.get("version_id"):
+        _iniciar_con_version(db, pir, r["version_id"], usuario)
+        return
+    _guardar_cuestionario(db, pir, [{**c, "resultado": None, "comentario": ""} for c in r["criterios"]],
+                          [{**p, "respuesta": ""} for p in r["preguntas"]], usuario, idioma=idioma)
+
+
 def crear(db: Session, usuario, origen_tipo: str, origen_id: str, *, motivo: str = "manual",
           milestone_id: Optional[str] = None, fecha_prevista: Optional[date] = None,
           responsable_id: Optional[str] = None, titulo: Optional[str] = None,
@@ -240,30 +273,13 @@ def crear(db: Session, usuario, origen_tipo: str, origen_id: str, *, motivo: str
         raise error(422, "pir_campo_no_valido", campo="origen_tipo")
     if motivo not in MOTIVOS:
         raise error(422, "pir_campo_no_valido", campo="motivo")
-    if origen_tipo == "change":
-        o = _cambio(db, usuario, origen_id)
-        org, tipo, ref, nombre = o.organization_id, _valor(o.change_type), o.number, o.title
-        responsable_def = o.owner_id or o.implementer_id or o.requester_id
-        filtro = PirRevision.change_id == o.id
-    else:
-        o = _proyecto(db, usuario, origen_id)
-        org, tipo, ref, nombre = o.organization_id, o.project_type, o.code, o.name
-        responsable_def = o.pm_id
-        filtro = PirRevision.project_id == o.id
-        if milestone_id:
-            from app.models.financial import ProjectMilestone
-            if db.query(ProjectMilestone.id).filter(ProjectMilestone.id == milestone_id,
-                                                    ProjectMilestone.project_id == o.id).first() is None:
-                raise error(404, "no_encontrado", que="hito")
+    o, org, tipo, ref, nombre, responsable_def, filtro = _origen_de_la_pir(db, usuario, origen_tipo, origen_id,
+                                                                         milestone_id)
     if org is None and usuario is not None:
         org = org_de(usuario)
-    if motivo != "manual":
-        ya = db.query(PirRevision).filter(filtro, PirRevision.motivo == motivo,
-                                          PirRevision.milestone_id.is_(None) if not milestone_id
-                                          else PirRevision.milestone_id == milestone_id,
-                                          PirRevision.estado != "descartado").first()
-        if ya is not None:
-            return ya
+    ya = _ya_programada(db, filtro, motivo, milestone_id)
+    if ya is not None:
+        return ya
     idioma = idioma_de_salida(db, org_id=org)
     r = resolver(db, org, origen_tipo, tipo, idioma)
     if responsable_id:
@@ -282,11 +298,7 @@ def crear(db: Session, usuario, origen_tipo: str, origen_id: str, *, motivo: str
     pir.codigo = next_numbered_code(db, "pir", prefix="PIR", padding=4)
     db.add(pir)
     db.flush()
-    if r.get("version_id"):
-        _iniciar_con_version(db, pir, r["version_id"], usuario)
-    else:
-        _guardar_cuestionario(db, pir, [{**c, "resultado": None, "comentario": ""} for c in r["criterios"]],
-                              [{**p, "respuesta": ""} for p in r["preguntas"]], usuario, idioma=idioma)
+    _iniciar_cuestionario(db, pir, r, usuario, idioma)
     audit_log(db, usuario, "CREATE", "pir", pir.id, pir.codigo,
               new_values={"origen": origen_tipo, "origen_ref": ref, "motivo": motivo, "obligatorio": pir.obligatorio,
                           "fecha_prevista": pir.fecha_prevista.isoformat(), "responsable_id": pir.responsable_id})
@@ -700,84 +712,150 @@ def _beneficios(db: Session, usuario, pir: PirRevision, items: list) -> list:
 _SIMPLES = ("resumen", "marcha_atras_detalle")
 
 
+class _Edicion:
+    """Lo que necesita cada campo al guardar una PIR."""
+
+    def __init__(self, db: Session, usuario, pir, datos: dict, gestiona: bool):
+        self.db, self.usuario, self.pir, self.datos, self.gestiona = db, usuario, pir, datos, gestiona
+
+
+def _g_titulo(e: _Edicion, campo: str, valor) -> bool:
+    if not str(valor or "").strip():
+        return False
+    e.pir.titulo = str(valor).strip()[:300]
+    return True
+
+
+def _exigir_gestion(e: _Edicion) -> None:
+    if not e.gestiona:
+        raise error(403, "pir_sin_permiso")
+
+
+def _g_fecha_prevista(e: _Edicion, campo: str, valor) -> bool:
+    _exigir_gestion(e)
+    nueva = _fecha(valor)
+    if nueva is None:
+        raise error(422, "pir_campo_no_valido", campo=campo)
+    if nueva != e.pir.fecha_prevista:
+        e.pir.aviso_previo_en = e.pir.aviso_vencido_en = None
+    e.pir.fecha_prevista = nueva
+    return True
+
+
+def _g_responsable(e: _Edicion, campo: str, valor) -> bool:
+    _exigir_gestion(e)
+    e.pir.responsable_id = (_usuarios_de_la_empresa(e.db, e.pir.organization_id, [valor]) or [None])[0]
+    return True
+
+
+def _g_participantes(e: _Edicion, campo: str, valor) -> bool:
+    e.pir.participantes = _dump(_usuarios_de_la_empresa(e.db, e.pir.organization_id, valor or []))
+    return True
+
+
+def _g_uno_de(permitidos):
+    def aplicar(e: _Edicion, campo: str, valor) -> bool:
+        v = valor or None
+        if v is not None and v not in permitidos:
+            raise error(422, "pir_campo_no_valido", campo=campo)
+        setattr(e.pir, campo, v)
+        return True
+    return aplicar
+
+
+def _g_texto(e: _Edicion, campo: str, valor) -> bool:
+    setattr(e.pir, campo, (str(valor) if valor is not None else None))
+    return True
+
+
+def _g_marcha_atras(e: _Edicion, campo: str, valor) -> bool:
+    e.pir.hubo_marcha_atras = None if valor is None else bool(valor)
+    return True
+
+
+def _g_respuestas(e: _Edicion, campo: str, valor) -> bool:
+    _respuestas_directas(e.db, e.pir, valor, e.usuario)
+    # PENDIENTE 49: qué respuestas tomadas de la propuesta de la IA se aceptaron tal cual y cuáles se editaron.
+    from app.services.formularios.ia_respuestas import registrar_decision
+    registrar_decision(e.db, e.usuario, e.datos.get("ia"), org=e.pir.organization_id, recurso="pir",
+                       ident=e.pir.id, nombre=e.pir.codigo, guardadas=valor if isinstance(valor, dict) else {})
+    return True
+
+
+def _g_kpis(e: _Edicion, campo: str, valor) -> bool:
+    e.pir.kpis = _dump(_kpis(valor))
+    return True
+
+
+def _g_incidencias(e: _Edicion, campo: str, valor) -> bool:
+    e.pir.incidencias = _dump(_tickets(e.db, e.pir.organization_id, valor))
+    return True
+
+
+def _g_satisfaccion(e: _Edicion, campo: str, valor) -> bool:
+    lista, media = _satisfaccion(valor)
+    e.pir.satisfaccion, e.pir.satisfaccion_media = _dump(lista), media
+    return True
+
+
+def _g_beneficios(e: _Edicion, campo: str, valor) -> bool:
+    if e.pir.origen_tipo != "project":
+        raise error(422, "pir_campo_no_valido", campo="beneficios")
+    e.pir.beneficios = _dump(_beneficios(e.db, e.usuario, e.pir, valor))
+    return True
+
+
+def _g_cuestionario(e: _Edicion) -> list[str]:
+    """Criterios y preguntas propios de esta PIR (se guardan juntos). Devuelve los campos tocados."""
+    datos = e.datos
+    if "criterios" not in datos and "preguntas" not in datos:
+        return []
+    crit, preg = cuestionario(e.db, e.pir)
+    tocados = []
+    if "criterios" in datos:
+        crit = _criterios(crit, datos["criterios"])
+        tocados.append("criterios")
+    if "preguntas" in datos:
+        preg = _preguntas(preg, datos["preguntas"])
+        tocados.append("preguntas")
+    _guardar_cuestionario(e.db, e.pir, crit, preg, e.usuario)
+    return tocados
+
+
+#: Campos que se guardan antes del cuestionario, en este orden (el de la auditoría).
+_CAMPOS_ANTES_DEL_CUESTIONARIO = (
+    ("titulo", _g_titulo),
+    ("fecha_prevista", _g_fecha_prevista),
+    ("responsable_id", _g_responsable),
+    ("participantes", _g_participantes),
+    ("objetivos_cumplidos", _g_uno_de(CUMPLIMIENTO)),
+    ("resultado", _g_uno_de(RESULTADOS)),
+    *((campo, _g_texto) for campo in _SIMPLES),
+    ("hubo_marcha_atras", _g_marcha_atras),
+)
+#: Y los que van después.
+_CAMPOS_TRAS_EL_CUESTIONARIO = (
+    ("respuestas", _g_respuestas),
+    ("kpis", _g_kpis),
+    ("incidencias", _g_incidencias),
+    ("satisfaccion", _g_satisfaccion),
+    ("beneficios", _g_beneficios),
+)
+
+
+def _aplicar_campos(e: _Edicion, campos) -> list[str]:
+    return [campo for campo, aplicar in campos if campo in e.datos and aplicar(e, campo, e.datos[campo])]
+
+
 def guardar(db: Session, usuario, pir_id: str, datos: dict) -> dict:
     from app.services.audit import audit_log
     pir = cargar(db, usuario, pir_id)
     if not puede_editar(db, usuario, pir):
         raise error(409 if pir.estado not in ABIERTOS else 403, "pir_no_editable", estado=pir.estado)
-    gestiona = _tiene(db, usuario, "pir.gestionar")
-    cambios = []
-    if "titulo" in datos and str(datos["titulo"] or "").strip():
-        pir.titulo = str(datos["titulo"]).strip()[:300]
-        cambios.append("titulo")
-    for campo in ("fecha_prevista", "responsable_id"):
-        if campo in datos:
-            if not gestiona:
-                raise error(403, "pir_sin_permiso")
-            if campo == "fecha_prevista":
-                nueva = _fecha(datos[campo])
-                if nueva is None:
-                    raise error(422, "pir_campo_no_valido", campo=campo)
-                if nueva != pir.fecha_prevista:
-                    pir.aviso_previo_en = pir.aviso_vencido_en = None
-                pir.fecha_prevista = nueva
-            else:
-                pir.responsable_id = (_usuarios_de_la_empresa(db, pir.organization_id, [datos[campo]]) or [None])[0]
-            cambios.append(campo)
-    if "participantes" in datos:
-        pir.participantes = _dump(_usuarios_de_la_empresa(db, pir.organization_id, datos["participantes"] or []))
-        cambios.append("participantes")
-    if "objetivos_cumplidos" in datos:
-        v = datos["objetivos_cumplidos"] or None
-        if v is not None and v not in CUMPLIMIENTO:
-            raise error(422, "pir_campo_no_valido", campo="objetivos_cumplidos")
-        pir.objetivos_cumplidos = v
-        cambios.append("objetivos_cumplidos")
-    if "resultado" in datos:
-        v = datos["resultado"] or None
-        if v is not None and v not in RESULTADOS:
-            raise error(422, "pir_campo_no_valido", campo="resultado")
-        pir.resultado = v
-        cambios.append("resultado")
-    for campo in _SIMPLES:
-        if campo in datos:
-            setattr(pir, campo, (str(datos[campo]) if datos[campo] is not None else None))
-            cambios.append(campo)
-    if "hubo_marcha_atras" in datos:
-        pir.hubo_marcha_atras = None if datos["hubo_marcha_atras"] is None else bool(datos["hubo_marcha_atras"])
-        cambios.append("hubo_marcha_atras")
-    if "criterios" in datos or "preguntas" in datos:
-        crit, preg = cuestionario(db, pir)
-        if "criterios" in datos:
-            crit = _criterios(crit, datos["criterios"])
-            cambios.append("criterios")
-        if "preguntas" in datos:
-            preg = _preguntas(preg, datos["preguntas"])
-            cambios.append("preguntas")
-        _guardar_cuestionario(db, pir, crit, preg, usuario)
-    if "respuestas" in datos:
-        _respuestas_directas(db, pir, datos["respuestas"], usuario)
-        cambios.append("respuestas")
-        # PENDIENTE 49: qué respuestas tomadas de la propuesta de la IA se aceptaron tal cual y cuáles se editaron.
-        from app.services.formularios.ia_respuestas import registrar_decision
-        registrar_decision(db, usuario, datos.get("ia"), org=pir.organization_id, recurso="pir", ident=pir.id,
-                           nombre=pir.codigo, guardadas=datos["respuestas"] if isinstance(datos["respuestas"], dict)
-                           else {})
-    if "kpis" in datos:
-        pir.kpis = _dump(_kpis(datos["kpis"]))
-        cambios.append("kpis")
-    if "incidencias" in datos:
-        pir.incidencias = _dump(_tickets(db, pir.organization_id, datos["incidencias"]))
-        cambios.append("incidencias")
-    if "satisfaccion" in datos:
-        lista, media = _satisfaccion(datos["satisfaccion"])
-        pir.satisfaccion, pir.satisfaccion_media = _dump(lista), media
-        cambios.append("satisfaccion")
-    if "beneficios" in datos:
-        if pir.origen_tipo != "project":
-            raise error(422, "pir_campo_no_valido", campo="beneficios")
-        pir.beneficios = _dump(_beneficios(db, usuario, pir, datos["beneficios"]))
-        cambios.append("beneficios")
+    e = _Edicion(db, usuario, pir, datos, _tiene(db, usuario, "pir.gestionar"))
+    cambios = _aplicar_campos(e, _CAMPOS_ANTES_DEL_CUESTIONARIO)
+    cambios += _g_cuestionario(e)
+    cambios += _aplicar_campos(e, _CAMPOS_TRAS_EL_CUESTIONARIO)
     if cambios and pir.estado == "programado":
         pir.estado = "en_curso"
     if cambios:

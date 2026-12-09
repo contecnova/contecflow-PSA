@@ -52,6 +52,61 @@ def _has_recent_reminder(db: Session, *, user_id: str, cycle_id: str) -> bool:
     return q is not None
 
 
+def _cuando_vence(c, today: date, plazos: dict):
+    """La clave y datos de «cuándo» para el aviso, o None si este ciclo no se recuerda hoy."""
+    if c.end_date is None:
+        # Sin end_date, sólo si el ciclo lleva activo PERF_REMINDER_UNDATED_CYCLE_DAYS (30) o más
+        created = c.created_at
+        if created is None:
+            return None
+        created_d = created.date() if hasattr(created, "date") else created
+        if (today - created_d).days < plazos["sin_cierre_dias"]:
+            return None
+        return ("perf.sin_cierre", {})
+    days_left = (c.end_date - today).days
+    if days_left < 0:
+        return None  # ciclo vencido, lo gestionará HR a mano
+    if days_left == 0:
+        return ("perf.hoy", {})
+    return ("perf.en_dias", {"dias": days_left, "fecha": c.end_date.isoformat()})
+
+
+def _recordar_ciclo(db: Session, c, days_left_label) -> tuple[int, int]:
+    """Un aviso por evaluador con evaluaciones pendientes del ciclo. `(enviados, saltados por repetidos)`."""
+    from app.services.notifications import notify_user
+
+    pending = (
+        db.query(PerformanceReview)
+        .filter(
+            PerformanceReview.cycle_id == c.id,
+            PerformanceReview.status == ReviewStatus.pending,
+        )
+        .all()
+    )
+    by_reviewer: dict[str, list[PerformanceReview]] = {}
+    for r in pending:
+        by_reviewer.setdefault(r.reviewer_id, []).append(r)
+
+    sent = skipped = 0
+    for reviewer_id, revs in by_reviewer.items():
+        if _has_recent_reminder(db, user_id=reviewer_id, cycle_id=c.id):
+            skipped += 1
+            continue
+        n = len(revs)
+        cuando = texto_para(db, days_left_label[0], user_id=reviewer_id, **days_left_label[1])
+        title = texto_para(db, "perf.titulo_uno" if n == 1 else "perf.titulo_varias",
+                           user_id=reviewer_id, n=n, cuando=cuando)
+        # Auditoria 2026-11-22 (03, medios m-p): por `notify_user`, no una
+        # `Notification` a mano: respeta las preferencias de aviso y empuja
+        # por WebSocket (al confirmar), como el resto de avisos.
+        if notify_user(db, reviewer_id, NotificationType.system.value, title,
+                       texto_para(db, "perf.cuerpo", user_id=reviewer_id, ciclo=c.name),
+                       resource="performance_reminder", resource_id=c.id,
+                       action_url="/performance-reviews") is not None:
+            sent += 1
+    return sent, skipped
+
+
 def send_pending_review_reminders(db: Session, *, today: date | None = None) -> dict:
     """Envía recordatorios a reviewers con reviews pendientes en ciclos próximos
     al cierre. Devuelve estadísticas de la ejecución."""
@@ -74,54 +129,12 @@ def send_pending_review_reminders(db: Session, *, today: date | None = None) -> 
         if c.end_date is not None and c.end_date > today + timedelta(days=plazos["ventana_dias"]):
             continue
         cycles_processed += 1
-        # Sin end_date, sólo si el ciclo lleva activo PERF_REMINDER_UNDATED_CYCLE_DAYS (30) o más
-        if c.end_date is None:
-            created = c.created_at
-            if created is None:
-                continue
-            created_d = created.date() if hasattr(created, "date") else created
-            if (today - created_d).days < plazos["sin_cierre_dias"]:
-                continue
-            days_left_label = ("perf.sin_cierre", {})
-        else:
-            days_left = (c.end_date - today).days
-            if days_left < 0:
-                continue  # ciclo vencido, lo gestionará HR a mano
-            days_left_label = (
-                ("perf.hoy", {}) if days_left == 0
-                else ("perf.en_dias", {"dias": days_left, "fecha": c.end_date.isoformat()})
-            )
-
-        # Agrupamos pending por reviewer
-        pending = (
-            db.query(PerformanceReview)
-            .filter(
-                PerformanceReview.cycle_id == c.id,
-                PerformanceReview.status == ReviewStatus.pending,
-            )
-            .all()
-        )
-        by_reviewer: dict[str, list[PerformanceReview]] = {}
-        for r in pending:
-            by_reviewer.setdefault(r.reviewer_id, []).append(r)
-
-        for reviewer_id, revs in by_reviewer.items():
-            if _has_recent_reminder(db, user_id=reviewer_id, cycle_id=c.id):
-                skipped += 1
-                continue
-            n = len(revs)
-            cuando = texto_para(db, days_left_label[0], user_id=reviewer_id, **days_left_label[1])
-            title = texto_para(db, "perf.titulo_uno" if n == 1 else "perf.titulo_varias",
-                               user_id=reviewer_id, n=n, cuando=cuando)
-            # Auditoria 2026-11-22 (03, medios m-p): por `notify_user`, no una
-            # `Notification` a mano: respeta las preferencias de aviso y empuja
-            # por WebSocket (al confirmar), como el resto de avisos.
-            from app.services.notifications import notify_user
-            if notify_user(db, reviewer_id, NotificationType.system.value, title,
-                           texto_para(db, "perf.cuerpo", user_id=reviewer_id, ciclo=c.name),
-                           resource="performance_reminder", resource_id=c.id,
-                           action_url="/performance-reviews") is not None:
-                sent += 1
+        days_left_label = _cuando_vence(c, today, plazos)
+        if days_left_label is None:
+            continue
+        enviados, saltados = _recordar_ciclo(db, c, days_left_label)
+        sent += enviados
+        skipped += saltados
 
     db.commit()
     return {

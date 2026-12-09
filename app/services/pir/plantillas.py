@@ -133,6 +133,24 @@ def config_dict(c: PirConfiguracion) -> dict:
     return {k: getattr(c, k) for k in _CAMPOS_CONFIG}
 
 
+def _valor_de_config(db: Session, org, campo: str, tipo, valor):
+    if campo == "proyecto_acciones_id":
+        valor = valor or None
+        if valor:
+            from app.models.project import Project
+            if db.query(Project.id).filter(Project.id == valor, Project.organization_id == org).first() is None:
+                raise error(404, "no_encontrado", que="proyecto")
+        return valor
+    if tipo is int:
+        valor = int(valor)
+        if valor < 0 or valor > 365:
+            raise error(422, "pir_config_no_valida", campo=campo)
+        return valor
+    if tipo is bool:
+        return bool(valor)
+    return valor
+
+
 def guardar_config(db: Session, usuario, datos: dict) -> dict:
     from app.services.audit import audit_log
     org = org_de(usuario)
@@ -142,22 +160,8 @@ def guardar_config(db: Session, usuario, datos: dict) -> dict:
         fila = config(db, org)
         db.add(fila)
     for campo, tipo in _CAMPOS_CONFIG.items():
-        if campo not in datos:
-            continue
-        valor = datos[campo]
-        if campo == "proyecto_acciones_id":
-            valor = valor or None
-            if valor:
-                from app.models.project import Project
-                if db.query(Project.id).filter(Project.id == valor, Project.organization_id == org).first() is None:
-                    raise error(404, "no_encontrado", que="proyecto")
-        elif tipo is int:
-            valor = int(valor)
-            if valor < 0 or valor > 365:
-                raise error(422, "pir_config_no_valida", campo=campo)
-        elif tipo is bool:
-            valor = bool(valor)
-        setattr(fila, campo, valor)
+        if campo in datos:
+            setattr(fila, campo, _valor_de_config(db, org, campo, tipo, datos[campo]))
     if fila.momento_cambio not in MOMENTOS_CAMBIO:
         raise error(422, "pir_config_no_valida", campo="momento_cambio")
     if fila.momento_proyecto not in MOMENTOS_PROYECTO:
@@ -311,14 +315,8 @@ def _cargar_plantilla(db: Session, usuario, pid: str) -> PirPlantilla:
     return p
 
 
-def guardar_plantilla(db: Session, usuario, datos: dict, pid: Optional[str] = None) -> dict:
-    from app.services.audit import audit_log
-    p = _cargar_plantilla(db, usuario, pid) if pid else PirPlantilla(organization_id=org_de(usuario),
-                                                                     creado_por=usuario.id)
-    antes = _auditable(plantilla_dict(p, db)) if pid else None
-    criterios, preguntas = cuestionario_de_plantilla(db, p) if pid else ([], [])
-    cuestionario = False
-    formulario = _formulario_de_editor(datos["formulario"]) if datos.get("formulario") is not None else None
+def _aplicar_ficha_de_plantilla(p, datos: dict) -> None:
+    """Nombre, ámbito, tipo, obligatoriedad y días (los que vengan)."""
     if "nombre" in datos:
         p.nombre = str(datos["nombre"] or "").strip()[:200]
     if "ambito" in datos:
@@ -333,16 +331,31 @@ def guardar_plantilla(db: Session, usuario, datos: dict, pid: Optional[str] = No
         p.dias = None if datos["dias"] in (None, "") else int(datos["dias"])
         if p.dias is not None and not 0 <= p.dias <= 365:
             raise error(422, "pir_plantilla_no_valida", campo="dias")
+
+
+def _exigir_plantilla_valida(p) -> None:
+    if not p.nombre or p.ambito not in AMBITOS:
+        raise error(422, "campos_obligatorios", campos="nombre, ambito")
+    if p.ambito == "change" and p.tipo and p.tipo not in TIPOS_DE_CAMBIO:
+        raise error(422, "pir_plantilla_no_valida", campo="tipo")
+
+
+def guardar_plantilla(db: Session, usuario, datos: dict, pid: Optional[str] = None) -> dict:
+    from app.services.audit import audit_log
+    p = _cargar_plantilla(db, usuario, pid) if pid else PirPlantilla(organization_id=org_de(usuario),
+                                                                     creado_por=usuario.id)
+    antes = _auditable(plantilla_dict(p, db)) if pid else None
+    criterios, preguntas = cuestionario_de_plantilla(db, p) if pid else ([], [])
+    cuestionario = False
+    formulario = _formulario_de_editor(datos["formulario"]) if datos.get("formulario") is not None else None
+    _aplicar_ficha_de_plantilla(p, datos)
     if "criterios" in datos:
         criterios, cuestionario = _limpiar_items(datos["criterios"], "criterios"), True
     if "preguntas" in datos:
         preguntas, cuestionario = _limpiar_items(datos["preguntas"], "preguntas"), True
     if "activo" in datos:
         p.activo = bool(datos["activo"])
-    if not p.nombre or p.ambito not in AMBITOS:
-        raise error(422, "campos_obligatorios", campos="nombre, ambito")
-    if p.ambito == "change" and p.tipo and p.tipo not in TIPOS_DE_CAMBIO:
-        raise error(422, "pir_plantilla_no_valida", campo="tipo")
+    _exigir_plantilla_valida(p)
     db.add(p)
     db.flush()
     if formulario is not None or cuestionario or not pid:
