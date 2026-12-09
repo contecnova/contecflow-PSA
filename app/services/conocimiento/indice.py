@@ -9,6 +9,10 @@
 - **Estado** por fuente en `conocimiento_indexados` (y en la fuente: `documents.estado_indice`):
   `indexado`, `sin_texto`, `pendiente` (se reintenta) o `fallido` (tras
   `CONOCIMIENTO_REINTENTOS_MAX` intentos; visible en la salud del índice).
+- **PENDIENTE 50 (09-12-2026)**: antes de trocear, datos personales (`datos_personales.py`: contar y, si se pide,
+  enmascarar) y visión de las imágenes y fotogramas (`vision.py`: descripción y vector de imagen); lo que lleva datos
+  personales sin enmascarar se trata con la clasificación del ajuste en las llamadas de IA (D6). Lo hecho queda en
+  `conocimiento_indexados.analisis`.
 - **En cola**: `indexar_en_fondo` y `reindexar_empresa` están en `FUNCIONES_ENCOLABLES`
   (`app/core/segundo_plano.py`), con ids y la empresa del contexto. La tarea periódica
   `conocimiento-reintentar` recoge lo pendiente y lo fallido (`reintentar`).
@@ -115,13 +119,25 @@ def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) 
         adaptador.al_indexar(db, org, fuente_id, TRANSCRIPCION_PENDIENTE)
         return {"estado": "en_espera", "motivo": TRANSCRIPCION_PENDIENTE}
 
-    trozos, truncado = trocear(extraccion.bloques, aj.caracteres, aj.solape, aj.fragmentos_max)
-    vectores_, firma_usada = (vectores.codificar([t.texto for t in trozos], db=db, org=org,
-                                                 clasificacion=origen.clasificacion)
+    # PENDIENTE 50: datos personales ANTES de indexar (contar y, si se pide, enmascarar), visión y vectores de
+    # imagen (lo confidencial, y lo que lleva datos personales sin enmascarar, solo a IA local: D6).
+    from app.services.conocimiento import datos_personales, vision
+    from app.services.conocimiento import idioma as _idioma
+    conteo = datos_personales.revisar(db, org, extraccion.bloques)
+    envio = datos_personales.clasificacion_de_envio(db, org, origen.clasificacion, conteo)
+    analisis = (vision.analizar(db, org, extraccion.imagenes, envio, _idioma.de_la_empresa(db, org), origen.titulo)
+                if extraccion.imagenes else vision.Analisis())
+    conteo = datos_personales.revisar(db, org, [*analisis.bloques, *analisis.imagenes], conteo)
+    envio = datos_personales.clasificacion_de_envio(db, org, origen.clasificacion, conteo)
+    bloques = extraccion.bloques + analisis.bloques
+    if analisis.bloques and any(b.segundo_ini is not None for b in bloques):
+        bloques.sort(key=lambda b: b.segundo_ini if b.segundo_ini is not None else 0.0)   # fotogramas en su segundo
+
+    trozos, truncado = trocear(bloques, aj.caracteres, aj.solape, aj.fragmentos_max)
+    vectores_, firma_usada = (vectores.codificar([t.texto for t in trozos], db=db, org=org, clasificacion=envio)
                               if trozos else ([], None))
 
     _quitar_fragmentos(db, org, fuente, fuente_id)
-    from app.services.conocimiento import idioma as _idioma
     lengua = _idioma.corto(origen.idioma) or _idioma.detectar(extraccion.texto, _idioma.de_la_empresa(db, org))
     nuevos = []
     for i, t in enumerate(trozos):
@@ -134,6 +150,17 @@ def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) 
             huella=t.huella, embedding=json.dumps(v) if v else None, modelo_vector=firma_usada if v else None)
         db.add(f)
         nuevos.append((f, v))
+    for k, im in enumerate(analisis.imagenes):
+        # PENDIENTE 50: un fragmento por imagen con su vector de imagen (firma `imagen:local:…`), citable por página
+        # o segundo; su texto es la descripción (o el título), para el texto completo y el extracto de la cita.
+        f = ConocimientoFragmento(
+            organization_id=org, fuente=fuente, fuente_id=fuente_id, version_id=origen.version_id,
+            version_num=origen.version_num, orden=len(trozos) + k, titulo=origen.titulo, texto=im.texto,
+            pagina=im.pagina, segundo_ini=im.segundo, segundo_fin=im.segundo, clasificacion=origen.clasificacion,
+            idioma=lengua, huella=huella(f"{im.texto}|{im.pagina}|{im.segundo}|{k}"), embedding=json.dumps(im.vector),
+            modelo_vector=analisis.firma_imagen)
+        db.add(f)
+        nuevos.append((f, im.vector))
     db.flush()
     vectores_pg.guardar(db, [(f.id, v) for f, v in nuevos if v])
     cfg = _idioma.configuracion(db, org, lengua)
@@ -147,7 +174,9 @@ def indexar(db, org: str, fuente: str, fuente_id: str, *, forzar: bool = False) 
     est.extractor = extraccion.extractor
     est.indexado_en = _ahora()
     est.intentos = 0
-    avisos = [a for a in (extraccion.aviso, "fragmentos_truncados" if truncado else None) if a]
+    est.analisis = {**analisis.resumen(), "tablas": extraccion.tablas, "datos_personales": conteo,
+                    "datos_personales_modo": datos_personales.modo(db, org)}
+    avisos = [a for a in (extraccion.aviso, "fragmentos_truncados" if truncado else None, *analisis.avisos) if a]
     est.error = ", ".join(avisos)[:500] or None
     est.estado = "indexado" if nuevos else "sin_texto"
     adaptador.al_indexar(db, org, fuente_id, est.estado)
@@ -262,7 +291,9 @@ def estado_de(db, org: str, fuente: str, fuente_id: str) -> Optional[dict]:
         return None
     return {"estado": e.estado, "fragmentos": e.fragmentos, "intentos": e.intentos, "error": e.error,
             "extractor": e.extractor, "vectores": e.modelo_vector, "version_id": e.version_id,
-            "indexado_en": e.indexado_en.isoformat() if e.indexado_en else None}
+            "indexado_en": e.indexado_en.isoformat() if e.indexado_en else None,
+            # PENDIENTE 50: imágenes analizadas, tablas y datos personales detectados (por tipo, nunca los valores).
+            "analisis": e.analisis or {}}
 
 
 # ── Peticiones de reindexado desde la API (01-12-2026) ─────────────────────────

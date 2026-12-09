@@ -100,7 +100,8 @@ class Document(Base):
     eliminado_en = Column(DateTime(timezone=True), nullable=True, index=True)   # papelera
     eliminado_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     eliminado_lote = Column(String(36), nullable=True, index=True)   # lo que se tiró junto (carpeta)
-    estado_indice = Column(String(20), nullable=True)           # enganche de F2 (pendiente/indexado/fallido)
+    # Enganche de F2 (pendiente/indexado/fallido; F5 `transcripcion_pendiente`, 23 caracteres: 30 desde la migración 282).
+    estado_indice = Column(String(30), nullable=True)
     proxima_revision = Column(Date, nullable=True, index=True)  # revisión periódica del tipo
     revision_avisada_en = Column(DateTime(timezone=True), nullable=True)
     disposicion_pendiente_desde = Column(DateTime(timezone=True), nullable=True)

@@ -289,6 +289,13 @@
       "cost_out": 0
     },
     {
+      "id": "qwen2.5vl",
+      "name": "Qwen 2.5 VL 7B",
+      "context": 125000,
+      "cost_in": 0,
+      "cost_out": 0
+    },
+    {
       "id": "deepseek-r1",
       "name": "DeepSeek-R1 8B",
       "context": 64000,
@@ -912,5 +919,12 @@
   "lmstudio": [],
   "vllm": [],
   "openai_compatible": [],
-  "stt_local": []
+  "stt_local": [],
+  "_locales_por_defecto": {
+    "_nota": "PENDIENTE 50 (09-12-2026): opción local de partida para lo confidencial (D6) cuando el proveedor local no dice su modelo; cambiable aquí o por empresa con los ajustes CONOCIMIENTO_*_MODELO. Solo se usa si el modelo está en la lista del tipo de proveedor.",
+    "chat": "qwen2.5",
+    "vision": "qwen2.5vl",
+    "imagen": "clip-ViT-B-32",
+    "imagen_texto": "clip-ViT-B-32-multilingual-v1"
+  }
 }

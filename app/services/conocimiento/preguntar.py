@@ -234,7 +234,7 @@ def preguntar(db, user, pregunta: str, *, canal: str, documento_ids: Optional[li
 
 
 _CAMPOS_GUARDADOS = ("n", "fuente", "fuente_id", "titulo", "version_id", "version", "pagina", "parrafo", "hoja",
-                     "segundo", "segundo_fin", "fragmento_id", "clasificacion")
+                     "segundo", "segundo_fin", "fragmento_id", "clasificacion", "origen")
 
 
 def citas_para_guardar(citas: list[dict]) -> list[dict]:
@@ -274,6 +274,7 @@ def responder(db, org: str, consulta: str, b, fuentes: list[dict], idioma: str, 
                                                  f"PREGUNTA: {consulta}"}],
                 system=sistema(idioma), module=ajustes.MODULO_IA, user_id=user_id, max_tokens=aj.tokens_max,
                 provider_id=local.id if local is not None else None, organization_id=org,
+                model=proveedores.modelo_local(local) if local is not None else None,
                 respaldo=local is None, temperature=aj.temperatura)
             if es_bloqueo_de_entrada(salida):
                 raise error(403, "conocimiento_pregunta_bloqueada")

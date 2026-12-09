@@ -38,6 +38,17 @@ def exigir_ia_externa(db, doc) -> None:
         raise error(409, "documento_clasificacion_impide_ia", nivel=nivel, tope=tope)
 
 
+def ia_para_documento(db, doc, capacidad: str = "chat"):
+    """PENDIENTE 50 (09-12-2026, D6): a qué IA puede ir el documento (`proveedores.Eleccion`). Hasta el tope, la de la
+    empresa; por encima, solo un proveedor LOCAL con la capacidad (antes, siempre 409); sin local, 409 como antes."""
+    from app.services.conocimiento.proveedores import para_clasificacion
+    nivel = clasificacion_efectiva(db, doc)
+    eleccion = para_clasificacion(db, doc.organization_id, nivel, capacidad)
+    if not eleccion.permitido:
+        raise error(409, "documento_clasificacion_impide_ia", nivel=nivel, tope=tope_ia_externa(db, doc.organization_id))
+    return eleccion
+
+
 def mover(db, usuario, doc, carpeta_id: str) -> None:
     from app.services.documentos.carpetas import obtener as carpeta
     from app.services.documentos.permisos import exigir_carpeta, exigir_documento
@@ -98,12 +109,16 @@ def mi_acceso(db, usuario, doc) -> dict:
     from app.services.documentos.permisos import mapa, nivel_en_documento
     from app.services.documentos.trabajos import retencion_efectiva
     from app.services.documentos.versiones import vigente
+    from app.services.conocimiento.proveedores import proveedor_local
     m = mapa(db, usuario, org=doc.organization_id)
     d = nivel_en_documento(db, usuario, doc, m)
     v = vigente(doc)
+    externa = not por_encima(m.clasificacion_de(doc), tope_ia_externa(db, doc.organization_id))
     return {"acceso": d.a_publico(), "clasificacion": doc.clasificacion,
             "clasificacion_efectiva": m.clasificacion_de(doc),
-            "ia_externa_permitida": not por_encima(m.clasificacion_de(doc), tope_ia_externa(db, doc.organization_id)),
+            "ia_externa_permitida": externa,
+            # PENDIENTE 50: por encima del tope, el resumen con IA va a la IA local si la empresa tiene una.
+            "ia_local_disponible": (not externa) and proveedor_local(db, doc.organization_id) is not None,
             "retencion_dias": retencion_efectiva(doc, m),
             "version_vigente": v.version_num if v is not None else None,
             "proxima_revision": doc.proxima_revision.isoformat() if doc.proxima_revision else None}
@@ -121,5 +136,5 @@ def resumen_para_lista(doc, m) -> dict:
             "proxima_revision": doc.proxima_revision.isoformat() if doc.proxima_revision else None}
 
 
-__all__ = ["obtener", "mover", "clasificar", "tipo_y_metadatos", "mi_acceso", "exigir_ia_externa",
+__all__ = ["obtener", "mover", "clasificar", "tipo_y_metadatos", "mi_acceso", "exigir_ia_externa", "ia_para_documento",
            "clasificacion_efectiva", "clasificacion_por_defecto", "resumen_para_lista"]

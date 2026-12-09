@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **817 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **832 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -621,6 +621,21 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `CONOCIMIENTO_DOCLING` | `false` | Índice F5 — usar docling (extra opcional) con los PDF |
 | `CONOCIMIENTO_TEXTO_POR_IDIOMA` | `es:spanish,en:english,pt:portuguese,fr:french,de:german,it:italian` | Índice F5 — configuración de texto completo de PostgreSQL por idioma (docs/DOCUMENTOS.md §27.4) |
 | `CONOCIMIENTO_NEXUSASSIST_CITAS` | `true` | NexusAssist F5 — responder con citas numeradas del índice común (docs/DOCUMENTOS.md §27.4) |
+| `CONOCIMIENTO_VISION` | `true` | Índice P50 — describir imágenes y fotogramas con un proveedor con visión (lo confidencial, solo local; docs/DOCUMENTOS.md §29) |
+| `CONOCIMIENTO_VISION_PROVEEDOR_ID` | (vacío) | Índice P50 — proveedor de visión (vacío: el de la empresa si tiene visión, si no uno local) |
+| `CONOCIMIENTO_VISION_MODELO` | (vacío) | Índice P50 — modelo de visión de ese proveedor (vacío: el suyo; local: `_locales_por_defecto.vision` del catálogo) |
+| `CONOCIMIENTO_VISION_TOKENS_MAX` | `300` | Índice P50 — tokens máximos de cada descripción |
+| `CONOCIMIENTO_VISION_LADO_MAX` | `1024` | Índice P50 — lado mayor (px) al que se reduce la imagen antes de la visión |
+| `CONOCIMIENTO_IMAGENES_MAX` | `20` | Índice P50 — imágenes o fotogramas analizados por documento |
+| `CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS` | `30` | Índice P50 — un fotograma de vídeo cada N segundos |
+| `CONOCIMIENTO_IMAGEN_VECTORES` | `true` | Índice P50 — vectores de imagen (modelo local) para buscar imágenes por texto |
+| `CONOCIMIENTO_IMAGEN_MODELO` | (vacío) | Índice P50 — modelo local de imágenes (vacío: `_locales_por_defecto.imagen` del catálogo) |
+| `CONOCIMIENTO_IMAGEN_MODELO_TEXTO` | (vacío) | Índice P50 — modelo local de texto alineado para las consultas (vacío: `_locales_por_defecto.imagen_texto`) |
+| `CONOCIMIENTO_UMBRAL_IMAGEN` | `0.2` | Índice P50 — similitud mínima texto → imagen |
+| `CONOCIMIENTO_TABLAS_PDF` | `true` | Índice P50 — filas de las tablas de PDF con sus columnas (pdfplumber opcional) |
+| `CONOCIMIENTO_DATOS_PERSONALES` | `detectar` | Índice P50 — datos personales antes de indexar: `no`, `detectar` o `enmascarar` |
+| `CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION` | `confidencial` | Índice P50 — clasificación de las llamadas de IA del indexado con datos personales detectados |
+| `CONOCIMIENTO_DATOS_PERSONALES_TIPOS` | email,phone_es,… | Índice P50 — tipos del detector que cuentan (sin nombres ni IP: heurísticos) |
 | `SCENARIO_CAPACITY_ROLES` | `'pm,team_lead,employee,subcontractor'` | Escenarios — roles cuya capacidad cuenta (separados por comas) |
 | `RISK_WEIGHT_SCHEDULE` | `0.4` | Puntuación de riesgo — peso del calendario (0-1) |
 | `RISK_WEIGHT_BUDGET` | `0.3` | Puntuación de riesgo — peso del presupuesto (0-1) |
@@ -921,7 +936,7 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 506 claves** (medido el 09-12-2026; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 521 claves** (medido el 09-12-2026; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.
@@ -1207,6 +1222,21 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 gru
 | conocimiento | CONOCIMIENTO_DOCLING | bool | false | Índice — docling con los PDF | en vivo, por empresa (`fuentes/documento.py`) |
 | conocimiento | CONOCIMIENTO_TEXTO_POR_IDIOMA | str | es:spanish,… | Índice — texto completo por idioma | en vivo, por empresa (`conocimiento/idioma.py`) |
 | conocimiento | CONOCIMIENTO_NEXUSASSIST_CITAS | bool | true | NexusAssist — citas del índice común | en vivo, por empresa (`ai_chat/core_service.py`) |
+| conocimiento | CONOCIMIENTO_VISION | bool | true | Índice — describir imágenes y fotogramas con un proveedor con visión (lo confidencial, solo local; docs/DOCUMENTOS.md §29) | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_VISION_PROVEEDOR_ID | str | (vacío) | Índice — proveedor de visión (vacío: el de la empresa si tiene visión, si no uno local) | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_VISION_MODELO | str | (vacío) | Índice — modelo de visión de ese proveedor (vacío: el suyo; local: `_locales_por_defecto.vision` del catálogo) | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_VISION_TOKENS_MAX | int | 300 | Índice — tokens máximos de cada descripción | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_VISION_LADO_MAX | int | 1024 | Índice — lado mayor (px) al que se reduce la imagen antes de la visión | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_IMAGENES_MAX | int | 20 | Índice — imágenes o fotogramas analizados por documento | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS | int | 30 | Índice — un fotograma de vídeo cada N segundos | en vivo, por empresa (`conocimiento/vision.py`) |
+| conocimiento | CONOCIMIENTO_IMAGEN_VECTORES | bool | true | Índice — vectores de imagen (modelo local) para buscar imágenes por texto | en vivo, por empresa (`conocimiento/vectores.py`) |
+| conocimiento | CONOCIMIENTO_IMAGEN_MODELO | str | (vacío) | Índice — modelo local de imágenes (vacío: `_locales_por_defecto.imagen` del catálogo) | en vivo, por empresa (`conocimiento/vectores.py`) |
+| conocimiento | CONOCIMIENTO_IMAGEN_MODELO_TEXTO | str | (vacío) | Índice — modelo local de texto alineado para las consultas (vacío: `_locales_por_defecto.imagen_texto`) | en vivo, por empresa (`conocimiento/vectores.py`) |
+| conocimiento | CONOCIMIENTO_UMBRAL_IMAGEN | float | 0.2 | Índice — similitud mínima texto → imagen | en vivo, por empresa (`conocimiento/buscar.py`) |
+| conocimiento | CONOCIMIENTO_TABLAS_PDF | bool | true | Índice — filas de las tablas de PDF con sus columnas (pdfplumber opcional) | en vivo, por empresa (`fuentes/documento.py`) |
+| conocimiento | CONOCIMIENTO_DATOS_PERSONALES | str | detectar | Índice — datos personales antes de indexar: `no`, `detectar` o `enmascarar` | en vivo, por empresa (`conocimiento/datos_personales.py`) |
+| conocimiento | CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION | str | confidencial | Índice — clasificación de las llamadas de IA del indexado con datos personales detectados | en vivo, por empresa (`conocimiento/datos_personales.py`) |
+| conocimiento | CONOCIMIENTO_DATOS_PERSONALES_TIPOS | str | email,phone_es,… | Índice — tipos del detector que cuentan (sin nombres ni IP: heurísticos) | en vivo, por empresa (`conocimiento/datos_personales.py`) |
 | storage | MAX_FILE_SIZE_MB | int | 100 | Tamaño máximo de subida de documentos (MB) | en vivo en `documents.py`; `core/uploads.py` lee `settings` (estático) |
 | portal_chat | PORTAL_CHAT_CALLS_ENABLED | bool | true | El equipo puede llamar a clientes desde el chat del portal (el cliente nunca inicia) | en vivo (`portal_conversation_service/ajustes.py`) |
 | portal_chat | PORTAL_CHAT_VIDEO_ENABLED | bool | true | El equipo puede hacer videollamadas | en vivo |

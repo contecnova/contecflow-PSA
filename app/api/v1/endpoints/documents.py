@@ -785,8 +785,9 @@ def ai_summary(
     if not latest.file_key:
         raise error_con_codigo(400, "documento_sin_archivo")
     # Gestor documental F1 (D6): por encima del tope de clasificación no sale a un proveedor externo.
-    from app.services.documentos.servicio import exigir_ia_externa
-    exigir_ia_externa(db, doc)
+    # PENDIENTE 50: entonces va SOLO al proveedor local (si la empresa tiene uno); sin él, 409 como antes.
+    from app.services.documentos.servicio import ia_para_documento
+    eleccion = ia_para_documento(db, doc)
 
     text_content = doc_svc.extract_document_text(latest.file_key, latest.file_name or "", latest.file_mime_type or "")
 
@@ -859,6 +860,9 @@ def ai_summary(
             module="document_summary",
             user_id=current_user.id,
             max_tokens=settings.AI_MEDIUM_ANSWER_MAX_TOKENS,
+            provider_id=eleccion.proveedor.id if eleccion.local else None,
+            model=eleccion.modelo if eleccion.local else None,
+            respaldo=not eleccion.local,
         )
     except PresupuestoDeIAAgotado:
         raise  # 429 con su mensaje (manejador de app/main.py)
@@ -868,5 +872,9 @@ def ai_summary(
         logger.warning("AI summary failed for doc=%s", doc_id, exc_info=True)
         raise error_http(503, "ia_resumen_no_disponible", detail="AI summary unavailable")
 
+    from app.services.ai_provider_service import es_aviso_de_ia
+    if eleccion.local and es_aviso_de_ia(summary_text):
+        # PENDIENTE 50: la IA local no respondió; lo confidencial no prueba otra (sin respaldo externo).
+        raise error_http(503, "ia_resumen_no_disponible", detail="AI summary unavailable")
     doc_svc.save_ai_summary(db, doc, summary_text)
     return APIResponse.ok(data={"document_id": doc_id, "summary": summary_text})

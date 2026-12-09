@@ -303,3 +303,81 @@ def codificar(textos: Sequence[str], *, db=None, org=None, clasificacion: Option
         firma_usada = f
         salida.extend(vectores)
     return salida, firma_usada
+
+
+# ── Vectores de imagen (PENDIENTE 50, 09-12-2026; docs/DOCUMENTOS.md §29.3) ───────────────────────────────────
+#
+# Para buscar imágenes y fotogramas por texto: un modelo local de imágenes y frases (familia CLIP, con
+# sentence-transformers de requirements-ml.txt) codifica la imagen y un modelo de texto ALINEADO con él codifica la
+# consulta (multilingüe: es/en/zh). Los nombres salen del ajuste por empresa o, vacío, de `_locales_por_defecto` del
+# catálogo (`imagen`, `imagen_texto`): nada fijo en el código. Siempre local (la imagen no sale: D6 sin excepción).
+# La firma `imagen:local:<modelo>` los separa de los de texto: solo se comparan entre sí. Sin la librería o sin el
+# modelo (sin red para bajarlo), no hay vectores de imagen: aviso `sin_modelo_de_imagen` y la imagen se encuentra
+# por su descripción y su OCR.
+
+PREFIJO_IMAGEN = "imagen:"
+_MODELOS_DE_IMAGEN: dict = {}
+
+
+def _modelo_de_imagen(nombre: str):
+    """El modelo `nombre` de sentence-transformers, cargado una vez por proceso; `None` si no se puede."""
+    if not nombre:
+        return None
+    if nombre not in _MODELOS_DE_IMAGEN:
+        try:
+            from sentence_transformers import SentenceTransformer
+            _MODELOS_DE_IMAGEN[nombre] = SentenceTransformer(nombre)
+        except Exception:  # noqa: BLE001  extra opcional no instalado o modelo no disponible: sin vectores de imagen
+            logger.info("vectores: modelo de imagen %s no disponible", nombre, exc_info=True)
+            _MODELOS_DE_IMAGEN[nombre] = None
+    return _MODELOS_DE_IMAGEN[nombre]
+
+
+def modelos_de_imagen(db, org) -> tuple[str, str]:
+    """`(modelo de imagen, modelo de texto alineado)` de la empresa (ajuste o catálogo)."""
+    from app.services.ai_provider_service.catalogo import modelo_local_por_defecto
+    from app.services.conocimiento import ajustes
+    imagen = ajustes.texto(db, "CONOCIMIENTO_IMAGEN_MODELO", org) or modelo_local_por_defecto("imagen")
+    texto = (ajustes.texto(db, "CONOCIMIENTO_IMAGEN_MODELO_TEXTO", org) or modelo_local_por_defecto("imagen_texto")
+             or imagen)
+    return imagen, texto
+
+
+def vectores_de_imagen_activos(db, org) -> bool:
+    from app.services.conocimiento import ajustes
+    return ajustes.booleano(db, "CONOCIMIENTO_IMAGEN_VECTORES", org)
+
+
+def firma_de_imagen(db, org) -> Optional[str]:
+    imagen, _ = modelos_de_imagen(db, org)
+    return f"{PREFIJO_IMAGEN}local:{imagen}"[:200] if imagen else None
+
+
+def codificar_imagenes(db, org, imagenes: Sequence) -> tuple[Optional[list[list[float]]], Optional[str]]:
+    """Vectores de imágenes PIL y su firma, o `(None, None)` (apagado, sin librería o sin modelo)."""
+    if not imagenes or not vectores_de_imagen_activos(db, org):
+        return None, None
+    nombre, _ = modelos_de_imagen(db, org)
+    modelo = _modelo_de_imagen(nombre)
+    if modelo is None:
+        return None, None
+    try:
+        return codificar_con(modelo, imagenes), firma_de_imagen(db, org)
+    except Exception:  # noqa: BLE001
+        logger.warning("vectores: el modelo de imagen falló", exc_info=True)
+        return None, None
+
+
+def codificar_texto_para_imagenes(db, org, texto: str) -> tuple[Optional[list[float]], Optional[str]]:
+    """Vector de una consulta en el espacio de las imágenes (para buscarlas por texto), o `(None, None)`."""
+    if not (texto or "").strip() or not vectores_de_imagen_activos(db, org):
+        return None, None
+    _, nombre = modelos_de_imagen(db, org)
+    modelo = _modelo_de_imagen(nombre)
+    if modelo is None:
+        return None, None
+    try:
+        return codificar_con(modelo, [texto])[0], firma_de_imagen(db, org)
+    except Exception:  # noqa: BLE001
+        logger.warning("vectores: el modelo de texto para imágenes falló", exc_info=True)
+        return None, None

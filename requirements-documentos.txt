@@ -6,6 +6,10 @@
 # Transcripción local de vídeo y audio con segmentos (D11, sin servicios externos).
 faster-whisper==1.1.1
 
+# Tablas de PDF fila a fila con los nombres de columna (PENDIENTE 50, 09-12-2026; docs/DOCUMENTOS.md §29.2).
+# Opcional: sin él, el índice lee el texto de la página con pypdf y avisa `tablas_pdf_sin_pdfplumber`.
+pdfplumber==0.11.9
+
 # docling (tablas complejas de PDF, D4) SALE de aquí el 01-12-2026 (medición en docs/DOCUMENTOS.md §27.5.1):
 # `docling==2.15.1` no importaba (pip resolvía un docling-core 2.84 sin `legacy_doc.base.BoundingBox`: el índice
 # caía siempre a pypdf) y, al instalarse, bajaba huggingface_hub 1.9.0 → 0.36.2 y transformers 5.10.4 → 4.57.6

@@ -76,6 +76,9 @@ class ConocimientoIndexado(Base):
     huella = Column(String(64), nullable=True)                  # huella del texto completo indexado
     modelo_vector = Column(String(200), nullable=True)
     indexado_en = Column(DateTime(timezone=True), nullable=True)
+    # PENDIENTE 50 (migración 282): imágenes analizadas, descritas y con vector, proveedor de visión, filas de tablas
+    # y datos personales detectados por tipo (solo conteos, nunca valores).
+    analisis = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

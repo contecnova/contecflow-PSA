@@ -22,6 +22,11 @@ F5 (30-11-2026, docs/DOCUMENTOS.md §27): **texto completo por idioma** (además
 `tsv_idioma` con la configuración del idioma de cada fragmento, consultada con la del idioma de quien
 busca; las dos se unen: nada de lo que se encontraba deja de encontrarse) y **cita por segundo** de
 los medios transcritos (`segundo`, `segundo_fin`; el enlace abre el reproductor en ese segundo).
+
+PENDIENTE 50 (09-12-2026): **búsqueda de imágenes**. La consulta se codifica también con el modelo local de texto
+alineado con el de imágenes (`vectores.codificar_texto_para_imagenes`) y se compara con los fragmentos de firma
+`imagen:…` con el MISMO filtro de permisos; su umbral es `CONOCIMIENTO_UMBRAL_IMAGEN` (otra escala) y la cita lleva
+`origen = "imagen"`.
 """
 from __future__ import annotations
 
@@ -65,6 +70,7 @@ class Resultado:
     rango_texto: Optional[float] = None
     segundo_ini: Optional[float] = None      # F5: medios transcritos
     segundo_fin: Optional[float] = None
+    origen: Optional[str] = None             # PENDIENTE 50: «imagen» si el acierto es una imagen o un fotograma
 
     def cita(self, n: int, extracto: int, *, retener: bool = False) -> dict:
         adaptador = fuentes.de(self.fuente)
@@ -75,7 +81,7 @@ class Resultado:
             "fragmento_id": self.fragmento_id, "clasificacion": self.clasificacion,
             "puntuacion": round(self.puntuacion, 6),
             "similitud": round(self.similitud, 4) if self.similitud is not None else None,
-            "segundo": self.segundo_ini, "segundo_fin": self.segundo_fin,
+            "segundo": self.segundo_ini, "segundo_fin": self.segundo_fin, "origen": self.origen,
             "enlace": (adaptador.enlace(self.fuente_id, self.pagina, self.segundo_ini)
                        if self.segundo_ini is not None and self.fuente == "documento"
                        else adaptador.enlace(self.fuente_id, self.pagina)),
@@ -217,14 +223,23 @@ def vectores_de_consulta(db, org, consulta: str) -> dict[str, list[float]]:
         firma_local = vectores.firma_local()
         if local and firma_local:
             salida[firma_local] = local
+    # PENDIENTE 50: la consulta también en el espacio de las imágenes (modelo local), para encontrar imágenes y
+    # fotogramas por lo que se ve en ellos.
+    imagen, firma_imagen = vectores.codificar_texto_para_imagenes(db, org, consulta)
+    if imagen and firma_imagen:
+        salida[firma_imagen] = imagen
     return salida
 
 
-def _por_vector(db, F, condiciones, consultas: dict[str, list[float]], limite: int, candidatos_max: int
-                ) -> dict[str, float]:
+def _por_vector(db, F, condiciones, consultas: dict[str, list[float]], limite: int, candidatos_max: int,
+                umbrales: Optional[dict[str, float]] = None) -> dict[str, float]:
+    """Similitud por fragmento; con `umbrales` (`{firma: mínimo}`, PENDIENTE 50) cada acierto se queda solo si llega al
+    de su firma (la escala texto → imagen es otra que texto → texto) y se devuelve el margen sobre él más el
+    mínimo común, para ordenar juntos los dos espacios."""
     if not consultas:
         return {}
     similitudes: dict[str, float] = {}
+    firma_de: dict[str, str] = {}
     if vectores_pg.hay_pgvector(db):
         columna = literal_column(_VEC)
         for firma, v in consultas.items():
@@ -236,17 +251,42 @@ def _por_vector(db, F, condiciones, consultas: dict[str, list[float]], limite: i
                              func.vector_dims(columna) == n)
                      .order_by(distancia).limit(limite).all())
             for i, s in filas:
-                similitudes[i] = max(similitudes.get(i, -1.0), float(s or 0))
-        return similitudes
+                if float(s or 0) > similitudes.get(i, -1.0):
+                    similitudes[i], firma_de[i] = float(s or 0), firma
+        return _con_umbrales(similitudes, firma_de, umbrales)
     filas = (db.query(F.id, F.embedding, F.modelo_vector)
              .filter(*condiciones, F.embedding.isnot(None), F.modelo_vector.in_(list(consultas)))
              .order_by(F.created_at.desc()).limit(candidatos_max).all())
     for i, emb, firma in filas:
         try:
             similitudes[i] = vectores.coseno(consultas[firma], json.loads(emb))
+            firma_de[i] = firma
         except (ValueError, TypeError, KeyError):
             continue
+    similitudes = _con_umbrales(similitudes, firma_de, umbrales)
     return dict(sorted(similitudes.items(), key=lambda kv: kv[1], reverse=True)[:limite])
+
+
+def _umbrales(consultas: dict, aj) -> Optional[dict[str, float]]:
+    """PENDIENTE 50: `{firma de imagen: su umbral, "": el común}` si la consulta va también a las imágenes."""
+    umbrales = {f: aj.umbral_imagen for f in consultas if f.startswith(vectores.PREFIJO_IMAGEN)}
+    if umbrales:
+        umbrales[""] = aj.umbral_similitud
+    return umbrales or None
+
+
+def _con_umbrales(similitudes: dict[str, float], firma_de: dict[str, str],
+                  umbrales: Optional[dict[str, float]]) -> dict[str, float]:
+    """Sin umbrales, igual. Con ellos, las de imagen pasan a la escala de texto: base + (s − umbral de imagen), y las
+    que no llegan a su umbral quedan por debajo del común (fuera salvo que también salgan por texto)."""
+    if not umbrales:
+        return similitudes
+    base = umbrales.get("", 0.0)
+    salida = {}
+    for i, s in similitudes.items():
+        f = firma_de.get(i, "")
+        salida[i] = base + (s - umbrales[f]) if f in umbrales else s
+    return salida
 
 
 # ── Entrada ──────────────────────────────────────────────────────────────────
@@ -285,7 +325,7 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
     configuracion = _idioma.configuracion(db, org, lengua) if lengua else None
     por_texto = _por_texto(db, F, condiciones, terms, k * 3, aj.candidatos_max, configuracion)
     consultas = vectores_de_consulta(db, org, consulta)
-    por_vector = _por_vector(db, F, condiciones, consultas, k * 3, aj.candidatos_max)
+    por_vector = _por_vector(db, F, condiciones, consultas, k * 3, aj.candidatos_max, _umbrales(consultas, aj))
     por_vector = {i: s for i, s in por_vector.items() if s >= aj.umbral_similitud or i in por_texto}
 
     busqueda = Busqueda(texto_completo=vectores_pg.hay_texto_completo(db))
@@ -318,6 +358,7 @@ def buscar(db, user, consulta: str, *, limite: Optional[int] = None, documento_i
             fragmento_id=f.id, fuente=f.fuente, fuente_id=f.fuente_id, titulo=f.titulo, texto=f.texto,
             version_id=f.version_id, version_num=f.version_num, pagina=f.pagina, parrafo=f.parrafo, hoja=f.hoja,
             segundo_ini=f.segundo_ini, segundo_fin=f.segundo_fin,
+            origen="imagen" if (f.modelo_vector or "").startswith(vectores.PREFIJO_IMAGEN) else None,
             clasificacion=(clasificaciones.get(f.fuente, {}).get(f.fuente_id) or f.clasificacion
                            or (m.defecto if m is not None else "interno")),
             puntuacion=puntos[i], similitud=por_vector.get(i), rango_texto=por_texto.get(i)))

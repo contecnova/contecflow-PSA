@@ -79,6 +79,7 @@ class AjustesDeBusqueda:
     rrf_k: int
     umbral_similitud: float
     extracto: int
+    umbral_imagen: float = 0.0     # PENDIENTE 50: similitud mínima texto → imagen (otra escala que texto → texto)
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,7 @@ def de_busqueda(db, org: Optional[str]) -> AjustesDeBusqueda:
         rrf_k=entero(db, "CONOCIMIENTO_RRF_K", org, 1),
         umbral_similitud=min(1.0, real(db, "CONOCIMIENTO_UMBRAL_SIMILITUD", org)),
         extracto=entero(db, "CONOCIMIENTO_EXTRACTO_CARACTERES", org, 40),
+        umbral_imagen=min(1.0, real(db, "CONOCIMIENTO_UMBRAL_IMAGEN", org)),
     )
 
 

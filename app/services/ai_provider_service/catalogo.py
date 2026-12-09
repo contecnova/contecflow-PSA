@@ -121,6 +121,22 @@ def modelo_por_defecto(tipo) -> str:
     elegido = marcado or min(modelos, key=lambda m: float(m.get("cost_in") or 0))
     return str(elegido.get("id") or "")
 
+#: PENDIENTE 50 (09-12-2026): la opción local de partida por uso (`chat`, `vision`, `imagen`, `imagen_texto`) para lo
+#: confidencial (D6), de `_locales_por_defecto` del catálogo. Es un dato cambiable, no una elección del código.
+LOCALES_POR_DEFECTO: dict = {k: str(v) for k, v in (_MODELOS.get("_locales_por_defecto") or {}).items()
+                             if not k.startswith("_") and v}
+
+
+def modelo_local_por_defecto(uso: str, tipo=None) -> str:
+    """El modelo local de partida para `uso`; con `tipo`, solo si ese tipo de proveedor lo tiene en su lista del
+    catálogo (un servidor compatible sin lista no recibe un nombre que quizá no tenga: manda el suyo)."""
+    modelo = LOCALES_POR_DEFECTO.get(uso, "")
+    if not modelo or tipo is None:
+        return modelo
+    modelos = (PROVIDER_CATALOG.get(str(getattr(tipo, "value", tipo) or "")) or {}).get("models") or []
+    return modelo if any(m.get("id") == modelo for m in modelos) else ""
+
+
 # ── Modelos retirados por proveedor ───────────────────────────────────────────
 # 19-11-2026: salen del mismo catálogo (`_retirados` de app/core/ai_models.json o
 # del de AI_MODELS_CATALOG_PATH): retirar un modelo ya no exige tocar código.

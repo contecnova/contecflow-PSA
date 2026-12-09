@@ -16,6 +16,12 @@ F5 (30-11-2026, docs/DOCUMENTOS.md §27):
   de docling lo permite (la cita sigue diciendo la página).
 - **Vídeo y audio** (`es_medio`): no se extraen aquí; los transcribe `conocimiento/medios.py` (STT propio,
   D11) y sus segmentos llegan como bloques con `segundo_ini`/`segundo_fin` (cita por segundo).
+
+PENDIENTE 50 (09-12-2026, docs/DOCUMENTOS.md §29):
+- **Tablas de PDF**: con `tablas` y `pdfplumber` (extra opcional), cada fila de tabla es un bloque de su página con
+  los nombres de columna («Columna: valor | …»); sin él, aviso `tablas_pdf_sin_pdfplumber` y el texto de siempre.
+- **Imágenes**: además del OCR, la imagen sale en `Extraccion.imagenes` para la visión y los vectores de imagen
+  (`vision.py`); los fotogramas de vídeo los añade `fuentes/documento`.
 """
 from __future__ import annotations
 
@@ -38,6 +44,8 @@ _IMAGEN = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".bmp")
 #: Vídeo y audio (F5): se transcriben con el STT propio (`medios.py`), no se leen aquí.
 MEDIOS = (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".flac", ".wma", ".mp4", ".m4v", ".mov",
           ".mkv", ".webm", ".avi", ".mpeg", ".mpg", ".3gp")
+#: PENDIENTE 50: los medios con imagen (fotogramas para la visión y los vectores de imagen).
+VIDEOS = (".mp4", ".m4v", ".mov", ".mkv", ".webm", ".avi", ".mpeg", ".mpg", ".3gp")
 #: Menos de esto en una página de PDF: casi seguro que es un escaneo y se pasa por OCR.
 _MIN_CARACTERES_PAGINA = 30
 
@@ -53,12 +61,23 @@ class Bloque:
 
 
 @dataclass
+class Imagen:
+    """Una imagen para la visión y los vectores de imagen (PENDIENTE 50): la del propio fichero o un fotograma."""
+    datos: bytes
+    mime: str
+    pagina: Optional[int] = None
+    segundo: Optional[float] = None
+
+
+@dataclass
 class Extraccion:
     bloques: list[Bloque] = field(default_factory=list)
     extractor: str = "ninguno"
     paginas: int = 0
     aviso: Optional[str] = None
     ocr_paginas: int = 0
+    imagenes: list[Imagen] = field(default_factory=list)   # PENDIENTE 50: visión y vectores de imagen
+    tablas: int = 0                                         # PENDIENTE 50: filas de tablas de PDF leídas
 
     @property
     def texto(self) -> str:
@@ -91,6 +110,11 @@ def es_medio(nombre: str, mime: Optional[str] = None) -> bool:
     """Vídeo o audio (F5): va por la transcripción, no por la extracción de texto."""
     mime = (mime or "").lower()
     return _extension(nombre) in MEDIOS or mime.startswith("audio/") or mime.startswith("video/")
+
+
+def es_video(nombre: str, mime: Optional[str] = None) -> bool:
+    """Vídeo (PENDIENTE 50): se le sacan fotogramas además de transcribirlo."""
+    return _extension(nombre) in VIDEOS or (mime or "").lower().startswith("video/")
 
 
 # ── Formatos ─────────────────────────────────────────────────────────────────
@@ -130,7 +154,42 @@ def _ocr_pagina(pdf, indice: int) -> str:
         pagina.close()
 
 
-def _pdf(raw: bytes, paginas_max: int, ocr_max: int) -> Extraccion:
+def _celda(v) -> str:
+    return _limpio(str(v).replace("\n", " ")) if v is not None else ""
+
+
+def _tablas_pdf(raw: bytes, paginas: int) -> tuple[dict[int, list[str]], Optional[str]]:
+    """Filas de las tablas de cada página (PENDIENTE 50) con `pdfplumber` (extra opcional de requirements-documentos):
+    `{página: ["Columna: valor | …", …]}`. Con cabecera, cada valor lleva el nombre de su columna (la fila se entiende
+    sola en un fragmento); sin `pdfplumber`, `({}, "tablas_pdf_sin_pdfplumber")`: el texto de la página sigue igual."""
+    try:
+        import pdfplumber
+    except ImportError:
+        return {}, "tablas_pdf_sin_pdfplumber"
+    salida: dict[int, list[str]] = {}
+    try:
+        with pdfplumber.open(io.BytesIO(raw)) as pdf:
+            for n, pagina in enumerate(pdf.pages[:paginas], start=1):
+                for tabla in pagina.extract_tables() or []:
+                    filas = [[_celda(c) for c in fila] for fila in tabla if fila and any(c for c in fila)]
+                    if len(filas) < 2:
+                        continue
+                    cabecera, cuerpo = filas[0], filas[1:]
+                    con_nombres = all(cabecera) and len(set(cabecera)) == len(cabecera)
+                    for fila in cuerpo:
+                        if con_nombres:
+                            partes = [f"{c}: {v}" for c, v in zip(cabecera, fila) if v]  # noqa: B905  filas cortas
+                        else:
+                            partes = [v for v in fila if v]
+                        if partes:
+                            salida.setdefault(n, []).append(" | ".join(partes))
+    except Exception:  # noqa: BLE001  PDF raro para pdfplumber: sin tablas, con aviso
+        logger.info("conocimiento: no se pudieron leer las tablas del PDF", exc_info=True)
+        return {}, "tablas_pdf_fallidas"
+    return salida, None
+
+
+def _pdf(raw: bytes, paginas_max: int, ocr_max: int, tablas: bool = False) -> Extraccion:
     from pypdf import PdfReader
     lector = PdfReader(io.BytesIO(raw))
     total = len(lector.pages)
@@ -159,11 +218,18 @@ def _pdf(raw: bytes, paginas_max: int, ocr_max: int) -> Extraccion:
                     documento.close()
             except Exception:  # noqa: BLE001  sin dependencias de OCR: se queda sin el texto de esas páginas
                 logger.info("conocimiento: OCR de PDF no disponible", exc_info=True)
+    filas_de_tabla, aviso_tablas = _tablas_pdf(raw, paginas_max) if tablas else ({}, None)
     bloques: list[Bloque] = []
     for i, t in enumerate(textos, start=1):
-        bloques.extend(_como_parrafos(t, pagina=i))
-    aviso = "paginas_truncadas" if total > paginas_max else None
-    return Extraccion(bloques, "pdf+ocr" if hechas else "pdf", min(total, paginas_max), aviso, hechas)
+        parrafos = _como_parrafos(t, pagina=i)
+        bloques.extend(parrafos)
+        # Las filas van detrás del texto de su página, con su propio número de párrafo (la cita dice página y fila).
+        bloques.extend(Bloque(f, pagina=i, parrafo=len(parrafos) + k)
+                       for k, f in enumerate(filas_de_tabla.get(i, []), start=1))
+    aviso = "paginas_truncadas" if total > paginas_max else aviso_tablas
+    extractor = ("pdf+ocr" if hechas else "pdf") + ("+tablas" if filas_de_tabla else "")
+    return Extraccion(bloques, extractor, min(total, paginas_max), aviso, hechas,
+                      tablas=sum(len(v) for v in filas_de_tabla.values()))
 
 
 def _pdf_docling(raw: bytes, paginas_max: int) -> Optional[Extraccion]:
@@ -296,20 +362,30 @@ def _html(raw: bytes) -> Extraccion:
     return Extraccion(_como_parrafos("".join(lector.partes)), "html")
 
 
-def _imagen(raw: bytes) -> Extraccion:
+def _mime_de_imagen(ext: str, mime: str) -> str:
+    if mime.startswith("image/"):
+        return mime
+    return {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".tif": "image/tiff", ".tiff": "image/tiff",
+            ".webp": "image/webp", ".bmp": "image/bmp"}.get(ext, "image/png")
+
+
+def _imagen(raw: bytes, mime: str = "image/png") -> Extraccion:
     from app.services.documents_service import _ocr_image_bytes
     texto = _ocr_image_bytes(raw)
-    return Extraccion(_como_parrafos(texto, pagina=1), "ocr" if texto else "ninguno", 1 if texto else 0)
+    # PENDIENTE 50: la imagen va también a la visión y a los vectores de imagen (`vision.py`), además del OCR.
+    return Extraccion(_como_parrafos(texto, pagina=1), "ocr" if texto else "ninguno", 1 if texto else 0,
+                      imagenes=[Imagen(raw, mime, pagina=1)])
 
 
 # ── Entrada ──────────────────────────────────────────────────────────────────
 
 def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max: int, ocr_paginas_max: int,
-            docling: bool = False) -> Extraccion:
+            docling: bool = False, tablas: bool = False) -> Extraccion:
     """Texto con ubicación de `raw` según su extensión (y su MIME de respaldo). Nunca lanza.
 
     `docling` (F5): probar docling antes que `pypdf` con los PDF. Vídeo y audio no se extraen aquí
-    (aviso `medio_sin_transcripcion`): los lleva `medios.py`."""
+    (aviso `medio_sin_transcripcion`): los lleva `medios.py`. `tablas` (PENDIENTE 50): filas de las tablas de
+    los PDF con `pdfplumber`, si está."""
     ext, mime = _extension(nombre), (mime or "").lower()
     try:
         if ext == ".pdf" or "pdf" in mime:
@@ -317,7 +393,7 @@ def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max:
                 hecho = _pdf_docling(raw, paginas_max)
                 if hecho is not None:
                     return hecho
-            return _pdf(raw, paginas_max, ocr_paginas_max)
+            return _pdf(raw, paginas_max, ocr_paginas_max, tablas)
         if es_medio(nombre, mime):
             return Extraccion(aviso="medio_sin_transcripcion")
         if ext in _WORD or "wordprocessingml" in mime:
@@ -334,7 +410,7 @@ def extraer(raw: bytes, nombre: str, mime: Optional[str] = None, *, paginas_max:
         if ext in _TEXTO or mime.startswith("text/"):
             return Extraccion(_como_parrafos(raw.decode("utf-8", errors="ignore")), "texto")
         if ext in _IMAGEN or mime.startswith("image/"):
-            return _imagen(raw)
+            return _imagen(raw, _mime_de_imagen(ext, mime))
     except Exception:  # noqa: BLE001  fichero dañado o formato inesperado: sin texto, con aviso
         logger.warning("conocimiento: no se pudo extraer texto de %s", nombre, exc_info=True)
         return Extraccion(aviso="extraccion_fallida")

@@ -41,6 +41,27 @@ def clasificacion_efectiva(db, doc) -> str:
     return de_f1(db, doc)
 
 
+def _con_fotogramas(db, org, version, extraccion):
+    """PENDIENTE 50: a un vídeo ya transcrito se le añaden sus fotogramas (visión y vectores de imagen, con su segundo).
+    Solo si la visión o los vectores de imagen están activos y el medio no pasa del tamaño de los medios."""
+    from app.services.conocimiento import ajustes, indice, vectores, vision
+    from app.services.conocimiento.extraer import es_video
+    from app.services.s3_service import file_storage
+    if extraccion.aviso == indice.TRANSCRIPCION_PENDIENTE or not es_video(version.file_name or "", version.file_mime_type):
+        return extraccion
+    if not (ajustes.booleano(db, "CONOCIMIENTO_VISION", org) or vectores.vectores_de_imagen_activos(db, org)):
+        return extraccion
+    if version.file_size and version.file_size > ajustes.entero(db, "CONOCIMIENTO_MEDIO_MB_MAX", org, 1) * 1024 * 1024:
+        return extraccion
+    imagenes, aviso = vision.fotogramas(file_storage.get_file_bytes(version.file_key), version.file_name or "",
+                                        ajustes.entero(db, "CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS", org, 1),
+                                        ajustes.entero(db, "CONOCIMIENTO_IMAGENES_MAX", org))
+    extraccion.imagenes.extend(imagenes)
+    if aviso and not extraccion.aviso:
+        extraccion.aviso = aviso
+    return extraccion
+
+
 def cargar(db, org, documento_id) -> Optional[object]:
     doc = _documento(db, org, documento_id)
     if doc is None:
@@ -57,14 +78,16 @@ def cargar(db, org, documento_id) -> Optional[object]:
         from app.services.s3_service import file_storage
         if medios.es_medio_de(version):
             # F5 (D11): vídeo y audio van por su transcripción (segmentos con segundos).
-            return medios.extraccion_de(db, org, doc, version)
+            hecha = medios.extraccion_de(db, org, doc, version)
+            return _con_fotogramas(db, org, version, hecha)
         aj = ajustes.de_indice(db, org)
         if version.file_size and version.file_size > aj.fichero_mb_max * 1024 * 1024:
             return Extraccion(aviso="fichero_demasiado_grande")
         raw = file_storage.get_file_bytes(version.file_key)
         return _extraer(raw, version.file_name or "", version.file_mime_type, paginas_max=aj.paginas_max,
                         ocr_paginas_max=aj.ocr_paginas_max,
-                        docling=ajustes.booleano(db, "CONOCIMIENTO_DOCLING", org))
+                        docling=ajustes.booleano(db, "CONOCIMIENTO_DOCLING", org),
+                        tablas=ajustes.booleano(db, "CONOCIMIENTO_TABLAS_PDF", org))
 
     return Origen(fuente=FUENTE, fuente_id=doc.id, titulo=(doc.title or "")[:255],
                   clasificacion=clasificacion_efectiva(db, doc), extraer=extraer, version_id=version.id,

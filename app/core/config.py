@@ -400,6 +400,27 @@ class Settings(
         default="es:spanish,en:english,pt:portuguese,fr:french,de:german,it:italian",
         env="CONOCIMIENTO_TEXTO_POR_IDIOMA")
     CONOCIMIENTO_NEXUSASSIST_CITAS: bool = Field(default=True, env="CONOCIMIENTO_NEXUSASSIST_CITAS")
+    # PENDIENTE 50 (09-12-2026, docs/DOCUMENTOS.md §29): visión de imágenes y fotogramas (cualquier proveedor con
+    # visión del catálogo; lo confidencial solo con uno local, D6), vectores de imagen (modelo local de frases e
+    # imágenes; vacío = el de `_locales_por_defecto` del catálogo), tablas de PDF y datos personales antes de indexar.
+    CONOCIMIENTO_VISION: bool = Field(default=True, env="CONOCIMIENTO_VISION")
+    CONOCIMIENTO_VISION_PROVEEDOR_ID: str = Field(default="", env="CONOCIMIENTO_VISION_PROVEEDOR_ID")
+    CONOCIMIENTO_VISION_MODELO: str = Field(default="", env="CONOCIMIENTO_VISION_MODELO")
+    CONOCIMIENTO_VISION_TOKENS_MAX: int = Field(default=300, env="CONOCIMIENTO_VISION_TOKENS_MAX")
+    CONOCIMIENTO_VISION_LADO_MAX: int = Field(default=1024, env="CONOCIMIENTO_VISION_LADO_MAX")
+    CONOCIMIENTO_IMAGENES_MAX: int = Field(default=20, env="CONOCIMIENTO_IMAGENES_MAX")
+    CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS: int = Field(default=30, env="CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS")
+    CONOCIMIENTO_IMAGEN_VECTORES: bool = Field(default=True, env="CONOCIMIENTO_IMAGEN_VECTORES")
+    CONOCIMIENTO_IMAGEN_MODELO: str = Field(default="", env="CONOCIMIENTO_IMAGEN_MODELO")
+    CONOCIMIENTO_IMAGEN_MODELO_TEXTO: str = Field(default="", env="CONOCIMIENTO_IMAGEN_MODELO_TEXTO")
+    CONOCIMIENTO_UMBRAL_IMAGEN: float = Field(default=0.2, env="CONOCIMIENTO_UMBRAL_IMAGEN")
+    CONOCIMIENTO_TABLAS_PDF: bool = Field(default=True, env="CONOCIMIENTO_TABLAS_PDF")
+    CONOCIMIENTO_DATOS_PERSONALES: str = Field(default="detectar", env="CONOCIMIENTO_DATOS_PERSONALES")
+    CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION: str = Field(
+        default="confidencial", env="CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION")
+    CONOCIMIENTO_DATOS_PERSONALES_TIPOS: str = Field(
+        default="email,phone_es,phone_intl,dni_nie,nif_nif,credit_card,iban,ssn_us,passport,date_of_birth",
+        env="CONOCIMIENTO_DATOS_PERSONALES_TIPOS")
     # Cola Celery propia de documentos (vacío: la general). El worker la consume con `-Q celery,documentos`.
     CELERY_COLA_DOCUMENTOS: str = Field(default="documentos", env="CELERY_COLA_DOCUMENTOS")
 

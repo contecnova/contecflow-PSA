@@ -7,10 +7,14 @@ IP privada no cuenta como local (no se puede comprobar sin conectarse, y fallar 
 seguro: entonces lo confidencial no se genera, solo se dan extractos).
 
 Lo usan la pregunta con cita (`preguntar.py`) y el servicio de vectores (`vectores.py`), que
-tampoco manda texto por encima del tope a un proveedor de vectores externo.
+tampoco manda texto por encima del tope a un proveedor de vectores externo. PENDIENTE 50 (09-12-2026):
+`para_clasificacion` es la regla única para cualquier llamada sobre datos clasificados (resumen con IA de un
+documento, visión de imágenes y fotogramas): hasta el tope, la IA de la empresa; por encima, solo un proveedor
+local con la capacidad pedida (`chat`, `vision`) y su modelo (o la opción local de partida del catálogo).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -53,8 +57,10 @@ def es_local(db, org, proveedor) -> bool:
     return _host_local(base)
 
 
-def proveedor_local(db, org) -> Optional[object]:
-    """El primer proveedor local activo y disponible de la empresa (o de plataforma), por prioridad."""
+def proveedor_local(db, org, capacidad: str = "chat") -> Optional[object]:
+    """El primer proveedor local activo y disponible de la empresa (o de plataforma), por prioridad, que ofrece
+    `capacidad` en el catálogo (`chat`, `vision`; PENDIENTE 50: la visión de lo confidencial pide uno con visión)."""
+    from app.services.ai_provider_service.catalogo import tiene_capacidad
     from sqlalchemy import or_
 
     from app.models.ai_providers import AIProvider
@@ -63,9 +69,51 @@ def proveedor_local(db, org) -> Optional[object]:
     q = q.filter(or_(AIProvider.organization_id == org, AIProvider.organization_id.is_(None))) if org \
         else q.filter(AIProvider.organization_id.is_(None))
     for p in q.order_by(AIProvider.priority.asc(), AIProvider.created_at.asc()).all():
-        if es_local(db, org, p):
+        if es_local(db, org, p) and tiene_capacidad(_tipo(p), capacidad):
             return p
     return None
+
+
+def modelo_local(proveedor, uso: str = "chat") -> Optional[str]:
+    """Modelo para una llamada local. Chat: el del proveedor o, si no dice ninguno, la opción local de partida del
+    catálogo (`_locales_por_defecto`, solo si su tipo la tiene en la lista). Otro uso (`vision`): primero la del
+    catálogo para ese uso (el modelo por defecto del proveedor suele ser de chat, sin visión) y luego el del proveedor.
+    `None`: que decida `call_ai` (el del proveedor)."""
+    if proveedor is None:
+        return None
+    from app.services.ai_provider_service.catalogo import modelo_local_por_defecto
+    propio = getattr(proveedor, "default_model", None) or None
+    if uso == "chat" and propio:
+        return propio
+    return modelo_local_por_defecto(uso, _tipo(proveedor)) or propio
+
+
+@dataclass(frozen=True)
+class Eleccion:
+    """A qué IA puede ir algo con una clasificación (D6, PENDIENTE 50).
+
+    - `permitido = False`: pasa del tope y no hay proveedor local con la capacidad: no se manda a nadie.
+    - `proveedor = None` y permitido: no pasa del tope; el de la empresa (o el de la función) con su respaldo.
+    - `proveedor` local: pasa del tope; SOLO ese (`respaldo=False`) y su `modelo`.
+    """
+    permitido: bool
+    proveedor: Optional[object] = None
+    modelo: Optional[str] = None
+    local: bool = False
+    por_encima: bool = False
+
+
+def para_clasificacion(db, org, clasificacion: Optional[str], capacidad: str = "chat") -> Eleccion:
+    """La regla única de D6 para cualquier llamada de IA sobre datos clasificados: hasta el tope, la IA de la empresa;
+    por encima, solo un proveedor LOCAL con la capacidad pedida; si no lo hay, nada."""
+    from app.services.documentos.comun import CLASIFICACIONES, por_encima, tope_ia_externa
+    encima = bool(clasificacion in CLASIFICACIONES and por_encima(clasificacion, tope_ia_externa(db, org)))
+    if not encima:
+        return Eleccion(permitido=True)
+    local = proveedor_local(db, org, capacidad)
+    if local is None:
+        return Eleccion(permitido=False, por_encima=True)
+    return Eleccion(permitido=True, proveedor=local, modelo=modelo_local(local, capacidad), local=True, por_encima=True)
 
 
 def nombre(proveedor) -> Optional[str]:
