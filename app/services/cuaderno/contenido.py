@@ -81,46 +81,84 @@ def _limpiar_marcas(marcas) -> list:
     return salida
 
 
+def _attrs_titulo(a: dict) -> dict:
+    nivel = a.get("level")
+    return {"level": nivel if nivel in (1, 2, 3, 4) else 2}
+
+
+def _attrs_lista_numerada(a: dict) -> dict:
+    inicio = a.get("start")
+    return {"start": inicio if isinstance(inicio, int) and 0 < inicio < 100000 else 1}
+
+
+def _attrs_codigo(a: dict) -> dict:
+    lengua = a.get("language")
+    return {"language": str(lengua)[:30] if lengua else None}
+
+
+def _attrs_casilla(a: dict) -> dict:
+    vence, aviso = _fecha(a.get("due")), _instante(a.get("remind"))
+    return {"checked": bool(a.get("checked")),
+            "bid": a.get("bid") if isinstance(a.get("bid"), str) and _ID.match(a["bid"]) else None,
+            "due": str(vence) if vence else None,
+            "remind": aviso.isoformat() if aviso else None}
+
+
+def _attrs_celda(a: dict) -> dict:
+    cs, rs = a.get("colspan"), a.get("rowspan")
+    return {"colspan": cs if isinstance(cs, int) and 0 < cs < 50 else 1,
+            "rowspan": rs if isinstance(rs, int) and 0 < rs < 500 else 1, "colwidth": None}
+
+
+def _attrs_imagen(a: dict) -> Optional[dict]:
+    src = str(a.get("src") or "")
+    if not _SRC.match(src):
+        return None
+    return {"src": src, "alt": str(a.get("alt") or "")[:300] or None, "title": None}
+
+
+def _id_valido(a: dict) -> bool:
+    return isinstance(a.get("id"), str) and bool(_UUID.match(a["id"]))
+
+
+def _attrs_mencion(a: dict) -> Optional[dict]:
+    if not _id_valido(a):
+        return None
+    return {"id": a["id"], "label": str(a.get("label") or "")[:200]}
+
+
+def _attrs_objeto(a: dict) -> Optional[dict]:
+    if a.get("type") not in TIPOS_DE_OBJETO or not _id_valido(a):
+        return None
+    return {"type": a["type"], "id": a["id"], "label": str(a.get("label") or "")[:200]}
+
+
+def _attrs_etiqueta(a: dict) -> Optional[dict]:
+    clave = str(a.get("key") or "")
+    if not re.match(r"^[a-z][a-z0-9_]{0,39}$", clave):
+        return None
+    return {"key": clave}
+
+
+#: Los nodos con atributos y quién los limpia; el resto de nodos no lleva atributos.
+_ATRIBUTOS_POR_NODO = {
+    "heading": _attrs_titulo,
+    "orderedList": _attrs_lista_numerada,
+    "codeBlock": _attrs_codigo,
+    "taskItem": _attrs_casilla,
+    "tableCell": _attrs_celda,
+    "tableHeader": _attrs_celda,
+    "image": _attrs_imagen,
+    "mention": _attrs_mencion,
+    "objectRef": _attrs_objeto,
+    "noteTag": _attrs_etiqueta,
+}
+
+
 def _attrs(tipo: str, attrs: dict) -> Optional[dict]:
     """Atributos permitidos de cada nodo (lo demás se descarta)."""
-    a = attrs if isinstance(attrs, dict) else {}
-    if tipo == "heading":
-        nivel = a.get("level")
-        return {"level": nivel if nivel in (1, 2, 3, 4) else 2}
-    if tipo == "orderedList":
-        inicio = a.get("start")
-        return {"start": inicio if isinstance(inicio, int) and 0 < inicio < 100000 else 1}
-    if tipo == "codeBlock":
-        lengua = a.get("language")
-        return {"language": str(lengua)[:30] if lengua else None}
-    if tipo == "taskItem":
-        return {"checked": bool(a.get("checked")),
-                "bid": a.get("bid") if isinstance(a.get("bid"), str) and _ID.match(a["bid"]) else None,
-                "due": str(_fecha(a.get("due"))) if _fecha(a.get("due")) else None,
-                "remind": _instante(a.get("remind")).isoformat() if _instante(a.get("remind")) else None}
-    if tipo in ("tableCell", "tableHeader"):
-        cs, rs = a.get("colspan"), a.get("rowspan")
-        return {"colspan": cs if isinstance(cs, int) and 0 < cs < 50 else 1,
-                "rowspan": rs if isinstance(rs, int) and 0 < rs < 500 else 1, "colwidth": None}
-    if tipo == "image":
-        src = str(a.get("src") or "")
-        if not _SRC.match(src):
-            return None
-        return {"src": src, "alt": str(a.get("alt") or "")[:300] or None, "title": None}
-    if tipo == "mention":
-        if not (isinstance(a.get("id"), str) and _UUID.match(a["id"])):
-            return None
-        return {"id": a["id"], "label": str(a.get("label") or "")[:200]}
-    if tipo == "objectRef":
-        if a.get("type") not in TIPOS_DE_OBJETO or not (isinstance(a.get("id"), str) and _UUID.match(a["id"])):
-            return None
-        return {"type": a["type"], "id": a["id"], "label": str(a.get("label") or "")[:200]}
-    if tipo == "noteTag":
-        clave = str(a.get("key") or "")
-        if not re.match(r"^[a-z][a-z0-9_]{0,39}$", clave):
-            return None
-        return {"key": clave}
-    return None
+    limpiar = _ATRIBUTOS_POR_NODO.get(tipo)
+    return limpiar(attrs if isinstance(attrs, dict) else {}) if limpiar else None
 
 
 def _limpiar(nodo: Any, profundidad: int) -> Optional[dict]:
@@ -284,116 +322,306 @@ def imagenes(doc: dict) -> set[str]:
 
 # ── Markdown ─────────────────────────────────────────────────────────────────
 
+_LISTAS = ("bulletList", "orderedList", "taskList")
+#: Marcas de Markdown, en el orden en que se aplican (el enlace va aparte, el último).
+_MD_MARCAS = (("code", "`{}`"), ("bold", "**{}**"), ("italic", "*{}*"), ("strike", "~~{}~~"),
+              ("highlight", "=={}=="))
+
+
+def _md_texto(n: dict) -> str:
+    t = n.get("text") or ""
+    marcas = {m.get("type"): m for m in n.get("marks") or []}
+    for marca, formato in _MD_MARCAS:
+        if marca in marcas:
+            t = formato.format(t)
+    if "link" in marcas:
+        t = f"[{t}]({(marcas['link'].get('attrs') or {}).get('href', '')})"
+    return t
+
+
+def _md_chip(n: dict) -> str:
+    tipo, a = n.get("type"), n.get("attrs") or {}
+    if tipo == "noteTag":
+        return f"[{a.get('key')}] "
+    return ("@" if tipo == "mention" else "#") + (a.get("label") or a.get("id") or "")
+
+
+def _md_salto(n: dict) -> str:
+    return "  \n"
+
+
+def _md_imagen(n: dict) -> str:
+    return f"![{(n.get('attrs') or {}).get('alt') or 'imagen'}]"
+
+
+_MD_EN_LINEA = {
+    "text": _md_texto,
+    "hardBreak": _md_salto,
+    "mention": _md_chip,
+    "objectRef": _md_chip,
+    "noteTag": _md_chip,
+    "image": _md_imagen,
+}
+
+
 def _md_en_linea(nodos: Iterable[dict]) -> str:
     partes = []
     for n in nodos or []:
-        tipo = n.get("type")
-        if tipo == "text":
-            t = n.get("text") or ""
-            marcas = {m.get("type"): m for m in n.get("marks") or []}
-            if "code" in marcas:
-                t = f"`{t}`"
-            if "bold" in marcas:
-                t = f"**{t}**"
-            if "italic" in marcas:
-                t = f"*{t}*"
-            if "strike" in marcas:
-                t = f"~~{t}~~"
-            if "highlight" in marcas:
-                t = f"=={t}=="
-            if "link" in marcas:
-                t = f"[{t}]({(marcas['link'].get('attrs') or {}).get('href', '')})"
-            partes.append(t)
-        elif tipo == "hardBreak":
-            partes.append("  \n")
-        elif tipo in ("mention", "objectRef", "noteTag"):
-            a = n.get("attrs") or {}
-            if tipo == "noteTag":
-                partes.append(f"[{a.get('key')}] ")
-            else:
-                partes.append(("@" if tipo == "mention" else "#") + (a.get("label") or a.get("id") or ""))
-        elif tipo == "image":
-            partes.append(f"![{(n.get('attrs') or {}).get('alt') or 'imagen'}]")
+        pintar = _MD_EN_LINEA.get(n.get("type"))
+        if pintar:
+            partes.append(pintar(n))
     return "".join(partes)
+
+
+def _con_etiquetas(texto: str, etiquetas: dict) -> str:
+    for clave, nombre in etiquetas.items():
+        texto = texto.replace(f"[{clave}] ", f"[{nombre}] ")
+    return texto
+
+
+def _vineta_md(i: int, ordenada: bool, tareas: bool, a: dict) -> str:
+    if tareas:
+        return "- [x]" if a.get("checked") else "- [ ]"
+    return f"{i}." if ordenada else "-"
+
+
+class _Markdown:
+    """Las líneas del Markdown de una página, bloque a bloque."""
+
+    def __init__(self, etiquetas: dict):
+        self.etiquetas = etiquetas
+        self.lineas: list[str] = []
+
+    def lista(self, n: dict, nivel: int, ordenada: bool, tareas: bool) -> None:
+        for i, item in enumerate(n.get("content") or [], start=1):
+            self._elemento(item, i, nivel, ordenada, tareas)
+
+    def _elemento(self, item: dict, i: int, nivel: int, ordenada: bool, tareas: bool) -> None:
+        sangria = "  " * nivel
+        a = item.get("attrs") or {}
+        vineta = _vineta_md(i, ordenada, tareas, a)
+        primero = True
+        for h in item.get("content") or []:
+            if h.get("type") in _LISTAS:
+                self.lista(h, nivel + 1, h["type"] == "orderedList", h["type"] == "taskList")
+                continue
+            texto = _con_etiquetas(_md_en_linea(h.get("content")), self.etiquetas)
+            extra = f" ({a['due']})" if tareas and primero and a.get("due") else ""
+            self.lineas.append(f"{sangria}{vineta if primero else ' ' * len(vineta)} {texto}{extra}")
+            primero = False
+
+    def bloque(self, n: dict) -> None:
+        pintar = self._BLOQUES.get(n.get("type"))
+        if pintar:
+            pintar(self, n)
+            return
+        for h in n.get("content") or []:
+            self.bloque(h)
+
+    def _titulo(self, n: dict) -> None:
+        self.lineas.append("#" * int((n.get("attrs") or {}).get("level") or 2) + " " + _md_en_linea(n.get("content")))
+        self.lineas.append("")
+
+    def _parrafo(self, n: dict) -> None:
+        self.lineas.append(_con_etiquetas(_md_en_linea(n.get("content")), self.etiquetas))
+        self.lineas.append("")
+
+    def _lista(self, n: dict) -> None:
+        tipo = n.get("type")
+        self.lista(n, 0, tipo == "orderedList", tipo == "taskList")
+        self.lineas.append("")
+
+    def _cita(self, n: dict) -> None:
+        inicio = len(self.lineas)
+        for h in n.get("content") or []:
+            self.bloque(h)
+        for i in range(inicio, len(self.lineas)):
+            self.lineas[i] = "> " + self.lineas[i] if self.lineas[i] else ">"
+
+    def _codigo(self, n: dict) -> None:
+        self.lineas += ["```" + ((n.get("attrs") or {}).get("language") or ""), texto_en_linea(n), "```", ""]
+
+    def _separador(self, n: dict) -> None:
+        self.lineas += ["---", ""]
+
+    def _tabla(self, n: dict) -> None:
+        for i, fila in enumerate(n.get("content") or []):
+            celdas = [texto_en_linea(c).replace("|", "\\|").strip() for c in fila.get("content") or []]
+            self.lineas.append("| " + " | ".join(celdas) + " |")
+            if i == 0:
+                self.lineas.append("|" + "---|" * max(1, len(celdas)))
+        self.lineas.append("")
+
+    def _imagen(self, n: dict) -> None:
+        self.lineas += [_md_en_linea([n]), ""]
+
+    _BLOQUES = {"heading": _titulo, "paragraph": _parrafo, "bulletList": _lista, "orderedList": _lista,
+                "taskList": _lista, "blockquote": _cita, "codeBlock": _codigo, "horizontalRule": _separador,
+                "table": _tabla, "image": _imagen}
 
 
 def a_markdown(doc: dict, etiquetas: Optional[dict] = None) -> str:
     """Markdown de la página (`etiquetas`: {clave: nombre} para pintar las etiquetas)."""
-    etiquetas = etiquetas or {}
-    lineas: list[str] = []
-
-    def lista(n: dict, nivel: int, ordenada: bool, tareas: bool):
-        for i, item in enumerate(n.get("content") or [], start=1):
-            sangria = "  " * nivel
-            a = item.get("attrs") or {}
-            vineta = f"{i}." if ordenada else "-"
-            if tareas:
-                vineta = "- [x]" if a.get("checked") else "- [ ]"
-            primero = True
-            for h in item.get("content") or []:
-                if h.get("type") in ("bulletList", "orderedList", "taskList"):
-                    lista(h, nivel + 1, h["type"] == "orderedList", h["type"] == "taskList")
-                else:
-                    texto = _md_en_linea(h.get("content"))
-                    for clave, nombre in etiquetas.items():
-                        texto = texto.replace(f"[{clave}] ", f"[{nombre}] ")
-                    extra = ""
-                    if tareas and primero and a.get("due"):
-                        extra = f" ({a['due']})"
-                    lineas.append(f"{sangria}{vineta if primero else ' ' * len(vineta)} {texto}{extra}")
-                    primero = False
-
-    def bloque(n: dict):
-        tipo = n.get("type")
-        if tipo == "heading":
-            lineas.append("#" * int((n.get("attrs") or {}).get("level") or 2) + " " + _md_en_linea(n.get("content")))
-            lineas.append("")
-        elif tipo == "paragraph":
-            texto = _md_en_linea(n.get("content"))
-            for clave, nombre in etiquetas.items():
-                texto = texto.replace(f"[{clave}] ", f"[{nombre}] ")
-            lineas.append(texto)
-            lineas.append("")
-        elif tipo in ("bulletList", "orderedList", "taskList"):
-            lista(n, 0, tipo == "orderedList", tipo == "taskList")
-            lineas.append("")
-        elif tipo == "blockquote":
-            inicio = len(lineas)
-            for h in n.get("content") or []:
-                bloque(h)
-            for i in range(inicio, len(lineas)):
-                lineas[i] = "> " + lineas[i] if lineas[i] else ">"
-        elif tipo == "codeBlock":
-            lineas.append("```" + ((n.get("attrs") or {}).get("language") or ""))
-            lineas.append(texto_en_linea(n))
-            lineas.append("```")
-            lineas.append("")
-        elif tipo == "horizontalRule":
-            lineas.append("---")
-            lineas.append("")
-        elif tipo == "table":
-            filas = n.get("content") or []
-            for i, fila in enumerate(filas):
-                celdas = [texto_en_linea(c).replace("|", "\\|").strip() for c in fila.get("content") or []]
-                lineas.append("| " + " | ".join(celdas) + " |")
-                if i == 0:
-                    lineas.append("|" + "---|" * max(1, len(celdas)))
-            lineas.append("")
-        elif tipo == "image":
-            lineas.append(_md_en_linea([n]))
-            lineas.append("")
-        else:
-            for h in n.get("content") or []:
-                bloque(h)
-
+    md = _Markdown(etiquetas or {})
     for h in doc.get("content") or []:
-        bloque(h)
+        md.bloque(h)
+    lineas = md.lineas
     while lineas and not lineas[-1]:
         lineas.pop()
     return "\n".join(lineas) + "\n"
 
 
 # ── PDF ──────────────────────────────────────────────────────────────────────
+
+#: Marcas del PDF (etiquetas de reportlab), en el orden en que se aplican.
+_PDF_MARCAS = (("bold", "<b>{}</b>"), ("italic", "<i>{}</i>"), ("underline", "<u>{}</u>"),
+               ("strike", "<strike>{}</strike>"), ("highlight", '<font backColor="#fff3a3">{}</font>'))
+
+
+class _Pdf:
+    """La historia (flowables de reportlab) de las páginas de un PDF del cuaderno."""
+
+    def __init__(self, etiquetas: dict, idioma: Optional[str], marca):
+        from reportlab.lib import colors
+        from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+        from reportlab.lib.units import mm
+        from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
+        from app.services.invoice_pdf import _esc, _fuentes
+
+        self.etiquetas, self.esc, self.colors, self.mm = etiquetas, _esc, colors, mm
+        self.ParagraphStyle = ParagraphStyle
+        fn, fb = _fuentes(idioma)
+        self.fn = fn
+        hoja = getSampleStyleSheet()
+        self.normal = ParagraphStyle("cn", parent=hoja["Normal"], fontName=fn, fontSize=10, leading=14)
+        self.tit = {nivel: ParagraphStyle(f"ch{nivel}", parent=hoja["Normal"], fontName=fb, fontSize=size,
+                                          leading=size + 4, spaceBefore=6, spaceAfter=4)
+                    for nivel, size in ((0, 18), (1, 15), (2, 13), (3, 11.5), (4, 10.5))}
+        self.cita = ParagraphStyle("cq", parent=self.normal, leftIndent=10 * mm, textColor=colors.grey)
+        self.codigo = ParagraphStyle("cc", parent=self.normal, fontName="Courier", fontSize=8.5, leading=11)
+        cabecera_marca, self.pie_marca = marco_de_marca(marca or marca_de_organizacion(None, None), idioma, fn, fb)
+        self.historia: list = list(cabecera_marca)
+
+    # -- en línea --
+    def _texto(self, n: dict) -> str:
+        t = self.esc(n.get("text") or "")
+        marcas = {m.get("type") for m in n.get("marks") or []}
+        for marca, formato in _PDF_MARCAS:
+            if marca in marcas:
+                t = formato.format(t)
+        return t
+
+    def _salto(self, n: dict) -> str:
+        return "<br/>"
+
+    def _mencion(self, n: dict) -> str:
+        return self.esc("@" + ((n.get("attrs") or {}).get("label") or ""))
+
+    def _objeto(self, n: dict) -> str:
+        return self.esc("#" + ((n.get("attrs") or {}).get("label") or ""))
+
+    def _etiqueta(self, n: dict) -> str:
+        clave = (n.get("attrs") or {}).get("key") or ""
+        return f"<b>[{self.esc(self.etiquetas.get(clave, clave))}]</b> "
+
+    def _imagen_en_linea(self, n: dict) -> str:
+        return self.esc(f"[{(n.get('attrs') or {}).get('alt') or 'imagen'}]")
+
+    _EN_LINEA = {"text": _texto, "hardBreak": _salto, "mention": _mencion, "objectRef": _objeto,
+                 "noteTag": _etiqueta, "image": _imagen_en_linea}
+
+    def en_linea(self, nodos) -> str:
+        partes = []
+        for n in nodos or []:
+            pintar = self._EN_LINEA.get(n.get("type"))
+            if pintar:
+                partes.append(pintar(self, n))
+        return "".join(partes)
+
+    # -- bloques --
+    def lista(self, n: dict, nivel: int, ordenada: bool, tareas: bool) -> None:
+        for i, item in enumerate(n.get("content") or [], start=1):
+            self._elemento(item, i, nivel, ordenada, tareas)
+
+    def _elemento(self, item: dict, i: int, nivel: int, ordenada: bool, tareas: bool) -> None:
+        from reportlab.platypus import Paragraph
+        a = item.get("attrs") or {}
+        vineta = f"{i}." if ordenada else "•"
+        if tareas:
+            vineta = "[x]" if a.get("checked") else "[ ]"
+        mm = self.mm
+        estilo = self.ParagraphStyle(f"cl{nivel}", parent=self.normal, leftIndent=(6 + nivel * 6) * mm,
+                                     bulletIndent=(2 + nivel * 6) * mm)
+        for j, h in enumerate(item.get("content") or []):
+            if h.get("type") in _LISTAS:
+                self.lista(h, nivel + 1, h["type"] == "orderedList", h["type"] == "taskList")
+                continue
+            extra = f" ({self.esc(a['due'])})" if tareas and j == 0 and a.get("due") else ""
+            self.historia.append(Paragraph(self.en_linea(h.get("content")) + extra, estilo,
+                                           bulletText=vineta if j == 0 else None))
+
+    def bloque(self, n: dict) -> None:
+        pintar = self._BLOQUES.get(n.get("type"))
+        if pintar:
+            pintar(self, n)
+            return
+        for h in n.get("content") or []:
+            self.bloque(h)
+
+    def _parrafo_con(self, texto: str, estilo) -> None:
+        from reportlab.platypus import Paragraph
+        self.historia.append(Paragraph(texto, estilo))
+
+    def _titulo(self, n: dict) -> None:
+        self._parrafo_con(self.en_linea(n.get("content")), self.tit[int((n.get("attrs") or {}).get("level") or 2)])
+
+    def _parrafo(self, n: dict) -> None:
+        self._parrafo_con(self.en_linea(n.get("content")) or "&nbsp;", self.normal)
+
+    def _lista(self, n: dict) -> None:
+        tipo = n.get("type")
+        self.lista(n, 0, tipo == "orderedList", tipo == "taskList")
+
+    def _cita(self, n: dict) -> None:
+        for h in n.get("content") or []:
+            self._parrafo_con(self.en_linea(h.get("content")), self.cita)
+
+    def _codigo(self, n: dict) -> None:
+        self._parrafo_con(self.esc(texto_en_linea(n)), self.codigo)
+
+    def _separador(self, n: dict) -> None:
+        from reportlab.platypus import Spacer
+        self.historia.append(Spacer(1, 4 * self.mm))
+
+    def _tabla(self, n: dict) -> None:
+        from reportlab.platypus import Paragraph, Table, TableStyle
+        datos = [[Paragraph(self.esc(texto_en_linea(c)), self.normal) for c in fila.get("content") or []]
+                 for fila in n.get("content") or []]
+        if not datos:
+            return
+        ancho = max(len(f) for f in datos)
+        datos = [f + [""] * (ancho - len(f)) for f in datos]
+        t = Table(datos, repeatRows=1)
+        t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, self.colors.grey),
+                               ("FONTNAME", (0, 0), (-1, -1), self.fn),
+                               ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+        self.historia.append(t)
+
+    def _imagen(self, n: dict) -> None:
+        self._parrafo_con(self.en_linea([n]), self.normal)
+
+    _BLOQUES = {"heading": _titulo, "paragraph": _parrafo, "bulletList": _lista, "orderedList": _lista,
+                "taskList": _lista, "blockquote": _cita, "codeBlock": _codigo, "horizontalRule": _separador,
+                "table": _tabla, "image": _imagen}
+
+    def pagina(self, i: int, titulo_pagina: str, doc: dict) -> None:
+        from reportlab.platypus import PageBreak, Paragraph
+        if i:
+            self.historia.append(PageBreak())
+        self.historia.append(Paragraph(self.esc(titulo_pagina or "—"), self.tit[0]))
+        for h in doc.get("content") or []:
+            self.bloque(h)
+
 
 def a_pdf(paginas: list[tuple[str, dict]], titulo: str, idioma: Optional[str] = None,
           etiquetas: Optional[dict] = None, marca=None) -> bytes:
@@ -403,114 +631,15 @@ def a_pdf(paginas: list[tuple[str, dict]], titulo: str, idioma: Optional[str] = 
     sin ella, la de la plataforma.
     """
     import io
-    from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
     from reportlab.lib.units import mm
-    from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-    from app.services._pdf_marca import marca_de_organizacion, marco_de_marca
-    from app.services.invoice_pdf import _esc, _fuentes
+    from reportlab.platypus import SimpleDocTemplate
 
-    etiquetas = etiquetas or {}
-    fn, fb = _fuentes(idioma)
-    hoja = getSampleStyleSheet()
-    normal = ParagraphStyle("cn", parent=hoja["Normal"], fontName=fn, fontSize=10, leading=14)
-    tit = {nivel: ParagraphStyle(f"ch{nivel}", parent=hoja["Normal"], fontName=fb, fontSize=size, leading=size + 4,
-                                 spaceBefore=6, spaceAfter=4)
-           for nivel, size in ((0, 18), (1, 15), (2, 13), (3, 11.5), (4, 10.5))}
-    cita = ParagraphStyle("cq", parent=normal, leftIndent=10 * mm, textColor=colors.grey)
-    codigo = ParagraphStyle("cc", parent=normal, fontName="Courier", fontSize=8.5, leading=11)
-
-    def en_linea(nodos) -> str:
-        partes = []
-        for n in nodos or []:
-            tipo = n.get("type")
-            if tipo == "text":
-                t = _esc(n.get("text") or "")
-                marcas = {m.get("type") for m in n.get("marks") or []}
-                if "bold" in marcas:
-                    t = f"<b>{t}</b>"
-                if "italic" in marcas:
-                    t = f"<i>{t}</i>"
-                if "underline" in marcas:
-                    t = f"<u>{t}</u>"
-                if "strike" in marcas:
-                    t = f"<strike>{t}</strike>"
-                if "highlight" in marcas:
-                    t = f'<font backColor="#fff3a3">{t}</font>'
-                partes.append(t)
-            elif tipo == "hardBreak":
-                partes.append("<br/>")
-            elif tipo == "mention":
-                partes.append(_esc("@" + ((n.get("attrs") or {}).get("label") or "")))
-            elif tipo == "objectRef":
-                partes.append(_esc("#" + ((n.get("attrs") or {}).get("label") or "")))
-            elif tipo == "noteTag":
-                clave = (n.get("attrs") or {}).get("key") or ""
-                partes.append(f"<b>[{_esc(etiquetas.get(clave, clave))}]</b> ")
-            elif tipo == "image":
-                partes.append(_esc(f"[{(n.get('attrs') or {}).get('alt') or 'imagen'}]"))
-        return "".join(partes)
-
-    cabecera_marca, pie_marca = marco_de_marca(marca or marca_de_organizacion(None, None), idioma, fn, fb)
-    historia: list = list(cabecera_marca)
-
-    def lista(n, nivel: int, ordenada: bool, tareas: bool):
-        for i, item in enumerate(n.get("content") or [], start=1):
-            a = item.get("attrs") or {}
-            marca = f"{i}." if ordenada else "•"
-            if tareas:
-                marca = "[x]" if a.get("checked") else "[ ]"
-            estilo = ParagraphStyle(f"cl{nivel}", parent=normal, leftIndent=(6 + nivel * 6) * mm,
-                                    bulletIndent=(2 + nivel * 6) * mm)
-            for j, h in enumerate(item.get("content") or []):
-                if h.get("type") in ("bulletList", "orderedList", "taskList"):
-                    lista(h, nivel + 1, h["type"] == "orderedList", h["type"] == "taskList")
-                else:
-                    extra = f" ({_esc(a['due'])})" if tareas and j == 0 and a.get("due") else ""
-                    historia.append(Paragraph(en_linea(h.get("content")) + extra, estilo,
-                                              bulletText=marca if j == 0 else None))
-
-    def bloque(n):
-        tipo = n.get("type")
-        if tipo == "heading":
-            historia.append(Paragraph(en_linea(n.get("content")), tit[int((n.get("attrs") or {}).get("level") or 2)]))
-        elif tipo == "paragraph":
-            historia.append(Paragraph(en_linea(n.get("content")) or "&nbsp;", normal))
-        elif tipo in ("bulletList", "orderedList", "taskList"):
-            lista(n, 0, tipo == "orderedList", tipo == "taskList")
-        elif tipo == "blockquote":
-            for h in n.get("content") or []:
-                historia.append(Paragraph(en_linea(h.get("content")), cita))
-        elif tipo == "codeBlock":
-            historia.append(Paragraph(_esc(texto_en_linea(n)), codigo))
-        elif tipo == "horizontalRule":
-            historia.append(Spacer(1, 4 * mm))
-        elif tipo == "table":
-            datos = [[Paragraph(_esc(texto_en_linea(c)), normal) for c in fila.get("content") or []]
-                     for fila in n.get("content") or []]
-            if datos:
-                ancho = max(len(f) for f in datos)
-                datos = [f + [""] * (ancho - len(f)) for f in datos]
-                t = Table(datos, repeatRows=1)
-                t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey),
-                                       ("FONTNAME", (0, 0), (-1, -1), fn),
-                                       ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-                historia.append(t)
-        elif tipo == "image":
-            historia.append(Paragraph(en_linea([n]), normal))
-        else:
-            for h in n.get("content") or []:
-                bloque(h)
-
+    pdf = _Pdf(etiquetas or {}, idioma, marca)
     for i, (titulo_pagina, doc) in enumerate(paginas):
-        if i:
-            historia.append(PageBreak())
-        historia.append(Paragraph(_esc(titulo_pagina or "—"), tit[0]))
-        for h in doc.get("content") or []:
-            bloque(h)
-    historia.extend(pie_marca)
+        pdf.pagina(i, titulo_pagina, doc)
+    pdf.historia.extend(pdf.pie_marca)
     salida = io.BytesIO()
     SimpleDocTemplate(salida, pagesize=A4, title=titulo, leftMargin=18 * mm, rightMargin=18 * mm,
-                      topMargin=16 * mm, bottomMargin=16 * mm).build(historia)
+                      topMargin=16 * mm, bottomMargin=16 * mm).build(pdf.historia)
     return salida.getvalue()

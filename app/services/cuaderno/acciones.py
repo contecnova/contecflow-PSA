@@ -57,92 +57,139 @@ def _consulta_de_clientes(db: Session, usuario, patron: Optional[str]):
     return q
 
 
+def _candidatas_tareas(db: Session, usuario, patron: str, limite: int) -> list[dict]:
+    from app.services.cab_service import busqueda
+    return [{"type": "task", "id": t.id, "label": f"{t.code or ''} {t.title}".strip(),
+             "status": t.status, "subtitle": getattr(t.project, "name", None)}
+            for t in busqueda.consulta_de_tareas(db, usuario, patron).limit(limite)]
+
+
+def _candidatos_tickets(db: Session, usuario, patron: str, limite: int) -> list[dict]:
+    from app.services.cab_service import busqueda
+    return [{"type": "ticket", "id": t.id, "label": f"{t.number} {t.title}",
+             "status": str(getattr(t.status, "value", t.status)), "subtitle": None}
+            for t in busqueda.consulta_de_tickets(db, usuario, patron).limit(limite)]
+
+
+def _candidatos_proyectos(db: Session, usuario, patron: str, limite: int) -> list[dict]:
+    from app.services.cab_service import busqueda
+    return [{"type": "project", "id": p.id, "label": p.name, "status": p.status, "subtitle": p.code}
+            for p in busqueda.consulta_de_proyectos(db, usuario, patron).limit(limite)]
+
+
+def _candidatos_clientes(db: Session, usuario, patron: str, limite: int) -> list[dict]:
+    consulta = _consulta_de_clientes(db, usuario, patron)
+    if consulta is None:
+        return []
+    return [{"type": "client", "id": c.id, "label": c.name, "status": None, "subtitle": None}
+            for c in consulta.limit(limite)]
+
+
+def _candidatas_personas(db: Session, usuario, patron: str, limite: int) -> list[dict]:
+    from app.services.cab_service import busqueda
+    return [{"type": "user", "id": u.id, "label": u.full_name, "status": None,
+             "subtitle": u.job_title if hasattr(u, "job_title") else None}
+            for u in busqueda.consulta_de_personas(db, usuario, patron).limit(limite)]
+
+
+#: Qué ofrece cada tipo de chip, en el orden en que se listan.
+_CANDIDATOS = (("task", _candidatas_tareas), ("ticket", _candidatos_tickets), ("project", _candidatos_proyectos),
+               ("client", _candidatos_clientes), ("user", _candidatas_personas))
+
+
 def buscar(db: Session, usuario, q: str, tipos: Optional[list] = None, limite: int = 8) -> list[dict]:
     """Candidatos para un chip. `tipos`: subconjunto de task, ticket, project, client, user."""
-    from app.services.cab_service import busqueda
     q = (q or "").strip()
     patron = f"%{q.lower()}%"
     tipos = [t for t in (tipos or list(TIPOS_DE_ALMOHADILLA)) if t in TIPOS_DE_ALMOHADILLA + ("user",)]
     salida: list[dict] = []
-    if "task" in tipos:
-        for t in busqueda.consulta_de_tareas(db, usuario, patron).limit(limite):
-            salida.append({"type": "task", "id": t.id, "label": f"{t.code or ''} {t.title}".strip(),
-                           "status": t.status, "subtitle": getattr(t.project, "name", None)})
-    if "ticket" in tipos:
-        for t in busqueda.consulta_de_tickets(db, usuario, patron).limit(limite):
-            salida.append({"type": "ticket", "id": t.id, "label": f"{t.number} {t.title}",
-                           "status": str(getattr(t.status, "value", t.status)), "subtitle": None})
-    if "project" in tipos:
-        for p in busqueda.consulta_de_proyectos(db, usuario, patron).limit(limite):
-            salida.append({"type": "project", "id": p.id, "label": p.name, "status": p.status,
-                           "subtitle": p.code})
-    if "client" in tipos:
-        consulta = _consulta_de_clientes(db, usuario, patron)
-        if consulta is not None:
-            for c in consulta.limit(limite):
-                salida.append({"type": "client", "id": c.id, "label": c.name, "status": None, "subtitle": None})
-    if "user" in tipos:
-        for u in busqueda.consulta_de_personas(db, usuario, patron).limit(limite):
-            salida.append({"type": "user", "id": u.id, "label": u.full_name, "status": None,
-                           "subtitle": u.job_title if hasattr(u, "job_title") else None})
+    for tipo, candidatos in _CANDIDATOS:
+        if tipo in tipos:
+            salida += candidatos(db, usuario, patron, limite)
     return salida
 
 
 # ── Estado de los chips ──────────────────────────────────────────────────────
 
+def _estado_tarea(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.task import Task
+    from app.services.cab_service import busqueda
+    t = busqueda.consulta_de_tareas(db, usuario, "%").filter(Task.id == oid).first()
+    return t and {"label": f"{t.code or ''} {t.title}".strip(), "status": t.status,
+                  "url": f"/tasks?task={t.id}", "due_date": t.due_date.isoformat() if t.due_date else None}
+
+
+def _estado_ticket(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.service_desk import Ticket
+    from app.services.cab_service import busqueda
+    t = busqueda.consulta_de_tickets(db, usuario, "%").filter(Ticket.id == oid).first()
+    return t and {"label": f"{t.number} {t.title}", "status": str(getattr(t.status, "value", t.status)),
+                  "url": f"/service-desk?ticket={t.id}"}
+
+
+def _estado_proyecto(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.project import Project
+    from app.services.cab_service import busqueda
+    p = busqueda.consulta_de_proyectos(db, usuario, "%").filter(Project.id == oid).first()
+    return p and {"label": p.name, "status": p.status, "url": f"/projects/{p.id}"}
+
+
+def _estado_cliente(db: Session, usuario, oid: str) -> Optional[dict]:
+    consulta = _consulta_de_clientes(db, usuario, None)
+    if consulta is None:
+        return None
+    from app.models.clients import Client
+    c = consulta.filter(Client.id == oid).first()
+    return c and {"label": c.name, "status": str(getattr(c.status, "value", c.status) or "") or None,
+                  "url": f"/clients?client={c.id}"}
+
+
+def _estado_persona(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.user import User
+    from app.services.cab_service import busqueda
+    u = busqueda.consulta_de_personas(db, usuario, "%").filter(User.id == oid).first()
+    return u and {"label": u.full_name, "status": "active" if u.is_active else "inactive", "url": None}
+
+
+def _estado_demanda(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.demanda import DemandRequest
+    r = db.get(DemandRequest, oid)
+    if r is None or r.organization_id != _org(usuario):
+        return None
+    if r.requester_user_id != usuario.id and r.created_by_user_id != usuario.id \
+            and not _puede(db, usuario, "demanda.ver"):
+        return None
+    return {"label": f"{r.code} {r.title}", "status": r.status, "url": f"/demand?request={r.id}"}
+
+
+def _estado_propuesta(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.portfolio import PortfolioProposal
+    p = db.get(PortfolioProposal, oid)
+    if p is None or p.organization_id != _org(usuario):
+        return None
+    if p.requested_by != usuario.id and not _puede(db, usuario, "cartera.gestionar"):
+        return None
+    return {"label": p.title, "status": p.status, "url": "/portfolio/intake"}
+
+
+def _estado_evento(db: Session, usuario, oid: str) -> Optional[dict]:
+    from app.models.cab import CalendarEvent
+    e = db.get(CalendarEvent, oid)
+    if e is None or e.organization_id != _org(usuario) or e.user_id != usuario.id:
+        return None
+    return {"label": e.title, "status": e.start_dt.isoformat() if e.start_dt else None, "url": "/calendar"}
+
+
+#: El estado visible de cada tipo de chip, con el mismo alcance que su listado.
+_ESTADO_POR_TIPO = {"task": _estado_tarea, "ticket": _estado_ticket, "project": _estado_proyecto,
+                    "client": _estado_cliente, "user": _estado_persona, "demand": _estado_demanda,
+                    "proposal": _estado_propuesta, "event": _estado_evento}
+
+
 def _uno(db: Session, usuario, tipo: str, oid: str) -> Optional[dict]:
     """El estado visible de un objeto para `usuario` (o None si no lo ve)."""
-    from app.services.cab_service import busqueda
-    if tipo == "task":
-        from app.models.task import Task
-        t = busqueda.consulta_de_tareas(db, usuario, "%").filter(Task.id == oid).first()
-        return t and {"label": f"{t.code or ''} {t.title}".strip(), "status": t.status,
-                      "url": f"/tasks?task={t.id}", "due_date": t.due_date.isoformat() if t.due_date else None}
-    if tipo == "ticket":
-        from app.models.service_desk import Ticket
-        t = busqueda.consulta_de_tickets(db, usuario, "%").filter(Ticket.id == oid).first()
-        return t and {"label": f"{t.number} {t.title}", "status": str(getattr(t.status, "value", t.status)),
-                      "url": f"/service-desk?ticket={t.id}"}
-    if tipo == "project":
-        from app.models.project import Project
-        p = busqueda.consulta_de_proyectos(db, usuario, "%").filter(Project.id == oid).first()
-        return p and {"label": p.name, "status": p.status, "url": f"/projects/{p.id}"}
-    if tipo == "client":
-        consulta = _consulta_de_clientes(db, usuario, None)
-        if consulta is None:
-            return None
-        from app.models.clients import Client
-        c = consulta.filter(Client.id == oid).first()
-        return c and {"label": c.name, "status": str(getattr(c.status, "value", c.status) or "") or None,
-                      "url": f"/clients?client={c.id}"}
-    if tipo == "user":
-        from app.models.user import User
-        u = busqueda.consulta_de_personas(db, usuario, "%").filter(User.id == oid).first()
-        return u and {"label": u.full_name, "status": "active" if u.is_active else "inactive", "url": None}
-    if tipo == "demand":
-        from app.models.demanda import DemandRequest
-        r = db.get(DemandRequest, oid)
-        if r is None or r.organization_id != _org(usuario):
-            return None
-        if r.requester_user_id != usuario.id and r.created_by_user_id != usuario.id \
-                and not _puede(db, usuario, "demanda.ver"):
-            return None
-        return {"label": f"{r.code} {r.title}", "status": r.status, "url": f"/demand?request={r.id}"}
-    if tipo == "proposal":
-        from app.models.portfolio import PortfolioProposal
-        p = db.get(PortfolioProposal, oid)
-        if p is None or p.organization_id != _org(usuario):
-            return None
-        if p.requested_by != usuario.id and not _puede(db, usuario, "cartera.gestionar"):
-            return None
-        return {"label": p.title, "status": p.status, "url": "/portfolio/intake"}
-    if tipo == "event":
-        from app.models.cab import CalendarEvent
-        e = db.get(CalendarEvent, oid)
-        if e is None or e.organization_id != _org(usuario) or e.user_id != usuario.id:
-            return None
-        return {"label": e.title, "status": e.start_dt.isoformat() if e.start_dt else None, "url": "/calendar"}
-    return None
+    estado = _ESTADO_POR_TIPO.get(tipo)
+    return estado(db, usuario, oid) if estado else None
 
 
 def resolver(db: Session, usuario, refs: list) -> list[dict]:

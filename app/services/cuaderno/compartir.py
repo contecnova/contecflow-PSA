@@ -74,11 +74,8 @@ def listar(db: Session, usuario, nb_id: str) -> list[dict]:
             .order_by(NotebookShare.created_at)]
 
 
-def compartir(db: Session, usuario, nb_id: str, datos: dict) -> dict:
-    from app.models.cuaderno import NotebookSection, NotebookShare
-    nb, _ = acceso.cuaderno(db, usuario, nb_id, DUENO)
-    if nb.is_quick:
-        raise error(422, "cuaderno_rapido_no_se_comparte")
+def _destino_y_permiso(db: Session, usuario, datos: dict) -> tuple:
+    """(tipo, destino, permiso) válidos y permitidos por la configuración, o 422/403."""
     tipo, destino = datos.get("target_type"), str(datos.get("target_id") or "").strip()[:200]
     permiso = datos.get("permission") or "read"
     if tipo == AGENTES:
@@ -88,11 +85,37 @@ def compartir(db: Session, usuario, nb_id: str, datos: dict) -> dict:
         raise error(422, "cuaderno_compartir_no_valido")
     if tipo != AGENTES and not config.leer(db, _org(usuario)).get("sharing", {}).get(_CLAVE_CFG[tipo], True):
         raise error(403, "cuaderno_compartir_desactivado", tipo=tipo)
+    return tipo, destino, permiso
+
+
+def _seccion_del_cuaderno(db: Session, nb, datos: dict) -> Optional[str]:
+    from app.models.cuaderno import NotebookSection
     seccion_id: Optional[str] = datos.get("section_id") or None
     if seccion_id:
         s = db.get(NotebookSection, seccion_id)
         if s is None or s.notebook_id != nb.id:
             raise error(404, "no_encontrado", que="seccion_de_cuaderno")
+    return seccion_id
+
+
+def _avisar_de_comparticion(db: Session, usuario, nb, destino: str) -> None:
+    try:
+        from app.services.notifications import notify_user
+        notify_user(db, destino, "mention", f"{usuario.full_name} · {nb.title}", None,
+                    resource="notebook", resource_id=nb.id, action_url=f"/notebook?notebook={nb.id}",
+                    aviso={"titulo": "cuaderno.compartido", "params": {"persona": usuario.full_name,
+                                                                        "cuaderno": nb.title}})
+    except Exception:  # noqa: BLE001 - el aviso no impide compartir
+        logging.getLogger(__name__).debug("compartir: excepcion ignorada", exc_info=True)
+
+
+def compartir(db: Session, usuario, nb_id: str, datos: dict) -> dict:
+    from app.models.cuaderno import NotebookShare
+    nb, _ = acceso.cuaderno(db, usuario, nb_id, DUENO)
+    if nb.is_quick:
+        raise error(422, "cuaderno_rapido_no_se_comparte")
+    tipo, destino, permiso = _destino_y_permiso(db, usuario, datos)
+    seccion_id = _seccion_del_cuaderno(db, nb, datos)
     if tipo != AGENTES:
         _exigir_destino(db, usuario, tipo, destino)
     fila = db.query(NotebookShare).filter(NotebookShare.notebook_id == nb.id, NotebookShare.target_type == tipo,
@@ -114,14 +137,7 @@ def compartir(db: Session, usuario, nb_id: str, datos: dict) -> dict:
                   new_values={"target_type": tipo, "target_id": destino, "permission": permiso,
                               "section_id": seccion_id})
         if tipo == "user":
-            try:
-                from app.services.notifications import notify_user
-                notify_user(db, destino, "mention", f"{usuario.full_name} · {nb.title}", None,
-                            resource="notebook", resource_id=nb.id, action_url=f"/notebook?notebook={nb.id}",
-                            aviso={"titulo": "cuaderno.compartido", "params": {"persona": usuario.full_name,
-                                                                                "cuaderno": nb.title}})
-            except Exception:  # noqa: BLE001 - el aviso no impide compartir
-                logging.getLogger(__name__).debug("compartir: excepcion ignorada", exc_info=True)
+            _avisar_de_comparticion(db, usuario, nb, destino)
     db.flush()
     return _a_dict(db, fila)
 

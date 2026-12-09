@@ -354,9 +354,40 @@ def guardar_contenido(db: Session, usuario, page_id: str, datos: dict) -> dict:
     return {"id": p.id, "version": p.version, "updated_at": _iso(p.updated_at)}
 
 
+def _exigir_padre_valido(db: Session, usuario, p, padre: str, s) -> None:
+    """El padre nuevo existe, se puede leer, está en la sección destino y no cuelga de `p` (sin ciclos)."""
+    from app.models.cuaderno import NotebookPage
+    if padre == p.id:
+        raise error(422, "cuaderno_padre_no_valido")
+    pp, _ = acceso.pagina(db, usuario, padre, LEER)
+    if pp.section_id != s.id:
+        raise error(422, "cuaderno_padre_no_valido")
+    actual, vistos = pp, set()
+    while actual is not None and actual.parent_id and actual.id not in vistos:
+        vistos.add(actual.id)
+        if actual.parent_id == p.id:
+            raise error(422, "cuaderno_padre_no_valido")
+        actual = db.get(NotebookPage, actual.parent_id)
+
+
+def _mover_con_subpaginas(db: Session, p, s) -> None:
+    """Cambia de sección la página y, con ella, sus subpáginas y sus casillas."""
+    from app.models.cuaderno import NotebookItem, NotebookPage
+    hijas = [p.id]
+    cola = [p.id]
+    while cola:
+        ids = [i for (i,) in db.query(NotebookPage.id).filter(NotebookPage.parent_id.in_(cola))]
+        hijas.extend(ids)
+        cola = ids
+    db.query(NotebookPage).filter(NotebookPage.id.in_(hijas)).update(
+        {"section_id": s.id, "notebook_id": s.notebook_id, "owner_id": s.owner_id}, synchronize_session=False)
+    db.query(NotebookItem).filter(NotebookItem.page_id.in_(hijas)).update(
+        {"notebook_id": s.notebook_id, "owner_id": s.owner_id}, synchronize_session=False)
+    db.refresh(p)
+
+
 def mover_pagina(db: Session, usuario, page_id: str, datos: dict):
     """Cambia de sección (en el mismo cuaderno o a otro del que se es dueño) o de padre."""
-    from app.models.cuaderno import NotebookItem, NotebookPage
     p, permiso = acceso.pagina(db, usuario, page_id, EDITAR)
     destino_sec = datos.get("section_id") or p.section_id
     s, permiso_destino = acceso.seccion(db, usuario, destino_sec, EDITAR)
@@ -364,32 +395,10 @@ def mover_pagina(db: Session, usuario, page_id: str, datos: dict):
         raise error(403, "cuaderno_sin_permiso")
     padre = datos.get("parent_id") if "parent_id" in datos else p.parent_id
     if padre:
-        if padre == p.id:
-            raise error(422, "cuaderno_padre_no_valido")
-        pp, _ = acceso.pagina(db, usuario, padre, LEER)
-        if pp.section_id != s.id:
-            raise error(422, "cuaderno_padre_no_valido")
-        # Sin ciclos: el padre no puede colgar de esta página.
-        actual, vistos = pp, set()
-        while actual is not None and actual.parent_id and actual.id not in vistos:
-            vistos.add(actual.id)
-            if actual.parent_id == p.id:
-                raise error(422, "cuaderno_padre_no_valido")
-            actual = db.get(NotebookPage, actual.parent_id)
+        _exigir_padre_valido(db, usuario, p, padre, s)
     origen = (p.section_id, p.notebook_id)
     if s.id != p.section_id:
-        # Las subpáginas se van con ella.
-        hijas = [p.id]
-        cola = [p.id]
-        while cola:
-            ids = [i for (i,) in db.query(NotebookPage.id).filter(NotebookPage.parent_id.in_(cola))]
-            hijas.extend(ids)
-            cola = ids
-        db.query(NotebookPage).filter(NotebookPage.id.in_(hijas)).update(
-            {"section_id": s.id, "notebook_id": s.notebook_id, "owner_id": s.owner_id}, synchronize_session=False)
-        db.query(NotebookItem).filter(NotebookItem.page_id.in_(hijas)).update(
-            {"notebook_id": s.notebook_id, "owner_id": s.owner_id}, synchronize_session=False)
-        db.refresh(p)
+        _mover_con_subpaginas(db, p, s)
     p.parent_id = padre or None
     if "sort_order" in datos and datos["sort_order"] is not None:
         p.sort_order = int(datos["sort_order"])

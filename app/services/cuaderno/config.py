@@ -96,6 +96,17 @@ def _etiquetas(valor) -> list[dict]:
     return salida
 
 
+def _dias_de_papelera(valor) -> int:
+    """Días de papelera (1 a 3650) o 422."""
+    try:
+        dias = int(valor)
+    except (TypeError, ValueError):
+        raise error(422, "cuaderno_config_no_valida", campo="trash_days")
+    if not 1 <= dias <= 3650:
+        raise error(422, "cuaderno_config_no_valida", campo="trash_days")
+    return dias
+
+
 def validar(datos: dict) -> dict:
     """Solo las claves conocidas, con su tipo y sus límites."""
     if not isinstance(datos, dict):
@@ -108,13 +119,7 @@ def validar(datos: dict) -> dict:
             raise error(422, "cuaderno_config_no_valida", campo="offboarding")
         limpio["offboarding"] = datos["offboarding"]
     if "trash_days" in datos:
-        try:
-            dias = int(datos["trash_days"])
-        except (TypeError, ValueError):
-            raise error(422, "cuaderno_config_no_valida", campo="trash_days")
-        if not 1 <= dias <= 3650:
-            raise error(422, "cuaderno_config_no_valida", campo="trash_days")
-        limpio["trash_days"] = dias
+        limpio["trash_days"] = _dias_de_papelera(datos["trash_days"])
     for campo in ("ai_enabled", "voice_enabled"):
         if campo in datos:
             limpio[campo] = bool(datos[campo])
