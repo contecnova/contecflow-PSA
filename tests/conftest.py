@@ -61,7 +61,9 @@ os.environ.setdefault("OLLAMA_DOCS_URL", "https://ollama.com/docs")
 os.environ.setdefault("PDF_STORAGE_PATH", "/tmp")
 os.environ.setdefault("SUPERADMIN_EMAIL", "admin@contecflow.com")
 # Generate a strong random test password once per session — not committed to source.
-_TEST_PASSWORD = secrets.token_urlsafe(20)
+# PENDIENTE 55 [A4]: con cada clase de carácter garantizada. `token_urlsafe` solo a veces trae `-` o `_` (≈40 % de las
+# sesiones sin especial) y la política de contraseñas la rechazaba: `test_historial_impide_reutilizar` fallaba al azar.
+_TEST_PASSWORD = f"Pr{secrets.token_urlsafe(20)}#9x"
 os.environ.setdefault("SUPERADMIN_PASSWORD", _TEST_PASSWORD)
 os.environ.setdefault("DEFAULT_USER_PASSWORD", _TEST_PASSWORD)
 os.environ.setdefault("DATABASE_URL", "sqlite://")

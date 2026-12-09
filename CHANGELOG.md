@@ -106,7 +106,15 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   repetían el test agregado del filtro de tenant, 11 tests repetidos en otro fichero y 11 `assert hasattr/callable`
   que solo probaban que algo existe (quedan 15, todos con motivo: coherencia de configuración y modelos).
 - `npm run check:i18n` daba 1690 claves «sin traducir» en los tres idiomas por no recorrer las claves anidadas; ahora
-  las recorre (28 834 claves, ninguna falta).
+  las recorre y además comprueba las que sobran, las vacías y el chino copiado del inglés (cupo 118, solo baja); entra en
+  vitest y sustituye a 9 comprobaciones repetidas módulo a módulo. Retirados `check:i18n:no-new-debt`, que reventaba
+  desde la carga bajo demanda del castellano, y su línea base `scripts/i18n_baseline.json` del 29-04: `check:i18n:ci`
+  apunta a `check:i18n`.
+- La nota de un cliente importado de Xero ya no enseña el identificador de Xero («Importado desde Xero»); el
+  identificador queda en la cadena de auditoría del alta.
+- Tests: la contraseña de prueba lleva siempre mayúscula, minúscula, número y especial (el 44 % de las sesiones no
+  traía especial y `test_historial_impide_reutilizar` fallaba al azar); esperas por condición en
+  `test_background_tasks.py`.
 
 ## 09-12-2026 — PENDIENTE 55 [A2]: auditoría de seguridad y arquitectura
 

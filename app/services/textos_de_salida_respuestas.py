@@ -569,7 +569,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "cab.calendario.gitlab": {"es": "GitLab se integra por webhook: Configuración → Git.", "en": "GitLab connects through a webhook: Settings → Git.", "zh": "GitLab 通过 Webhook 集成：设置 → Git。"},
     "cab.calendario.falta_repo": {"es": "Faltan el repositorio (propietario/repositorio) o el token.", "en": "The repository (owner/repo) or the token is missing.", "zh": "缺少仓库（所有者/仓库）或令牌。"},
     "cab.calendario.outlook": {"es": "Outlook se integra con Microsoft 365: Configuración → Microsoft 365.", "en": "Outlook connects through Microsoft 365: Settings → Microsoft 365.", "zh": "Outlook 通过 Microsoft 365 集成：设置 → Microsoft 365。"},
-    "contabilidad.importado_de_xero": {"es": "Importado desde Xero (ID: {id})", "en": "Imported from Xero (ID: {id})", "zh": "从 Xero 导入（ID：{id}）"},
+    "contabilidad.importado_de_xero": {"es": "Importado desde Xero", "en": "Imported from Xero", "zh": "从 Xero 导入"},
     "ticket.duplicado_fusionado": {"es": "Ticket duplicado. Fusionado en {numero}.", "en": "Duplicate ticket. Merged into {numero}.", "zh": "重复工单。已合并到 {numero}。"},
     "cab.calendario.sprint": {"es": "Sprint: {nombre}", "en": "Sprint: {nombre}", "zh": "冲刺：{nombre}"},
     "cab.calendario.falta_google": {"es": "Falta el token de acceso de Google.", "en": "The Google access token is missing.", "zh": "缺少 Google 访问令牌。"},

@@ -106,12 +106,14 @@ def import_xero_contacts(db: Session, contacts: list, actor=None) -> int:
                 email=c.get("email"),
                 phone=c.get("phone"),
                 tax_id=c.get("vat"),
-                notes=texto("contabilidad.importado_de_xero", id=c.get("xero_id")),
+                notes=texto("contabilidad.importado_de_xero"),
             )
             db.add(client)
             db.flush()
             audit_log(db, actor, "CREATE", "client", client.id, client.name,
-                      new_values={"name": client.name}, metadata={"origen": "xero"})
+                      new_values={"name": client.name},
+                      # PENDIENTE 55 [A4]: el identificador de Xero queda en la cadena, no en la nota que se ve.
+                      metadata={"origen": "xero", "xero_id": c.get("xero_id")})
             imported += 1
     db.commit()
     return imported

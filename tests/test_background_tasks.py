@@ -26,18 +26,26 @@ def anyio_backend():
     return "asyncio"
 
 
+async def _hasta_que(condicion, tope: float = 2.0) -> None:
+    """Espera por condición (PENDIENTE 55): cede el bucle hasta que se cumple, sin dormir un tiempo fijo."""
+    limite = asyncio.get_running_loop().time() + tope
+    while not condicion():
+        assert asyncio.get_running_loop().time() < limite, "la condición no se cumplió a tiempo"
+        await asyncio.sleep(0)
+
+
 @pytest.mark.anyio
 async def test_la_tarea_termina_aunque_no_se_guarde_el_retorno():
     """El caso que fallaba: nadie conserva la referencia y se fuerza un GC."""
     visto: list[str] = []
 
     async def trabajo() -> None:
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)
         visto.append("hecho")
 
     spawn(trabajo(), name="prueba-gc")  # se descarta el retorno a propósito
     gc.collect()                        # el escenario que destruía la tarea
-    await asyncio.sleep(0.05)
+    await _hasta_que(lambda: visto == ["hecho"])
 
     assert visto == ["hecho"], (
         "la tarea no llegó a ejecutarse: sin referencia fuerte el GC se la lleva"
@@ -50,13 +58,13 @@ async def test_la_referencia_se_libera_al_terminar():
     antes = pending_count()
 
     async def trabajo() -> None:
-        await asyncio.sleep(0.01)
+        await asyncio.sleep(0)
 
     for _ in range(5):
         spawn(trabajo(), name="prueba-limpieza")
     assert pending_count() >= antes + 5
 
-    await asyncio.sleep(0.08)
+    await _hasta_que(lambda: pending_count() == antes)
     assert pending_count() == antes, (
         "las tareas terminadas no se descartaron del conjunto"
     )
@@ -71,7 +79,8 @@ async def test_una_excepcion_en_la_tarea_no_se_pierde(caplog):
 
     with caplog.at_level("WARNING", logger="contecflow.background"):
         spawn(revienta(), name="prueba-error")
-        await asyncio.sleep(0.05)
+        await _hasta_que(lambda: any("prueba-error" in r.message or "fallo de prueba" in r.message
+                                     for r in caplog.records))
 
     assert any("fallo de prueba en segundo plano" in r.message or
                "prueba-error" in r.message for r in caplog.records), (
