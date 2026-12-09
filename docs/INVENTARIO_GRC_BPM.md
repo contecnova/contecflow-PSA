@@ -676,6 +676,26 @@ GRC, RGPD o privilegios:
   de correo no llevan direcciones (también el modo simulado del CAB). Retención y bloqueo legal sin cambios.
 - **Proveedores.** SMTP de la empresa (respaldo de plataforma) en informes, BI, resumen del chat y CAB.
 
+## 7.10 Rendimiento a fondo (PENDIENTE 55 [A1], 09-12-2026; migración 304)
+
+Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
+
+- **Auditoría y alertas de seguridad:** la migración 304 añade al enum `notificationtype` los siete tipos de aviso que
+  el código ya mandaba (`security_alert`, `alm_onboarding`, `alm_offboarding`, `aviso_seguridad`, `cierre_reapertura`,
+  `info`, `pam_elevacion`). En PostgreSQL la alerta de seguridad de «IP nueva» fallaba y tumbaba el login (500): el
+  control de alertas de seguridad no funcionaba en producción. Vigilante `tests/test_tipos_de_aviso_en_el_enum.py`.
+  Las listas en lote no escriben nada (no cambia lo que va a la cadena HMAC). La verificación completa de la cadena en
+  el informe de cumplimiento se mantiene (evidencia «verificada ahora»); su coste lineal queda medido y la alternativa,
+  propuesta a decisión del usuario.
+- **Multitenant:** las consultas agrupadas van por la sesión de la petición (filtro de empresa y RLS), como las que
+  sustituyen; el riesgo de proyectos en lote valida la empresa de cada proyecto igual que de uno en uno (un proyecto
+  ajeno sale como «no se puede predecir», con test). `application_name` por servicio no lleva datos de empresa.
+- **RGPD y retención:** sin datos personales nuevos ni cambios de retención o bloqueo legal.
+- **Privilegios:** sin rutas nuevas (el lote usa la misma ruta y la misma capacidad `analitica.usar`). Los routers de
+  dominio pasan a ser agregadores (`RouterAgregado`): mismas 3.241 rutas con las mismas guardas globales y en el mismo
+  orden, OpenAPI idéntica byte a byte; `test_rutas_tapadas` y `test_guardas_deniegan` en verde sin recontar.
+- **BPM:** sin procesos nuevos ni cambiados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
