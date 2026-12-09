@@ -93,10 +93,11 @@ def _a_dict(a) -> dict:
             "created_at": a.created_at.isoformat() if a.created_at else None}
 
 
-def _guardar_fichero(contenido: bytes, nombre: str, carpeta: str, mime: str) -> tuple[str, int]:
+def _guardar_fichero(contenido: bytes, nombre: str, carpeta: str, mime: str, org: Optional[str] = None) -> tuple[str, int]:
     from app.services.s3_service import file_storage
     return file_storage.upload_file(file_content=contenido, file_name=nombre, document_id=carpeta, version_num=1,
-                                    content_type=mime or "application/octet-stream")
+                                    content_type=mime or "application/octet-stream",
+                                    organization_id=org)   # PENDIENTE 52: el destino de la empresa
 
 
 def subir(db: Session, usuario, page_id: str, fichero: FicheroSubido) -> dict:
@@ -105,7 +106,7 @@ def subir(db: Session, usuario, page_id: str, fichero: FicheroSubido) -> dict:
     datos = read_and_validate_upload_sync(fichero, UploadProfile.ATTACHMENT)
     nombre = safe_filename(fichero.filename, fallback="adjunto")
     mime = (fichero.content_type or "application/octet-stream").split(";")[0].strip().lower()
-    clave, tam = _guardar_fichero(datos, nombre, f"notebook-{p.id}", mime)
+    clave, tam = _guardar_fichero(datos, nombre, f"notebook-{p.id}", mime, p.organization_id)
     a = _crear(db, p, usuario, kind="image" if mime in IMAGENES_EN_LINEA else "file", clave=clave, nombre=nombre,
                mime=mime, tam=tam, datos=datos)
     audit_log(db, usuario, "CREATE", "notebook_attachment", a.id, nombre,
@@ -164,7 +165,7 @@ def dibujo(db: Session, usuario, page_id: str, datos: dict, adjunto_id: Optional
     p, _ = acceso.pagina(db, usuario, page_id, EDITAR)
     limpio = _validar_trazos(datos)
     svg = svg_de(limpio).encode("utf-8")
-    clave, tam = _guardar_fichero(svg, "dibujo.svg", f"notebook-{p.id}", "image/svg+xml")
+    clave, tam = _guardar_fichero(svg, "dibujo.svg", f"notebook-{p.id}", "image/svg+xml", p.organization_id)
     if adjunto_id:
         a = adjunto(db, adjunto_id)
         if a is None or a.page_id != p.id or a.kind != "drawing":
@@ -243,7 +244,7 @@ def transcribir(db: Session, usuario, page_id: str, fichero: FicheroSubido, idio
     salida = {"text": texto, "provider": getattr(resultado, "provider", None),
               "language": getattr(resultado, "language", None), "attachment": None}
     if guardar_audio:
-        clave, tam = _guardar_fichero(datos, nombre, f"notebook-{p.id}", mime)
+        clave, tam = _guardar_fichero(datos, nombre, f"notebook-{p.id}", mime, p.organization_id)
         a = _crear(db, p, usuario, kind="audio", clave=clave, nombre=nombre, mime=mime, tam=tam, datos=datos,
                    meta=json.dumps({"transcript": texto[:20000]}))
         salida["attachment"] = _a_dict(a)

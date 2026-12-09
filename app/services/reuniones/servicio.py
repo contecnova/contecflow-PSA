@@ -552,7 +552,8 @@ def generar_acta(db: Session, usuario, reunion) -> dict:
     version = (db.query(func.max(DocumentVersion.version_num)).filter(DocumentVersion.document_id == doc.id)
                .scalar() or 0) + 1
     clave, tam = file_storage.upload_file(file_content=contenido, file_name="acta.html", document_id=doc.id,
-                                          version_num=version, content_type="text/html")
+                                          version_num=version, content_type="text/html",
+                                          organization_id=doc.organization_id)   # PENDIENTE 52
     db.add(DocumentVersion(document_id=doc.id, version_num=version, file_key=clave, file_name="acta.html",
                            file_size=tam, file_mime_type="text/html", change_note="Asistente de reuniones",
                            created_by=usuario.id))

@@ -355,6 +355,16 @@ class Settings(
         default=None, env="AWS_S3_FORCE_PATH_STYLE"
     )
     S3_URL_EXPIRATION_HOURS: int = Field(default=24, env="S3_URL_EXPIRATION_HOURS")
+    # PENDIENTE 52 (09-12-2026, docs/ALMACENAMIENTO.md): cifrado en reposo de cada objeto que escribe la plataforma.
+    # `AES256` (SSE-S3), `aws:kms` (SSE-KMS con AWS_S3_SSE_KMS_KEY_ID) o vacío (sin cabecera: el cifrado por defecto
+    # del bucket; algunos compatibles —versitygw— no aceptan la cabecera).
+    AWS_S3_SSE: str = Field(default="", env="AWS_S3_SSE")
+    AWS_S3_SSE_KMS_KEY_ID: Optional[str] = Field(default=None, env="AWS_S3_SSE_KMS_KEY_ID")
+    # S3 por empresa: cifrado propuesto al configurar un destino propio, ficheros por lote de una migración entre
+    # destinos (cada lote confirma su progreso: lo reanudable) y segundos que se recuerda la configuración leída.
+    ALMACEN_CIFRADO_POR_DEFECTO: str = Field(default="AES256", env="ALMACEN_CIFRADO_POR_DEFECTO")
+    ALMACEN_MIGRACION_LOTE: int = Field(default=50, env="ALMACEN_MIGRACION_LOTE")
+    ALMACEN_CACHE_SEGUNDOS: int = Field(default=60, env="ALMACEN_CACHE_SEGUNDOS")
     MAX_FILE_SIZE_MB: int = Field(default=100, env="MAX_FILE_SIZE_MB")
     # Revisión 2026-11: una reserva de documento (check-out) caduca sola pasado este tiempo.
     DOCUMENT_CHECKOUT_HOURS: int = Field(default=24, env="DOCUMENT_CHECKOUT_HOURS")

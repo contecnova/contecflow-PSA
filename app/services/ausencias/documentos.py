@@ -231,7 +231,8 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
     db.add(doc)
     clave, tamano = file_storage.upload_file(file_content=contenido, file_name=nombre or "documento",
                                              document_id=doc.id, version_num=version,
-                                             content_type=content_type or "application/octet-stream")
+                                             content_type=content_type or "application/octet-stream",
+                                             organization_id=a.organization_id)   # PENDIENTE 52
     try:
         db.add(DocumentVersion(id=str(uuid.uuid4()), organization_id=a.organization_id, document_id=doc.id,
                                version_num=1, file_key=clave, file_name=(nombre or "documento")[:255],

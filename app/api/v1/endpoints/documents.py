@@ -516,7 +516,7 @@ def serve_local_file(
     if current_user is None and not token_ok:
         raise error_http(401, "no_autenticado", detail="No autenticado")
     from app.services.s3_service import LocalFileStorage
-    if not isinstance(file_storage, LocalFileStorage):
+    if not isinstance(file_storage.plataforma, LocalFileStorage):   # PENDIENTE 52: el de la plataforma
         raise error_http(404, "documentos_solo_local", detail="Direct file serving only available in local-storage mode")
 
     # Verify the file exists and access constraints.
@@ -588,7 +588,7 @@ def head_local_file(
     if current_user is None and not token_ok:
         raise error_http(401, "no_autenticado", detail="No autenticado")
     from app.services.s3_service import LocalFileStorage
-    if not isinstance(file_storage, LocalFileStorage):
+    if not isinstance(file_storage.plataforma, LocalFileStorage):   # PENDIENTE 52: el de la plataforma
         raise error_http(404, "documentos_solo_local", detail="Direct file serving only available in local-storage mode")
 
     version = doc_svc.get_version_by_file_key(db, file_key)

@@ -23,6 +23,7 @@ from app.api.v1.endpoints import portal_interno  # rev. 193: portal interno
 from app.api.v1.endpoints import collaboration as collaboration_pkg
 from app.api.v1.endpoints import collaboration_portal
 from app.api.v1.endpoints import periodo as periodo_ep
+from app.api.v1.endpoints import almacen as almacen_ep  # PENDIENTE 52
 
 router = APIRouter()
 
@@ -34,6 +35,8 @@ router.include_router(imputations.router,     prefix="/imputations",     tags=["
 router.include_router(dashboard.router,       prefix="/dashboard",       tags=["Dashboard"])
 router.include_router(alerts.router,          prefix="/alerts",          tags=["Alertas"])
 router.include_router(settings.router,        prefix="/settings",        tags=["Configuración"])
+# PENDIENTE 52 (09-12-2026): almacenamiento S3 por empresa (docs/ALMACENAMIENTO.md).
+router.include_router(almacen_ep.router, prefix="/settings", tags=["Configuración"])
 router.include_router(mcp.router,             tags=["MCP"])
 router.include_router(periodo_ep.router,     prefix="/periodo",         tags=["Periodo de informes"])
 router.include_router(timesheets.router,      prefix="/timesheets",      tags=["Timesheets"])

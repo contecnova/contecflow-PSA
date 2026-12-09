@@ -432,7 +432,7 @@ def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> li
             continue
         clave, tamaño = file_storage.upload_file(
             file_content=adj.contenido, file_name=adj.nombre, document_id=ticket.id,
-            version_num=1, content_type=adj.tipo,
+            version_num=1, content_type=adj.tipo, organization_id=ticket.organization_id,   # PENDIENTE 52
         )
         # F5 (docs/DOCUMENTOS.md §27.6): tipo «other» de la empresa del ticket y enlace al ticket.
         doc = Document(title=adj.nombre, description=f"Adjunto del correo de {correo.remitente}",

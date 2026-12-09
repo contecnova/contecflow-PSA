@@ -1008,3 +1008,17 @@ def _bloqueo_por_rama(session, doc, bloqueos):
         carpeta = session.get(DocumentoCarpeta, carpeta_id)
     ruta = getattr(carpeta, "ruta", "") or ""
     return next((b for b in por_carpeta if f"/{b.value}/" in ruta), None)
+
+
+def documento_retenido(session, doc, bloqueos: list):
+    """El bloqueo activo que retiene ese documento (o None). PENDIENTE 52 (09-12-2026): la migración de ficheros entre
+    destinos de almacenamiento copia, pero no borra del origen, lo que retiene un bloqueo legal."""
+    if doc is None or not bloqueos:
+        return None
+    clave = tipo_del_objeto(doc)
+    if clave is None:
+        return None
+    b = _bloqueo_de(clave, doc, bloqueos)
+    if b is None and clave == "documents":
+        b = _bloqueo_por_rama(session, doc, bloqueos)
+    return b

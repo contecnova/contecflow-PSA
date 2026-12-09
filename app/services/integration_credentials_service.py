@@ -80,6 +80,21 @@ PROVIDER_REGISTRY: dict[str, dict[str, Any]] = {
             ("secret_key", "str", True,  "Secret key", "AWS_SECRET_KEY"),
         ],
     },
+    # PENDIENTE 52 (09-12-2026, docs/ALMACENAMIENTO.md): el destino S3 compatible PROPIO de la empresa. Sin respaldo
+    # del entorno ni de la fila global (`_SIN_RESPALDO_GLOBAL`): una empresa nunca hereda el bucket de otra ni el de la
+    # plataforma por esta vía. Lo lee `app/services/almacen_por_empresa.py`.
+    "almacen_empresa": {
+        "label": "Own S3-compatible storage",
+        "fields": [
+            ("bucket",           "str",  False, "Bucket",                       None),
+            ("region",           "str",  False, "Region",                       None),
+            ("endpoint_url",     "str",  False, "Endpoint URL (empty = AWS)",   None),
+            ("force_path_style", "bool", False, "Path-style addressing",        None),
+            ("access_key",       "str",  True,  "Access key",                   None),
+            ("secret_key",       "str",  True,  "Secret key",                   None),
+            ("kms_key_id",       "str",  False, "KMS key (SSE-KMS)",            None),
+        ],
+    },
     "ms_graph": {
         "label": "Microsoft 365 / Graph",
         "fields": [
@@ -340,7 +355,7 @@ def invalidate_cache(provider: Optional[str] = None) -> None:
 #: 29-11-2026 (revisión multitenant): también el buzón del Service Desk. Campo a campo,
 #: una empresa que guardara solo `protocol = imap` heredaba host, usuario y contraseña
 #: del buzón GLOBAL, lo leía y convertía sus correos en tickets suyos.
-_SIN_RESPALDO_GLOBAL = ("deepl", "azure_translator", "ticket_pr", "sd_mailbox", "livekit_egress")
+_SIN_RESPALDO_GLOBAL = ("deepl", "azure_translator", "ticket_pr", "sd_mailbox", "livekit_egress", "almacen_empresa")
 _PREFIJOS_SIN_RESPALDO = ("alm_",)
 
 

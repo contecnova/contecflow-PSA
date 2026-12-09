@@ -370,6 +370,17 @@ def _probar_ticket_pr(cfg: dict, db: Session) -> dict:
     return probar(db, _org_de_la_prueba.get())
 
 
+def _probar_almacen(cfg: dict, db: Session) -> dict:
+    """PENDIENTE 52: el destino S3 propio de la empresa, de verdad (bucket, escribir cifrado, leer y borrar)."""
+    from app.services.almacen_por_empresa import probar
+    r = probar(db, None, _org_de_la_prueba.get())
+    if r["ok"]:
+        return {"ok": True, "detail": r.get("cifrado_aplicado") or "", "verificado": "credencial_y_uso"}
+    fallo = next((p for p in r["pasos"] if not p["ok"]), None)
+    return {"ok": False, "code": r["codigo"], "params": {}, "verificado": "nada",
+            "detail": f"{fallo['paso']}: {fallo.get('detalle', '')}" if fallo else r["codigo"]}
+
+
 #: Lo que demuestra una prueba que sale bien, cuando la sonda no lo dice.
 _VERIFICA: dict[str, str] = {
     "smtp": "credencial", "aws_s3": "credencial_y_uso", "ms_graph": "credencial_y_uso",
@@ -394,6 +405,7 @@ _PROBES: dict[str, Callable[[dict, Session], dict]] = {
     "azure_translator":     _probar_traductor("azure"),
     "smtp":                 _test_smtp,
     "aws_s3":               _test_aws_s3,
+    "almacen_empresa":      _probar_almacen,   # PENDIENTE 52
     "ms_graph":             _test_ms_graph,
     "microsoft":            _test_teams_webhook,   # 01-12-2026: webhook de Teams por canal
     "slack":                _test_slack,

@@ -322,7 +322,8 @@ def guardar_adjunto(db: Session, user, sub, r, nombre: str, content_type: str, c
     db.add(doc)
     clave, tamano = file_storage.upload_file(file_content=contenido, file_name=nombre or "evidencia",
                                              document_id=doc.id, version_num=1,
-                                             content_type=content_type or "application/octet-stream")
+                                             content_type=content_type or "application/octet-stream",
+                                             organization_id=r.organization_id)   # PENDIENTE 52
     try:
         db.add(DocumentVersion(id=str(uuid.uuid4()), organization_id=r.organization_id, document_id=doc.id,
                                version_num=1, file_key=clave, file_name=(nombre or "evidencia")[:255],

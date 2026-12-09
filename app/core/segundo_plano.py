@@ -64,6 +64,10 @@ def ruta_de(funcion: Callable) -> str:
 #: pierde) y lo avisa en el log. Medido el 23-11-2026: 18 funciones encoladas.
 FUNCIONES_ENCOLABLES: frozenset[str] = frozenset({
     "app.services.alm_uso.sincronizacion:ejecutar",
+    # PENDIENTE 52 (09-12-2026, docs/ALMACENAMIENTO.md): migración de ficheros entre destinos de almacenamiento.
+    # Idempotente (solo avanza desde `pendiente`/`en_curso`, sigue desde su cursor; lo ya movido sale `omitido`) y
+    # solo con el id; empresa del contexto.
+    "app.services.almacen_migracion:ejecutar",
     # Motor analítico (29-11-2026, docs/MOTOR_ANALITICO.md §6): carga del almacén DuckDB de una
     # empresa; idempotente (incremental o completa, en una transacción) y solo con ids.
     "app.services.analitica.motor.almacen:cargar_empresa",

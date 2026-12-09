@@ -118,30 +118,46 @@ class LocalFileStorage:
         path = _LOCAL_UPLOAD_ROOT / file_key
         return path.stat().st_size if path.exists() else None
 
+    def put_bytes(self, file_key: str, contenido: bytes, content_type: str = "application/octet-stream") -> int:
+        """Escribe `contenido` en esa clave exacta (PENDIENTE 52: la migración entre destinos conserva la clave)."""
+        raiz = _LOCAL_UPLOAD_ROOT.resolve()
+        ruta = (raiz / file_key).resolve()
+        if not ruta.is_relative_to(raiz):
+            raise PermissionError("Access denied: path outside upload root")
+        ruta.parent.mkdir(parents=True, exist_ok=True)
+        ruta.write_bytes(contenido)
+        return len(contenido)
+
 
 # ── S3 backend ─────────────────────────────────────────────────────────────────
 
 class S3Service:
-    """AWS S3 file storage service.
+    """Almacén de ficheros en S3 o compatible (MinIO, versitygw, Ceph...).
 
-    La configuracion sale del entorno (`AWS_*`): un unico almacen para todas
-    las empresas. Ronda 2 auditoria 2026-11-22: se retira `reload_from_db`, que
-    no tenia llamantes y, de llamarse, cambiaba el cliente del objeto GLOBAL
-    (`file_storage`) para todas las peticiones en curso de otras empresas. El
-    S3 por empresa queda pendiente: exige guardar en cada fichero en que
-    almacen se escribio (columna nueva, migracion) para poder seguir leyendo
-    los ya subidos, y una instancia por empresa en vez de mutar la global.
+    Sin argumentos, el de la plataforma: la configuración sale del entorno (`AWS_*`). PENDIENTE 52 (09-12-2026):
+    con argumentos, el destino propio de una empresa (`app/services/almacen_por_empresa.py`), con sus credenciales del
+    registro cifrado (`integration_credentials`, proveedor `almacen_empresa`), nunca del entorno. Cada instancia tiene
+    su propio cliente: nunca se muta la global (`file_storage`) para otra empresa.
+
+    `cifrado`: cifrado en reposo de cada objeto escrito (`AES256` = SSE-S3, `aws:kms` = SSE-KMS con `kms_key_id`;
+    vacío = sin cabecera, manda el cifrado por defecto del bucket).
     """
 
-    def __init__(self):
-        self.bucket = settings.AWS_S3_BUCKET
-        self.region = settings.AWS_REGION
+    def __init__(self, *, bucket: Optional[str] = None, region: Optional[str] = None,
+                 access_key: Optional[str] = None, secret_key: Optional[str] = None,
+                 endpoint_url: Optional[str] = None, force_path_style: Optional[bool] = None,
+                 cifrado: Optional[str] = None, kms_key_id: Optional[str] = None, propio: bool = False):
+        de_plataforma = not propio
+        self.bucket = bucket if propio else settings.AWS_S3_BUCKET
+        self.region = (region or settings.AWS_REGION) if propio else settings.AWS_REGION
         self.url_expiration_hours = settings.S3_URL_EXPIRATION_HOURS
         self.client = None
-        self._access_key = settings.AWS_ACCESS_KEY
-        self._secret_key = settings.AWS_SECRET_KEY
-
-        self._endpoint_url = settings.AWS_S3_ENDPOINT_URL
+        self._access_key = settings.AWS_ACCESS_KEY if de_plataforma else access_key
+        self._secret_key = settings.AWS_SECRET_KEY if de_plataforma else secret_key
+        self._endpoint_url = settings.AWS_S3_ENDPOINT_URL if de_plataforma else (endpoint_url or None)
+        self._force_path_style = settings.AWS_S3_FORCE_PATH_STYLE if de_plataforma else force_path_style
+        self.cifrado = (settings.AWS_S3_SSE if de_plataforma else cifrado) or ""
+        self._kms_key_id = (settings.AWS_S3_SSE_KMS_KEY_ID if de_plataforma else kms_key_id) or None
         try:
             self.client = self._build_client()
             logger.info(
@@ -150,6 +166,15 @@ class S3Service:
             )
         except Exception as e:
             logger.warning(f"S3 client could not be initialised: {e}")
+
+    def cabeceras_de_cifrado(self) -> dict:
+        """Los parámetros de cifrado en reposo de `put_object` / `copy_object` (vacío: el del bucket)."""
+        if not self.cifrado:
+            return {}
+        cabeceras = {"ServerSideEncryption": self.cifrado}
+        if self.cifrado == "aws:kms" and self._kms_key_id:
+            cabeceras["SSEKMSKeyId"] = self._kms_key_id
+        return cabeceras
 
     def _build_client(self):
         """Construye el cliente boto3. ÚNICO sitio donde se hace.
@@ -174,7 +199,7 @@ class S3Service:
         # Direccionamiento por ruta: obligatorio en MinIO y compatibles, que no
         # resuelven `bucket.host`. Si no se fuerza explícitamente, se deduce:
         # con endpoint propio, por ruta; contra AWS, el suyo por defecto.
-        forzar_ruta = settings.AWS_S3_FORCE_PATH_STYLE
+        forzar_ruta = getattr(self, "_force_path_style", None)
         if forzar_ruta is None:
             forzar_ruta = bool(endpoint)
 
@@ -194,6 +219,7 @@ class S3Service:
     def is_available(self) -> bool:
         return (
             self.client is not None
+            and bool(self.bucket)
             and bool(self._access_key)
             and bool(self._secret_key)
         )
@@ -219,6 +245,7 @@ class S3Service:
                 Key=s3_key,
                 Body=file_content,
                 ContentType=content_type,
+                **self.cabeceras_de_cifrado(),
                 Metadata={
                     "original_filename": file_name,
                     "document_id": document_id,
@@ -286,9 +313,115 @@ class S3Service:
         try:
             response = self.client.head_object(Bucket=self.bucket, Key=s3_key)
             return response.get("ContentLength")
+        except ClientError as e:
+            # PENDIENTE 52: «no está» es una respuesta normal (el enrutador pregunta a los dos destinos), no un aviso.
+            if (e.response or {}).get("Error", {}).get("Code", "") in ("NoSuchKey", "404", "NotFound"):
+                return None
+            logger.warning("Error obteniendo tamaño de archivo S3 key=%s", s3_key, exc_info=True)
+            return None
         except Exception:
             logger.warning("Error obteniendo tamaño de archivo S3 key=%s", s3_key, exc_info=True)
             return None
+
+    def put_bytes(self, s3_key: str, contenido: bytes, content_type: str = "application/octet-stream") -> int:
+        """Escribe `contenido` en esa clave exacta, cifrado en reposo (PENDIENTE 52: migración entre destinos)."""
+        if not self.is_available():
+            raise ErrorConCodigo("integracion_no_configurada", detail="S3 not configured", nombre="S3")
+        self.client.put_object(Bucket=self.bucket, Key=s3_key, Body=contenido, ContentType=content_type,
+                               **self.cabeceras_de_cifrado())
+        return len(contenido)
+
+
+# ── Enrutador por empresa (PENDIENTE 52, 09-12-2026) ───────────────────────────
+
+_VERSION_EN_CLAVE = re.compile(r"v\d+")
+
+
+def empresa_de_la_clave(clave: Optional[str]) -> Optional[str]:
+    """La empresa de una clave `documents/<empresa>/<carpeta>/v<n>/<fichero>` (`clave_de_documento`), o None.
+
+    Las claves antiguas sin empresa (`documents/<carpeta>/v<n>/<fichero>`) no la llevan: quien las lee pasa
+    `organization_id`; la migración a un destino propio las renombra con la empresa.
+    """
+    partes = (clave or "").split("/")
+    if len(partes) == 5 and partes[0] == "documents" and _VERSION_EN_CLAVE.fullmatch(partes[3]):
+        return partes[1] or None
+    return None
+
+
+class AlmacenPorEmpresa:
+    """`file_storage`: el mismo contrato que `S3Service`/`LocalFileStorage`, con el destino de cada empresa.
+
+    - Escribe en el destino ACTIVO de la empresa (`app/services/almacen_por_empresa.destinos`): el propio si su
+      modo es `propio`, si no el de la plataforma (`plataforma`, este objeto envuelto).
+    - Lee, firma y mide en el activo y, si el fichero no está, en el otro (lo aún no migrado sigue leyéndose).
+    - Borra en TODOS (borrado RGPD, retención, papelera): ninguna copia queda en el destino de la empresa.
+
+    La empresa sale de `organization_id` o de la propia clave (`empresa_de_la_clave`); sin ninguna, la plataforma.
+    """
+
+    def __init__(self, plataforma):
+        self.plataforma = plataforma
+
+    # Compatibilidad: quien preguntaba por el bucket o el cliente de la plataforma.
+    @property
+    def bucket(self):
+        return getattr(self.plataforma, "bucket", None)
+
+    def _destinos(self, clave: Optional[str], organization_id: Optional[str]) -> list:
+        org = organization_id or empresa_de_la_clave(clave)
+        if not org:
+            return [self.plataforma]
+        from app.services.almacen_por_empresa import destinos
+        return destinos(org, self.plataforma)
+
+    def is_available(self) -> bool:
+        return self.plataforma.is_available()
+
+    def upload_file(self, file_content: bytes, file_name: str, document_id: str, version_num: int,
+                    content_type: str = "application/octet-stream",
+                    organization_id: Optional[str] = None) -> Tuple[str, int]:
+        destino = self._destinos(None, organization_id)[0]
+        return destino.upload_file(file_content, file_name, document_id, version_num, content_type,
+                                   organization_id=organization_id)
+
+    def _donde_esta(self, clave: str, organization_id: Optional[str]):
+        candidatos = self._destinos(clave, organization_id)
+        if len(candidatos) > 1:
+            for destino in candidatos:
+                if destino.get_file_size(clave) is not None:
+                    return destino
+        return candidatos[0]
+
+    def get_file_bytes(self, file_key: str, organization_id: Optional[str] = None) -> bytes:
+        candidatos = self._destinos(file_key, organization_id)
+        for destino in candidatos[:-1]:
+            try:
+                return destino.get_file_bytes(file_key)
+            except FileNotFoundError:
+                continue
+        return candidatos[-1].get_file_bytes(file_key)
+
+    def generate_presigned_url(self, file_key: str, expiration_hours: Optional[int] = None,
+                               organization_id: Optional[str] = None) -> str:
+        return self._donde_esta(file_key, organization_id).generate_presigned_url(file_key, expiration_hours)
+
+    def get_file_size(self, file_key: str, organization_id: Optional[str] = None) -> Optional[int]:
+        for destino in self._destinos(file_key, organization_id):
+            tam = destino.get_file_size(file_key)
+            if tam is not None:
+                return tam
+        return None
+
+    def delete_file(self, file_key: str, organization_id: Optional[str] = None) -> bool:
+        borrado = False
+        for destino in self._destinos(file_key, organization_id):
+            borrado = destino.delete_file(file_key) or borrado
+        return borrado
+
+    def put_bytes(self, file_key: str, contenido: bytes, content_type: str = "application/octet-stream",
+                  organization_id: Optional[str] = None) -> int:
+        return self._destinos(file_key, organization_id)[0].put_bytes(file_key, contenido, content_type)
 
 
 # ── Active backend — auto-selected at startup ──────────────────────────────────
@@ -303,5 +436,7 @@ def _build_storage():
     return LocalFileStorage()
 
 
-s3_service = _build_storage()  # legacy name kept for import compatibility
-file_storage = s3_service       # preferred alias
+#: El destino de la plataforma (S3 del entorno o disco). PENDIENTE 52: `file_storage` lo envuelve por empresa.
+almacen_de_plataforma = _build_storage()
+file_storage = AlmacenPorEmpresa(almacen_de_plataforma)
+s3_service = file_storage  # legacy name kept for import compatibility

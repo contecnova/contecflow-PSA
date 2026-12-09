@@ -109,7 +109,8 @@ def guardar(db: Session, ticket, *, nombre: str, tipo: Optional[str], contenido:
     db.flush()
     enlazar_ficha(db, doc, "ticket", ticket.id)
     clave, tamaño = file_storage.upload_file(file_content=contenido, file_name=nombre, document_id=doc.id,
-                                             version_num=1, content_type=tipo)
+                                             version_num=1, content_type=tipo,
+                                             organization_id=ticket.organization_id)   # PENDIENTE 52
     db.add(DocumentVersion(document_id=doc.id, version_num=1, file_key=clave, file_name=nombre[:255],
                            file_size=tamaño, file_mime_type=tipo, change_note=f"Canal {origen}",
                            created_by=dueño, organization_id=ticket.organization_id))
@@ -146,11 +147,8 @@ def leer(db: Session, ticket, document_id: str) -> Fichero:
     """Los bytes de un documento del ticket, para enviarlo por el canal."""
     from app.services.s3_service import file_storage
     _doc, version = documento_del_ticket(db, ticket, document_id)
-    lector = getattr(file_storage, "get_file_bytes", None)
-    if lector is not None:
-        contenido = lector(version.file_key)
-    else:  # S3
-        contenido = file_storage.client.get_object(Bucket=file_storage.bucket, Key=version.file_key)["Body"].read()
+    # PENDIENTE 52: el destino de la empresa (los dos almacenes tienen `get_file_bytes` desde el 03-12-2026).
+    contenido = file_storage.get_file_bytes(version.file_key)
     return Fichero(nombre=version.file_name, tipo=version.file_mime_type or "application/octet-stream",
                    contenido=contenido)
 

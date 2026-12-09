@@ -64,7 +64,8 @@ def _crear(db: Session, req, *, nombre: str, mime: str, contenido: bytes, creado
     doc = adjuntos.crear(db, MODULO, org=req.organization_id, titulo=nombre[:255], creado_por=creado_por,
                          enlaces=[("demand_request", req.id)], metadatos=metadatos)
     clave, _tam = file_storage.upload_file(file_content=contenido, file_name=nombre[:255], document_id=doc.id,
-                                           version_num=1, content_type=mime or "application/octet-stream")
+                                           version_num=1, content_type=mime or "application/octet-stream",
+                                           organization_id=req.organization_id)   # PENDIENTE 52
     adjuntos.anadir_version(db, doc, clave=clave, nombre=nombre[:255], tamano=len(contenido), mime=mime,
                             creado_por=creado_por)
     db.flush()

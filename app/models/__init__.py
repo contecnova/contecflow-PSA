@@ -317,6 +317,8 @@ from app.models.etiquetas import Etiqueta, EtiquetaEnlace  # noqa: F401,E402
 from app.models.conocimiento import (  # noqa: F401,E402
     ConocimientoFragmento, ConocimientoIndexado, ConocimientoPregunta, DocumentoTranscripcion,
 )
+# Almacenamiento S3 por empresa (PENDIENTE 52, migración 284, docs/ALMACENAMIENTO.md)
+from app.models.almacen import AlmacenDeEmpresa, MigracionDeAlmacen  # noqa: F401,E402
 
 # Listeners de sesión que dependen de modelos (viven en app/db). Se registran aquí,
 # con todos los modelos ya cargados, y no desde el propio modelo: un modelo no
