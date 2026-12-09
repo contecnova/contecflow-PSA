@@ -11,8 +11,6 @@ from sqlalchemy.orm import Session, joinedload
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.models.user import User, UserRole
 from app.models.imputation import Imputation
-from app.models.epics import ThreadedComment
-from app.models.task import Task
 from app.models.imputation import ImputationAlert
 from app.models.user import User as UserModel
 from app.schemas import WeekSummary
@@ -248,12 +246,13 @@ def list_imputations_query(
     # suma `Task.imputations`: su `lazy="selectin"` no se aplica al llegar a la
     # tarea desde una imputacion (SQLAlchemy corta el ciclo y cae a carga
     # perezosa, una consulta por fila), asi que se pide de forma explicita.
+    # PENDIENTE 60 (caso 6): ya no se cargan todas las imputaciones de cada tarea para sumar
+    # `real_hours` (4 327 objetos por página de 50): se suman en lote (`anotar_horas_reales`), y las
+    # personas llegan con sus empresas en lote (antes, dos consultas por persona distinta).
+    from app.services.tasks.queries import con_empresas, opciones_de_listado
     q = db.query(Imputation).options(
-        joinedload(Imputation.user),
-        joinedload(Imputation.task).selectinload(Task.imputations),
-        joinedload(Imputation.task).joinedload(Task.assignee),
-        joinedload(Imputation.task).joinedload(Task.reporter),
-        joinedload(Imputation.task).selectinload(Task.comments).joinedload(ThreadedComment.author),
+        *con_empresas(joinedload(Imputation.user)),
+        *opciones_de_listado(joinedload(Imputation.task)),
         joinedload(Imputation.project),
     ).filter(Imputation.is_active == True)
 
@@ -289,6 +288,8 @@ def list_imputations_query(
 
     total = q.count()
     items = q.order_by(Imputation.date.desc()).offset((page - 1) * page_size).limit(page_size).all()
+    from app.services.tasks.queries import anotar_horas_reales
+    anotar_horas_reales(db, [i.task for i in items])
     return total, items
 
 

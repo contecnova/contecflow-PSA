@@ -138,7 +138,10 @@ def list_tasks(
         q = q.filter(Task.due_date <= due_date_to)
 
     total = q.count()
-    tasks = q.offset((page - 1) * effective_page_size).limit(effective_page_size).all()
+    # PENDIENTE 60 (caso 6): personas, comentarios y horas en lote (antes 64 consultas y 927 objetos por página).
+    from app.services.tasks.queries import anotar_horas_reales, opciones_de_listado
+    tasks = q.options(*opciones_de_listado()).offset((page - 1) * effective_page_size).limit(effective_page_size).all()
+    anotar_horas_reales(db, tasks)
     # Rev. 173: fechas de la línea base vigente para el Gantt (dos consultas por página).
     anotar_linea_base(db, tasks)
     if response is not None:

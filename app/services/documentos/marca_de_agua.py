@@ -52,10 +52,13 @@ def umbral(db, org: Optional[str]) -> str:
     return valor if valor in CLASIFICACIONES else POR_DEFECTO
 
 
-def necesita(db, doc) -> bool:
+def necesita(db, doc, m=None) -> bool:
+    """`m`: el mapa de carpetas ya cargado (`permisos.mapa`) de la empresa del documento. La clasificación
+    no depende de quién pregunta, así que el de quien lista sirve; sin él se cargan 4 consultas por documento
+    (PENDIENTE 60: un listado de 50 documentos hacía 443 consultas)."""
     from app.services.documentos.comun import CLASIFICACIONES
     from app.services.documentos.servicio import clasificacion_efectiva
-    efectiva = clasificacion_efectiva(db, doc)
+    efectiva = clasificacion_efectiva(db, doc, m)
     return CLASIFICACIONES.index(efectiva) >= CLASIFICACIONES.index(umbral(db, doc.organization_id))
 
 

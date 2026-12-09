@@ -148,7 +148,10 @@ class Task(Base):
 
     @property
     def real_hours(self):
-        return sum(i.hours for i in self.imputations)
+        # PENDIENTE 60 (caso 6): los listados las traen sumadas en lote (`tasks.queries.anotar_horas_reales`,
+        # solo columnas) y no cargan las imputaciones enteras de cada tarea; si no, como siempre.
+        anotadas = self.__dict__.get("_horas_reales")
+        return anotadas if anotadas is not None else sum(i.hours for i in self.imputations)
 
     @property
     def supplier_name(self):

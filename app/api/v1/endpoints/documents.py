@@ -147,15 +147,15 @@ def list_documents(
     current_user: User = Depends(_LECTOR),
 ):
     """List documents with optional filters and paginación obligatoria."""
+    from app.services.documentos.permisos import mapa as _mapa
+    m = _mapa(db, current_user)   # uno para filtrar y serializar (PENDIENTE 60)
     docs_q, total = doc_svc.query_documents(db, current_user, category, tags, search, project_id, is_archived,
-                                            carpeta_id=carpeta_id, tipo_id=tipo_id, clasificacion=clasificacion)
+                                            carpeta_id=carpeta_id, tipo_id=tipo_id, clasificacion=clasificacion, m=m)
     docs = docs_q.offset((page - 1) * page_size).limit(page_size).all()
     if response is not None:
         response.headers["X-Total-Count"] = str(total)
         response.headers["X-Page"] = str(page)
         response.headers["X-Page-Size"] = str(page_size)
-    from app.services.documentos.permisos import mapa as _mapa
-    m = _mapa(db, current_user)
     items = [doc_svc.serialize_doc_list_item(doc, m) for doc in docs]
     return APIListResponse.ok(items=items, total=total, page=page, page_size=page_size)
 

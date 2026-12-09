@@ -569,7 +569,7 @@ def test_EL_HALLAZGO_la_migracion_pone_los_documentos_en_el_arbol_sin_perder_nad
 def test_ESTRUCTURAL_un_solo_predicado_de_lectura():
     """La lista no tiene su propia regla: usa `documentos.permisos.legibles` (la de F2 también)."""
     servicio = (RAIZ / "app" / "services" / "documents_service.py").read_text(encoding="utf-8")
-    assert "legibles(db, current_user)" in servicio
+    assert "legibles(db, current_user, m)" in servicio   # `m`: el mapa del listado (PENDIENTE 60)
     assert "Document.permissions.any(DocumentPermission.user_id" not in servicio
 
 

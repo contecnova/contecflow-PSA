@@ -8,12 +8,13 @@ Exports:
     task_query_for_user
     project_for_user
     build_task_list_query
+    con_empresas, anotar_horas_reales, opciones_de_listado
 """
 from __future__ import annotations
 
 from typing import Optional, TYPE_CHECKING
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, lazyload, selectinload
 
 from app.models.project import Project
 from app.models.task import Task, TaskStatus
@@ -21,6 +22,40 @@ from app.core import timeutil
 
 if TYPE_CHECKING:
     pass
+
+
+def con_empresas(ruta) -> tuple:
+    """Opciones para una persona que se serializa como `UserPublic` (`organizations` y `organization_ids`):
+    sus empresas y pertenencias en lote. Sin ellas, dos consultas por persona distinta (PENDIENTE 60)."""
+    from app.models.user import User
+    return ruta.selectinload(User.organizations), ruta.selectinload(User.organization_memberships)
+
+
+def opciones_de_listado(ruta=None) -> list:
+    """Lo que serializa `TaskOut` en un listado, en lote: responsable, autor y comentarios con su autor
+    (con sus empresas); las imputaciones NO (`lazyload`): `real_hours` llega con `anotar_horas_reales`.
+    `ruta`: la de la tarea desde otro modelo (p. ej. `joinedload(Imputation.task)`)."""
+    from app.models.epics import ThreadedComment
+    base = (lambda rel: ruta.joinedload(rel)) if ruta is not None else joinedload
+    sel = (lambda rel: ruta.selectinload(rel)) if ruta is not None else selectinload
+    perezosa = ruta.lazyload(Task.imputations) if ruta is not None else lazyload(Task.imputations)
+    autor = sel(Task.comments).joinedload(ThreadedComment.author)
+    return [perezosa, *con_empresas(base(Task.assignee)), *con_empresas(base(Task.reporter)), *con_empresas(autor)]
+
+
+def anotar_horas_reales(db: Session, tareas) -> None:
+    """`Task.real_hours` de una página de tareas con una consulta de dos columnas (antes, todas las
+    imputaciones enteras de cada tarea por `selectin`). Misma suma y mismo filtro de empresa (la sesión)."""
+    from app.models.imputation import Imputation
+    ids = list({t.id for t in tareas if t is not None and "imputations" not in t.__dict__})
+    if not ids:
+        return
+    horas: dict = {}
+    for tarea_id, h in db.query(Imputation.task_id, Imputation.hours).filter(Imputation.task_id.in_(ids)):
+        horas.setdefault(tarea_id, []).append(h)
+    for t in tareas:
+        if t is not None and t.id in ids:
+            t.__dict__["_horas_reales"] = sum(horas.get(t.id, []))
 
 
 def tareas_del_backlog(db: Session, project_id: str) -> list:

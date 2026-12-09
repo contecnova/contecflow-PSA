@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 # Devuelve un query filtrable y el total para paginación
 def query_documents(db: Session, current_user, category=None, tags=None, search=None, project_id=None, is_archived=False, task_id=None, ticket_id=None,
-                    carpeta_id=None, tipo_id=None, clasificacion=None, client_id=None, milestone_id=None):
+                    carpeta_id=None, tipo_id=None, clasificacion=None, client_id=None, milestone_id=None, m=None):
     # Gestor documental F1 (30-11-2026): lo de la papelera no se lista aquí (`/documents/papelera`).
     # D-27 (docs/DOCUMENTOS.md §28): ni lo que es propiedad de un módulo (lo lista su módulo).
     q = db.query(Document).filter(Document.is_archived == is_archived, Document.eliminado_en.is_(None),
@@ -49,12 +49,15 @@ def query_documents(db: Session, current_user, category=None, tags=None, search=
     # Antes: dirección todo; el resto, lo suyo y lo concedido a su persona (ni rol, ni
     # departamento, ni proyecto: la lista y la ficha no coincidían).
     from app.services.documentos.permisos import legibles
-    q = q.filter(legibles(db, current_user))
+    q = q.filter(legibles(db, current_user, m))   # `m`: el mapa que el listado ya cargó (PENDIENTE 60)
     # M82 (auditoría 22-11-2026): la empresa es la del documento (`organization_id`),
     # la misma regla que al abrir uno (`get_document_or_404`); antes el listado la
     # deducía del autor o de cualquiera con permiso y no coincidía con el acceso.
     q = _de_la_empresa(db, q, current_user)
     total = q.count()
+    # PENDIENTE 60 (caso 6): el autor y quien subió cada versión, en lote (antes uno por persona distinta).
+    from sqlalchemy.orm import selectinload
+    q = q.options(selectinload(Document.creator), selectinload(Document.versions).selectinload(DocumentVersion.uploader))
     return q.order_by(Document.created_at.desc()), total
 
 def _reserva_para(doc, user):
@@ -80,15 +83,15 @@ def _requiere_marca(doc, m=None) -> bool:
     if db is None:
         return True   # ante la duda, sin enlace directo
     try:
-        return marca_de_agua.necesita(db, doc)
+        return marca_de_agua.necesita(db, doc, m)
     except Exception:  # noqa: BLE001
         logger.debug("_requiere_marca: excepcion ignorada", exc_info=True)
         return True
 
 
-def _url_de_descarga(doc, file_key):
+def _url_de_descarga(doc, file_key, requiere_marca=None):
     """F5 (§27.3): URL directa (presignada o con token) solo si el documento no va con marca."""
-    if not file_key or _requiere_marca(doc):
+    if not file_key or (_requiere_marca(doc) if requiere_marca is None else requiere_marca):
         return None
     return file_storage.generate_presigned_url(file_key)
 
@@ -108,6 +111,7 @@ def _fichas(doc) -> dict:
 # Serializador compacto para listados
 def serialize_doc_list_item(doc, m=None):
     latest = doc.versions[0] if doc.versions else None
+    requiere_marca = _requiere_marca(doc, m)   # una vez por documento y con el mapa del listado
     return {
         "id": doc.id,
         "title": doc.title,
@@ -122,7 +126,7 @@ def serialize_doc_list_item(doc, m=None):
         "checkout": _reserva_vigente(doc),
         # Gestor documental F1: carpeta, tipo, clasificación, metadatos y versión vigente.
         **_del_gestor(doc, m),
-        "requiere_marca": _requiere_marca(doc, m),
+        "requiere_marca": requiere_marca,
         "latest_version": {
             "id": latest.id,
             "version_num": latest.version_num,
@@ -130,7 +134,7 @@ def serialize_doc_list_item(doc, m=None):
             "file_size": latest.file_size,
             "file_mime_type": latest.file_mime_type,
             # F5 (§27.3): sin enlace directo para lo que va con marca de agua (solo la ruta marcada).
-            "download_url": _url_de_descarga(doc, latest.file_key),
+            "download_url": _url_de_descarga(doc, latest.file_key, requiere_marca),
             "uploader_id": latest.created_by,
             "uploader_name": latest.uploader.full_name if latest.uploader else "Unknown",
             "created_at": latest.created_at,

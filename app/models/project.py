@@ -155,9 +155,11 @@ class ProjectPhase(Base):
 
     # Relationships
     project = relationship("Project", back_populates="phases")
-    # audit #56-57: phase.tasks iterado en serializers (`sum(len(p.tasks) for p in t.phases)`)
-    # → selectin evita N+1 al cargar phases de un template.
-    tasks = relationship("Task", back_populates="phase", lazy="selectin")
+    # PENDIENTE 60 (09-12-2026, caso 6): sin `selectin`. Ningún serializador lee `fase.tasks` (el
+    # `sum(len(p.tasks) ...)` que lo justificaba es de las plantillas, `TemplatePhase.tasks`), y con él
+    # leer un proyecto cargaba en cascada todas sus tareas con sus imputaciones y comentarios: el listado
+    # de 40 proyectos traía 36 227 objetos para no usarlos (medido en `docs/propuestas/RENDIMIENTO.md`).
+    tasks = relationship("Task", back_populates="phase")
 
     def __repr__(self):
         return f"<Phase {self.name} (project={self.project_id})>"
