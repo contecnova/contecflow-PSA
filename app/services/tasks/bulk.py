@@ -61,6 +61,50 @@ def _puede_modificar_la_tarea(db: Session, current_user, task) -> bool:
     return task.assignee_id == current_user.id
 
 
+def _asignado_valido(db: Session, new_priority, new_assignee_id):
+    """Ronda 2 auditoría 2026-11-22: antes se escribían tal cual. Una prioridad
+    fuera del enum daba 500 en el commit y el asignado podía no existir, estar
+    de baja o ser de otra empresa. Devuelve el usuario asignado (o None)."""
+    from app.core.codigos_de_error import error
+    if new_priority is not None and new_priority not in {p.value for p in TaskPriority}:
+        raise error(422, "valor_no_valido", valor=new_priority)
+    if not new_assignee_id:
+        return None
+    asignado = db.query(User).filter(User.id == new_assignee_id, User.is_active.is_(True)).first()
+    if asignado is None:
+        raise error(422, "no_encontrado", detail="Usuario no encontrado", que="usuario")
+    return asignado
+
+
+def _de_otra_empresa(task: Task, asignado) -> bool:
+    if asignado is None or not task.organization_id:
+        return False
+    suyas = {str(o) for o in (asignado.organization_ids or [])} | {str(asignado.organization_id)}
+    return str(task.organization_id) not in suyas
+
+
+def _motivo_tras_abac(task: Task, asignado, new_status) -> str | None:
+    """Por qué esta tarea (ya autorizada) no se toca, o None si se puede."""
+    if _de_otra_empresa(task, asignado):
+        return "assignee_other_org"
+    if new_status and new_status != task.status:
+        # Revisión 2026-11: las mismas reglas que la edición de una tarea;
+        # antes la masiva permitía saltos como `cancelled → todo`.
+        try:
+            validate_task_transition(task.status, new_status)
+        except ErrorDeDominio:
+            return "invalid_transition"
+    return None
+
+
+def _aplicar_resto(task: Task, new_assignee_id, new_priority) -> None:
+    if new_assignee_id is not None:
+        task.assignee_id = new_assignee_id or None
+    if new_priority is not None:
+        task.priority = new_priority
+    task.version = (task.version or 1) + 1
+
+
 def bulk_update_tasks(task_ids: list, updates: dict, current_user, db: Session) -> dict:
     """
     Apply status / assignee_id / priority changes to multiple tasks.
@@ -72,28 +116,14 @@ def bulk_update_tasks(task_ids: list, updates: dict, current_user, db: Session) 
     new_status = updates.get("status")
     new_assignee_id = updates.get("assignee_id")
     new_priority = updates.get("priority")
-
-    # Ronda 2 auditoría 2026-11-22: antes se escribían tal cual. Una prioridad
-    # fuera del enum daba 500 en el commit y el asignado podía no existir, estar
-    # de baja o ser de otra empresa.
-    if new_priority is not None and new_priority not in {p.value for p in TaskPriority}:
-        from app.core.codigos_de_error import error
-        raise error(422, "valor_no_valido", valor=new_priority)
-    asignado = None
-    if new_assignee_id:
-        asignado = db.query(User).filter(User.id == new_assignee_id, User.is_active.is_(True)).first()
-        if asignado is None:
-            from app.core.codigos_de_error import error
-            raise error(422, "no_encontrado", detail="Usuario no encontrado", que="usuario")
+    asignado = _asignado_valido(db, new_priority, new_assignee_id)
 
     updated = 0
     skipped = []
-
     for task in tasks:
         if not _puede_modificar_la_tarea(db, current_user, task):
             skipped.append({"id": task.id, "reason": "forbidden"})
             continue
-
         # Auditoría 2026-08 (hallazgo 18): esta comprobación faltaba en la copia
         # de `task_service.py`, que era la que ejecutaba el endpoint. Por qué
         # aquello era latente y no una brecha está escrito allí, en el bloque de
@@ -103,28 +133,14 @@ def bulk_update_tasks(task_ids: list, updates: dict, current_user, db: Session) 
         except ErrorDeDominio:
             skipped.append({"id": task.id, "reason": "abac_denied"})
             continue
-
-        if asignado is not None and task.organization_id and                 str(task.organization_id) not in {str(o) for o in (asignado.organization_ids or [])} | {str(asignado.organization_id)}:
-            skipped.append({"id": task.id, "reason": "assignee_other_org"})
+        motivo = _motivo_tras_abac(task, asignado, new_status)
+        if motivo:
+            skipped.append({"id": task.id, "reason": motivo})
             continue
-
         if new_status and new_status != task.status:
-            # Revisión 2026-11: las mismas reglas que la edición de una tarea;
-            # antes la masiva permitía saltos como `cancelled → todo`.
-            try:
-                validate_task_transition(task.status, new_status)
-            except ErrorDeDominio:
-                skipped.append({"id": task.id, "reason": "invalid_transition"})
-                continue
             apply_status_side_effects(task, new_status)
             task.status = new_status
-
-        if new_assignee_id is not None:
-            task.assignee_id = new_assignee_id or None
-        if new_priority is not None:
-            task.priority = new_priority
-
-        task.version = (task.version or 1) + 1
+        _aplicar_resto(task, new_assignee_id, new_priority)
         updated += 1
 
     db.commit()

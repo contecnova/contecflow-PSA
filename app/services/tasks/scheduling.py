@@ -41,11 +41,96 @@ def _fila(t: Task, inicio_ant, fin_ant) -> dict:
     }
 
 
+class _Red:
+    """Las tareas planificables del proyecto, sus vínculos de calendario y sus duraciones laborables."""
+
+    def __init__(self, db: Session, raiz: Task, new_end_date: date):
+        from app.services.planificador.calendario import cargar_calendarios
+        from app.services.planificador.servicio import duracion_de, tareas_planificables
+
+        proyecto = db.query(Project).filter(Project.id == raiz.project_id).first()
+        self.tareas = {t.id: t for t in tareas_planificables(db, raiz.project_id)}
+        self.tareas.setdefault(raiz.id, raiz)
+        self.cal_empresa, self.por_persona = cargar_calendarios(
+            db, getattr(proyecto, "organization_id", None),
+            {t.assignee_id for t in self.tareas.values() if t.assignee_id},
+            min(raiz.due_date, new_end_date))
+        self.duraciones = {tid: duracion_de(t, self.cal(t)) for tid, t in self.tareas.items()}
+        deps = db.query(TaskDependency).filter(
+            TaskDependency.predecessor_id.in_(list(self.tareas)), TaskDependency.successor_id.in_(list(self.tareas)),
+            TaskDependency.is_active.is_(True), TaskDependency.link_type == "schedule",
+        ).all()
+        self.sucesoras: dict[str, list] = {}
+        self.predecesoras: dict[str, list] = {}
+        for d in deps:
+            self.sucesoras.setdefault(d.predecessor_id, []).append(d)
+            self.predecesoras.setdefault(d.successor_id, []).append(d)
+        # Tope de visitas por tarea (aristas + 1): impide girar sin fin si los datos traen un ciclo.
+        self.tope = len(deps) + 1
+
+    def cal(self, t: Task):
+        return self.por_persona.get(t.assignee_id, self.cal_empresa)
+
+    def inicio_de(self, t: Task):
+        """El inicio planificado, o el que sale de su fin y su duración (None sin fechas)."""
+        if t.start_date:
+            return t.start_date
+        return self.cal(t).inicio_desde(t.due_date, self.duraciones[t.id]) if t.due_date else None
+
+    def inicio_requerido(self, s: Task):
+        """El inicio más temprano que exigen los vínculos de sus predecesoras con fin (None si ninguna)."""
+        from app.services.planificador.cpm import inicio_minimo
+
+        requerido = None
+        for p_dep in self.predecesoras.get(s.id, []):
+            p = self.tareas[p_dep.predecessor_id]
+            if not p.due_date:
+                continue
+            minimo = inicio_minimo(
+                str(getattr(p_dep.dependency_type, "value", p_dep.dependency_type) or "FS"),
+                int(p_dep.lag_days or 0), self.inicio_de(p), p.due_date, self.cal_empresa, self.cal(s),
+                self.duraciones[s.id])
+            requerido = minimo if requerido is None else max(requerido, minimo)
+        return requerido
+
+
+def _terminada(t: Task) -> bool:
+    return str(getattr(t.status, "value", t.status)) == TaskStatus.done.value
+
+
+def _mover_raiz(red: _Red, raiz: Task, new_end_date: date) -> dict:
+    """La raíz: nuevo fin, misma duración laborable."""
+    inicio_ant, fin_ant = raiz.start_date, raiz.due_date
+    raiz.due_date = new_end_date
+    if raiz.start_date:
+        raiz.start_date = red.cal(raiz).inicio_desde(raiz.due_date, red.duraciones[raiz.id])
+    return _fila(raiz, inicio_ant, fin_ant)
+
+
+def _empujar(red: _Red, s: Task, requerido: date, originales: dict) -> dict:
+    """Mueve la sucesora a `requerido` conservando su duración; devuelve su fila (desde sus fechas originales)."""
+    ini_ant, fin_ant = originales.setdefault(s.id, (s.start_date, s.due_date))
+    nuevo_fin = red.cal(s).fin_desde(requerido, red.duraciones[s.id])
+    if s.start_date or not s.due_date:
+        s.start_date = requerido
+    s.due_date = nuevo_fin
+    return _fila(s, ini_ant, fin_ant)
+
+
+def _sucesoras_a_revisar(red: _Red, actual: str, raiz_id: str, visitas: dict):
+    """Las sucesoras de `actual` que pueden moverse (ni la raíz, ni terminadas, ni pasadas de su tope)."""
+    for d in red.sucesoras.get(actual, []):
+        s = red.tareas.get(d.successor_id)
+        if s is None or s.id == raiz_id or _terminada(s):
+            continue
+        visitas[s.id] = visitas.get(s.id, 0) + 1
+        if visitas[s.id] <= red.tope:
+            yield s
+
+
 def cascade_reschedule(task_id: str, new_end_date: date, db: Session) -> dict:
     """Mueve el fin de una tarea y propaga a sus sucesoras con los cuatro tipos de vínculo."""
-    from app.services.planificador.calendario import cargar_calendarios
-    from app.services.planificador.cpm import inicio_minimo
-    from app.services.planificador.servicio import duracion_de, recalcular_si_procede, tareas_planificables
+    from app.services.planificador.servicio import recalcular_si_procede
 
     raiz = db.query(Task).filter(Task.id == task_id).first()
     if not raiz:
@@ -56,75 +141,26 @@ def cascade_reschedule(task_id: str, new_end_date: date, db: Session) -> dict:
         return {"rescheduled": [], "total_shifted": 0,
                 "message": texto("tarea.replanificar.sin_cambio")}
 
-    proyecto = db.query(Project).filter(Project.id == raiz.project_id).first()
-    tareas = {t.id: t for t in tareas_planificables(db, raiz.project_id)}
-    tareas.setdefault(raiz.id, raiz)
-    cal_empresa, por_persona = cargar_calendarios(
-        db, getattr(proyecto, "organization_id", None),
-        {t.assignee_id for t in tareas.values() if t.assignee_id},
-        min(raiz.due_date, new_end_date))
+    red = _Red(db, raiz, new_end_date)
+    movidas = {raiz.id: _mover_raiz(red, raiz, new_end_date)}
 
-    def cal(t: Task):
-        return por_persona.get(t.assignee_id, cal_empresa)
-
-    duraciones = {tid: duracion_de(t, cal(t)) for tid, t in tareas.items()}
-
-    deps = db.query(TaskDependency).filter(
-        TaskDependency.predecessor_id.in_(list(tareas)), TaskDependency.successor_id.in_(list(tareas)),
-        TaskDependency.is_active.is_(True), TaskDependency.link_type == "schedule",
-    ).all()
-    sucesoras: dict[str, list] = {}
-    predecesoras: dict[str, list] = {}
-    for d in deps:
-        sucesoras.setdefault(d.predecessor_id, []).append(d)
-        predecesoras.setdefault(d.successor_id, []).append(d)
-
-    # 1. La raíz: nuevo fin, misma duración laborable.
-    inicio_ant, fin_ant = raiz.start_date, raiz.due_date
-    raiz.due_date = new_end_date
-    if raiz.start_date:
-        raiz.start_date = cal(raiz).inicio_desde(raiz.due_date, duraciones[raiz.id])
-    movidas = [_fila(raiz, inicio_ant, fin_ant)]
-
-    # 2. En anchura por las sucesoras. Una tarea puede revisitarse si otra de sus
-    #    predecesoras la vuelve a empujar; el tope de visitas (aristas + 1 por
-    #    tarea) impide girar sin fin si los datos traen un ciclo.
+    # En anchura por las sucesoras. Una tarea puede revisitarse si otra de sus
+    # predecesoras la vuelve a empujar (hasta el tope de visitas de la red).
     originales: dict[str, tuple] = {}
     cola: deque = deque([raiz.id])
     visitas: dict[str, int] = {}
-    tope = len(deps) + 1
     while cola:
-        actual = cola.popleft()
-        for d in sucesoras.get(actual, []):
-            s = tareas.get(d.successor_id)
-            if s is None or s.id == raiz.id or str(getattr(s.status, "value", s.status)) == TaskStatus.done.value:
+        for s in _sucesoras_a_revisar(red, cola.popleft(), raiz.id, visitas):
+            requerido = red.inicio_requerido(s)
+            inicio_actual = red.inicio_de(s)
+            if requerido is None or (inicio_actual is not None and inicio_actual >= requerido):
                 continue
-            visitas[s.id] = visitas.get(s.id, 0) + 1
-            if visitas[s.id] > tope:
-                continue
-            requerido = None
-            for p_dep in predecesoras.get(s.id, []):
-                p = tareas[p_dep.predecessor_id]
-                if not p.due_date:
-                    continue
-                p_inicio = p.start_date or cal(p).inicio_desde(p.due_date, duraciones[p.id])
-                minimo = inicio_minimo(
-                    str(getattr(p_dep.dependency_type, "value", p_dep.dependency_type) or "FS"),
-                    int(p_dep.lag_days or 0), p_inicio, p.due_date, cal_empresa, cal(s), duraciones[s.id])
-                requerido = minimo if requerido is None else max(requerido, minimo)
-            if requerido is None:
-                continue
-            inicio_actual = s.start_date or (cal(s).inicio_desde(s.due_date, duraciones[s.id]) if s.due_date else None)
-            if inicio_actual is not None and inicio_actual >= requerido:
-                continue
-            ini_ant, fin_ant_s = originales.setdefault(s.id, (s.start_date, s.due_date))
-            nuevo_fin = cal(s).fin_desde(requerido, duraciones[s.id])
-            if s.start_date or not s.due_date:
-                s.start_date = requerido
-            s.due_date = nuevo_fin
-            movidas = [m for m in movidas if m["task_id"] != s.id] + [_fila(s, ini_ant, fin_ant_s)]
+            # La última posición manda, y la fila pasa al final (orden de la última vez que se movió).
+            movidas.pop(s.id, None)
+            movidas[s.id] = _empujar(red, s, requerido, originales)
             cola.append(s.id)
 
     db.commit()
     recalcular_si_procede(db, raiz.project_id)
-    return {"rescheduled": movidas, "total_shifted": len(movidas)}
+    filas = list(movidas.values())
+    return {"rescheduled": filas, "total_shifted": len(filas)}
