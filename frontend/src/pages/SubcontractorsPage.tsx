@@ -28,7 +28,7 @@ import { enterpriseSubsApi, subcontractorsApi } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Building2, CalendarClock, Clock, Coins, Handshake, HardHat, Mail, Pencil, Plus, Receipt, Scale, ShieldCheck, Trash2, UserRound, Users } from 'lucide-react'
-import { Button, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Spinner, useSort, SortableTH, ViewToggle, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Spinner, useSort, SortableTH, CabeceraSinOrden, ViewToggle, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
@@ -205,7 +205,7 @@ export default function SubcontractorsPage() {
             <SortableTH col="worker_count" sort={subSort} onSort={setSubSort}>{t('subcontractors.kpi_personas')}</SortableTH>
             <SortableTH col="assignment_count" sort={subSort} onSort={setSubSort}>{t('subcontractors.kpi_asignaciones')}</SortableTH>
             <SortableTH col="is_active" sort={subSort} onSort={setSubSort}>{t('subcontractors.col_estado')}</SortableTH>
-            <span>{t('subcontractors.col_acciones')}</span>
+            <CabeceraSinOrden>{t('subcontractors.col_acciones')}</CabeceraSinOrden>
           </div>
           {sortedSubs.map(s => (
             <div key={s.id} className="sub-row"

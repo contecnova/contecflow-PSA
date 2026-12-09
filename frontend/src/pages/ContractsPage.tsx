@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { contractsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { ContratoDeServicio } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, Pulsable, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, CabeceraSinOrden, Pulsable, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Building2, CalendarClock, ClipboardList, Coins, LayoutGrid, List, Pencil, Plus, ScrollText, Wrench } from 'lucide-react'
@@ -502,7 +502,7 @@ export default function ContractsPage(): JSX.Element {
             <SortableTH col="total_amount" sort={contractSort} onSort={setContractSort}>{t('contractspage.dato_importe')}</SortableTH>
             <SortableTH col="start_date" sort={contractSort} onSort={setContractSort}>{t('contractspage.dato_inicio')}</SortableTH>
             <SortableTH col="end_date" sort={contractSort} onSort={setContractSort}>{t('contractspage.dato_fin')}</SortableTH>
-            <span>{t('contractspage.campo_estado_corto')}</span><span>{t('contractspage.col_ots')}</span>
+            <CabeceraSinOrden>{t('contractspage.campo_estado_corto')}</CabeceraSinOrden><CabeceraSinOrden>{t('contractspage.col_ots')}</CabeceraSinOrden>
           </div>
           {sortedContracts.map(c => {
             const estado = estadoDe(c)

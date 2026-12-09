@@ -118,6 +118,13 @@ export function SortableTH({ col, sort, onSort, children, style = {}, align = 'l
   )
 }
 
+// ── CabeceraSinOrden ──────────────────────────────────────────────────────────
+// PENDIENTE 55 [A4]: la cabecera de una columna que no ordena (Acciones, PDF…) en una tabla hecha con <div> en grid,
+// con la misma letra que `SortableTH` (antes un <span> suelto: «Acciones» en minúsculas junto a «TOTAL»).
+export function CabeceraSinOrden({ children, align = 'left' }: { children: ReactNode; align?: 'left' | 'right' }) {
+  return <span className={`table-controls-cabecera ${align === 'right' ? 'table-controls-m4' : 'table-controls-m5'}`}>{children}</span>
+}
+
 interface SortArrowProps {
   active: boolean
   dir: SortDir

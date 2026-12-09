@@ -70,6 +70,17 @@
   transition: all 0.15s;
 }
 
+/* PENDIENTE 55 [A4]: cabecera de columna sin orden, con la letra de `.table-controls-e3`. */
+.table-controls-cabecera {
+  display: flex;
+  align-items: center;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-2);
+}
+
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .table-controls-e3 {
   display: flex;

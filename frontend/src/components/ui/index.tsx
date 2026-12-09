@@ -71,7 +71,7 @@ export {
   TicketSelect, ProblemSelect, SubcontractorSelect,
 } from './EntitySelect'
 
-export { useSort, SortableTH, ariaSort, ViewToggle, FilterSelect, ActiveFilters } from './TableControls'
+export { useSort, SortableTH, CabeceraSinOrden, ariaSort, ViewToggle, FilterSelect, ActiveFilters } from './TableControls'
 // Fechas propias del kit y periodo libre de los informes (16-11-2026)
 export { CampoFecha, CampoRangoDeFechas } from './SelectorDeFecha'
 export type { CampoFechaProps, CampoRangoDeFechasProps, TextosDeFecha } from './SelectorDeFecha'

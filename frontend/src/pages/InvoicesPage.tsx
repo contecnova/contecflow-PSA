@@ -11,7 +11,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { invoicesApi, accountingApi, clientsApi, unwrapList } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { BorradorDeFacturaDesdePartes, Factura } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, useSort, SortableTH, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, useSort, SortableTH, CabeceraSinOrden, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw } from 'lucide-react'
@@ -263,8 +263,8 @@ function InvoicesTab() {
             <SortableTH col="due_date" sort={invSort} onSort={setInvSort}>{t('invoices.due_date')}</SortableTH>
             <SortableTH col="total" sort={invSort} onSort={setInvSort}>{t('invoices.total')}</SortableTH>
             <SortableTH col="status" sort={invSort} onSort={setInvSort}>{t('invoices.status')}</SortableTH>
-            <span>{t('invoices.actions')}</span>
-            <span>{t('invoices.pdf')}</span>
+            <CabeceraSinOrden>{t('invoices.actions')}</CabeceraSinOrden>
+            <CabeceraSinOrden>{t('invoices.pdf')}</CabeceraSinOrden>
           </div>
           {sortedInvoices.map((inv) => {
             const cfg = STATUS_CFG[(inv.status as InvoiceStatus) || 'draft'] || {label:inv.status || '—',color:'var(--text-2)'}

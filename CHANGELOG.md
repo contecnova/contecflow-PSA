@@ -168,6 +168,8 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   en `lg`, un `↔` que el vigilante de emojis rechazaba y un `gap` del kit con respaldo en px.
 - Panel financiero: los importes salen con la moneda de la empresa (antes «COSTES 68.252» sin símbolo); fuera
   `fmtCur` de `DashKit`, que formateaba sin moneda.
+- Tablas en rejilla: las cabeceras que no ordenan (Acciones, PDF, Estado, OTs en facturas, contratos y
+  subcontratistas) usan `CabeceraSinOrden` del kit, con la misma letra que las que ordenan.
 - Tests: la contraseña de prueba lleva siempre mayúscula, minúscula, número y especial (el 44 % de las sesiones no
   traía especial y `test_historial_impide_reutilizar` fallaba al azar); esperas por condición en
   `test_background_tasks.py`.
