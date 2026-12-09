@@ -92,15 +92,8 @@ def jornada(db: Session, jornada_id: str) -> JornadaLaboral:
     return j
 
 
-def guardar_jornada(db: Session, usuario, datos: dict, jornada_id: Optional[str] = None) -> dict:
-    j = jornada(db, jornada_id) if jornada_id else JornadaLaboral(id=str(uuid.uuid4()), organization_id=_org(db, usuario))
-    nombres = {k: str(v).strip()[:120] for k, v in (datos.get("nombres") or {}).items() if k in IDIOMAS and str(v or "").strip()}
-    nombre = (datos.get("nombre") or "").strip() or nombres.get("es") or next(iter(nombres.values()), "")
-    if not nombre:
-        raise error_con_codigo(422, "jornada_sin_nombre")
-    from app.services.texto_para_usuario import texto_para
-    _t = lambda clave, **p: texto_para(db, getattr(usuario, "id", None), clave, org_id=_org(db, usuario), **p)  # noqa: E731
-    errores = []
+def _semana_validada(datos: dict, _t, errores: list) -> dict:
+    """{"1".."7": tramos} de la semana; anota en `errores` los días no válidos (y los de más de 24 h)."""
     semana = {}
     for d in range(1, 8):
         lista = [x for x in ((datos.get("semana") or {}).get(str(d)) or []) if x and (x[0] or x[1])]
@@ -112,8 +105,13 @@ def guardar_jornada(db: Session, usuario, datos: dict, jornada_id: Optional[str]
         if t and t[-1].fin - t[0].inicio > tr.DIA:
             errores.append(_t("jornada.error_tramos_24h", dia=d))
         semana[str(d)] = tr.a_lista(t)
-    # Baja (auditoría 22-11-2026): la pausa se valida (antes `int()` daba 500
-    # con texto y no tenía tope): entero entre 0 y la jornada más larga.
+    return semana
+
+
+def _pausa_validada(datos: dict, semana: dict, _t, errores: list) -> int:
+    """La pausa en minutos: entero entre 0 y la jornada más larga (si no, se anota el error).
+
+    Baja (auditoría 22-11-2026): antes `int()` daba 500 con texto y no tenía tope."""
     mas_larga = max((sum(t.minutos for t in tr.de_lista(v)) for v in semana.values() if v), default=tr.DIA)
     try:
         pausa = int(datos.get("pausa_minutos") or 0)
@@ -125,6 +123,20 @@ def guardar_jornada(db: Session, usuario, datos: dict, jornada_id: Optional[str]
         pausa = 0
     elif pausa > mas_larga:
         errores.append(_t("jornada.error_pausa_no_valida", maximo=mas_larga))
+    return pausa
+
+
+def guardar_jornada(db: Session, usuario, datos: dict, jornada_id: Optional[str] = None) -> dict:
+    j = jornada(db, jornada_id) if jornada_id else JornadaLaboral(id=str(uuid.uuid4()), organization_id=_org(db, usuario))
+    nombres = {k: str(v).strip()[:120] for k, v in (datos.get("nombres") or {}).items() if k in IDIOMAS and str(v or "").strip()}
+    nombre = (datos.get("nombre") or "").strip() or nombres.get("es") or next(iter(nombres.values()), "")
+    if not nombre:
+        raise error_con_codigo(422, "jornada_sin_nombre")
+    from app.services.texto_para_usuario import texto_para
+    _t = lambda clave, **p: texto_para(db, getattr(usuario, "id", None), clave, org_id=_org(db, usuario), **p)  # noqa: E731
+    errores = []
+    semana = _semana_validada(datos, _t, errores)
+    pausa = _pausa_validada(datos, semana, _t, errores)
     if not any(semana.values()):
         errores.append(_t("jornada.error_sin_horario"))
     if errores:

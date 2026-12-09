@@ -298,11 +298,81 @@ def _org_de(db: Session, usuarios: list) -> Optional[str]:
 
 # ── El cálculo ───────────────────────────────────────────────────────────────
 
+def _festivos_de_la_empresa(db: Session, org: Optional[str], desde: date, hasta: date) -> dict:
+    """{fecha: [festivos]} del rango (de la empresa `org` si la hay)."""
+    from app.models.settings import Holiday
+    fest_q = db.query(Holiday).filter(Holiday.date >= desde, Holiday.date <= hasta)
+    if org:
+        fest_q = fest_q.filter(Holiday.organization_id == org)
+    festivos: dict = defaultdict(list)
+    for h in fest_q.all():
+        festivos[h.date].append(h)
+    return festivos
+
+
+def _horas_por_dia(u, emp: _Empresa) -> float:
+    """Su capacidad semanal repartida entre los días laborables, o la de la empresa."""
+    n_lab = len(emp.dias_laborables) or 5
+    semana_h = float(u.weekly_capacity_hours) if u.weekly_capacity_hours else None
+    return (semana_h / n_lab) if semana_h else emp.horas_por_dia
+
+
+def _poner_turno(dia: DiaEfectivo, tid: Optional[str], origen: str, emp: _Empresa, sede):
+    """El día sale del cuadrante (rotación o cambio). Devuelve la oficina que manda
+    para los festivos: la de la persona o, si no tiene, la del turno."""
+    from app.services.ausencias import turnos as turnos_srv
+    dia.origen = origen
+    t = emp.turnos.get(tid) if tid else None
+    if t is None:
+        return sede
+    dia.turno_id = t.id
+    dia.tramos = turnos_srv.tramos_de_turno(t)
+    dia.pausa_minutos = int(t.pausa_minutos or 0)
+    dia.trabaja_festivo = bool(t.trabaja_festivos)
+    if sede is None and t.office_id:
+        return emp.oficinas.get(t.office_id)
+    return sede
+
+
+def _poner_jornada(dia: DiaEfectivo, u, grupos: list, emp: _Empresa, horas_dia: float) -> None:
+    """Sin cuadrante: la jornada asignada que aplica o, si no hay, la de la empresa."""
+    d = dia.fecha
+    a = jornada_que_aplica(emp.asignaciones, u, grupos, d)
+    if a is not None:
+        j = emp.jornadas[a.jornada_id]
+        dia.origen, dia.jornada_id = "jornada", j.id
+        dia.tramos = tramos_de_jornada(j, d)
+        dia.pausa_minutos = int(j.pausa_minutos or 0) if dia.tramos else 0
+    elif d.isoweekday() in emp.dias_laborables and horas_dia > 0:
+        fin = min(emp.inicio + int(round(horas_dia * 60)), emp.inicio + tr.DIA)
+        dia.tramos = (Tramo(emp.inicio, fin),) if fin > emp.inicio else ()
+
+
+def _horario_de_persona(u, emp: _Empresa, plan: dict, festivos: dict, contrato, desde: date,
+                        hasta: date) -> dict[date, DiaEfectivo]:
+    """{fecha: DiaEfectivo} de una persona, sin ausencias."""
+    grupos = emp.grupos.get(u.id, [])
+    horas_dia = _horas_por_dia(u, emp)
+    sede = emp.oficinas.get(u.office_id) if u.office_id else None
+    por_dia: dict[date, DiaEfectivo] = {}
+    for d in dias(desde, hasta):
+        dia = DiaEfectivo(fecha=d)
+        tid, origen = plan.get((u.id, d), (None, None))
+        oficina = sede
+        if origen:
+            oficina = _poner_turno(dia, tid, origen, emp, sede)
+        else:
+            _poner_jornada(dia, u, grupos, emp, horas_dia)
+        dia.festivo = _festivo(festivos.get(d, []), oficina)
+        dia.fuera_de_contrato = contrato is not None and not contrato.contiene(d)
+        por_dia[d] = dia
+    return por_dia
+
+
 def horarios(db: Session, user_ids: Iterable[str], desde: date, hasta: date, *,
              estados_ausencia: Optional[tuple] = ("approved",), excluir_ausencia: Optional[str] = None,
              org: Optional[str] = None) -> dict[str, dict[date, DiaEfectivo]]:
     """{user_id: {fecha: DiaEfectivo}} de [desde, hasta]. `estados_ausencia=None`: sin ausencias."""
-    from app.models.settings import Holiday
     from app.models.user import User
     from app.services.ausencias import turnos as turnos_srv
     from app.services.externos.disponibilidad import ventanas
@@ -315,53 +385,13 @@ def horarios(db: Session, user_ids: Iterable[str], desde: date, hasta: date, *,
     usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
     emp = _empresa(db, org or _org_de(db, list(usuarios.values())))
     plan = turnos_srv.plan_crudo(db, desde, hasta, ids)
-    fest_q = db.query(Holiday).filter(Holiday.date >= desde, Holiday.date <= hasta)
-    if emp.org:
-        fest_q = fest_q.filter(Holiday.organization_id == emp.org)
-    festivos: dict = defaultdict(list)
-    for h in fest_q.all():
-        festivos[h.date].append(h)
+    festivos = _festivos_de_la_empresa(db, emp.org, desde, hasta)
     contratos = ventanas(db, ids)
     salida: dict[str, dict[date, DiaEfectivo]] = {}
     for uid in ids:
         u = usuarios.get(uid)
-        if u is None:
-            continue
-        grupos = emp.grupos.get(uid, [])
-        n_lab = len(emp.dias_laborables) or 5
-        semana_h = float(u.weekly_capacity_hours) if u.weekly_capacity_hours else None
-        horas_dia = (semana_h / n_lab) if semana_h else emp.horas_por_dia
-        sede = emp.oficinas.get(u.office_id) if u.office_id else None
-        v = contratos.get(uid)
-        por_dia: dict[date, DiaEfectivo] = {}
-        for d in dias(desde, hasta):
-            dia = DiaEfectivo(fecha=d)
-            tid, origen = plan.get((uid, d), (None, None))
-            oficina = sede
-            if origen:
-                dia.origen = origen
-                t = emp.turnos.get(tid) if tid else None
-                if t is not None:
-                    dia.turno_id = t.id
-                    dia.tramos = turnos_srv.tramos_de_turno(t)
-                    dia.pausa_minutos = int(t.pausa_minutos or 0)
-                    dia.trabaja_festivo = bool(t.trabaja_festivos)
-                    if oficina is None and t.office_id:
-                        oficina = emp.oficinas.get(t.office_id)
-            else:
-                a = jornada_que_aplica(emp.asignaciones, u, grupos, d)
-                if a is not None:
-                    j = emp.jornadas[a.jornada_id]
-                    dia.origen, dia.jornada_id = "jornada", j.id
-                    dia.tramos = tramos_de_jornada(j, d)
-                    dia.pausa_minutos = int(j.pausa_minutos or 0) if dia.tramos else 0
-                elif d.isoweekday() in emp.dias_laborables and horas_dia > 0:
-                    fin = min(emp.inicio + int(round(horas_dia * 60)), emp.inicio + tr.DIA)
-                    dia.tramos = (Tramo(emp.inicio, fin),) if fin > emp.inicio else ()
-            dia.festivo = _festivo(festivos.get(d, []), oficina)
-            dia.fuera_de_contrato = v is not None and not v.contiene(d)
-            por_dia[d] = dia
-        salida[uid] = por_dia
+        if u is not None:
+            salida[uid] = _horario_de_persona(u, emp, plan, festivos, contratos.get(uid), desde, hasta)
     if estados_ausencia:
         _aplicar_ausencias(db, salida, ids, desde, hasta, estados_ausencia, excluir_ausencia)
     return salida
