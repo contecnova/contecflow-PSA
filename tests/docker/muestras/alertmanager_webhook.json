@@ -1,0 +1,80 @@
+{
+  "firing": {
+    "receiver": "contecflow",
+    "status": "firing",
+    "alerts": [
+      {
+        "status": "firing",
+        "labels": {
+          "alertname": "DiscoLleno1796806721",
+          "instance": "srv-pruebas-01",
+          "severity": "critical"
+        },
+        "annotations": {
+          "description": "/var al 95 % en srv-pruebas-01",
+          "summary": "Disco al 95 %"
+        },
+        "startsAt": "2026-12-09T08:58:41.000917Z",
+        "endsAt": "0001-01-01T00:00:00Z",
+        "generatorURL": "",
+        "fingerprint": "c8b0c87dbe1038d8"
+      }
+    ],
+    "groupLabels": {
+      "alertname": "DiscoLleno1796806721",
+      "instance": "srv-pruebas-01"
+    },
+    "commonLabels": {
+      "alertname": "DiscoLleno1796806721",
+      "instance": "srv-pruebas-01",
+      "severity": "critical"
+    },
+    "commonAnnotations": {
+      "description": "/var al 95 % en srv-pruebas-01",
+      "summary": "Disco al 95 %"
+    },
+    "externalURL": "http://19e2c9d416dd:9093",
+    "version": "4",
+    "groupKey": "{}:{alertname=\"DiscoLleno1796806721\", instance=\"srv-pruebas-01\"}",
+    "truncatedAlerts": 0
+  },
+  "resolved": {
+    "receiver": "contecflow",
+    "status": "resolved",
+    "alerts": [
+      {
+        "status": "resolved",
+        "labels": {
+          "alertname": "DiscoLleno1796806721",
+          "instance": "srv-pruebas-01",
+          "severity": "critical"
+        },
+        "annotations": {
+          "description": "/var al 95 % en srv-pruebas-01",
+          "summary": "Disco al 95 %"
+        },
+        "startsAt": "2026-12-09T08:58:41.000917Z",
+        "endsAt": "2026-12-09T08:58:41.519873Z",
+        "generatorURL": "",
+        "fingerprint": "c8b0c87dbe1038d8"
+      }
+    ],
+    "groupLabels": {
+      "alertname": "DiscoLleno1796806721",
+      "instance": "srv-pruebas-01"
+    },
+    "commonLabels": {
+      "alertname": "DiscoLleno1796806721",
+      "instance": "srv-pruebas-01",
+      "severity": "critical"
+    },
+    "commonAnnotations": {
+      "description": "/var al 95 % en srv-pruebas-01",
+      "summary": "Disco al 95 %"
+    },
+    "externalURL": "http://19e2c9d416dd:9093",
+    "version": "4",
+    "groupKey": "{}:{alertname=\"DiscoLleno1796806721\", instance=\"srv-pruebas-01\"}",
+    "truncatedAlerts": 0
+  }
+}

@@ -1,0 +1,56 @@
+# Integraciones sin credenciales: qué hay, qué se ha probado y cómo (PENDIENTE 47)
+
+09-12-2026, agente W. Decisión del usuario ([DECISIONES §8](../DECISIONES.md)): no hay cuentas ni servidores de
+proveedores; se prueba **con emuladores en Docker** cuando existen y, si no, **con dobles fieles y el código listo** para
+que baste con meter la credencial en el registro cifrado de la empresa (Ajustes > Credenciales o la conexión del módulo).
+
+Todo lo de esta página sale de leer el código y de ejecutar los tests en esta fecha. Cuando un dato no se ha medido, se
+dice. La prueba de conexión de cada conector está en [pruebas_de_conexion.md](pruebas_de_conexion.md), y la guía de los
+emuladores en [`tests/docker/README.md`](../../tests/docker/README.md).
+
+## Entorno de esta medición
+
+- Docker 29.9.3 en el entorno del agente. Docker Hub devolvía `429 Too Many Requests` a las descargas anónimas, así que
+  las imágenes se bajaron de `mirror.gcr.io`, el espejo de Docker Hub de Google, con el mismo contenido. El compose ya
+  lleva ese prefijo.
+- Sin red pública hacia los proveedores. El proxy del entorno devolvía 403 a `ecb.europa.eu`, `services.nvd.nist.gov`,
+  `api.osv.dev`, `api.first.org`, `cisa.gov`, `huggingface.co` y `quay.io`. Los tests `red_publica` y el STT con
+  Whisper quedan **escritos y sin ejecutar aquí**; falta solo ejecutarlos en la máquina del usuario.
+
+## Tabla por integración
+
+Columnas:
+
+- **Credencial:** dónde se guarda. «Empresa» quiere decir el almacén cifrado de esa empresa; «global» quiere decir el
+  `.env`.
+- **Prueba:** la prueba de conexión que existe.
+- **Límites:** cómo trata 429, `Retry-After` y los reintentos.
+- **Pág.:** si recorre todas las páginas.
+- **Dobles / emulador:** con qué se prueba.
+- **Estado:** el estado a 09-12.
+
+| Integración | Código que llama a la API | Credencial | Prueba | Límites | Pág. | Dobles / emulador | Estado 09-12 |
+|---|---|---|---|---|---|---|---|
+| **Alertmanager / Prometheus** (entrante) | `monitoring_ingest.leer/procesar`, `POST /sd/events/{source}` | Empresa (`monitoring.ingest_token`) | Pasiva (llega el primer evento) | No aplica (es entrante) | No aplica | **Emulador:** Alertmanager v0.27.0 real (`tests/docker/test_alertmanager_docker.py`). Su carga capturada en `tests/docker/muestras/` también la usa un test sin Docker | **Hecho y ejecutado aquí** (1 test con Docker en 7,4 s; 7 tests sin Docker en verde). Ahora acepta `Authorization: Bearer` (el nativo de Alertmanager) y avisa si `version` ≠ `"4"` |
+| IMAP (buzón del service desk) | `buzones._leer_imap` (IMAPS, IP fijada) | Empresa (`sd_mailbox`) | `probar_buzon` | Sin reintentos (lo reintenta el siguiente ciclo) | Tope `SD_MAIL_MAX_PER_RUN` | Doble de `_leer_imap`; **emulador:** GreenMail | ver fila al cerrar |
+| SSH (escaneo de software) | `escaneos._ssh` (paramiko) | Empresa (conexión `sw_ssh`) | `escaneos.probar` (`uname -sr`) | Timeout por orden | No aplica | Doble del ejecutor; **emulador:** OpenSSH | ver fila al cerrar |
+| WinRM | `escaneos._winrm` (pywinrm) | Empresa (`sw_winrm`) | `escaneos.probar` | `operation_timeout` | No aplica | Solo el parser. No hay emulador fiel (DECISIONES §8) | Sin emulador por decisión |
+| k8s (descubrimiento CMDB) | `cmdb/discovery.py` `list_node`/`list_namespace` | Empresa (`kubeconfig` cifrado) | No había | El error se anota | No había | **Emulador:** k3s | ver fila al cerrar |
+| vSphere, Azure, GCP (descubrimiento) | `cmdb/discovery.py` (pyVmomi, SDK de Azure, `compute_v1`) | Empresa | No hay | Los SDK reintentan solos | Los iteradores del SDK paginan | Sin tests de llamada. Dependencias fuera de `requirements.txt` | Pendiente |
+| NVD | `cmdb_software/fuentes.sincronizar_nvd` | Empresa (`nvd_api_key`, opcional) | `fuentes.probar` | Sin pausas entre peticiones (el límite es 5 cada 30 s sin clave y 50 con clave). Sin reintentos | `startIndex`; `max_queries` no cortaba el bucle externo | Ninguno de red | ver fila al cerrar |
+| OSV | `fuentes.py` `querybatch` + `vulns/{id}` | Sin clave | `fuentes.probar` | Sin reintentos | Ignoraba `next_page_token` | Dobles `_post`/`_get` | ver fila al cerrar |
+| EPSS (FIRST), KEV (CISA) | `fuentes.py` | Sin clave | `fuentes.probar` | Sin reintentos | EPSS en lotes de 100 | Ninguno de red | ver fila al cerrar |
+| BCE | `exchange_rate_service.sync_ecb_rates` | Sin clave | No hay propia | Timeout de 15 s | No aplica | XML fiel al formato Cube (`test_exchange_rates.py`) | ver fila al cerrar |
+| OpenExchangeRates | `exchange_rate_service.sync_openexchangerates` | Empresa (si falta, cae a global) | `_test_open_exchange_rates` | `raise_for_status` | No aplica | Ninguno | ver fila al cerrar |
+| Jira | `jira_service.llamar_a_jira_crudo` | Empresa (`conexion.jira`) | `probar_conexion` + comprobaciones | Ni 429 ni reintentos | `search/jql` con `nextPageToken` | Monkeypatch | ver fila al cerrar |
+| Xero | `integrations._xero_request` | Empresa (`config_de_conexion`) | `POST /xero/test` | Renueva una vez ante un 401. **No guardaba el refresh token rotado** | Contactos: solo la página 1 | Monkeypatch de alto nivel | ver fila al cerrar |
+| QuickBooks | `integrations._qb_request` (`minorversion`) | Empresa | `POST /qb/test` | **Sin renovación del token** (dura 1 h) | No pagina | Ninguno | ver fila al cerrar |
+| Qualys | `riesgo/terceros.recoger_qualys` | Empresa (`sw_vm_qualys`) | `probar_conexion` | Sin tratar 409 ni `X-RateLimit` | `id_min` (WARNING 1980) | Solo el parser | ver fila al cerrar |
+| Tenable | `terceros.recoger_tenable` (`vulns/export`) | Empresa (`sw_vm_tenable`) | `probar_conexion` (lanza una exportación) | Retroceso al consultar el estado | Por trozos | Solo el parser | ver fila al cerrar |
+| EDR (Defender, Trend, Rapid7, genérico) | `terceros.py`, `escaneos.recoger_api` | Empresa | `probar_conexion` | Sin 429 | `@odata.nextLink`, `nextLink`, `page` | Monkeypatch `_http` | ver fila al cerrar |
+| Salesforce | `salesforce_service._Sesion` con `ClienteConReintentos` | Empresa (instancia) | `probar_conexion` | **Sí:** 429, `Retry-After` y retroceso | `nextRecordsUrl` | Doble propio (renueva tras 401 y pagina) | Completo (PENDIENTE 42); solo dobles |
+| Graph / M365 | `m365_service.graph_get/post/delete` | Empresa (`ms_graph`) | `probar_conexion` (`/organization`) | Ni 429 ni reintentos | No seguía `@odata.nextLink` | Ronda 2 | ver fila al cerrar |
+| Twilio | `sms_service` (SDK `twilio`) | **Envío con los `TWILIO_*` globales** | `_test_twilio` | Ni 429 ni reintentos | No aplica | Parche de `send_sms` | ver fila al cerrar |
+| Bot de Teams | `teams_bot.enviar`, JWT en `integrations_hub` | Global (`TEAMS_BOT_APP_ID/PASSWORD`); la identidad se resuelve por empresa | No hay | No aplica | No aplica | `_Resp` propios | ver fila al cerrar |
+| Reuniones (Teams, Zoom, Meet, Recall) | `reuniones/conectores/*`, `reuniones/bots/recall.py` | Empresa | `POST /reuniones/config/test/{conector}` | Sin 429 | Teams `calendarView` sin `nextLink`; Meet con `nextPageToken` | `httpx.MockTransport` | ver fila al cerrar |
+| STT (Whisper local / servidor compatible con OpenAI) | `stt/*` | Empresa (centro de IA) o global | No hay | Timeouts, cadena de proveedores de reserva | No aplica | Dobles de proveedor; **emulador:** servidor Whisper (perfil `stt`) | ver fila al cerrar |

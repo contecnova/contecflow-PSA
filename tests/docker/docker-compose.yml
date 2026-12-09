@@ -1,0 +1,53 @@
+# PENDIENTE 47 (09-12-2026): emuladores para probar las integraciones sin credenciales reales
+# (docs/DECISIONES.md §8). Guía: tests/docker/README.md. Todos escuchan solo en 127.0.0.1.
+# Las imágenes van fijadas por versión; `mirror.gcr.io` es el espejo de Docker Hub de Google
+# (mismo contenido; evita el límite de descargas anónimas). Sin él: quitar el prefijo.
+name: contecflow-pruebas-integraciones
+
+services:
+  alertmanager:
+    image: mirror.gcr.io/prom/alertmanager:v0.27.0
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml", "--storage.path=/alertmanager"]
+    volumes:
+      - ./config/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports: ["127.0.0.1:19093:9093"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+  greenmail:
+    image: mirror.gcr.io/greenmail/standalone:2.1.2
+    environment:
+      # IMAPS en 3993 y SMTP en 3025; usuario de pruebas (sin datos reales).
+      GREENMAIL_OPTS: >-
+        -Dgreenmail.setup.test.all -Dgreenmail.hostname=0.0.0.0
+        -Dgreenmail.users=soporte:clave-de-prueba@pruebas.local -Dgreenmail.verbose
+    ports: ["127.0.0.1:13993:3993", "127.0.0.1:13025:3025"]
+
+  openssh:
+    image: mirror.gcr.io/linuxserver/openssh-server:10.3_p1-r2-ls246
+    environment:
+      PUID: "1000"
+      PGID: "1000"
+      USER_NAME: escaneo
+      USER_PASSWORD: clave-de-prueba
+      PASSWORD_ACCESS: "true"
+    ports: ["127.0.0.1:12222:2222"]
+
+  k3s:
+    image: mirror.gcr.io/rancher/k3s:v1.30.4-k3s1
+    command: ["server", "--disable=traefik,servicelb,metrics-server", "--write-kubeconfig-mode=644",
+              "--tls-san=127.0.0.1"]
+    privileged: true
+    tmpfs: ["/run", "/var/run"]
+    volumes:
+      - ./salida:/salida
+    environment:
+      K3S_KUBECONFIG_OUTPUT: /salida/kubeconfig.yaml
+    ports: ["127.0.0.1:16443:6443"]
+
+  whisper:
+    # Servidor de Whisper (faster-whisper) con la API de OpenAI (/v1/audio/transcriptions):
+    # lo usa el proveedor STT `openai` con OPENAI_API_URL apuntando aquí. Descarga el modelo
+    # de Hugging Face la primera vez que el test lo pide (necesita salida a huggingface.co).
+    image: ghcr.io/speaches-ai/speaches:0.8.3-cpu
+    ports: ["127.0.0.1:18000:8000"]
+    profiles: ["stt"]

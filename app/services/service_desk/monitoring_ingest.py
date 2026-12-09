@@ -51,6 +51,18 @@ class Alerta:
 
 # ── Organizacion por token ───────────────────────────────────────────────────
 
+def token_de_cabeceras(propia: Optional[str], authorization: Optional[str]) -> Optional[str]:
+    """El token del evento: `X-Contecflow-Event-Token` o, si no viene, `Authorization: Bearer`.
+
+    PENDIENTE 47: Alertmanager (`webhook_configs[].http_config.authorization`) solo sabe
+    mandar `Authorization: <tipo> <credencial>`; con eso no hace falta `http_headers`.
+    """
+    if propia:
+        return propia
+    tipo, _, valor = (authorization or "").partition(" ")
+    return (valor.strip() or None) if tipo.lower() == "bearer" else None
+
+
 def organizacion_del_token(db: Session, token: Optional[str]) -> Optional[str]:
     """La organizacion cuyo token de monitorizacion es este. 403 si ninguna."""
     from app.db.session import sin_filtro_de_tenant
@@ -97,8 +109,16 @@ def _empresa_de_la_alerta(db: Session, org_id: Optional[str]) -> str:
 # ── Formatos ─────────────────────────────────────────────────────────────────
 
 def leer(payload) -> list[Alerta]:
-    """Alertmanager o el formato generico (un objeto o una lista)."""
+    """Alertmanager o el formato generico (un objeto o una lista).
+
+    Alertmanager manda `version: "4"` (webhook_config, documentación oficial). Una versión
+    distinta se acepta igual (los campos que se leen son los mismos) pero queda en el log
+    para verlo si el formato cambia.
+    """
     if isinstance(payload, dict) and isinstance(payload.get("alerts"), list):
+        version = payload.get("version")
+        if version is not None and str(version) != "4":
+            logger.warning("Alertmanager: versión de webhook %s (se esperaba 4)", version)
         salida = []
         for a in payload["alerts"]:
             etiquetas, notas = a.get("labels") or {}, a.get("annotations") or {}

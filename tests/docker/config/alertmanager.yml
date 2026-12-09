@@ -1,0 +1,18 @@
+# PENDIENTE 47: Alertmanager de pruebas. Manda cada grupo al receptor que levanta el test
+# (tests/docker/test_alertmanager_docker.py) en el puerto 18099 del equipo, con el token por
+# `Authorization: Bearer` (lo nativo de Alertmanager; contecflow lo acepta igual que su cabecera).
+route:
+  receiver: contecflow
+  group_by: ["alertname", "instance"]
+  group_wait: 1s
+  group_interval: 2s
+  repeat_interval: 1h
+receivers:
+  - name: contecflow
+    webhook_configs:
+      - url: http://host.docker.internal:18099/api/v1/sd/events/prometheus
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials: token-de-prueba-alertmanager

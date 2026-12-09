@@ -77,6 +77,24 @@ def test_si_un_agente_ya_la_trabaja_no_se_resuelve_sola(client, db, token):
     assert t.status.value != "resolved"
 
 
+def test_carga_real_de_alertmanager_con_bearer_abre_y_resuelve(client, db, token):
+    """PENDIENTE 47: la carga que mandó un Alertmanager v0.27.0 real (tests/docker/muestras/,
+    capturada por tests/docker/test_alertmanager_docker.py) con `Authorization: Bearer`."""
+    import json
+    from pathlib import Path
+    muestra = json.loads((Path(__file__).parent / "docker" / "muestras" / "alertmanager_webhook.json").read_text())
+    h = {"Authorization": f"Bearer {token}"}
+    assert client.post(URL, json=muestra["firing"], headers={"Authorization": "Basic x"}).status_code == 403
+    r = client.post(URL, json=muestra["firing"], headers=h)
+    assert r.status_code == 200 and r.json()["data"]["created"] == 1, r.text
+    [t] = _tickets(db)
+    assert t.priority.value == "p1_critical" and t.title == "Disco al 95 %"
+    r = client.post(URL, json=muestra["resolved"], headers=h)
+    assert r.json()["data"]["resolved"] == 1
+    db.refresh(t)
+    assert t.status.value == "resolved"
+
+
 def test_el_formato_generico_y_sus_errores(client, db, token):
     h = {"X-Contecflow-Event-Token": token}
     assert client.post("/api/v1/sd/events/zabbix", headers=h, json={"title": "sin clave"}).status_code == 422

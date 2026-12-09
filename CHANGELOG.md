@@ -92,6 +92,18 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Integraciones probadas sin credenciales: emuladores en Docker y dobles fieles (PENDIENTE 47, 09-12-2026; sin migración)
+
+Sin cuentas de proveedores ([DECISIONES §8](docs/DECISIONES.md)), cada integración se prueba con un emulador en Docker
+cuando lo hay (`tests/docker/`, marca `docker`; guía en `tests/docker/README.md`) y, si no, con dobles fieles y el
+código listo para meter la credencial. Tabla medida en
+[docs/integraciones/INTEGRACIONES_SIN_CREDENCIALES.md](docs/integraciones/INTEGRACIONES_SIN_CREDENCIALES.md).
+
+- **Alertmanager.** La entrada de alertas acepta también `Authorization: Bearer <token>`, que es lo que Alertmanager
+  manda con `http_config.authorization`, sin cabeceras a medida. `X-Contecflow-Event-Token` sigue valiendo igual. Si
+  el webhook trae una `version` distinta de `"4"`, queda en el log. Se ha probado contra un Alertmanager v0.27.0 real:
+  alerta disparada, notificación con el token, la misma clave por `fingerprint` y el paso a `resolved`.
+
 ## Rendimiento con volumen real: relaciones que cargaban de más y lecturas de auditoría (PENDIENTE 60, 09-12-2026; migración 287)
 
 Medido en PostgreSQL 16 con datos de volumen reproducibles (`scripts/datos_de_volumen.py`: tres empresas, 3 500

@@ -21,9 +21,14 @@ def recibir(
     payload=Body(...),
     db: Session = Depends(sesion_de_sistema("monitorización: token de eventos")),
     x_contecflow_event_token: Optional[str] = Header(default=None),
+    authorization: Optional[str] = Header(default=None),
 ):
-    """Sin sesion: autentica el token de la organizacion (Credenciales > «Monitoring alerts»)."""
-    org_id = svc.organizacion_del_token(db, x_contecflow_event_token)
+    """Sin sesion: autentica el token de la organizacion (Credenciales > «Monitoring alerts»).
+
+    PENDIENTE 47: además de la cabecera propia vale `Authorization: Bearer <token>`, que es
+    lo que manda Alertmanager con `http_config.authorization` (sin cabeceras a medida).
+    """
+    org_id = svc.organizacion_del_token(db, svc.token_de_cabeceras(x_contecflow_event_token, authorization))
     # Segunda auditoría 2026-11 (#10): una organización desactivada no recibe alertas.
     # Auditoría 22-11-2026 (M8): el token ya dice la empresa; desde aquí filtra.
     if not publicar_empresa(db, org_id):
