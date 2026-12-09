@@ -45,6 +45,21 @@ import app.services.externos.horas  # noqa: F401,E402  (hours_logged de externos
 import app.services.proveedores.asignabilidad  # noqa: F401,E402  (quien recibe trabajo: rev. 189)
 
 
+def _connect_src() -> str:
+    """`connect-src` de la CSP (PENDIENTE 54, CAPA del ZAP 10055, docs/seguridad/pruebas_de_intrusion.md).
+
+    Antes era `'self' ws: wss:`: WebSocket a CUALQUIER host. Ahora solo el propio origen ('self' cubre ws/wss del mismo
+    host en CSP 3) y, si la API se publica en otro host (`BACKEND_URL`, lo que usa VITE_API_URL/VITE_WS_URL), ese
+    origen en http(s) y ws(s). Nada fijo: sale del ajuste.
+    """
+    from urllib.parse import urlsplit
+    partes = urlsplit(settings.BACKEND_URL or "")
+    if partes.scheme not in ("http", "https") or not partes.netloc:
+        return "'self'"
+    ws = "wss" if partes.scheme == "https" else "ws"
+    return f"'self' {partes.scheme}://{partes.netloc} {ws}://{partes.netloc}"
+
+
 def _read_alembic_revisions(database_url: str) -> set[str] | None:
     """Read current Alembic revision set from DB without mutating schema."""
     is_sqlite = database_url.startswith("sqlite")
@@ -957,10 +972,11 @@ async def security_headers_middleware(request: Request, call_next):
             "img-src 'self' data: blob: https://fastapi.tiangolo.com; "
             "media-src 'self' blob:; "
             "font-src 'self' data:; "
-            "connect-src 'self' ws: wss:; "
+            f"connect-src {_connect_src()}; "
             "frame-ancestors 'none'; "
             "object-src 'none'; "
-            "base-uri 'self';"
+            "base-uri 'self'; "
+            "form-action 'self';"
         )
     elif es_pagina_de_incrustacion:
         pass
@@ -978,14 +994,17 @@ async def security_headers_middleware(request: Request, call_next):
             # grabado con MediaRecorder en el voice command modal.
             "media-src 'self' blob:; "
             "font-src 'self' data:; "
-            "connect-src 'self' ws: wss:; "
+            f"connect-src {_connect_src()}; "
             # Segunda auditoría 2026-11: DocumentsPage muestra el PDF en un
             # <iframe> con la URL de /documents/file/ (almacenamiento local). Con
             # 'none' el navegador lo bloqueaba aunque X-Frame-Options ya fuera
             # SAMEORIGIN: CSP manda. Solo esas rutas admiten el propio origen.
             f"frame-ancestors {frame_ancestors}; "
             "object-src 'none'; "
-            "base-uri 'self';"
+            "base-uri 'self'; "
+            # PENDIENTE 54 (CAPA ZAP 10055): form-action no hereda de default-src; sin él un formulario inyectado
+            # podría enviar a otro sitio.
+            "form-action 'self';"
         )
     return response
 

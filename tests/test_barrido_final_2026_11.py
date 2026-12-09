@@ -55,7 +55,10 @@ def test_resumen_ia_no_devuelve_el_error_del_proveedor(client, admin_token, monk
     monkeypatch.setattr(mod, "check_document_access", lambda *_a, **_k: None)
     monkeypatch.setattr(mod.doc_svc, "extract_document_text", lambda *_a, **_k: "texto")
     # Gestor documental F1 (D6): antes se mira el tope de clasificación del documento (aquí, uno de mentira).
-    monkeypatch.setattr("app.services.documentos.servicio.exigir_ia_externa", lambda *_a, **_k: None)
+    # PENDIENTE 50: el endpoint ya no llama a exigir_ia_externa sino a ia_para_documento (elige la IA por nivel).
+    from app.services.conocimiento.proveedores import Eleccion
+    monkeypatch.setattr("app.services.documentos.servicio.ia_para_documento",
+                        lambda *_a, **_k: Eleccion(permitido=True))
 
     def _falla(*_a, **_k):
         raise RuntimeError("Incorrect API key provided: sk-abc123SECRETO")
@@ -161,6 +164,7 @@ def test_la_csp_de_nginx_permite_lo_que_la_spa_usa():
     assert "fonts.googleapis.com" not in csp and "fonts.gstatic.com" not in csp
     assert "font-src 'self' data:" in csp
     assert "media-src 'self' blob:" in csp  # audio del VoiceCommandModal
+    assert "connect-src 'self';" in csp and "form-action 'self'" in csp  # PENDIENTE 54, CAPA ZAP 10055
     pp = _cabeceras(_NGINX.read_text(encoding="utf-8"))["Permissions-Policy"]
     assert "microphone=(self)" in pp
 

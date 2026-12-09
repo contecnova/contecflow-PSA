@@ -243,7 +243,18 @@ def test_no_queda_el_nombre_del_cliente_en_el_codigo():
 def test_la_csp_de_la_spa_solo_conecta_consigo_misma(client):
     # F0 del motor analítico (29-11-2026): se retiró el origen incrustable del conector externo.
     csp = client.get("/health").headers.get("content-security-policy", "")
-    assert "connect-src 'self' ws: wss:" in csp
+    connect = next(d for d in csp.split(";") if d.strip().startswith("connect-src")).split()
+    # PENDIENTE 54 (CAPA ZAP 10055): ni `ws:` ni `wss:` sueltos (WebSocket a cualquier host).
+    assert "'self'" in connect and "ws:" not in connect and "wss:" not in connect
+    assert "form-action 'self'" in csp
+
+
+def test_connect_src_sale_de_backend_url(monkeypatch):
+    from app import main
+    monkeypatch.setattr(main.settings, "BACKEND_URL", "https://api.ejemplo.test")
+    assert main._connect_src() == "'self' https://api.ejemplo.test wss://api.ejemplo.test"
+    monkeypatch.setattr(main.settings, "BACKEND_URL", "")
+    assert main._connect_src() == "'self'"
 
 
 # ── Preguntas sin respuesta como tareas ──────────────────────────────────────

@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+
+## 09-12-2026 — PENDIENTE 54: CAPA del ZAP (CSP)
+
+- `form-action 'self'` en la CSP de la API y de nginx (no hereda de `default-src`).
+- `connect-src` sin `ws: wss:` sueltos (WebSocket a cualquier host): `'self'` y, si la API se publica en otro host,
+  el origen de `BACKEND_URL` en http(s) y ws(s) (`app/main.py::_connect_src`). En nginx, solo `'self'`.
+- `style-src 'unsafe-inline'` aceptado con motivo (estilos en línea de React); scripts sin `unsafe-inline`.
+- Test arreglado: `test_resumen_ia_no_devuelve_el_error_del_proveedor` simulaba `exigir_ia_externa`, que el endpoint
+  ya no usa desde el PENDIENTE 50 (ahora `ia_para_documento`); daba 500 en vez de 503.
+- **Avisos al actualizar**: si la API se sirve en otro dominio que el frontend, `BACKEND_URL` debe ser su URL pública
+  (si no, el navegador bloquea sus WebSocket); detrás del nginx del frontend no hay que hacer nada.
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
 - **Enlaces firmados del chat: los emitidos antes de actualizar dejan de valer (09-12-2026, PENDIENTE 48).** Pasan a
