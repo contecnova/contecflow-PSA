@@ -52,6 +52,8 @@ export interface UserPublic {
   impersonated_by: string | null
   /** Proveedor del recurso externo (rol `subcontractor`); null si es interno. */
   external_company?: string | null
+  /** Correo nuevo pendiente de confirmar por enlace (solo en la respuesta de PATCH /users/me). */
+  correo_pendiente?: string | null
 }
 
 /** `PersonaVisible` (app/schemas/users.py): ficha mínima de `GET /users/directory`, el
@@ -228,6 +230,10 @@ export const usersApi = {
 
   updateMe: (data: UserSelfUpdatePayload): Promise<AxiosResponse<UserPublic>> =>
     api.patch('/users/me', data),
+
+  /** PENDIENTE 55: confirma el cambio del correo propio con el token del enlace recibido. */
+  confirmarCorreo: (token: string): Promise<AxiosResponse<UserPublic>> =>
+    api.post('/users/me/confirmar-correo', { token }),
 
   approvalChain: (userId: string): Promise<AxiosResponse<ApprovalChain>> =>
     api.get(`/users/${userId}/approval-chain`),

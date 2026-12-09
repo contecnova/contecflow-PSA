@@ -7094,6 +7094,7 @@ const es = {
     control_desconocido: "Control desconocido en {marco}: {control}",
     correo_de_otra_empresa: "Este correo pertenece a otra empresa",
     correo_solo_admin: "Solo un administrador puede cambiar el correo de una cuenta",
+    correo_propio_por_enlace: "Tu correo se cambia desde tu perfil y se confirma con el enlace que llega al correo nuevo",
     cr_no_eliminable: "No se puede eliminar una CR aprobada o implementada",
     cr_pendiente_de_aprobacion: "La petición de cambio está pendiente en la bandeja de aprobaciones: se decide allí",
     cr_ya_decidida: "La petición de cambio ya está aprobada o implementada: el presupuesto no se puede rechazar",
@@ -20993,6 +20994,9 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
   },
   userprofilepanel: {
     perfil_actualizado: 'Perfil actualizado',
+    correo_pendiente: 'Te hemos enviado un enlace a {correo}. Tu correo cambiará cuando lo abras con la sesión iniciada.',
+    correo_confirmado: 'Correo cambiado. Se han cerrado tus otras sesiones.',
+    correo_no_confirmado: 'El enlace para cambiar el correo no es válido o ya se usó.',
     error_guardar: 'Error al guardar',
     apariencia_guardada: 'Apariencia guardada',
     contrasena_actualizada: 'Contraseña actualizada',

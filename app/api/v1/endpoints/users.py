@@ -1,4 +1,5 @@
-from fastapi import Body, APIRouter, Depends, Query, Response
+from fastapi import Body, APIRouter, Depends, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional, Union
 from datetime import date
@@ -167,8 +168,26 @@ def update_my_profile(
     current_user: User = Depends(get_current_user),
 ):
     update_data = payload.model_dump(exclude_unset=True)
+    user, pendiente = update_self_profile(current_user, update_data, db)
+    datos = UserPublic.model_validate(user)
+    datos.correo_pendiente = pendiente
+    return APIResponse.ok(data=datos)
 
-    return APIResponse.ok(data=update_self_profile(current_user, update_data, db))
+
+class ConfirmarCorreoIn(BaseModel):
+    token: str = Field(..., min_length=10, max_length=4096)
+
+
+@router.post("/me/confirmar-correo", response_model=APIResponse[UserPublic],
+             summary="Confirmar el cambio del correo propio con el enlace recibido")
+def confirmar_mi_correo(payload: ConfirmarCorreoIn, request: Request, db: Session = Depends(get_db),
+                        current_user: User = Depends(get_current_user)):
+    """PENDIENTE 55 [A2]: el correo nuevo se aplica solo con el enlace que llegó a ese buzón y la sesión
+    de la misma persona; cierra sus demás sesiones."""
+    from app.api.cookies_de_sesion import current_refresh_jti
+    from app.services.seguridad_de_cuentas import cambio_de_correo
+    return APIResponse.ok(data=cambio_de_correo.confirmar(db, current_user, payload.token,
+                                                          salvo_jti=current_refresh_jti(request)))
 
 
 @router.get("/{user_id}/approval-chain", summary="Cadena de aprobación de un usuario")

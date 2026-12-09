@@ -9128,6 +9128,7 @@ const zh = {
     control_desconocido: "{marco} 中的控制项未知：{control}",
     correo_de_otra_empresa: "该邮箱属于其他公司",
     correo_solo_admin: "只有管理员可以更改账户的电子邮件",
+    correo_propio_por_enlace: "请在个人资料中更改你的电子邮件，并通过发送到新邮箱的链接确认",
     cr_no_eliminable: "不能删除已批准或已实施的变更请求",
     cr_pendiente_de_aprobacion: "变更请求正在审批收件箱中等待：请在那里决定",
     cr_ya_decidida: "变更请求已批准或已实施：不能再拒绝该报价",
@@ -21495,6 +21496,9 @@ const zh = {
   },
   userprofilepanel: {
     perfil_actualizado: '个人资料已更新',
+    correo_pendiente: '我们已向 {correo} 发送链接。在登录状态下打开后，你的电子邮件才会更改。',
+    correo_confirmado: '电子邮件已更改。你的其他会话已退出。',
+    correo_no_confirmado: '更改电子邮件的链接无效或已被使用。',
     error_guardar: '保存失败',
     apariencia_guardada: '外观已保存',
     contrasena_actualizada: '密码已更新',

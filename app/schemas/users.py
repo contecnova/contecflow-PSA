@@ -120,6 +120,7 @@ class UserPublic(UserBase):
     capacidades: list[str] = Field(default_factory=list, description="Capacidades efectivas (app.core.capacidades; solo en /auth/me y el login)")
     impersonated_by: Optional[str] = Field(default=None, description="Correo del superadmin que ha entrado como este usuario («entrar como»)")
     account_security: Optional[dict] = Field(default=None, description="Políticas de cuenta: cambio de contraseña obligatorio, caducidad, MFA pendiente (solo en /auth/me y el login)")
+    correo_pendiente: Optional[str] = Field(default=None, description="Correo nuevo pendiente de confirmar por enlace (solo en PATCH /users/me)")
 
     class Config:
         from_attributes = True

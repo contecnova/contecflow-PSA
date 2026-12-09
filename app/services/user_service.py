@@ -602,7 +602,8 @@ def update_user_record(user_id: str, payload, current_user, db: Session):
     _validar_correo_unico(payload, user, db)
     _validar_rol(payload, user, db)
     enviados = payload.model_dump(exclude_unset=True)
-    _exigir_correo_por_admin(user, enviados.get("email"), current_user.role == UserRole.admin)
+    _exigir_correo_por_admin(user, enviados.get("email"), current_user.role == UserRole.admin,
+                             propio=user.id == current_user.id)
     if "manager_id" in enviados:
         _validar_responsable(db, user.id, enviados["manager_id"], current_user)
     antes = {c: getattr(user, c, None) for c in CAMPOS_AUDITADOS}
@@ -724,14 +725,15 @@ def _validar_responsable(db: Session, user_id: str, manager_id: Optional[str], c
         ensure_same_org_user_access(check, current_user)
 
 
-def _exigir_correo_por_admin(user: User, nuevo, es_admin: bool) -> None:
-    """Cambiar el correo propio sin verificarlo permitia quedarse con la
-    identidad de otra persona en el SSO (casa por correo) y en los avisos.
-    Hasta que haya verificacion por enlace, solo lo cambia un administrador
-    (ronda 2, 23-11-2026). Mandar el mismo correo no cuenta como cambio."""
-    if nuevo is None or es_admin:
+def _exigir_correo_por_admin(user: User, nuevo, es_admin: bool, *, propio: bool = False) -> None:
+    """El correo de OTRA persona solo lo cambia un administrador (auditado). El propio, nadie
+    desde aquí: se pide en el perfil y se confirma por enlace (`cambio_de_correo`, PENDIENTE 55
+    [A2]); antes un administrador cambiaba el suyo sin verificar. Mandar el mismo correo no cuenta."""
+    if nuevo is None or str(nuevo).strip().lower() == (user.email or "").strip().lower():
         return
-    if str(nuevo).strip().lower() != (user.email or "").strip().lower():
+    if propio:
+        raise error(403, "correo_propio_por_enlace")
+    if not es_admin:
         raise error(403, "correo_solo_admin")
 
 
@@ -869,31 +871,27 @@ def get_user_by_id(db: Session, user_id: str):
 # ── Self-profile update ────────────────────────────────────────────────────────
 
 def update_self_profile(user, update_data: dict, db: Session):
-    allowed_fields = {"email", "first_name", "last_name", "full_name", "phone", "job_title", "avatar_url"}
+    """Perfil propio. El correo no cambia aquí: se pide y se confirma por enlace
+    (`seguridad_de_cuentas.cambio_de_correo`, PENDIENTE 55 [A2]). Devuelve `(user, correo_pendiente)`."""
+    from app.services.seguridad_de_cuentas import cambio_de_correo
+    allowed_fields = {"first_name", "last_name", "full_name", "phone", "job_title", "avatar_url"}
 
     incoming_email = update_data.get("email")
-    _exigir_correo_por_admin(user, incoming_email, getattr(user, "role", None) == UserRole.admin)
-    antes = {"email": user.email}
-    if incoming_email is not None:
-        normalized_email = incoming_email.strip().lower()
-        existing = db.query(User).filter(func.lower(User.email) == normalized_email, User.id != user.id).first()
-        if existing:
-            raise error(400, "email_ya_registrado", detail="Email ya registrado")
+    pendiente = None
+    if isinstance(incoming_email, str):
+        pendiente = cambio_de_correo.solicitar(db, user, incoming_email)["pendiente"]
 
     for field, value in update_data.items():
         if field in allowed_fields:
-            if field == "email" and isinstance(value, str):
-                value = value.strip().lower()
             setattr(user, field, value)
             if field in ("first_name", "last_name"):
                 fn = user.first_name or ""
                 ln = user.last_name or ""
                 if fn or ln:
                     user.full_name = f"{fn} {ln}".strip()
-    _auditar_campos_sensibles(db, user, user, antes)
     db.commit()
     db.refresh(user)
-    return user
+    return user, pendiente
 
 
 # ── Deactivate / delete user ───────────────────────────────────────────────────

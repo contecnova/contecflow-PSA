@@ -129,13 +129,15 @@ def test_usuarios_cambiar_rol_o_tarifa_deja_audit_log(db):
     assert nuevos["role"] == "team_lead"
 
 
-def test_usuarios_el_propio_correo_solo_lo_cambia_un_administrador(db):
+def test_usuarios_el_propio_correo_no_cambia_sin_confirmar(db):
+    """PENDIENTE 55 [A2]: antes 403 `correo_solo_admin`; ahora queda pendiente del enlace (tests/test_cambio_de_correo_p55.py)."""
     from app.services.user_service import update_self_profile
     pm = _usuario(db, "pm-test-id")
-    with pytest.raises(ErrorDeDominio) as e:
-        update_self_profile(pm, {"email": "otro@ejemplo.com"}, db)
-    assert e.value.code == "correo_solo_admin"
-    update_self_profile(pm, {"email": pm.email.upper(), "first_name": "P"}, db)  # mismo correo: vale
+    antes = pm.email
+    _, pendiente = update_self_profile(pm, {"email": "otro@ejemplo.com"}, db)
+    assert pendiente == "otro@ejemplo.com" and pm.email == antes
+    _, pendiente = update_self_profile(pm, {"email": pm.email.upper(), "first_name": "P"}, db)  # mismo correo
+    assert pendiente is None
 
 
 def test_usuarios_roles_que_ven_tarifas_es_una_constante():

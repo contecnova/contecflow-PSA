@@ -105,9 +105,14 @@ export default function UserProfilePanel({ onClose }: Props) {
     mutationFn: (data: ProfileForm) => usersApi.updateMe(data),
     onMutate: () => campos.limpiar(),
     onSuccess: (res: { data: unknown }) => {
-      setUser(res.data as import('../../context/AuthContext').User)
+      const datos = res.data as import('../../context/AuthContext').User & { correo_pendiente?: string | null }
+      setUser(datos)
       qc.invalidateQueries({ queryKey: ['auth-me'] })
-      toast.success(traducir('userprofilepanel.perfil_actualizado'))
+      // PENDIENTE 55: el correo nuevo no se aplica hasta confirmar el enlace que llega a ese buzón.
+      if (datos.correo_pendiente) {
+        setProfileForm(f => ({ ...f, email: (datos.email as string) || '' }))
+        toast.info(traducir('userprofilepanel.correo_pendiente', { correo: datos.correo_pendiente }))
+      } else toast.success(traducir('userprofilepanel.perfil_actualizado'))
       // Guardado sin cerrar el panel: ya no hay cambios que avisar (kit, 23-11-2026).
       cambiosGuardados()
     },

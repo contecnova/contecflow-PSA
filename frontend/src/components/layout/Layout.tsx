@@ -21,6 +21,7 @@ import Breadcrumbs from './Breadcrumbs'
 import { ATAJOS_IR, crearSecuenciaIr, esCampoDeTexto } from './atajosDeTeclado'
 import useUserPreferences from '../../hooks/useUserPreferences'
 import useNotificationBadges from '../../hooks/useNotificationBadges'
+import useConfirmarCorreo from '../../hooks/useConfirmarCorreo'
 import { useChatRealtime } from '../../context/ChatRealtimeContext'
 import OfflineIndicator from '../OfflineIndicator'
 import { useSwipeGesture } from '../../hooks/useSwipeGesture'
@@ -630,6 +631,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   const navigate = useNavigate()
   const { prefs, save } = useUserPreferences()
   const { t, setCustomTranslations } = useAppLang()
+  useConfirmarCorreo()   // PENDIENTE 55: enlace de confirmación del correo nuevo
 
   // Revisión 2026-11: el idioma elegido se guarda en el servidor (antes no se
   // guardaba nunca), y las traducciones que personaliza el administrador se

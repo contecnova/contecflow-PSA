@@ -9131,6 +9131,7 @@ const en = {
     control_desconocido: "Unknown control in {marco}: {control}",
     correo_de_otra_empresa: "This email belongs to another company",
     correo_solo_admin: "Only an administrator can change an account's email",
+    correo_propio_por_enlace: "Change your email from your profile and confirm it with the link sent to the new address",
     cr_no_eliminable: "An approved or implemented change request cannot be deleted",
     cr_pendiente_de_aprobacion: "The change request is pending in the approvals inbox: it is decided there",
     cr_ya_decidida: "The change request is already approved or implemented: the estimate can no longer be rejected",
@@ -21489,6 +21490,9 @@ const en = {
   },
   userprofilepanel: {
     perfil_actualizado: 'Profile updated',
+    correo_pendiente: 'We sent a link to {correo}. Your email will change when you open it while signed in.',
+    correo_confirmado: 'Email changed. Your other sessions were signed out.',
+    correo_no_confirmado: 'The email change link is not valid or was already used.',
     error_guardar: 'Could not save',
     apariencia_guardada: 'Appearance saved',
     contrasena_actualizada: 'Password updated',

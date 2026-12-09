@@ -36,3 +36,16 @@ def test_poner_y_quitar_fin_de_sesion():
     r2 = Response()
     quitar_fin_de_sesion(r2)
     assert 'Max-Age=0' in r2.headers.get("set-cookie") or "expires=" in r2.headers.get("set-cookie").lower()
+
+
+def test_la_cookie_de_acceso_no_sobrevive_al_tope(monkeypatch):
+    """PENDIENTE 55 [A2]: con ACCESS_TOKEN_EXPIRE por encima del tope, la cookie usaba el valor sin tope."""
+    from fastapi import Response
+
+    from app.api.cookies_de_sesion import set_auth_cookies
+    monkeypatch.setattr(settings, "ACCESS_TOKEN_EXPIRE_MINUTES", 120)
+    monkeypatch.setattr(settings, "ACCESS_TOKEN_MAX_MINUTES", 30)
+    r = Response()
+    set_auth_cookies(r, "a", "b")
+    acceso = next(c for c in r.headers.getlist("set-cookie") if c.startswith("access_token="))
+    assert "Max-Age=1800" in acceso

@@ -33,7 +33,16 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
 - Google Calendar del CAB: solo publica los sprints de la empresa de la integración (antes, los de toda la
   instalación), guarda el evento con su empresa (antes fallaba sin empresa en la sesión) y escapa el id de calendario
   en la URL; el título «Sprint: …» sale de `textos_de_salida` (es/en/zh).
-- **Avisos al actualizar**: en las búsquedas, `%` y `_` ahora son texto literal (antes comodines).
+- Cookie `access_token`: su `max_age` usa la vida efectiva del token (`ACCESS_TOKEN_EXPIRE_MINUTES` con el tope
+  `ACCESS_TOKEN_MAX_MINUTES`); antes, con el primero por encima del tope, la cookie sobrevivía al token.
+- Cambio del correo propio verificado por enlace (`app/services/seguridad_de_cuentas/cambio_de_correo.py`): en el
+  perfil, el correo nuevo queda pendiente; sale un enlace firmado al correo nuevo (con el SMTP de la empresa) y un aviso
+  al antiguo; se confirma con la sesión de la misma persona (`POST /users/me/confirmar-correo`), una sola vez, deja
+  rastro en la cadena de auditoría y cierra las demás sesiones. Un administrador sigue cambiando el correo de otra
+  persona desde Ajustes › Usuarios, pero ya no el suyo sin enlace.
+- **Avisos al actualizar**: en las búsquedas, `%` y `_` ahora son texto literal (antes comodines). El correo propio ya
+  no cambia al guardar el perfil (tampoco el de un administrador): hay que abrir el enlace que llega al correo nuevo;
+  `PATCH /users/{id}` con el correo propio responde 403 `correo_propio_por_enlace`.
 
 ## 09-12-2026 — PENDIENTE 54: CAPA del ZAP (CSP)
 

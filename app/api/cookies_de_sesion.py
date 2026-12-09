@@ -47,16 +47,17 @@ def set_auth_cookies(response: Response, access_token: str, refresh_token: str, 
     else:
         access_minutes = settings.ACCESS_TOKEN_EXPIRE_MINUTES
         refresh_days   = settings.REFRESH_TOKEN_EXPIRE_DAYS
+    # El token caduca con la duración efectiva (ACCESS_TOKEN_EXPIRE con el tope ACCESS_TOKEN_MAX).
+    # PENDIENTE 55 [A2]: la cookie dura lo mismo (antes usaba el valor sin tope y sobrevivía al token).
+    from app.core.security import _token_ttl_minutes
+    vida = min(access_minutes, _token_ttl_minutes(db, org_id)) * 60
     response.set_cookie(
         "access_token",
         access_token,
-        max_age=access_minutes * 60,
+        max_age=vida,
         **COOKIE_OPTS,
     )
-    # El token caduca con la duración efectiva (ACCESS_TOKEN_EXPIRE con el tope
-    # ACCESS_TOKEN_MAX), que puede ser menor que la vida de la cookie.
-    from app.core.security import _token_ttl_minutes
-    poner_fin_de_sesion(response, min(access_minutes, _token_ttl_minutes(db, org_id)) * 60)
+    poner_fin_de_sesion(response, vida)
     # Audit (Sprint 3-4): refresh cookie is only ever sent to the dedicated
     # refresh endpoint via same-origin XHR, so SameSite=Strict is safe here and
     # blocks it from riding along on any cross-site navigation.
