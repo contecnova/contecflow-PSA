@@ -287,6 +287,50 @@ def _upsert_setting_at_scope(db: Session, key: str, value: str, org_id: Optional
     return row
 
 
+_VERDADEROS = {"1", "true", "yes", "on"}
+
+
+def _como_bool(value: Any) -> str:
+    cierto = value if isinstance(value, bool) else str(value).strip().lower() in _VERDADEROS
+    return "true" if cierto else "false"
+
+
+#: Cómo se guarda cada tipo de ajuste (texto); el resto, `str`.
+_CONVERSORES = {
+    "int": lambda v: str(int(v)),
+    "float": lambda v: str(float(v)),
+    "bool": _como_bool,
+}
+
+
+def _convertir(key: str, type_: str, value: Any) -> str:
+    try:
+        return _CONVERSORES.get(type_, str)(value)
+    except (TypeError, ValueError) as exc:
+        raise ErrorConCodigo("ajuste_valor_no_valido", detail=f"invalid value for {key} (expected {type_}): {exc}", clave=key, esperado=type_) from exc
+
+
+def _validar_valor(db: Session, key: str, stored: str, org_id: Optional[str]) -> str:
+    """Las validaciones propias de cada familia de ajustes; devuelve el valor normalizado."""
+    if key in AJUSTES_DE_HORA:
+        stored = _hora_hhmm(key, stored)
+    # 19-11-2026: umbrales de semáforo — rango de su métrica y aviso/crítico en orden.
+    from app.core import umbrales as _umbrales
+    if key in _umbrales.SUELTOS or _umbrales.otro_del_par(key):
+        otra = _umbrales.otro_del_par(key)
+        _umbrales.validar_umbral(key, float(stored), get_runtime_float(db, otra, org_id) if otra else None)
+    # 19-11-2026: valores de negocio que eran fijos (rampa canaria, retención
+    # propuesta del chat, máximo de vacaciones, plazos de evaluaciones).
+    from app.services.settings_service import valores_de_negocio as _vn
+    if key in _vn.VALIDADOS:
+        stored = _vn.validar(db, key, stored, org_id)
+    # 30-11-2026: franja, grupo y exclusiones del registro de lecturas del superadmin.
+    from app.services import lecturas_de_superadmin as _lecturas_sa
+    if key in _lecturas_sa.AJUSTES:
+        stored = _lecturas_sa.validar_ajuste(key, stored)
+    return stored
+
+
 def set_runtime_value(
     db: Session,
     group: str,
@@ -312,33 +356,7 @@ def set_runtime_value(
         raise ErrorConCodigo("ajuste_clave_fuera_de_grupo", detail=f"key {key!r} is not part of group {group!r}", clave=key, grupo=group)
     _, type_, _ = entry
 
-    try:
-        if type_ == "int":
-            stored = str(int(value))
-        elif type_ == "float":
-            stored = str(float(value))
-        elif type_ == "bool":
-            stored = "true" if (value if isinstance(value, bool) else str(value).strip().lower() in {"1", "true", "yes", "on"}) else "false"
-        else:
-            stored = str(value)
-    except (TypeError, ValueError) as exc:
-        raise ErrorConCodigo("ajuste_valor_no_valido", detail=f"invalid value for {key} (expected {type_}): {exc}", clave=key, esperado=type_) from exc
-    if key in AJUSTES_DE_HORA:
-        stored = _hora_hhmm(key, stored)
-    # 19-11-2026: umbrales de semáforo — rango de su métrica y aviso/crítico en orden.
-    from app.core import umbrales as _umbrales
-    if key in _umbrales.SUELTOS or _umbrales.otro_del_par(key):
-        otra = _umbrales.otro_del_par(key)
-        _umbrales.validar_umbral(key, float(stored), get_runtime_float(db, otra, org_id) if otra else None)
-    # 19-11-2026: valores de negocio que eran fijos (rampa canaria, retención
-    # propuesta del chat, máximo de vacaciones, plazos de evaluaciones).
-    from app.services.settings_service import valores_de_negocio as _vn
-    if key in _vn.VALIDADOS:
-        stored = _vn.validar(db, key, stored, org_id)
-    # 30-11-2026: franja, grupo y exclusiones del registro de lecturas del superadmin.
-    from app.services import lecturas_de_superadmin as _lecturas_sa
-    if key in _lecturas_sa.AJUSTES:
-        stored = _lecturas_sa.validar_ajuste(key, stored)
+    stored = _validar_valor(db, key, _convertir(key, type_, value), org_id)
 
     # 29-11-2026 (multitenant §6.1): un identificador que enruta datos hacia una
     # empresa (dirección de soporte, workspace, tenant, números) no puede ser de otra.

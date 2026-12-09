@@ -102,41 +102,69 @@ def _tope_de_retencion_del_chat(db, org_id: Optional[str]) -> Optional[int]:
     return int(get_retention_settings(db, org_id)["max_months"])
 
 
+def _validar_rampa(db, clave: str, guardado: str, org_id: Optional[str]) -> str:
+    return ",".join(str(p) for p in parsear_rampa(guardado))
+
+
+def _validar_cuenta_erp(db, clave: str, guardado: str, org_id: Optional[str]) -> str:
+    texto = str(guardado or "").strip()
+    if texto and not CUENTA_ERP.match(texto):
+        raise _no_valido(clave, guardado, "empty or 1-40 letters, digits, space . _ / -")
+    return texto
+
+
+def _validar_vacaciones_por_defecto(db, clave: str, guardado: str, org_id: Optional[str]) -> str:
+    from app.services.settings_service.runtime import get_runtime_int
+    tope = get_runtime_int(db, "VACATION_MAX_DAYS_ENTITLED", org_id)
+    if tope is not None and float(guardado) > tope:
+        raise _no_valido(clave, guardado, f"≤ VACATION_MAX_DAYS_ENTITLED ({tope})")
+    return guardado
+
+
+def _retencion_del_chat_en_sus_topes(db, clave: str, guardado: str, valor: float, org_id: Optional[str]) -> None:
+    meses_min = meses_minimos_de_retencion(db, org_id)
+    if valor < meses_min:
+        raise _no_valido(clave, guardado, f"≥ {meses_min} (RETENTION_MIN_DAYS)")
+    tope = _tope_de_retencion_del_chat(db, org_id)
+    if tope is not None and valor > tope:
+        raise _no_valido(clave, guardado, f"≤ {tope} (chat retention maximum)")
+
+
+def _maximo_de_vacaciones_sobre_el_defecto(db, clave: str, guardado: str, valor: float,
+                                           org_id: Optional[str]) -> None:
+    from app.services.settings_service.runtime import get_runtime_int
+    por_defecto = get_runtime_int(db, "DEFAULT_VACATION_DAYS_PER_YEAR", org_id)
+    if por_defecto is not None and valor < por_defecto:
+        raise _no_valido(clave, guardado, f"≥ DEFAULT_VACATION_DAYS_PER_YEAR ({por_defecto})")
+
+
+#: Claves con su propia validación (sin rango numérico).
+_VALIDACION_PROPIA = {
+    "CHANGE_CANARY_RAMP_PCT": _validar_rampa,
+    "INTERNAL_IT_ERP_ACCOUNT": _validar_cuenta_erp,
+    "DEFAULT_VACATION_DAYS_PER_YEAR": _validar_vacaciones_por_defecto,
+}
+
+#: Claves numéricas que, dentro de su rango, dependen además de otros ajustes.
+_COMPROBACION_CRUZADA = {
+    "CHAT_RETENTION_PROPOSED_MONTHS": _retencion_del_chat_en_sus_topes,
+    "VACATION_MAX_DAYS_ENTITLED": _maximo_de_vacaciones_sobre_el_defecto,
+}
+
+
 def validar(db, clave: str, guardado: str, org_id: Optional[str]) -> str:
     """El valor normalizado que se guarda, o ErrorConCodigo si no vale."""
-    from app.services.settings_service.runtime import get_runtime_int
-
-    if clave == "CHANGE_CANARY_RAMP_PCT":
-        return ",".join(str(p) for p in parsear_rampa(guardado))
-
-    if clave == "INTERNAL_IT_ERP_ACCOUNT":
-        texto = str(guardado or "").strip()
-        if texto and not CUENTA_ERP.match(texto):
-            raise _no_valido(clave, guardado, "empty or 1-40 letters, digits, space . _ / -")
-        return texto
-
-    if clave == "DEFAULT_VACATION_DAYS_PER_YEAR":
-        tope = get_runtime_int(db, "VACATION_MAX_DAYS_ENTITLED", org_id)
-        if tope is not None and float(guardado) > tope:
-            raise _no_valido(clave, guardado, f"≤ VACATION_MAX_DAYS_ENTITLED ({tope})")
-        return guardado
+    propia = _VALIDACION_PROPIA.get(clave)
+    if propia is not None:
+        return propia(db, clave, guardado, org_id)
 
     minimo, maximo = RANGOS[clave]
     valor = float(guardado)
     if not (minimo <= valor <= maximo):
         raise _no_valido(clave, guardado, f"{minimo:g}..{maximo:g}")
-
-    if clave == "CHAT_RETENTION_PROPOSED_MONTHS":
-        meses_min = meses_minimos_de_retencion(db, org_id)
-        if valor < meses_min:
-            raise _no_valido(clave, guardado, f"≥ {meses_min} (RETENTION_MIN_DAYS)")
-        tope = _tope_de_retencion_del_chat(db, org_id)
-        if tope is not None and valor > tope:
-            raise _no_valido(clave, guardado, f"≤ {tope} (chat retention maximum)")
-    elif clave == "VACATION_MAX_DAYS_ENTITLED":
-        por_defecto = get_runtime_int(db, "DEFAULT_VACATION_DAYS_PER_YEAR", org_id)
-        if por_defecto is not None and valor < por_defecto:
-            raise _no_valido(clave, guardado, f"≥ DEFAULT_VACATION_DAYS_PER_YEAR ({por_defecto})")
+    cruzada = _COMPROBACION_CRUZADA.get(clave)
+    if cruzada is not None:
+        cruzada(db, clave, guardado, valor, org_id)
     return guardado
 
 

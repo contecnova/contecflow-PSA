@@ -121,6 +121,32 @@ def audiencia_de_ajuste(key: str) -> Audiencia:
     return Audiencia.INTERNA if es_ajuste_general(key) else Audiencia.ADMIN
 
 
+def _filas_efectivas(db: Session, org_id: Optional[str]) -> list[AppSetting]:
+    """Una fila por clave, ordenadas: la de la empresa sustituye a la global; las de otras empresas no salen."""
+    filas = get_general_settings(db)
+    if org_id is not None:
+        filas = [f for f in filas if f.organization_id in (None, org_id)]
+    efectivas: dict[str, AppSetting] = {}
+    for f in filas:
+        actual = efectivas.get(f.key)
+        if actual is None or (actual.organization_id is None and f.organization_id is not None):
+            efectivas[f.key] = f
+    return sorted(efectivas.values(), key=lambda x: x.key)
+
+
+def _se_muestra(f: AppSetting, audiencia: Audiencia, es_superadmin: bool) -> bool:
+    if f.key in ALIAS_DE_EJECUCION:
+        return False  # filas viejas anteriores a la revisión 185: manda la clave de ejecución
+    if audiencia_de_ajuste(f.key) > audiencia:
+        return False
+    return es_superadmin or f.organization_id is not None or es_ajuste_general(f.key)
+
+
+def _fila_visible(f: AppSetting) -> dict:
+    valor = MASCARA if es_sensible(f.key) and f.value else f.value
+    return {"key": f.key, "value": valor, "description": f.description}
+
+
 def ajustes_generales_para(db: Session, audiencia: Audiencia, es_superadmin: bool = False,
                            org_id: Optional[str] = None) -> list[dict]:
     """`GET /settings/general` sin fugas.
@@ -149,26 +175,8 @@ def ajustes_generales_para(db: Session, audiencia: Audiencia, es_superadmin: boo
     fila de la empresa sustituye a la global. Con `org_id`, las filas de otras
     empresas no salen nunca (la sesión del superadmin no filtra por empresa).
     """
-    filas = get_general_settings(db)
-    if org_id is not None:
-        filas = [f for f in filas if f.organization_id in (None, org_id)]
-    efectivas: dict[str, AppSetting] = {}
-    for f in filas:
-        actual = efectivas.get(f.key)
-        if actual is None or (actual.organization_id is None and f.organization_id is not None):
-            efectivas[f.key] = f
-    salida = []
-    for f in sorted(efectivas.values(), key=lambda x: x.key):
-        if f.key in ALIAS_DE_EJECUCION:
-            continue  # filas viejas anteriores a la revisión 185: manda la clave de ejecución
-        if audiencia_de_ajuste(f.key) > audiencia:
-            continue
-        if not es_superadmin and f.organization_id is None and not es_ajuste_general(f.key):
-            continue
-        valor = f.value
-        if es_sensible(f.key) and valor:
-            valor = MASCARA
-        salida.append({"key": f.key, "value": valor, "description": f.description})
+    salida = [_fila_visible(f) for f in _filas_efectivas(db, org_id)
+              if _se_muestra(f, audiencia, es_superadmin)]
     for alias, clave in ALIAS_DE_EJECUCION.items():
         if DEFAULT_SETTINGS[alias][2] > audiencia:
             continue
