@@ -275,11 +275,53 @@ def _media(db: Session, user_id: str, desde: date, hasta: date, cache: dict) -> 
     return cache[clave]
 
 
+def _sumar_movimientos(db: Session, user_id: str, clave: str, rango: tuple[date, date], unidad: str, media: float,
+                      lotes: list[Lote], consumos: list[Consumo]) -> float:
+    """Los movimientos (ajustes, bolsa) del periodo en la unidad del saldo: los positivos
+    son lotes y los negativos consumos. Devuelve su neto."""
+    from app.models.horario import MovimientoDeSaldo
+    desde, hasta = rango
+    movs = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.user_id == user_id,
+                                              MovimientoDeSaldo.saldo_clave == clave,
+                                              MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta).all()
+    neto = 0.0
+    for m in movs:
+        cant = float(m.cantidad or 0)
+        if (m.unidad or unidad) != unidad:
+            cant = cant * media if unidad == "horas" else (cant / media if media else 0.0)
+        neto += cant
+        if cant >= 0:
+            lotes.append(Lote(m.fecha, cant, m.caduca, m.origen or "manual"))
+        else:
+            consumos.append(Consumo(m.fecha, -cant))
+    return neto
+
+
+def _sumar_ausencias(db: Session, user_id: str, tipo: TipoDeAusencia, rango: tuple[date, date],
+                     excluir: Optional[str], unidad: str, media: float, consumos: list[Consumo]) -> tuple[float, float]:
+    """Añade a `consumos` lo que gastan las ausencias del periodo. Devuelve (usado, pedido)."""
+    usado = pedido = 0.0
+    for a in _ausencias(db, user_id, tipo, rango[0], rango[1], excluir):
+        c = consumo_de(a, unidad, media)
+        consumos.append(Consumo(a.start_date, c))
+        if a.status == AbsenceStatus.approved:
+            usado += c
+        else:
+            pedido += c
+    return usado, pedido
+
+
+def _proximas_caducidades(lotes: list[Lote], ref: date) -> list[dict]:
+    """Las cinco próximas caducidades con resto, desde `ref`."""
+    return sorted(({"fecha": l.caduca.isoformat(), "cantidad": round(l.resto, 2), "origen": l.origen}
+                   for l in lotes if l.caduca and l.resto > 1e-9 and l.caduca >= ref and l.caduca < date(9999, 1, 1)),
+                  key=lambda x: x["fecha"])[:5]
+
+
 def saldo(db: Session, user_id: str, tipo: TipoDeAusencia, fecha: Optional[date] = None,
           excluir: Optional[str] = None, *, _profundidad: int = 0, _cache: Optional[dict] = None) -> Optional[dict]:
     """El saldo del que descuenta `tipo` para la persona en el periodo de
     `fecha` (hoy por defecto), medido en `fecha`. None si el tipo no descuenta."""
-    from app.models.horario import MovimientoDeSaldo
     from app.models.user import User
     from app.services.settings_service import get_runtime_int
     if not tipo.descuenta_saldo or tipo.saldo not in SALDOS:
@@ -316,35 +358,13 @@ def saldo(db: Session, user_id: str, tipo: TipoDeAusencia, fecha: Optional[date]
             lotes.append(Lote(desde, round(arrastre, 4), arrastre_caduca, "arrastre"))
 
     # Movimientos (ajustes, bolsa).
-    movs = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.user_id == user_id,
-                                              MovimientoDeSaldo.saldo_clave == clave,
-                                              MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta).all()
     consumos: list[Consumo] = []
-    neto_movs = 0.0
-    for m in movs:
-        cant = float(m.cantidad or 0)
-        if (m.unidad or unidad) != unidad:
-            cant = cant * media if unidad == "horas" else (cant / media if media else 0.0)
-        neto_movs += cant
-        if cant >= 0:
-            lotes.append(Lote(m.fecha, cant, m.caduca, m.origen or "manual"))
-        else:
-            consumos.append(Consumo(m.fecha, -cant))
-
-    usado = pedido = 0.0
-    for a in _ausencias(db, user_id, tipo, desde, hasta, excluir):
-        c = consumo_de(a, unidad, media)
-        consumos.append(Consumo(a.start_date, c))
-        if a.status == AbsenceStatus.approved:
-            usado += c
-        else:
-            pedido += c
+    neto_movs = _sumar_movimientos(db, user_id, clave, (desde, hasta), unidad, media, lotes, consumos)
+    usado, pedido = _sumar_ausencias(db, user_id, tipo, (desde, hasta), excluir, unidad, media, consumos)
     descubierto = repartir(lotes, consumos)
     restante, caducado = restante_en(lotes, descubierto, ref)
     al_cierre, _ = restante_en(lotes, descubierto, hasta) if cfg.periodo_saldo != "sin_periodo" else (restante, 0)
-    proximas = sorted(({"fecha": l.caduca.isoformat(), "cantidad": round(l.resto, 2), "origen": l.origen}
-                       for l in lotes if l.caduca and l.resto > 1e-9 and l.caduca >= ref and l.caduca < date(9999, 1, 1)),
-                      key=lambda x: x["fecha"])[:5]
+    proximas = _proximas_caducidades(lotes, ref)
     disponible = sum(l.cantidad for l in lotes)
     equivalente = round(restante / media, 2) if unidad == "horas" and media else round(restante * media, 2)
     return {

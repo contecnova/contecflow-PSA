@@ -177,8 +177,8 @@ def _nombres(datos: dict) -> dict:
     return nombres
 
 
-def _validar_tipo(db: Session, datos: dict, actual: Optional[TipoDeAusencia]) -> dict:
-    errores: list[str] = []
+def _errores_de_clave(db: Session, datos: dict, actual: Optional[TipoDeAusencia], errores: list[str]) -> str:
+    """Valida la clave (formato, de sistema inmutable, sin repetir) y la devuelve."""
     clave = (datos.get("clave") or (actual.clave if actual else "")).strip()
     if not _CLAVE.match(clave):
         errores.append(texto("aus.tipo.clave"))
@@ -187,6 +187,11 @@ def _validar_tipo(db: Session, datos: dict, actual: Optional[TipoDeAusencia]) ->
             errores.append(texto("aus.tipo.clave_sistema"))
         elif db.query(TipoDeAusencia.id).filter(TipoDeAusencia.clave == clave).first():
             errores.append(texto("aus.tipo.clave_repetida", clave=clave))
+    return clave
+
+
+def _errores_de_aspecto(datos: dict, actual: Optional[TipoDeAusencia], errores: list[str]) -> str:
+    """Valida color, icono, unidad y visibilidad; devuelve la unidad."""
     if datos.get("color") and not _COLOR.match(datos["color"]):
         errores.append(texto("aus.tipo.color"))
     if datos.get("icono") and datos["icono"] not in ICONOS:
@@ -196,12 +201,22 @@ def _validar_tipo(db: Session, datos: dict, actual: Optional[TipoDeAusencia]) ->
         errores.append(texto("aus.tipo.unidad"))
     if (datos.get("visibilidad") or "equipo") not in VISIBILIDADES:
         errores.append(texto("aus.tipo.visibilidad"))
+    return unidad
+
+
+def _cupo_propio_falta(datos: dict) -> bool:
+    """Un saldo propio necesita cupo anual positivo o tabla de derecho."""
+    sin_cupo = datos.get("cupo_anual") is None or float(datos.get("cupo_anual") or 0) <= 0
+    return sin_cupo and not datos.get("derecho_tabla_id")
+
+
+def _errores_de_saldo(datos: dict, errores: list[str]) -> tuple[bool, Optional[str]]:
+    """Valida saldo, cupo, modos y periodo; devuelve (descuenta, saldo)."""
     descuenta = bool(datos.get("descuenta_saldo"))
     saldo = datos.get("saldo") if descuenta else None
     if descuenta and saldo not in SALDOS:
         errores.append(texto("aus.tipo.saldo"))
-    if saldo == "propio" and (datos.get("cupo_anual") is None or float(datos.get("cupo_anual") or 0) <= 0) \
-            and not datos.get("derecho_tabla_id"):
+    if saldo == "propio" and _cupo_propio_falta(datos):
         errores.append(texto("aus.tipo.cupo"))
     modos = [m for m in (datos.get("modos") or []) if m]
     if any(m not in MODOS for m in modos):
@@ -213,34 +228,64 @@ def _validar_tipo(db: Session, datos: dict, actual: Optional[TipoDeAusencia]) ->
     for campo in ("arrastre_max", "arrastre_caduca_meses", "caduca_meses"):
         if datos.get(campo) not in (None, "") and float(datos[campo]) < 0:
             errores.append(texto("aus.tipo.negativo", campo=texto(f"aus.tipo.campo.{campo}")))
-    if datos.get("derecho_tabla_id"):
-        from app.models.politicas import TablaDeReferencia
-        tabla = db.query(TablaDeReferencia).filter(TablaDeReferencia.id == datos["derecho_tabla_id"]).first()
-        if tabla is None or tabla.tipo_de_valor != "numero":
-            errores.append(texto("aus.tipo.tabla"))
+    return descuenta, saldo
+
+
+def _errores_de_tabla(db: Session, datos: dict, errores: list[str]) -> None:
+    """La tabla de derecho, si se indica, debe existir y ser numérica."""
+    if not datos.get("derecho_tabla_id"):
+        return
+    from app.models.politicas import TablaDeReferencia
+    tabla = db.query(TablaDeReferencia).filter(TablaDeReferencia.id == datos["derecho_tabla_id"]).first()
+    if tabla is None or tabla.tipo_de_valor != "numero":
+        errores.append(texto("aus.tipo.tabla"))
+
+
+def _errores_de_bolsa(datos: dict, errores: list[str]) -> None:
+    """Reglas de la bolsa de horas: claves conocidas y números no negativos."""
+    for k, v in (datos.get("bolsa") or {}).items():
+        if k in ("solo_aprobadas", "solo_horas_extra"):
+            continue
+        if k not in BOLSA_CLAVES:
+            errores.append(texto("aus.tipo.bolsa_regla", regla=k))
+        elif v not in (None, "") and float(v) < 0:
+            errores.append(texto("aus.tipo.bolsa_negativo", regla=k))
+
+
+def _errores_de_flujo(db: Session, datos: dict, errores: list[str]) -> None:
+    """El flujo de aprobación, si se indica, debe existir y ser de ausencias."""
+    if not datos.get("workflow_id"):
+        return
+    from app.models.billing_reports import ApprovalWorkflow
+    wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == datos["workflow_id"]).first()
+    if wf is None or wf.entity_type != "leave":
+        errores.append(texto("aus.tipo.flujo"))
+
+
+def _errores_de_requisito(db: Session, r: dict, n: int, errores: list[str]) -> None:
+    """Valida un requisito documental (`n` es su posición, empezando en 1)."""
+    if not r.get("tipo_de_documento_id") or db.query(TipoDeDocumentoDeAusencia.id).filter(
+            TipoDeDocumentoDeAusencia.id == r["tipo_de_documento_id"]).first() is None:
+        errores.append(texto("aus.tipo.doc_tipo", n=n))
+    if (r.get("plazo_desde") or "inicio") not in PLAZO_DESDE:
+        errores.append(texto("aus.tipo.doc_desde", n=n))
+    if int(r.get("plazo_dias") if r.get("plazo_dias") is not None else 0) < 0:
+        errores.append(texto("aus.tipo.doc_plazo", n=n))
+    if r.get("repetir_cada_dias") not in (None, "") and int(r["repetir_cada_dias"]) < 1:
+        errores.append(texto("aus.tipo.doc_repetir", n=n))
+
+
+def _validar_tipo(db: Session, datos: dict, actual: Optional[TipoDeAusencia]) -> dict:
+    errores: list[str] = []
+    clave = _errores_de_clave(db, datos, actual, errores)
+    unidad = _errores_de_aspecto(datos, actual, errores)
+    descuenta, saldo = _errores_de_saldo(datos, errores)
+    _errores_de_tabla(db, datos, errores)
     if saldo == "bolsa":
-        for k, v in (datos.get("bolsa") or {}).items():
-            if k in ("solo_aprobadas", "solo_horas_extra"):
-                continue
-            if k not in BOLSA_CLAVES:
-                errores.append(texto("aus.tipo.bolsa_regla", regla=k))
-            elif v not in (None, "") and float(v) < 0:
-                errores.append(texto("aus.tipo.bolsa_negativo", regla=k))
-    if datos.get("workflow_id"):
-        from app.models.billing_reports import ApprovalWorkflow
-        wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == datos["workflow_id"]).first()
-        if wf is None or wf.entity_type != "leave":
-            errores.append(texto("aus.tipo.flujo"))
+        _errores_de_bolsa(datos, errores)
+    _errores_de_flujo(db, datos, errores)
     for i, r in enumerate(datos.get("requisitos") or []):
-        if not r.get("tipo_de_documento_id") or db.query(TipoDeDocumentoDeAusencia.id).filter(
-                TipoDeDocumentoDeAusencia.id == r["tipo_de_documento_id"]).first() is None:
-            errores.append(texto("aus.tipo.doc_tipo", n=i + 1))
-        if (r.get("plazo_desde") or "inicio") not in PLAZO_DESDE:
-            errores.append(texto("aus.tipo.doc_desde", n=i + 1))
-        if int(r.get("plazo_dias") if r.get("plazo_dias") is not None else 0) < 0:
-            errores.append(texto("aus.tipo.doc_plazo", n=i + 1))
-        if r.get("repetir_cada_dias") not in (None, "") and int(r["repetir_cada_dias"]) < 1:
-            errores.append(texto("aus.tipo.doc_repetir", n=i + 1))
+        _errores_de_requisito(db, r, i + 1, errores)
     if errores:
         raise ErrorDeDominio(422, {"message": texto("aus.tipo.con_errores"), "errors": errores})
     return {"clave": clave, "unidad": unidad, "saldo": saldo, "descuenta": descuenta}

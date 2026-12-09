@@ -67,84 +67,120 @@ def tipos_de_bolsa(db: Session) -> list[TipoDeAusencia]:
                                            TipoDeAusencia.descuenta_saldo.is_(True)).all()
 
 
+def _imputado_por_dia(db: Session, desde: date, hasta: date, reglas: dict, filtro_ids) -> dict:
+    """{user_id: {fecha: horas imputadas}} del periodo, según las reglas del tipo."""
+    from app.models.imputation import Imputation
+    q = db.query(Imputation.user_id, Imputation.date, func.sum(Imputation.hours)).filter(
+        Imputation.date >= desde, Imputation.date <= hasta, Imputation.is_active.is_(True))
+    if reglas.get("solo_aprobadas"):
+        q = q.filter(Imputation.is_approved.is_(True))
+    if filtro_ids is not None:
+        q = q.filter(Imputation.user_id.in_(filtro_ids))
+    imputado: dict = defaultdict(dict)
+    for uid, d, h in q.group_by(Imputation.user_id, Imputation.date).all():
+        imputado[uid][d] = float(h or 0)
+    return imputado
+
+
+def _movimientos_existentes(db: Session, tipo: TipoDeAusencia, desde: date, hasta: date, filtro_ids) -> dict:
+    """{(user_id, fecha): movimiento} de bolsa ya guardados en el periodo."""
+    from app.models.horario import MovimientoDeSaldo
+    mq = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.saldo_clave == tipo.id,
+                                            MovimientoDeSaldo.origen == "bolsa",
+                                            MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta)
+    if filtro_ids is not None:
+        mq = mq.filter(MovimientoDeSaldo.user_id.in_(filtro_ids))
+    return {(m.user_id, m.fecha): m for m in mq.all()}
+
+
+def _acumulado_previo(db: Session, uid: str, tipo: TipoDeAusencia, desde: date, hasta: date) -> dict:
+    """{año: horas de bolsa ya generadas ese año antes de `desde`} (para el tope del periodo)."""
+    from app.models.horario import MovimientoDeSaldo
+    from app.services.horario import efectivo as hor
+    acumulado: dict = defaultdict(float)
+    for anio in {d.year for d in hor.dias(desde, hasta)}:
+        previo = db.query(func.sum(MovimientoDeSaldo.cantidad)).filter(
+            MovimientoDeSaldo.user_id == uid, MovimientoDeSaldo.saldo_clave == tipo.id,
+            MovimientoDeSaldo.origen == "bolsa", MovimientoDeSaldo.fecha >= date(anio, 1, 1),
+            MovimientoDeSaldo.fecha < desde).scalar()
+        acumulado[anio] = float(previo or 0)
+    return acumulado
+
+
+def _clase_de_dia(x) -> str:
+    """laborable | festivo | no_laborable según el horario efectivo del día (o su ausencia)."""
+    if x is not None and x.es_festivo_no_trabajado:
+        return "festivo"
+    if x is None or x.horas_teoricas <= 0:
+        return "no_laborable"
+    return "laborable"
+
+
+def _guardar_dia(db: Session, tipo: TipoDeAusencia, uid: str, d: date, h: float, fila, horas: tuple[float, float],
+                 actor_id: Optional[str], hechos: dict) -> None:
+    """Crea, corrige o borra el movimiento de bolsa de un día y lo cuenta en `hechos`.
+
+    `horas` = (imputadas, horario) del día, para la nota del movimiento nuevo.
+    """
+    from app.models.horario import MovimientoDeSaldo
+    from app.services.ausencias import saldos
+    if h <= 0:
+        if fila is not None:
+            db.delete(fila)
+            hechos["borrados"] += 1
+        return
+    caduca = (saldos.sumar_meses(d, int(tipo.caduca_meses)) if tipo.caduca_meses else None)
+    if fila is None:
+        db.add(MovimientoDeSaldo(
+            id=str(uuid.uuid4()), organization_id=tipo.organization_id, user_id=uid, saldo_clave=tipo.id,
+            fecha=d, cantidad=h, unidad="horas", origen="bolsa", referencia=f"{tipo.id}:{d.isoformat()}",
+            caduca=caduca, nota=f"Exceso imputado {horas[0]:g} h − horario {horas[1]:g} h", created_by=actor_id))
+        hechos["creados"] += 1
+    elif abs(fila.cantidad - h) > 1e-6 or fila.caduca != caduca:
+        fila.cantidad, fila.caduca = h, caduca
+        hechos["cambiados"] += 1
+
+
+def _recalcular_tipo(db: Session, tipo: TipoDeAusencia, desde: date, hasta: date, filtro_ids,
+                     actor_id: Optional[str], hechos: dict) -> None:
+    """Rehace los movimientos de bolsa de un tipo para todas las personas afectadas."""
+    from app.services.ausencias import catalogo
+    from app.services.horario import efectivo as hor
+    reglas = catalogo.bolsa_de(tipo)
+    imputado = _imputado_por_dia(db, desde, hasta, reglas, filtro_ids)
+    existentes = _movimientos_existentes(db, tipo, desde, hasta, filtro_ids)
+    personas = set(imputado) | {u for u, _ in existentes}
+    hechos["personas"] = max(hechos["personas"], len(personas))
+    planes = hor.horarios(db, personas, desde, hasta) if personas else {}
+    tope_anual = _num(reglas.get("tope_periodo"), None)
+    autorizado = _autorizado_en_bolsa(db, personas, desde, hasta) if reglas.get("solo_horas_extra") else None
+    for uid in sorted(personas):
+        acumulado = _acumulado_previo(db, uid, tipo, desde, hasta) if tope_anual is not None else defaultdict(float)
+        for d in hor.dias(desde, hasta):
+            x = (planes.get(uid) or {}).get(d)
+            horario = x.horas if x is not None else 0.0
+            imp = imputado.get(uid, {}).get(d, 0.0)
+            if autorizado is not None:
+                # Solo el exceso que cubren horas extra aprobadas en bolsa.
+                imp = min(imp, horario + autorizado.get((uid, d), 0.0))
+            h = horas_de_bolsa(imp, horario, _clase_de_dia(x), reglas)
+            if tope_anual is not None:
+                h = round(max(0.0, min(h, tope_anual - acumulado[d.year])), 4)
+                acumulado[d.year] += h
+            _guardar_dia(db, tipo, uid, d, h, existentes.get((uid, d)), (imputado.get(uid, {}).get(d, 0.0), horario),
+                         actor_id, hechos)
+
+
 def recalcular(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[str]] = None,
                actor_id: Optional[str] = None) -> dict:
     """Rehace los movimientos de bolsa de [desde, hasta]. Confirma (commit)."""
-    from app.models.horario import MovimientoDeSaldo
-    from app.models.imputation import Imputation
-    from app.services.ausencias import catalogo, saldos
-    from app.services.horario import efectivo as hor
     tipos = tipos_de_bolsa(db)
     if not tipos or hasta < desde:
         return {"tipos": 0, "personas": 0, "creados": 0, "cambiados": 0, "borrados": 0}
     filtro_ids = set(user_ids) if user_ids is not None else None
     hechos = {"tipos": len(tipos), "personas": 0, "creados": 0, "cambiados": 0, "borrados": 0}
     for tipo in tipos:
-        reglas = catalogo.bolsa_de(tipo)
-        q = db.query(Imputation.user_id, Imputation.date, func.sum(Imputation.hours)).filter(
-            Imputation.date >= desde, Imputation.date <= hasta, Imputation.is_active.is_(True))
-        if reglas.get("solo_aprobadas"):
-            q = q.filter(Imputation.is_approved.is_(True))
-        if filtro_ids is not None:
-            q = q.filter(Imputation.user_id.in_(filtro_ids))
-        imputado: dict = defaultdict(dict)
-        for uid, d, h in q.group_by(Imputation.user_id, Imputation.date).all():
-            imputado[uid][d] = float(h or 0)
-        existentes: dict = {}
-        mq = db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.saldo_clave == tipo.id,
-                                                MovimientoDeSaldo.origen == "bolsa",
-                                                MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta)
-        if filtro_ids is not None:
-            mq = mq.filter(MovimientoDeSaldo.user_id.in_(filtro_ids))
-        for m in mq.all():
-            existentes[(m.user_id, m.fecha)] = m
-        personas = set(imputado) | {u for u, _ in existentes}
-        hechos["personas"] = max(hechos["personas"], len(personas))
-        planes = hor.horarios(db, personas, desde, hasta) if personas else {}
-        tope_anual = _num(reglas.get("tope_periodo"), None)
-        autorizado = _autorizado_en_bolsa(db, personas, desde, hasta) if reglas.get("solo_horas_extra") else None
-        for uid in sorted(personas):
-            acumulado: dict = defaultdict(float)
-            if tope_anual is not None:
-                for anio in {d.year for d in hor.dias(desde, hasta)}:
-                    previo = db.query(func.sum(MovimientoDeSaldo.cantidad)).filter(
-                        MovimientoDeSaldo.user_id == uid, MovimientoDeSaldo.saldo_clave == tipo.id,
-                        MovimientoDeSaldo.origen == "bolsa", MovimientoDeSaldo.fecha >= date(anio, 1, 1),
-                        MovimientoDeSaldo.fecha < desde).scalar()
-                    acumulado[anio] = float(previo or 0)
-            for d in hor.dias(desde, hasta):
-                x = (planes.get(uid) or {}).get(d)
-                horario = x.horas if x is not None else 0.0
-                clase = "laborable"
-                if x is not None and x.es_festivo_no_trabajado:
-                    clase = "festivo"
-                elif x is None or x.horas_teoricas <= 0:
-                    clase = "no_laborable"
-                imp = imputado.get(uid, {}).get(d, 0.0)
-                if autorizado is not None:
-                    # Solo el exceso que cubren horas extra aprobadas en bolsa.
-                    imp = min(imp, horario + autorizado.get((uid, d), 0.0))
-                h = horas_de_bolsa(imp, horario, clase, reglas)
-                if tope_anual is not None:
-                    h = round(max(0.0, min(h, tope_anual - acumulado[d.year])), 4)
-                    acumulado[d.year] += h
-                fila = existentes.get((uid, d))
-                if h <= 0:
-                    if fila is not None:
-                        db.delete(fila)
-                        hechos["borrados"] += 1
-                    continue
-                caduca = (saldos.sumar_meses(d, int(tipo.caduca_meses)) if tipo.caduca_meses else None)
-                if fila is None:
-                    db.add(MovimientoDeSaldo(
-                        id=str(uuid.uuid4()), organization_id=tipo.organization_id, user_id=uid, saldo_clave=tipo.id,
-                        fecha=d, cantidad=h, unidad="horas", origen="bolsa", referencia=f"{tipo.id}:{d.isoformat()}",
-                        caduca=caduca, nota=f"Exceso imputado {imputado.get(uid, {}).get(d, 0.0):g} h − horario {horario:g} h",
-                        created_by=actor_id))
-                    hechos["creados"] += 1
-                elif abs(fila.cantidad - h) > 1e-6 or fila.caduca != caduca:
-                    fila.cantidad, fila.caduca = h, caduca
-                    hechos["cambiados"] += 1
+        _recalcular_tipo(db, tipo, desde, hasta, filtro_ids, actor_id, hechos)
     db.commit()
     return hechos
 

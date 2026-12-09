@@ -126,6 +126,24 @@ def turno(db: Session, turno_id: str) -> Turno:
     return t
 
 
+def _tramos_del_turno(datos: dict) -> tuple:
+    """(tramos, hora de inicio, hora de fin): de la lista de tramos (turno partido)
+    o, si no viene, de `hora_inicio`/`hora_fin`. Como mucho un día."""
+    tramos_in = [x for x in (datos.get("tramos") or []) if x and (x[0] or x[1])]
+    if not tramos_in:
+        inicio, fin = _hora(datos.get("hora_inicio"), "inicio"), _hora(datos.get("hora_fin"), "fin")
+        if inicio == fin:
+            raise error_con_codigo(422, "turno_misma_hora")
+        return (tr.desde_texto(inicio, fin),), inicio, fin
+    try:
+        tramos = tr.de_lista(tramos_in)
+    except (ValueError, TypeError, IndexError) as exc:
+        raise error_con_codigo(422, "tramos_de_turno_no_validos", detalle=str(exc))
+    if tramos[-1].fin - tramos[0].inicio > tr.DIA:
+        raise error_con_codigo(422, "turno_mas_de_un_dia")
+    return tramos, _hora(tr.hhmm(tramos[0].inicio), "inicio"), _hora(tr.hhmm(tramos[-1].fin), "fin")
+
+
 def guardar_turno(db: Session, usuario, datos: dict, turno_id: Optional[str] = None) -> dict:
     from app.models.advanced_config import Office
     t = turno(db, turno_id) if turno_id else Turno(id=str(uuid.uuid4()), organization_id=_org(db, usuario))
@@ -135,20 +153,7 @@ def guardar_turno(db: Session, usuario, datos: dict, turno_id: Optional[str] = N
     dias_semana = sorted({int(d) for d in datos.get("dias_semana") or []})
     if any(d < 1 or d > 7 for d in dias_semana):
         raise error_con_codigo(422, "dia_semana_no_valido")
-    tramos_in = [x for x in (datos.get("tramos") or []) if x and (x[0] or x[1])]
-    if tramos_in:
-        try:
-            tramos = tr.de_lista(tramos_in)
-        except (ValueError, TypeError, IndexError) as exc:
-            raise error_con_codigo(422, "tramos_de_turno_no_validos", detalle=str(exc))
-        if tramos[-1].fin - tramos[0].inicio > tr.DIA:
-            raise error_con_codigo(422, "turno_mas_de_un_dia")
-        inicio, fin = _hora(tr.hhmm(tramos[0].inicio), "inicio"), _hora(tr.hhmm(tramos[-1].fin), "fin")
-    else:
-        inicio, fin = _hora(datos.get("hora_inicio"), "inicio"), _hora(datos.get("hora_fin"), "fin")
-        if inicio == fin:
-            raise error_con_codigo(422, "turno_misma_hora")
-        tramos = (tr.desde_texto(inicio, fin),)
+    tramos, inicio, fin = _tramos_del_turno(datos)
     pausa = int(datos.get("pausa_minutos") or 0)
     if pausa < 0 or pausa >= tr.total_horas(tramos) * 60:
         raise error_con_codigo(422, "pausa_mayor_que_turno")
@@ -264,8 +269,30 @@ def _solapan(a_desde, a_hasta, b_desde, b_hasta) -> bool:
     return a_desde <= (b_hasta or date.max) and b_desde <= (a_hasta or date.max)
 
 
-def guardar_patron(db: Session, usuario, datos: dict, patron_id: Optional[str] = None) -> dict:
+def _validar_miembros(db: Session, miembros: list[dict]) -> None:
+    """Cada miembro existe y no sale antes de entrar."""
     from app.models.user import User
+    for m in miembros:
+        if db.query(User.id).filter(User.id == m.get("user_id")).first() is None:
+            raise error_con_codigo(422, "rotacion_persona_inexistente")
+        if m.get("hasta") and _fecha(m["hasta"], "hasta") < _fecha(m.get("desde"), "desde"):
+            raise error_con_codigo(422, "rotacion_salida_antes_de_entrada")
+
+
+def _sin_solapes_con_otras_rotaciones(db: Session, p: PatronDeTurnos, miembros: list[dict]) -> None:
+    """Una persona no puede estar en dos rotaciones activas a la vez."""
+    otros = db.query(MiembroDePatron).join(PatronDeTurnos, PatronDeTurnos.id == MiembroDePatron.patron_id).filter(
+        PatronDeTurnos.activo.is_(True), MiembroDePatron.patron_id != p.id).all()
+    for m in miembros:
+        d0, d1 = _fecha(m.get("desde"), "desde"), _fecha(m["hasta"], "hasta") if m.get("hasta") else None
+        for o in otros:
+            if o.user_id == m["user_id"] and _solapan(d0, d1, o.desde, o.hasta):
+                from app.services.textos_de_salida import texto
+                raise ErrorDeDominio(422, {"message": texto("aus.rotacion_solapada"),
+                                           "errors": [f"user:{m['user_id']}"]})
+
+
+def guardar_patron(db: Session, usuario, datos: dict, patron_id: Optional[str] = None) -> dict:
     p = patron(db, patron_id) if patron_id else PatronDeTurnos(id=str(uuid.uuid4()), organization_id=_org(db, usuario))
     nombre = (datos.get("nombre") or "").strip()
     if not nombre:
@@ -277,21 +304,8 @@ def guardar_patron(db: Session, usuario, datos: dict, patron_id: Optional[str] =
     if any(x and x not in validos for x in ciclo):
         raise error_con_codigo(422, "rotacion_turno_inexistente")
     miembros = datos.get("miembros") or []
-    for m in miembros:
-        if db.query(User.id).filter(User.id == m.get("user_id")).first() is None:
-            raise error_con_codigo(422, "rotacion_persona_inexistente")
-        if m.get("hasta") and _fecha(m["hasta"], "hasta") < _fecha(m.get("desde"), "desde"):
-            raise error_con_codigo(422, "rotacion_salida_antes_de_entrada")
-    # Una persona no puede estar en dos rotaciones activas a la vez.
-    otros = db.query(MiembroDePatron).join(PatronDeTurnos, PatronDeTurnos.id == MiembroDePatron.patron_id).filter(
-        PatronDeTurnos.activo.is_(True), MiembroDePatron.patron_id != p.id).all()
-    for m in miembros:
-        d0, d1 = _fecha(m.get("desde"), "desde"), _fecha(m["hasta"], "hasta") if m.get("hasta") else None
-        for o in otros:
-            if o.user_id == m["user_id"] and _solapan(d0, d1, o.desde, o.hasta):
-                from app.services.textos_de_salida import texto
-                raise ErrorDeDominio(422, {"message": texto("aus.rotacion_solapada"),
-                                           "errors": [f"user:{m['user_id']}"]})
+    _validar_miembros(db, miembros)
+    _sin_solapes_con_otras_rotaciones(db, p, miembros)
     p.nombre, p.ciclo = nombre[:120], json.dumps([x or None for x in ciclo])
     p.inicio = _fecha(datos.get("inicio"), "inicio")
     p.activo = bool(datos.get("activo", True))
@@ -346,12 +360,9 @@ def asignar(db: Session, usuario, cambios: list[dict]) -> int:
 
 # ── El cuadrante efectivo ────────────────────────────────────────────────────
 
-def plan_crudo(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[str]] = None) -> dict:
-    """{(user_id, fecha): (turno_id | None, origen)} de rotaciones y cambios, SIN
-    mirar festivos (eso lo hace el horario efectivo). origen = rotacion | cambio."""
-    ids = set(user_ids) if user_ids is not None else None
-    todos = {t.id: t for t in turnos(db, incluir_inactivos=True)}
-    salida: dict = {}
+def _dias_de_rotacion(db: Session, desde: date, hasta: date, ids: Optional[set]):
+    """(user_id, fecha, turno_id del ciclo o None) de cada día de [desde, hasta] en
+    que una persona está en una rotación activa."""
     q = db.query(MiembroDePatron, PatronDeTurnos).join(PatronDeTurnos, PatronDeTurnos.id == MiembroDePatron.patron_id) \
         .filter(PatronDeTurnos.activo.is_(True), MiembroDePatron.desde <= hasta)
     if ids is not None:
@@ -363,14 +374,45 @@ def plan_crudo(db: Session, desde: date, hasta: date, user_ids: Optional[Iterabl
         if not ciclo:
             continue
         for d in dias(max(desde, m.desde), min(hasta, m.hasta or hasta)):
-            tid = ciclo[((d - p.inicio).days + (m.desfase or 0)) % len(ciclo)]
-            t = todos.get(tid) if tid else None
-            salida[(m.user_id, d)] = ((t.id if t is not None and t.activo else None), "rotacion")
+            yield m.user_id, d, ciclo[((d - p.inicio).days + (m.desfase or 0)) % len(ciclo)]
+
+
+def _aplicar_cambios(db: Session, desde: date, hasta: date, ids: Optional[set], salida: dict) -> None:
+    """Los cambios por día mandan sobre la rotación: origen `cambio`."""
     q = db.query(AsignacionDeTurno).filter(AsignacionDeTurno.fecha >= desde, AsignacionDeTurno.fecha <= hasta)
     if ids is not None:
         q = q.filter(AsignacionDeTurno.user_id.in_(ids))
     for a in q.all():
         salida[(a.user_id, a.fecha)] = (a.turno_id, "cambio")
+
+
+def _festivos_por_dia(db: Session, desde: date, hasta: date) -> dict:
+    """{fecha: [festivos]} del rango."""
+    por_dia: dict = {}
+    for h in festivos(db, desde, hasta):
+        por_dia.setdefault(h.date, []).append(h)
+    return por_dia
+
+
+def _sedes_de(db: Session, ids: Optional[set]) -> dict:
+    """{user_id: office_id} de esas personas (o de todas)."""
+    from app.models.user import User
+    q = db.query(User.id, User.office_id)
+    if ids is not None:
+        q = q.filter(User.id.in_(ids))
+    return dict(q.all())
+
+
+def plan_crudo(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[str]] = None) -> dict:
+    """{(user_id, fecha): (turno_id | None, origen)} de rotaciones y cambios, SIN
+    mirar festivos (eso lo hace el horario efectivo). origen = rotacion | cambio."""
+    ids = set(user_ids) if user_ids is not None else None
+    todos = {t.id: t for t in turnos(db, incluir_inactivos=True)}
+    salida: dict = {}
+    for uid, d, tid in _dias_de_rotacion(db, desde, hasta, ids):
+        t = todos.get(tid) if tid else None
+        salida[(uid, d)] = ((t.id if t is not None and t.activo else None), "rotacion")
+    _aplicar_cambios(db, desde, hasta, ids, salida)
     return salida
 
 
@@ -381,45 +423,21 @@ def efectivo(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[
     festivo de la sede de la persona (o del turno) deja libre la rotación si el
     turno no trabaja festivos.
     """
-    from app.models.user import User
     ids = set(user_ids) if user_ids is not None else None
     todos = {t.id: t for t in turnos(db, incluir_inactivos=True)}
-    por_dia: dict = {}
-    for h in festivos(db, desde, hasta):
-        por_dia.setdefault(h.date, []).append(h)
+    por_dia = _festivos_por_dia(db, desde, hasta)
     oficinas = _oficinas(db) if por_dia else {}
-    sedes: dict = {}
-    if por_dia:
-        q = db.query(User.id, User.office_id)
-        if ids is not None:
-            q = q.filter(User.id.in_(ids))
-        sedes = dict(q.all())
+    sedes = _sedes_de(db, ids) if por_dia else {}
     salida: dict = {}
-    q = db.query(MiembroDePatron, PatronDeTurnos).join(PatronDeTurnos, PatronDeTurnos.id == MiembroDePatron.patron_id) \
-        .filter(PatronDeTurnos.activo.is_(True), MiembroDePatron.desde <= hasta)
-    if ids is not None:
-        q = q.filter(MiembroDePatron.user_id.in_(ids))
-    for m, p in q.all():
-        if m.hasta and m.hasta < desde:
-            continue
-        ciclo = _json(p.ciclo, [])
-        if not ciclo:
-            continue
-        for d in dias(max(desde, m.desde), min(hasta, m.hasta or hasta)):
-            tid = ciclo[((d - p.inicio).days + (m.desfase or 0)) % len(ciclo)]
-            t = todos.get(tid) if tid else None
-            if t is None or not t.activo:
-                salida[(m.user_id, d)] = (None, "rotacion")
-            elif not t.trabaja_festivos and _festivo_de_sede(por_dia.get(d, []),
-                                                             oficinas.get(sedes.get(m.user_id) or t.office_id)):
-                salida[(m.user_id, d)] = (None, "festivo")
-            else:
-                salida[(m.user_id, d)] = (t.id, "rotacion")
-    q = db.query(AsignacionDeTurno).filter(AsignacionDeTurno.fecha >= desde, AsignacionDeTurno.fecha <= hasta)
-    if ids is not None:
-        q = q.filter(AsignacionDeTurno.user_id.in_(ids))
-    for a in q.all():
-        salida[(a.user_id, a.fecha)] = (a.turno_id, "cambio")
+    for uid, d, tid in _dias_de_rotacion(db, desde, hasta, ids):
+        t = todos.get(tid) if tid else None
+        if t is None or not t.activo:
+            salida[(uid, d)] = (None, "rotacion")
+        elif not t.trabaja_festivos and _festivo_de_sede(por_dia.get(d, []), oficinas.get(sedes.get(uid) or t.office_id)):
+            salida[(uid, d)] = (None, "festivo")
+        else:
+            salida[(uid, d)] = (t.id, "rotacion")
+    _aplicar_cambios(db, desde, hasta, ids, salida)
     return salida
 
 
@@ -494,30 +512,12 @@ def cuadrante(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = 
                          for h in festivos(db, desde, hasta)]}
 
 
-def cobertura(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = None,
-              departamento: Optional[str] = None, simular: Optional[dict] = None) -> dict:
-    """Por día y turno: requeridas, asignadas, ausentes (aprobadas), pendientes,
-    en espera y disponibles. `simular` = {"user_id", "dias": [{fecha, turno}]}
-    resta además esa ausencia (la vista previa y el impacto para quien aprueba).
-    """
+def _estados_de_ausencias(db: Session, user_ids: list, desde: date, hasta: date) -> tuple[dict, dict]:
+    """({(user_id, fecha): estado} de las ausencias de día completo, gana `approved`;
+    {(user_id, fecha): {estados}} de las ausencias por horas)."""
     from app.models.resources import Absence, AbsenceStatus
-    from app.models.user import User
-    _rango(desde, hasta)
-    lista = [t for t in turnos(db) if (not equipo or not t.equipo or t.equipo == equipo)
-             and (not departamento or not t.departamento or t.departamento == departamento)]
-    q = db.query(User.id, User.full_name).filter(User.is_active.is_(True))
-    if equipo:
-        q = q.filter(User.team == equipo)
-    if departamento:
-        q = q.filter(User.department == departamento)
-    nombres = dict(q.all())
-    plan = efectivo(db, desde, hasta, list(nombres))
-    por_dia: dict = {}
-    for h in festivos(db, desde, hasta):
-        por_dia.setdefault(h.date, []).append(h)
-    paises = _oficinas(db)
     ausencias = db.query(Absence.user_id, Absence.start_date, Absence.end_date, Absence.status, Absence.start_time).filter(
-        Absence.is_active.is_(True), Absence.user_id.in_(list(nombres)), Absence.start_date <= hasta,
+        Absence.is_active.is_(True), Absence.user_id.in_(user_ids), Absence.start_date <= hasta,
         Absence.end_date >= desde,
         Absence.status.in_([AbsenceStatus.approved, AbsenceStatus.pending, AbsenceStatus.waitlisted])).all()
     estado_de: dict = {}
@@ -532,28 +532,58 @@ def cobertura(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = 
             previo = estado_de.get((uid, d))
             if previo != "approved":
                 estado_de[(uid, d)] = st
+    return estado_de, parciales
+
+
+def _celda_de_cobertura(d: date, t: Turno, ctx: dict) -> Optional[dict]:
+    """La cobertura de un turno un día (None si nadie lo tiene y no requiere a nadie).
+
+    `ctx`: nombres, plan, estado_de, parciales, simulados, por_dia, paises y simular."""
+    nombres, estado_de = ctx["nombres"], ctx["estado_de"]
+    asignados = [uid for uid in nombres if ctx["plan"].get((uid, d), (None,))[0] == t.id]
+    aprobadas = [uid for uid in asignados if estado_de.get((uid, d)) == "approved"]
+    pendientes = [uid for uid in asignados if estado_de.get((uid, d)) == "pending"]
+    espera = [uid for uid in asignados if estado_de.get((uid, d)) == "waitlisted"]
+    requeridas = t.personas_requeridas if opera(t, d, ctx["por_dia"], ctx["paises"]) else 0
+    disponibles = len(asignados) - len(aprobadas)
+    con_esta = disponibles - (1 if any((u, d) in ctx["simulados"] for u in asignados if u not in aprobadas) else 0)
+    if not asignados and not requeridas:
+        return None
+    return {
+        "fecha": d.isoformat(), "turno_id": t.id, "requeridas": requeridas, "asignadas": len(asignados),
+        "ausentes": len(aprobadas), "pendientes": len(pendientes), "en_espera": len(espera),
+        "disponibles": disponibles, "con_esta": con_esta if ctx["simular"] else None,
+        "estado": "falta" if disponibles < requeridas else ("justo" if disponibles == requeridas and requeridas else "ok"),
+        "parciales": sum(1 for u in asignados if (u, d) in ctx["parciales"] and u not in aprobadas),
+        "ausentes_nombres": [nombres[u] for u in aprobadas],
+        "pendientes_nombres": [nombres[u] for u in pendientes + espera],
+    }
+
+
+def cobertura(db: Session, desde: date, hasta: date, *, equipo: Optional[str] = None,
+              departamento: Optional[str] = None, simular: Optional[dict] = None) -> dict:
+    """Por día y turno: requeridas, asignadas, ausentes (aprobadas), pendientes,
+    en espera y disponibles. `simular` = {"user_id", "dias": [{fecha, turno}]}
+    resta además esa ausencia (la vista previa y el impacto para quien aprueba).
+    """
+    from app.models.user import User
+    _rango(desde, hasta)
+    lista = [t for t in turnos(db) if (not equipo or not t.equipo or t.equipo == equipo)
+             and (not departamento or not t.departamento or t.departamento == departamento)]
+    q = db.query(User.id, User.full_name).filter(User.is_active.is_(True))
+    if equipo:
+        q = q.filter(User.team == equipo)
+    if departamento:
+        q = q.filter(User.department == departamento)
+    nombres = dict(q.all())
+    plan = efectivo(db, desde, hasta, list(nombres))
+    por_dia = _festivos_por_dia(db, desde, hasta)
+    paises = _oficinas(db)
+    estado_de, parciales = _estados_de_ausencias(db, list(nombres), desde, hasta)
     simulados = {(simular["user_id"], _fecha(x["fecha"], "fecha")) for x in (simular or {}).get("dias", [])
                  if not x.get("parcial")}
-    celdas = []
-    for d in dias(desde, hasta):
-        for t in lista:
-            asignados = [uid for uid in nombres if plan.get((uid, d), (None,))[0] == t.id]
-            aprobadas = [uid for uid in asignados if estado_de.get((uid, d)) == "approved"]
-            pendientes = [uid for uid in asignados if estado_de.get((uid, d)) == "pending"]
-            espera = [uid for uid in asignados if estado_de.get((uid, d)) == "waitlisted"]
-            requeridas = t.personas_requeridas if opera(t, d, por_dia, paises) else 0
-            disponibles = len(asignados) - len(aprobadas)
-            con_esta = disponibles - (1 if any((u, d) in simulados for u in asignados if u not in aprobadas) else 0)
-            if not asignados and not requeridas:
-                continue
-            celdas.append({
-                "fecha": d.isoformat(), "turno_id": t.id, "requeridas": requeridas, "asignadas": len(asignados),
-                "ausentes": len(aprobadas), "pendientes": len(pendientes), "en_espera": len(espera),
-                "disponibles": disponibles, "con_esta": con_esta if simular else None,
-                "estado": "falta" if disponibles < requeridas else ("justo" if disponibles == requeridas and requeridas else "ok"),
-                "parciales": sum(1 for u in asignados if (u, d) in parciales and u not in aprobadas),
-                "ausentes_nombres": [nombres[u] for u in aprobadas],
-                "pendientes_nombres": [nombres[u] for u in pendientes + espera],
-            })
+    ctx = {"nombres": nombres, "plan": plan, "estado_de": estado_de, "parciales": parciales, "simulados": simulados,
+           "por_dia": por_dia, "paises": paises, "simular": simular}
+    celdas = [c for d in dias(desde, hasta) for t in lista if (c := _celda_de_cobertura(d, t, ctx)) is not None]
     return {"desde": desde.isoformat(), "hasta": hasta.isoformat(), "turnos": [turno_dict(t) for t in lista],
             "celdas": celdas, "festivos": [{"fecha": h.date.isoformat(), "nombre": h.name} for h in festivos(db, desde, hasta)]}

@@ -230,6 +230,39 @@ def _sembrar(db: Session, h: HuecoDeCupo, cupo: dict, excluir: Optional[str], or
     return n
 
 
+def _cupos_de_la_ausencia(a, ev: dict, claves: set):
+    """(cupo, huecos) de los resultados de la política que cuentan esta ausencia."""
+    estado = getattr(a.status, "value", a.status)
+    aus = ev["contexto"].get("_ausencia") or {}
+    for c in ev["resultado"].get("propios") or []:
+        if c.get("tipo") != TIPO or c.get("clave") not in claves:
+            continue
+        if estado not in [getattr(x, "value", x) for x in _estados_que_cuentan(c)]:
+            continue
+        huecos = huecos_de(c, aus)
+        if huecos:
+            yield c, huecos
+
+
+def _sembrar_ausencia_en_cupo(db: Session, a, c: dict, huecos: list) -> int:
+    """Reserva (`ocupa`) las plazas del cupo para una ausencia existente y recuenta. Confirma."""
+    n = 0
+    with seccion(db):
+        _asegurar(db, a.organization_id, c["clave"], huecos, int(c.get("maximo") or 0))
+        for h in _bloquear(db, [(c["clave"], huecos)]):
+            if db.query(ReservaDeCupo.id).filter(ReservaDeCupo.hueco_id == h.id,
+                                                 ReservaDeCupo.absence_id == a.id).first() is None:
+                db.add(ReservaDeCupo(id=str(uuid.uuid4()), organization_id=a.organization_id, hueco_id=h.id,
+                                     absence_id=a.id, estado="ocupa", por_encima=False,
+                                     pedida_en=a.requested_at or a.created_at or ahora()))
+                n += 1
+        db.flush()
+        for hid, k in _ocupan(db, [h.id for h in _bloquear(db, [(c["clave"], huecos)])]).items():
+            db.query(HuecoDeCupo).filter(HuecoDeCupo.id == hid).update({"ocupadas": k})
+        db.commit()
+    return n
+
+
 def sembrar_politica(db: Session, politica: dict) -> int:
     """Al publicar una política con cupos: cuenta en ellos las ausencias que ya
     existen (de hoy en adelante). Confirma."""
@@ -245,28 +278,8 @@ def sembrar_politica(db: Session, politica: dict) -> int:
         if getattr(a.status, "value", a.status) not in ("approved", "pending"):
             continue
         ev = politicas.evaluar(db, "ausencias", a, organization_id=a.organization_id)
-        aus = ev["contexto"].get("_ausencia") or {}
-        for c in ev["resultado"].get("propios") or []:
-            if c.get("tipo") != TIPO or c.get("clave") not in claves:
-                continue
-            if getattr(a.status, "value", a.status) not in [getattr(x, "value", x) for x in _estados_que_cuentan(c)]:
-                continue
-            huecos = huecos_de(c, aus)
-            if not huecos:
-                continue
-            with seccion(db):
-                _asegurar(db, a.organization_id, c["clave"], huecos, int(c.get("maximo") or 0))
-                for h in _bloquear(db, [(c["clave"], huecos)]):
-                    if db.query(ReservaDeCupo.id).filter(ReservaDeCupo.hueco_id == h.id,
-                                                         ReservaDeCupo.absence_id == a.id).first() is None:
-                        db.add(ReservaDeCupo(id=str(uuid.uuid4()), organization_id=a.organization_id, hueco_id=h.id,
-                                             absence_id=a.id, estado="ocupa", por_encima=False,
-                                             pedida_en=a.requested_at or a.created_at or ahora()))
-                        n += 1
-                db.flush()
-                for hid, k in _ocupan(db, [h.id for h in _bloquear(db, [(c["clave"], huecos)])]).items():
-                    db.query(HuecoDeCupo).filter(HuecoDeCupo.id == hid).update({"ocupadas": k})
-                db.commit()
+        for c, huecos in _cupos_de_la_ausencia(a, ev, claves):
+            n += _sembrar_ausencia_en_cupo(db, a, c, huecos)
     return n
 
 
@@ -278,6 +291,61 @@ def _si_lleno(cupo: dict) -> str:
     if "waitlist" in tipos:
         return "esperar"
     return "exceder"
+
+
+#: Gravedad de lo que pasa si un cupo está lleno (de más a menos): manda la primera.
+_GRAVEDAD_SI_LLENO = ("bloquear", "esperar", "exceder")
+
+
+def _cada_hueco(peticiones: list[dict], por_clave: dict):
+    """(petición, fecha, turno, grupo, fila del hueco) de todas las peticiones, en orden."""
+    for p in peticiones:
+        for f, t, g in p["huecos"]:
+            yield p, f, t, g, por_clave[(p["cupo"]["clave"], f, t, g)]
+
+
+def _sembrar_huecos_nuevos(db: Session, peticiones: list[dict], por_clave: dict, filas: list,
+                           absence_id: str, org: Optional[str]) -> None:
+    """Plazas recién creadas (sin ninguna reserva): cuentan las ausencias que ya había."""
+    con_reservas = {hid for (hid,) in db.query(ReservaDeCupo.hueco_id).filter(
+        ReservaDeCupo.hueco_id.in_([h.id for h in filas])).distinct()}
+    for p, _f, _t, _g, h in _cada_hueco(peticiones, por_clave):
+        if h.id not in con_reservas:
+            _sembrar(db, h, p["cupo"], absence_id, org)
+            con_reservas.add(h.id)
+
+
+def _llenos_y_peor(peticiones: list[dict], por_clave: dict, ocupan: dict) -> tuple[list, Optional[tuple]]:
+    """Fija la capacidad de cada plaza y devuelve las llenas y (acción, cupo) más grave."""
+    llenos, peor = [], None
+    for p, f, t, g, h in _cada_hueco(peticiones, por_clave):
+        maximo = int(p["cupo"].get("maximo") or 0)
+        h.capacidad = maximo
+        if ocupan.get(h.id, 0) < maximo:
+            continue
+        llenos.append({"clave": h.clave, "fecha": f.isoformat(), "turno": t or None, "grupo": g or None,
+                       "ocupadas": ocupan.get(h.id, 0), "maximo": maximo})
+        accion = _si_lleno(p["cupo"])
+        if peor is None or _GRAVEDAD_SI_LLENO.index(accion) < _GRAVEDAD_SI_LLENO.index(peor[0]):
+            peor = (accion, p["cupo"])
+    return llenos, peor
+
+
+def _guardar_reservas(db: Session, peticiones: list[dict], por_clave: dict, ocupan: dict, estado: str,
+                      absence_id: str, pedida_en: datetime, org: Optional[str]) -> None:
+    """Crea o actualiza la reserva de la ausencia en cada plaza y recuenta las ocupadas."""
+    for p, _f, _t, _g, h in _cada_hueco(peticiones, por_clave):
+        existente = db.query(ReservaDeCupo).filter(ReservaDeCupo.hueco_id == h.id,
+                                                   ReservaDeCupo.absence_id == absence_id).first()
+        encima = estado == "ocupa" and ocupan.get(h.id, 0) >= int(p["cupo"].get("maximo") or 0)
+        if existente is None:
+            db.add(ReservaDeCupo(id=str(uuid.uuid4()), organization_id=org, hueco_id=h.id,
+                                 absence_id=absence_id, estado=estado, pedida_en=pedida_en, por_encima=encima))
+        else:
+            existente.estado, existente.por_encima = estado, encima
+        if estado == "ocupa":
+            ocupan[h.id] = ocupan.get(h.id, 0) + 1
+            h.ocupadas = ocupan[h.id]
 
 
 def reservar(db: Session, absence_id: str, pedida_en: datetime, peticiones: list[dict],
@@ -296,47 +364,14 @@ def reservar(db: Session, absence_id: str, pedida_en: datetime, peticiones: list
             _asegurar(db, org, p["cupo"]["clave"], p["huecos"], int(p["cupo"].get("maximo") or 0))
         filas = _bloquear(db, [(p["cupo"]["clave"], p["huecos"]) for p in peticiones])
         por_clave = {(h.clave, h.fecha, h.turno, h.grupo): h for h in filas}
-        # Plazas recién creadas (sin ninguna reserva): cuentan las ausencias que ya había.
-        con_reservas = {hid for (hid,) in db.query(ReservaDeCupo.hueco_id).filter(
-            ReservaDeCupo.hueco_id.in_([h.id for h in filas])).distinct()}
-        for p in peticiones:
-            for f, t, g in p["huecos"]:
-                h = por_clave[(p["cupo"]["clave"], f, t, g)]
-                if h.id not in con_reservas:
-                    _sembrar(db, h, p["cupo"], absence_id, org)
-                    con_reservas.add(h.id)
+        _sembrar_huecos_nuevos(db, peticiones, por_clave, filas, absence_id, org)
         ocupan = _ocupan(db, [h.id for h in filas], excluir=absence_id)
-        llenos, peor = [], None
-        for p in peticiones:
-            maximo = int(p["cupo"].get("maximo") or 0)
-            for f, t, g in p["huecos"]:
-                h = por_clave[(p["cupo"]["clave"], f, t, g)]
-                h.capacidad = maximo
-                if ocupan.get(h.id, 0) >= maximo:
-                    llenos.append({"clave": h.clave, "fecha": f.isoformat(), "turno": t or None, "grupo": g or None,
-                                   "ocupadas": ocupan.get(h.id, 0), "maximo": maximo})
-                    accion = _si_lleno(p["cupo"])
-                    if peor is None or ("bloquear", "esperar", "exceder").index(accion) < \
-                            ("bloquear", "esperar", "exceder").index(peor[0]):
-                        peor = (accion, p["cupo"])
+        llenos, peor = _llenos_y_peor(peticiones, por_clave, ocupan)
         if peor and peor[0] == "bloquear":
             db.commit()
             return {"resultado": "lleno", "llenos": llenos, "cupo": peor[1]}
         estado = "espera" if peor and peor[0] == "esperar" else "ocupa"
-        for p in peticiones:
-            for f, t, g in p["huecos"]:
-                h = por_clave[(p["cupo"]["clave"], f, t, g)]
-                existente = db.query(ReservaDeCupo).filter(ReservaDeCupo.hueco_id == h.id,
-                                                           ReservaDeCupo.absence_id == absence_id).first()
-                encima = estado == "ocupa" and ocupan.get(h.id, 0) >= int(p["cupo"].get("maximo") or 0)
-                if existente is None:
-                    db.add(ReservaDeCupo(id=str(uuid.uuid4()), organization_id=org, hueco_id=h.id,
-                                         absence_id=absence_id, estado=estado, pedida_en=pedida_en, por_encima=encima))
-                else:
-                    existente.estado, existente.por_encima = estado, encima
-                if estado == "ocupa":
-                    ocupan[h.id] = ocupan.get(h.id, 0) + 1
-                    h.ocupadas = ocupan[h.id]
+        _guardar_reservas(db, peticiones, por_clave, ocupan, estado, absence_id, pedida_en, org)
         db.commit()
         return {"resultado": estado, "llenos": llenos, "cupo": peor[1] if peor else None}
 

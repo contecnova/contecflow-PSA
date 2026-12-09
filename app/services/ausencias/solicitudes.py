@@ -105,25 +105,19 @@ def _hora(v, nombre: str) -> Optional[time]:
         raise error_con_codigo(422, "hora_no_valida_en", nombre=nombre)
 
 
-def construir(db: Session, usuario, datos: dict, a: Optional[Absence] = None) -> Absence:
-    """Una ausencia (nueva y SIN guardar, o la existente con los cambios) desde
-    los datos de la pantalla o del API antiguo (`type`, `start_date`, `end_date`, `reason`)."""
+def _validar_sustituto(db: Session, usuario, a: Optional[Absence], sustituto: Optional[str]) -> None:
+    """El sustituto, si se indica, no puede ser la propia persona y debe estar activo."""
     from app.models.user import User
-    tipo = catalogo.resolver_tipo(db, tipo_id=datos.get("absence_type_id") or datos.get("tipo_id"),
-                                  clave=datos.get("type"))
-    inicio, fin = _fecha(datos.get("start_date"), "inicio"), _fecha(datos.get("end_date"), "fin")
-    if fin < inicio:
-        raise error_con_codigo(400, "fecha_fin_anterior_a_inicio", detail="La fecha de fin no puede ser anterior a la de inicio")
-    sustituto = datos.get("substitute_id") or None
-    if sustituto:
-        if sustituto == (a.user_id if a else usuario.id):
-            raise error_con_codigo(422, "sustituto_uno_mismo")
-        if db.query(User.id).filter(User.id == sustituto, User.is_active.is_(True)).first() is None:
-            raise error_con_codigo(422, "sustituto_no_valido")
-    turno = datos.get("shift_id") or None
-    if turno:
-        from app.services.ausencias import turnos
-        turnos.turno(db, turno)
+    if not sustituto:
+        return
+    if sustituto == (a.user_id if a else usuario.id):
+        raise error_con_codigo(422, "sustituto_uno_mismo")
+    if db.query(User.id).filter(User.id == sustituto, User.is_active.is_(True)).first() is None:
+        raise error_con_codigo(422, "sustituto_no_valido")
+
+
+def _horas_y_franja(datos: dict) -> tuple:
+    """(horas, hora de inicio, hora de fin) validadas: horas > 0 y franja completa y no vacía."""
     horas = datos.get("hours")
     if horas not in (None, "") and float(horas) <= 0:
         raise error_con_codigo(422, "horas_mayor_que_cero", detail="Las horas tienen que ser más de 0")
@@ -132,6 +126,11 @@ def construir(db: Session, usuario, datos: dict, a: Optional[Absence] = None) ->
         raise error_con_codigo(422, "indica_hora_inicio_y_fin")
     if h_ini is not None and h_ini == h_fin:
         raise error_con_codigo(422, "franja_misma_hora")
+    return horas, h_ini, h_fin
+
+
+def _modo_de_peticion(datos: dict, tipo, horas, h_ini: Optional[time]) -> str:
+    """`dias` u `horas`, comprobando que el tipo admite ese modo (y el medio día)."""
     permitidos = catalogo.modos_de(tipo)
     solo_horas = "dias" not in permitidos and "medio_dia" not in permitidos
     modo = datos.get("modo") or ("horas" if (h_ini is not None or horas not in (None, "") or solo_horas) else "dias")
@@ -146,6 +145,25 @@ def construir(db: Session, usuario, datos: dict, a: Optional[Absence] = None) ->
         raise error_con_codigo(422, "tipo_no_se_pide_por_medio_dia", tipo=tipo.nombre)
     if modo == "horas" and h_ini is None and horas in (None, ""):
         raise error_con_codigo(422, "por_horas_indica_franja")
+    return modo
+
+
+def construir(db: Session, usuario, datos: dict, a: Optional[Absence] = None) -> Absence:
+    """Una ausencia (nueva y SIN guardar, o la existente con los cambios) desde
+    los datos de la pantalla o del API antiguo (`type`, `start_date`, `end_date`, `reason`)."""
+    tipo = catalogo.resolver_tipo(db, tipo_id=datos.get("absence_type_id") or datos.get("tipo_id"),
+                                  clave=datos.get("type"))
+    inicio, fin = _fecha(datos.get("start_date"), "inicio"), _fecha(datos.get("end_date"), "fin")
+    if fin < inicio:
+        raise error_con_codigo(400, "fecha_fin_anterior_a_inicio", detail="La fecha de fin no puede ser anterior a la de inicio")
+    sustituto = datos.get("substitute_id") or None
+    _validar_sustituto(db, usuario, a, sustituto)
+    turno = datos.get("shift_id") or None
+    if turno:
+        from app.services.ausencias import turnos
+        turnos.turno(db, turno)
+    horas, h_ini, h_fin = _horas_y_franja(datos)
+    modo = _modo_de_peticion(datos, tipo, horas, h_ini)
     if a is None:
         a = Absence(id=None, user_id=usuario.id, organization_id=getattr(usuario, "organization_id", None),
                     status=AbsenceStatus.pending, is_active=True)

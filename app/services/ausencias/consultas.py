@@ -93,44 +93,64 @@ def _puede_gestionar(db: Session, usuario, a: Absence) -> bool:
         return False
 
 
-def bandeja(db: Session, usuario) -> list[dict]:
-    """Lo que este usuario tiene que decidir: las solicitudes `leave` en las que
-    le toca el paso actual (motor de aprobaciones) y, sin flujo, las pendientes
-    de quien depende de él. Con la explicación de las políticas y el impacto en
-    la cobertura de los turnos afectados."""
-    from app.services.absence_service import serialize_absence
-    from app.services.approval_engine._base import responsable_de_nivel
-    from app.services.approval_engine import fuentes
+def _pendientes_con_flujo(db: Session, usuario) -> list[dict]:
+    """Solicitudes `leave` del motor de aprobaciones en las que le toca el paso actual (no las suyas)."""
     from app.services.approval_engine.requests import get_pending_for_user
-    from app.services.ausencias import reglas, turnos
-    salida, vistas = [], set()
+    salida = []
     for req, paso in get_pending_for_user(db, usuario):
         if req.entity_type != "leave":
             continue
         a = db.query(Absence).filter(Absence.id == req.entity_id).first()
         if a is None or a.user_id == usuario.id:
             continue
-        vistas.add(a.id)
         salida.append({"solicitud_id": req.id, "paso": paso.name, "a": a})
-    if _rol(usuario) in ("admin", "hr", "pm", "team_lead") or usuario.is_superadmin:
-        for a in db.query(Absence).filter(Absence.status == AbsenceStatus.pending, Absence.is_active.is_(True)).all():
-            if a.id in vistas or a.user_id == usuario.id or fuentes.estado(db, "leave", a.id) is not None:
-                continue
-            if _rol(usuario) not in ("admin", "hr") and responsable_de_nivel(db, a.user_id, 1) != usuario.id:
-                continue
-            salida.append({"solicitud_id": None, "paso": None, "a": a})
+    return salida
+
+
+def _pendientes_sin_flujo(db: Session, usuario, vistas: set) -> list[dict]:
+    """Ausencias pendientes sin flujo: todas para RRHH/admin; para los demás, las de quien depende de él."""
+    from app.services.approval_engine._base import responsable_de_nivel
+    from app.services.approval_engine import fuentes
+    if _rol(usuario) not in ("admin", "hr", "pm", "team_lead") and not usuario.is_superadmin:
+        return []
+    salida = []
+    for a in db.query(Absence).filter(Absence.status == AbsenceStatus.pending, Absence.is_active.is_(True)).all():
+        if a.id in vistas or a.user_id == usuario.id or fuentes.estado(db, "leave", a.id) is not None:
+            continue
+        if _rol(usuario) not in ("admin", "hr") and responsable_de_nivel(db, a.user_id, 1) != usuario.id:
+            continue
+        salida.append({"solicitud_id": None, "paso": None, "a": a})
+    return salida
+
+
+def _impacto_en_turnos(db: Session, a: Absence, ctx: dict) -> list[dict]:
+    """Las celdas de cobertura de los turnos que la ausencia deja (si el rango cabe en un cuadrante)."""
+    from app.services.ausencias import turnos
+    con_turno = [d for d in ctx["_ausencia"]["dias"] if d.get("turno")]
+    if not con_turno:
+        return []
+    d0, d1 = min(d["fecha"] for d in con_turno), max(d["fecha"] for d in con_turno)
+    if (d1 - d0).days >= turnos.MAX_DIAS_DE_CUADRANTE:
+        return []
+    mios = {(d["fecha"].isoformat(), d["turno"]) for d in con_turno}
+    c = turnos.cobertura(db, d0, d1, simular={"user_id": a.user_id, "dias": con_turno})
+    return [y for y in c["celdas"] if (y["fecha"], y["turno_id"]) in mios]
+
+
+def bandeja(db: Session, usuario) -> list[dict]:
+    """Lo que este usuario tiene que decidir: las solicitudes `leave` en las que
+    le toca el paso actual (motor de aprobaciones) y, sin flujo, las pendientes
+    de quien depende de él. Con la explicación de las políticas y el impacto en
+    la cobertura de los turnos afectados."""
+    from app.services.absence_service import serialize_absence
+    from app.services.ausencias import reglas
+    salida = _pendientes_con_flujo(db, usuario)
+    salida += _pendientes_sin_flujo(db, usuario, {x["a"].id for x in salida})
     filas = []
     for x in salida:
         a = x["a"]
         ctx = reglas.contexto(db, a)
-        con_turno = [d for d in ctx["_ausencia"]["dias"] if d.get("turno")]
-        impacto = []
-        if con_turno:
-            d0, d1 = min(d["fecha"] for d in con_turno), max(d["fecha"] for d in con_turno)
-            if (d1 - d0).days < turnos.MAX_DIAS_DE_CUADRANTE:
-                mios = {(d["fecha"].isoformat(), d["turno"]) for d in con_turno}
-                c = turnos.cobertura(db, d0, d1, simular={"user_id": a.user_id, "dias": con_turno})
-                impacto = [y for y in c["celdas"] if (y["fecha"], y["turno_id"]) in mios]
+        impacto = _impacto_en_turnos(db, a, ctx)
         filas.append({"solicitud_id": x["solicitud_id"], "paso": x["paso"], "sin_flujo": x["solicitud_id"] is None,
                       "ausencia": serialize_absence(a, usuario, db), "explicacion": _explicacion(db, usuario, a),
                       "impacto": impacto, "companeros_ausentes": ctx["companeros_ausentes"],

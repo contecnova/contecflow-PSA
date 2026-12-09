@@ -191,23 +191,13 @@ def puede_subir(db: Session, usuario, a: Absence) -> bool:
 
 # ── Subir ────────────────────────────────────────────────────────────────────
 
-def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, content_type: str, contenido: bytes,
-          sustituye_a: Optional[str] = None, nota: Optional[str] = None, ip: Optional[str] = None) -> dict:
+def _comprobar_fichero(db: Session, usuario, a: Absence, nombre: str, content_type: str, contenido: bytes) -> str:
+    """Tamaño máximo, tipo permitido y antivirus. Devuelve el veredicto del antivirus."""
     from app.core.config import settings
     from app.core.uploads import validate_upload
-    from app.models.documents import Document, DocumentVersion
     from app.services.audit import audit_log
-    from app.services.documentos.tipos import tipo_de_clave
     from app.services.collaboration._storage import scan_with_av
-    from app.services.s3_service import file_storage
     from app.services.settings_service import get_runtime_int
-    if not puede_subir(db, usuario, a):
-        raise error(403, "adjuntar_solo_persona_rrhh_responsable_admin")
-    if a.status == AbsenceStatus.cancelled:
-        raise error(400, "ausencia_cancelada")
-    tipo = db.query(TipoDeDocumentoDeAusencia).filter(TipoDeDocumentoDeAusencia.id == tipo_id).first()
-    if tipo is None:
-        raise error(422, "elige_tipo_de_documento")
     maximo = (get_runtime_int(db, "MAX_FILE_SIZE_MB", a.organization_id) or settings.MAX_FILE_SIZE_MB) * 1024 * 1024
     if len(contenido) > maximo:
         raise error(413, "fichero_demasiado_grande", detail=f"El archivo supera el máximo de {maximo // (1024 * 1024)} MB", max=maximo // (1024 * 1024))
@@ -217,12 +207,47 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
         audit_log(db, usuario, "UPLOAD_BLOCKED", "absence_document", a.id, nombre, metadata={"antivirus": detalle})
         db.commit()
         raise error(422, "antivirus_bloqueado")
-    previo = None
-    if sustituye_a:
-        previo = db.query(DocumentoDeAusencia).filter(DocumentoDeAusencia.id == sustituye_a,
-                                                      DocumentoDeAusencia.absence_id == a.id).first()
-        if previo is None:
-            raise error(404, "no_encontrado", detail="El documento a sustituir no existe", que="documento")
+    return av
+
+
+def _documento_a_sustituir(db: Session, a: Absence, sustituye_a: Optional[str]) -> Optional[DocumentoDeAusencia]:
+    """El documento de esta ausencia que se sustituye (404 si no existe), o None si es nuevo."""
+    if not sustituye_a:
+        return None
+    previo = db.query(DocumentoDeAusencia).filter(DocumentoDeAusencia.id == sustituye_a,
+                                                  DocumentoDeAusencia.absence_id == a.id).first()
+    if previo is None:
+        raise error(404, "no_encontrado", detail="El documento a sustituir no existe", que="documento")
+    return previo
+
+
+def _entregar_requisito(db: Session, a: Absence, tipo: TipoDeDocumentoDeAusencia,
+                        fila: DocumentoDeAusencia) -> Optional[RequisitoDeAusencia]:
+    """Marca como entregado el requisito pendiente o vencido más urgente de ese tipo y lo enlaza."""
+    req = db.query(RequisitoDeAusencia).filter(
+        RequisitoDeAusencia.absence_id == a.id, RequisitoDeAusencia.tipo_id == tipo.id,
+        RequisitoDeAusencia.estado.in_(("pendiente", "vencido"))).order_by(RequisitoDeAusencia.vence).first()
+    if req is not None:
+        req.estado = "entregado"
+        fila.requisito_id = req.id
+    return req
+
+
+def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, content_type: str, contenido: bytes,
+          sustituye_a: Optional[str] = None, nota: Optional[str] = None, ip: Optional[str] = None) -> dict:
+    from app.models.documents import Document, DocumentVersion
+    from app.services.audit import audit_log
+    from app.services.documentos.tipos import tipo_de_clave
+    from app.services.s3_service import file_storage
+    if not puede_subir(db, usuario, a):
+        raise error(403, "adjuntar_solo_persona_rrhh_responsable_admin")
+    if a.status == AbsenceStatus.cancelled:
+        raise error(400, "ausencia_cancelada")
+    tipo = db.query(TipoDeDocumentoDeAusencia).filter(TipoDeDocumentoDeAusencia.id == tipo_id).first()
+    if tipo is None:
+        raise error(422, "elige_tipo_de_documento")
+    av = _comprobar_fichero(db, usuario, a, nombre, content_type, contenido)
+    previo = _documento_a_sustituir(db, a, sustituye_a)
     version = (previo.version + 1) if previo else 1
     doc = Document(id=str(uuid.uuid4()), organization_id=a.organization_id,
                    title=f"{tipo.nombre} · {a.start_date}"[:255],
@@ -244,12 +269,7 @@ def subir(db: Session, usuario, a: Absence, *, tipo_id: str, nombre: str, conten
                                    nota=(nota or None) and nota[:500], subido_por=usuario.id)
         if previo is not None:
             previo.estado = "sustituido"
-        req = db.query(RequisitoDeAusencia).filter(
-            RequisitoDeAusencia.absence_id == a.id, RequisitoDeAusencia.tipo_id == tipo.id,
-            RequisitoDeAusencia.estado.in_(("pendiente", "vencido"))).order_by(RequisitoDeAusencia.vence).first()
-        if req is not None:
-            req.estado = "entregado"
-            fila.requisito_id = req.id
+        req = _entregar_requisito(db, a, tipo, fila)
         db.add(fila)
         _evento(db, a, "documento", usuario.id, documento=tipo.nombre, version=version, sustituye=bool(previo),
                 requisito=req.id if req else None)
