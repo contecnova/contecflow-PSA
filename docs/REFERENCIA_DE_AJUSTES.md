@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **881 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **883 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 45: +2 `TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`; antes 881; PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -921,6 +921,8 @@ Valores por defecto de la plataforma. Cada empresa activa el módulo (desactivad
 | `TICKET_PR_MAX_REPO_MB` | `200` | Tamaño máximo del repositorio sin comprimir entregado al agente (MB). |
 | `TICKET_PR_MAX_CHANGED_FILES` | `50` | Por encima de este número de ficheros modificados se bloquea la PR. |
 | `TICKET_PR_MAX_DIFF_KB` | `512` | Por encima de este tamaño de contenido modificado se bloquea la PR (KB). |
+| `TICKET_PR_DOWNLOAD_MODE` | `archive` | Cómo se baja el código (PENDIENTE 45): `archive` (archivo del commit por la API del proveedor) o `partial_clone` (git sin historia ni contenidos y solo las rutas de cada repositorio; para repositorios grandes). La empresa lo cambia en Configuración › Del ticket al PR y cada repositorio puede tener el suyo. |
+| `TICKET_PR_CLONE_TIMEOUT_S` | `300` | Tiempo máximo del clonado parcial (s); al pasarlo se para y la ejecución falla con `ticket_pr_git_clonado_tiempo`. La empresa lo ajusta entre 10 y 3600 (`limits.clone_timeout_s`). |
 
 **Conectores del marketplace (`config_groups/conectores_config.py`, 09-12-2026, PENDIENTE 42, docs/integraciones/CONECTORES_MARKETPLACE.md) — 16 variables**
 

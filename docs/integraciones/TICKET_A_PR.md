@@ -1,6 +1,7 @@
 # Del ticket al PR: agente de código que propone el arreglo como pull request
 
-23-11-2026 · migración `203_ticket_a_pr` · módulo **opcional por empresa, apagado por defecto**.
+23-11-2026 · migración `203_ticket_a_pr` · módulo **opcional por empresa, apagado por defecto**. GitLab completo y
+repositorios grandes: 09-12-2026, PENDIENTE 45, migración `300_ticket_a_pr_gitlab_y_repos_grandes` (§13).
 
 Desde un ticket, un bug o una tarea, una persona con la capacidad adecuada lanza un agente de código contra el repositorio del cliente. El agente propone qué va a cambiar (plan de solo lectura), una persona lo aprueba, el agente aplica el cambio en un contenedor aislado, contecflow comprueba el diff y abre un pull request (GitHub) o un merge request (GitLab). El PR va unido a un cambio ITSM que pasa por el CAB: **el merge solo se habilita cuando el cambio está aprobado y lo hace siempre una persona. contecflow nunca fusiona.**
 
@@ -43,7 +44,8 @@ Estados de una ejecución: `queued_plan` → `planning` → `awaiting_approval` 
 | Motor | `app/services/ticket_a_pr/motor.py` | Interfaz `MotorDeAgente` (`planificar`, `construir`, `ejecutar_tests`), registro `MOTORES` y `MotorSimulado` (tests) |
 | OpenCode | `app/services/ticket_a_pr/opencode.py` | Primer motor: configuración y permisos de OpenCode, variables del modelo, lectura de eventos (texto, tokens, coste) |
 | Aislamiento | `app/services/ticket_a_pr/sandbox.py` | Contenedor efímero por fase, red interna con proxy de salida con lista blanca, límites y limpieza |
-| Git | `app/services/ticket_a_pr/git_clientes.py` | Interfaz `ClienteGit`; GitHub App (token de instalación de alcance mínimo) y GitLab (token de proyecto); `ClienteGitSimulado` (tests) |
+| Git | `app/services/ticket_a_pr/git_clientes.py` | Interfaz única de proveedor `ClienteGit` (petición con código de error, descarga por estrategia, CI del commit, comentarios); GitHub App (token de instalación de alcance mínimo) y GitLab (token de proyecto, gitlab.com o autoalojado) solo ponen sus rutas y cabeceras; `ClienteGitSimulado` (tests) |
+| Clonado | `app/services/ticket_a_pr/clonado.py` | Clonado parcial común a los proveedores para repositorios grandes (`--filter=blob:none`, sparse), con tamaño y tiempo máximos (§13) |
 | Diff | `app/services/ticket_a_pr/diff.py` | Árboles en memoria desde tar, ignorados, comparación, ficheros protegidos, detector de secretos, límites |
 | Instrucción | `app/services/ticket_a_pr/instruccion.py` | Instrucción desde el ticket con los datos personales ocultos; plantillas |
 | Flujo | `app/services/ticket_a_pr/servicio.py` | Lanzar, PLAN, aprobación, BUILD, PR, cambio, CAB, sincronización, cancelación, límites, coste, auditoría |
@@ -87,13 +89,14 @@ La visibilidad del origen manda: una ejecución se ve si se ve su ticket (`scope
 
 - **Módulo**: encender o apagar (módulo `ticket_pr` de *Gobernanza IA → Módulos*; sin fila, apagado). Uso de hoy.
 - **Motor y modelo**: motor (`opencode`), imagen y **versión fijada** (o `sha256:…`); proveedor de IA (el de la empresa por defecto o uno elegido) y modelo (vacío: el del proveedor).
-- **Credenciales Git** (cifradas; se escriben, nunca se leen): `github_app_id`, `github_installation_id`, `github_private_key`, `github_api_url`, `gitlab_base_url`, `gitlab_token` (`PUT /settings/integrations/ticket_pr/{campo}`, auditado en `settings_audit`). Sin respaldo global: cada empresa las suyas.
-- **Repositorios permitidos por proyecto**: proveedor, `owner/repo` (o ruta del proyecto de GitLab), rama base por defecto y orden de tests.
+- **Credenciales Git** (cifradas; se escriben, nunca se leen): `github_app_id`, `github_installation_id`, `github_private_key`, `github_api_url`, `gitlab_base_url` (gitlab.com o la instancia autoalojada, también bajo una subruta: `https://git.empresa.com/gitlab`), `gitlab_token` (`PUT /settings/integrations/ticket_pr/{campo}`, auditado en `settings_audit`). Sin respaldo global: cada empresa las suyas. Una instancia en la red interna se declara en `OUTBOUND_PRIVATE_HOSTS_ALLOWED` (guardia de salidas).
+- **Repositorios permitidos por proyecto**: proveedor, `owner/repo` (o ruta del proyecto de GitLab, `grupo/subgrupo/proyecto`), rama base por defecto, orden de tests y, para los grandes, **descarga** (`archive` o `partial_clone`; vacío: la de la empresa) y **rutas** del clonado parcial (§13).
 - **Seguridad**: ficheros protegidos adicionales, salida extra (hosts), órdenes de shell permitidas, ejecutar tests y bloquear si fallan, plan por otra persona, tipo de cambio (`normal` o `standard_if_fits` con el id del modelo del catálogo).
+- **Descarga del código** de la empresa (`download_mode`: `archive` por defecto, o `partial_clone`) y su tiempo máximo (`limits.clone_timeout_s`, 10–3600 s).
 - **Límites** (en rangos) y **plantillas de instrucción** (marcadores `{repo}`, `{rama}`, `{tipo}`, `{codigo}`, `{titulo}`, `{descripcion}`; en build, `{instruccion}` y `{plan}`).
 - **Prueba de conexión** y **coste por proyecto** (30 días).
 
-Valores de la plataforma (`.env`, README «Runtime settings»): `TICKET_PR_ENGINE_IMAGE`, `TICKET_PR_ENGINE_VERSION`, `TICKET_PR_ENGINE_EGRESS_HOSTS`, `TICKET_PR_EGRESS_PROXY_IMAGE`, `TICKET_PR_HELPER_IMAGE`, `TICKET_PR_DOCKER_BIN`, `TICKET_PR_CPUS`, `TICKET_PR_MEMORY_MB`, `TICKET_PR_PIDS_LIMIT`, `TICKET_PR_PLAN_TIMEOUT_MIN`, `TICKET_PR_BUILD_TIMEOUT_MIN`, `TICKET_PR_MAX_RUNS_PER_DAY`, `TICKET_PR_MAX_COST_PER_DAY_USD`, `TICKET_PR_MAX_CONCURRENT`, `TICKET_PR_MAX_REPO_MB`, `TICKET_PR_MAX_CHANGED_FILES`, `TICKET_PR_MAX_DIFF_KB`.
+Valores de la plataforma (`.env`, README «Runtime settings»): `TICKET_PR_ENGINE_IMAGE`, `TICKET_PR_ENGINE_VERSION`, `TICKET_PR_ENGINE_EGRESS_HOSTS`, `TICKET_PR_EGRESS_PROXY_IMAGE`, `TICKET_PR_HELPER_IMAGE`, `TICKET_PR_DOCKER_BIN`, `TICKET_PR_CPUS`, `TICKET_PR_MEMORY_MB`, `TICKET_PR_PIDS_LIMIT`, `TICKET_PR_PLAN_TIMEOUT_MIN`, `TICKET_PR_BUILD_TIMEOUT_MIN`, `TICKET_PR_MAX_RUNS_PER_DAY`, `TICKET_PR_MAX_COST_PER_DAY_USD`, `TICKET_PR_MAX_CONCURRENT`, `TICKET_PR_MAX_REPO_MB`, `TICKET_PR_MAX_CHANGED_FILES`, `TICKET_PR_MAX_DIFF_KB`, `TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`.
 
 ## 6. Preparar GitHub o GitLab (lo hace el cliente)
 
@@ -107,7 +110,8 @@ Valores de la plataforma (`.env`, README «Runtime settings»): `TICKET_PR_ENGIN
 
 1. Token de acceso de proyecto con rol **Developer** y alcance `api` (caducidad corta).
 2. Rama base protegida: *Allowed to push: No one* (o Maintainers), *Allowed to merge: Maintainers*.
-3. En *Settings → Merge requests*: **Pipelines must succeed**. contecflow publica el estado `contecflow/cab` como estado de commit y abre el MR como «Draft:», que GitLab no deja fusionar hasta que contecflow lo quita al aprobarse el cambio.
+3. En *Settings → Merge requests*: **Pipelines must succeed**. contecflow publica el estado `contecflow/cab` como estado de commit (GitLab lo muestra como una pipeline externa) y abre el MR como «Draft:», que GitLab no deja fusionar hasta que contecflow lo quita al aprobarse el cambio. **Comprobado el 09-12-2026 contra GitLab CE 17.11.7** (`tests/docker/test_ticket_a_pr_gitlab_docker.py`): con el borrador y `contecflow/cab` pendiente, ni root puede fusionar; con `success` y sin borrador, sí.
+4. Opcional, para que el MR fusionado o cerrado y la CI lleguen al momento (sin webhook, la sincronización periódica cada 5 min): *Settings → Webhooks* con la dirección de la empresa `/api/v1/git/webhooks/gitlab/{empresa}`, el **secreto de la empresa** (*Credenciales → Inbound webhooks → `gitlab_secret`*, el mismo de la integración Git) y los eventos **Merge request** y **Pipeline**. En GitHub, `/api/v1/git/webhooks/github/{empresa}` con los eventos *Pull requests* y *Statuses*.
 
 ## 7. GRC
 
@@ -154,9 +158,9 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
 1. **OpenCode** en la versión que se fije: que `opencode run --agent plan|build --format json --model <p>/<m> "<instrucción>"` funciona dentro de la imagen como `ENTRYPOINT`; que lee `OPENCODE_CONFIG_CONTENT`; los nombres exactos de las claves de `permission` (`edit`, `bash`, `webfetch`, `websearch`, `external_directory`, `doom_loop`, `read`) y que «deny» corta de verdad; la forma de los eventos JSON (texto final, `tokens`, `cost`); y qué hosts necesita al arrancar (por defecto `models.dev` y `registry.npmjs.org`, `TICKET_PR_ENGINE_EGRESS_HOSTS`).
 2. **Docker**: que el proxy squid (`TICKET_PR_EGRESS_PROXY_IMAGE`, `ubuntu/squid:6.6-24.04_beta`) arranca con `--cap-drop ALL` + `SETUID/SETGID`, `pid_filename none` y la configuración por variable; que el agente sale solo por él (`HTTPS_PROXY`) y que todo lo demás falla; que el contenedor auxiliar (`busybox:1.36.1`) rellena y vacía el volumen; que el usuario 1000 puede escribir en `/workspace` y que la imagen del motor arranca con `--read-only` y `HOME` en tmpfs; la limpieza en todos los caminos (también con el worker caído: contenedores con la etiqueta `contecflow.ticket_pr=1`).
 3. **GitHub**: token de instalación con `repositories` + `permissions`; descarga del `tarball` (redirección a `codeload.github.com`, validada por el guardia SSRF); blobs/árbol/commit/ref; PR; estado `contecflow/cab`; que la regla de la rama bloquea el merge hasta `success`. Para GitHub Enterprise, `github_api_url`.
-4. **GitLab**: `repository/archive.tar.gz?sha=`, API de commits con `start_sha` y `execute_filemode`, MR «Draft:», `statuses` con `name`, y que «Pipelines must succeed» + Draft bloquean el merge; `personal_access_tokens/self` con un token de proyecto en la prueba.
+4. **GitLab**: ~~`repository/archive.tar.gz?sha=`, API de commits con `start_sha` y `execute_filemode`, MR «Draft:», `statuses` con `name`, y que «Pipelines must succeed» + Draft bloquean el merge; `personal_access_tokens/self` con un token de proyecto en la prueba~~ — **verificado el 09-12-2026 contra GitLab CE 17.11.7 en Docker** (§13). Queda gitlab.com (misma API v4) con un token de proyecto real.
 5. **Modelo**: proveedores Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral (nativos en OpenCode) y Azure/Ollama como compatibles con OpenAI (`@ai-sdk/openai-compatible`, que OpenCode instala de npm); Ollama local necesita su host en `OUTBOUND_PRIVATE_HOSTS_ALLOWED` y en la lista blanca.
-6. **Rendimiento**: repositorios grandes (`TICKET_PR_MAX_REPO_MB`), tiempos y memoria reales del agente y de los tests.
+6. **Rendimiento**: repositorios grandes medidos (§13: clonado parcial); quedan los tiempos y la memoria reales del agente y de los tests del repositorio.
 
 ### 11.1 Prueba real del 02-12-2026 (contecnova/contecflow-PSA, Gemini, OpenCode 1.2.10)
 
@@ -177,4 +181,75 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
 
 ## 12. Tests
 
+`tests/test_ticket_a_pr_gitlab.py` (PENDIENTE 45; doble HTTP de la API v4 de GitLab y repositorios git generados):
+cliente GitLab contra la API (MR en borrador, estado, CI, notas, instancia autoalojada bajo subruta, errores con su
+código), flujo completo con GitLab, misma interfaz en GitHub, webhooks con el secreto de la empresa (y otra empresa sin
+tocar), configuración de descarga validada y auditada, clonado parcial medido con tamaño, tiempo y protocolo, y la
+migración 300 ida y vuelta. `tests/docker/test_ticket_a_pr_gitlab_docker.py` (marcados `docker`): contra GitLab CE real.
+
 `tests/test_ticket_a_pr.py` (sin Docker, Git ni modelo): módulo apagado por defecto, sin Docker no se ejecuta, versión fijada, capacidades, credencial delegada vetada, flujo plan → aprobación → build → PR → cambio → CAB (aprueba y rechaza), sin CAB el PR queda pendiente, plan rechazado, plan por otra persona, cancelación, bloqueos (protegidos de fábrica y de la empresa, `.env`, secretos, la clave del modelo, enlaces, binarios, sin cambios, tests que fallan), ignorados, límites diarios de ejecuciones y coste, aislamiento por empresa, repositorio de otro proyecto, datos personales ocultos, configuración auditada y sin secretos, retención, y piezas puras (globs, detector de secretos, rutas del tar, órdenes de Docker, configuración de OpenCode, estado del PR según el cambio).
+
+## 13. GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
+
+**Una sola interfaz de proveedor.** `ClienteGit` tiene todo lo común: la petición HTTP (`_api`: cliente del guardia
+de salidas, espera, y fallo con el código del catálogo y el paso), la descarga por estrategia (`descargar`), el
+estado de la CI (`estado_ci`, que resume con el peor estado) y lo medido de la última descarga. GitHub y GitLab
+solo ponen sus rutas, cabeceras y la forma de cada respuesta. Nada se repite entre los dos.
+
+| Operación | GitHub | GitLab |
+|---|---|---|
+| PR/MR | `POST /pulls` (el merge lo bloquea el estado) | `POST /merge_requests` con «Draft:»; al aprobarse el CAB, sin borrador |
+| Estado del CAB | `POST /statuses/{sha}` (`context`) | `POST /statuses/{sha}` (`name`; pipeline externa) |
+| CI del commit (`ci_state`) | `GET /commits/{sha}/status` sin `contecflow/cab` | `GET /repository/commits/{sha}/statuses` (trabajos de las pipelines y estados externos) sin `contecflow/cab`; un fallo con `allow_failure` no cuenta |
+| Comentario de la decisión del CAB y de la cancelación | `POST /issues/{n}/comments` | `POST /merge_requests/{iid}/notes` |
+| Clonado | `https://github.com/{repo}.git` (Enterprise: sin `/api/v3`), usuario `x-access-token` | `{gitlab_base_url}/{repo}.git`, usuario `oauth2` + token de proyecto |
+
+`ci_state`: `success`, `failed`, `canceled`, `running`, `pending` o `none` (sin CI). Se lee en cada sincronización
+y llega al momento por webhook; sale en el panel del ticket («Estado de la CI»). **No decide nada**: el merge lo
+siguen bloqueando el CAB y las reglas del proveedor.
+
+**Webhooks entrantes con su secreto.** Los mismos de la integración Git (`/api/v1/git/webhooks/{github|gitlab}/{empresa}`,
+secreto por empresa en *Credenciales → Inbound webhooks*, comparación en tiempo constante, recepción anotada y
+auditada en la cadena común): además de lo suyo, `git_service` pasa el evento a `ticket_a_pr.servicio.desde_webhook`
+en la empresa del webhook. MR/PR fusionado o cerrado → `merged`/`closed` al momento (auditado `TICKET_PR_CAB_SYNC`,
+`canal: webhook`); pipeline (GitLab) o estado de commit (GitHub) → `ci_state` (la pipeline externa del propio
+`contecflow/cab` no cuenta). Nunca fusiona ni cambia el CAB. Sin rutas nuevas.
+
+**Repositorios grandes: clonado parcial** (`clonado.py`, común a los dos proveedores). Con `download_mode =
+partial_clone` (de la empresa o del repositorio): `git fetch --depth 1 --filter=blob:none <sha>` (el commit y sus
+árboles, ningún contenido) → si el repositorio tiene **rutas** (sparse, sin cono: los ficheros de la raíz y cada ruta)
+→ `git checkout` (git pide en un lote solo los contenidos que caen dentro). Límites: **tiempo** total
+`limits.clone_timeout_s` (por defecto `TICKET_PR_CLONE_TIMEOUT_S` = 300 s; al pasarlo se mata el grupo de procesos de
+git: `ticket_pr_git_clonado_tiempo`) y **tamaño** `limits.max_repo_mb` sobre lo que queda en disco
+(`ticket_pr_repo_demasiado_grande`). Seguridad: solo `https`; URL validada por el guardia de salidas y la IP fijada
+(`http.curloptResolve`: sin DNS rebinding); sin redirecciones; sin configuración del sistema ni del usuario
+(`GIT_CONFIG_NOSYSTEM`, `GIT_CONFIG_GLOBAL=/dev/null`); sin ganchos, submódulos ni LFS; sin terminal; la credencial
+en `http.extraHeader` por variables `GIT_CONFIG_*` (nunca en la URL ni en los argumentos del proceso, que se ven con
+`ps`); el entorno del proceso solo lleva el proxy y la CA, ningún secreto de la plataforma; el directorio temporal se
+borra siempre. Lo medido de cada descarga (modo, ficheros, MB, segundos) queda en el log de la ejecución. El
+servidor (worker) necesita `git` ≥ 2.37 (ya en la imagen base del backend).
+
+Medido (09-12-2026) con un repositorio grande generado en el test: 2 000 ficheros de código, 12 binarios de 2 MB y una
+segunda versión de los binarios en la historia.
+
+| Descarga | Local (`file://`, `tests/test_ticket_a_pr_gitlab.py`) | GitLab CE 17.11.7 en Docker (`…_docker.py`) |
+|---|---|---|
+| Clonado completo (referencia) | `.git` 48,4 MB en 4,81 s | — |
+| Archivo del commit (`archive`) | — | 24,1 MB en 1,02 s |
+| Clonado parcial, árbol entero | `.git` 24,5 MB (sin contenidos: 0,08 MB), 2 013 ficheros en 2,42 s | `.git` 24,5 MB, 2 013 ficheros en 0,77 s |
+| Clonado parcial, rutas = `src` | `.git` 0,54 MB, 2 001 ficheros en 0,33 s | `.git` 0,54 MB, 2 001 ficheros en 0,54 s |
+
+Es decir: sin historia, la mitad; con rutas, 45 veces menos que el archivo completo. El archivo del proveedor sigue
+siendo el modo por defecto (no necesita `git` y para un repositorio normal es lo más simple).
+
+**Modelo** (migración 300, solo columnas opcionales; ida y vuelta probada en SQLite y PostgreSQL 16):
+`ticket_pr_repos.download_mode`, `ticket_pr_repos.sparse_paths` (JSON) y `ticket_pr_runs.ci_state`.
+
+**GRC.** Auditoría: la configuración del repositorio (modo y rutas) entra en `CREATE/UPDATE ticket_pr_repo` con antes
+y después; los cambios por webhook, `TICKET_PR_CAB_SYNC` con `canal: webhook`; la recepción del webhook, en la cadena
+común (`webhook.entrante`). RGPD: sin datos personales nuevos (rutas del repositorio y un estado); el comentario en el
+PR/MR es el texto del estado (sin nombres). Privilegios: sin rutas ni capacidades nuevas (`ticket_pr.config` para los
+repositorios; el webhook, con el secreto de la empresa).
+
+**Pruebas con Docker** (en la máquina del usuario, `tests/docker/README.md`): `docker compose -f
+tests/docker/docker-compose.gitlab.yml up -d`, `tests/docker/preparar_gitlab.sh` y `pytest -m docker`.

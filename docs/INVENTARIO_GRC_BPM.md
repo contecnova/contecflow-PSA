@@ -515,6 +515,27 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
 - **BPM:** procesos `pam_elevacion`, `information_classification`, `encryption_key_rotation`, `period_close` y
   `cmdb_zones_conduits` (es/en/zh).
 
+## 7.8 «Del ticket al PR» con GitLab y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
+
+Detalle: [integraciones/TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §13.
+
+- **Auditoría:** la configuración de descarga de cada repositorio (modo y rutas) entra en `CREATE/UPDATE
+  ticket_pr_repo` con antes y después; la de la empresa (`download_mode`, `limits.clone_timeout_s`), en `UPDATE
+  ticket_pr_config`. Lo que llega por webhook (MR/PR fusionado o cerrado) queda como `TICKET_PR_CAB_SYNC` con `canal:
+  webhook`, y la recepción, en la cadena común (`webhook.entrante`). Lo medido de cada descarga, en el log de la
+  ejecución.
+- **Multitenant:** `desde_webhook` solo busca ejecuciones de la empresa del webhook (`organization_id` explícito,
+  además de la sesión de esa empresa); probado con una ejecución igual en otra empresa que no se toca. Columnas nuevas
+  en tablas que ya tienen `organization_id` y RLS. `audit_tenant_isolation.py --strict`: 0 entradas nuevas.
+- **RGPD y retención:** sin datos personales nuevos (rutas del repositorio, modo y un estado de CI); se retienen y se
+  bloquean con la ejecución y el repositorio (`ticket_pr_runs`). El comentario en el PR/MR es el texto del estado,
+  sin nombres. El clonado no deja nada en disco (directorio temporal borrado siempre) y su proceso no recibe
+  secretos de la plataforma.
+- **Privilegios:** sin rutas ni capacidades nuevas: repositorios y configuración con `ticket_pr.config`; los webhooks,
+  con el secreto de la empresa de siempre. El token de GitLab sigue cifrado por empresa sin respaldo global y nunca
+  va en la URL ni en los argumentos de `git`.
+- **BPM:** el proceso `ticket_to_pr` no cambia de pasos; [BPM.md](BPM.md) §10 explica cómo se cumplen en GitLab.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

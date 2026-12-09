@@ -427,6 +427,14 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   SLA: según el CAB. Estructura en `catalogo/estructura.ts`, textos en `catalogo/textos/{es,en,zh}.ts`; en el backend,
   `PROCESS_CATALOGUE` con sus 9 pasos (lo siembra `sincronizar_catalogo_sembrado`). Test:
   `test_del_ticket_al_pr_se_siembra_con_diagrama_propio`.
+- 09-12-2026 (PENDIENTE 45, [TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §13): el proceso `ticket_to_pr` **no cambia
+  de pasos**; cambia cómo se cumplen en GitLab y con repositorios grandes. «PR en una rama nueva» es, en GitLab, un
+  **MR en borrador** con el estado `contecflow/cab` (pipeline externa; con «Pipelines must succeed», ni el borrador ni
+  el estado pendiente dejan fusionar: comprobado contra GitLab CE 17.11.7); «CAB aprueba» quita el borrador, publica
+  `success` y deja la decisión como **comentario** en el PR/MR (también al cancelar); «fusión por una persona» llega
+  **al momento por webhook** (mismo secreto por empresa que la integración Git) o en la sincronización periódica.
+  La CI del repositorio (`ci_state`) se muestra en el panel pero no decide. La construcción baja el código con el
+  **clonado parcial** si la empresa o el repositorio lo piden (rutas, tamaño y tiempo máximos).
 
 ## 11. Pruebas
 

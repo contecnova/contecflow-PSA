@@ -155,6 +155,30 @@ código listo para meter la credencial. Tabla medida en
   Kubernetes y las conexiones de escaneo. Para los demás tipos responde `cmdb_discovery_sin_prueba`. `kubernetes`
   pasa a `requirements.txt`.
 
+## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
+
+Detalle: [docs/integraciones/TICKET_A_PR.md](docs/integraciones/TICKET_A_PR.md) §13. Sin avisos: la migración solo
+añade tres columnas opcionales y todo lo nuevo está apagado hasta que se configura.
+
+- **Una sola interfaz de proveedor de repositorio.** GitHub y GitLab comparten la petición, los errores con su código,
+  la descarga, la CI y los comentarios; cada uno solo pone sus rutas y cabeceras. GitLab: MR en borrador («Draft:»),
+  estado `contecflow/cab` como pipeline externa, token de proyecto cifrado por empresa y URL de instancia configurable
+  (gitlab.com o autoalojado, también bajo una subruta). **Comprobado contra GitLab CE 17.11.7 en Docker**: con el
+  borrador y el estado pendiente, «Pipelines must succeed» no deja fusionar; con el CAB aprobado, sí (lo hace una
+  persona).
+- **Estado de la CI** del commit del PR/MR (`ci_state`, sin contar el propio `contecflow/cab`) en el panel del ticket,
+  y la **decisión del CAB como comentario** en el PR/MR (también al cancelar).
+- **Webhooks entrantes**: los de la integración Git (`/api/v1/git/webhooks/{github|gitlab}/{empresa}`, con el secreto
+  de cada empresa) llevan al momento el MR/PR fusionado o cerrado y el estado de la pipeline a sus ejecuciones. Sin
+  rutas nuevas.
+- **Repositorios grandes: clonado parcial** (`--filter=blob:none`, sin historia, y solo las rutas que diga cada
+  repositorio), con tamaño y tiempo máximos configurables (`TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`;
+  por empresa en Configuración › Del ticket al PR y por repositorio). Medido con un repositorio generado (2 000
+  ficheros y 24 MB de binarios con historia): archivo completo 24,1 MB; clonado parcial con rutas 0,54 MB (45 veces
+  menos). La credencial va en una cabecera por variables de configuración de git, nunca en la URL ni en los argumentos.
+- **Pruebas con Docker para la máquina del usuario**: `tests/docker/docker-compose.gitlab.yml` (GitLab CE),
+  `tests/docker/preparar_gitlab.sh` y `pytest -m docker` (guía en `tests/docker/README.md`).
+
 ## Rendimiento con volumen real: relaciones que cargaban de más y lecturas de auditoría (PENDIENTE 60, 09-12-2026; migración 287)
 
 Medido en PostgreSQL 16 con datos de volumen reproducibles (`scripts/datos_de_volumen.py`: tres empresas, 3 500
