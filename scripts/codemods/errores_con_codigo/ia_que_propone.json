@@ -1,0 +1,35 @@
+{
+ "codigos": {
+  "frm_ia_prohibida": {
+   "es": "Aquí la IA no propone respuestas: nunca en evaluaciones de desempeño, actas ni formularios públicos",
+   "en": "AI does not suggest answers here: never in performance reviews, minutes or public forms",
+   "zh": "此处 AI 不提供答案建议：绩效评估、会议纪要和公开表单中从不使用"
+  },
+  "frm_ia_confidencial": {
+   "es": "El contenido es «{nivel}» y no hay IA local: no se manda a una IA externa",
+   "en": "The content is «{nivel}» and there is no local AI: it is not sent to an external AI",
+   "zh": "内容为「{nivel}」且没有本地 AI：不会发送给外部 AI"
+  },
+  "frm_ia_respuesta_no_valida": {
+   "es": "La IA no ha devuelto una propuesta que se pueda leer: vuelve a intentarlo",
+   "en": "The AI did not return a readable suggestion: try again",
+   "zh": "AI 未返回可读的建议：请重试"
+  },
+  "frm_ia_propuesta_no_valida": {
+   "es": "La propuesta de la IA no es de esta ficha o se ha alterado: pide una nueva",
+   "en": "The AI suggestion does not belong to this record or was altered: ask for a new one",
+   "zh": "该 AI 建议不属于此记录或已被更改：请重新获取"
+  },
+  "frm_ia_rgpd": {
+   "es": "La persona auditada ha limitado el tratamiento o no ha dado su consentimiento para IA: no se manda nada a la IA",
+   "en": "The audited person has restricted processing or has not consented to AI: nothing is sent to the AI",
+   "zh": "被审核人已限制处理或未同意使用 AI：不会向 AI 发送任何内容"
+  },
+  "pir_ia_desactivada": {
+   "es": "La IA de la PIR no está activada en la empresa",
+   "en": "PIR AI is not switched on for the company",
+   "zh": "本公司未启用 PIR 的 AI"
+  }
+ },
+ "que": {}
+}

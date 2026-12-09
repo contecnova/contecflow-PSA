@@ -31,6 +31,11 @@ class IdiomaIn(BaseModel):
     idioma: Optional[str] = Field(None, max_length=5)
 
 
+class RespuestasIaIn(BaseModel):
+    idioma: Optional[str] = Field(None, max_length=5)
+    todas: bool = False
+
+
 class ConfiguracionIaIn(BaseModel):
     ia_activada: Optional[bool] = None
 
@@ -63,3 +68,9 @@ def resumir(auditoria_id: str, payload: IdiomaIn, db: Session = Depends(get_db),
 def proponer_hallazgos(auditoria_id: str, payload: IdiomaIn, db: Session = Depends(get_db),
                        current_user: User = Depends(requiere_capacidad("auditorias.gestionar"))):
     return APIResponse.ok(data=ia.proponer_hallazgos(db, current_user, auditoria_id, payload.idioma))
+
+
+@router.post("/{auditoria_id}/ia/respuestas", summary="Respuestas propuestas para lo que falta (no guarda nada)")
+def proponer_respuestas(auditoria_id: str, payload: RespuestasIaIn, db: Session = Depends(get_db),
+                        current_user: User = Depends(requiere_capacidad("auditorias.ejecutar"))):
+    return APIResponse.ok(data=ia.proponer_respuestas(db, current_user, auditoria_id, payload.idioma, payload.todas))

@@ -18,7 +18,7 @@ from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
-from app.services.pir import informes, plantillas, servicio
+from app.services.pir import ia as pir_ia, informes, plantillas, servicio
 
 router = APIRouter()
 
@@ -51,6 +51,13 @@ class PirIn(BaseModel):
     marcha_atras_detalle: Optional[str] = Field(None, max_length=8000)
     beneficios: Optional[list[dict[str, Any]]] = None
     satisfaccion: Optional[list[dict[str, Any]]] = None
+    # PENDIENTE 49: {token, preguntas}: respuestas tomadas de la propuesta de la IA (la cadena dice qué se aceptó).
+    ia: Optional[dict[str, Any]] = None
+
+
+class PropuestaIaIn(BaseModel):
+    idioma: Optional[str] = Field(None, max_length=5)
+    todas: bool = False
 
 
 class ComentarioIn(BaseModel):
@@ -99,6 +106,7 @@ class ConfigIn(BaseModel):
     obligatorio_estandar: Optional[bool] = None
     obligatorio_proyecto: Optional[bool] = None
     proyecto_acciones_id: Optional[str] = Field(None, max_length=36)
+    ia_activada: Optional[bool] = None       # PENDIENTE 49 (migración 281)
 
 
 class PlantillaIn(BaseModel):
@@ -229,6 +237,12 @@ def detalle(pir_id: str, db: Session = Depends(get_db), current_user: User = Dep
 def guardar(pir_id: str, payload: PirIn, db: Session = Depends(get_db),
             current_user: User = Depends(requiere_capacidad("pir.ver"))):
     return APIResponse.ok(data=servicio.guardar(db, current_user, pir_id, payload.model_dump(exclude_unset=True)))
+
+
+@router.post("/{pir_id}/ia/respuestas", summary="Respuestas propuestas por la IA (no guarda nada; la persona decide)")
+def proponer_respuestas(pir_id: str, payload: PropuestaIaIn, db: Session = Depends(get_db),
+                        current_user: User = Depends(requiere_capacidad("pir.ver"))):
+    return APIResponse.ok(data=pir_ia.proponer(db, current_user, pir_id, payload.idioma, payload.todas))
 
 
 @router.post("/{pir_id}/enviar", summary="Enviar la PIR a aprobación")

@@ -266,6 +266,45 @@ def proponer_hallazgos(db: Session, usuario, auditoria_id: str, idioma: Optional
     return {"hallazgos": salida, "propuesta": True}
 
 
+# ── Proponer respuestas (PENDIENTE 49) ──────────────────────────────────────
+
+def _uso_de(db: Session, a) -> str:
+    """El uso de la plantilla de la auditoría (`auditoria` salvo que venga de otro uso del motor)."""
+    from app.models.formularios import FrmPlantilla, FrmVersion
+    v = db.get(FrmVersion, a.version_id) if a.version_id else None
+    fp = db.get(FrmPlantilla, v.plantilla_id) if v is not None and getattr(v, "plantilla_id", None) else None
+    return getattr(fp, "uso", None) or "auditoria"
+
+
+def proponer_respuestas(db: Session, usuario, auditoria_id: str, idioma: Optional[str] = None,
+                        todas: bool = False) -> dict:
+    """Respuestas propuestas para las preguntas sin responder (no guarda nada; servicio común
+    `formularios.ia_respuestas`). Solo el auditor que la ejecuta, en curso. Si la persona auditada está fuera de la
+    finalidad IA (limitación o sin consentimiento, `rgpd_tratamiento`), no se manda nada (409 `frm_ia_rgpd`)."""
+    from app.services import rgpd_tratamiento
+    from app.services.auditorias import ejecucion
+    from app.services.formularios import ia_respuestas
+    a = cargar(db, usuario, auditoria_id)
+    if a.bloqueada_por != usuario.id:
+        raise error(403, "aud_no_eres_el_auditor")
+    if a.estado != "en_curso":
+        raise error(409, "aud_estado_no_permite", estado=a.estado)
+    exigir_activada(db, a.organization_id)
+    ia_respuestas.exigir_uso(_uso_de(db, a))
+    if rgpd_tratamiento.bloqueado(db, a.organization_id, rgpd_tratamiento.IA, "auditorias.ia_respuestas", usuario,
+                                  user_id=a.auditado_id):
+        db.commit()
+        raise error(409, "frm_ia_rgpd")
+    lengua = _idioma(db, usuario, idioma)
+    respuestas, _ = ejecucion.respuestas_de(db, a)
+    return ia_respuestas.proponer(
+        db, usuario, uso=_uso_de(db, a), org=a.organization_id, definicion=ejecucion.definicion(db, a),
+        respuestas=respuestas, contexto=_contexto_de_auditoria(db, a, lengua),
+        clasificacion=clasificacion_de_auditoria(db, a), idioma=lengua, modulo_ia=MODULO_IA, recurso="auditorias",
+        ident=a.id, nombre=f"auditoria:{a.codigo or a.id}", todas=todas,
+        nivel_lpa=getattr(a, "nivel_lpa", None))
+
+
 # ── Configuración (auditorias.administrar) ───────────────────────────────────
 
 def ver_configuracion(db: Session, usuario) -> dict:

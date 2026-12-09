@@ -33,6 +33,9 @@ import type {
 } from '../../services/api/pir'
 import { EstadoDePir, OrigenDePir, RESULTADOS_PIR } from './comun'
 import RellenarFormulario from '../formularios/RellenarFormulario'
+import RespuestasConIa from '../formularios/RespuestasConIa'
+import { iaRespuestasApi } from '../../services/api/formulariosIa'
+import type { DecisionIa } from '../../services/api/formulariosIa'
 import type { Respuesta, Respuestas } from '../../lib/formularios/evaluar'
 import './Pir.css'
 
@@ -67,6 +70,8 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
   const { data: usuarios = [] } = useListaDeUsuarios()
   const [form, setForm] = useState<Formulario | null>(null)
   const [cambiado, setCambiado] = useState(false)
+  // PENDIENTE 49: preguntas tomadas de la propuesta de la IA (van con su token al guardar; la cadena dice qué se aceptó).
+  const [ia, setIa] = useState<DecisionIa | null>(null)
   useEffect(() => { if (pir) { setForm(desde(pir)); setCambiado(false) } }, [pir])
 
   const opcionesUsuario = useMemo(() => usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name || t('legible.persona_no_disponible') })), [usuarios, t])
@@ -98,14 +103,16 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
       hubo_marcha_atras: form.hubo_marcha_atras, marcha_atras_detalle: form.marcha_atras_detalle,
       participantes: form.participantes, incidencias: form.incidencias,
     }
+    if (ia && ia.preguntas.length > 0) datos.ia = ia
     if (pir.origen_tipo === 'project') datos.beneficios = form.beneficios
     if (form.fecha_prevista && form.fecha_prevista !== pir.fecha_prevista) datos.fecha_prevista = form.fecha_prevista
     if (form.responsable_id && form.responsable_id !== pir.responsable_id) datos.responsable_id = form.responsable_id
     return datos
   }
-  const guardar = () => accion.mutate(() => pirApi.guardar(id, cambios()))
+  const guardarYa = async () => { const r = await pirApi.guardar(id, cambios()); setIa(null); return r }
+  const guardar = () => accion.mutate(guardarYa)
   const enviar = () => accion.mutate(async () => {
-    if (cambiado) await pirApi.guardar(id, cambios())
+    if (cambiado) await guardarYa()
     return pirApi.enviar(id)
   })
   const conMotivo = async (titulo: string, f: (m: string) => Promise<PirDetalle>) => {
@@ -172,6 +179,9 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         {/* Criterios */}
         <section className="pir-bloque" aria-labelledby={`${id}-crit`}>
           <h3 id={`${id}-crit`} className="pir-bloque__titulo"><ListChecks size={16} aria-hidden />{t('pir.criterios')}</h3>
+          {pir.formulario && p?.ia_proponer && (
+            <RespuestasConIa definicion={pir.formulario.definicion} idioma={lang} disabled={!editable}
+              pedir={() => iaRespuestasApi.pir(id, lang)} onAceptar={responder} onTomadas={setIa} />)}
           {pir.formulario && (
             <RellenarFormulario definicion={pir.formulario.definicion} respuestas={form.respuestas} idioma={lang}
               secciones={['criterios']} conComentario disabled={!editable} onChange={responder} />)}

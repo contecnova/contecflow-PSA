@@ -7,6 +7,7 @@
  * revisar, cerrar, anular, hallazgos, acciones, verificar y panel) y `auditorias.plantillas` (imagen del estándar).
  * El interceptor de `_core` desenvuelve `{ data, meta }`.
  */
+import type { DecisionIa } from './formulariosIa'
 import api from './_core'
 import { API_BASE_URL } from './urls'
 import type { Definicion, Evaluacion, Respuestas } from '../../lib/formularios/evaluar'
@@ -152,8 +153,9 @@ export const audApi = {
   crear: (d: Datos) => D<FichaAud>(api.post(B, d)),
   editar: (id: string, d: Datos) => D<FichaAud>(api.patch(`${B}/${id}`, d)),
   empezar: (id: string, d: Datos = {}) => D<FichaAud>(api.post(`${B}/${id}/empezar`, d)),
-  responder: (id: string, respuestas: Datos[], motivo?: string) =>
-    D<{ evaluacion: Evaluacion; guardadas: number }>(api.put(`${B}/${id}/respuestas`, { respuestas, motivo })),
+  /** `ia` (PENDIENTE 49): token y preguntas del lote tomadas de la propuesta de la IA. */
+  responder: (id: string, respuestas: Datos[], motivo?: string, ia?: DecisionIa) =>
+    D<{ evaluacion: Evaluacion; guardadas: number }>(api.put(`${B}/${id}/respuestas`, { respuestas, motivo, ...(ia ? { ia } : {}) })),
   subirEvidencia: (id: string, fichero: File, d: { tipo: string; pregunta?: string; anotada?: boolean }) => {
     const fd = new FormData()
     fd.append('fichero', fichero)

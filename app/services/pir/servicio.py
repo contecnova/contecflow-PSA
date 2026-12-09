@@ -429,6 +429,8 @@ def serializar(db: Session, pir: PirRevision, usuario=None, detalle: bool = Fals
             "borrar": _tiene(db, usuario, "pir.administrar"),
             "acciones": gestiona or usuario.id == pir.responsable_id,
             "segregacion": bool(config(db, pir.organization_id).segregacion and usuario.id in implicados(db, pir)),
+            # PENDIENTE 49: pedir a la IA respuestas propuestas (empresa con la IA de PIR activada y ficha editable).
+            "ia_proponer": bool(config(db, pir.organization_id).ia_activada) and puede_editar(db, usuario, pir),
         }
     return d
 
@@ -756,6 +758,11 @@ def guardar(db: Session, usuario, pir_id: str, datos: dict) -> dict:
     if "respuestas" in datos:
         _respuestas_directas(db, pir, datos["respuestas"], usuario)
         cambios.append("respuestas")
+        # PENDIENTE 49: qué respuestas tomadas de la propuesta de la IA se aceptaron tal cual y cuáles se editaron.
+        from app.services.formularios.ia_respuestas import registrar_decision
+        registrar_decision(db, usuario, datos.get("ia"), org=pir.organization_id, recurso="pir", ident=pir.id,
+                           nombre=pir.codigo, guardadas=datos["respuestas"] if isinstance(datos["respuestas"], dict)
+                           else {})
     if "kpis" in datos:
         pir.kpis = _dump(_kpis(datos["kpis"]))
         cambios.append("kpis")

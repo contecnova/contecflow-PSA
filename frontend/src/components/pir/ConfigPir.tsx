@@ -88,6 +88,8 @@ export default function ConfigPir() {
             ayuda={t('pir.cfg_obl_proyecto_ayuda')} />
           <Switch checked={form.segregacion} onChange={v => set('segregacion', v)} label={t('pir.cfg_segregacion')}
             ayuda={t('pir.cfg_segregacion_ayuda')} />
+          <Switch checked={form.ia_activada} onChange={v => set('ia_activada', v)} label={t('pir.cfg_ia')}
+            ayuda={t('pir.cfg_ia_ayuda')} />
           <SelectRico label={t('pir.cfg_proyecto_acciones')} hint={t('pir.cfg_proyecto_acciones_ayuda')}
             valor={form.proyecto_acciones_id ?? ''} onChange={v => set('proyecto_acciones_id', v || null)}
             opciones={[{ valor: '', etiqueta: t('pir.cfg_sin_proyecto') }, ...proyectos.map(p => ({ valor: p.id, etiqueta: `${p.code} · ${p.name}` }))]} />

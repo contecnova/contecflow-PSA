@@ -588,7 +588,7 @@ def empezar(db: Session, usuario, auditoria_id: str, datos: Optional[dict] = Non
 
 
 def responder(db: Session, usuario, auditoria_id: str, lote: list, motivo: Optional[str] = None,
-              sin_conexion: Optional[dict] = None) -> dict:
+              sin_conexion: Optional[dict] = None, ia: Optional[dict] = None) -> dict:
     """Guarda un lote de respuestas (idempotente por `clave_idempotencia`) y devuelve la evaluación del servidor.
 
     En curso, solo quien la ejecuta. Enviada o en revisión, el mismo auditor y con motivo: la fila queda marcada
@@ -606,6 +606,11 @@ def responder(db: Session, usuario, auditoria_id: str, lote: list, motivo: Optio
     if tras_envio and cambios:
         auditar(db, usuario, "UPDATE_AFTER_SUBMIT", "auditoria", a.id, a.codigo,
                 meta={"motivo": motivo, "cambios": cambios, "nota": ev["nota"], "semaforo": ev["semaforo"]})
+    # PENDIENTE 49: si el lote lleva respuestas tomadas de la propuesta de la IA, qué se aceptó y qué se editó.
+    from app.services.formularios.ia_respuestas import registrar_decision
+    registrar_decision(db, usuario, ia, org=a.organization_id, recurso="auditorias", ident=a.id,
+                       nombre=f"auditoria:{a.codigo or a.id}",
+                       guardadas={i.get("pregunta"): i for i in lote if isinstance(i, dict)})
     # F4: lote que llega del dispositivo tras trabajar sin conexión (registro de la sincronización).
     registrar_sincronizacion(db, usuario, a, "respuestas", sin_conexion, n=len(lote))
     db.commit()

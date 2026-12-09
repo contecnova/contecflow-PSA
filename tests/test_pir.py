@@ -437,9 +437,12 @@ def test_la_migracion_206_declara_lo_mismo_que_los_modelos():
     definicion = m._definicion()
     # Retiradas después: 242 (Auditorías F7) pasa los criterios y las preguntas al motor de formularios común.
     retiradas = {"pir_revisiones": {"criterios", "preguntas"}, "pir_plantillas": {"criterios", "preguntas"}}
+    # Añadidas después: 281 (PENDIENTE 49) el interruptor de la IA que propone respuestas.
+    anadidas = {"pir_configuracion": {"ia_activada"}}
     for modelo in (PirRevision, PirAccion, PirPlantilla, PirConfiguracion):
         cols = {c.name for c in definicion[modelo.__tablename__] if hasattr(c, "name")}
         cols -= retiradas.get(modelo.__tablename__, set())
+        cols |= anadidas.get(modelo.__tablename__, set())
         assert cols == {c.name for c in modelo.__table__.columns}, modelo.__tablename__
     from app.models.service_desk import ITSMChangeRequest
     assert not {"pir_notes", "pir_success", "pir_date"} & {c.name for c in ITSMChangeRequest.__table__.columns}

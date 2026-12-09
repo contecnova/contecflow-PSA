@@ -162,6 +162,7 @@ class RespuestasIn(BaseModel):
     respuestas: list[dict[str, Any]] = Field(default_factory=list, max_length=1000)
     motivo: Optional[str] = Field(None, max_length=2000)
     sin_conexion: Optional[dict[str, Any]] = None       # F4: registro de la sincronización
+    ia: Optional[dict[str, Any]] = None                 # PENDIENTE 49: {token, preguntas} tomadas de la IA
 
 
 class RevisarIn(BaseModel):
@@ -381,7 +382,7 @@ def empezar(auditoria_id: str, payload: UbicacionIn, request: Request, db: Sessi
 def responder(auditoria_id: str, payload: RespuestasIn, db: Session = Depends(get_db),
               current_user: User = Depends(requiere_capacidad("auditorias.ejecutar"))):
     return _ok(ejecucion.responder(db, current_user, auditoria_id, payload.respuestas, payload.motivo,
-                                   sin_conexion=payload.sin_conexion))
+                                   sin_conexion=payload.sin_conexion, ia=payload.ia))
 
 
 @router.post("/{auditoria_id}/evidencias", status_code=201, summary="Subir una foto, vídeo o adjunto")

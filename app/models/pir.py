@@ -164,5 +164,7 @@ class PirConfiguracion(Base):
     obligatorio_proyecto = Column(Boolean, nullable=False, default=False, server_default="0")
     #: Proyecto donde nacen las tareas de las acciones de mejora de PIR de cambios sin proyecto.
     proyecto_acciones_id = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    #: PENDIENTE 49 (migración 281): la IA puede PROPONER respuestas (la persona acepta o edita). Apagada de fábrica.
+    ia_activada = Column(Boolean, nullable=False, default=False, server_default="0")
     updated_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())

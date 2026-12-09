@@ -48,6 +48,7 @@ _CAMPOS_CONFIG = {
     "dias_cambio": int, "dias_proyecto": int, "aviso_dias_antes": int, "segregacion": bool,
     "momento_cambio": str, "momento_proyecto": str, "obligatorio_normal": bool, "obligatorio_emergencia": bool,
     "obligatorio_estandar": bool, "obligatorio_proyecto": bool, "proyecto_acciones_id": str,
+    "ia_activada": bool,
 }
 
 # ── Cuestionarios de fábrica ─────────────────────────────────────────────────
@@ -125,7 +126,7 @@ def config(db: Session, org: Optional[str]) -> PirConfiguracion:
     return PirConfiguracion(organization_id=org, dias_cambio=7, dias_proyecto=30, aviso_dias_antes=2,
                             segregacion=True, momento_cambio="implantacion", momento_proyecto="ambos",
                             obligatorio_normal=True, obligatorio_emergencia=True, obligatorio_estandar=False,
-                            obligatorio_proyecto=False, proyecto_acciones_id=None)
+                            obligatorio_proyecto=False, proyecto_acciones_id=None, ia_activada=False)
 
 
 def config_dict(c: PirConfiguracion) -> dict:

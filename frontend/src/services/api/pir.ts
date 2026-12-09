@@ -7,6 +7,7 @@
  * `pir.administrar` (configuración, plantillas, borrar). El interceptor de `_core`
  * desenvuelve `{ data, meta }`.
  */
+import type { DecisionIa } from './formulariosIa'
 import api from './_core'
 import type { Definicion, Respuestas } from '../../lib/formularios/evaluar'
 
@@ -46,6 +47,8 @@ export interface Pir {
 export interface PermisosPir {
   editar: boolean; enviar: boolean; aprobar: boolean; devolver: boolean; cerrar: boolean; reabrir: boolean
   descartar: boolean; borrar: boolean; acciones: boolean; segregacion: boolean
+  /** PENDIENTE 49: pedir respuestas propuestas por la IA (empresa con la IA de PIR activada y ficha editable). */
+  ia_proponer?: boolean
 }
 
 /** `servicio.serializar(detalle=True)`. */
@@ -67,7 +70,7 @@ export interface PirDetalle extends Pir {
 
 export type CambiosPir = Partial<Pick<PirDetalle, 'titulo' | 'fecha_prevista' | 'responsable_id' | 'participantes'
   | 'objetivos_cumplidos' | 'resultado' | 'resumen' | 'criterios' | 'preguntas' | 'kpis' | 'hubo_marcha_atras'
-  | 'marcha_atras_detalle' | 'satisfaccion'>> & { incidencias?: string[]; beneficios?: BeneficioPir[]; respuestas?: Respuestas }
+  | 'marcha_atras_detalle' | 'satisfaccion'>> & { incidencias?: string[]; beneficios?: BeneficioPir[]; respuestas?: Respuestas; ia?: DecisionIa }
 
 export interface ListaPir { items: Pir[]; total: number; page: number; page_size: number }
 export interface FiltrosPir {
@@ -95,6 +98,8 @@ export interface ConfigPir {
   momento_cambio: 'implantacion' | 'cierre'; momento_proyecto: 'go_live' | 'cierre' | 'ambos'
   obligatorio_normal: boolean; obligatorio_emergencia: boolean; obligatorio_estandar: boolean
   obligatorio_proyecto: boolean; proyecto_acciones_id: string | null
+  /** PENDIENTE 49 (migración 281): la IA puede proponer respuestas. */
+  ia_activada: boolean
 }
 export interface ItemDePlantilla { clave: string; texto: string }
 /** Cierre de F7 (docs/AUDITORIAS.md §16.8): el cuestionario de la plantilla en el motor común (versión vigente,

@@ -35,7 +35,9 @@ MODULOS_DE_IA = {
     "v16": "Módulos de IA (RCA, KB, previsiones)",
     "lessons_learned": "Lecciones aprendidas: borrador desde los hechos",
     # Auditorías F7 (30-11-2026, D11): proponer preguntas, resumir y proponer hallazgos (lo confidencial, solo local).
-    "auditorias": "Auditorías: proponer preguntas, resumir y proponer hallazgos (siempre propuesta)",
+    "auditorias": "Auditorías: proponer preguntas, respuestas, resumir y proponer hallazgos (siempre propuesta)",
+    # PENDIENTE 49 (09-12-2026): respuestas propuestas en la PIR (la persona acepta o edita).
+    "pir": "Revisión posterior a la implantación (PIR): proponer respuestas (siempre propuesta)",
     "translation": "Traducción en tiempo real (operador ↔ cliente)",
 }
 _CLAVE_RUTAS = "ai_routing"

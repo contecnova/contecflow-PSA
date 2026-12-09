@@ -22,6 +22,10 @@ import { CLAVES_AUD, audApi, urlDeEvidencia, urlDeImagen } from '../../services/
 import type { FichaAud } from '../../services/api/auditorias'
 import CampoDePregunta from '../formularios/CampoDePregunta'
 import Firma from './Firma'
+import RespuestasConIa from '../formularios/RespuestasConIa'
+import { useIaDeAuditorias } from './PropuestasIa'
+import { iaRespuestasApi } from '../../services/api/formulariosIa'
+import type { DecisionIa } from '../../services/api/formulariosIa'
 import { comoFichero, prepararEvidencia } from '../../lib/auditorias/fotos'
 import { textoEn } from './comun'
 
@@ -55,6 +59,9 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
   const [pendientes, setPendientes] = useState<Set<string>>(new Set())
   const [firmaDe, setFirmaDe] = useState<string | null>(null)
   const temporizador = useRef<number | null>(null)
+  // PENDIENTE 49: preguntas tomadas de la propuesta de la IA aún sin guardar (van con su token en el lote).
+  const iaTomadas = useRef<DecisionIa | null>(null)
+  const iaActivada = useIaDeAuditorias()
   const puedeEscribir = editable || trasEnvio
 
   // Evidencias por pregunta (las cuenta la evaluación, como en el servidor).
@@ -82,15 +89,20 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
     mutationFn: async ({ claves, motivo }: { claves: string[]; motivo?: string }) => {
       // Lo que el navegador espera con exactamente lo que se manda (para comparar con el servidor).
       const esperada = evaluar(definicion, conEvidencias, opciones)
+      const deIa = iaTomadas.current ? claves.filter(k => iaTomadas.current?.preguntas.includes(k)) : []
+      const ia = iaTomadas.current && deIa.length ? { token: iaTomadas.current.token, preguntas: deIa } : undefined
       const r = await audApi.responder(ficha.id, claves.map(k => ({
         pregunta: k, valor: respuestas[k]?.valor ?? null, na: respuestas[k]?.na === true,
         comentario: respuestas[k]?.comentario ?? null, respondida_en: new Date().toISOString(),
         clave_idempotencia: `${ficha.id.slice(0, 8)}:${k}:${Date.now().toString(36)}:${Math.random().toString(36).slice(2, 8)}`,
-      })), motivo)
+      })), motivo, ia)
       return { ...r, esperada }
     },
     onSuccess: (r, { claves }) => {
       setPendientes(p => { const sig = new Set(p); claves.forEach(k => sig.delete(k)); return sig })
+      if (iaTomadas.current) {
+        iaTomadas.current = { ...iaTomadas.current, preguntas: iaTomadas.current.preguntas.filter(k => !claves.includes(k)) }
+      }
       // El servidor evalúa lo guardado con la gemela de Python: si da otra cosa, se avisa (paridad).
       if (r.evaluacion.nota !== r.esperada.nota || r.evaluacion.semaforo !== r.esperada.semaforo) {
         toast.error(t('aud.evaluacion_no_coincide'))
@@ -169,6 +181,9 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
           {trasEnvio && pendientes.size > 0 && (
             <Button icon={<Save />} loading={guardar.isPending} onClick={guardarTrasEnvio}>{t('aud.guardar_con_motivo')}</Button>)}
         </div>)}
+      {editable && iaActivada && (
+        <RespuestasConIa definicion={definicion} idioma={idioma} pedir={() => iaRespuestasApi.auditoria(ficha.id, idioma)}
+          onAceptar={responder} onTomadas={d => { iaTomadas.current = d }} />)}
       {secciones.length === 0 && <EmptyState compacto icon={<ClipboardCheck />} title={t('frm.previa_vacia')} />}
       {secciones.map(s => {
         const estado = ev.secciones[s.clave]
