@@ -155,7 +155,16 @@ Necesitas el rol **Administrador de aplicaciones** (o Administrador global para 
 ```bash
 KEYCLOAK_IMAGE=quay.io/keycloak/keycloak:26.0 scripts/e2e_sso_entra/levantar.sh
 # .env: MICROSOFT_OAUTH_BASE=https://localhost:8443/realms  OUTBOUND_PRIVATE_HOSTS_ALLOWED=localhost  FRONTEND_URL=http://localhost:3000
-SSL_CERT_FILE=scripts/e2e_sso_entra/.trabajo/ca.pem NO_PROXY=localhost ./setup.sh dev start
-BASE_URL=http://localhost:3000 pytest -c tests_e2e/pytest.ini tests_e2e/test_e2e_sso_entra_id.py -p no:playwright
+SSL_CERT_FILE=$PWD/scripts/e2e_sso_entra/.trabajo/ca.pem NO_PROXY=localhost,127.0.0.1 ./setup.sh dev start
+SUPERADMIN_PASSWORD=… BASE_URL=http://localhost:3000 NO_PROXY=localhost,127.0.0.1 \
+  SSL_CERT_FILE=$PWD/scripts/e2e_sso_entra/.trabajo/ca.pem \
+  pytest -c tests_e2e/pytest.ini tests_e2e/test_e2e_sso_entra_id.py
 scripts/e2e_sso_entra/levantar.sh parar
 ```
+
+Medido el 09-12-2026 (Keycloak 26.0 en Docker, PostgreSQL 16 y Redis de `setup.sh dev` en Docker, backend y frontend
+de `setup.sh dev`, Chromium de Playwright): **5 de 5 en verde, dos pasadas seguidas (33,7 s y 34,0 s)**. El cierre
+de sesión se comprueba así: la app guarda el proveedor (`cf_sso_sesion`), `POST /auth/logout` cierra la sesión propia,
+la URL de `/auth/sso/{id}/logout` cierra la del proveedor y la entrada siguiente vuelve a pedir la contraseña. El
+rechazo de `aud` ajena se prueba con un id_token real del emulador (otra aplicación del mismo inquilino) contra la
+validación del backend con las claves reales (JWKS); el navegador no puede forzar esa sustitución.

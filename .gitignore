@@ -105,3 +105,4 @@ deploy/ca/
 # Salidas de los emuladores de tests/docker (kubeconfig de k3s, modelo de Whisper: PENDIENTE 47; PKI de la prueba
 # del proxy con inspección TLS: PENDIENTE 44)
 tests/docker/salida/
+scripts/e2e_sso_entra/.trabajo/
