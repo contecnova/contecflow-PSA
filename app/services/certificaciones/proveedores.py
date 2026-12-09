@@ -39,10 +39,8 @@ def listar(db: Session, usuario, programa_id: Optional[str] = None) -> list[dict
     return [serializar(db, x) for x in q.order_by(Subcontractor.name).all()]
 
 
-def guardar(db: Session, usuario, datos: dict, proveedor_id: Optional[str] = None) -> dict:
-    org = org_de(usuario)
-    x = propio(db, CertProveedor, proveedor_id, usuario, "proveedor_critico") if proveedor_id \
-        else CertProveedor(organization_id=org)
+def _enlazar_tercero(db: Session, usuario, org: str, x: CertProveedor, datos: dict) -> None:
+    """El tercero de la ficha única: el indicado, el de ese nombre (o uno nuevo); o renombra el que tiene."""
     from app.services.proveedores import terceros
     if datos.get("subcontractor_id"):
         from app.models.enterprise import Subcontractor
@@ -62,9 +60,10 @@ def guardar(db: Session, usuario, datos: dict, proveedor_id: Optional[str] = Non
     elif (datos.get("nombre") or "").strip() and (datos["nombre"].strip() != x.nombre):
         # El nombre es el de la ficha del tercero: cambiarlo aquí lo cambia allí (con su auditoría).
         terceros.actualizar(db, x.tercero, {"name": datos["nombre"]}, usuario, ("name",))
-    if "programa_id" in datos:
-        x.programa_id = propio(db, CertPrograma, datos["programa_id"], usuario, "programa_de_certificacion").id \
-            if datos["programa_id"] else None
+
+
+def _evaluacion(usuario, x: CertProveedor, datos: dict) -> None:
+    """Criticidad y resultado; un resultado que no es «pendiente» deja quién y cuándo evaluó."""
     if "criticidad" in datos and datos["criticidad"]:
         x.criticidad = elegir(datos["criticidad"], CRITICIDADES, "criticidad")
     if "resultado" in datos and datos["resultado"]:
@@ -72,6 +71,17 @@ def guardar(db: Session, usuario, datos: dict, proveedor_id: Optional[str] = Non
         if x.resultado != "pendiente":
             x.evaluado_por = usuario.id
             x.evaluado_en = hoy()
+
+
+def guardar(db: Session, usuario, datos: dict, proveedor_id: Optional[str] = None) -> dict:
+    org = org_de(usuario)
+    x = propio(db, CertProveedor, proveedor_id, usuario, "proveedor_critico") if proveedor_id \
+        else CertProveedor(organization_id=org)
+    _enlazar_tercero(db, usuario, org, x, datos)
+    if "programa_id" in datos:
+        x.programa_id = propio(db, CertPrograma, datos["programa_id"], usuario, "programa_de_certificacion").id \
+            if datos["programa_id"] else None
+    _evaluacion(usuario, x, datos)
     if "proxima_evaluacion" in datos:
         x.proxima_evaluacion = fecha(datos["proxima_evaluacion"], "proxima_evaluacion")
     for k in ("servicios", "riesgo", "notas"):

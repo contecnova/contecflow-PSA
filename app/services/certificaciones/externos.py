@@ -62,6 +62,42 @@ def entidades(db: Session, usuario) -> list[dict]:
             .filter(CertEntidad.organization_id == org).order_by(Subcontractor.name, CertEntidad.tipo).all()]
 
 
+def _tercero_de_la_entidad(db: Session, usuario, org: str, e: CertEntidad, datos: dict,
+                           entidad_id: Optional[str]):
+    """El tercero de la ficha única: el indicado, el de ese nombre (o uno nuevo) o el que ya tenía."""
+    from app.services.proveedores import terceros
+    if datos.get("subcontractor_id"):
+        s = terceros.exigir(db, datos["subcontractor_id"])
+        if s.organization_id != org:
+            raise error(422, "cert_campo_no_valido", campo="subcontractor_id")
+        return s
+    if entidad_id:
+        return e.tercero
+    nombre = (datos.get("nombre") or "").strip()
+    if not nombre:
+        raise error(422, "cert_campo_no_valido", campo="nombre")
+    return terceros.de_nombre_o_alta(db, nombre, "certificacion", usuario)
+
+
+def _ficha_del_tercero(datos: dict) -> dict:
+    """`nombre`, `contacto_email` y `web` en los campos de la ficha del tercero."""
+    ficha = {}
+    if (datos.get("nombre") or "").strip():
+        ficha["name"] = datos["nombre"]
+    for clave, campo in (("contacto_email", "email"), ("web", "website")):
+        if clave in datos and datos[clave] is not None:
+            ficha[campo] = datos[clave]
+    return ficha
+
+
+def _datos_de_la_entidad(e: CertEntidad, datos: dict) -> None:
+    if "acreditaciones" in datos and datos["acreditaciones"] is not None:
+        e.acreditaciones = dump([str(x) for x in datos["acreditaciones"]])
+    for k in ("notas", "activo"):
+        if k in datos and datos[k] is not None:
+            setattr(e, k, datos[k])
+
+
 def guardar_entidad(db: Session, usuario, datos: dict, entidad_id: Optional[str] = None) -> dict:
     """D-19 (01-12-2026, migración 255): la empresa colaboradora es un tercero de la ficha única
     (rol `certificacion`). Con `subcontractor_id`, ese tercero; sin él, el de la empresa con ese
@@ -71,26 +107,10 @@ def guardar_entidad(db: Session, usuario, datos: dict, entidad_id: Optional[str]
     e = propio(db, CertEntidad, entidad_id, usuario, "entidad") if entidad_id else CertEntidad(organization_id=org)
     if "nombre" in datos and not (datos.get("nombre") or "").strip() and not datos.get("subcontractor_id"):
         raise error(422, "cert_campo_no_valido", campo="nombre")
-    if datos.get("subcontractor_id"):
-        s = terceros.exigir(db, datos["subcontractor_id"])
-        if s.organization_id != org:
-            raise error(422, "cert_campo_no_valido", campo="subcontractor_id")
-    elif not entidad_id:
-        nombre = (datos.get("nombre") or "").strip()
-        if not nombre:
-            raise error(422, "cert_campo_no_valido", campo="nombre")
-        s = terceros.de_nombre_o_alta(db, nombre, "certificacion", usuario)
-    else:
-        s = e.tercero
+    s = _tercero_de_la_entidad(db, usuario, org, e, datos, entidad_id)
     if terceros.anadir_rol(s, "certificacion"):
         auditar(db, usuario, "UPDATE", "subcontractors", s.id, s.name, despues={"roles": terceros.roles_de(s)})
-    ficha = {}
-    if (datos.get("nombre") or "").strip():
-        ficha["name"] = datos["nombre"]
-    for clave, campo in (("contacto_email", "email"), ("web", "website")):
-        if clave in datos and datos[clave] is not None:
-            ficha[campo] = datos[clave]
-    terceros.actualizar(db, s, ficha, usuario, ("name", "email", "website"))
+    terceros.actualizar(db, s, _ficha_del_tercero(datos), usuario, ("name", "email", "website"))
     if "tipo" in datos or not entidad_id:
         e.tipo = elegir(datos.get("tipo") or e.tipo or "otra", TIPOS_DE_ENTIDAD, "tipo")
     repetida = db.query(CertEntidad.id).filter(CertEntidad.organization_id == org,
@@ -100,11 +120,7 @@ def guardar_entidad(db: Session, usuario, datos: dict, entidad_id: Optional[str]
         raise error(409, "cert_entidad_repetida")
     e.subcontractor_id = s.id
     e.tercero = s
-    if "acreditaciones" in datos and datos["acreditaciones"] is not None:
-        e.acreditaciones = dump([str(x) for x in datos["acreditaciones"]])
-    for k in ("notas", "activo"):
-        if k in datos and datos[k] is not None:
-            setattr(e, k, datos[k])
+    _datos_de_la_entidad(e, datos)
     if not entidad_id:
         db.add(e)
     db.flush()
@@ -131,6 +147,32 @@ def auditores(db: Session, usuario) -> list[dict]:
             .order_by(CertAuditor.nombre).all()]
 
 
+def _datos_del_auditor(db: Session, usuario, org: str, a: CertAuditor, datos: dict) -> None:
+    """Entidad, cualificaciones, fechas, NDA (documento de la empresa) y el resto de campos del auditor."""
+    if "entidad_id" in datos:
+        a.entidad_id = propio(db, CertEntidad, datos["entidad_id"], usuario, "entidad").id if datos["entidad_id"] \
+            else None
+    if "cualificaciones" in datos and datos["cualificaciones"] is not None:
+        a.cualificaciones = dump([str(x) for x in datos["cualificaciones"]])
+    for k in ("nda_firmado_el", "desde", "hasta"):
+        if k in datos:
+            setattr(a, k, fecha(datos[k], k))
+    if "nda_document_id" in datos:
+        a.nda_document_id = _documento_de_nda(db, org, datos["nda_document_id"])
+    for k in ("email", "independencia_declarada", "conflictos_interes", "activo"):
+        if k in datos and datos[k] is not None:
+            setattr(a, k, datos[k])
+
+
+def _documento_de_nda(db: Session, org: str, document_id: Optional[str]) -> Optional[str]:
+    if document_id:
+        from app.models.documents import Document
+        d = db.get(Document, document_id)
+        if d is None or d.organization_id != org:
+            raise error(422, "cert_campo_no_valido", campo="nda_document_id")
+    return document_id or None
+
+
 def guardar_auditor(db: Session, usuario, datos: dict, auditor_id: Optional[str] = None) -> dict:
     org = org_de(usuario)
     a = propio(db, CertAuditor, auditor_id, usuario, "auditor") if auditor_id else CertAuditor(organization_id=org)
@@ -141,24 +183,7 @@ def guardar_auditor(db: Session, usuario, datos: dict, auditor_id: Optional[str]
         if not nombre:
             raise error(422, "cert_campo_no_valido", campo="nombre")
         a.nombre = nombre[:200]
-    if "entidad_id" in datos:
-        a.entidad_id = propio(db, CertEntidad, datos["entidad_id"], usuario, "entidad").id if datos["entidad_id"] \
-            else None
-    if "cualificaciones" in datos and datos["cualificaciones"] is not None:
-        a.cualificaciones = dump([str(x) for x in datos["cualificaciones"]])
-    for k in ("nda_firmado_el", "desde", "hasta"):
-        if k in datos:
-            setattr(a, k, fecha(datos[k], k))
-    if "nda_document_id" in datos:
-        if datos["nda_document_id"]:
-            from app.models.documents import Document
-            d = db.get(Document, datos["nda_document_id"])
-            if d is None or d.organization_id != org:
-                raise error(422, "cert_campo_no_valido", campo="nda_document_id")
-        a.nda_document_id = datos["nda_document_id"] or None
-    for k in ("email", "independencia_declarada", "conflictos_interes", "activo"):
-        if k in datos and datos[k] is not None:
-            setattr(a, k, datos[k])
+    _datos_del_auditor(db, usuario, org, a, datos)
     if a.desde and a.hasta and a.hasta < a.desde:
         raise error(422, "cert_campo_no_valido", campo="hasta")
     if not auditor_id:

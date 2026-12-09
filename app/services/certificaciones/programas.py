@@ -438,97 +438,133 @@ def matriz(db: Session, usuario, programa_id: str) -> dict:
 
 # ── Cumplimiento continuo ────────────────────────────────────────────────────
 
+def _del_informe(por_id: dict, *ids) -> tuple[str, dict]:
+    """Estado conjunto de varios controles del informe de cumplimiento."""
+    cs = [por_id[i] for i in ids if i in por_id]
+    if not cs:
+        return "not_measurable", {}
+    if any(c["status"] == "attention" for c in cs):
+        return "attention", {c["id"]: c["measured"] for c in cs}
+    if all(c["status"] == "not_measurable" for c in cs):
+        return "not_measurable", {c["id"]: c["measured"] for c in cs}
+    return "pass", {c["id"]: c["measured"] for c in cs}
+
+
+#: Medidas que salen tal cual de controles del informe de cumplimiento.
+_MEDIDAS_DEL_INFORME = {
+    "mfa_cobertura": ("mfa_required", "mfa_coverage"),
+    "politica_contrasenas": ("password_policy",),
+    "registro_auditoria_inmutable": ("audit_chain",),
+    "sod_conflictos": ("sod_open",),
+    # Motor analítico (30-11-2026): recibos firmados, certificación con SoD, auditoría de preguntas y
+    # columnas sensibles; los tres controles `analytics_*` del informe de cumplimiento.
+    "analitica_gobernada": ("analytics_signed_receipts", "analytics_metric_certification_sod",
+                            "analytics_question_audit_and_spend"),
+    "copias_seguridad": ("backups",),
+}
+
+# 30-11-2026 (Auditorías F6, docs/AUDITORIAS.md §15.3): los tres controles `audit_*` del informe de cumplimiento
+# (`auditorias/cumplimiento.py`), sin repetir el cálculo. Con su estado tal cual: sin auditorías es `info` (no hay
+# qué medir), no un «cumple».
+_MEDIDAS_DE_AUDITORIAS = {"programa_auditoria_interna": "audit_programme_executed",
+                          "acciones_correctivas_a_tiempo": "audit_capa_on_time", "lpa_al_dia": "audit_lpa_up_to_date"}
+
+
+def _procesos_documentados(db: Session, org: str) -> tuple[str, dict]:
+    # 30-11-2026 (migración 227, docs/BPM.md §12.6): los procesos del BPM (propios, del catálogo y los
+    # flujos de los editores, siempre sincronizados) con su responsable y sus versiones como evidencia.
+    from app.services.bpm.flujos import resumen_de_procesos
+    r = resumen_de_procesos(db, org)
+    # 30-11-2026 (inventario GRC/BPM, app/core/procesos_de_modulo.py): cada módulo de la herramienta
+    # tiene su proceso; aquí se mide cuántos de esos procesos tiene la empresa en su BPM.
+    r["cobertura_de_modulos"] = _cobertura_de_modulos(db, org)
+    if not r["procesos_activos"]:
+        return "attention", r
+    return ("pass" if not r["de_flujos_sin_responsable"] and not r["propios_sin_responsable"]
+            and not r["cobertura_de_modulos"]["procesos_que_faltan"] else "info"), r
+
+
+def _retencion(por_id: dict) -> tuple[str, dict]:
+    c = por_id.get("retention")
+    if not c:
+        return "not_measurable", {}
+    activas = (c.get("measured") or {}).get("active_policies") or 0
+    return ("pass" if activas else "attention"), c.get("measured") or {}
+
+
+def _recertificacion_accesos(db: Session, org: str, desde) -> tuple[str, dict]:
+    from app.models.seguridad_de_cuentas import AccessReviewCampaign as C
+    cerradas = db.query(C).filter(C.organization_id == org, C.status == "closed", C.closed_at >= desde).count()
+    vencidas = db.query(C).filter(C.organization_id == org, C.status == "open", C.due_at < ahora()).count()
+    return ("pass" if cerradas and not vencidas else "attention"), {"cerradas_12_meses": cerradas,
+                                                                     "abiertas_vencidas": vencidas}
+
+
+def _revision_proveedores(db: Session, org: str, desde) -> tuple[str, dict]:
+    from app.models.proveedores import SupplierRiskAssessment as R
+    n = db.query(R).filter(R.organization_id == org, R.assessed_at >= desde.date()).count()
+    vencidas = db.query(R).filter(R.organization_id == org, R.next_review_date < hoy()).count()
+    return ("pass" if n and not vencidas else "attention"), {"evaluaciones_12_meses": n,
+                                                              "revisiones_vencidas": vencidas}
+
+
+def _inventario_cmdb(db: Session, org: str, desde) -> tuple[str, dict]:
+    from app.models.service_desk.cmdb import ConfigurationItem as CI
+    n = db.query(CI).filter(CI.organization_id == org).count()
+    return ("pass" if n else "attention"), {"elementos": n}
+
+
+def _vulnerabilidades(db: Session, org: str, desde) -> tuple[str, dict]:
+    from app.models.cmdb_software import VulnerabilityFinding as V
+    criticas = db.query(V).filter(V.organization_id == org, V.status == "open",
+                                  V.severity.in_(("critical", "high"))).count()
+    return ("pass" if criticas == 0 else "attention"), {"criticas_o_altas_abiertas": criticas}
+
+
+def _cambios_cab(db: Session, org: str, desde) -> tuple[str, dict]:
+    from app.models.service_desk.changes import ITSMChangeRequest as Ch
+    n = db.query(Ch).filter(Ch.organization_id == org, Ch.created_at >= desde).count()
+    sin_aprobar = db.query(Ch).filter(Ch.organization_id == org, Ch.created_at >= desde,
+                                      Ch.status.in_(("implemented", "closed_success")),
+                                      Ch.approved_at.is_(None)).count()
+    return ("pass" if n and not sin_aprobar else ("attention" if sin_aprobar else "info")), {
+        "cambios_12_meses": n, "implantados_sin_aprobacion": sin_aprobar}
+
+
+def _incidentes(db: Session, org: str, desde) -> tuple[str, dict]:
+    from app.models.service_desk.tickets import Ticket
+    n = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.created_at >= desde).count()
+    resueltos = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.resolved_at >= desde).count()
+    return ("pass" if n and resueltos else "info"), {"tickets_12_meses": n, "resueltos": resueltos}
+
+
+#: Medidas que cuentan en la base (últimos 12 meses).
+_MEDIDAS_DE_LA_BASE = {
+    "recertificacion_accesos": _recertificacion_accesos,
+    "revision_proveedores": _revision_proveedores,
+    "inventario_activos_cmdb": _inventario_cmdb,
+    "gestion_vulnerabilidades": _vulnerabilidades,
+    "gestion_cambios_cab": _cambios_cab,
+    "gestion_incidentes": _incidentes,
+}
+
+
 def _medida(db: Session, org: str, medida: str, informe: dict) -> tuple[str, dict]:
     """(estado, lo medido) de una medida de `catalogo.MEDIDAS` (quien llama la aísla en un punto de guardado)."""
     por_id = {c["id"]: c for c in informe.get("controls", [])}
-
-    def del_informe(*ids):
-        cs = [por_id[i] for i in ids if i in por_id]
-        if not cs:
-            return "not_measurable", {}
-        if any(c["status"] == "attention" for c in cs):
-            return "attention", {c["id"]: c["measured"] for c in cs}
-        if all(c["status"] == "not_measurable" for c in cs):
-            return "not_measurable", {c["id"]: c["measured"] for c in cs}
-        return "pass", {c["id"]: c["measured"] for c in cs}
-
-    if medida == "mfa_cobertura":
-        return del_informe("mfa_required", "mfa_coverage")
-    if medida == "politica_contrasenas":
-        return del_informe("password_policy")
-    if medida == "registro_auditoria_inmutable":
-        return del_informe("audit_chain")
-    if medida == "sod_conflictos":
-        return del_informe("sod_open")
-    if medida == "analitica_gobernada":
-        # Motor analítico (30-11-2026): recibos firmados, certificación con SoD, auditoría de preguntas y
-        # columnas sensibles; los tres controles `analytics_*` del informe de cumplimiento.
-        return del_informe("analytics_signed_receipts", "analytics_metric_certification_sod",
-                           "analytics_question_audit_and_spend")
-    if medida == "copias_seguridad":
-        return del_informe("backups")
-    # 30-11-2026 (Auditorías F6, docs/AUDITORIAS.md §15.3): los tres controles `audit_*` del informe de cumplimiento
-    # (`auditorias/cumplimiento.py`), sin repetir el cálculo. Con su estado tal cual: sin auditorías es `info` (no hay
-    # qué medir), no un «cumple».
-    de_auditorias = {"programa_auditoria_interna": "audit_programme_executed",
-                     "acciones_correctivas_a_tiempo": "audit_capa_on_time", "lpa_al_dia": "audit_lpa_up_to_date"}
-    if medida in de_auditorias:
-        c = por_id.get(de_auditorias[medida])
+    if medida in _MEDIDAS_DEL_INFORME:
+        return _del_informe(por_id, *_MEDIDAS_DEL_INFORME[medida])
+    if medida in _MEDIDAS_DE_AUDITORIAS:
+        c = por_id.get(_MEDIDAS_DE_AUDITORIAS[medida])
         return (c["status"], {c["id"]: c["measured"]}) if c else ("not_measurable", {})
     if medida == "procesos_documentados":
-        # 30-11-2026 (migración 227, docs/BPM.md §12.6): los procesos del BPM (propios, del catálogo y los
-        # flujos de los editores, siempre sincronizados) con su responsable y sus versiones como evidencia.
-        from app.services.bpm.flujos import resumen_de_procesos
-        r = resumen_de_procesos(db, org)
-        # 30-11-2026 (inventario GRC/BPM, app/core/procesos_de_modulo.py): cada módulo de la herramienta
-        # tiene su proceso; aquí se mide cuántos de esos procesos tiene la empresa en su BPM.
-        r["cobertura_de_modulos"] = _cobertura_de_modulos(db, org)
-        if not r["procesos_activos"]:
-            return "attention", r
-        return ("pass" if not r["de_flujos_sin_responsable"] and not r["propios_sin_responsable"]
-                and not r["cobertura_de_modulos"]["procesos_que_faltan"] else "info"), r
+        return _procesos_documentados(db, org)
     if medida == "retencion_datos":
-        c = por_id.get("retention")
-        if not c:
-            return "not_measurable", {}
-        activas = (c.get("measured") or {}).get("active_policies") or 0
-        return ("pass" if activas else "attention"), c.get("measured") or {}
-    desde = ahora() - timedelta(days=365)
-    if medida == "recertificacion_accesos":
-        from app.models.seguridad_de_cuentas import AccessReviewCampaign as C
-        cerradas = db.query(C).filter(C.organization_id == org, C.status == "closed", C.closed_at >= desde).count()
-        vencidas = db.query(C).filter(C.organization_id == org, C.status == "open", C.due_at < ahora()).count()
-        return ("pass" if cerradas and not vencidas else "attention"), {"cerradas_12_meses": cerradas,
-                                                                         "abiertas_vencidas": vencidas}
-    if medida == "revision_proveedores":
-        from app.models.proveedores import SupplierRiskAssessment as R
-        n = db.query(R).filter(R.organization_id == org, R.assessed_at >= desde.date()).count()
-        vencidas = db.query(R).filter(R.organization_id == org, R.next_review_date < hoy()).count()
-        return ("pass" if n and not vencidas else "attention"), {"evaluaciones_12_meses": n,
-                                                                  "revisiones_vencidas": vencidas}
-    if medida == "inventario_activos_cmdb":
-        from app.models.service_desk.cmdb import ConfigurationItem as CI
-        n = db.query(CI).filter(CI.organization_id == org).count()
-        return ("pass" if n else "attention"), {"elementos": n}
-    if medida == "gestion_vulnerabilidades":
-        from app.models.cmdb_software import VulnerabilityFinding as V
-        criticas = db.query(V).filter(V.organization_id == org, V.status == "open",
-                                      V.severity.in_(("critical", "high"))).count()
-        return ("pass" if criticas == 0 else "attention"), {"criticas_o_altas_abiertas": criticas}
-    if medida == "gestion_cambios_cab":
-        from app.models.service_desk.changes import ITSMChangeRequest as Ch
-        n = db.query(Ch).filter(Ch.organization_id == org, Ch.created_at >= desde).count()
-        sin_aprobar = db.query(Ch).filter(Ch.organization_id == org, Ch.created_at >= desde,
-                                          Ch.status.in_(("implemented", "closed_success")),
-                                          Ch.approved_at.is_(None)).count()
-        return ("pass" if n and not sin_aprobar else ("attention" if sin_aprobar else "info")), {
-            "cambios_12_meses": n, "implantados_sin_aprobacion": sin_aprobar}
-    if medida == "gestion_incidentes":
-        from app.models.service_desk.tickets import Ticket
-        n = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.created_at >= desde).count()
-        resueltos = db.query(Ticket).filter(Ticket.organization_id == org, Ticket.resolved_at >= desde).count()
-        return ("pass" if n and resueltos else "info"), {"tickets_12_meses": n, "resueltos": resueltos}
-    return "not_measurable", {}
+        return _retencion(por_id)
+    contar = _MEDIDAS_DE_LA_BASE.get(medida)
+    if contar is None:
+        return "not_measurable", {}
+    return contar(db, org, ahora() - timedelta(days=365))
 
 
 def medir(db: Session, usuario, programa_id: str) -> dict:

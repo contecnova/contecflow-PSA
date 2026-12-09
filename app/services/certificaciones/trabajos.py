@@ -30,13 +30,8 @@ def _responsables(db: Session, org: str, programa_id) -> set:
     return {x for x in ((p.responsable_id, p.patrocinador_id) if p else ()) if x}
 
 
-def revisar_vencimientos(db: Session, org: str) -> dict:
-    from app.services.certificaciones import evidencias as ev_svc
-    cfg = config(db, org)
-    hoy_ = hoy()
-    momento = ahora()
-    n = {"cert_certificados_avisados": 0, "cert_auditorias_avisadas": 0, "cert_evidencias_avisadas": 0,
-         "cert_acciones_vencidas_avisadas": 0, "cert_evidencias_de_tareas": 0}
+def _avisar_certificados(db: Session, org: str, cfg, hoy_, momento, n: dict) -> None:
+    """Certificados vigentes que vencen o tienen auditoría pronto: un aviso a sus responsables (una vez)."""
     for c in db.query(CertCertificado).filter(CertCertificado.organization_id == org,
                                               CertCertificado.estado == "vigente").all():
         destinatarios = _responsables(db, org, c.programa_id)
@@ -53,6 +48,35 @@ def revisar_vencimientos(db: Session, org: str) -> dict:
                        fecha=iso(c.proxima_auditoria), tipo=c.tipo_proxima or "")
             c.aviso_auditoria_en = momento
             n["cert_auditorias_avisadas"] += 1
+
+
+def _evidencias_de_tareas_cerradas(db: Session, org: str, hoy_) -> int:
+    """Evidencia de las tareas enlazadas que ya se cerraron. Devuelve cuántas se crean."""
+    creadas = 0
+    from app.models.task import Task
+    for enlace in db.query(CertControlTarea).filter(CertControlTarea.organization_id == org).all():
+        t = db.get(Task, enlace.task_id)
+        if t is None or getattr(t.status, "value", t.status) != "done":
+            continue
+        if db.query(CertEvidencia.id).filter(CertEvidencia.aplicabilidad_id == enlace.aplicabilidad_id,
+                                             CertEvidencia.task_id == t.id).first() is not None:
+            continue
+        f = db.get(CertAplicabilidad, enlace.aplicabilidad_id)
+        db.add(CertEvidencia(organization_id=org, programa_id=f.programa_id, aplicabilidad_id=f.id,
+                             control_id=f.control_id, titulo=f"Tarea cerrada: {t.code or ''} {t.title}"[:300],
+                             tipo="tarea", origen="tarea", task_id=t.id, valida_desde=hoy_))
+        creadas += 1
+    return creadas
+
+
+def revisar_vencimientos(db: Session, org: str) -> dict:
+    from app.services.certificaciones import evidencias as ev_svc
+    cfg = config(db, org)
+    hoy_ = hoy()
+    momento = ahora()
+    n = {"cert_certificados_avisados": 0, "cert_auditorias_avisadas": 0, "cert_evidencias_avisadas": 0,
+         "cert_acciones_vencidas_avisadas": 0, "cert_evidencias_de_tareas": 0}
+    _avisar_certificados(db, org, cfg, hoy_, momento, n)
     limite = hoy_ + timedelta(days=int(cfg.aviso_evidencia_dias or 30))
     for e in db.query(CertEvidencia).filter(CertEvidencia.organization_id == org,
                                             CertEvidencia.aviso_caducidad_en.is_(None),
@@ -73,20 +97,7 @@ def revisar_vencimientos(db: Session, org: str) -> dict:
                fecha=iso(x.fecha_limite))
         x.aviso_vencida_en = momento
         n["cert_acciones_vencidas_avisadas"] += 1
-    # Evidencia de las tareas enlazadas que ya se cerraron.
-    from app.models.task import Task
-    for enlace in db.query(CertControlTarea).filter(CertControlTarea.organization_id == org).all():
-        t = db.get(Task, enlace.task_id)
-        if t is None or getattr(t.status, "value", t.status) != "done":
-            continue
-        if db.query(CertEvidencia.id).filter(CertEvidencia.aplicabilidad_id == enlace.aplicabilidad_id,
-                                             CertEvidencia.task_id == t.id).first() is not None:
-            continue
-        f = db.get(CertAplicabilidad, enlace.aplicabilidad_id)
-        db.add(CertEvidencia(organization_id=org, programa_id=f.programa_id, aplicabilidad_id=f.id,
-                             control_id=f.control_id, titulo=f"Tarea cerrada: {t.code or ''} {t.title}"[:300],
-                             tipo="tarea", origen="tarea", task_id=t.id, valida_desde=hoy_))
-        n["cert_evidencias_de_tareas"] += 1
+    n["cert_evidencias_de_tareas"] += _evidencias_de_tareas_cerradas(db, org, hoy_)
     db.commit()
     return n
 

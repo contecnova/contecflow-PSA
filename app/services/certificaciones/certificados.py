@@ -64,19 +64,20 @@ def listar(db: Session, usuario, programa_id: Optional[str] = None) -> list[dict
     return [serializar(db, c) for c in q.order_by(CertCertificado.valido_hasta.asc().nullslast()).all()]
 
 
-def guardar(db: Session, usuario, datos: dict, certificado_id: Optional[str] = None) -> dict:
-    org = org_de(usuario)
-    c = propio(db, CertCertificado, certificado_id, usuario, "certificado") if certificado_id \
-        else CertCertificado(organization_id=org, creado_por=usuario.id, estado="vigente")
-    if "numero" in datos or not certificado_id:
-        numero = (datos.get("numero") or "").strip()
-        if not numero:
-            raise error(422, "cert_campo_no_valido", campo="numero")
-        if db.query(CertCertificado.id).filter(CertCertificado.organization_id == org,
-                                               CertCertificado.numero == numero,
-                                               CertCertificado.id != (c.id or "")).first():
-            raise error(409, "cert_certificado_repetido")
-        c.numero = numero[:120]
+def _numero_libre(db: Session, org: str, c: CertCertificado, datos: dict) -> str:
+    """El número del certificado: obligatorio y único en la empresa."""
+    numero = (datos.get("numero") or "").strip()
+    if not numero:
+        raise error(422, "cert_campo_no_valido", campo="numero")
+    if db.query(CertCertificado.id).filter(CertCertificado.organization_id == org,
+                                           CertCertificado.numero == numero,
+                                           CertCertificado.id != (c.id or "")).first():
+        raise error(409, "cert_certificado_repetido")
+    return numero[:120]
+
+
+def _enlazar(db: Session, usuario, org: str, c: CertCertificado, datos: dict) -> None:
+    """Marco, programa y entidad del certificado (propios de la empresa)."""
     if "marco" in datos:
         m = db.query(CertMarco).filter(CertMarco.organization_id == org, CertMarco.clave == datos["marco"]).first() \
             if datos["marco"] else None
@@ -89,6 +90,27 @@ def guardar(db: Session, usuario, datos: dict, certificado_id: Optional[str] = N
     if "entidad_id" in datos:
         c.entidad_id = propio(db, CertEntidad, datos["entidad_id"], usuario, "entidad").id if datos["entidad_id"] \
             else None
+
+
+def _validar_vigencia(db: Session, c: CertCertificado) -> None:
+    """Sin fin de vigencia, tres años; TISAX no pasa de tres años; el fin no es antes de la emisión."""
+    marco = db.get(CertMarco, c.marco_id) if c.marco_id else None
+    if c.emitido_el and not c.valido_hasta:
+        c.valido_hasta = _anios(c.emitido_el, 3)
+    if marco is not None and marco.clave == "tisax" and c.emitido_el and c.valido_hasta \
+            and c.valido_hasta > _anios(c.emitido_el, 3):
+        raise error(422, "cert_tisax_mas_de_tres_anios")
+    if c.valido_hasta and c.emitido_el and c.valido_hasta < c.emitido_el:
+        raise error(422, "cert_campo_no_valido", campo="valido_hasta")
+
+
+def guardar(db: Session, usuario, datos: dict, certificado_id: Optional[str] = None) -> dict:
+    org = org_de(usuario)
+    c = propio(db, CertCertificado, certificado_id, usuario, "certificado") if certificado_id \
+        else CertCertificado(organization_id=org, creado_por=usuario.id, estado="vigente")
+    if "numero" in datos or not certificado_id:
+        c.numero = _numero_libre(db, org, c, datos)
+    _enlazar(db, usuario, org, c, datos)
     for k in ("emitido_el", "valido_hasta", "proxima_auditoria"):
         if k in datos:
             setattr(c, k, fecha(datos[k], k))
@@ -99,14 +121,7 @@ def guardar(db: Session, usuario, datos: dict, certificado_id: Optional[str] = N
     for k in ("alcance", "nivel", "enx_id", "enx_ambito", "document_id"):
         if k in datos:
             setattr(c, k, datos[k])
-    marco = db.get(CertMarco, c.marco_id) if c.marco_id else None
-    if c.emitido_el and not c.valido_hasta:
-        c.valido_hasta = _anios(c.emitido_el, 3)
-    if marco is not None and marco.clave == "tisax" and c.emitido_el and c.valido_hasta \
-            and c.valido_hasta > _anios(c.emitido_el, 3):
-        raise error(422, "cert_tisax_mas_de_tres_anios")
-    if c.valido_hasta and c.emitido_el and c.valido_hasta < c.emitido_el:
-        raise error(422, "cert_campo_no_valido", campo="valido_hasta")
+    _validar_vigencia(db, c)
     if "proxima_auditoria" not in datos or not datos.get("proxima_auditoria"):
         c.proxima_auditoria, tipo = siguiente_auditoria(c)
         c.tipo_proxima = c.tipo_proxima if datos.get("tipo_proxima") else tipo

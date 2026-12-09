@@ -80,7 +80,8 @@ def listar(db: Session, usuario, programa_id: Optional[str] = None) -> list[dict
                                                   CertAuditoria.created_at.desc()).all()]
 
 
-def _aplicar(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> None:
+def _aplicar_estado(a: CertAuditoria, datos: dict) -> None:
+    """Tipo, estado (al cerrar se anota cuándo) y conclusión."""
     if "tipo" in datos and datos["tipo"]:
         a.tipo = elegir(datos["tipo"], TIPOS, "tipo")
     if "estado" in datos and datos["estado"]:
@@ -88,6 +89,10 @@ def _aplicar(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> N
         a.cerrada_en = ahora() if a.estado == "cerrada" else None
     if "conclusion" in datos:
         a.conclusion = elegir(datos["conclusion"], CONCLUSIONES, "conclusion") if datos["conclusion"] else None
+
+
+def _aplicar_referencias(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> None:
+    """Marco, entidad, auditor y responsable: todos de la empresa."""
     if "marco" in datos:
         m = db.query(CertMarco).filter(CertMarco.organization_id == org, CertMarco.clave == datos["marco"]).first() \
             if datos["marco"] else None
@@ -99,17 +104,27 @@ def _aplicar(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> N
             setattr(a, k, propio(db, modelo, datos[k], usuario, que).id if datos[k] else None)
     if "responsable_id" in datos:
         a.responsable_id = usuario_de_la_empresa(db, org, datos["responsable_id"], "responsable_id")
+
+
+def _aplicar_listas(a: CertAuditoria, datos: dict) -> None:
+    """Agenda y muestras: listas normalizadas punto a punto."""
+    for k, normalizar in (("agenda", _punto_de_agenda), ("muestras", _muestra)):
+        if k in datos and datos[k] is not None:
+            if not isinstance(datos[k], list):
+                raise error(422, "cert_campo_no_valido", campo=k)
+            setattr(a, k, dump([normalizar(x) for x in datos[k]]))
+
+
+def _aplicar(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> None:
+    _aplicar_estado(a, datos)
+    _aplicar_referencias(db, a, org, datos, usuario)
     for k in ("fecha_inicio", "fecha_fin"):
         if k in datos:
             setattr(a, k, fecha(datos[k], k))
     for k in ("plan", "resultado"):
         if k in datos:
             setattr(a, k, datos[k])
-    for k, normalizar in (("agenda", _punto_de_agenda), ("muestras", _muestra)):
-        if k in datos and datos[k] is not None:
-            if not isinstance(datos[k], list):
-                raise error(422, "cert_campo_no_valido", campo=k)
-            setattr(a, k, dump([normalizar(x) for x in datos[k]]))
+    _aplicar_listas(a, datos)
 
 
 def _recortado(x, campos: dict, nombre: str) -> dict:

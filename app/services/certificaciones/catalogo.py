@@ -30,6 +30,7 @@ import hashlib
 import json
 import logging
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional
 
@@ -95,20 +96,19 @@ def cargar(raiz: Optional[Path] = None, *, forzar: bool = False) -> dict:
     return datos
 
 
-def validar(raiz: Path) -> dict:
-    errores: list[str] = []
-    avisos: list[str] = []
-    marcos: dict[str, dict] = {}
-    controles: dict[str, dict] = {}
-    plantillas: dict[str, dict] = {}
-    documentos: dict[str, str] = {}
-
+def _leer_lista(ruta: Path, errores: list) -> list:
+    """El YAML de `ruta` si es una lista; si no se puede leer, el error y una lista vacía."""
     try:
-        crudos = _leer(raiz / "marcos.yaml") or []
+        crudos = _leer(ruta) or []
     except (OSError, yaml.YAMLError) as e:
-        crudos = []
-        errores.append(f"marcos.yaml: {e}")
-    for i, m in enumerate(crudos if isinstance(crudos, list) else []):
+        errores.append(f"{ruta.name}: {e}")
+        return []
+    return crudos if isinstance(crudos, list) else []
+
+
+def _validar_marcos(crudos: list, errores: list) -> dict:
+    marcos: dict[str, dict] = {}
+    for i, m in enumerate(crudos):
         clave = (m or {}).get("clave")
         if not isinstance(clave, str) or not _CLAVE.match(clave) or not (m.get("nombre") or "").strip():
             errores.append(f"marcos[{i}]: falta clave o nombre")
@@ -123,13 +123,30 @@ def validar(raiz: Path) -> dict:
         marcos[clave] = {"clave": clave, "nombre": m["nombre"], "version": str(m.get("version") or "") or None,
                          "publico": bool(m.get("publico")), "niveles": niveles,
                          "descripcion": m.get("descripcion"), "partes": m.get("partes") or []}
+    return marcos
 
-    try:
-        crudos = _leer(raiz / "controles.yaml") or []
-    except (OSError, yaml.YAMLError) as e:
-        crudos = []
-        errores.append(f"controles.yaml: {e}")
-    for i, c in enumerate(crudos if isinstance(crudos, list) else []):
+
+def _validar_correspondencias(clave: str, c: dict, marcos: dict, errores: list, avisos: list) -> list:
+    corr, vistos = [], set()
+    for j, r in enumerate(c.get("correspondencias") or []):
+        marco, idc, nivel = (r or {}).get("marco"), (r or {}).get("id_control"), (r or {}).get("nivel")
+        if marco not in marcos or idc in (None, ""):
+            errores.append(f"controles.{clave}.correspondencias[{j}]: marco desconocido o sin id")
+            continue
+        if nivel is not None and marcos[marco]["niveles"] and str(nivel) not in marcos[marco]["niveles"]:
+            errores.append(f"controles.{clave}.correspondencias[{j}]: nivel {nivel} no es de {marco}")
+            continue
+        if (marco, str(idc)) in vistos:
+            avisos.append(f"controles.{clave}: correspondencia repetida {marco} {idc}")
+            continue
+        vistos.add((marco, str(idc)))
+        corr.append({"marco": marco, "id_control": str(idc), "nivel": str(nivel) if nivel is not None else None})
+    return corr
+
+
+def _validar_controles(crudos: list, marcos: dict, errores: list, avisos: list) -> dict:
+    controles: dict[str, dict] = {}
+    for i, c in enumerate(crudos):
         clave = (c or {}).get("clave_comun")
         if not isinstance(clave, str) or not _CLAVE.match(clave) or not (c.get("titulo") or "").strip():
             errores.append(f"controles[{i}]: falta clave_comun o titulo")
@@ -140,34 +157,34 @@ def validar(raiz: Path) -> dict:
         medida = c.get("medible_por_plataforma")
         if medida and medida not in MEDIDAS:
             avisos.append(f"controles.{clave}: medida desconocida {medida} (no se medirá)")
-        corr, vistos = [], set()
-        for j, r in enumerate(c.get("correspondencias") or []):
-            marco, idc, nivel = (r or {}).get("marco"), (r or {}).get("id_control"), (r or {}).get("nivel")
-            if marco not in marcos or idc in (None, ""):
-                errores.append(f"controles.{clave}.correspondencias[{j}]: marco desconocido o sin id")
-                continue
-            if nivel is not None and marcos[marco]["niveles"] and str(nivel) not in marcos[marco]["niveles"]:
-                errores.append(f"controles.{clave}.correspondencias[{j}]: nivel {nivel} no es de {marco}")
-                continue
-            if (marco, str(idc)) in vistos:
-                avisos.append(f"controles.{clave}: correspondencia repetida {marco} {idc}")
-                continue
-            vistos.add((marco, str(idc)))
-            corr.append({"marco": marco, "id_control": str(idc), "nivel": str(nivel) if nivel is not None else None})
+        corr = _validar_correspondencias(clave, c, marcos, errores, avisos)
         sugerida = c.get("evidencia_sugerida") or []
         controles[clave] = {"clave_comun": clave, "titulo": c["titulo"], "descripcion": c.get("descripcion"),
                             "dominio": c.get("dominio"),
                             "evidencia_sugerida": [str(x) for x in sugerida] if isinstance(sugerida, list) else [],
                             "medible_por_plataforma": medida if medida in MEDIDAS else None,
                             "correspondencias": corr}
+    return controles
 
-    for ruta in sorted((raiz / "documentos").glob("*.md")) if (raiz / "documentos").exists() else []:
+
+def _ficheros(carpeta: Path, patron: str) -> list:
+    return sorted(carpeta.glob(patron)) if carpeta.exists() else []
+
+
+def _leer_documentos(raiz: Path, avisos: list) -> dict:
+    documentos: dict[str, str] = {}
+    for ruta in _ficheros(raiz / "documentos", "*.md"):
         try:
             documentos[ruta.stem] = ruta.read_text(encoding="utf8")
         except OSError as e:
             avisos.append(f"documentos/{ruta.name}: {e}")
+    return documentos
 
-    for ruta in sorted((raiz / "plantillas").glob("*.yaml")) if (raiz / "plantillas").exists() else []:
+
+def _leer_plantillas(raiz: Path, marcos: dict, controles: dict, documentos: dict, errores: list,
+                     avisos: list) -> dict:
+    plantillas: dict[str, dict] = {}
+    for ruta in _ficheros(raiz / "plantillas", "*.yaml"):
         try:
             p = _leer(ruta) or {}
         except (OSError, yaml.YAMLError) as e:
@@ -178,19 +195,22 @@ def validar(raiz: Path) -> dict:
             errores.extend(f"plantillas/{ruta.name}: {f}" for f in fallos)
             continue
         plantillas[p["clave"]] = p
+    return plantillas
 
+
+def validar(raiz: Path) -> dict:
+    errores: list[str] = []
+    avisos: list[str] = []
+    marcos = _validar_marcos(_leer_lista(raiz / "marcos.yaml", errores), errores)
+    controles = _validar_controles(_leer_lista(raiz / "controles.yaml", errores), marcos, errores, avisos)
+    documentos = _leer_documentos(raiz, avisos)
+    plantillas = _leer_plantillas(raiz, marcos, controles, documentos, errores, avisos)
     return {"marcos": marcos, "controles": controles, "plantillas": plantillas, "documentos": documentos,
             "errores": errores, "avisos": avisos, "huella": huella([marcos, controles])}
 
 
-def _validar_plantilla(p: dict, marcos: dict, controles: dict, documentos: dict, avisos: list) -> list[str]:
-    fallos: list[str] = []
-    clave = p.get("clave")
-    if not isinstance(clave, str) or not _CLAVE.match(clave) or not (p.get("nombre") or "").strip():
-        return ["falta clave o nombre"]
-    for m in p.get("marcos") or []:
-        if m not in marcos:
-            fallos.append(f"marco desconocido {m}")
+def _fallos_de_parametros(p: dict, fallos: list) -> set:
+    """Valida `parametros[]` y devuelve sus claves (las que puede usar `aplica_si`)."""
     nombres = set()
     for par in p.get("parametros") or []:
         if not isinstance(par, dict) or not par.get("clave") or par.get("tipo") not in TIPOS_DE_PARAMETRO:
@@ -203,42 +223,51 @@ def _validar_plantilla(p: dict, marcos: dict, controles: dict, documentos: dict,
         except ValueError:
             fallos.append(f"parámetro {par['clave']}: por_defecto no válido")
         nombres.add(par["clave"])
-    tareas: dict[str, dict] = {}
-    for f in p.get("fases") or []:
-        if not f.get("clave") or not f.get("nombre"):
-            fallos.append("fase sin clave o nombre")
+    return nombres
+
+
+def _fallos_de_raci(tc: str, raci: dict, fallos: list) -> None:
+    if not isinstance(raci.get("R"), str) or not isinstance(raci.get("A"), str):
+        fallos.append(f"{tc}: RACI necesita R y A de un solo rol")
+    for k in ("C", "I"):
+        if raci.get(k) is not None and not isinstance(raci.get(k), list):
+            fallos.append(f"{tc}: RACI {k} debe ser una lista")
+
+
+def _fallos_de_tarea(t: dict, nombres: set, controles: dict, fallos: list) -> None:
+    """RACI, controles, `aplica_si` y días de una tarea con clave y nombre."""
+    tc = t["clave"]
+    _fallos_de_raci(tc, t.get("raci") or {}, fallos)
+    for c in t.get("controles") or []:
+        if c not in controles:
+            fallos.append(f"{tc}: control desconocido {c}")
+    if t.get("aplica_si"):
+        motivo = expresiones.validar(t["aplica_si"], nombres)
+        if motivo:
+            fallos.append(f"{tc}: aplica_si no válida ({motivo})")
+    if t.get("dias") is not None and (not isinstance(t["dias"], int) or t["dias"] < 0):
+        fallos.append(f"{tc}: días no válidos")
+
+
+def _fallos_de_fase(f: dict, tareas: dict, nombres: set, controles: dict, fallos: list) -> None:
+    """Las tareas de una fase (claves únicas en la plantilla, nombres únicos en la fase)."""
+    titulos = set()
+    for t in f.get("tareas") or []:
+        tc = t.get("clave")
+        if not tc or not t.get("nombre"):
+            fallos.append(f"{f['clave']}: tarea sin clave o nombre")
             continue
-        titulos = set()
-        for t in f.get("tareas") or []:
-            tc = t.get("clave")
-            if not tc or not t.get("nombre"):
-                fallos.append(f"{f['clave']}: tarea sin clave o nombre")
-                continue
-            if tc in tareas:
-                fallos.append(f"tarea repetida {tc}")
-            if t["nombre"] in titulos:
-                fallos.append(f"{f['clave']}: nombre de tarea repetido «{t['nombre']}»")
-            titulos.add(t["nombre"])
-            tareas[tc] = t
-            raci = t.get("raci") or {}
-            if not isinstance(raci.get("R"), str) or not isinstance(raci.get("A"), str):
-                fallos.append(f"{tc}: RACI necesita R y A de un solo rol")
-            for k in ("C", "I"):
-                if raci.get(k) is not None and not isinstance(raci.get(k), list):
-                    fallos.append(f"{tc}: RACI {k} debe ser una lista")
-            for c in t.get("controles") or []:
-                if c not in controles:
-                    fallos.append(f"{tc}: control desconocido {c}")
-            if t.get("aplica_si"):
-                motivo = expresiones.validar(t["aplica_si"], nombres)
-                if motivo:
-                    fallos.append(f"{tc}: aplica_si no válida ({motivo})")
-            if t.get("dias") is not None and (not isinstance(t["dias"], int) or t["dias"] < 0):
-                fallos.append(f"{tc}: días no válidos")
-    for tc, t in tareas.items():
-        for d in t.get("depende_de") or []:
-            if d not in tareas:
-                fallos.append(f"{tc}: depende de una tarea desconocida {d}")
+        if tc in tareas:
+            fallos.append(f"tarea repetida {tc}")
+        if t["nombre"] in titulos:
+            fallos.append(f"{f['clave']}: nombre de tarea repetido «{t['nombre']}»")
+        titulos.add(t["nombre"])
+        tareas[tc] = t
+        _fallos_de_tarea(t, nombres, controles, fallos)
+
+
+def _fallos_de_documentos(p: dict, clave: str, controles: dict, documentos: dict, avisos: list,
+                          fallos: list) -> None:
     for d in p.get("documentos") or []:
         if not d.get("clave") or not d.get("nombre") or d.get("tipo") not in TIPOS_DE_DOCUMENTO:
             fallos.append(f"documento no válido {d.get('clave')}")
@@ -248,9 +277,26 @@ def _validar_plantilla(p: dict, marcos: dict, controles: dict, documentos: dict,
         for c in d.get("controles") or []:
             if c not in controles:
                 fallos.append(f"documento {d['clave']}: control desconocido {c}")
-    for r in p.get("riesgos") or []:
-        if not r.get("titulo"):
-            fallos.append("riesgo sin título")
+
+
+def _validar_plantilla(p: dict, marcos: dict, controles: dict, documentos: dict, avisos: list) -> list[str]:
+    clave = p.get("clave")
+    if not isinstance(clave, str) or not _CLAVE.match(clave) or not (p.get("nombre") or "").strip():
+        return ["falta clave o nombre"]
+    fallos: list[str] = [f"marco desconocido {m}" for m in p.get("marcos") or [] if m not in marcos]
+    nombres = _fallos_de_parametros(p, fallos)
+    tareas: dict[str, dict] = {}
+    for f in p.get("fases") or []:
+        if not f.get("clave") or not f.get("nombre"):
+            fallos.append("fase sin clave o nombre")
+            continue
+        _fallos_de_fase(f, tareas, nombres, controles, fallos)
+    for tc, t in tareas.items():
+        for d in t.get("depende_de") or []:
+            if d not in tareas:
+                fallos.append(f"{tc}: depende de una tarea desconocida {d}")
+    _fallos_de_documentos(p, clave, controles, documentos, avisos, fallos)
+    fallos += ["riesgo sin título" for r in p.get("riesgos") or [] if not r.get("titulo")]
     return fallos
 
 
@@ -305,11 +351,8 @@ def sembrar_y_confirmar(db: Session, org: str, *, usuario=None) -> dict:
     return informe
 
 
-def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None, usuario=None) -> dict:
-    """Siembra o pone al día la biblioteca de `org`. No confirma (lo hace quien llama)."""
-    datos = contenido or cargar()
-    informe = {"marcos_creados": 0, "marcos_actualizados": 0, "controles_creados": 0, "controles_actualizados": 0,
-               "correspondencias_creadas": 0, "correspondencias_retiradas": 0, "afectadas_por_version": 0}
+def _sembrar_marcos(db: Session, org: str, datos: dict, informe: dict) -> tuple[dict, set]:
+    """Crea o pone al día los marcos sembrados sin editar. (marcos por clave, claves con versión nueva)."""
     por_clave = {m.clave: m for m in db.query(CertMarco).filter(CertMarco.organization_id == org).all()}
     version_cambiada: set[str] = set()
     for clave, m in datos["marcos"].items():
@@ -329,65 +372,99 @@ def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None, usuario=
             fila.huella_semilla = h
             informe["marcos_actualizados"] += 1
     db.flush()
+    return por_clave, version_cambiada
+
+
+def _sembrar_control(db: Session, org: str, clave: str, c: dict, controles: dict, informe: dict) -> CertControl:
+    h = huella(c)
+    fila = controles.get(clave)
+    if fila is None:
+        fila = CertControl(organization_id=org, clave_comun=clave, sembrado=True, huella_semilla=h,
+                           **_campos_control(c))
+        db.add(fila)
+        db.flush()
+        controles[clave] = fila
+        informe["controles_creados"] += 1
+    elif fila.sembrado and not fila.editado and fila.huella_semilla != h:
+        for k, v in _campos_control(c).items():
+            setattr(fila, k, v)
+        fila.huella_semilla = h
+        informe["controles_actualizados"] += 1
+    return fila
+
+
+@dataclass
+class _Siembra:
+    """Lo que comparten los pasos de `sembrar` de una empresa."""
+    db: Session
+    org: str
+    informe: dict
+    por_clave: dict
+    version_cambiada: set
+    existentes: dict
+    vistas: set = field(default_factory=set)
+
+
+def _sembrar_correspondencias(s: _Siembra, fila: CertControl, c: dict) -> None:
+    for r in c["correspondencias"]:
+        marco = s.por_clave.get(r["marco"])
+        if marco is None or not marco.sembrado:
+            continue
+        k = (marco.id, r["id_control"], fila.id)
+        s.vistas.add(k)
+        hay = s.existentes.get(k)
+        if hay is None:
+            nueva = CertCorrespondencia(organization_id=s.org, control_id=fila.id, marco_id=marco.id,
+                                        id_control=r["id_control"], id_semilla=r["id_control"],
+                                        nivel=r["nivel"], version_marco=marco.version, sembrado=True,
+                                        afectado_por_version=r["marco"] in s.version_cambiada)
+            s.db.add(nueva)
+            s.existentes[k] = nueva
+            s.informe["correspondencias_creadas"] += 1
+            s.informe["afectadas_por_version"] += int(nueva.afectado_por_version)
+        elif hay.sembrado and hay.nivel != r["nivel"]:
+            hay.nivel = r["nivel"]
+
+
+def _retirar_correspondencias(s: _Siembra, controles: dict) -> None:
+    """Correspondencias sembradas que la semilla ya no trae: fuera si no tienen texto
+    oficial; si lo tienen (o el marco cambió de versión), se marcan para revisar."""
+    marcos_sembrados = {m.id for m in s.por_clave.values() if m.sembrado}
+    for k, r in s.existentes.items():
+        if k in s.vistas or not r.sembrado or r.marco_id not in marcos_sembrados:
+            continue
+        controles_editados = {c.id for c in controles.values() if c.editado}
+        if r.control_id in controles_editados:
+            continue
+        if r.texto_oficial or any(m.id == r.marco_id and m.clave in s.version_cambiada
+                                  for m in s.por_clave.values()):
+            if not r.afectado_por_version:
+                r.afectado_por_version = True
+                s.informe["afectadas_por_version"] += 1
+        else:
+            s.db.delete(r)
+            s.informe["correspondencias_retiradas"] += 1
+
+
+def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None, usuario=None) -> dict:
+    """Siembra o pone al día la biblioteca de `org`. No confirma (lo hace quien llama)."""
+    datos = contenido or cargar()
+    informe = {"marcos_creados": 0, "marcos_actualizados": 0, "controles_creados": 0, "controles_actualizados": 0,
+               "correspondencias_creadas": 0, "correspondencias_retiradas": 0, "afectadas_por_version": 0}
+    por_clave, version_cambiada = _sembrar_marcos(db, org, datos, informe)
 
     controles = {c.clave_comun: c for c in db.query(CertControl).filter(CertControl.organization_id == org).all()}
     existentes = {}
     for r in db.query(CertCorrespondencia).filter(CertCorrespondencia.organization_id == org).all():
         existentes[(r.marco_id, r.id_semilla or r.id_control, r.control_id)] = r
-    vistas: set = set()
+    siembra = _Siembra(db, org, informe, por_clave, version_cambiada, existentes)
     for clave, c in datos["controles"].items():
-        h = huella(c)
-        fila = controles.get(clave)
-        if fila is None:
-            fila = CertControl(organization_id=org, clave_comun=clave, sembrado=True, huella_semilla=h,
-                               **_campos_control(c))
-            db.add(fila)
-            db.flush()
-            controles[clave] = fila
-            informe["controles_creados"] += 1
-        elif fila.sembrado and not fila.editado and fila.huella_semilla != h:
-            for k, v in _campos_control(c).items():
-                setattr(fila, k, v)
-            fila.huella_semilla = h
-            informe["controles_actualizados"] += 1
-        if fila.editado:
-            # 30-11-2026 (Biblioteca editable): un control editado por la empresa (sus datos o sus
-            # correspondencias) es suyo: la semilla no le añade, cambia ni recrea correspondencias.
-            continue
-        for r in c["correspondencias"]:
-            marco = por_clave.get(r["marco"])
-            if marco is None or not marco.sembrado:
-                continue
-            k = (marco.id, r["id_control"], fila.id)
-            vistas.add(k)
-            hay = existentes.get(k)
-            if hay is None:
-                nueva = CertCorrespondencia(organization_id=org, control_id=fila.id, marco_id=marco.id,
-                                            id_control=r["id_control"], id_semilla=r["id_control"],
-                                            nivel=r["nivel"], version_marco=marco.version, sembrado=True,
-                                            afectado_por_version=r["marco"] in version_cambiada)
-                db.add(nueva)
-                existentes[k] = nueva
-                informe["correspondencias_creadas"] += 1
-                informe["afectadas_por_version"] += int(nueva.afectado_por_version)
-            elif hay.sembrado and hay.nivel != r["nivel"]:
-                hay.nivel = r["nivel"]
-    # Correspondencias sembradas que la semilla ya no trae: fuera si no tienen texto
-    # oficial; si lo tienen (o el marco cambió de versión), se marcan para revisar.
-    marcos_sembrados = {m.id for m in por_clave.values() if m.sembrado}
-    for k, r in existentes.items():
-        if k in vistas or not r.sembrado or r.marco_id not in marcos_sembrados:
-            continue
-        controles_editados = {c.id for c in controles.values() if c.editado}
-        if r.control_id in controles_editados:
-            continue
-        if r.texto_oficial or any(m.id == r.marco_id and m.clave in version_cambiada for m in por_clave.values()):
-            if not r.afectado_por_version:
-                r.afectado_por_version = True
-                informe["afectadas_por_version"] += 1
-        else:
-            db.delete(r)
-            informe["correspondencias_retiradas"] += 1
+        fila = _sembrar_control(db, org, clave, c, controles, informe)
+        # 30-11-2026 (Biblioteca editable): un control editado por la empresa (sus datos o sus
+        # correspondencias) es suyo: la semilla no le añade, cambia ni recrea correspondencias.
+        if not fila.editado:
+            _sembrar_correspondencias(siembra, fila, c)
+    _retirar_correspondencias(siembra, controles)
     db.flush()
     informe.update(migrar_grc(db, org))
     if any(v for k, v in informe.items() if k != "grc_controles_enlazados"):
@@ -773,6 +850,31 @@ def crear_marco(db: Session, usuario, datos: dict) -> dict:
     return _marco_con_cuentas(db, m)
 
 
+def _cambiar_version(m: CertMarco, nueva: Optional[str]) -> None:
+    """Al cambiar la versión se guarda la anterior."""
+    if (nueva or None) != (m.version or None):
+        m.version_anterior = m.version
+        m.version = nueva
+
+
+def _niveles_libres_de_uso(db: Session, m: CertMarco, niveles: list) -> list:
+    """Los niveles nuevos, o 422 si quitan alguno que usan las correspondencias del marco."""
+    if niveles:
+        en_uso = {r[0] for r in db.query(CertCorrespondencia.nivel).filter(
+            CertCorrespondencia.marco_id == m.id, CertCorrespondencia.nivel.isnot(None)).distinct()}
+        fuera = sorted(en_uso - set(niveles))
+        if fuera:
+            raise error(422, "cert_marco_nivel_en_uso", nivel=fuera[0])
+    return niveles
+
+
+def _accion_de_activo(antes: dict, despues: dict, m: CertMarco) -> str:
+    """Sin cambio de contenido, desactivar o reactivar es su propia acción en la auditoría."""
+    if antes["activo"] != despues["activo"]:
+        return "REACTIVATE" if m.activo else "DEACTIVATE"
+    return "UPDATE"
+
+
 def editar_marco(db: Session, usuario, marco_id: str, datos: dict) -> dict:
     """Edita un marco (propio o sembrado) y lo desactiva o reactiva (`activo`).
 
@@ -785,19 +887,9 @@ def editar_marco(db: Session, usuario, marco_id: str, datos: dict) -> dict:
     if "nombre" in datos and datos["nombre"] is not None:
         m.nombre = _texto(datos["nombre"], "nombre", 200, obligatorio=True)
     if "version" in datos:
-        nueva = _texto(datos["version"], "version", 40)
-        if (nueva or None) != (m.version or None):
-            m.version_anterior = m.version
-            m.version = nueva
+        _cambiar_version(m, _texto(datos["version"], "version", 40))
     if "niveles" in datos and datos["niveles"] is not None:
-        niveles = _niveles(datos["niveles"])
-        if niveles:
-            en_uso = {r[0] for r in db.query(CertCorrespondencia.nivel).filter(
-                CertCorrespondencia.marco_id == m.id, CertCorrespondencia.nivel.isnot(None)).distinct()}
-            fuera = sorted(en_uso - set(niveles))
-            if fuera:
-                raise error(422, "cert_marco_nivel_en_uso", nivel=fuera[0])
-        m.niveles = dump(niveles)
+        m.niveles = dump(_niveles_libres_de_uso(db, m, _niveles(datos["niveles"])))
     if "descripcion" in datos:
         m.descripcion = _texto(datos["descripcion"], "descripcion", 20000)
     if "publico" in datos and datos["publico"] is not None:
@@ -809,9 +901,7 @@ def editar_marco(db: Session, usuario, marco_id: str, datos: dict) -> dict:
     if cambio_de_contenido and m.sembrado:
         m.editado = True
         despues["editado"] = True
-    accion = "UPDATE"
-    if not cambio_de_contenido and antes["activo"] != despues["activo"]:
-        accion = "REACTIVATE" if m.activo else "DEACTIVATE"
+    accion = "UPDATE" if cambio_de_contenido else _accion_de_activo(antes, despues, m)
     if antes != despues:
         auditar(db, usuario, accion, "marco", m.id, m.clave, antes=antes, despues=despues)
     db.commit()

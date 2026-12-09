@@ -56,39 +56,56 @@ def parametros(plantilla: dict, dados: Optional[dict]) -> dict:
     return salida
 
 
+def _objetivo_tisax(o: dict, params: dict) -> bool:
+    nivel = params.get("nivel_tisax", "AL3")
+    if nivel == "ninguno":
+        return False
+    niveles = ["AL2"] + (["AL3"] if nivel == "AL3" else [])
+    if params.get("proteccion_prototipos", nivel == "AL3"):
+        niveles.append("prototipos")
+    o.update(nivel=nivel, niveles=niveles)
+    return True
+
+
+def _objetivo_nis2(o: dict, params: dict) -> bool:
+    entidad = params.get("entidad_nis2", "esencial")
+    if entidad == "no":
+        return False
+    o["nivel"] = entidad
+    return True
+
+
+def _cotiza_en(*mercados: str):
+    """SOX / J-SOX: solo si la empresa cotiza en ese mercado (sin el parámetro, sí)."""
+    def aplica(o: dict, params: dict) -> bool:
+        cotiza = params.get("cotiza_en")
+        return cotiza is None or cotiza in mercados
+    return aplica
+
+
+def _objetivo_iec62443(o: dict, params: dict) -> bool:
+    niveles = ["2-1"]
+    if params.get("tiene_ot", True):
+        niveles += ["3-2", "3-3"]
+    if params.get("desarrolla_producto", True):
+        niveles += ["4-1", "4-2"]
+    o.update(niveles=niveles, sl_objetivo=params.get("sl_objetivo"))
+    return True
+
+
+#: Cómo ajusta cada marco su objetivo; False = el marco no aplica con esos parámetros.
+_OBJETIVO_POR_MARCO = {"tisax": _objetivo_tisax, "nis2": _objetivo_nis2, "sox": _cotiza_en("eeuu", "ambos"),
+                       "jsox": _cotiza_en("japon", "ambos"), "iec62443": _objetivo_iec62443}
+
+
 def objetivos(plantilla: dict, params: dict) -> list[dict]:
     """Objetivos por marco y niveles según los parámetros (docs/CERTIFICACIONES_CONTENIDO.md §2.1)."""
     salida = []
-    cotiza = params.get("cotiza_en")
     for marco in plantilla.get("marcos") or []:
         o = {"marco": marco, "nivel": None, "niveles": None, "sl_objetivo": None}
-        if marco == "tisax":
-            nivel = params.get("nivel_tisax", "AL3")
-            if nivel == "ninguno":
-                continue
-            niveles = ["AL2"] + (["AL3"] if nivel == "AL3" else [])
-            if params.get("proteccion_prototipos", nivel == "AL3"):
-                niveles.append("prototipos")
-            o.update(nivel=nivel, niveles=niveles)
-        elif marco == "nis2":
-            entidad = params.get("entidad_nis2", "esencial")
-            if entidad == "no":
-                continue
-            o["nivel"] = entidad
-        elif marco == "sox":
-            if cotiza is not None and cotiza not in ("eeuu", "ambos"):
-                continue
-        elif marco == "jsox":
-            if cotiza is not None and cotiza not in ("japon", "ambos"):
-                continue
-        elif marco == "iec62443":
-            niveles = ["2-1"]
-            if params.get("tiene_ot", True):
-                niveles += ["3-2", "3-3"]
-            if params.get("desarrolla_producto", True):
-                niveles += ["4-1", "4-2"]
-            o.update(niveles=niveles, sl_objetivo=params.get("sl_objetivo"))
-        salida.append(o)
+        ajustar = _OBJETIVO_POR_MARCO.get(marco)
+        if ajustar is None or ajustar(o, params):
+            salida.append(o)
     return salida
 
 
@@ -182,6 +199,67 @@ def _rellenar(texto: str, valores: dict) -> str:
     return texto
 
 
+def _enlazar_tareas(db: Session, org: str, p: dict, params: dict, project_id: str, filas: dict,
+                    por_clave: dict) -> int:
+    """Enlaza cada tarea creada con los controles que cubre. Devuelve cuántos enlaces."""
+    from app.models.project import ProjectPhase
+    from app.models.task import Task
+    creadas = {}
+    for t, fase in db.query(Task, ProjectPhase.name).join(ProjectPhase, ProjectPhase.id == Task.phase_id).filter(
+            Task.project_id == project_id).all():
+        creadas[(fase, t.title)] = t.id
+    fases, _deps = tareas_que_aplican(p, params)
+    enlaces = 0
+    for f in fases:
+        for t in f["tareas"]:
+            task_id = creadas.get((f["nombre"], t["nombre"][:255]))
+            if not task_id:
+                continue
+            for c in t.get("controles") or []:
+                fila = filas.get(por_clave.get(c))
+                if fila is None:
+                    continue
+                db.add(CertControlTarea(organization_id=org, aplicabilidad_id=fila.id, task_id=task_id))
+                enlaces += 1
+    return enlaces
+
+
+def _crear_documentos(db: Session, usuario, org: str, p: dict, datos: dict, nombre: str, idioma: str,
+                      project_id: str, programa, filas: dict, por_clave: dict) -> int:
+    """Documentos de la plantilla (pendientes de aprobar, enlazados al proyecto) como evidencia de sus
+    controles. Devuelve cuántos documentos."""
+    from app.models.documents import ApprovalStatus, Document
+    from app.services.documentos import enlaces as enlaces_doc
+    from app.services.documentos.tipos import tipo_de_clave
+    textos = catalogo.cargar()["documentos"]
+    cfg = config(db, org)
+    valores = {"empresa": datos.get("empresa") or "", "alcance": nombre, "version": "0.1",
+               "autoridad_nis2": cfg.autoridad_nis2 or "", "aprobador": "", "fecha_aprobacion": ""}
+    categoria = {"politica": "legal", "procedimiento": "sop", "registro": "other"}
+    documentos = 0
+    for d in p.get("documentos") or []:
+        doc = Document(organization_id=org, title=d["nombre"][:255],
+                       description=_rellenar(traduccion.documento(d["clave"], idioma, textos.get(d["clave"], "")),
+                                             valores) or None,
+                       # F5 (docs/DOCUMENTOS.md §27.6): la categoría es el tipo de esa clave en la
+                       # empresa y el proyecto, un enlace.
+                       tipo_id=tipo_de_clave(db, org, categoria.get(d.get("tipo"), "other")),
+                       requires_approval=True, approval_status=ApprovalStatus.pending, created_by=usuario.id)
+        db.add(doc)
+        db.flush()
+        enlaces_doc.asegurar(db, doc, "project", project_id, usuario)
+        documentos += 1
+        for c in d.get("controles") or []:
+            fila = filas.get(por_clave.get(c))
+            if fila is None:
+                continue
+            db.add(CertEvidencia(organization_id=org, programa_id=programa.id, aplicabilidad_id=fila.id,
+                                 control_id=fila.control_id, titulo=d["nombre"][:300], tipo="documento",
+                                 origen="plantilla", document_id=doc.id, valida_desde=timeutil.today(),
+                                 creado_por=usuario.id))
+    return documentos
+
+
 def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
     """Programa, proyecto, declaración, enlaces tarea↔control y documentos desde una plantilla.
 
@@ -189,11 +267,6 @@ def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
     de quien genera (catálogo `app/data/certificaciones/i18n/`; castellano si falta).
     """
     from app.models.advanced_config import ProjectTemplate
-    from app.models.documents import ApprovalStatus, Document
-    from app.services.documentos import enlaces as enlaces_doc
-    from app.services.documentos.tipos import tipo_de_clave
-    from app.models.project import ProjectPhase
-    from app.models.task import Task
     from app.services import plantillas_de_proyecto
 
     org = org_de(usuario)
@@ -232,51 +305,10 @@ def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
     por_clave = {c.clave_comun: c.id for c in db.query(CertControl).filter(CertControl.organization_id == org)}
 
     # 3) Tareas creadas ↔ controles (por fase y título, únicos en la plantilla validada).
-    creadas = {}
-    for t, fase in db.query(Task, ProjectPhase.name).join(ProjectPhase, ProjectPhase.id == Task.phase_id).filter(
-            Task.project_id == proyecto["project_id"]).all():
-        creadas[(fase, t.title)] = t.id
-    fases, _deps = tareas_que_aplican(p, params)
-    enlaces = 0
-    for f in fases:
-        for t in f["tareas"]:
-            task_id = creadas.get((f["nombre"], t["nombre"][:255]))
-            if not task_id:
-                continue
-            for c in t.get("controles") or []:
-                fila = filas.get(por_clave.get(c))
-                if fila is None:
-                    continue
-                db.add(CertControlTarea(organization_id=org, aplicabilidad_id=fila.id, task_id=task_id))
-                enlaces += 1
-
+    enlaces = _enlazar_tareas(db, org, p, params, proyecto["project_id"], filas, por_clave)
     # 4) Documentos (políticas, procedimientos y registros) con aprobación obligatoria.
-    textos = catalogo.cargar()["documentos"]
-    cfg = config(db, org)
-    valores = {"empresa": datos.get("empresa") or "", "alcance": nombre, "version": "0.1",
-               "autoridad_nis2": cfg.autoridad_nis2 or "", "aprobador": "", "fecha_aprobacion": ""}
-    categoria = {"politica": "legal", "procedimiento": "sop", "registro": "other"}
-    documentos = 0
-    for d in p.get("documentos") or []:
-        doc = Document(organization_id=org, title=d["nombre"][:255],
-                       description=_rellenar(traduccion.documento(d["clave"], idioma, textos.get(d["clave"], "")),
-                                             valores) or None,
-                       # F5 (docs/DOCUMENTOS.md §27.6): la categoría es el tipo de esa clave en la
-                       # empresa y el proyecto, un enlace.
-                       tipo_id=tipo_de_clave(db, org, categoria.get(d.get("tipo"), "other")),
-                       requires_approval=True, approval_status=ApprovalStatus.pending, created_by=usuario.id)
-        db.add(doc)
-        db.flush()
-        enlaces_doc.asegurar(db, doc, "project", proyecto["project_id"], usuario)
-        documentos += 1
-        for c in d.get("controles") or []:
-            fila = filas.get(por_clave.get(c))
-            if fila is None:
-                continue
-            db.add(CertEvidencia(organization_id=org, programa_id=programa.id, aplicabilidad_id=fila.id,
-                                 control_id=fila.control_id, titulo=d["nombre"][:300], tipo="documento",
-                                 origen="plantilla", document_id=doc.id, valida_desde=timeutil.today(),
-                                 creado_por=usuario.id))
+    documentos = _crear_documentos(db, usuario, org, p, datos, nombre, idioma, proyecto["project_id"], programa,
+                                   filas, por_clave)
 
     auditar(db, usuario, "GENERATE", "programa", programa.id, programa.codigo,
             despues={"plantilla": p["clave"], "parametros": params, "project_id": proyecto["project_id"],
