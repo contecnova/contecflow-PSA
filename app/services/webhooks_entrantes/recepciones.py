@@ -89,6 +89,42 @@ def _auditar(db: Session, rec: WebhookEntranteRecepcion, *, ip: Optional[str] = 
               ip_address=ip, organization_id=rec.organization_id, user_name="webhook")
 
 
+def _previa(db: Session, org: str, proveedor: str, id_externo: Optional[str]):
+    """La recepción ya anotada con ese id del emisor (o `None`)."""
+    return (db.query(WebhookEntranteRecepcion)
+            .filter(WebhookEntranteRecepcion.organization_id == org,
+                    WebhookEntranteRecepcion.proveedor == proveedor,
+                    WebhookEntranteRecepcion.id_externo == id_externo)
+            .first())
+
+
+def _reenvio(db: Session, previa: WebhookEntranteRecepcion,
+             confirmar: bool) -> tuple[WebhookEntranteRecepcion, bool]:
+    """Un id ya visto: duplicado si salió bien; si falló, se procesa otra vez (un intento más)."""
+    if previa.status != ERROR:
+        return previa, True
+    previa.intentos = (previa.intentos or 1) + 1
+    previa.status, previa.siguiente_intento_at = PENDIENTE, None
+    if confirmar:
+        db.commit()
+    return previa, False
+
+
+def _contar_en_webhook(webhook: Optional[WebhookEntrante], status: str) -> None:
+    """Contadores del webhook: disparos (bien o pendiente) y fallos (rechazada o error)."""
+    if webhook is None:
+        return
+    if status in (OK, PENDIENTE):
+        webhook.fire_count = (webhook.fire_count or 0) + 1
+        webhook.last_fired_at = datetime.now(timezone.utc)
+    elif status in (RECHAZADA, ERROR):
+        webhook.failure_count = (webhook.failure_count or 0) + 1
+
+
+def _recorte(valor, largo: int) -> Optional[str]:
+    return (valor or None) and str(valor)[:largo]
+
+
 def anotar(db: Session, *, proveedor: str, organization_id: Optional[str], webhook: Optional[WebhookEntrante] = None,
            evento: Optional[str] = None, id_externo: Optional[str] = None, cuerpo=None, cabeceras=None,
            status: str = OK, error: Optional[str] = None, ip: Optional[str] = None,
@@ -103,35 +139,18 @@ def anotar(db: Session, *, proveedor: str, organization_id: Optional[str], webho
         logger.info("webhook entrante %s sin empresa (%s): no se anota", proveedor, status)
         return None, False
     id_externo = (str(id_externo)[:200] if id_externo else None)
-    if id_externo:
-        previa = (db.query(WebhookEntranteRecepcion)
-                  .filter(WebhookEntranteRecepcion.organization_id == org,
-                          WebhookEntranteRecepcion.proveedor == proveedor,
-                          WebhookEntranteRecepcion.id_externo == id_externo)
-                  .first())
-        if previa is not None:
-            if previa.status != ERROR:
-                return previa, True
-            # El emisor reenvía algo que aquí falló: se procesa otra vez (un intento más).
-            previa.intentos = (previa.intentos or 1) + 1
-            previa.status, previa.siguiente_intento_at = PENDIENTE, None
-            if confirmar:
-                db.commit()
-            return previa, False
+    previa = _previa(db, org, proveedor, id_externo) if id_externo else None
+    if previa is not None:
+        return _reenvio(db, previa, confirmar)
     rec = WebhookEntranteRecepcion(
         organization_id=org, webhook_id=webhook.id if webhook is not None else None, proveedor=proveedor,
-        evento=(evento or None) and str(evento)[:120], id_externo=id_externo, payload=_texto(cuerpo),
-        headers=cabeceras_sin_secretos(cabeceras), status=status, error=(error or None) and str(error)[:500],
+        evento=_recorte(evento, 120), id_externo=id_externo, payload=_texto(cuerpo),
+        headers=cabeceras_sin_secretos(cabeceras), status=status, error=_recorte(error, 500),
         intentos=1, procesado_at=datetime.now(timezone.utc) if status == OK else None,
     )
     try:
         db.add(rec)
-        if webhook is not None:
-            if status in (OK, PENDIENTE):
-                webhook.fire_count = (webhook.fire_count or 0) + 1
-                webhook.last_fired_at = datetime.now(timezone.utc)
-            elif status in (RECHAZADA, ERROR):
-                webhook.failure_count = (webhook.failure_count or 0) + 1
+        _contar_en_webhook(webhook, status)
         db.flush()
         _auditar(db, rec, ip=ip)
         if confirmar:
@@ -139,11 +158,7 @@ def anotar(db: Session, *, proveedor: str, organization_id: Optional[str], webho
     except IntegrityError:
         # Dos entregas iguales a la vez: la otra ganó. Es un reenvío.
         db.rollback()
-        previa = (db.query(WebhookEntranteRecepcion)
-                  .filter(WebhookEntranteRecepcion.organization_id == org,
-                          WebhookEntranteRecepcion.proveedor == proveedor,
-                          WebhookEntranteRecepcion.id_externo == id_externo).first())
-        return previa, True
+        return _previa(db, org, proveedor, id_externo), True
     except Exception:  # noqa: BLE001 - anotar nunca rompe la recepción
         db.rollback()
         logger.warning("webhook entrante %s: no se pudo anotar la recepción", proveedor, exc_info=True)
