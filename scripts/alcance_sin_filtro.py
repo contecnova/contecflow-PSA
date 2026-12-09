@@ -41,7 +41,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "scripts" / "tenant_audit_baseline.txt"
-LIBRES = {"sin_filtro_de_tenant", "contexto_de_sistema", "trabajo_de_sistema"}
+LIBRES = {"sin_filtro_de_tenant", "contexto_de_sistema", "trabajo_de_sistema", "modo_plataforma"}
 EMPRESA = {"con_empresa", "como_organizacion", "en_cada_organizacion", "publicar_contexto_de_tenant",
            "fijar_contexto", "publicar_empresa", "fijar_empresa_fuera_de_peticion"}
 #: Las que dejan la sesión en una empresa para lo que sigue (sin `with`): marcan el corte.

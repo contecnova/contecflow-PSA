@@ -67,13 +67,6 @@ def _set_json(db: Session, key: str, organization_id: Optional[str], value: dict
     db.flush()
 
 
-def _org_user_ids(db: Session, organization_id: Optional[str]) -> list[str]:
-    if not organization_id:
-        return []
-    rows = db.query(User.id).filter(User.organization_id == organization_id).all()
-    return [str(r[0]) for r in rows]
-
-
 #: Severidad predicha → palabras que la confirman en la prioridad real. Las
 #: prioridades del ticket vienen con nombres distintos según de dónde salgan
 #: (`p3_medium`, `normal`), así que se compara por contención y no por
@@ -155,13 +148,10 @@ def evaluate_itsm_model_health(
     )
     if hasta is not None:
         q = q.filter(Ticket.prediction_generated_at < hasta)
-    usuarios = _org_user_ids(db, organization_id)
-    if usuarios:
-        q = q.filter(
-            Ticket.requester_user_id.in_(usuarios)
-            | Ticket.assigned_to_user_id.in_(usuarios)
-            | Ticket.created_by_user_id.in_(usuarios)
-        )
+    if organization_id:
+        # PENDIENTE 57 (09-12-2026): por la empresa del ticket, no por la de ficha de sus personas
+        # (una persona con pertenencia en varias empresas metía tickets de otra en la evaluación).
+        q = q.filter(Ticket.organization_id == organization_id)
 
     tickets = q.all()
     evaluados, suma_error, aciertos, total_severidad = _medir_predicciones(tickets)
@@ -316,10 +306,16 @@ def guardar_resumen_de_evaluacion(db: Session, resultados: list[dict]) -> dict[s
 
 def run_periodic_evaluation_and_retraining(db: Session) -> dict[str, Any]:
     """Todas las organizaciones en la misma sesion (uso manual desde la API y pruebas)."""
+    # PENDIENTE 57 (09-12-2026): el superadmin la lanza en `modo_plataforma` (sesión `libre`); cada
+    # empresa se evalúa y reentrena DENTRO de su empresa (filtro y RLS), como el worker. Antes corría
+    # todo en `libre` y con `[None]` (sin empresas) evaluaba sin filtro alguno.
+    from app.db.contexto_de_tenant import con_empresa
     orgs = [r[0] for r in db.query(User.organization_id).filter(User.organization_id.isnot(None)).distinct().all()]
-    if not orgs:
-        orgs = [None]
-    return guardar_resumen_de_evaluacion(db, [evaluar_y_reentrenar_organizacion(db, o) for o in orgs])
+    resultados = []
+    for o in orgs:
+        with con_empresa(db, o):
+            resultados.append(evaluar_y_reentrenar_organizacion(db, o))
+    return guardar_resumen_de_evaluacion(db, resultados)
 
 
 def evaluar_y_reentrenar_organizacion_y_confirmar(db: Session, org_id) -> dict[str, Any]:

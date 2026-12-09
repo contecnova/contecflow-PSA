@@ -164,3 +164,44 @@ def test_el_login_del_portal_no_devuelve_proyectos_de_otra_empresa(db, seed_mult
         assert r["token"] and [p["id"] for p in r["client"]["projects"]] == [], "antes: salía «Tenant Project B» de org-b"
     finally:
         s.close()
+
+
+# ── Lectura una a una (09-12-2026): reentreno predictivo lanzado por el superadmin ──
+
+def _ticket_predicho(idx: str, org: str):
+    from datetime import datetime, timezone
+    from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
+    ahora = datetime.now(tz=timezone.utc)
+    return Ticket(id=f"t57-{idx}", number=f"T57-{idx}", ticket_type=TicketType.incident, title="t",
+                  description="d", status=TicketStatus.resolved, priority=TicketPriority.p2_high,
+                  requester_user_id="admin-test-id", created_by_user_id="admin-test-id",
+                  predicted_severity="high", predicted_resolution_minutes=60, prediction_generated_at=ahora,
+                  resolution_minutes=50, resolved_at=ahora, organization_id=org)
+
+
+def test_el_ciclo_predictivo_del_superadmin_evalua_cada_empresa_en_su_empresa(db, seed_multitenant, monkeypatch):
+    """Antes: `modo_plataforma` (libre) y la evaluación de «1» contaba los tickets de otra empresa
+    de las personas con ficha en ella (aquí, el admin de org-a con un ticket en org-b)."""
+    from app.services import predictive_retraining_service as svc
+    from app.services.service_desk import predictive_analytics_service as pas
+    from app.db.session import sin_filtro_de_tenant
+    with sin_filtro_de_tenant(db):
+        db.add_all([_ticket_predicho("a", "org-a-test"), _ticket_predicho("b", "org-b-test")])
+        db.commit()
+    estados = []
+    original = svc.evaluar_y_reentrenar_organizacion
+
+    def _espia(sesion, org):
+        estados.append((org, ctx.estado(sesion.info), sesion.info.get("organization_id")))
+        return original(sesion, org)
+
+    monkeypatch.setattr(svc, "evaluar_y_reentrenar_organizacion", _espia)
+    s = _sesion_de_sistema()
+    try:
+        assert svc.evaluate_itsm_model_health(s, organization_id="org-a-test")["samples"] == 1, "antes: 2 (el de org-b)"
+        r = svc.run_periodic_evaluation_and_retraining(s)
+        assert estados and all(e == ctx.EMPRESA and o == org for org, e, o in estados), estados
+        assert next(x for x in r["results"] if x["organization_id"] == "org-a-test")["itsm"]["evaluation"]["samples"] == 1
+        assert pas.recompute_predictive_baselines(s, organization_id="org-a-test")["samples"] == 1
+    finally:
+        s.close()

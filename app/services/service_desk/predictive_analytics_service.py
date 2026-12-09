@@ -143,12 +143,8 @@ def recompute_predictive_baselines(db: Session, *, organization_id: Optional[str
         Ticket.resolution_minutes > 0,
     )
     if organization_id:
-        org_user_ids = db.query(User.id).filter(User.organization_id == organization_id).scalar_subquery()
-        q = q.filter(
-            (Ticket.requester_user_id.in_(org_user_ids))
-            | (Ticket.assigned_to_user_id.in_(org_user_ids))
-            | (Ticket.created_by_user_id.in_(org_user_ids))
-        )
+        # PENDIENTE 57 (09-12-2026): por la empresa del ticket (antes, por la de ficha de sus personas).
+        q = q.filter(Ticket.organization_id == organization_id)
 
     tickets = q.all()
     by_bucket: dict[str, dict] = {}
