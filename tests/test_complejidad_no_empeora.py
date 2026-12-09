@@ -81,10 +81,6 @@ from scripts.audit_complejidad import UMBRAL, medir
 # auditoría final (docs/auditoria/PENDIENTE.md §8, 3x): la lista debe acabar vacía.
 CONOCIDAS: dict[tuple[str, str], int] = {
     # 06-12-2026: medida en HEAD (31a994b3) ya era 16; la foto del 02-12 decía 14 (se quedó vieja, no subió ahora).
-    ("app/services/ai_chat/agente_en_segundo_plano.py", "ejecutar_agente"): 12,
-    ("app/services/ai_chat/tool_execution/software.py", "_search_software_inventory"): 12,
-    ("app/services/ai_modules/voice.py", "process_voice_core"): 11,
-    ("app/services/ai_provider_service/gestion.py", "update_provider"): 11,
     ("app/services/bi_collaboration_service/rgpd.py", "suprimir"): 18,
     ("app/services/bi_etl_service.py", "configurar"): 12,
     ("app/services/bookings_service/facturacion_recurrente.py", "generate_recurring_now_record"): 11,
@@ -169,5 +165,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 108  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 102  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

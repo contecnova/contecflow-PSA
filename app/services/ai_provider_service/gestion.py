@@ -118,6 +118,26 @@ CAMPOS_EDITABLES_DEL_PROVEEDOR = frozenset({
 })
 
 
+#: Campos que cambian cómo se llama al proveedor (tras tocarlos se vuelve a dar por activo).
+_CAMPOS_DE_EJECUCION = frozenset({"api_key", "api_base_url", "default_model", "provider", "available_models"})
+
+
+def _aplicar_campo(db: Session, provider, k: str, v, actor_id) -> bool:
+    """Aplica un campo editado. Devuelve si es de los que cambian cómo se llama al proveedor."""
+    if k == "available_models" and isinstance(v, list):
+        v = ",".join(v)
+    if k == "api_key":
+        if not v:
+            return False
+        _guardar_clave(db, provider, v, actor_id=actor_id)   # D-16: en el almacén común, no en la fila
+        return True
+    if k == "api_base_url":
+        v = _validar_base_url(v)
+    if es_asignable(provider, k):
+        setattr(provider, k, v)
+    return k in _CAMPOS_DE_EJECUCION
+
+
 def update_provider(db: Session, provider, data: dict, *,
                     is_superadmin: bool, organization_id, actor_id=None) -> object:
     fuera = set(data) - CAMPOS_EDITABLES_DEL_PROVEEDOR
@@ -128,20 +148,8 @@ def update_provider(db: Session, provider, data: dict, *,
 
     changed_runtime_fields = False
     for k, v in data.items():
-        if k == "available_models" and isinstance(v, list):
-            v = ",".join(v)
-        if k == "api_key":
-            if not v:
-                continue
-            _guardar_clave(db, provider, v, actor_id=actor_id)   # D-16: en el almacén común, no en la fila
+        if _aplicar_campo(db, provider, k, v, actor_id):
             changed_runtime_fields = True
-            continue
-        if k == "api_base_url":
-            v = _validar_base_url(v)
-        if k in {"api_key", "api_base_url", "default_model", "provider", "available_models"}:
-            changed_runtime_fields = True
-        if es_asignable(provider, k):
-            setattr(provider, k, v)
 
     if changed_runtime_fields:
         provider.status = "active"

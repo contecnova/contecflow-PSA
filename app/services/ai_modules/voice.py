@@ -251,6 +251,28 @@ def _voice_handle_other(db, current_user, transcript: str, result: dict) -> None
     result["action"] = _t(db, current_user, "enviado_al_agente", producto=NOMBRE_DEL_PRODUCTO)
     result["execution_id"] = str(exec_record.id)
 
+
+def _voice_despachar_propuesta(db, current_user, transcript: str, intent: str, entities: dict, confirm: bool,
+                              result: dict) -> None:
+    """Modo «dry-run»: busca el objetivo según la intención y deja la propuesta en `result`."""
+    if intent == "log_hours" and entities.get("hours") and entities.get("project_name"):
+        project = _voice_find_project_scoped(db, entities['project_name'], current_user)
+        _voice_handle_log_hours(db, current_user, transcript, entities, project, confirm, result)
+    elif intent == "create_ticket" and entities.get("ticket_title"):
+        _voice_handle_create_ticket(db, current_user, entities, confirm, result)
+    elif intent == "query_hours":
+        _voice_handle_query_hours(db, current_user, result)
+    elif intent == "create_task" and entities.get("task_name"):
+        project = None
+        if entities.get("project_name"):
+            project = _voice_find_project_scoped(db, entities['project_name'], current_user)
+        _voice_handle_create_task(db, current_user, entities, project, confirm, result)
+    elif intent == "get_summary" and entities.get("project_name"):
+        _voice_handle_get_summary(db, current_user, entities, result)
+    elif intent == "other" and len(transcript.strip()) > 20:
+        _voice_handle_other(db, current_user, transcript, result)
+
+
 def process_voice_core(transcript: str, db, current_user,
                        *, confirm: bool = False, accion_firmada: str | None = None) -> dict:
     """Shared voice command processing logic.
@@ -287,24 +309,8 @@ def process_voice_core(transcript: str, db, current_user,
             "confirmed": confirm,
         }
 
-    if confirm:
-        pass
-    elif intent == "log_hours" and entities.get("hours") and entities.get("project_name"):
-        project = _voice_find_project_scoped(db, entities['project_name'], current_user)
-        _voice_handle_log_hours(db, current_user, transcript, entities, project, confirm, result)
-    elif intent == "create_ticket" and entities.get("ticket_title"):
-        _voice_handle_create_ticket(db, current_user, entities, confirm, result)
-    elif intent == "query_hours":
-        _voice_handle_query_hours(db, current_user, result)
-    elif intent == "create_task" and entities.get("task_name"):
-        project = None
-        if entities.get("project_name"):
-            project = _voice_find_project_scoped(db, entities['project_name'], current_user)
-        _voice_handle_create_task(db, current_user, entities, project, confirm, result)
-    elif intent == "get_summary" and entities.get("project_name"):
-        _voice_handle_get_summary(db, current_user, entities, result)
-    elif intent == "other" and len(transcript.strip()) > 20:
-        _voice_handle_other(db, current_user, transcript, result)
+    if not confirm:
+        _voice_despachar_propuesta(db, current_user, transcript, intent, entities, confirm, result)
 
     latency = int((time.time() - t0) * 1000)
     vc = AIVoiceCommand(
