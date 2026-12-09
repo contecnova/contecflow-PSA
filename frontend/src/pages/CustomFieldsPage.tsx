@@ -105,7 +105,7 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
 
         {form.field_type === 'select' && (
           <div>
-            <label id={`${idCampo}-et-opcion`} htmlFor={`${idCampo}-opcion`} className="cfl-label">{traducir('customfields.opciones_del_selector')}</label>
+            <label id={`${idCampo}-et-opcion`} htmlFor={`${idCampo}-opcion`} className="uiinde-estiloetiqueta">{traducir('customfields.opciones_del_selector')}</label>
             <div className="cfl-options">
               {form.options.map((o) => (
                 <span key={o} className="cfl-option">

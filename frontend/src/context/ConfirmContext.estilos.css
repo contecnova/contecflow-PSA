@@ -11,11 +11,6 @@
   gap: var(--space-1-5);
   margin-bottom: var(--space-6);
 }
-.confirm-context-e5 {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--text-2);
-}
 .confirm-context-e6 {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);

@@ -57,7 +57,6 @@ textarea.tkd-input { resize: vertical; }
 /* SLA */
 .tkd-sla { border-color: color-mix(in srgb, var(--tkd-c) 25%, transparent); margin-bottom: var(--space-4); display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .tkd-eyebrow { font-size: var(--text-2xs); color: var(--text-3); margin-bottom: var(--space-0-5); }
-.tkd-eyebrow--label { display: block; }
 .tkd-sla__value { font-size: var(--text-sm); font-weight: 600; color: var(--tkd-c); }
 .tkd-sla__value--mb { margin-bottom: var(--space-1); }
 .tkd-sla__uc { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }

@@ -359,7 +359,7 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
                   <div className="aut-params" style={{ '--aut-cols': Math.min(paramDefs.length, 3) } as CSSProperties}>
                     {paramDefs.map(param => (
                       <div key={param.key}>
-                        <label htmlFor={`${idPrefix}-action-${i}-${param.key}`} className="aut-label">{t('automations.param_' + param.key, param.key)}{param.required ? ' *' : ''}</label>
+                        <label htmlFor={`${idPrefix}-action-${i}-${param.key}`} className="uiinde-estiloetiqueta">{t('automations.param_' + param.key, param.key)}{param.required ? ' *' : ''}</label>
                         {param.type === 'select' ? (
                           <Select suelto placeholder={false} id={`${idPrefix}-action-${i}-${param.key}`} value={action.params?.[param.key] || ''} onChange={e => updateAction(i, param.key, e.target.value)} className="aut-input">
                             <option value="">{t('automations.select_lbl')}</option>

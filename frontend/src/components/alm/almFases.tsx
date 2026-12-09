@@ -120,7 +120,7 @@ export function SelectorDeTitular({
         valor={tipo} onChange={v => onChange(v as typeof tipo, '')}
         opciones={tipos.map(k => ({ valor: k, titulo: <>{ICONO_TITULAR[k]}<span>{textoDeTitular(t, k)}</span></> }))} />
       <div className="almf-titular__quien">
-        <label className="alm-label" htmlFor={`${idBase}-quien`}>{t('alm.holder_who')}</label>
+        <label className="uiinde-estiloetiqueta" htmlFor={`${idBase}-quien`}>{t('alm.holder_who')}</label>
         {tipo === 'user' && <UserSelect value={id} onChange={v => onChange('user', v)} className="alm-input" placeholder={t('alm.holder_pick_user')} />}
         {tipo === 'project' && <ProjectSelect value={id} onChange={v => onChange('project', v)} placeholder={t('alm.holder_pick_project')} />}
         {tipo === 'client' && <ClientSelect id={`${idBase}-quien`} value={id} onChange={v => onChange('client', v)} className="alm-input" placeholder={t('alm.holder_pick_client')} />}

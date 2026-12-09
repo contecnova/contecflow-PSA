@@ -107,7 +107,7 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
           <div className="cmdb-grid cmdb-grid--wide cmdb-grid--gap10">
             {campos.map(c => (
               <div key={c.key}>
-                <label id={`${id(c.key)}-et`} className="cmdb-label" htmlFor={id(c.key)}>{etiquetaDeCampo(c)}</label>
+                <label id={`${id(c.key)}-et`} className="uiinde-estiloetiqueta" htmlFor={id(c.key)}>{etiquetaDeCampo(c)}</label>
                 {c.field_type === 'date'
                   ? <DateInput id={id(c.key)} aria-labelledby={`${id(c.key)}-et`} className="cmdb-input" value={attrs[c.key] ?? ''}
                     onChange={e => setAttrs(a => ({ ...a, [c.key]: e.target.value }))} />

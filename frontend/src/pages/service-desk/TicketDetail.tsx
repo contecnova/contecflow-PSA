@@ -310,7 +310,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
             )}
             {conUc && (
               <div className="u-col-full">
-                <label htmlFor="uc-contrato" className="tkd-eyebrow tkd-eyebrow--label">
+                <label htmlFor="uc-contrato" className="uiinde-estiloetiqueta">
                   {t('sd_cfg.uc_of_vendor')}
                 </label>
                 {ticket.uc_response_due && (

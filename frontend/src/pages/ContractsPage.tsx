@@ -179,7 +179,7 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
           {msg('project_id')}
         </div>
         <div>
-          <label id={`${idCampo}-eta199`} htmlFor={`${idCampo}-a199`} className="ctr-label">{t('contractspage.campo_cliente')}</label>
+          <label id={`${idCampo}-eta199`} htmlFor={`${idCampo}-a199`} className="uiinde-estiloetiqueta">{t('contractspage.campo_cliente')}</label>
           {/* ClientSelect no acepta className: el estado de error usa el mismo estilo del validador. */}
           <ClientSelect id={`${idCampo}-a199`} aria-labelledby={`${idCampo}-eta199`}
             value={String(form.client_id)}

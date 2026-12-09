@@ -113,7 +113,7 @@ export function MarketplaceTab() {
       <div className="ent-grid-4">
         {conCodigo.map(c => (
           <Pulsable key={c.slug} className="ent-btn-8 enterpri-sx8 ent-catalogo" onClick={() => setEdicion({ conector: c })}>
-            <div className="ent-box-9" aria-hidden><Plug size={22} /></div>
+            <div className="ent-box-9" aria-hidden><Plug size={20} /></div>
             <div className="ent-box-10">{c.name}</div>
             <div className="u-text2-xs">{c.description}</div>
             <div className="u-text2-xs">
@@ -203,7 +203,7 @@ function DatosTraidos({ instalacion, onClose }: { instalacion: InstalacionDeCone
   })
   const items = data?.items ?? []
   return (
-    <Modal open size="xl" onClose={onClose} title={t('pagina_ent.mk_ver_datos', { name: instalacion.name })}
+    <Modal open size="lg" onClose={onClose} title={t('pagina_ent.mk_ver_datos', { name: instalacion.name })}
       subtitle={t('pagina_ent.mk_total', { n: data?.total ?? 0 })}>
       <Select label={t('pagina_ent.mk_entidad')} value={entidad} onChange={e => setEntidad(e.target.value)}
         options={[{ value: '', label: t('pagina_ent.mk_todas') },

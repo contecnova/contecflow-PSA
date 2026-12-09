@@ -264,6 +264,13 @@ text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 5px;
 
 `.ds-eyebrow` es la misma idea para encabezar bloques.
 
+En código, la etiqueta de un campo es la prop `label` del control del kit; cuando junto a la etiqueta va algo más (el
+enlace «¿Has olvidado la contraseña?», un botón de sugerencia), la etiqueta a mano lleva la clase del kit
+`uiinde-estiloetiqueta` (o `ds-field__label`), nunca una propia. PENDIENTE 55 (09-12-2026): había 16 etiquetas así con
+clase propia (11 sin mayúsculas, peso 600 o 700 y la del login en `--text-3`); el vigilante `campoConEtiquetaPropia`
+(`scripts/kit/comprobarCampos.mjs`) caza ahora también la `<label htmlFor>` que apunta al `id` de un control del kit
+aunque no sean hermanos.
+
 ---
 
 ## 5. Espacio, radios, sombras y capas

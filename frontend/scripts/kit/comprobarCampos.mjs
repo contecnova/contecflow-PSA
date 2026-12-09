@@ -8,6 +8,10 @@
 //                            con la prop del componente del kit: `<Select label=… />`, `<Input label=… />`…
 //                            (etiqueta `uiinde-estiloetiqueta`, alto `--alto-control`, ancho de desplegable
 //                            estándar `--ancho-min-desplegable`). Nunca label + control sueltos con clases propias.
+//                            PENDIENTE 55 [A4] (09-12-2026): también un <label htmlFor=…> con clase propia que apunta al
+//                            `id` de un control del kit aunque no sean hermanos (etiqueta en una fila con un enlace o un
+//                            botón al lado). Medido: 16 con clase propia (11 sin mayúsculas, peso 600/700 y hasta otro
+//                            color), pasadas a la etiqueta del kit; las de `uiinde-estiloetiqueta` o `ds-field__label` valen.
 //   selectorDeContextoAMano  un Select/ProjectSelect/ClientSelect de contexto de la pantalla (proyecto, cliente,
 //                            sprint, unidad…) fuera de <SelectorDeContexto>, que es el único patrón permitido
 //                            (tarjeta + etiqueta del kit + desplegable de ancho estándar). Los selectores de
@@ -24,6 +28,7 @@ const CONTROLES = new Set([
   'SprintSelect', 'EpicSelect', 'Buscador', 'SelectorDePeriodo', 'CampoRangoDeFechas',
 ])
 const DE_CONTEXTO = new Set(['Select', 'ProjectSelect', 'ClientSelect'])
+const RE_CLASE_DEL_KIT = /uiinde-estiloetiqueta|ds-field__label/
 const RE_CLASE_ETIQUETA = /(^|[\s_-])(label|lbl|etiqueta|ls)([\s_-]|$)|__label|\{\s*(ls|LS|labelStyle)\s*\}/i
 const RE_VALOR_DE_CONTEXTO = /^(selected)?(project|client|sprint|unit|unidad|proyecto|cliente)(id)?$/i
 // 24-11-2026: también un diálogo propio (`role="dialog"`, p. ej. la ficha flotante de una reserva): es un formulario.
@@ -65,6 +70,17 @@ export function recuentoCampos(raiz) {
     const texto = fs.readFileSync(f, 'utf8')
     const sf = ts.createSourceFile(f, texto, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
     const suma = (regla) => { r[regla][rel] = (r[regla][rel] || 0) + 1 }
+    // Ids de los controles del kit del fichero (texto del inicializador: literal o plantilla) y etiquetas ya contadas.
+    const idsDeControles = new Set()
+    const contadas = new Set()
+    const recoger = (n) => {
+      if (esElemento(n) && CONTROLES.has(nombre(n))) {
+        const id = atributo(n, 'id')
+        if (id && id.initializer) idsDeControles.add(id.initializer.getText())
+      }
+      ts.forEachChild(n, recoger)
+    }
+    recoger(sf)
     const visitar = (n, ancestros) => {
       if (n.kind === K.JsxElement || n.kind === K.JsxFragment) {
         const k = hijos(n)
@@ -73,13 +89,13 @@ export function recuentoCampos(raiz) {
           if (a.kind !== K.JsxElement) continue
           const ta = nombre(a)
           const clase = claseDe(a)
-          if (/uiinde-estiloetiqueta/.test(clase)) continue
+          if (RE_CLASE_DEL_KIT.test(clase)) continue
           if (ta === 'label') {
             if (contieneCasilla(a)) continue
             const b = k[i + 1]
             // Un <label> que envuelve su propio control nativo (input/select/textarea) no es la etiqueta del hermano.
             if (!contieneControl(a) && /<(input|select|textarea)\b/.test(a.getText())) continue
-            if (contieneControl(a) || (b && esElemento(b) && CONTROLES.has(nombre(b)))) suma('campoConEtiquetaPropia')
+            if (contieneControl(a) || (b && esElemento(b) && CONTROLES.has(nombre(b)))) { suma('campoConEtiquetaPropia'); contadas.add(a) }
           } else if ((ta === 'span' || ta === 'div' || ta === 'p') && RE_CLASE_ETIQUETA.test(clase)) {
             // Una etiqueta es solo texto: con un icono u otro componente dentro es una marca (chip), no una etiqueta.
             if (hijos(a).some((c) => esElemento(c))) continue
@@ -87,6 +103,10 @@ export function recuentoCampos(raiz) {
             if (b && esElemento(b) && CONTROLES.has(nombre(b))) suma('campoConEtiquetaPropia')
           }
         }
+      }
+      if (n.kind === K.JsxElement && nombre(n) === 'label' && !contadas.has(n) && !RE_CLASE_DEL_KIT.test(claseDe(n))) {
+        const para = atributo(n, 'htmlFor')
+        if (para && para.initializer && idsDeControles.has(para.initializer.getText())) suma('campoConEtiquetaPropia')
       }
       if (esElemento(n) && DE_CONTEXTO.has(nombre(n))) {
         const v = atributo(n, 'value')

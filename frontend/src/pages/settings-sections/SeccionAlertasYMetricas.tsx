@@ -297,7 +297,7 @@ export function MetricsSection() {
               </div>
               <div className="u-grid2-10">
                 <div>
-                  <label id={`${idCampo}-etopb`} htmlFor={`${idCampo}-opb`} className="set-label">{form.operand_b_type === 'metric' ? t('settings_sections.metrica_b') : t('settings_sections.valor_constante')}</label>
+                  <label id={`${idCampo}-etopb`} htmlFor={`${idCampo}-opb`} className="uiinde-estiloetiqueta">{form.operand_b_type === 'metric' ? t('settings_sections.metrica_b') : t('settings_sections.valor_constante')}</label>
                   {form.operand_b_type === 'metric' ? (
                     <Select suelto placeholder={t('settings_sections.selecciona')} id={`${idCampo}-opb`} value={form.operand_b} onChange={setF('operand_b')} className="set-input">
                       {builtinMetrics.filter(m => m.key !== form.operand_a).map(m => <option key={m.key} value={m.key}>{etiquetaMetricaBi(t, m.key, m.label)}</option>)}

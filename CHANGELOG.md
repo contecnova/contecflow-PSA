@@ -160,6 +160,12 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   apunta a `check:i18n`.
 - La nota de un cliente importado de Xero ya no enseña el identificador de Xero («Importado desde Xero»); el
   identificador queda en la cadena de auditoría del alta.
+- Diseño: las 16 etiquetas de campo hechas a mano con clase propia (login, confirmaciones, contratos, CMDB,
+  automatizaciones, proveedores de IA, recursos, ALM, campos personalizados, integraciones, alta de ticket, contrato de
+  soporte del ticket y alertas) usan la etiqueta del kit: todas en mayúsculas, mismo peso y color. El vigilante del kit
+  las caza aunque la etiqueta y el campo no sean hermanos. También: el aviso de versión nueva lleva a Configuración con
+  `AvisoDeConfiguracion` (sin permiso no enseña el enlace), el icono del marketplace en la escala, su ventana de datos
+  en `lg`, un `↔` que el vigilante de emojis rechazaba y un `gap` del kit con respaldo en px.
 - Tests: la contraseña de prueba lleva siempre mayúscula, minúscula, número y especial (el 44 % de las sesiones no
   traía especial y `test_historial_impide_reutilizar` fallaba al azar); esperas por condición en
   `test_background_tasks.py`.

@@ -154,7 +154,7 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
         )}
 
         <div>
-          <label id={`${idPrefix}-default-model-et`} htmlFor={`${idPrefix}-default-model`} className="aih-label">{t('ai.default_model')}</label>
+          <label id={`${idPrefix}-default-model-et`} htmlFor={`${idPrefix}-default-model`} className="uiinde-estiloetiqueta">{t('ai.default_model')}</label>
           {models.length > 0 ? (
             <>
               <Select suelto placeholder={false}

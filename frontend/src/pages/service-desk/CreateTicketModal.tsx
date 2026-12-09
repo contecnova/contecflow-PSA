@@ -397,7 +397,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
 
         {visibleDynamicFields.map((f) => (
           <div key={f.id} className={`${f.type === 'textarea' ? 'create-ticket-modal-m1' : 'create-ticket-modal-m2'}`}>
-            <label id={`${idPrefix}-${f.id}-et`} htmlFor={`${idPrefix}-${f.id}`} className="campo-etiqueta">{etiquetaDeCampoDinamico(t, f)}{f.required ? ' *' : ''}</label>
+            <label id={`${idPrefix}-${f.id}-et`} htmlFor={`${idPrefix}-${f.id}`} className="uiinde-estiloetiqueta">{etiquetaDeCampoDinamico(t, f)}{f.required ? ' *' : ''}</label>
             {f.type === 'select' ? (
               <Select
                 suelto

@@ -613,7 +613,7 @@ export default function LoginPage(): JSX.Element {
               {/* Password */}
               <div>
                 <div className="lgn-row-2">
-                  <label id="login_password-et" className="login-page-e8" htmlFor="login_password">
+                  <label id="login_password-et" className="uiinde-estiloetiqueta" htmlFor="login_password">
                     {t('login.password_label')}
                   </label>
                   <Pulsable

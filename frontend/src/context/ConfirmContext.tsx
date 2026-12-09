@@ -231,7 +231,7 @@ function DialogoConfirmacion({ peticion, onResultado }: {
         {necesitaCampo && (
           <div className="confirm-context-e4">
             {etiquetaCampo && (
-              <label htmlFor={idCampo} id={`${idCampo}-etiqueta`} className="confirm-context-e5">
+              <label htmlFor={idCampo} id={`${idCampo}-etiqueta`} className="uiinde-estiloetiqueta">
                 {etiquetaCampo}
               </label>
             )}

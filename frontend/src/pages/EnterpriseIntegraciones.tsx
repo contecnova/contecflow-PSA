@@ -188,7 +188,7 @@ export function IntegrationsTab() {
             <Input label={traducir('enterprise.nombre_de_la_integracion')} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f=>({...f,name:e.target.value}))} />
             {configuring.fields?.map(field => (
               <div key={field.key}>
-                <label id={`${idCampo}-et-${field.key}`} htmlFor={`${idCampo}-${field.key}`} className="enterprise-page-e18">{t(`pagina_ent.int_campo_${configuring.type}_${field.key}`, field.label)}</label>
+                <label id={`${idCampo}-et-${field.key}`} htmlFor={`${idCampo}-${field.key}`} className="uiinde-estiloetiqueta">{t(`pagina_ent.int_campo_${configuring.type}_${field.key}`, field.label)}</label>
                 {['date', 'datetime-local', 'time'].includes(field.type || '') ? (
                   // Fechas con el selector del kit (16-11-2026), nunca el input nativo.
                   <CampoFecha id={`${idCampo}-${field.key}`} aria-labelledby={`${idCampo}-et-${field.key}`}

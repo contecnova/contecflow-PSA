@@ -8,7 +8,7 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Aviso, Button, EnlaceBoton } from '../ui'
+import { Aviso, AvisoDeConfiguracion, Button } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { actualizacionesApi } from '../../services/api/actualizaciones'
@@ -39,7 +39,7 @@ export default function AvisoDeActualizacion() {
     <Aviso tono={a.obligatoria ? 'peligro' : 'info'} className="aviso-actualizacion"
       accion={(
         <span className="aviso-actualizacion__acciones">
-          <EnlaceBoton to="/settings/actualizaciones" size="sm">{t('actualizaciones.banner_ir')}</EnlaceBoton>
+          <AvisoDeConfiguracion seccion="actualizaciones" variante="boton" texto={t('actualizaciones.banner_ir')} />
           {!a.obligatoria && <Button onClick={cerrar} size="sm" variant="ghost">{t('actualizaciones.cerrar')}</Button>}
         </span>
       )}>

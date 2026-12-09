@@ -89,7 +89,7 @@ export function ZonasYConductosTab() {
   ]
   const colConductos: ColumnaTabla<ConductoDeSeguridad>[] = [
     { key: 'code', label: t('zonas.col_conducto'), render: (_: never, c) => `${c.code} · ${c.name}` },
-    { key: 'zonas', label: t('zonas.col_entre'), render: (_: never, c) => `${c.origen} · ${c.origen_nombre} ↔ ${c.destino} · ${c.destino_nombre}` },
+    { key: 'zonas', label: t('zonas.col_entre'), render: (_: never, c) => `${c.origen} · ${c.origen_nombre} ⇄ ${c.destino} · ${c.destino_nombre}` },
     { key: 'protocolos', label: t('zonas.col_protocolos'), render: (_: never, c) => (
       <span>{c.protocolos ?? '—'} {c.cifrado && <StatusBadge kind="info">{t('zonas.cifrado')}</StatusBadge>}</span>) },
     { key: 'sl', label: t('zonas.col_sl'), render: (_: never, c) => estado(c.cumple, c.brecha) },

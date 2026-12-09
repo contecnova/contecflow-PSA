@@ -621,6 +621,6 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
 /* PENDIENTE 54: marca de clasificación (nivel y, si lo es, «Prototipo») en la misma línea. */
 .ui-marca-clasificacion {
   display: inline-flex;
-  gap: var(--space-1, 4px);
+  gap: var(--space-1);
   align-items: center;
 }

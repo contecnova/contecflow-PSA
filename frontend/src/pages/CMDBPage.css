@@ -11,14 +11,6 @@
 .cmdb-panel--stack { display: flex; flex-direction: column; gap: var(--space-4); }
 .cmdb-panel--topo { flex: 1 1 480px; min-width: 0; }
 
-.cmdb-label {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--text-2);
-  letter-spacing: 0.07em;
-  display: block;
-  margin-bottom: var(--space-1-5);
-}
 
 .cmdb-input {
   width: 100%;

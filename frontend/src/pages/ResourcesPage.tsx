@@ -340,7 +340,7 @@ function SmartMatchTab() {
           <div className="res-sm__intro">{t('resources.encuentra_los_mejores_recursos_para_tu_proyecto')}</div>
 
           <div className="u-mb-14">
-            <label id={`${idCampo}-etskill`} htmlFor={`${idCampo}-skill`} className="res-label">{t('resources_page.skills_requeridos')}</label>
+            <label id={`${idCampo}-etskill`} htmlFor={`${idCampo}-skill`} className="uiinde-estiloetiqueta">{t('resources_page.skills_requeridos')}</label>
             <div className="res-skills">
               {form.skills.map(s => (
                 <span key={s} className="res-skill">

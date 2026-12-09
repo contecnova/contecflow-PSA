@@ -169,7 +169,7 @@ function AssetModal({ asset, vendors, onClose }: { asset: Partial<Asset> | null;
           </Select>{msg('type')}
         </div>
         <div>
-          <label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="alm-label">{t('alm.assets_label_status')}</label>
+          <label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="uiinde-estiloetiqueta">{t('alm.assets_label_status')}</label>
           {estadoEditable ? (
             <Select suelto placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={s('status')} className="alm-input">
               {['ordered', 'available'].map(k => <option key={k} value={k}>{t(`alm.asset_status_${k}`)}</option>)}
