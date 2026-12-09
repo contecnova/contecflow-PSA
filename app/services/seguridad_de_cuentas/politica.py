@@ -253,8 +253,8 @@ def _normalizar(clave: str, valor: Any, tipo: type) -> Any:
     return str(valor or "").strip()
 
 
-def validar(cambios: dict, actual: PoliticaDeCuenta) -> dict:
-    """Normaliza y valida `cambios` (solo claves conocidas). Devuelve lo que cambia."""
+def _cambios_normalizados(cambios: dict, actual: PoliticaDeCuenta) -> dict:
+    """Solo claves conocidas, normalizadas a su tipo; se queda lo que difiere de la política actual."""
     conocidos = {f.name: type(getattr(actual, f.name)) for f in fields(PoliticaDeCuenta)}
     limpio: dict = {}
     for clave, valor in (cambios or {}).items():
@@ -263,11 +263,18 @@ def validar(cambios: dict, actual: PoliticaDeCuenta) -> dict:
         nuevo = _normalizar(clave, valor, conocidos[clave])
         if nuevo != getattr(actual, clave):
             limpio[clave] = nuevo
-    futura = PoliticaDeCuenta(**{**actual.a_dict(), **limpio})
+    return limpio
+
+
+def _exigir_longitudes_y_caducidad(futura: PoliticaDeCuenta) -> None:
     if futura.PASSWORD_MAX_LENGTH < futura.MIN_PASSWORD_LENGTH:
         raise error(422, "politica_longitudes_incoherentes")
     if futura.PASSWORD_EXPIRY_DAYS and futura.PASSWORD_EXPIRY_WARNING_DAYS >= futura.PASSWORD_EXPIRY_DAYS:
         raise error(422, "politica_aviso_mayor_que_caducidad")
+
+
+def _exigir_restricciones_de_acceso(futura: PoliticaDeCuenta) -> None:
+    """IP permitidas, horario, días de la semana y países bloqueados bien formados."""
     for x in _lista(futura.ACCESS_IP_ALLOWLIST):
         try:
             ipaddress.ip_network(x, strict=False)
@@ -281,6 +288,10 @@ def validar(cambios: dict, actual: PoliticaDeCuenta) -> dict:
     for pais in _lista(futura.ACCESS_BLOCKED_COUNTRIES):
         if not re.fullmatch(r"[A-Za-z]{2}", pais):
             raise error(422, "politica_pais_no_valido", valor=pais)
+
+
+def _exigir_mfa_y_roles(futura: PoliticaDeCuenta) -> None:
+    """Métodos MFA del catálogo y roles conocidos (MFA obligatorio y exentos de horario)."""
     metodos = _csv(futura.MFA_ALLOWED_METHODS)
     if not metodos or metodos - set(METODOS_MFA):
         raise error(422, "politica_metodos_mfa_no_validos", valor=futura.MFA_ALLOWED_METHODS)
@@ -288,6 +299,15 @@ def validar(cambios: dict, actual: PoliticaDeCuenta) -> dict:
     for rol in _csv(futura.MFA_REQUIRED_ROLES) | _csv(futura.ACCESS_HOURS_EXEMPT_ROLES):
         if rol not in ROLES:
             raise error(422, "politica_rol_desconocido", valor=rol)
+
+
+def validar(cambios: dict, actual: PoliticaDeCuenta) -> dict:
+    """Normaliza y valida `cambios` (solo claves conocidas). Devuelve lo que cambia."""
+    limpio = _cambios_normalizados(cambios, actual)
+    futura = PoliticaDeCuenta(**{**actual.a_dict(), **limpio})
+    _exigir_longitudes_y_caducidad(futura)
+    _exigir_restricciones_de_acceso(futura)
+    _exigir_mfa_y_roles(futura)
     return limpio
 
 
