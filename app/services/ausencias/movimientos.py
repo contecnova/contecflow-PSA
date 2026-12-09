@@ -108,6 +108,10 @@ def saldos_de_personas(db: Session, viewer, ref: Optional[date] = None, user_ids
     visibles = ids_de_personas_visibles(db, viewer)
     if visibles is not None:
         q = q.filter(User.id.in_(visibles))
+    personas = q.order_by(User.full_name).limit(500).all()
+    # PENDIENTE 55 (rendimiento): un cálculo compartido entre personas (tipos, tipo que manda y horarios en lote).
+    # Antes, 414 consultas con 25 personas (unas 16 por persona); ver docs/auditoria/55_RENDIMIENTO.md.
+    cache: dict = {"_personas": [u.id for u in personas]}
     return [{"user_id": u.id, "nombre": u.full_name, "equipo": u.team, "departamento": u.department,
-             "saldos": saldos.todos(db, u.id, ref or timeutil.today())}
-            for u in q.order_by(User.full_name).limit(500).all()]
+             "saldos": saldos.todos(db, u.id, ref or timeutil.today(), _cache=cache)}
+            for u in personas]

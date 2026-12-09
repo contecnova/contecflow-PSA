@@ -485,10 +485,17 @@ def media_diaria(dias_persona: dict, defecto: float = 8.0) -> float:
 
 
 def media_diaria_de(db: Session, user_id: str, desde: date, hasta: date) -> float:
+    return medias_diarias_de(db, [user_id], desde, hasta)[user_id]
+
+
+def medias_diarias_de(db: Session, user_ids: Iterable[str], desde: date, hasta: date) -> dict[str, float]:
+    """{user_id: media_diaria} de varias personas con un solo cálculo de horarios (PENDIENTE 55)."""
     from app.services.settings_service import get_runtime_float
     defecto = float(get_runtime_float(db, "DEFAULT_WORKING_HOURS_PER_DAY", (db.info or {}).get("organization_id"))
                     or 8.0)
-    return media_diaria(horario(db, user_id, desde, hasta, estados_ausencia=None), defecto)
+    ids = list(dict.fromkeys(u for u in user_ids if u))
+    por_persona = horarios(db, ids, desde, hasta, estados_ausencia=None)
+    return {uid: media_diaria(por_persona.get(uid, {}), defecto) for uid in ids}
 
 
 def semana(db: Session, user_id: str, lunes: date) -> dict:
