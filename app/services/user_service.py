@@ -114,6 +114,13 @@ def _sync_user_memberships(user: User, org_ids: list[str], db: Session) -> None:
 
 # ── Load map ───────────────────────────────────────────────────────────────────
 
+def _empresas_en_lote() -> tuple:
+    """Opciones para listar personas que se serializan como `UserPublic` (`organizations`, `organization_ids`):
+    sus empresas y pertenencias en dos consultas para toda la lista (PENDIENTE 55; antes, dos por persona)."""
+    from sqlalchemy.orm import selectinload
+    return selectinload(User.organizations), selectinload(User.organization_memberships)
+
+
 def get_load_map_payload(db: Session, current_user, week_start: Optional[date] = None) -> list:
 
     if not week_start:
@@ -122,8 +129,9 @@ def get_load_map_payload(db: Session, current_user, week_start: Optional[date] =
     week_end = week_start + timedelta(days=6)
     month_start = week_start.replace(day=1)
 
+    # PENDIENTE 55: empresas y pertenencias en lote (UserPublic las serializa; antes, dos consultas por persona).
     users = scope_users_query(
-        db.query(User).filter(User.is_active == True, User.status == UserStatus.active),
+        db.query(User).filter(User.is_active == True, User.status == UserStatus.active).options(*_empresas_en_lote()),
         current_user,
     ).all()
     if not users:
@@ -159,6 +167,10 @@ def get_load_map_payload(db: Session, current_user, week_start: Optional[date] =
     )
     active_projects_map = {row.user_id: row.cnt for row in active_projects_rows}
 
+    # PENDIENTE 55 (rendimiento): las horas de la semana de todas las personas de una vez (antes, un horario
+    # efectivo y dos consultas por persona: 293 consultas con 25 personas). Mismo cálculo (`precargar_horas_semanas`).
+    from app.services.resource_analytics import precargar_horas_semanas
+    precargar_horas_semanas(db, user_ids, [week_start])
     result = []
     for user in users:
         hours_week   = week_hours.get(user.id, 0.0)
@@ -837,7 +849,8 @@ def list_users_paged(
             [User.email] if politica_de_visibilidad.ve_contacto_ajeno(current_user) else [])
         q = q.filter(or_(*(contiene(c, search) for c in campos)))
     total = q.count()
-    users = q.offset((page - 1) * page_size).limit(page_size).all()
+    # PENDIENTE 55: empresas y pertenencias en lote (UserPublic las serializa; antes, dos consultas por persona).
+    users = q.options(*_empresas_en_lote()).offset((page - 1) * page_size).limit(page_size).all()
     return users, total
 
 
@@ -857,7 +870,7 @@ def list_directory(db: Session, current_user, search: Optional[str] = None) -> l
 
 def list_active_users_with_rates(db: Session, current_user):
     return scope_users_query(
-        db.query(User).filter(User.is_active == True),
+        db.query(User).filter(User.is_active == True).options(*_empresas_en_lote()),
         current_user,
     ).all()
 

@@ -35,6 +35,15 @@ def _consultas(client, token, ruta) -> int:
     return int(h._sum.get() - antes)
 
 
+def _proyecto(db) -> str:
+    from app.models.project import Project, ProjectStatus, ProjectType
+    if db.get(Project, "p-rend55") is None:
+        db.add(Project(id="p-rend55", code="P-REND55", name="Rendimiento", status=ProjectStatus.active,
+                       project_type=ProjectType.consulting, organization_id=ORG))
+        db.flush()
+    return "p-rend55"
+
+
 def _personas(db, prefijo: str, n: int) -> list[User]:
     salida = []
     for i in range(n):
@@ -48,13 +57,65 @@ def _personas(db, prefijo: str, n: int) -> list[User]:
     return salida
 
 
-def test_saldos_de_personas_no_crecen_con_las_personas(client, db, admin_token, contador):
+#: Rutas de listas de personas medidas en el barrido (consultas con 25 personas, antes → después).
+RUTAS_POR_PERSONA = (
+    "/api/v1/absences/balances",            # 414 → 29
+    "/api/v1/resources/availability-matrix",  # 412 → 28
+    "/api/v1/resources/forecast",           # 412 → 28
+    "/api/v1/resources/load-scoring",       # 112 → 16
+    "/api/v1/resources/team-health",        # 112 → 16
+    "/api/v1/resources/burnout-risk",       # 376 → 14
+    "/api/v1/users/load",                   # 293 → 29
+    "/api/v1/users",                        # 60 → 12
+    "/api/v1/users/with-rates",             # 59 → 11
+)
+
+
+@pytest.mark.parametrize("ruta", RUTAS_POR_PERSONA)
+def test_las_consultas_no_crecen_con_las_personas(client, db, admin_token, contador, ruta):
+    from app.models.imputation import Imputation
     _personas(db, "pocas", 2)
-    _consultas(client, admin_token, "/api/v1/absences/balances")   # calienta cachés (ajustes, tipos de sistema)
-    con_pocas = _consultas(client, admin_token, "/api/v1/absences/balances")
-    _personas(db, "muchas", 8)
-    con_muchas = _consultas(client, admin_token, "/api/v1/absences/balances")
-    assert con_muchas == con_pocas, f"{con_pocas} consultas con pocas personas y {con_muchas} con 8 más"
+    _consultas(client, admin_token, ruta)   # calienta cachés (ajustes, tipos de sistema)
+    con_pocas = _consultas(client, admin_token, ruta)
+    muchas = _personas(db, "muchas", 8)
+    # Con horas imputadas (el riesgo de agotamiento traduce sus factores al idioma de cada persona).
+    proyecto = _proyecto(db)
+    for i, p in enumerate(muchas):
+        db.add(Imputation(id=str(uuid.uuid4()), user_id=p.id, project_id=proyecto, date=timeutil.today() - timedelta(days=i % 7),
+                          hours=10 + i, organization_id=ORG, description="x"))
+    db.commit()
+    con_muchas = _consultas(client, admin_token, ruta)
+    assert con_muchas <= con_pocas, f"{ruta}: {con_pocas} consultas con 2 personas y {con_muchas} con 8 más"
+
+
+def test_disponibilidad_en_lote_foto_plan_e_imputado(db):
+    """`get_users_availability` (en lote) da lo de siempre: la foto de la semana si la hay; si no, plan + imputado."""
+    from app.db.session import publicar_contexto_de_tenant
+    from app.models.financial import CapacityPlan
+    from app.models.imputation import Imputation
+    from app.models.resources import ResourceUtilizationSnapshot
+    from app.services.resource_analytics import ResourceAnalyticsService as R
+
+    a, b, c = _personas(db, "disp", 3)
+    publicar_contexto_de_tenant(db, db.query(User).filter(User.id == "admin-test-id").first())
+    semana = R.get_week_iso(timeutil.today())
+    lunes, _ = R.get_week_date_range(semana)
+    db.add(ResourceUtilizationSnapshot(user_id=a.id, week_iso=semana, planned_hours=5, actual_hours=7,
+                                       billable_hours=6, utilization_pct=30, billable_pct=85, organization_id=ORG))
+    db.add(CapacityPlan(id=str(uuid.uuid4()), user_id=b.id, week_start=lunes, planned_hours=12, organization_id=ORG))
+    proyecto = _proyecto(db)
+    db.add(Imputation(id=str(uuid.uuid4()), user_id=b.id, project_id=proyecto, date=lunes, hours=4, is_billable=True, organization_id=ORG,
+                      description="x"))
+    db.add(Imputation(id=str(uuid.uuid4()), user_id=b.id, project_id=proyecto, date=lunes, hours=2, is_billable=False, organization_id=ORG,
+                      description="x"))
+    db.commit()
+    r = R.get_users_availability(db, [a.id, b.id, c.id, "no-existe"], semana)
+    assert set(r) == {a.id, b.id, c.id}
+    assert (r[a.id]["planned_hours"], r[a.id]["actual_hours"], r[a.id]["billable_hours"]) == (5, 7, 6)
+    assert (r[b.id]["planned_hours"], r[b.id]["actual_hours"], r[b.id]["billable_hours"]) == (12, 6, 4)
+    assert (r[c.id]["planned_hours"], r[c.id]["actual_hours"]) == (0, 0)
+    assert r[b.id]["load_pct"] == round(18 / 40 * 100, 2) and r[b.id]["available_hours"] == 22
+    assert R.get_user_availability(db, b.id, semana) == r[b.id]
 
 
 def test_saldos_en_lote_iguales_que_de_uno_en_uno(client, db, admin_token):

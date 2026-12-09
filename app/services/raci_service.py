@@ -261,18 +261,38 @@ _NIVELES_DE_AGOTAMIENTO = (
 )
 
 
-def _semanas_de_carga(user: User, db: Session, today: date) -> list[dict]:
-    """La carga semanal de las últimas ocho semanas, la más reciente primero."""
-    semanas = []
+def _limites_de_semanas(today: date) -> list[tuple[date, date]]:
+    """[(inicio, fin)) de las últimas ocho semanas, la más reciente primero."""
+    salida = []
     for w in range(8):
         fin = today - timedelta(days=today.weekday()) - timedelta(weeks=w - 1)
-        inicio = fin - timedelta(days=7)
-        horas = db.query(func.sum(Imputation.hours)).filter(
-            Imputation.user_id == user.id,
-            Imputation.date >= inicio,
-            Imputation.date < fin,
-        ).scalar() or 0.0
-        capacidad = capacidad_semanal(db, user)
+        salida.append((fin - timedelta(days=7), fin))
+    return salida
+
+
+def _horas_por_semana(db: Session, user_ids: list[str], today: date) -> dict:
+    """{(user_id, inicio de semana): horas imputadas} de las ocho semanas, con UNA consulta para todas las personas
+    (PENDIENTE 55: antes, ocho por persona; el riesgo de agotamiento de 25 personas hacía 200)."""
+    limites = _limites_de_semanas(today)
+    desde, hasta = min(i for i, _ in limites), max(f for _, f in limites)
+    salida: dict = {}
+    for uid, dia, horas in db.query(Imputation.user_id, Imputation.date, func.sum(Imputation.hours)).filter(
+            Imputation.user_id.in_(user_ids), Imputation.date >= desde, Imputation.date < hasta,
+    ).group_by(Imputation.user_id, Imputation.date).all():
+        for inicio, fin in limites:
+            if inicio <= dia < fin:
+                salida[(uid, inicio)] = salida.get((uid, inicio), 0.0) + float(horas or 0.0)
+    return salida
+
+
+def _semanas_de_carga(user: User, db: Session, today: date, horas_por_semana: Optional[dict] = None) -> list[dict]:
+    """La carga semanal de las últimas ocho semanas, la más reciente primero."""
+    if horas_por_semana is None:
+        horas_por_semana = _horas_por_semana(db, [user.id], today)
+    semanas = []
+    capacidad = capacidad_semanal(db, user)
+    for inicio, _fin in _limites_de_semanas(today):
+        horas = horas_por_semana.get((user.id, inicio)) or 0.0
         semanas.append({
             "week_start": inicio,
             "hours": horas,
@@ -284,9 +304,12 @@ def _semanas_de_carga(user: User, db: Session, today: date) -> list[dict]:
     return semanas
 
 
-def compute_user_burnout_risk(user: User, db: Session, today: date) -> dict:
-    """Riesgo de agotamiento de una persona, según su carga de las últimas 8 semanas."""
-    semanas = _semanas_de_carga(user, db, today)
+def compute_user_burnout_risk(user: User, db: Session, today: date, *, horas_por_semana: Optional[dict] = None,
+                              idioma: Optional[str] = None) -> dict:
+    """Riesgo de agotamiento de una persona, según su carga de las últimas 8 semanas.
+
+    `horas_por_semana` e `idioma` los precalcula `get_burnout_risk` para todas las personas (PENDIENTE 55)."""
+    semanas = _semanas_de_carga(user, db, today, horas_por_semana)
 
     actual = semanas[0]["load_pct"] if semanas else 0
     media_4s = (
@@ -302,18 +325,18 @@ def compute_user_burnout_risk(user: User, db: Session, today: date) -> dict:
             break
         racha += 1
 
-    from app.services.textos_de_salida import texto_para
+    from app.services.textos_de_salida import texto, texto_para
     m = {"current": actual, "media_4s": media_4s, "racha": racha}
     puntos = 0.0
     factores = []
-    for condicion, peso, texto in _SENALES_DE_AGOTAMIENTO:
+    for condicion, peso, clave in _SENALES_DE_AGOTAMIENTO:
         if not condicion(m):
             continue
         if peso == "racha_x10":
             puntos += racha * 10
         elif peso:
             puntos += peso
-        factores.append(texto_para(db, texto, user_id=user.id, **m))
+        factores.append(texto(clave, idioma, **m) if idioma else texto_para(db, clave, user_id=user.id, **m))
 
     puntos = min(puntos, 100)
     nivel = next(n for umbral, n in _NIVELES_DE_AGOTAMIENTO if puntos >= umbral)
@@ -505,7 +528,12 @@ def get_burnout_risk(department: "Optional[str]", min_risk_level: "Optional[str]
     # PENDIENTE 7b: sin las personas fuera de la analítica (antes de contar niveles).
     from app.services import rgpd_tratamiento as rt
     users = rt.quitar_personas(db, None, rt.ANALITICA, q.all(), "raci/burnout-risk")
-    results = [compute_user_burnout_risk(u, db, today) for u in users]
+    # PENDIENTE 55: horas e idioma de todas las personas de una vez (antes, unas 15 consultas por persona).
+    from app.services.formato_regional import idiomas_de_salida
+    horas = _horas_por_semana(db, [u.id for u in users], today)
+    idiomas = idiomas_de_salida(db, users)
+    results = [compute_user_burnout_risk(u, db, today, horas_por_semana=horas, idioma=idiomas.get(u.id))
+               for u in users]
     if min_risk_level:
         order = [BurnoutRiskLevel.green.value, BurnoutRiskLevel.yellow.value,
                  BurnoutRiskLevel.orange.value, BurnoutRiskLevel.red.value]

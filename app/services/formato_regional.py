@@ -187,6 +187,34 @@ def idioma_de_salida(db=None, *, user_id: Optional[str] = None, org_id: Optional
     return idioma(db, user_id=user_id, org_id=org_id)
 
 
+def idiomas_de_salida(db, usuarios) -> dict:
+    """{user_id: idioma de salida} de varias personas: lo mismo que `idioma_de_salida(db, user_id=...)` para cada
+    una, con una consulta de preferencias y una resolución por empresa (PENDIENTE 55: antes, tres consultas por
+    persona en listas como el riesgo de agotamiento)."""
+    usuarios = [u for u in usuarios if getattr(u, "id", None)]
+    if db is None or not usuarios:
+        return {}
+    prefs: dict = {}
+    try:
+        from app.models.user import UserPreference
+        prefs = dict(db.query(UserPreference.user_id, UserPreference.language)
+                     .filter(UserPreference.user_id.in_([u.id for u in usuarios])).all())
+    except Exception:
+        logger.debug("idiomas_de_salida: preferencias no legibles", exc_info=True)
+    por_empresa: dict = {}
+    salida = {}
+    for u in usuarios:
+        propio = _corto(prefs.get(u.id))
+        if propio:
+            salida[u.id] = propio
+            continue
+        org = getattr(u, "organization_id", None)
+        if org not in por_empresa:
+            por_empresa[org] = idioma(db, org_id=org)
+        salida[u.id] = por_empresa[org]
+    return salida
+
+
 def nombre_del_idioma(codigo: Optional[str]) -> str:
     """Nombre (en ingles, lo lee el modelo) del idioma `codigo`: `"zh"` → `"Chinese (Simplified)"`."""
     from app.services.traduccion.idiomas import IDIOMAS, normalizar

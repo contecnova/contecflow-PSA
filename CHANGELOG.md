@@ -13,6 +13,11 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   entrada, también a quien usa la interfaz en inglés o chino (el idioma por defecto es el inglés). Ahora se pide con
   `import()` como los otros dos; el último respaldo castellano, mientras no se carga, es `virtual:i18n-respaldo-es`
   (solo lo que el inglés no resuelve). Chunk de entrada: **1.927,65 kB (604,45 kB gzip) → 644,98 kB (197,03 kB gzip)**.
+- **Backend: listas de personas sin consultas en bucle** (medido en PostgreSQL con 25 personas, consultas por
+  petición): saldos de ausencias `/absences/balances` 414 → 29; matriz y previsión de disponibilidad 412 → 28;
+  `load-scoring` y `team-health` 112 → 16; riesgo de agotamiento 376 → 14; mapa de carga `/users/load` 293 → 29;
+  `/users` 60 → 12 y `/users/with-rates` 59 → 11. Mismas respuestas byte a byte; ahora no crecen con las personas
+  (`tests/test_rendimiento_consultas_2026_12_09.py`).
 - `scripts/datos_de_volumen.py barrido`: todas las rutas GET como administrador de una empresa de volumen, con
   consultas, objetos cargados, p50/p95 y bytes (la tabla antes/después del informe sale de aquí).
 

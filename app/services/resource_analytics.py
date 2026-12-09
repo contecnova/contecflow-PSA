@@ -83,66 +83,75 @@ class ResourceAnalyticsService:
                 'available_hours': float,
             }
         """
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return None
+        return ResourceAnalyticsService.get_users_availability(db, [user_id], week_iso).get(user_id)
 
-        capacity_hours = capacidad_semanal(db, user)
+    @staticmethod
+    def get_users_availability(db: Session, user_ids: List[str], week_iso: str) -> Dict[str, Dict]:
+        """{user_id: disponibilidad de la semana} de varias personas con cuatro consultas en total.
 
-        # Get from snapshot if available
-        snapshot = db.query(ResourceUtilizationSnapshot).filter(
-            and_(
-                ResourceUtilizationSnapshot.user_id == user_id,
-                ResourceUtilizationSnapshot.week_iso == week_iso,
-            )
-        ).first()
-
-        if snapshot:
-            planned = snapshot.planned_hours
-            actual = snapshot.actual_hours
-            billable = snapshot.billable_hours
-        else:
-            # Calculate from CapacityPlan + Imputation
-            # Get date range for ISO week
+        PENDIENTE 55 (rendimiento, 09-12-2026): antes, cuatro consultas POR PERSONA y semana (la matriz de
+        disponibilidad de 25 personas a 4 semanas hacía 412). Mismo cálculo: la foto de la semana si la hay; si no,
+        lo planificado (CapacityPlan) más lo imputado de la semana ISO.
+        """
+        ids = list(dict.fromkeys(u for u in user_ids if u))
+        if not ids:
+            return {}
+        usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
+        fotos: Dict[str, ResourceUtilizationSnapshot] = {}
+        for f in db.query(ResourceUtilizationSnapshot).filter(
+                ResourceUtilizationSnapshot.user_id.in_(list(usuarios)),
+                ResourceUtilizationSnapshot.week_iso == week_iso).all():
+            fotos.setdefault(f.user_id, f)   # como el .first() de antes
+        sin_foto = [uid for uid in usuarios if uid not in fotos]
+        planes: Dict[str, float] = {}
+        imputado: Dict[str, Tuple[float, float]] = {}
+        if sin_foto:
             week_start, week_end = ResourceAnalyticsService.get_week_date_range(week_iso)
-
-            plans = db.query(func.sum(CapacityPlan.planned_hours)).filter(
-                and_(
-                    CapacityPlan.user_id == user_id,
-                    CapacityPlan.week_start >= week_start,
-                    CapacityPlan.week_start <= week_end,
-                )
-            ).scalar() or 0.0
-
-            imputations_result = db.query(
+            planes = dict(db.query(CapacityPlan.user_id, func.sum(CapacityPlan.planned_hours)).filter(
+                CapacityPlan.user_id.in_(sin_foto),
+                CapacityPlan.week_start >= week_start,
+                CapacityPlan.week_start <= week_end,
+            ).group_by(CapacityPlan.user_id).all())
+            imputado = {uid: (h or 0.0, fact or 0.0) for uid, h, fact in db.query(
+                Imputation.user_id,
                 func.sum(Imputation.hours),
-                func.sum(sa_case((Imputation.is_billable == True, Imputation.hours), else_=0))
+                func.sum(sa_case((Imputation.is_billable == True, Imputation.hours), else_=0)),
             ).filter(
-                and_(
-                    Imputation.user_id == user_id,
-                    Imputation.date >= week_start,
-                    Imputation.date <= week_end,
-                )
-            ).first()
+                Imputation.user_id.in_(sin_foto),
+                Imputation.date >= week_start,
+                Imputation.date <= week_end,
+            ).group_by(Imputation.user_id).all()}
 
-            actual = imputations_result[0] or 0.0
-            billable = imputations_result[1] or 0.0
-            planned = plans
+        salida: Dict[str, Dict] = {}
+        for user_id in ids:
+            user = usuarios.get(user_id)
+            if user is None:
+                continue
+            capacity_hours = capacidad_semanal(db, user)
+            snapshot = fotos.get(user_id)
+            if snapshot:
+                planned = snapshot.planned_hours
+                actual = snapshot.actual_hours
+                billable = snapshot.billable_hours
+            else:
+                planned = planes.get(user_id) or 0.0
+                actual, billable = imputado.get(user_id, (0.0, 0.0))
 
-        load_pct = ((planned + actual) / capacity_hours * 100) if capacity_hours > 0 else 0.0
-        available_hours = max(0, capacity_hours - planned - actual)
+            load_pct = ((planned + actual) / capacity_hours * 100) if capacity_hours > 0 else 0.0
+            available_hours = max(0, capacity_hours - planned - actual)
 
-        return {
-            "user_id": user_id,
-            "user_name": user.full_name,
-            "week_iso": week_iso,
-            "capacity_hours": capacity_hours,
-            "planned_hours": float(planned),
-            "actual_hours": float(actual),
-            "billable_hours": float(billable),
-            "load_pct": round(load_pct, 2),
-            "available_hours": round(available_hours, 2),
-        }
+            salida[user_id] = {
+                "user_id": user_id,
+                "user_name": user.full_name,
+                "week_iso": week_iso,
+                "capacity_hours": capacity_hours,
+                "planned_hours": float(planned),
+                "actual_hours": float(actual),
+                "billable_hours": float(billable),
+                "load_pct": round(load_pct, 2),
+                "available_hours": round(available_hours, 2),
+            }
+        return salida
 
     @staticmethod
     def get_team_availability(db: Session, team_user_ids: List[str], weeks_ahead: int = 4) -> List[Dict]:
@@ -162,9 +171,9 @@ class ResourceAnalyticsService:
         for i in range(weeks_ahead):
             week_start = today + timedelta(weeks=i)
             week_iso = ResourceAnalyticsService.get_week_iso(week_start)
-
+            por_persona = ResourceAnalyticsService.get_users_availability(db, team_user_ids, week_iso)
             for user_id in team_user_ids:
-                avail = ResourceAnalyticsService.get_user_availability(db, user_id, week_iso)
+                avail = por_persona.get(user_id)
                 if avail:
                     result.append(avail)
 
@@ -187,8 +196,9 @@ class ResourceAnalyticsService:
         scoring = []
         current_week = ResourceAnalyticsService.get_week_iso(timeutil.today())
 
+        por_persona = ResourceAnalyticsService.get_users_availability(db, [u.id for u in users], current_week)
         for user in users:
-            avail = ResourceAnalyticsService.get_user_availability(db, user.id, current_week)
+            avail = por_persona.get(user.id)
             if avail:
                 scoring.append({
                     "user_id": user.id,
@@ -260,8 +270,10 @@ class ResourceAnalyticsService:
         result = []
         current_week = ResourceAnalyticsService.get_week_iso(timeutil.today())
 
+        por_persona = ResourceAnalyticsService.get_users_availability(db, [us.user_id for us in user_skills],
+                                                                       current_week)
         for us in user_skills:
-            avail = ResourceAnalyticsService.get_user_availability(db, us.user_id, current_week)
+            avail = por_persona.get(us.user_id)
             if avail:
                 result.append({
                     "user_id": avail["user_id"],
