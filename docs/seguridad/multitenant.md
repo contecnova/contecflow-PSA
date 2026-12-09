@@ -55,6 +55,7 @@ con la empresa elegida.
 | `tests/test_multitenant_abiertos_2026_11_29.py::test_todos_los_websockets_revalidan` | Un WebSocket de sesión larga sin el vigilante de pertenencia (§6.3) |
 | `tests/test_acceso_de_superadmin_2026_11_30.py::test_la_lista_de_rutas_de_plataforma_es_cerrada` | Una ruta más en la que el superadmin trabaja sin filtro (`RUTAS_DE_PLATAFORMA`, §7.2) sin escribirla aquí |
 | `tests/test_multitenant_abiertos_2026_11_29.py` (resto) | Identificador de otra empresa guardado sin 409, enrutado a una empresa sin verificar entre varias, bot de Teams por nombre, enlace público sin fila o sin revocar, revocación de BI que no corta (§6) |
+| `tests/test_multitenant_caminos_2026_12_09.py` (PENDIENTE 58) | Cualquier camino de `execute` (lectura Core en alias, JOIN, subconsulta, EXISTS o UNION; INSERT/UPDATE masivo con otra empresa; recarga de un objeto fabricado; sesión de otra fábrica; sesión sin contexto) que alcance la fila de otra empresa (§8) |
 
 ## 3. Tabla de lo revisado (29-11-2026)
 
@@ -456,3 +457,38 @@ empresa tras entrar si quien entra es superadmin (`E2E_ORG`, id o slug, por defe
 
 - **El superadmin configura su propio registro** (franja y exclusiones): cada cambio queda auditado; un segundo
   aprobador sería el siguiente paso si se pide.
+
+## 8. Revisión de `TenantSession.execute` y `_es_recarga` (PENDIENTE 58, 09-12-2026)
+
+Se leyó `app/db/session.py` (`TenantSession.query`, `execute`, `_es_recarga`, el escuchador `do_orm_execute`, el
+sellado y la guarda de escrituras), `contexto_de_tenant.py`, `rls.py`, `app/worker.py` y `app/core/segundo_plano.py`,
+y se escribió **un test por camino** (`tests/test_multitenant_caminos_2026_12_09.py`, 40 casos): la sesión trabaja en
+la empresa «1», hay una fila de «org-b» y ninguna forma de leerla, cambiarla, borrarla o escribir en «org-b» debe
+funcionar. Medido en SQLite (sin RLS debajo, que es el peor caso):
+
+| Camino | Antes | Ahora |
+|---|---|---|
+| `query(Modelo)`, `query(columna)`, `query(func.count()).select_from(Modelo)` | acotado | acotado |
+| `execute(select(Modelo))`, `select(tabla)`, `count` sobre la tabla, subconsulta ORM, `get`, `scalars` | acotado | acotado |
+| `execute` con la tabla Core de un modelo de empresa en un **alias**, un **JOIN** (también LEFT), una **subconsulta**, una **subconsulta escalar**, un **EXISTS** o una **UNION** | **devolvía filas de otra empresa** (5 caminos) | acotado: cada tabla lleva su condición en el WHERE de su SELECT o en el ON del JOIN (un LEFT JOIN sigue siendo LEFT) |
+| UPDATE/DELETE masivos (`Query.update/delete`, `update/delete(Modelo)`, Core) sobre filas ajenas | acotado | acotado |
+| **INSERT masivo** (Core u ORM, una fila, varias, `from_select`) con la empresa de otra | **se guardaba** (4 caminos) | `TenantIsolationError`; un INSERT masivo lleva la empresa de la sesión en cada fila (sin ella, también se corta: no deja filas sin empresa ni globales) e `INSERT … SELECT` en una tabla de empresa no se admite desde una sesión de empresa (0 usos en `app/`) |
+| **UPDATE masivo que cambia la columna de empresa** a otra (o a NULL) | **movía las filas propias** (3 caminos) | `TenantIsolationError` (lo mismo que la guarda del flush) |
+| `refresh`/atributo caducado de un objeto **fabricado** con el id de otra empresa (`make_transient_to_detached` + `add`) | **traía la fila ajena** (`_es_recarga` y RLS lo daban por recarga) | solo se recarga sin filtro lo que trajo la base (`InstanceState.runid`) o insertó la propia sesión (marca en `pending_to_persistent`); lo demás va filtrado. La recarga legítima (también lo leído dentro de `sin_filtro_de_tenant`) sigue |
+| `TenantSession` de **otra fábrica** (script, test) | el escuchador iba en `SessionLocal`: **un UPDATE masivo tocaba otra empresa** | el escuchador va en la clase `TenantSession`, como RLS y la guarda de escrituras |
+| Sesión **sin contexto** con `TENANT_SESION_SIN_CONTEXTO=cerrar`: SELECT sobre la tabla Core e INSERT masivo | **pasaban** (2 caminos) | `TenantIsolationError`, como el resto |
+| SQL de texto (`text(...)`) | sin filtro de ORM; RLS en PostgreSQL | igual (por diseño): la sesión publica su empresa a RLS también para el texto (test) y el SQL a mano solo vale en los ficheros de `SQL_A_MANO_PERMITIDO` |
+| Tareas del worker | trabajo de sistema declarado con su nombre (`TareaDeSistema`) | igual; el test comprueba que el contexto se retira al acabar y no se hereda en el hilo |
+
+**Rendimiento.** El recorrido de la sentencia solo clona cuando hay una tabla Core de empresa (las consultas ORM ni se
+clonan) y el resultado se memoriza por la clave de caché de la sentencia. Medido con 3000 ejecuciones de un SELECT
+ORM con JOIN: 2,15–2,20 ms por consulta antes y 2,10–2,16 ms después (sin coste medible). La primera versión, que
+contaba la tabla que el ORM guarda en `_setup_joins`, costaba +0,4 ms (+19 %) y se descartó.
+
+**Queda (con motivo).**
+
+- Las condiciones que añade el recorrido a una subconsulta **dentro del WHERE de un UPDATE/DELETE** masivo no se
+  aplican: el destino ya está acotado a la empresa y esa subconsulta solo decide qué filas propias cambian.
+- Una relación cuyo hijo es de otra empresa (clave ajena cruzada) solo puede existir si se escribió desde un contexto
+  de sistema: la guarda de escrituras impide crearla desde una sesión de empresa.
+- PostgreSQL con RLS: la prueba de las políticas sigue en `tests/test_rls_postgres.py` (punto 62, `./setup.sh test-postgres`).

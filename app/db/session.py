@@ -257,17 +257,264 @@ class TenantSession(Session):
         (auditoria 22-11-2026; antes pasaban sin filtro). SQL a mano: RLS.
         """
         from sqlalchemy.sql import Select
-        if isinstance(statement, Select) and not _es_recarga(kwargs):
-            if _ctx.estado(self.info) == _ctx.EMPRESA:
-                org_id = self.info.get("organization_id")
-                if org_id is None:
-                    from sqlalchemy import false as sql_false
-                    statement = statement.where(sql_false())
-                else:
-                    # Fail-closed, igual que en query(). Ver el comentario de allí.
-                    for model in _extract_models_from_select(statement):
-                        statement = _tenant_where_for_model(statement, model, org_id)
+        from sqlalchemy.sql.dml import Insert, Update
+        from sqlalchemy.sql.selectable import CompoundSelect
+        estado = _ctx.estado(self.info)
+        if estado == _ctx.LIBRE:
+            return super().execute(statement, *args, **kwargs)
+        if isinstance(statement, (Select, CompoundSelect)) and not _es_recarga(kwargs):
+            statement = _acotar_lectura(self, statement, estado)
+        elif isinstance(statement, (Insert, Update)):
+            # PENDIENTE 58: lo que la guarda de escrituras corta en el flush, también en el masivo.
+            _vigilar_escritura_masiva(self, statement, args, kwargs, estado)
         return super().execute(statement, *args, **kwargs)
+
+
+def _acotar_lectura(session, statement, estado):
+    """SELECT de una sesión de empresa (o sin contexto) por `execute`: ver `TenantSession.execute`."""
+    from sqlalchemy.sql import Select
+    if estado == _ctx.SIN_CONTEXTO:
+        # Las entidades ORM las cierra el escuchador; las tablas Core sin modelo ORM delante, aquí.
+        modelos = _modelos_de_tablas_planas(statement)
+        if modelos:
+            _ctx.sin_contexto(modelos)
+        return statement
+    org_id = session.info.get("organization_id")
+    # Primero las tablas planas, sobre la sentencia tal como llega: el filtro de abajo añade su propia
+    # subconsulta (pertenencias de `users`), ya acotada, que no hace falta recorrer ni clonar.
+    statement = _acotar_tablas_planas(statement, org_id)
+    if isinstance(statement, Select):
+        if org_id is None:
+            from sqlalchemy import false as sql_false
+            statement = statement.where(sql_false())
+        else:
+            # Fail-closed, igual que en query(). Ver el comentario de allí.
+            for model in _extract_models_from_select(statement):
+                statement = _tenant_where_for_model(statement, model, org_id)
+    return statement
+
+
+# ── PENDIENTE 58 (09-12-2026): tablas Core en joins, alias, subconsultas y uniones ──────────────
+#
+# `execute` solo acotaba las tablas del FROM de primer nivel y el escuchador solo alcanza entidades
+# ORM (`with_loader_criteria` no ve una `Table` suelta). Medido en SQLite (sin RLS debajo): un alias
+# (`tabla.alias()`), un JOIN Core, una subconsulta, una subconsulta escalar o un EXISTS sobre la tabla
+# de un modelo de empresa, y cualquier UNION, devolvían filas de otra empresa. Ahora se recorre la
+# sentencia (clonada) y cada tabla de empresa sin ORM delante lleva su condición: en el WHERE de su
+# SELECT si es la primera del FROM, o en el ON del JOIN si está a la derecha (así un LEFT JOIN sigue
+# siendo LEFT JOIN). Misma semántica que el filtro ORM (estricto, globales, miembros).
+
+def _tabla_plana(desde):
+    """El modelo de empresa de una tabla Core (o alias de tabla) sin ORM delante, o None."""
+    from sqlalchemy import Table
+    from sqlalchemy.sql.selectable import Alias
+    base = desde.element if isinstance(desde, Alias) else desde
+    if not isinstance(base, Table) or getattr(base, "_annotations", None):
+        return None
+    return _modelo_con_empresa(base)
+
+
+_MODELO_CON_EMPRESA: dict = {}
+
+
+def _modelo_con_empresa(tabla):
+    if tabla not in _MODELO_CON_EMPRESA:
+        modelo = _modelo_de_tabla(tabla)
+        _MODELO_CON_EMPRESA[tabla] = modelo if _tiene_empresa(modelo) else None
+    return _MODELO_CON_EMPRESA[tabla]
+
+
+#: clave de caché de la sentencia → modelos de tablas planas. Medido 09-12-2026: recorrer cada SELECT
+#: costaba +0,4 ms por consulta (+19 %); la clave la calcula SQLAlchemy igualmente y queda memorizada en
+#: la sentencia, así que la segunda vez es una búsqueda en un dict.
+_PLANAS_POR_CLAVE: dict = {}
+_PLANAS_MAXIMO = 4096
+
+
+def _modelos_de_tablas_planas(statement) -> list:
+    """Modelos de empresa cuyas tablas aparecen en la sentencia sin ORM delante (columnas incluidas)."""
+    try:
+        clave = statement._generate_cache_key()
+        clave = None if clave is None else clave.key
+        hash(clave)
+    except Exception:  # noqa: BLE001 — sentencia sin clave de caché: se recorre siempre
+        clave = None
+    if clave is not None and clave in _PLANAS_POR_CLAVE:
+        return _PLANAS_POR_CLAVE[clave]
+    modelos = _recorrer_tablas_planas(statement)
+    if clave is not None:
+        if len(_PLANAS_POR_CLAVE) >= _PLANAS_MAXIMO:
+            _PLANAS_POR_CLAVE.clear()
+        _PLANAS_POR_CLAVE[clave] = modelos
+    return modelos
+
+
+def _candidatas(elemento) -> tuple:
+    """Lo que puede ser una tabla Core en el FROM. No cuenta la tabla suelta que el ORM guarda en
+    `_setup_joins` (`select(A).join(B)`): esa la acota el escuchador y clonarla costaba +0,4 ms."""
+    tipo = getattr(elemento, "__visit_name__", "")
+    if getattr(elemento, "_annotations", None):
+        return ()
+    if tipo == "column":
+        return (getattr(elemento, "table", None),)
+    if tipo == "join":
+        return (elemento.left, elemento.right)
+    if tipo == "alias":
+        return (elemento,)
+    if tipo == "select":
+        return tuple(getattr(elemento, "_from_obj", ()))
+    return ()
+
+
+def _recorrer_tablas_planas(statement) -> list:
+    from sqlalchemy.sql import visitors
+    modelos = []
+    for elemento in visitors.iterate(statement):
+        for tabla in _candidatas(elemento):
+            modelo = _tabla_plana(tabla) if tabla is not None else None
+            if modelo is not None and modelo not in modelos:
+                modelos.append(modelo)
+    return modelos
+
+
+def _condicion_de_lectura(desde, modelo, org_id):
+    from sqlalchemy import false, or_, select
+    if org_id is None:
+        return false()
+    col = desde.c.organization_id if "organization_id" in desde.c else desde.c.org_id
+    if getattr(modelo, "_tenant_filter_members", False):
+        from app.models.user import UserOrganizationMembership as _P
+        return or_(col == org_id, desde.c.id.in_(select(_P.user_id).where(_P.organization_id == org_id)))
+    if getattr(modelo, "_tenant_filter_include_global", False):
+        return or_(col == org_id, col.is_(None))
+    return col == org_id
+
+
+def _primera_del_from(desde):
+    from sqlalchemy.sql.selectable import Join
+    while isinstance(desde, Join):
+        desde = desde.left
+    return desde
+
+
+def _acotar_tablas_planas(statement, org_id):
+    """Cada tabla de empresa sin ORM delante, en cualquier nivel de la sentencia, con su condición."""
+    if not _modelos_de_tablas_planas(statement):
+        return statement   # lo normal (consultas ORM): ni se clona
+    from sqlalchemy import and_
+    from sqlalchemy.sql import visitors
+
+    def _condicion(desde):
+        modelo = _tabla_plana(desde)
+        return None if modelo is None else _condicion_de_lectura(desde, modelo, org_id)
+
+    def _en_el_join(join):
+        condicion = _condicion(_primera_del_from(join.right))
+        if condicion is not None:
+            join.onclause = condicion if join.onclause is None else and_(join.onclause, condicion)
+
+    def _en_el_select(select_):
+        extra = tuple(c for c in (_condicion(_primera_del_from(f)) for f in select_.get_final_froms())
+                      if c is not None)
+        if extra:
+            select_._where_criteria += extra
+
+    # Las opciones de carga (`with_loader_criteria`, `selectinload`...) no se clonan (no son cláusulas):
+    # se apartan durante el recorrido y vuelven intactas a la sentencia acotada.
+    opciones = getattr(statement, "_with_options", ())
+    if opciones:
+        statement = statement._generate()
+        statement._with_options = ()
+    acotada = visitors.cloned_traverse(statement, {}, {"join": _en_el_join, "select": _en_el_select})
+    if opciones:
+        acotada._with_options = opciones
+    return acotada
+
+
+# ── PENDIENTE 58: escrituras masivas (INSERT/UPDATE por `execute`) que salen de la empresa ──────
+#
+# La guarda `_vigilar_escrituras_entre_empresas` corre en el flush; un `insert(...)` o un
+# `update(...).values(organization_id=otra)` por `execute` no pasa por el flush. Medido en SQLite: un
+# INSERT Core u ORM (una fila, varias o `from_select`) con la empresa de otra se guardaba, y un UPDATE
+# masivo movía las filas propias a otra empresa. En una sesión de empresa, un INSERT masivo lleva la
+# empresa de la sesión en cada fila y un UPDATE no cambia la columna de empresa a otra (ni a NULL).
+
+_NO_DEMOSTRABLE = object()
+
+
+def _valor_literal(valor):
+    from sqlalchemy.sql.elements import BindParameter, ClauseElement, Null
+    if isinstance(valor, BindParameter):
+        return valor.effective_value
+    if isinstance(valor, Null):
+        return None
+    if isinstance(valor, ClauseElement):
+        return _NO_DEMOSTRABLE   # una expresión o subconsulta: no se puede comprobar antes de ejecutar
+    return valor
+
+
+def _filas_de_la_escritura(statement, args, kwargs) -> list:
+    """Cada fila que escribe la sentencia, como {nombre de columna: valor}."""
+    def _normal(fila):
+        return {(k if isinstance(k, str) else getattr(k, "key", None) or getattr(k, "name", None)): v
+                for k, v in dict(fila).items()}
+
+    base = [_normal(f) for grupo in (getattr(statement, "_multi_values", None) or ()) for f in grupo]
+    valores = getattr(statement, "_values", None) or dict(getattr(statement, "_ordered_values", None) or ())
+    if not base:
+        base = [_normal(valores)]
+    parametros = args[0] if args else kwargs.get("params")
+    if isinstance(parametros, dict):
+        parametros = [parametros]
+    if parametros:
+        base = [{**fila, **_normal(p)} for fila in base for p in parametros]
+    return base
+
+
+def _vigilar_escritura_masiva(session, statement, args, kwargs, estado) -> None:
+    from sqlalchemy.sql.dml import Insert
+    tabla = getattr(statement, "table", None)
+    if tabla is None:
+        return
+    tabla = tabla._deannotate() if hasattr(tabla, "_deannotate") else tabla
+    modelo = _modelo_con_empresa(tabla)
+    if modelo is None or tabla.name in ESCRITURA_ENTRE_EMPRESAS_PERMITIDA:
+        return
+    es_alta = isinstance(statement, Insert)
+    if estado == _ctx.SIN_CONTEXTO:
+        if es_alta:   # el UPDATE sin contexto ya lo cierra el escuchador
+            _ctx.sin_contexto([modelo])
+        return
+    org = str(session.info.get("organization_id") or "")
+    col = "organization_id" if "organization_id" in tabla.c else "org_id"
+    if es_alta and getattr(statement, "select", None) is not None:
+        raise TenantIsolationError(f"INSERT ... SELECT en {tabla.name} desde una sesión de empresa: la empresa de "
+                                   "cada fila no se puede comprobar. Escribe las filas o usa `con_empresa`.")
+    for fila in _filas_de_la_escritura(statement, args, kwargs):
+        if col not in fila and not es_alta:
+            continue
+        valor = _valor_literal(fila.get(col))
+        if valor is _NO_DEMOSTRABLE or valor is None or str(valor) != org:
+            raise TenantIsolationError(
+                f"Escritura masiva fuera de la empresa: {'INSERT' if es_alta else 'UPDATE'} en {tabla.name} con "
+                f"{col}={'(expresión)' if valor is _NO_DEMOSTRABLE else valor} desde una sesión de la empresa "
+                f"{org or '(ninguna)'}. Cada fila lleva la empresa de la sesión; si es a propósito, `con_empresa`.")
+
+
+#: Marca en `InstanceState.info` de los objetos que la propia sesión insertó (PENDIENTE 58).
+_ESCRITO_POR_LA_SESION = "contecflow_escrito_por_la_sesion"
+
+
+def _recarga_de_lo_cargado(estado_del_objeto) -> bool:
+    """¿El objeto que se recarga lo trajo la base por una consulta (`runid`) o lo insertó la sesión?
+
+    PENDIENTE 58: un objeto fabricado a mano con el id de otra empresa (`make_transient_to_detached` +
+    `add`) y luego `refresh` o un atributo caducado se recargaba sin filtro: lectura entre empresas.
+    """
+    if estado_del_objeto is None:
+        return False
+    return estado_del_objeto.runid is not None or bool(estado_del_objeto.info.get(_ESCRITO_POR_LA_SESION))
+
 
 def _es_recarga(kwargs) -> bool:
     """¿Es la recarga de un objeto que YA está en la sesión (atributos caducados tras un commit, o
@@ -277,10 +524,18 @@ def _es_recarga(kwargs) -> bool:
     aquí faltaba. Sin ella, un superadmin con empresa elegida (su ficha es de otra empresa) o un
     usuario con pertenencia recargado por `execute` tras el `commit` daba `ObjectDeletedError`
     (500) con la operación ya hecha: p. ej. dar un acceso al portal en la empresa elegida.
+    09-12-2026 (PENDIENTE 58): solo si el objeto lo cargó la base o lo insertó la sesión.
     """
     opciones = kwargs.get("execution_options") or {}
     carga = opciones.get("_sa_orm_load_options") if hasattr(opciones, "get") else None
-    return getattr(carga, "_refresh_state", None) is not None
+    return _recarga_de_lo_cargado(getattr(carga, "_refresh_state", None))
+
+
+def _recarga_legitima(execute_state) -> bool:
+    """`is_column_load` del escuchador, con la misma condición que `_es_recarga`."""
+    if not execute_state.is_column_load:
+        return False
+    return _recarga_de_lo_cargado(getattr(execute_state.load_options, "_refresh_state", None))
 
 
 _url = settings.DATABASE_URL
@@ -386,6 +641,7 @@ from contextlib import contextmanager as _contextmanager
 from sqlalchemy import event as _sa_event
 from sqlalchemy import false as _sql_false_expr
 from sqlalchemy.orm import with_loader_criteria as _with_loader_criteria
+from sqlalchemy import inspect as _sa_inspeccionar
 
 _TENANT_AUTO_FILTER_GLOBAL = bool(settings.TENANT_AUTO_FILTER_GLOBAL)
 
@@ -428,7 +684,13 @@ def _rls_transaccion_nueva(session, transaction, connection) -> None:
 
 @_sa_event.listens_for(TenantSession, "do_orm_execute")
 def _rls_antes_de_ejecutar(execute_state) -> None:
-    _rls.sincronizar(execute_state.session, libre=bool(execute_state.is_column_load))
+    _rls.sincronizar(execute_state.session, libre=_recarga_legitima(execute_state))
+
+
+@_sa_event.listens_for(TenantSession, "pending_to_persistent")
+def _marcar_lo_escrito(session, instance) -> None:
+    # PENDIENTE 58: lo insertado por la sesión (pasó la guarda de escrituras) se recarga sin filtro.
+    _sa_inspeccionar(instance).info[_ESCRITO_POR_LA_SESION] = True
 
 
 @_sa_event.listens_for(TenantSession, "before_flush")
@@ -521,7 +783,9 @@ def _acotar_core(statement, org_id):
 
 if _TENANT_AUTO_FILTER_GLOBAL:
 
-    @_sa_event.listens_for(SessionLocal, "do_orm_execute")
+    # PENDIENTE 58 (09-12-2026): en la CLASE, no en `SessionLocal` (como RLS y la guarda de escrituras).
+    # Medido: una `TenantSession` de otra fábrica (script, test) no acotaba los UPDATE/DELETE masivos.
+    @_sa_event.listens_for(TenantSession, "do_orm_execute")
     def _enforce_tenant_isolation(execute_state) -> None:
         # Auditoria 22-11-2026: SELECT y tambien UPDATE/DELETE masivos
         # (`Query.update/delete`, `update(Modelo)`/`delete(Modelo)`). Antes solo
@@ -532,7 +796,7 @@ if _TENANT_AUTO_FILTER_GLOBAL:
         es_masivo = execute_state.is_update or execute_state.is_delete
         if not (execute_state.is_select or es_masivo):
             return
-        if execute_state.is_select and execute_state.is_column_load:
+        if execute_state.is_select and _recarga_legitima(execute_state):
             # Recarga de atributos caducados de un objeto que YA esta en la
             # sesion (tras un commit, o `refresh`): se cargo antes con el filtro
             # puesto. `db.get` y las consultas nuevas no pasan por aqui.

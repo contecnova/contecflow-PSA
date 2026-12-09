@@ -152,6 +152,19 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   [docs/CLIENTES_INTERNOS.md §4](docs/CLIENTES_INTERNOS.md).
 - Tests: `tests/test_rotulos_y_asientos_2026_12_09.py` (con dos vigilantes: handler de métrica sin `en_idioma` y estado
   de tarea rotulado sin catálogo).
+## Aislamiento entre empresas: todos los caminos de `execute` (PENDIENTE 58, 09-12-2026; sin migración)
+
+- **Antes:** medido en SQLite con un test por camino, 16 caminos de `TenantSession.execute` fallaban (14 alcanzaban otra empresa y 2 no cerraban sin contexto):
+  la tabla Core de un modelo en un alias, JOIN, subconsulta, subconsulta escalar, EXISTS o UNION (lectura); INSERT
+  masivo con la empresa de otra y UPDATE masivo que movía filas a otra empresa; `refresh` de un objeto fabricado con
+  un id ajeno; una `TenantSession` de otra fábrica sin el filtro de UPDATE/DELETE masivos; y, sin contexto, el SELECT
+  Core y el INSERT masivo no cerraban.
+- **Ahora:** los 16 cerrados en `app/db/session.py` (lecturas Core acotadas en cualquier nivel, escrituras masivas
+  vigiladas como en el flush, recarga sin filtro solo de lo cargado o insertado por la sesión, escuchador en la clase).
+  Sin coste medible por consulta (2,15–2,20 ms → 2,10–2,16 ms). Detalle: [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) §8.
+- Para quien programa: un `insert(...)` masivo desde una sesión de empresa lleva la empresa de la sesión en cada fila
+  (si falta, `TenantIsolationError`) y `INSERT … SELECT` en una tabla de empresa no se admite (0 usos en `app/`).
+- GRC: sin cambios de permisos ni de datos personales; refuerza el aislamiento (ISO 27001 A.8.3, RGPD art. 32).
 
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 

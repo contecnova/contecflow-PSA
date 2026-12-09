@@ -166,8 +166,8 @@ TestSession = sessionmaker(
     class_=TenantSession,
 )
 
-if _enforce_tenant_isolation is not None:
-    _sa_event.listen(TestSession, "do_orm_execute", _enforce_tenant_isolation)
+# PENDIENTE 58 (09-12-2026): `_enforce_tenant_isolation` va ya en la clase `TenantSession`, así que
+# `TestSession` lo trae sin engancharlo aquí (antes se enganchaba a mano y quedaba duplicado).
 
 if _sellar_organizacion is not None:
 

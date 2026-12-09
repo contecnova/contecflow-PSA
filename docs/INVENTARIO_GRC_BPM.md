@@ -184,6 +184,12 @@ la propia empresa (`stt/hub_stt.py`). RGPD: en reuniones sin STT externo permiti
 lo confidencial sigue sin salir a vectores externos (D6). Gasto: los vectores de un proveedor de IA quedan en
 `ai_usage_logs` (módulo `vectores`) y suman al tope diario. Vigilante: `tests/test_ia_agnostica_vigilante.py`.
 
+**Caminos de `TenantSession.execute` (PENDIENTE 58, 09-12-2026, sin migración).** Aislamiento: 16 caminos (14 que
+alcanzaban otra empresa sin RLS debajo y 2 sin contexto que no cerraban: lecturas Core en alias/JOIN/subconsulta/EXISTS/UNION, INSERT y UPDATE
+masivos fuera de la empresa, recarga de un objeto fabricado, sesión de otra fábrica) cerrados y con un
+test cada uno (`tests/test_multitenant_caminos_2026_12_09.py`; detalle en `docs/seguridad/multitenant.md` §8).
+Sin cambios de privilegios, datos personales, retención ni flujos BPM; auditoría sin cambios (no hay datos nuevos).
+
 **Retirada de lo de compatibilidad (PENDIENTE 33, 08-12-2026, migración 271).** Superficie: fuera las 91 parejas
 método+ruta `deprecated` y `POST /analytics/ask` (0 llamadas medidas); las vigentes conservan guardas y auditoría y el
 recuento de rutas con guarda baja en consecuencia (`tests/test_guardas_deniegan.py`). Datos: `task_types`,
