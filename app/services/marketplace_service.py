@@ -51,6 +51,25 @@ SENTIDOS_DE_SINCRONIZACION = {"inbound", "outbound", "bidirectional"}
 #: Frecuencias admitidas, igual que arriba.
 FRECUENCIAS_DE_SINCRONIZACION = {"realtime", "hourly", "daily", "manual"}
 
+#: Sentidos que el código de cada conector hace de verdad, cuando no son todos. Salesforce solo
+#: trae oportunidades (entrada): la salida no existe (salesforce_service.SENTIDOS_IMPLEMENTADOS).
+def sentidos_del_conector(slug: Optional[str]) -> tuple:
+    if slug == "salesforce":
+        from app.services.salesforce_service import SENTIDOS_IMPLEMENTADOS
+        return SENTIDOS_IMPLEMENTADOS
+    return tuple(sorted(SENTIDOS_DE_SINCRONIZACION))
+
+
+def sentido_para(slug: Optional[str], pedido: Optional[str]) -> str:
+    """El sentido pedido, o el del conector si no se pide; 422 si ese conector no lo hace."""
+    posibles = sentidos_del_conector(slug)
+    sentido = pedido or ("bidirectional" if "bidirectional" in posibles else posibles[0])
+    if sentido not in posibles:
+        raise error(422, "campo_no_valido_opciones", detail=f"Invalid sync_direction for {slug}. Allowed: "
+            f"{list(posibles)}", campo="sync_direction", opciones=list(posibles))
+    return sentido
+
+
 #: El orden con el que el Service Desk destaca los conectores de su dominio.
 #: Estaba en duro en el cuerpo del endpoint.
 CONECTORES_DESTACADOS = [
@@ -61,35 +80,19 @@ CONECTORES_DESTACADOS = [
 #: instalación sin salida a internet o con su propio CDN los sirve desde su host.
 _LOGOS = settings.CONNECTOR_LOGO_BASE_URL.rstrip("/")
 
+#: 09-12-2026 (PENDIENTE 42): el catálogo solo trae conectores con código detrás. Se retiraron
+#: los 7 que no lo tenían (sap_s4, netsuite, workday, bamboohr, greenhouse, azure_devops y
+#: google_workspace; cinco marcados `is_certified`); la migración 277 los desactiva en las bases
+#: ya sembradas. Hacerlos de verdad es decisión del usuario (docs/auditoria/PENDIENTE.md, 42).
 CONNECTOR_CATALOG = [
     {"name": "Salesforce CRM", "slug": "salesforce", "category": "crm",
-     "description": "Bidirectional sync of opportunities, contacts and accounts.",
+     "description": "Imports open opportunities into the pipeline (inbound only).",
      "auth_scheme": "oauth2", "is_certified": True,
      "logo_url": f"{_LOGOS}/salesforce.svg"},
     {"name": "HubSpot CRM", "slug": "hubspot", "category": "crm",
      "description": "Sync deals, contacts and pipeline stages with HubSpot.",
      "auth_scheme": "oauth2", "is_certified": True,
      "logo_url": f"{_LOGOS}/hubspot.svg"},
-    {"name": "SAP S/4HANA", "slug": "sap_s4", "category": "erp",
-     "description": "Financial integration: cost centres, WBS elements, actual costs.",
-     "auth_scheme": "api_key", "is_certified": True,
-     "logo_url": f"{_LOGOS}/sap.svg"},
-    {"name": "Oracle NetSuite", "slug": "netsuite", "category": "erp",
-     "description": "Sync projects, time entries and invoices with NetSuite.",
-     "auth_scheme": "oauth2", "is_certified": True,
-     "logo_url": f"{_LOGOS}/netsuite.svg"},
-    {"name": "Workday HCM", "slug": "workday", "category": "hris",
-     "description": "Employee roster, org chart, and time-off sync.",
-     "auth_scheme": "api_key", "is_certified": True,
-     "logo_url": f"{_LOGOS}/workday.svg"},
-    {"name": "BambooHR", "slug": "bamboohr", "category": "hris",
-     "description": "Sync employees, departments and leave balances.",
-     "auth_scheme": "api_key", "is_certified": True,
-     "logo_url": f"{_LOGOS}/bamboohr.svg"},
-    {"name": "Greenhouse ATS", "slug": "greenhouse", "category": "hris",
-     "description": "Import new hires and open positions for resource planning.",
-     "auth_scheme": "api_key", "is_certified": False,
-     "logo_url": f"{_LOGOS}/greenhouse.svg"},
     {"name": "Jira Software", "slug": "jira", "category": "devops",
      "description": "Bidirectional issue sync, sprint import and webhook events.",
      "auth_scheme": "api_key", "is_certified": True,
@@ -126,18 +129,10 @@ CONNECTOR_CATALOG = [
      "description": "Payment links, milestone billing and subscription management.",
      "auth_scheme": "api_key", "is_certified": True,
      "logo_url": f"{_LOGOS}/stripe.svg"},
-    {"name": "Azure DevOps", "slug": "azure_devops", "category": "devops",
-     "description": "Work items, pipelines and board sync with Azure DevOps.",
-     "auth_scheme": "api_key", "is_certified": False,
-     "logo_url": f"{_LOGOS}/azuredevops.svg"},
     {"name": "AWS S3", "slug": "aws_s3", "category": "storage",
      "description": "Store project documents and backups in S3 buckets.",
      "auth_scheme": "api_key", "is_certified": True,
      "logo_url": f"{_LOGOS}/awss3.svg"},
-    {"name": "Google Workspace", "slug": "google_workspace", "category": "comms",
-     "description": "Calendar sync, Drive documents and Gmail notifications.",
-     "auth_scheme": "oauth2", "is_certified": True,
-     "logo_url": f"{_LOGOS}/google.svg"},
     {"name": "Zendesk", "slug": "zendesk", "category": "service_desk",
      "description": "Ticket sync between Contecflow Service Desk and Zendesk.",
      "auth_scheme": "api_key", "is_certified": False,
@@ -362,9 +357,9 @@ def instalar_por_id(db: Session, user, datos: dict) -> IntegrationInstance:
     if not org_id:
         raise error(400, "sin_empresa", detail="organization_id no disponible")
 
-    sentido = datos.get("sync_direction") or "bidirectional"
+    sentido = datos.get("sync_direction")
     frecuencia = datos.get("sync_frequency") or "hourly"
-    validar_parametros_de_sincronizacion(sentido, frecuencia)
+    validar_parametros_de_sincronizacion(sentido or "inbound", frecuencia)
 
     _seed_connectors(db)
     connector = (
@@ -374,6 +369,7 @@ def instalar_por_id(db: Session, user, datos: dict) -> IntegrationInstance:
     )
     if not connector:
         raise error(404, "no_encontrado", detail="Connector not found", que="conector")
+    sentido = sentido_para(connector.slug, sentido)
 
     return crear_instancia(
         db,
@@ -431,10 +427,10 @@ def list_marketplace_connectors(
 
 def install_integration_connector(
     connector_slug: str, name: str, config: dict,
-    sync_direction: str, sync_frequency: str,
+    sync_direction: Optional[str], sync_frequency: str,
     organization_id: Optional[str], user_id: str, db: Session,
 ) -> dict:
-    validar_parametros_de_sincronizacion(sync_direction, sync_frequency)
+    validar_parametros_de_sincronizacion(sync_direction or "inbound", sync_frequency)
 
     _seed_connectors(db)
 
@@ -449,6 +445,7 @@ def install_integration_connector(
         raise error(404, "no_encontrado", detail=f"Connector '{connector_slug}' not found in marketplace", que="conector")
     if not organization_id:
         raise error(400, "sin_empresa", detail="User has no associated organization")
+    sync_direction = sentido_para(connector.slug, sync_direction)
 
     instance = crear_instancia(
         db,

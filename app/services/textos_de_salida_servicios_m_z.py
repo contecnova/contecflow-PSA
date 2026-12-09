@@ -312,13 +312,8 @@ _bloque({
 })
 
 _bloque({
-    'marketplace.desc.salesforce': {"es": 'Sincronización bidireccional de oportunidades, contactos y cuentas.', "en": 'Bidirectional sync of opportunities, contacts and accounts.', "zh": '双向同步商机、联系人和客户账户。'},
+    'marketplace.desc.salesforce': {"es": 'Trae las oportunidades abiertas al pipeline (solo entrada).', "en": 'Imports open opportunities into the pipeline (inbound only).', "zh": '将未结商机导入销售管道（仅导入）。'},
     'marketplace.desc.hubspot': {"es": 'Sincroniza negocios, contactos y fases del embudo con HubSpot.', "en": 'Sync deals, contacts and pipeline stages with HubSpot.', "zh": '与 HubSpot 同步交易、联系人和销售漏斗阶段。'},
-    'marketplace.desc.sap_s4': {"es": 'Integración financiera: centros de coste, elementos PEP y costes reales.', "en": 'Financial integration: cost centres, WBS elements, actual costs.', "zh": '财务集成：成本中心、WBS 元素和实际成本。'},
-    'marketplace.desc.netsuite': {"es": 'Sincroniza proyectos, partes de horas y facturas con NetSuite.', "en": 'Sync projects, time entries and invoices with NetSuite.', "zh": '与 NetSuite 同步项目、工时记录和发票。'},
-    'marketplace.desc.workday': {"es": 'Sincroniza plantilla, organigrama y ausencias.', "en": 'Employee roster, org chart, and time-off sync.', "zh": '同步员工名册、组织架构和休假。'},
-    'marketplace.desc.bamboohr': {"es": 'Sincroniza empleados, departamentos y saldos de vacaciones.', "en": 'Sync employees, departments and leave balances.', "zh": '同步员工、部门和假期余额。'},
-    'marketplace.desc.greenhouse': {"es": 'Importa nuevas incorporaciones y vacantes abiertas para la planificación de recursos.', "en": 'Import new hires and open positions for resource planning.', "zh": '导入新员工和空缺职位，用于资源规划。'},
     'marketplace.desc.jira': {"es": 'Sincronización bidireccional de incidencias, importación de sprints y eventos de webhook.', "en": 'Bidirectional issue sync, sprint import and webhook events.', "zh": '双向同步问题，导入迭代，并支持 Webhook 事件。'},
     'marketplace.desc.github': {"es": 'Estado de las PR, actividad de commits y eventos de despliegue.', "en": 'PR status, commit activity and deployment events.', "zh": 'PR 状态、提交活动和部署事件。'},
     'marketplace.desc.gitlab': {"es": 'Pipelines de CI/CD, merge requests y seguimiento de incidencias.', "en": 'CI/CD pipelines, merge requests and issue tracking.', "zh": 'CI/CD 流水线、合并请求和问题跟踪。'},
@@ -328,9 +323,7 @@ _bloque({
     'marketplace.desc.quickbooks': {"es": 'Sincroniza facturas, pagos y la cuenta de resultados por proyecto.', "en": 'Sync invoices, payments and project-level P&L.', "zh": '同步发票、付款和项目级损益。'},
     'marketplace.desc.docusign': {"es": 'Lanza flujos de firma electrónica para contratos y SOW.', "en": 'Trigger e-signature workflows for contracts and SOWs.', "zh": '为合同和工作说明书触发电子签名流程。'},
     'marketplace.desc.stripe': {"es": 'Enlaces de pago, facturación por hitos y gestión de suscripciones.', "en": 'Payment links, milestone billing and subscription management.', "zh": '支付链接、里程碑计费和订阅管理。'},
-    'marketplace.desc.azure_devops': {"es": 'Sincroniza elementos de trabajo, pipelines y tableros con Azure DevOps.', "en": 'Work items, pipelines and board sync with Azure DevOps.', "zh": '与 Azure DevOps 同步工作项、流水线和看板。'},
     'marketplace.desc.aws_s3': {"es": 'Guarda documentos de proyecto y copias de seguridad en buckets de S3.', "en": 'Store project documents and backups in S3 buckets.', "zh": '将项目文档和备份存储到 S3 存储桶。'},
-    'marketplace.desc.google_workspace': {"es": 'Sincronización de calendario, documentos de Drive y notificaciones de Gmail.', "en": 'Calendar sync, Drive documents and Gmail notifications.', "zh": '日历同步、Drive 文档和 Gmail 通知。'},
     'marketplace.desc.zendesk': {"es": 'Sincronización de tickets entre el Service Desk de Contecflow y Zendesk.', "en": 'Ticket sync between Contecflow Service Desk and Zendesk.', "zh": '在 Contecflow 服务台与 Zendesk 之间同步工单。'},
     'marketplace.desc.servicenow': {"es": 'Integración ITSM: incidentes, cambios y elementos de la CMDB.', "en": 'ITSM integration: incidents, changes and CMDB items.', "zh": 'ITSM 集成：事件、变更和 CMDB 条目。'},
     'marketplace.desc.okta': {"es": 'SSO, aprovisionamiento de usuarios SCIM y sincronización de grupos.', "en": 'SSO, SCIM user provisioning and group sync.', "zh": 'SSO、SCIM 用户配置和组同步。'},

@@ -314,7 +314,7 @@ class TestIntegrationMarketplace:
         resp = client.get("/api/v1/integrations/marketplace", headers=admin_headers)
         assert resp.status_code == 200
         connectors = resp.json()["items"]
-        assert len(connectors) >= 20  # catalog has 22 connectors
+        assert len(connectors) >= 15  # 09-12-2026 (PENDIENTE 42): 15 de serie; salieron los 7 sin código
         slugs = [c["slug"] for c in connectors]
         assert "salesforce" in slugs
         assert "jira" in slugs

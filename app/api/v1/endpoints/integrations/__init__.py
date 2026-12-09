@@ -43,7 +43,7 @@ def install_connector(
         connector_slug=slug,
         name=payload.get("name") or slug,
         config=payload.get("config") or {},
-        sync_direction=payload.get("sync_direction", "bidirectional"),
+        sync_direction=payload.get("sync_direction"),
         sync_frequency=payload.get("sync_frequency", "hourly"),
         organization_id=org_id,
         user_id=str(user.id),

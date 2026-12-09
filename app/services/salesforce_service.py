@@ -10,6 +10,10 @@ from app.models.pipeline import Opportunity
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error
 
+#: 09-12-2026 (PENDIENTE 42): lo único que hace la sincronización es traer oportunidades
+#: (entrada). La salida (y por tanto «bidireccional») no existe: se rechaza con 422 en vez de
+#: aceptarla y no hacer nada. Hacerla es decisión del usuario (docs/auditoria/PENDIENTE.md, 42).
+SENTIDOS_IMPLEMENTADOS = ("inbound",)
 
 
 def _version_de_api() -> str:
@@ -194,12 +198,14 @@ def sincronizar_oportunidades(db: Session, *, instance_id: str, direction: str,
     """Trae las oportunidades abiertas de Salesforce al pipeline."""
     import logging
 
+    from app.services.marketplace_service import sentido_para
+    direction = sentido_para("salesforce", direction)
     inst, sf_base, access_token = preparar_sincronizacion(db, instance_id, org_id)
     synced_in = 0
     synced_out = 0
     errors: List[str] = []
 
-    if direction in ("inbound", "bidirectional"):
+    if direction == "inbound":
         try:
             # 22-11-2026 (03 A-RZ4): `instance_url` es configuración de empresa y
             # recibe el Bearer: HTTPS y guardia SSRF central (IP conectada).

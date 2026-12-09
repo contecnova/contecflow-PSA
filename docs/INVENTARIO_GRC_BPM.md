@@ -356,7 +356,6 @@ entrada común si nadie más audita.
 | `issue-types` | 4 | — (sin proceso: configuración de tipos de incidencia) | — | **hueco** → auditoría común |
 | `jira` | 5 | `jira_sync` | sí | en la ruta (+ común) |
 | `kb` | 4 | `kb_authoring` | sí, corregido | **hueco** → auditoría común |
-| `labels` | 0 | — (sin proceso: stub 501 (sin implementación)) | — | sin escrituras |
 | `lessons` | 8 | `lessons_learned` | **no** (nuevo) | en servicios (+ común) |
 | `m365` | 11 | `integration_connection` | **no** (nuevo) | **hueco** → auditoría común |
 | `mcp` | 5 | `ai_assistant_action` | **no** (nuevo) | en la ruta (+ común) |

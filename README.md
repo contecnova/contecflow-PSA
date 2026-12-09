@@ -1333,7 +1333,7 @@ Casi todas se configuran **por empresa** y guardan sus secretos cifrados. Rutas 
 | GitHub y GitLab (commits, PR, despliegues) | Git (`/settings/git`, solo lectura); secretos en Credenciales → webhooks; `GITHUB_*`/`GITLAB_*` para Enterprise Server o GitLab propio | Pasiva (webhooks) |
 | GitHub, GitLab, Jira, Google y Microsoft 365 del chat (OAuth por usuario) | Variables `*_CLIENT_ID`, `*_CLIENT_SECRET` (una app OAuth por proveedor) | No |
 | Google Calendar, Xero, QuickBooks Online | Empresa: SSO, webhooks y OAuth → Integraciones | Xero y QuickBooks: sí (`/accounting/xero/test`, `/accounting/qb/test`) |
-| Salesforce | Solo por API (`/salesforce-sync/…`); no se ha encontrado pantalla | Sí (`/salesforce-sync/integrations/salesforce/test`); la sincronización de salida no está implementada |
+| Salesforce | Solo por API (`/salesforce-sync/…`); no se ha encontrado pantalla | Sí (`/salesforce-sync/integrations/salesforce/test`); solo entrada: la salida no está implementada y pedirla da 422 (PENDIENTE 42) |
 | Stripe (cobro de facturas) | Credenciales (`stripe`), cada empresa con su cuenta | Sí: lee el saldo |
 | DocuSign y Adobe Sign | Firma electrónica (`/settings/esign`) y Credenciales | Sí, parcial: comprueba la configuración; la cuenta se conecta por OAuth |
 | AWS S3 | Credenciales (`aws_s3`); respaldo `AWS_*` | Sí: `head_bucket` |

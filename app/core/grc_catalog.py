@@ -42,7 +42,6 @@ GRC_EXEMPT_PREFIXES: dict[str, str] = {
     "/api/v1/webhooks/fire":  "webhook público firmado; la gestión de /webhooks sí se gobierna",
     "/api/v1/forms/public":   "formulario público por token de capacidad; la gestión de /forms sí se gobierna",
     "/api/v1/translations":   "catálogo i18n que necesita la propia interfaz",
-    "/api/v1/labels":         "stub 501",
 }
 
 # Las seis acciones del modelo GRC. Es el vocabulario de la matriz, no una

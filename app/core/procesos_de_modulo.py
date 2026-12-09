@@ -168,7 +168,6 @@ SIN_PROCESO: dict[str, str] = {
     "fts": "búsqueda de texto completo (solo lectura)",
     "global-search": "búsqueda global (solo lectura)",
     "issue-types": "configuración de tipos de incidencia",
-    "labels": "stub 501 (sin implementación)",
     "notebook": "«Mi cuaderno», herramienta personal sin flujo de negocio; su RGPD, retención y bloqueo legal están en docs/CUADERNO.md",
     "notifications": "infraestructura de avisos (leer, marcar, reglas), no un flujo",
     "onboarding": "guía de primeros pasos de la interfaz (ocultar)",

@@ -30,15 +30,18 @@ def test_salesforce_connection(
 
 @router.post(
     "/integrations/salesforce/sync-opportunities",
-    summary="Sync Salesforce opportunities -> Pipeline",
+    summary="Traer oportunidades de Salesforce al pipeline (solo entrada)",
 )
 def sync_salesforce_opportunities(
     instance_id: str = Query(..., description="IntegrationInstance ID for Salesforce"),
-    direction: str = Query(default="inbound", description="inbound|outbound|bidirectional"),
+    direction: str = Query(default="inbound", description="inbound (la salida no existe: 422)"),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
     org_id = getattr(current_user, "organization_id", None)
+    # 09-12-2026 (PENDIENTE 42): «outbound» y «bidirectional» se aceptaban y no hacían nada.
+    from app.services.marketplace_service import sentido_para
+    direction = sentido_para("salesforce", direction)
     # Las comprobaciones (instancia, conector, credenciales) siguen en la
     # peticion: sus 404/400/503 los necesita quien pulsa el boton.
     salesforce_service.preparar_sincronizacion(db, instance_id, org_id)

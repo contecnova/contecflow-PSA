@@ -58,8 +58,11 @@ Lo que más importa confirmar con un servicio real:
 
 Está en el informe 03, §5:
 
-- la sincronización de salida de Salesforce: la prueba lo dice (`salida: no_implementada`);
-- los 7 conectores del marketplace que no tienen código;
+- la sincronización de salida de Salesforce: la prueba lo dice (`salida: no_implementada`) y, desde el 09-12-2026
+  (PENDIENTE 42), sincronizar o instalar con `outbound` o `bidirectional` da 422 en vez de aceptarse sin hacer nada;
+- los 7 conectores del marketplace que no tenían código (`sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`,
+  `azure_devops`, `google_workspace`; cinco marcados `is_certified`) salieron del catálogo el 09-12-2026 (PENDIENTE 42,
+  migración 277). Hacerlos de verdad es decisión del usuario;
 - 5 proveedores de discovery de la CMDB sin dependencia instalada;
 - `slack_service` en modo simulado.
 

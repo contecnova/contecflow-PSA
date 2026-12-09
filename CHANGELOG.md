@@ -6,6 +6,14 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Conectores sin código fuera del marketplace, Salesforce solo de entrada y `GET /labels` retirado (09-12-2026,
+  PENDIENTE 42; migración 277).** Salen del catálogo `sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`,
+  `azure_devops` y `google_workspace`: no tenían código (cinco iban marcados como certificados). La migración los
+  desactiva en las bases ya sembradas; lo que una empresa hubiera instalado de ellos se queda como estaba (nunca hizo
+  nada). Sincronizar o instalar Salesforce con `outbound` o `bidirectional` da ahora **422** (antes se aceptaba y no
+  hacía nada; la salida no existe); sin sentido, se instala `inbound`. `GET /api/v1/labels` respondía 501 y nadie lo
+  usaba: ahora **404**.
+
 - **Rutas, tarea y redirecciones de compatibilidad retiradas (08-12-2026, PENDIENTE 33).** Las rutas `deprecated`
   avisadas desde el 30-11-2026 ya responden **404**: `/api/v1/automation-workflows/*`, `/api/v1/ai-modules/*`,
   `/api/v1/ai-chat/ai/*`, `/api/v1/advanced-config/task-types*`, `/rate-tables*` (entradas), `/vacation-policies*`,
@@ -55,6 +63,16 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   Manual: [docs/CERTIFICACIONES.md](docs/CERTIFICACIONES.md) §3 y §7.
 - **Ojo:** `agenda` y `muestras` enviadas por la API ya no admiten cualquier objeto: campos conocidos (lo demás se
   descarta), `tema`/`descripcion` obligatorios y estado de muestra `pedida|entregada|revisada` (422 si no).
+
+## Conectores que no prometen lo que no hacen (PENDIENTE 42, 09-12-2026; migración 277)
+
+- **Antes:** el marketplace ofrecía 22 conectores (17 `is_certified`); 7 sin una línea de código (medido con grep del slug en `app/`),
+  cinco con `is_certified`; Salesforce se anunciaba «bidireccional» y aceptaba `outbound`/`bidirectional` sin hacer
+  nada; `GET /labels` respondía 501. **Ahora:** 15 (12 `is_certified`); los 7 fuera del catálogo y de los textos es/en/zh,
+  desactivados y sin `is_certified` en las bases ya sembradas (migración 277, con vuelta atrás probada); la
+  descripción de Salesforce dice «solo entrada» (es/en/zh) y la salida da 422 (`campo_no_valido_opciones`); `/labels`
+  retirado (y de los registros ABAC, GRC y de procesos). Implementar los conectores o la salida de Salesforce es
+  decisión del usuario. Test: `tests/test_conectores_que_no_prometen_2026_12_09.py`.
 
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 

@@ -28,7 +28,8 @@ router = APIRouter()
 class ConnectorInstallIn(BaseModel):
     connector_id: str
     name: str = Field(..., min_length=1, max_length=100)
-    sync_direction: str = "bidirectional"
+    #: 09-12-2026 (PENDIENTE 42): sin valor, el del conector (Salesforce solo «inbound»).
+    sync_direction: str | None = None
     sync_frequency: str = "hourly"
     #: Auditoria 2026-08: no existia, asi que la instalacion se guardaba sin
     #: credenciales y la integracion nacia muerta. Es opcional para no romper a

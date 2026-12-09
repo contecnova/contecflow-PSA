@@ -286,7 +286,6 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
 
     # Metadatos y stubs: no hay recurso de negocio que gobernar.
     "/api/v1/translations":    "catálogo i18n",
-    "/api/v1/labels":          "stub 501",
     # /api/v1/docs, /api/v1/redoc y /api/v1/openapi.json se retiraron de esta
     # lista en la auditoría 2026-08: no son rutas del router de la aplicación
     # (FastAPI las monta aparte, y quedan deshabilitadas por entorno), así que
