@@ -50,14 +50,15 @@ app/services/activity_service/proveedores.py:db.query(VendorScore, Subcontractor
 app/services/activity_service/proveedores.py:db.query(VendorScore.subcontractor_id, func.max(VendorScore.evaluated_at).label("last_eval"))  ## revisado 01-12-2026: listado en peticion o en tarea por empresa (en_cada_organizacion/como_organizacion); fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/activity_service/proveedores.py:scores = db.query(VendorScore).filter(
 app/services/activity_service/proveedores.py:v = db.query(Subcontractor).filter(Subcontractor.id == vendor_id).first()  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
-app/services/activity_service/salud.py:actual_cost_q = db.query(func.sum(Imputation.hours)).filter(
-app/services/activity_service/salud.py:budget = db.query(Budget).filter(Budget.project_id == project_id).first()
+app/services/activity_service/salud.py:con_partidas = {bid for bid, total in db.query(BudgetLine.budget_id, func.sum(BudgetLine.importe)).filter(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
+app/services/activity_service/salud.py:for bid, pid in (db.query(Budget.id, Budget.project_id).filter(Budget.project_id.in_(ids)).all() if ids else []):  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
+app/services/activity_service/salud.py:for snap in db.query(ClientHealthSnapshot).filter(ClientHealthSnapshot.client_id.in_(clientes)).order_by(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
 app/services/activity_service/salud.py:history = db.query(ProjectHealthSnapshot).filter(
-app/services/activity_service/salud.py:latest_nps = db.query(ClientHealthSnapshot).filter(
-app/services/activity_service/salud.py:open_risks = db.query(func.count(Task.id)).filter(
+app/services/activity_service/salud.py:horas = dict(db.query(Imputation.project_id, func.sum(Imputation.hours)).filter(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
 app/services/activity_service/salud.py:project = db.query(Project).filter(Project.id == project_id).first()
-app/services/activity_service/salud.py:project_obj = db.query(Project).filter(Project.id == project_id).first()
 app/services/activity_service/salud.py:projects = db.query(Project).filter(
+app/services/activity_service/salud.py:proyecto = db.query(Project).filter(Project.id == project_id).first()  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
+app/services/activity_service/salud.py:tareas = {r.pid: r for r in db.query(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
 app/services/activity_service/tareas_recurrentes.py:activas = db.query(RecurringTask).filter(
 app/services/activity_service/tareas_recurrentes.py:q = db.query(RecurringTask)
 app/services/activity_service/tareas_recurrentes.py:rt = db.query(RecurringTask).filter(RecurringTask.id == rt_id).first()
@@ -207,13 +208,13 @@ app/services/ai_copilot_service.py:entries = db.query(Imputation).filter(
 app/services/ai_copilot_service.py:objetivo = db.query(_User).filter(_User.id == user_id).first()
 app/services/ai_modules/_base.py:for fila in db.query(UserCostProfile).filter(
 app/services/ai_modules/_base.py:imps = db.query(Imputation).filter(Imputation.project_id == project_id).all()
+app/services/ai_modules/client_portal.py:cuentas = {pid: (total, hechas or 0) for pid, total, hechas in db.query(  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
 app/services/ai_modules/client_portal.py:db.query(Imputation.date, Imputation.hours)
 app/services/ai_modules/client_portal.py:db.query(Invoice.issue_date, Invoice.total)
 app/services/ai_modules/client_portal.py:history = db.query(AIClientChatMessage).filter(
 app/services/ai_modules/client_portal.py:msgs = db.query(AIClientChatMessage).filter(
-app/services/ai_modules/client_portal.py:projects = db.query(Project).filter(Project.id.in_(ids)).limit(5).all() if ids else []
+app/services/ai_modules/client_portal.py:projects = db.query(Project.id, Project.name, Project.status, Project.start_date, Project.end_date_planned) \  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
 app/services/ai_modules/client_portal.py:session = db.query(AIClientChatSession).filter(
-app/services/ai_modules/client_portal.py:tasks = db.query(Task).filter(Task.project_id == p.id).all()
 app/services/ai_modules/kb.py:article = db.query(KBArticle).filter(KBArticle.id == article_id, KBArticle.is_ai_generated.is_(True)).first()
 app/services/ai_modules/kb.py:por_id = {a.id: a for a in db.query(KBArticle).filter(KBArticle.id.in_([e["id"] for e in encontrados] or [""]))}
 app/services/ai_modules/kb.py:q = db.query(KBArticle).filter(KBArticle.is_ai_generated.is_(True))
@@ -986,7 +987,6 @@ app/services/client_service.py:cfg = db.query(ClientPortalConfig).filter(ClientP
 app/services/client_service.py:cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == client.id).first()
 app/services/client_service.py:cl = db.query(ClientContractLink).filter(
 app/services/client_service.py:client = db.query(Client).filter(Client.id == cid, Client.is_active == True).first()
-app/services/client_service.py:con = db.query(Contract).filter(Contract.id == cl.contract_id).first()
 app/services/client_service.py:con_links = db.query(ClientContractLink).filter(
 app/services/client_service.py:contactos = db.query(ClientContact).filter(  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/client_service.py:ct = db.query(ClientContact).filter(
@@ -1007,9 +1007,7 @@ app/services/client_service.py:if not con_id or not db.query(Contract).filter(Co
 app/services/client_service.py:if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
 app/services/client_service.py:if not lic_id or not db.query(ALMLicense).filter(ALMLicense.id == lic_id).first():
 app/services/client_service.py:invoice_count = db.query(func.count(Invoice.id)).filter(Invoice.client_id == cid).scalar() or 0
-app/services/client_service.py:lic = db.query(ALMLicense).filter(ALMLicense.id == ll.license_id).first()
 app/services/client_service.py:lic_links = db.query(ClientLicenseLink).filter(
-app/services/client_service.py:licencia = db.query(ALMLicense).filter(ALMLicense.id == enlace.license_id).first()
 app/services/client_service.py:links = db.query(ClientContractLink).filter(
 app/services/client_service.py:links = db.query(ClientLicenseLink).filter(
 app/services/client_service.py:ll = db.query(ClientLicenseLink).filter(
@@ -1023,6 +1021,7 @@ app/services/client_service.py:proyectos = db.query(Project.id).filter(Project.c
 app/services/client_service.py:q = db.query(ClientContact).filter(ClientContact.client_id == cid, ClientContact.is_active == True) # noqa: E712  ## revisado 01-12-2026: por la clave de un padre ya acotado; fuera de bloque sin filtro: filtro de sesion y RLS
 app/services/client_service.py:q = db.query(Ticket).filter(Ticket.client_id == cid)
 app/services/client_service.py:return float(sum(float(t or 0) for (t,) in db.query(Contract.total_amount).filter(Contract.id.in_(ids)).all()))  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS
+app/services/client_service.py:return {f.id: f for f in db.query(modelo).filter(modelo.id.in_(ids)).all()}  ## revisado 09-12-2026 (punto 41): la misma consulta de antes en lote (IN de ids ya acotados) o por columnas; en peticion con filtro de sesion y RLS
 app/services/client_service.py:tickets = db.query(Ticket).filter(Ticket.client_id == client.id).order_by(
 app/services/client_service.py:tickets = db.query(Ticket).filter(Ticket.client_id == client_id).all()
 app/services/client_service.py:usuarios = {u.id: u for u in db.query(ClientUser).filter(ClientUser.id.in_(ids)).all()} if ids else {}  ## revisado 01-12-2026: por id; fuera de bloque sin filtro: lo acotan el filtro de empresa de la sesion y RLS

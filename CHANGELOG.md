@@ -68,6 +68,10 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   Panel ASC 606: un `GROUP BY` por mes en vez de 12 consultas (18 → 7). Wallboard ITSM: el nombre del asignado en la
   misma consulta (antes, una por agente) y los tickets de hoy contados, no cargados. Panel SLA y antigüedad: solo
   las columnas que usan. Arreglado de paso: esos tres paneles daban error 500 en SQLite con tickets con vencimiento.
+- **Pantallas pesadas (caso 4).** Ficha de cliente, sus licencias, contratos y vista 360: licencias y contratos
+  enlazados en una consulta (antes, una por enlace; la ficha pasaba de 22 a 34 consultas con 8 enlaces, ahora 20
+  fijas). Salud de la cartera: de unas 9 consultas por proyecto (94 con 14 proyectos) a 11 fijas. Asistente del
+  portal: las tareas de los proyectos del cliente contadas, no cargadas (51 → 36).
 
 ## BPM: las 29 plantillas del frontend sin sembrar, resueltas (PENDIENTE 38, 09-12-2026)
 

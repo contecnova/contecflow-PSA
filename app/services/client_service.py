@@ -224,6 +224,18 @@ def _campos_internos(db: Session, client) -> dict:
 
 # ── Detail serializer ──────────────────────────────────────────────────────────
 
+def _por_id(db: Session, modelo, ids) -> dict:
+    """Las filas de `modelo` con esos ids en UNA consulta: `{id: fila}`.
+
+    Punto 41 (09-12-2026, caso 4 de RENDIMIENTO): las licencias y los contratos enlazados a un cliente se leían
+    uno a uno (una consulta por enlace) en la ficha, sus listados y la vista 360.
+    """
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return {f.id: f for f in db.query(modelo).filter(modelo.id.in_(ids)).all()}
+
+
 def get_client_detail(client, db: Session) -> dict:
     """Full client detail with all related entities (360 queries batched)."""
 
@@ -258,8 +270,9 @@ def get_client_detail(client, db: Session) -> dict:
         ClientLicenseLink.is_active == True,
     ).all()
     licenses = []
+    licencias = _por_id(db, ALMLicense, [ll.license_id for ll in lic_links])
     for ll in lic_links:
-        lic = db.query(ALMLicense).filter(ALMLicense.id == ll.license_id).first()
+        lic = licencias.get(ll.license_id)
         if lic:
             licenses.append({
                 "link_id": ll.id, "license_id": lic.id, "name": lic.name,
@@ -276,8 +289,9 @@ def get_client_detail(client, db: Session) -> dict:
         ClientContractLink.is_active == True,
     ).all()
     contracts_list = []
+    contratos = _por_id(db, Contract, [cl.contract_id for cl in con_links])
     for cl in con_links:
-        con = db.query(Contract).filter(Contract.id == cl.contract_id).first()
+        con = contratos.get(cl.contract_id)
         if con:
             contracts_list.append({
                 "link_id": cl.id, "contract_id": con.id,
@@ -386,8 +400,9 @@ def _licencias_por_vencer(db: Session, enlaces, ahora) -> int:
     vencida no «vence pronto», es otro problema y otra alerta.
     """
     cuantas = 0
+    licencias = _por_id(db, ALMLicense, [e.license_id for e in enlaces])
     for enlace in enlaces:
-        licencia = db.query(ALMLicense).filter(ALMLicense.id == enlace.license_id).first()
+        licencia = licencias.get(enlace.license_id)
         if not (licencia and licencia.expiry_date):
             continue
         vence = datetime.combine(licencia.expiry_date, time(0, 0)).replace(tzinfo=timezone.utc)
@@ -929,8 +944,9 @@ def list_client_licenses(cid: str, db: Session) -> list:
         ClientLicenseLink.is_active == True,
     ).all()
     result = []
+    licencias = _por_id(db, ALMLicense, [ll.license_id for ll in links])
     for ll in links:
-        lic = db.query(ALMLicense).filter(ALMLicense.id == ll.license_id).first()
+        lic = licencias.get(ll.license_id)
         if lic:
             result.append({
                 "link_id": ll.id, "license_id": lic.id, "name": lic.name,
@@ -988,8 +1004,9 @@ def list_client_contracts(cid: str, db: Session) -> list:
     ).all()
     linked_ids: set = set()
     result = []
+    contratos = _por_id(db, Contract, [cl.contract_id for cl in links])
     for cl in links:
-        con = db.query(Contract).filter(Contract.id == cl.contract_id).first()
+        con = contratos.get(cl.contract_id)
         if con:
             linked_ids.add(con.id)
             result.append({

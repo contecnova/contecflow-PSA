@@ -65,6 +65,12 @@ reservas, planes, licencias y contratos enlazados). Respuesta guardada antes y d
 | 7 | `GET /bookings/itsm/wallboard` | 8 → 10 (el asignado, uno por agente) | 7 → 7 | Asignado en la misma consulta; los de hoy, contados con `count` |
 | 7 | `GET /billing-reports/itsm-metrics/sla-dashboard` | 6 → 6, filas enteras | 6 → 6, 5–7 columnas | Solo las columnas que usa el panel (`load_only`) |
 | 7 | `GET /bookings/itsm/aging` | 5 → 5, filas enteras con el usuario | 5 → 5, 7 columnas y el nombre | Igual |
+| 4 | `GET /clients/{id}` (ficha de cliente) | 22 → 34 | 20 → 20 | Licencias y contratos enlazados con `IN` + diccionario (`_por_id`), también en sus listados y en la 360 |
+| 4 | `GET /clients/{id}/licenses` · `/contracts` · `/360` | 7 → 13 · 8 → 14 · 15 → 21 | 6 · 7 · 14 fijas | Igual |
+| 4 | `GET /activity/projects/health/portfolio` (salud de la cartera) | 28 → 94, 84 → 246 ms | 11 → 11, 50 → 42 ms | Tareas, horas, presupuestos y NPS de todos los proyectos con `GROUP BY project_id`; un solo cálculo para un proyecto y para la cartera |
+| 4 | `GET /activity/projects/{id}/health` | 20 → 20 | 14 → 14 | El mismo cálculo (el proyecto se leía tres veces) |
+| 4 | `POST /portal/ai-chat` (asistente del portal) | 42 → 51 | 36 → 36 | Proyectos por columnas y tareas contadas con `GROUP BY` (antes, tareas enteras con imputaciones y comentarios por proyecto) |
+| 4 | `GET /dashboard/kpis` (en frío) · `/dashboard/projects-health` · `/enterprise/revenue-forecast/portfolio` · `GET /sd/catalog` · `GET /portal/dashboard` | 15 · 5 · 6 · 25 · 7, sin crecer | igual | No crecen con los datos sembrados; quedan vigiladas. Las cifras de producción del inventario (23–73) incluyen el coste fijo de la petición (caso 1) y monedas distintas en la cartera, que aquí no se siembran |
 
 Caso 7, además: el panel SLA, la antigüedad y el wallboard daban **500 en SQLite** con cualquier ticket con
 vencimiento (fecha guardada sin zona comparada con la hora con zona). Arreglado (las fechas sin zona se leen como

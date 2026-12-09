@@ -7,6 +7,7 @@ from datetime import timedelta
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.timeutil import utcnow
 
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -43,18 +44,24 @@ def get_client_project_data(client_user, db: Session) -> dict:
     proyectos asignados al usuario del portal, como en el resto del portal.
     """
     ids = client_user.get_project_ids() if hasattr(client_user, "get_project_ids") else []
-    projects = db.query(Project).filter(Project.id.in_(ids)).limit(5).all() if ids else []
+    # Punto 41 (09-12-2026, casos 4 y 5 de RENDIMIENTO): los proyectos por sus columnas y las tareas contadas con un
+    # `GROUP BY` (antes, las tareas enteras de cada proyecto, con sus imputaciones y comentarios: 3 consultas por
+    # proyecto, y los proyectos otra vez con sus fases).
+    projects = db.query(Project.id, Project.name, Project.status, Project.start_date, Project.end_date_planned) \
+        .filter(Project.id.in_(ids)).limit(5).all() if ids else []
+    cuentas = {pid: (total, hechas or 0) for pid, total, hechas in db.query(
+        Task.project_id, func.count(Task.id), func.sum(case((Task.status == "done", 1), else_=0)),
+    ).filter(Task.project_id.in_([p.id for p in projects])).group_by(Task.project_id).all()} if projects else {}
 
     result = []
     for p in projects:
-        tasks = db.query(Task).filter(Task.project_id == p.id).all()
-        done  = sum(1 for t in tasks if t.status == "done")
+        total, done = cuentas.get(p.id, (0, 0))
         result.append({
             "name": p.name, "status": getattr(p.status, "value", p.status),
-            "progress_pct": round(done / max(len(tasks), 1) * 100),
+            "progress_pct": round(done / max(total, 1) * 100),
             "start_date": str(p.start_date) if p.start_date else None,
             "end_date": str(p.end_date_planned) if p.end_date_planned else None,
-            "open_tasks": sum(1 for t in tasks if t.status != "done"),
+            "open_tasks": total - done,
         })
     return {"projects": result}
 

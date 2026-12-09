@@ -98,10 +98,13 @@ def sembrar(db, n: int, pref: str = "a") -> dict:
         for j in range(n):
             t = s.nuevo(Task, id=f"p41-{s.pref}t-{i}-{j}", title=f"T{j}", project_id=p.id,
                         assignee_id=personas[j % n].id, reporter_id="pm-test-id",
-                        status="done" if j % 3 == 0 else "todo", due_date=HOY - dt.timedelta(days=j))
+                        status="done" if j % 3 == 0 else "todo", due_date=HOY - dt.timedelta(days=j),
+                        issue_type="bug" if j % 4 == 1 else "task")
             for k in range(8):
                 s.nuevo(Imputation, id=f"p41-{s.pref}i-{i}-{j}-{k}", user_id=personas[(j + k) % n].id, project_id=p.id,
                         task_id=t.id, date=HOY - dt.timedelta(days=7 * k + j % 5), hours=1.0 + (k % 4) * 2.5)
+    _sembrar_salud(s, proyectos, cliente)
+    _sembrar_previsiones(s, proyectos)
     _sembrar_tickets(s, n, proyectos, cliente, personas)
     _sembrar_ingresos(s, n, proyectos)
     _sembrar_reservas(s, n, proyectos, personas)
@@ -109,6 +112,31 @@ def sembrar(db, n: int, pref: str = "a") -> dict:
     db.commit()
     return {"cliente": cliente.id, "proyecto": proyectos[0].id, "proyectos": [p.id for p in proyectos],
             "personas": [u.id for u in personas]}
+
+
+def _sembrar_salud(s, proyectos, cliente):
+    """Presupuestos con partidas (la mitad de los proyectos) y dos NPS del cliente: las ramas de la salud."""
+    from app.models.mfa import Budget, BudgetLine
+    from app.models.nps import ClientHealthSnapshot
+    for i, p in enumerate(proyectos):
+        p.budget_hours = 30.0 * (i + 1)
+        if i % 2 == 0:
+            b = s.nuevo(Budget, id=f"p41-{s.pref}bud-{i}", name=f"Presupuesto {i}", year=HOY.year, project_id=p.id,
+                        ambito="proyecto")
+            s.nuevo(BudgetLine, id=f"p41-{s.pref}bl-{i}", budget_id=b.id, tipo="personal", descripcion="Partida",
+                    importe=500.0)
+    for k, nota in enumerate((60.0, 82.0)):
+        s.nuevo(ClientHealthSnapshot, client_id=cliente.id, health_score=nota,
+                snapshot_at=dt.datetime(2026, 1, 1 + k, tzinfo=dt.timezone.utc))
+
+
+def _sembrar_previsiones(s, proyectos):
+    from app.models.enterprise import RevenueForecast
+    for i, p in enumerate(proyectos):
+        for mes in (1, 2, 3):
+            s.nuevo(RevenueForecast, id=f"p41-{s.pref}rf-{i}-{mes}", project_id=p.id, year=HOY.year, month=mes,
+                    revenue_planned=100.0 * mes, revenue_actual=90.0 * mes, revenue_forecast=95.0 * mes,
+                    cost_planned=50.0, cost_actual=40.0, hours_planned=10.0, hours_actual=8.0)
 
 
 def _sembrar_tickets(s, n, proyectos, cliente, personas):
@@ -168,7 +196,8 @@ def _sembrar_enlaces(s, n, cliente, proyectos):
 # ── Medida ────────────────────────────────────────────────────────────────────
 
 #: Claves que cambian en cada ejecución (hora, ids aleatorios, tiempos): fuera de la comparación.
-_VOLATILES = {"generated_at", "timestamp", "pregunta_id", "ms", "frescura", "recibo", "id_de_recibo",
+_VOLATILES = {"generated_at", "timestamp", "pregunta_id", "ms", "frescura", "recibo", "id_de_recibo", "session_id",
+              "message_id", "id",
               "created_at", "linked_at", "cargado_en"}
 
 
@@ -206,6 +235,8 @@ def contar(funcion):
 
 def medir_ruta(client, metodo, ruta, cabeceras, **kw):
     getattr(client, metodo)(ruta, headers=cabeceras, **kw)  # la primera calienta las cachés de ajustes
+    from app.services import dashboard_service
+    dashboard_service._kpi_cache.clear()  # los indicadores del panel se miden sin su caché del día (en frío)
     n, seg, r = contar(lambda: getattr(client, metodo)(ruta, headers=cabeceras, **kw))
     assert r.status_code == 200, f"{ruta}: {r.status_code} {r.text[:300]}"
     return n, seg, r.json()
@@ -237,6 +268,19 @@ RUTAS = [
     ("sla_panel", "get", "/api/v1/billing-reports/itsm-metrics/sla-dashboard", 6),
     ("itsm_antiguedad", "get", "/api/v1/bookings/itsm/aging", 5),
     ("itsm_wallboard", "get", "/api/v1/bookings/itsm/wallboard", 7),
+    # Caso 4, pantallas pesadas. Ficha de cliente 22 → 34 antes (licencias y contratos enlazados, uno a uno) → 20;
+    # sus licencias 7 → 13 → 6, sus contratos 8 → 14 → 7, su vista 360 15 → 21 → 14. Salud de la cartera
+    # 28 → 94 (unas 9 consultas por proyecto) → 11; la de un proyecto 20 → 14. Los indicadores del panel (15, en
+    # frío), la salud del panel (5) y los ingresos de la cartera (6) no crecían: quedan vigilados.
+    ("ficha_cliente", "get", "/api/v1/clients/{cliente}", 20),
+    ("cliente_licencias", "get", "/api/v1/clients/{cliente}/licenses", 6),
+    ("cliente_contratos", "get", "/api/v1/clients/{cliente}/contracts", 7),
+    ("cliente_360", "get", "/api/v1/clients/{cliente}/360", 14),
+    ("salud_cartera", "get", "/api/v1/activity/projects/health/portfolio", 11),
+    ("salud_proyecto", "get", "/api/v1/activity/projects/{proyecto}/health", 14),
+    ("panel_kpis", "get", "/api/v1/dashboard/kpis", 15),
+    ("panel_salud_proyectos", "get", "/api/v1/dashboard/projects-health", 5),
+    ("ingresos_cartera", "get", "/api/v1/enterprise/revenue-forecast/portfolio", 6),
 ]
 
 
@@ -251,6 +295,58 @@ def test_la_ruta_no_crece_con_los_datos(nombre, metodo, ruta, techo, client, adm
         q, seg, cuerpo = medir_ruta(client, metodo, ruta.format(**ctx), cabeceras)
         medidas.append((n, q, seg))
     volcar(nombre, cuerpo)
+    informar(nombre, medidas)
+    assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
+    assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"
+
+
+# ── Caso 4: catálogo de servicio y portal del cliente ──────────────────────────────────────────
+
+def _sembrar_catalogo(db, n: int, pref: str) -> None:
+    from app.models.service_desk.catalog import ServiceCategory, ServiceItem
+    s = _Sembrador(db, pref)
+    for i in range(n):
+        c = s.nuevo(ServiceCategory, id=f"p41-{pref}cat-{i}", name=f"Categoría {pref}{i}", is_active=True,
+                    sort_order=i)
+        for j in range(3):
+            s.nuevo(ServiceItem, id=f"p41-{pref}srv-{i}-{j}", category_id=c.id, name=f"Servicio {pref}{i}.{j}",
+                    is_active=True, is_visible_to_clients=True, sort_order=j)
+    db.commit()
+
+
+def _cliente_del_portal(client, admin_token, proyectos: list, correo: str) -> None:
+    """Un usuario del portal con esos proyectos, y su sesión (cookie) en `client`."""
+    r = client.post("/api/v1/portal/clients", headers=auth(admin_token), json={
+        "project_ids": proyectos, "full_name": "Cliente Portal 41", "email": correo,
+        "password": "ClientPass123!", "language": "es"})
+    assert r.status_code == 200, r.text
+    r = client.post("/api/v1/portal/auth/login", json={"email": correo, "password": "ClientPass123!"})
+    assert r.status_code == 200, r.text
+
+
+#: (nombre, método, ruta, cuerpo, techo con el volumen mayor) — con la sesión del cliente del portal (cookie).
+#: Asistente del portal: 42 → 51 antes (tareas enteras de cada proyecto, con imputaciones y comentarios) → 36 fijas.
+#: El catálogo de servicio (25) y el panel del portal (7) no crecían: quedan vigilados.
+RUTAS_DEL_PORTAL = [
+    ("portal_catalogo", "get", "/api/v1/sd/catalog", None, 25),
+    ("portal_panel", "get", "/api/v1/portal/dashboard", None, 7),
+    ("portal_asistente", "post", "/api/v1/portal/ai-chat", {"message": "¿Cómo va mi proyecto?"}, 36),
+]
+
+
+@pytest.mark.parametrize("nombre,metodo,ruta,cuerpo,techo", RUTAS_DEL_PORTAL, ids=[r[0] for r in RUTAS_DEL_PORTAL])
+def test_el_portal_no_crece_con_los_datos(nombre, metodo, ruta, cuerpo, techo, client, admin_token, db):
+    kw = {"json": cuerpo} if cuerpo is not None else {}
+    medidas = []
+    proyectos: list = []
+    for n, pref in ((2, "a"), (8, "b")):
+        proyectos += sembrar(db, 2 if pref == "a" else 6, pref)["proyectos"]
+        _sembrar_catalogo(db, 2 if pref == "a" else 6, pref)
+        # Volumen 2: un cliente con 2 proyectos; volumen 8: otro con los 8 (el asistente lee hasta 5).
+        _cliente_del_portal(client, admin_token, list(proyectos), f"portal41{pref}@test.com")
+        q, seg, datos = medir_ruta(client, metodo, ruta, {}, **kw)
+        medidas.append((n, q, seg))
+    volcar(nombre, datos)
     informar(nombre, medidas)
     assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
     assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"
