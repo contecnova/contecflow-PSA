@@ -90,6 +90,7 @@ export type IntegrationProvider =
   | 'sd_mailbox'
   | 'monitoring'
   | 'aws_s3'
+  | 'almacen_empresa'
   | 'ms_graph'
   | 'slack'
   | 'twilio'

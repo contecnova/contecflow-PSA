@@ -95,6 +95,9 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   // 30-11-2026 (gestor documental F3, docs/DOCUMENTOS.md §25): tipos documentales con sus metadatos, retención y
   // disposición, tipo por defecto de cada carpeta y ajustes de papelera y clasificación.
   { id: 'documentos', grupo: 'empresa', capacidad: 'documentos.gestionar', envolver: true, componente: pagina(() => import('../../components/documentos/ConfigDocumentos')) },
+  // 09-12-2026 (PENDIENTE 52, docs/ALMACENAMIENTO.md): destino S3 propio de la empresa o el de la plataforma, cifrado en
+  // reposo, prueba de conexión y migración de los ficheros entre destinos. Administración de la empresa.
+  { id: 'almacenamiento', grupo: 'empresa', capacidad: ADMIN, envolver: true, componente: pagina(() => import('../settings-sections/AlmacenamientoSection')) },
 
   // Personas y jornada
   { id: 'users', grupo: 'personas', capacidad: 'personas.config', componente: seccionDe('UsersSection') },

@@ -1,0 +1,5 @@
+/* Almacenamiento S3 por empresa (PENDIENTE 52). Solo tokens de index.css. */
+.almacen-panel { display: flex; flex-direction: column; gap: var(--space-4); }
+.almacen-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-3); }
+.almacen-tenue { color: var(--text-3); font-size: var(--text-xs); }
+.almacen-progreso { inline-size: 8rem; vertical-align: middle; accent-color: var(--accent); }
