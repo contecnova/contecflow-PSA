@@ -199,6 +199,25 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   API y límites). Detalle: [docs/integraciones/CONECTORES_MARKETPLACE.md](docs/integraciones/CONECTORES_MARKETPLACE.md).
   Probado con dobles HTTP; la prueba con credenciales reales es el punto 47.
 
+## Aislamiento entre empresas: lectura una a una de la línea base multitenant (PENDIENTE 57, 09-12-2026; sin migración)
+
+- **Antes:** 2 850 consultas de la línea base estaban solo clasificadas por herramienta. Al leerlas una a una salieron:
+  el reentreno predictivo que lanza el superadmin para todas las empresas corría entero sin filtro (`modo_plataforma`)
+  y medía cada empresa con los tickets de sus personas (también los de otras empresas de quien tiene pertenencia en
+  varias); proponer un kit de ALM o dar de baja a una persona con la ficha en otra empresa pasaba la sesión a esa otra
+  empresa (leía sus kits y licencias, creaba la propuesta o la baja allí y avisaba a sus responsables); la salud SAML
+  de `/auth/saml/health` listaba a un superadmin las configuraciones de todas las empresas; el programador de mensajes
+  de colaboración serializaba y avisaba fuera de la empresa del mensaje; y la numeración `SUB-*` de la siembra miraba
+  los códigos de todas.
+- **Ahora:** los cinco cerrados con test (`tests/test_multitenant_linea_base_2026_12_09.py`, 13 casos): cada empresa del
+  reentreno en `con_empresa` y filtro explícito `Ticket.organization_id`; ALM trabaja en la empresa de la sesión
+  (`alm_integracion._comun.empresa_de_trabajo`); salud SAML de una sola empresa; el programador entrega cada mensaje
+  entero en su empresa; numeración por empresa. Las 2 850 entradas llevan motivo `leída 09-12-2026` (función, llamador
+  real y cómo se acota); `python scripts/alcance_sin_filtro.py --sin-leer` = 0 y `modo_plataforma` cuenta como raíz sin
+  filtro del grafo.
+- GRC: refuerza el aislamiento (ISO 27001 A.8.3, RGPD art. 32); privilegios: un gestor de ALM ya no actúa en otra
+  empresa por la ficha de una persona; sin datos personales nuevos ni cambios de retención.
+
 ## Aislamiento entre empresas: revisión de la línea base multitenant (PENDIENTE 57, 09-12-2026; sin migración)
 
 - **Antes:** la línea base de `scripts/audit_tenant_isolation.py` tenía 2 955 consultas, 1 637 sin motivo. Seis caminos

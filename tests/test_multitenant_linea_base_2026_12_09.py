@@ -205,3 +205,92 @@ def test_el_ciclo_predictivo_del_superadmin_evalua_cada_empresa_en_su_empresa(db
         assert pas.recompute_predictive_baselines(s, organization_id="org-a-test")["samples"] == 1
     finally:
         s.close()
+
+
+# ── Lectura una a una (09-12-2026): ALM no salta a la empresa de la ficha de la persona ──
+
+def test_proponer_un_kit_desde_una_empresa_no_pasa_a_la_empresa_de_la_ficha(db, seed_multitenant):
+    """Antes: `en_organizacion(user.organization_id)` cambiaba la sesión de org-a a org-b (ficha del
+    outsider): un gestor de A leía los kits de B y creaba la propuesta en B."""
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.alm_integracion import ALMKit, ALMKitElemento, ALMPropuestaDeKit
+    from app.models.user import User
+    from app.services.alm_integracion import kits
+    with sin_filtro_de_tenant(db):
+        db.add(ALMKit(id="kit57-b", organization_id="org-b-test", nombre="Kit de B", criterio="todos"))
+        db.flush()
+        db.add(ALMKitElemento(organization_id="org-b-test", kit_id="kit57-b", tipo="equipo",
+                              asset_type="laptop", cantidad=1))
+        db.commit()
+    s = TestSession()
+    try:
+        with ctx.con_empresa(s, "org-a-test"):
+            with sin_filtro_de_tenant(s):
+                persona = s.get(User, "outsider-test-id")   # ficha en org-b (miembro de A por pertenencia)
+            assert persona.organization_id == "org-b-test"
+            assert kits.proponer(s, persona, forzar=True) is None, "en A no hay kits: nada que proponer"
+            assert s.info.get("organization_id") == "org-a-test"
+            s.commit()
+        with sin_filtro_de_tenant(db):
+            assert db.query(ALMPropuestaDeKit).filter(ALMPropuestaDeKit.user_id == "outsider-test-id").count() == 0, \
+                "antes: propuesta creada en org-b con el kit de B"
+    finally:
+        s.close()
+
+
+# ── Lectura una a una (09-12-2026): mensajes programados de colaboración, todo en su empresa ──
+
+def test_el_programador_de_mensajes_serializa_y_avisa_dentro_de_la_empresa(client, admin_token, db, monkeypatch):
+    """Antes: la conversación, `_serialize_message` (autor, cita, reacciones) y los avisos se leían
+    en la sesión libre del programador, acotados solo por las claves del mensaje."""
+    import asyncio
+    from datetime import datetime, timedelta
+    from app.db import session as modulo_sesion
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.collaboration import CollaborationMessage
+    from app.services.collaboration import _scheduler, messages
+    h = {"Authorization": f"Bearer {admin_token}"}
+    client.get("/api/v1/collaboration/workspace", headers=h)
+    canales = client.get("/api/v1/collaboration/channels", headers=h).json()
+    cid = (canales.get("items") if isinstance(canales, dict) else canales)[0]["conversation_id"]
+    futuro = (datetime.utcnow() + timedelta(hours=1)).isoformat()
+    mid = client.post("/api/v1/collaboration/messages", headers=h,
+                      json={"conversation_id": cid, "body": "programado", "scheduled_for": futuro}).json()["data"]["id"]
+    with sin_filtro_de_tenant(db):
+        db.get(CollaborationMessage, mid).scheduled_for = datetime.utcnow() - timedelta(minutes=1)
+        db.commit()
+    vistos = []
+    original = messages._serialize_message
+
+    def _espia(sesion, msg, *a, **k):
+        vistos.append((ctx.estado(sesion.info), sesion.info.get("organization_id")))
+        return original(sesion, msg, *a, **k)
+
+    monkeypatch.setattr(messages, "_serialize_message", _espia)
+    monkeypatch.setattr(modulo_sesion, "SessionLocal", TestSession)
+    asyncio.run(_scheduler._tick())
+    with sin_filtro_de_tenant(db):
+        db.expire_all()
+        msg = db.get(CollaborationMessage, mid)
+        assert (msg.metadata_json or {}).get("_scheduled_delivered") is True
+        org = msg.organization_id
+    assert vistos and vistos[0] == (ctx.EMPRESA, org), vistos
+
+
+# ── Lectura una a una (09-12-2026): salud SAML en `/auth` (ruta de plataforma) ──
+
+def test_la_salud_saml_solo_lista_la_empresa_pedida_aunque_la_sesion_este_libre(db, seed_multitenant):
+    """Antes: `get_saml_health` sin filtro; un superadmin en `/auth/saml/health` (sesión libre) veía
+    las configuraciones SAML de todas las empresas."""
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.enterprise import SSOConfig
+    from app.services.auth_service.sso import get_saml_health
+    with sin_filtro_de_tenant(db):
+        db.add_all([SSOConfig(id="sso57-a", organization_id="org-a-test", provider="saml"),
+                    SSOConfig(id="sso57-b", organization_id="org-b-test", provider="saml")])
+        db.commit()
+    s = _sesion_de_sistema()
+    try:
+        assert [c["id"] for c in get_saml_health(s, "org-a-test")] == ["sso57-a"]
+    finally:
+        s.close()

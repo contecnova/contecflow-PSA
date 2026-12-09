@@ -81,7 +81,8 @@ def saml_health(db: Session = Depends(get_db), current_user: User = Depends(requ
         "metadata_url": urls["entity_id"],
         "acs_url": urls["acs"],
         "slo_url": urls["slo"],
-        "configs": _svc.get_saml_health(db),
+        # PENDIENTE 57: la empresa elegida (superadmin) o la de la persona; nunca todas.
+        "configs": _svc.get_saml_health(db, db.info.get("organization_id") or current_user.organization_id),
     }
 
 

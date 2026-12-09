@@ -111,11 +111,16 @@ def next_sub_code(db: Session, org_id: Optional[str] = None) -> str:
     from app.models.enterprise import Subcontractor as _Subcontractor  # local import to avoid circular dependency
     from app.services.numbering import maximo_numerico, siguiente_codigo
 
+    # PENDIENTE 57 (09-12-2026): con la empresa, filtro explícito; la siembra (`sesion_de_siembra`,
+    # sesión libre) leía los códigos SUB-* de todas las empresas.
+    def _de_la_empresa(q):
+        return q.filter(_Subcontractor.organization_id == org_id) if org_id else q
+
     def _maximo() -> int:
-        return maximo_numerico(c for (c,) in db.query(_Subcontractor.code).filter(_Subcontractor.code.like("SUB-%")))
+        return maximo_numerico(c for (c,) in _de_la_empresa(db.query(_Subcontractor.code).filter(_Subcontractor.code.like("SUB-%"))))
 
     def _existe(codigo: str) -> bool:
-        return db.query(_Subcontractor.id).filter(_Subcontractor.code == codigo).first() is not None
+        return _de_la_empresa(db.query(_Subcontractor.id).filter(_Subcontractor.code == codigo)).first() is not None
 
     return siguiente_codigo(db, "subcontractor", prefijo="SUB-", relleno=4,
                             maximo_existente=_maximo, existe=_existe, org_id=org_id)

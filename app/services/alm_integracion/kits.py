@@ -157,7 +157,7 @@ def proponer(db: Session, user: User, actor=None, *, forzar: bool = False) -> Op
 
     Sin ``forzar`` respeta `ALM_KIT_ON_HIRE` y no repite si ya hay una pendiente.
     """
-    org = user.organization_id
+    org = c.empresa_de_trabajo(db, user)
     with c.en_organizacion(db, org):
         if not forzar and not c.ajuste_bool(db, "ALM_KIT_ON_HIRE", org):
             return None

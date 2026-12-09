@@ -25,17 +25,7 @@ DEFAULT_INTERVAL_SECONDS = 30
 
 async def _tick():
     from app.db.session import SessionLocal
-    from app.models.collaboration import (
-        CollaborationConversation, CollaborationMention,
-        CollaborationMessage, CollaborationNotification,
-    )
-    from app.services.collaboration import bus
-    from app.services.collaboration._bus import (
-        client_user_channel, conv_channel, user_channel,
-    )
-    from app.services.collaboration._search import search_engine
-    from app.services.collaboration.messages import _notify_recipients, _serialize_message
-
+    from app.models.collaboration import CollaborationMessage
     from app.db.contexto_de_tenant import con_empresa
 
     db = SessionLocal()
@@ -59,42 +49,55 @@ async def _tick():
             meta = dict(msg.metadata_json or {})
             if meta.get("_scheduled_delivered"):
                 continue
-            conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == msg.conversation_id).first()
-            if not conv:
-                meta["_scheduled_delivered"] = True
-                msg.metadata_json = meta
-                db.commit()
-                continue
-            # 24-11-2026 (migración 208, `organization_id` obligatorio): la
-            # sesión recorre todas las empresas; los avisos y el índice de cada
-            # mensaje se crean en SU empresa (filtro y sellado), no «de nadie».
+            # PENDIENTE 57 (09-12-2026): TODO lo de cada mensaje (conversación, avisos, índice,
+            # serialización y publicación) corre en SU empresa; antes la conversación, la
+            # serialización y los avisos se leían en la sesión libre, acotados solo por las claves.
             with con_empresa(db, msg.organization_id):
-                mentions = db.query(CollaborationMention).filter(CollaborationMention.message_id == msg.id).all()
-                _notify_recipients(db, organization_id=msg.organization_id, conv=conv, message=msg, mentions=mentions)
-                meta["_scheduled_delivered"] = True
-                msg.metadata_json = meta
-                conv.last_activity_at = now
-                conv.last_message_id = msg.id
-                db.commit()
-                search_engine.index(db, msg.id)
-
-            # Realtime publish
-            event = {
-                "type": "message.created",
-                "conversation_id": conv.id,
-                "message_id": msg.id,
-                "payload": _serialize_message(db, msg),
-            }
-            await bus.publish(conv_channel(conv.id), event)
-            for n in db.query(CollaborationNotification).filter(CollaborationNotification.message_id == msg.id).all():
-                if n.user_id:
-                    await bus.publish(user_channel(n.user_id), {"type": "notification.new", "payload": {"id": n.id}})
-                if n.client_user_id:
-                    await bus.publish(client_user_channel(n.client_user_id), {"type": "notification.new", "payload": {"id": n.id}})
+                await _entregar(db, msg, meta, now)
     except Exception as exc:
         logger.warning("scheduled-msg tick failed: %s", exc)
     finally:
         db.close()
+
+
+async def _entregar(db, msg, meta, now) -> None:
+    """Entrega un mensaje programado ya dentro de su empresa (`con_empresa`)."""
+    from app.models.collaboration import (
+        CollaborationConversation, CollaborationMention, CollaborationNotification,
+    )
+    from app.services.collaboration import bus
+    from app.services.collaboration._bus import client_user_channel, conv_channel, user_channel
+    from app.services.collaboration._search import search_engine
+    from app.services.collaboration.messages import _notify_recipients, _serialize_message
+
+    conv = db.query(CollaborationConversation).filter(CollaborationConversation.id == msg.conversation_id).first()
+    if not conv:
+        meta["_scheduled_delivered"] = True
+        msg.metadata_json = meta
+        db.commit()
+        return
+    mentions = db.query(CollaborationMention).filter(CollaborationMention.message_id == msg.id).all()
+    _notify_recipients(db, organization_id=msg.organization_id, conv=conv, message=msg, mentions=mentions)
+    meta["_scheduled_delivered"] = True
+    msg.metadata_json = meta
+    conv.last_activity_at = now
+    conv.last_message_id = msg.id
+    db.commit()
+    search_engine.index(db, msg.id)
+
+    # Realtime publish
+    event = {
+        "type": "message.created",
+        "conversation_id": conv.id,
+        "message_id": msg.id,
+        "payload": _serialize_message(db, msg),
+    }
+    await bus.publish(conv_channel(conv.id), event)
+    for n in db.query(CollaborationNotification).filter(CollaborationNotification.message_id == msg.id).all():
+        if n.user_id:
+            await bus.publish(user_channel(n.user_id), {"type": "notification.new", "payload": {"id": n.id}})
+        if n.client_user_id:
+            await bus.publish(client_user_channel(n.client_user_id), {"type": "notification.new", "payload": {"id": n.id}})
 
 
 _loop_task: asyncio.Task | None = None

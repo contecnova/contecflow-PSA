@@ -223,6 +223,12 @@ masivos fuera de la empresa, recarga de un objeto fabricado, sesión de otra fá
 test cada uno (`tests/test_multitenant_caminos_2026_12_09.py`; detalle en `docs/seguridad/multitenant.md` §8).
 Sin cambios de privilegios, datos personales, retención ni flujos BPM; auditoría sin cambios (no hay datos nuevos).
 
+**Línea base multitenant leída una a una (PENDIENTE 57, 09-12-2026, sin migración).** Las 2 850 entradas restantes,
+leídas; 5 caminos más cerrados con test: reentreno predictivo del superadmin (por empresa y por la empresa del ticket),
+kits y bajas de ALM (en la empresa de la sesión, no la de la ficha de la persona: privilegios), salud SAML de una sola
+empresa, programador de mensajes de colaboración entero en su empresa y numeración `SUB-*` por empresa. RGPD: las
+copias y supresiones (`process_gdpr_request`) se leyeron: siempre con empresa (409 sin ella). Auditoría sin cambios.
+
 **Línea base multitenant (PENDIENTE 57, 09-12-2026, sin migración).** Aislamiento: 6 caminos que corrían sin filtro de
 empresa, cerrados con test (`tests/test_multitenant_linea_base_2026_12_09.py`): el informe de cumplimiento (ISO 27001,
 SOC 2, ENS) ya se mide solo sobre la empresa del informe (antes, sus controles de horas extra mezclaban turnos y

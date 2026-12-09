@@ -106,7 +106,7 @@ def al_dar_de_baja(db: Session, user: User, motivo: str, actor=None, *, fecha=No
     Idempotente: si ya hay una baja abierta (p. ej. programada), la usa.
     """
     c.exigir(motivo in ("manual", "scim", "fin_contrato", "programada"), "almint_motivo_invalido")
-    org = user.organization_id
+    org = c.empresa_de_trabajo(db, user)
     with c.en_organizacion(db, org):
         dia = fecha or c.hoy()
         baja = baja_abierta(db, user.id)
@@ -202,7 +202,7 @@ def programar_baja(db: Session, user_id: str, fecha, actor, motivo: str = "progr
     dia = _fecha(fecha, "fecha")
     c.exigir(dia is not None and dia >= c.hoy(), "almint_fecha_pasada")
     c.exigir(baja_abierta(db, user.id) is None, "almint_baja_ya_abierta", 409)
-    baja = ALMBaja(organization_id=user.organization_id, user_id=user.id, motivo=motivo, estado="programada",
+    baja = ALMBaja(organization_id=c.empresa_de_trabajo(db, user), user_id=user.id, motivo=motivo, estado="programada",
                    fecha_efectiva=dia, creada_por=getattr(actor, "id", None), notas=notas)
     db.add(baja)
     db.flush()
@@ -393,7 +393,7 @@ def _fines_de_contrato(db: Session, hoy) -> int:
     for trabajador, user in filas:
         if baja_abierta(db, user.id) is not None:
             continue
-        baja = ALMBaja(organization_id=user.organization_id, user_id=user.id, motivo="fin_contrato",
+        baja = ALMBaja(organization_id=trabajador.organization_id, user_id=user.id, motivo="fin_contrato",
                        estado="programada", fecha_efectiva=trabajador.available_until)
         db.add(baja)
         db.flush()

@@ -110,9 +110,14 @@ def get_active_sso_providers(db: Session, request=None, dominio: Optional[str] =
     ]
 
 
-def get_saml_health(db: Session):
-    """Return SAML config health list."""
-    configs = db.query(SSOConfig).filter(SSOConfig.provider == "saml").all()
+def get_saml_health(db: Session, organization_id: str):
+    """Salud de las configuraciones SAML de UNA empresa.
+
+    PENDIENTE 57 (09-12-2026): `/auth` es ruta de plataforma; un superadmin la abría en sesión
+    `libre` y veía las configuraciones de todas las empresas. Filtro explícito por la empresa.
+    """
+    configs = db.query(SSOConfig).filter(SSOConfig.provider == "saml",
+                                         SSOConfig.organization_id == organization_id).all()
     out = []
     for c in configs:
         issues = []

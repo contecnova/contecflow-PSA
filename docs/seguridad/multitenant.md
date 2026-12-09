@@ -529,6 +529,31 @@ por miembros; 12 catálogos con filas globales).
 | `canal_slack.procesar_interaccion` | Un superadmin que pulsa un botón de Slack quedaba en `libre` y abría tickets de cualquier empresa | En la empresa del workspace (`is_superadmin=False`) |
 | `client_portal_service.client_login` | Ruta anónima: los proyectos de la cuenta se leían sin empresa; uno mal enlazado de otra empresa salía con su nombre | Filtro explícito por la empresa de la cuenta |
 
+**Lectura una a una (09-12-2026, segunda pasada).** Las 2 850 clasificadas por herramienta se leyeron todas, por
+módulos: cada motivo empieza por `leída 09-12-2026` y dice la función, su llamador real (ruta, tarea por empresa,
+callback, despacho dinámico) y cómo se acota. Se siguieron a mano las llamadas que el grafo no ve (`METRICS_REGISTRY`,
+`_HANDLERS` de las herramientas de IA, `approval_engine.fuentes`, `segundo_plano.FUNCIONES_ENCOLABLES`, `reloj.RELOJES`,
+verbos de Slack/Teams por `getattr`, `conocimiento.fuentes.adaptadores()`, callbacks de `numbering.siguiente_codigo`,
+lambdas del worker). `python scripts/alcance_sin_filtro.py --sin-leer` = 0. Salieron 5 caminos más, cerrados con test
+en el mismo fichero:
+
+| Dónde | Qué pasaba | Arreglo |
+|---|---|---|
+| `predictive_retraining_service.run_periodic_evaluation_and_retraining` (POST de reentreno del superadmin) | Corría entero en `modo_plataforma` (`libre`): la evaluación y el reentreno de cada empresa leían y escribían sin filtro, y los tickets se acotaban por la empresa de **ficha** de sus personas (una persona con pertenencia en varias metía los de otra); sin empresas, `[None]` = sin filtro alguno | Cada empresa en `con_empresa`; filtro explícito `Ticket.organization_id` (también en `recompute_predictive_baselines`); `modo_plataforma` es raíz libre del grafo |
+| `alm_integracion` `kits.proponer`, `bajas.al_dar_de_baja`, `programar_baja` | `en_organizacion(user.organization_id)` pasaba la sesión de A a la empresa de ficha B de una persona miembro de A: leía kits y licencias de B, creaba la propuesta o la baja en B y avisaba a B | Se queda en la empresa de la sesión (`_comun.empresa_de_trabajo`); la de ficha solo sin empresa en la sesión. `_fines_de_contrato` sella con la empresa del trabajador |
+| `auth_service.sso.get_saml_health` (`/auth/saml/health`, ruta de plataforma) | Un superadmin (sesión `libre`) veía las configuraciones SAML de todas las empresas | Filtro explícito por la empresa elegida o la de la persona |
+| `collaboration/_scheduler._tick` (lifespan, `declarar_sistema`) | Solo los avisos y el índice iban en `con_empresa`; la conversación, `_serialize_message` (autor, cita, reacciones) y los avisos se leían en `libre`, acotados solo por las claves del mensaje | `_entregar` corre entero en `con_empresa(msg.organization_id)` |
+| `enterprise_service/subcontratas.next_sub_code` (siembra, `sesion_de_siembra`) | Los callbacks `_maximo`/`_existe` leían los códigos `SUB-*` de todas las empresas | Filtro explícito por `org_id` cuando llega |
+
+Anotado sin arreglo (no cruza filas): la unicidad de `users.email`/`username` se mira solo entre miembros de la empresa
+(`user_service`, `scim_service`, `subcontratas._sincronizar_usuario_enlazado`, `externos/ciclo.py`): un correo de otra
+empresa acaba en `IntegrityError` (500) en vez de 409; `olap/query_engine._pg_*` con `org_id=None` declararía sistema
+(ningún llamador lo pasa); `cost_service.get_active_profile` y `horas_extra/config.fila` dependen del filtro de sesión
+(siempre con empresa hoy). Código sin llamadores visto (para el punto 55): `absence_service.create_absence/cancel_absence/
+update_absence/get_overlap`, `advanced_config_service.list_rate_tables/create_rate_table/delete_rate_table`,
+`ai_modules.client_portal.client_portal_chat`, `turnos._paises_de_oficinas`, `recertificacion.pendientes_de`,
+`catalogos_de_clave.exigir_clave`, `get_margin_evolution`, `get_nps_responses_since`.
+
 **Queda abierto (con motivo).** `publicar_contexto_de_tenant` con un superadmin sin empresa elegida sigue dejando
 `libre` (lo fija `tests/test_sesiones_a_mano_con_contexto.py::test_un_superadmin_queda_marcado_como_tal`); los sitios
 que podían recibir un superadmin fuera de HTTP quedan arreglados arriba o ya pasaban por `aplicar_a_la_conexion`. El

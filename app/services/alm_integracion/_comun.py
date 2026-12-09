@@ -66,11 +66,20 @@ def en_organizacion(db: Session, org_id: Optional[str]) -> Iterator[None]:
     llegan sin contexto publicado): las lecturas se acotan y las filas nuevas
     nacen en ella."""
     from app.services.service_desk.ticket_events import como_organizacion
-    if not org_id or db.info.get("organization_id") == org_id:
+    # PENDIENTE 57 (09-12-2026): una sesión que ya está en una empresa se queda en ella. Antes pasaba
+    # a la empresa de la FICHA de la persona: un gestor de A con una persona de ficha B y pertenencia
+    # en A leía los kits y licencias de B y creaba propuestas y bajas en B.
+    if not org_id or db.info.get("organization_id"):
         yield
         return
     with como_organizacion(db, org_id):
         yield
+
+
+def empresa_de_trabajo(db: Session, user) -> Optional[str]:
+    """La empresa en la que se trabaja con `user`: la de la sesión si la hay; si no (SCIM antes de
+    publicar, trabajos sin contexto), la de su ficha (PENDIENTE 57, 09-12-2026)."""
+    return db.info.get("organization_id") or getattr(user, "organization_id", None)
 
 
 # ── Tickets enlazados a un activo o licencia ──────────────────────────────────
