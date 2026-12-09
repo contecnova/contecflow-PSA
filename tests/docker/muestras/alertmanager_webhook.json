@@ -6,7 +6,7 @@
       {
         "status": "firing",
         "labels": {
-          "alertname": "DiscoLleno1796806721",
+          "alertname": "DiscoLleno1796823281",
           "instance": "srv-pruebas-01",
           "severity": "critical"
         },
@@ -14,18 +14,18 @@
           "description": "/var al 95 % en srv-pruebas-01",
           "summary": "Disco al 95 %"
         },
-        "startsAt": "2026-12-09T08:58:41.000917Z",
+        "startsAt": "2026-12-09T13:34:41.499196Z",
         "endsAt": "0001-01-01T00:00:00Z",
         "generatorURL": "",
-        "fingerprint": "c8b0c87dbe1038d8"
+        "fingerprint": "a0293555622fbc7a"
       }
     ],
     "groupLabels": {
-      "alertname": "DiscoLleno1796806721",
+      "alertname": "DiscoLleno1796823281",
       "instance": "srv-pruebas-01"
     },
     "commonLabels": {
-      "alertname": "DiscoLleno1796806721",
+      "alertname": "DiscoLleno1796823281",
       "instance": "srv-pruebas-01",
       "severity": "critical"
     },
@@ -35,7 +35,7 @@
     },
     "externalURL": "http://19e2c9d416dd:9093",
     "version": "4",
-    "groupKey": "{}:{alertname=\"DiscoLleno1796806721\", instance=\"srv-pruebas-01\"}",
+    "groupKey": "{}:{alertname=\"DiscoLleno1796823281\", instance=\"srv-pruebas-01\"}",
     "truncatedAlerts": 0
   },
   "resolved": {
@@ -45,7 +45,7 @@
       {
         "status": "resolved",
         "labels": {
-          "alertname": "DiscoLleno1796806721",
+          "alertname": "DiscoLleno1796823281",
           "instance": "srv-pruebas-01",
           "severity": "critical"
         },
@@ -53,18 +53,18 @@
           "description": "/var al 95 % en srv-pruebas-01",
           "summary": "Disco al 95 %"
         },
-        "startsAt": "2026-12-09T08:58:41.000917Z",
-        "endsAt": "2026-12-09T08:58:41.519873Z",
+        "startsAt": "2026-12-09T13:34:41.499196Z",
+        "endsAt": "2026-12-09T13:34:42.014711Z",
         "generatorURL": "",
-        "fingerprint": "c8b0c87dbe1038d8"
+        "fingerprint": "a0293555622fbc7a"
       }
     ],
     "groupLabels": {
-      "alertname": "DiscoLleno1796806721",
+      "alertname": "DiscoLleno1796823281",
       "instance": "srv-pruebas-01"
     },
     "commonLabels": {
-      "alertname": "DiscoLleno1796806721",
+      "alertname": "DiscoLleno1796823281",
       "instance": "srv-pruebas-01",
       "severity": "critical"
     },
@@ -74,7 +74,7 @@
     },
     "externalURL": "http://19e2c9d416dd:9093",
     "version": "4",
-    "groupKey": "{}:{alertname=\"DiscoLleno1796806721\", instance=\"srv-pruebas-01\"}",
+    "groupKey": "{}:{alertname=\"DiscoLleno1796823281\", instance=\"srv-pruebas-01\"}",
     "truncatedAlerts": 0
   }
 }

@@ -17,6 +17,8 @@ Todas son de **solo lectura** salvo Slack y Teams por webhook, cuya prueba es en
 
 ## Lo que NO se ha podido verificar aquí
 
+PENDIENTE 47 (09-12-2026): lo probado contra emuladores en Docker y con dobles fieles, integración por integración, está en [INTEGRACIONES_SIN_CREDENCIALES.md](INTEGRACIONES_SIN_CREDENCIALES.md).
+
 En este entorno no hay credenciales reales de ningún proveedor. El código de las pruebas está cubierto por tests con dobles (`tests/test_ronda2_transversal_2026_11_23.py` y `tests/test_auditoria_2026_11_arquitectura_c3.py`), pero **que cada servicio acepte la llamada tal como se hace solo se sabe cuando el usuario pulsa «Probar conexión» con sus credenciales reales.** Si una prueba falla, `verificado` y el estado HTTP dicen en qué paso.
 
 Lo que más importa confirmar con un servicio real:
@@ -53,6 +55,8 @@ Lo que más importa confirmar con un servicio real:
 | Xero, QuickBooks | `POST /accounting/xero/test`, `/qb/test` | Organización o empresa del token | (ok/error) | Token OAuth |
 | Reuniones (Teams, Zoom, Meet, bots) | `POST /meeting-assistant/config/test/{conector}` | La prueba de cada conector | (ok/error) | Credencial de cada plataforma |
 | BI ETL, escáneres de la CMDB | `POST /bi/etl/connectors/{id}/test`, `POST /cmdb/software/scanners/{id}/test` | Conexión al origen o al primer equipo | (ok/error) | Credencial del origen o equipo |
+| Descubrimiento de la CMDB (09-12-2026, PENDIENTE 47) | `POST /sd/cmdb/discovery/providers/{id}/test` (`cmdb.administrar`) | Kubernetes: `GET /version` y listar nodos y namespaces con `limit=1`. Conexiones `sw_*`: la prueba de `escaneos` | `credencial_y_uso` (Kubernetes). Otros tipos: `cmdb_discovery_sin_prueba` | `kubeconfig` de la empresa |
+| Qualys y Tenable (09-12-2026, PENDIENTE 47) | `POST /cmdb/software/scanners/{id}/test` | Qualys: `host list` con `truncation_limit=1`. Tenable: `GET /session` (sin exportar) | `credencial_y_uso` / `credencial` | Usuario de API de Qualys; claves de API de Tenable |
 
 `tests/test_ronda2_transversal_2026_11_23.py::test_cada_proveedor_de_credenciales_tiene_prueba` falla si se añade un proveedor al almacén de credenciales sin su prueba.
 

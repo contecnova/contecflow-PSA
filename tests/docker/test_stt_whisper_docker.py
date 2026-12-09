@@ -35,7 +35,7 @@ def test_transcribe_con_el_proveedor_openai_contra_whisper_local(monkeypatch):
     from app.core.config import settings
     from app.services.stt.base import STTError
     from app.services.stt.openai_stt import OpenAISTTProvider
-    puerto = exigir("whisper", plazo=60)
+    puerto = exigir("whisper", plazo=5)
     base = f"http://127.0.0.1:{puerto}/v1"
     r = httpx.post(f"{base}/models/{MODELO}", timeout=600)
     if r.status_code >= 400 and r.status_code != 409:

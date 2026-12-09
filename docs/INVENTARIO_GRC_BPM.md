@@ -557,6 +557,29 @@ Detalle: [integraciones/TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §13.
   va en la URL ni en los argumentos de `git`.
 - **BPM:** el proceso `ticket_to_pr` no cambia de pasos; [BPM.md](BPM.md) §10 explica cómo se cumplen en GitLab.
 
+## 7.9 Integraciones probadas sin credenciales (PENDIENTE 47, 09-12-2026; sin migración)
+
+Detalle: [integraciones/INTEGRACIONES_SIN_CREDENCIALES.md](integraciones/INTEGRACIONES_SIN_CREDENCIALES.md). Emuladores
+en `tests/docker/` (Alertmanager, GreenMail, OpenSSH, k3s y Whisper) y dobles HTTP fieles para el resto.
+
+- **Auditoría:** los tokens que Xero y QuickBooks rotan al renovarse se guardan con `guardar_secreto_de_conexion`, así
+  que cada renovación deja rastro en la cadena HMAC, sin el valor. La prueba de conexión nueva de los proveedores
+  de descubrimiento no guarda nada. Las alertas que entran con `Authorization: Bearer` se anotan igual que antes en
+  la cadena común de webhooks (`procesar_de_proveedor`).
+- **Multitenant:**
+  - El descubrimiento de Kubernetes usa un cliente propio por empresa. Antes cambiaba la configuración global del
+    paquete, y dos empresas a la vez podían cruzarse.
+  - Twilio envía con la credencial de la empresa. Antes usaba la del `.env` para todas.
+  - La ruta de prueba exige que el proveedor sea de la empresa (404 si es de otra; hay test).
+  - `audit_tenant_isolation.py --strict`: ninguna entrada nueva en los ficheros tocados. Las que salen hoy son de
+    otros puntos en curso.
+- **RGPD y retención:** no hay datos personales nuevos. Los SMS siguen enmascarando el teléfono en los logs. Las
+  pruebas de conexión devuelven la clase o el estado HTTP, nunca el cuerpo remoto. Los datos de prueba del compose
+  son inventados.
+- **Privilegios:** una sola ruta nueva, `POST /sd/cmdb/discovery/providers/{id}/test`, con `cmdb.administrar`
+  (`RUTAS_ESPERADAS` +1, con su motivo). Las credenciales siguen cifradas por empresa.
+- **BPM:** ningún proceso cambia de pasos; [BPM.md](BPM.md) no cambia.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
