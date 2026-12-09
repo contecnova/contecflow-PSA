@@ -131,6 +131,46 @@ def _cliente_visible(db: Session, client_org_id):
     return empresa
 
 
+def _exigir_cupo_de_usuarios(db: Session, client_org_id) -> None:
+    """Tope de usuarios activos del portal por cliente (`max_portal_users`)."""
+    if not client_org_id:
+        return
+    cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == client_org_id).first()
+    if cfg and cfg.max_portal_users:
+        activos = db.query(ClientUser).filter(ClientUser.client_org_id == client_org_id,
+                                              ClientUser.is_active == True).count()  # noqa: E712
+        if activos >= cfg.max_portal_users:
+            raise ErrorConCodigo("portal_limite_usuarios", max=cfg.max_portal_users)
+
+
+def _organizacion_del_alta(db: Session, empresa, project_ids: list, actor):
+    """La de la empresa cliente o, sin ella, la de su primer proyecto (la de la sesión o el actor si no hay)."""
+    organizacion = empresa.organization_id if empresa else None
+    if organizacion is None and project_ids:
+        primero = db.query(ProjectModel).filter(ProjectModel.id == project_ids[0]).first()
+        organizacion = primero.organization_id if primero else None
+    return organizacion or (db.info or {}).get("organization_id") or getattr(actor, "organization_id", None)
+
+
+def _exigir_correo_libre(db: Session, email, organizacion) -> None:
+    """Migración 208: el correo es único POR EMPRESA (sin distinguir mayúsculas);
+    el mismo correo en otra empresa es otra cuenta."""
+    from sqlalchemy import func as _func
+    existente = db.query(ClientUser).filter(_func.lower(ClientUser.email) == str(email).strip().lower(),
+                                            ClientUser.organization_id == organizacion).first()
+    if existente is not None and existente.archived_at is not None:
+        raise ErrorConCodigo("portal_usuario_email_archivado")
+    if existente is not None:
+        raise ErrorConCodigo("email_ya_registrado", detail="Ya existe un usuario de portal con ese email")
+
+
+def _anadir_proyectos(db: Session, client: ClientUser, project_ids: list) -> None:
+    for pid in project_ids:
+        proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
+        if proj and proj not in client.projects:
+            client.projects.append(proj)
+
+
 def create_client(payload, db: Session, actor=None) -> dict:
     """Alta de un usuario del portal.
 
@@ -150,14 +190,7 @@ def create_client(payload, db: Session, actor=None) -> dict:
         raise ErrorConCodigo("portal_usuario_sin_alcance", detail="Debe especificar al menos un proyecto o una empresa cliente")
     # Revisión 2026-11: el tope de usuarios por cliente sólo lo aplicaba un
     # segundo camino de alta sin pantalla (/clients/{id}/portal-users, retirado).
-    if payload.client_org_id:
-        from app.models.clients import ClientPortalConfig
-        cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == payload.client_org_id).first()
-        if cfg and cfg.max_portal_users:
-            activos = db.query(ClientUser).filter(ClientUser.client_org_id == payload.client_org_id,
-                                                  ClientUser.is_active == True).count()  # noqa: E712
-            if activos >= cfg.max_portal_users:
-                raise ErrorConCodigo("portal_limite_usuarios", max=cfg.max_portal_users)
+    _exigir_cupo_de_usuarios(db, payload.client_org_id)
     company = payload.company
     empresa = _cliente_visible(db, payload.client_org_id)
     if empresa and not company:
@@ -166,20 +199,8 @@ def create_client(payload, db: Session, actor=None) -> dict:
     # del empleado que lo crea), no la del cliente; el filtro de organizacion
     # del portal le ocultaba entonces sus proyectos. Es la de la empresa
     # cliente o, sin ella, la de su primer proyecto.
-    organizacion = empresa.organization_id if empresa else None
-    if organizacion is None and all_project_ids:
-        primero = db.query(ProjectModel).filter(ProjectModel.id == all_project_ids[0]).first()
-        organizacion = primero.organization_id if primero else None
-    organizacion = organizacion or (db.info or {}).get("organization_id") or getattr(actor, "organization_id", None)
-    # Migración 208: el correo es único POR EMPRESA (sin distinguir mayúsculas);
-    # el mismo correo en otra empresa es otra cuenta.
-    from sqlalchemy import func as _func
-    existente = db.query(ClientUser).filter(_func.lower(ClientUser.email) == str(payload.email).strip().lower(),
-                                            ClientUser.organization_id == organizacion).first()
-    if existente is not None and existente.archived_at is not None:
-        raise ErrorConCodigo("portal_usuario_email_archivado")
-    if existente is not None:
-        raise ErrorConCodigo("email_ya_registrado", detail="Ya existe un usuario de portal con ese email")
+    organizacion = _organizacion_del_alta(db, empresa, all_project_ids, actor)
+    _exigir_correo_libre(db, payload.email, organizacion)
     manual = bool(payload.password)
     if manual:
         from app.services.client_portal_service.usuarios import validar_alta_con_contrasena
@@ -205,11 +226,7 @@ def create_client(payload, db: Session, actor=None) -> dict:
     )
     db.add(client)
     db.flush()
-    if all_project_ids:
-        for pid in all_project_ids:
-            proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
-            if proj and proj not in client.projects:
-                client.projects.append(proj)
+    _anadir_proyectos(db, client, all_project_ids)
     # 18-11-2026: el usuario del portal es una persona del cliente: existe como contacto suyo.
     from app.services.client_service import vincular_usuario_del_portal
     vincular_usuario_del_portal(db, client)
@@ -234,6 +251,41 @@ def create_client(payload, db: Session, actor=None) -> dict:
     }
 
 
+def _proyectos_pedidos(payload: dict) -> Optional[list]:
+    """Los proyectos de la edición (`project_ids` o, si no, `project_id`); None si no se tocan."""
+    if "project_ids" in payload:
+        return [pid for pid in (payload.get("project_ids") or []) if pid]
+    if "project_id" in payload:
+        return [payload["project_id"]] if payload.get("project_id") else []
+    return None
+
+
+def _exigir_correo_libre_al_cambiar(db: Session, client: ClientUser, payload: dict) -> None:
+    """Un correo nuevo no puede ser el de otro usuario del portal de su empresa (migración 208)."""
+    nuevo = str(payload.get("email") or "").strip().lower() if "email" in payload else ""
+    if not nuevo or nuevo == (client.email or "").lower():
+        return
+    from sqlalchemy import func as _func
+    otro = db.query(ClientUser.id).filter(_func.lower(ClientUser.email) == nuevo,
+                                          ClientUser.organization_id == client.organization_id,
+                                          ClientUser.id != client.id).first()
+    if otro:   # migración 208: único por empresa
+        raise ErrorConCodigo("email_ya_registrado", detail="Ya existe un usuario de portal con ese email")
+
+
+def _sustituir_proyectos(db: Session, client: ClientUser, project_ids: list) -> None:
+    """Sus proyectos pasan a ser los pedidos que existen; el principal, el primero de ellos."""
+    ordered_ids = list(dict.fromkeys(project_ids))
+    client.projects.clear()
+    valid_ids = []
+    for pid in ordered_ids:
+        proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
+        if proj:
+            client.projects.append(proj)
+            valid_ids.append(pid)
+    client.project_id = valid_ids[0] if valid_ids else None
+
+
 def update_client(client_id: str, payload: dict, db: Session) -> dict:
 
     client = db.query(ClientUser).filter(ClientUser.id == client_id).first()
@@ -241,11 +293,7 @@ def update_client(client_id: str, payload: dict, db: Session) -> dict:
         raise ErrorConCodigo("cliente_no_encontrado")
     allowed = ["full_name", "email", "job_title", "company", "phone", "is_active", "project_id",
                "can_approve_deliverables", "can_request_changes", "can_view_budget", "can_view_team", "language"]
-    project_ids_payload = None
-    if "project_ids" in payload:
-        project_ids_payload = [pid for pid in (payload.get("project_ids") or []) if pid]
-    elif "project_id" in payload:
-        project_ids_payload = [payload["project_id"]] if payload.get("project_id") else []
+    project_ids_payload = _proyectos_pedidos(payload)
     # 23-11-2026 (portal_usuarios): la contraseña ya no se cambia por aquí (sin
     # política, sin cerrar sesiones y sin auditoría): «Establecer contraseña».
     if "password" in payload:
@@ -253,27 +301,12 @@ def update_client(client_id: str, payload: dict, db: Session) -> dict:
     # Un archivado no se reactiva con «Reactivar»: se restaura (queda auditado).
     if client.archived_at is not None and payload.get("is_active"):
         raise ErrorConCodigo("portal_usuario_archivado")
-    nuevo = str(payload.get("email") or "").strip().lower() if "email" in payload else ""
-    if nuevo and nuevo != (client.email or "").lower():
-        from sqlalchemy import func as _func
-        otro = db.query(ClientUser.id).filter(_func.lower(ClientUser.email) == nuevo,
-                                              ClientUser.organization_id == client.organization_id,
-                                              ClientUser.id != client.id).first()
-        if otro:   # migración 208: único por empresa
-            raise ErrorConCodigo("email_ya_registrado", detail="Ya existe un usuario de portal con ese email")
+    _exigir_correo_libre_al_cambiar(db, client, payload)
     for k, v in payload.items():
         if k in allowed and k != "project_id":
             setattr(client, k, v)
     if project_ids_payload is not None:
-        ordered_ids = list(dict.fromkeys(project_ids_payload))
-        client.projects.clear()
-        valid_ids = []
-        for pid in ordered_ids:
-            proj = db.query(ProjectModel).filter(ProjectModel.id == pid).first()
-            if proj:
-                client.projects.append(proj)
-                valid_ids.append(pid)
-        client.project_id = valid_ids[0] if valid_ids else None
+        _sustituir_proyectos(db, client, project_ids_payload)
     if any(k in payload for k in ("full_name", "email", "phone", "job_title")):
         # Su contacto lleva los mismos datos (desactivarlo no toca el contacto).
         from app.services.client_service import vincular_usuario_del_portal
@@ -464,46 +497,59 @@ def _traducciones_del_portal_de(db: Session, current_client) -> dict:
     return traducciones_del_portal(db, str(org_id)) if org_id else {}
 
 
-def update_my_profile(payload: dict, current_client, db: Session, min_password_length: int = 8) -> dict:
+#: Lo que el cliente puede cambiar de su perfil y lo que nunca se toma de su petición.
+_CAMPOS_DEL_PERFIL = {"full_name", "phone", "language", "job_title"}
+_CAMPOS_BLOQUEADOS_DEL_PERFIL = {"email", "hashed_password", "current_password", "can_approve_deliverables",
+                                 "can_request_changes", "can_view_budget", "can_view_team",
+                                 "project_id", "client_org_id", "is_active", "id"}
 
+
+def _permisos_del_perfil(db: Session, current_client) -> tuple[bool, bool]:
+    """(puede editar su perfil, puede cambiar su contraseña) según la configuración del portal de su cliente."""
     cfg = None
     if current_client.client_org_id:
         cfg = db.query(ClientPortalConfig).filter(
             ClientPortalConfig.client_id == current_client.client_org_id
         ).first()
-
     allow_edit = cfg.allow_profile_edit if cfg else True
-    allow_pwd  = cfg.allow_pwd_change   if cfg else True
+    allow_pwd = cfg.allow_pwd_change if cfg else True
+    return allow_edit, allow_pwd
 
-    SAFE_FIELDS = {"full_name", "phone", "language", "job_title"}
-    has_safe_fields = any(k in SAFE_FIELDS for k in payload if k != "password")
+
+def _cambiar_contrasena_propia(db: Session, current_client, payload: dict, nueva, allow_pwd: bool,
+                               min_password_length: int) -> None:
+    """Cambio de contraseña desde el perfil: exige la actual y la política de la empresa."""
+    # El cambio obligatorio (contrasena generada) se permite siempre.
+    if not allow_pwd and not current_client.must_change_password:
+        raise ErrorConCodigo("cambio_contrasena_desactivado")
+    # Auditoria 2026-11: sin la actual, una sesion robada o un equipo
+    # desbloqueado bastaba para quedarse la cuenta.
+    actual = payload.get("current_password")
+    if not actual or not verify_password(str(actual), current_client.hashed_password or ""):
+        raise ErrorConCodigo("contrasena_actual_incorrecta")
+    # 23-11-2026: la política de contraseñas de la empresa también en el
+    # portal (docs/seguridad/politicas_de_cuenta.md §3).
+    from app.services.seguridad_de_cuentas.contrasenas import validar_del_portal
+    validar_del_portal(db, current_client, str(nueva), min_password_length)
+    if verify_password(str(nueva), current_client.hashed_password or ""):
+        raise ErrorConCodigo("portal_contrasena_igual_a_la_anterior")
+    current_client.hashed_password = hash_password(str(nueva))
+    current_client.must_change_password = False
+
+
+def update_my_profile(payload: dict, current_client, db: Session, min_password_length: int = 8) -> dict:
+
+    allow_edit, allow_pwd = _permisos_del_perfil(db, current_client)
+    has_safe_fields = any(k in _CAMPOS_DEL_PERFIL for k in payload if k != "password")
     if not allow_edit and has_safe_fields:
         raise ErrorConCodigo("perfil_no_editable")
-    BLOCKED = {"email", "hashed_password", "current_password", "can_approve_deliverables",
-               "can_request_changes", "can_view_budget", "can_view_team",
-               "project_id", "client_org_id", "is_active", "id"}
 
     for k, v in payload.items():
-        if k in BLOCKED:
+        if k in _CAMPOS_BLOQUEADOS_DEL_PERFIL:
             continue
         if k == "password":
-            # El cambio obligatorio (contrasena generada) se permite siempre.
-            if not allow_pwd and not current_client.must_change_password:
-                raise ErrorConCodigo("cambio_contrasena_desactivado")
-            # Auditoria 2026-11: sin la actual, una sesion robada o un equipo
-            # desbloqueado bastaba para quedarse la cuenta.
-            actual = payload.get("current_password")
-            if not actual or not verify_password(str(actual), current_client.hashed_password or ""):
-                raise ErrorConCodigo("contrasena_actual_incorrecta")
-            # 23-11-2026: la política de contraseñas de la empresa también en el
-            # portal (docs/seguridad/politicas_de_cuenta.md §3).
-            from app.services.seguridad_de_cuentas.contrasenas import validar_del_portal
-            validar_del_portal(db, current_client, str(v), min_password_length)
-            if verify_password(str(v), current_client.hashed_password or ""):
-                raise ErrorConCodigo("portal_contrasena_igual_a_la_anterior")
-            current_client.hashed_password = hash_password(str(v))
-            current_client.must_change_password = False
-        elif k in SAFE_FIELDS:
+            _cambiar_contrasena_propia(db, current_client, payload, v, allow_pwd, min_password_length)
+        elif k in _CAMPOS_DEL_PERFIL:
             setattr(current_client, k, v)
     if any(k in payload for k in ("full_name", "phone", "job_title")):
         from app.services.client_service import vincular_usuario_del_portal
