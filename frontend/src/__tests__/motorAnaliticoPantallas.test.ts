@@ -61,7 +61,8 @@ describe('redirecciones D7', () => {
       expect(fs.existsSync(path.join(raiz, f))).toBe(false)
     }
     // Los enlaces viejos /bi/explore y /bi/analytics también van a /preguntar, y el menú ya no lo ofrece.
-    expect(leer('App.tsx')).toMatch(/explore:\s+'\/preguntar'/)
+    // PENDIENTE 34: las redirecciones de /bi/<sección> viven en la tabla única.
+    expect(RUTAS_ANTIGUAS.find((r) => r.desde === '/bi/explore')).toMatchObject({ hasta: '/preguntar' })
     expect(leer('components/layout/menuLateral.tsx')).not.toMatch(/'\/data-explorer'/)
   })
 })

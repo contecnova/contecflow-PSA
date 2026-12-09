@@ -81,6 +81,13 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Redirecciones antiguas en una sola tabla (PENDIENTE 34, 09-12-2026; sin migración)
+
+- Las redirecciones de Ajustes (19, conservan `?consulta` y `#ancla`) y las de BI con parámetro (`/bi/<sección>`,
+  `/bi/project/:projectId`) pasan a la tabla única `frontend/src/rutasAntiguas.ts` (D-40); `App.tsx` las pinta todas con
+  un solo componente. Mismos destinos que antes: marcadores y enlaces de correos siguen funcionando. Vigilante
+  `frontend/src/__tests__/rutasAntiguas.test.ts`. Sin cambios de permisos (las que pedían sesión la siguen pidiendo),
+  ni de datos, RGPD o auditoría.
 ## Privilegios y SoD: los 30 huecos de la revisión, cerrados (PENDIENTE 59, 09-12-2026; migración 285)
 
 - Decisión del usuario (docs/DECISIONES.md §7): 23 lecturas sensibles con su capacidad en la firma del endpoint

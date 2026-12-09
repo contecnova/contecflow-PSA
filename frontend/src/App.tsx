@@ -21,7 +21,7 @@ import {
 } from './components/ui/Skeletons'
 import './App.estilos.css'
 import { guardarDestinoTrasLogin, tomarDestinoTrasLogin } from './utils/destinoTrasLogin'
-import { RUTAS_ANTIGUAS } from './rutasAntiguas'
+import { RUTAS_ANTIGUAS, destinoDe, type RutaAntigua } from './rutasAntiguas'
 
 // ── Lazy page imports (code-splitting) ────────────────────────────────────────
 const LoginPage              = lazy(() => import('./pages/LoginPage'))
@@ -35,7 +35,6 @@ const AlertsPage             = lazy(() => import('./pages/AlertsPage'))
 const ExportsPage            = lazy(() => import('./pages/ExportsPage'))
 const ReportsPage            = lazy(() => import('./pages/ReportsPage'))
 const SettingsPage           = lazy(() => import('./pages/SettingsPage'))
-import { SECCIONES_DE_AJUSTES } from './pages/settings/catalogoDeAjustes'
 const TimesheetsPage         = lazy(() => import('./pages/TimesheetsPage'))
 const CapacityPage           = lazy(() => import('./pages/CapacityPage'))
 const ProfitabilityPage      = lazy(() => import('./pages/ProfitabilityPage'))
@@ -319,38 +318,11 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
 }
 
 
-// ── Redirects para rutas /bi/* legacy ─────────────────────────────────────
-const BI_LEGACY_TARGETS: Record<string, string> = {
-  // F5 (29-11-2026): el explorador se retiró; lo que hacía está en `/preguntar` (D7).
-  explore:        '/preguntar',
-  analytics:      '/preguntar',
-  intelligence:   '/predictions',
-  data:           '/data-platform',
-  'data-sources': '/data-platform',
-  govern:         '/data-governance',
-  governance:     '/data-governance',
-  collaboration:  '/data-governance',
-  dashboard:      '/executive',
-  hub:            '/executive',
-}
-/**
- * 18-11-2026: una pantalla de configuración que tenía ruta propia (`/rate-cards`,
- * `/issue-types`, `/mfa`…) vive ahora en `/settings/<seccion>`. Se conserva la
- * query (`/enterprise?tab=sso` → `/settings/enterprise?tab=sso`) para no romper
- * enlaces ni marcadores.
- */
-function RedirigirAAjustes({ seccion }: { seccion: string }) {
+/** D-40 / PENDIENTE 34: una ruta antigua → su pantalla de hoy (parámetros y, si toca, consulta y ancla). */
+function RedireccionAntigua({ ruta }: { ruta: RutaAntigua }) {
+  const params = useParams()
   const { search, hash } = useLocation()
-  return <Navigate to={`/settings/${seccion}${search}${hash}`} replace />
-}
-
-function BiLegacyRedirect() {
-  const { section } = useParams<{ section: string }>()
-  return <Navigate to={(section && BI_LEGACY_TARGETS[section]) || '/executive'} replace />
-}
-function BiProjectLegacyRedirect() {
-  const { projectId } = useParams<{ projectId: string }>()
-  return <Navigate to={`/projects/${projectId}/analytics`} replace />
+  return <Navigate to={destinoDe(ruta, params, search, hash)} replace />
 }
 
 function AppRoutes() {
@@ -456,9 +428,6 @@ function AppRoutes() {
           <Layout><SettingsPage /></Layout>
         </ProtectedRoute>
       } />
-      {SECCIONES_DE_AJUSTES.filter(s => s.rutaAntigua).map(s => (
-        <Route key={s.id} path={s.rutaAntigua} element={<RedirigirAAjustes seccion={s.id} />} />
-      ))}
 
       <Route path="/timesheets" element={
         <ProtectedRoute>
@@ -621,9 +590,6 @@ function AppRoutes() {
       <Route path="/data-platform"   element={<ProtectedRoute>     <Layout><SafeDataPlatform   /></Layout></ProtectedRoute>} />
       <Route path="/data-governance" element={<ProtectedRoute>     <Layout><SafeDataGovernance /></Layout></ProtectedRoute>} />
       <Route path="/projects/:id/analytics" element={<ProtectedRoute><Layout><SafeBIProjectDetail /></Layout></ProtectedRoute>} />
-      {/* Redirects legacy con parámetro (las demás, en la tabla única `rutasAntiguas.ts`, D-40). */}
-      <Route path="/bi/:section" element={<BiLegacyRedirect />} />
-      <Route path="/bi/project/:projectId" element={<BiProjectLegacyRedirect />} />
       <Route path="/subcontractors" element={<ProtectedRoute><Layout><SubcontractorsPage /></Layout></ProtectedRoute>} />
       <Route path="/supplier-portal" element={<ProtectedRoute><Layout><PortalDelProveedorPage /></Layout></ProtectedRoute>} />
       <Route path="/internal-clients" element={<ProtectedRoute><Layout><ClientesInternosPage /></Layout></ProtectedRoute>} />
@@ -647,12 +613,12 @@ function AppRoutes() {
       <Route path="/bpm" element={<ProtectedRoute><Layout><BPMPage /></Layout></ProtectedRoute>} />
       <Route path="/chat" element={<ProtectedRoute><Layout><ChatPage /></Layout></ProtectedRoute>} />
       <Route path="/chat/call/:callId" element={<ProtectedRoute><CallPage /></ProtectedRoute>} />
-      {/* D-40 (30-11-2026): rutas antiguas → pantalla viva, una sola tabla (rutasAntiguas.ts). */}
+      {/* D-40 / PENDIENTE 34: TODAS las rutas antiguas → pantalla viva, una sola tabla (rutasAntiguas.ts). */}
       {RUTAS_ANTIGUAS.map((r) => (
         <Route key={r.desde} path={r.desde}
           element={r.conSesion
-            ? <ProtectedRoute><Navigate to={r.hasta} replace /></ProtectedRoute>
-            : <Navigate to={r.hasta} replace />} />
+            ? <ProtectedRoute><RedireccionAntigua ruta={r} /></ProtectedRoute>
+            : <RedireccionAntigua ruta={r} />} />
       ))}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

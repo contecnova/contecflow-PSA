@@ -1648,6 +1648,13 @@ tabla única sin perder lo que hacen: unas piden sesión (`ProtectedRoute`), otr
 dos llevan parámetro, y las de D7 ya tienen su tabla y sus tests (`pages/analitica/rutas.ts`). Las demás tienen su
 comentario con el motivo.
 
+**✅ unificadas (09-12-2026, PENDIENTE 34; decisión del usuario «hazlo como recomiendas», opción a).** Todas en
+`frontend/src/rutasAntiguas.ts`: la tabla ganó `conservarConsulta` (consulta y ancla) y `:parametro` en `hasta`. Las 19
+de Ajustes se generan del registro `SECCIONES_DE_AJUSTES`; `/bi/<sección>` es una entrada por sección conocida más
+`/bi/:section` → `/executive`; `/bi/project/:projectId` sustituye el parámetro. `App.tsx` las pinta con un único
+componente (`RedireccionAntigua`); fuera `RedirigirAAjustes`, `BiLegacyRedirect`, `BiProjectLegacyRedirect` y
+`BI_LEGACY_TARGETS`. Vigilante: `frontend/src/__tests__/rutasAntiguas.test.ts`. Mismos destinos que antes.
+
 **✅ hecho (30-11-2026, sin probar).** Una tabla: `frontend/src/rutasAntiguas.ts` (`RUTAS_ANTIGUAS`: desde, hasta,
 `conSesion`, motivo) con las 12 redirecciones simples, incluidas las tres de D7 leyendo su destino de
 `pages/analitica/rutas.ts`; `App.tsx` las pinta con un solo `map`. Quedan fuera, por llevar lógica, las de Ajustes
