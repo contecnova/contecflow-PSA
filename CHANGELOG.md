@@ -311,7 +311,7 @@ de consultas en `tests/test_rendimiento_punto_60.py`.
 Sin cambios de comportamiento: las funciones de `app/` por encima de complejidad 10 que estaban registradas como deuda en
 `tests/test_complejidad_no_empeora.py` (`CONOCIDAS`) se reescriben con funciones auxiliares con nombre, tablas y
 cláusulas de guarda; cada una se quita de la lista al bajar del umbral. Medido con `scripts/audit_complejidad.py`:
-**quedan 96 de 283** (exceso 481, máximo 35). Módulos hechos: cmdb_software (formatos, avisos, catálogo, importación), alm_uso, cmdb.
+**quedan 92 de 283** (exceso 441, máximo 35). Módulos hechos: cmdb_software (formatos, avisos, catálogo, importación), alm_uso, cmdb, approval_engine.
 
 ## Redirecciones antiguas en una sola tabla (PENDIENTE 34, 09-12-2026; sin migración)
 

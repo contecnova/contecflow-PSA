@@ -113,89 +113,151 @@ def abrir(db: Session, tipo: str, entidad_id: str, resumen: str, solicitante_id:
         logger.exception("no se pudo abrir la aprobacion de %s %s", tipo, entidad_id)
 
 
+# Decisión final de la bandeja sobre la entidad de origen, por tipo. Cada función recibe
+# (req, decision, aprobado, nota, actor, db) e importa su servicio al usarse.
+
+def _aplicar_gasto(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.expense_service import review_expense
+    # Aprobada sin ninguna decisión humana = por regla o política (auto-aprobación).
+    por_regla = aprobado and not list(getattr(req, "decisions", None) or [])
+    review_expense(req.entity_id, aprobado, None if aprobado else nota, actor, db, por_regla=por_regla)
+
+
+def _aplicar_parte_de_horas(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.psa_flows import review_timesheet_flow
+    review_timesheet_flow(db, req.entity_id, actor, aprobado, nota)
+
+
+def _aplicar_ausencia(req, decision, aprobado, nota, actor, db) -> None:
+    from app.models.resources import AbsenceStatus
+    from app.services import absence_service
+    ausencia = absence_service.get_absence_by_id(db, req.entity_id)
+    if ausencia and ausencia.status == AbsenceStatus.pending:
+        absence_service.review_absence(db, ausencia, approved=aprobado, approver_id=actor.id,
+                                       rejection_reason=None if aprobado else nota)
+
+
+def _aplicar_cambio(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services import change_service
+    cr = change_service.get_by_id(db, req.entity_id)
+    if cr and getattr(cr.status, "value", cr.status) in ("submitted", "under_review"):
+        change_service.review_change_request(db, cr, approved=aprobado, reviewer_id=actor.id,
+                                             resolution_notes=nota)
+
+
+def _aplicar_presupuesto(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.budgets_service import aplicar_desde_bandeja
+    from app.models.mfa import Budget
+    b = db.query(Budget).filter(Budget.id == req.entity_id).first()
+    if b and b.estado == "enviado":
+        aplicar_desde_bandeja(db, actor, b.id, aprobado, nota)
+
+
+def _aplicar_traspaso(req, decision, aprobado, nota, actor, db) -> None:
+    from app.models.mfa import BudgetTransfer
+    from app.services.presupuestos_seguir import aplicar_desde_bandeja as aplicar_traspaso
+    t = db.query(BudgetTransfer).filter(BudgetTransfer.id == req.entity_id).first()
+    if t and t.estado == "pendiente":
+        aplicar_traspaso(db, actor, t.id, aprobado, nota)
+
+
+def _aplicar_asignacion_alm(req, decision, aprobado, nota, actor, db) -> None:
+    # Licencias y hardware, fase 1: asignar una licencia o un equipo con aprobación.
+    from app.services.alm_asignaciones import aplicar_decision
+    aplicar_decision(db, req.entity_id, aprobado, actor, nota)
+
+
+def _aplicar_recuperacion_de_licencia(req, decision, aprobado, nota, actor, db) -> None:
+    # Licencias y hardware, fase 2: aprobar libera la licencia sin uso; rechazar la conserva.
+    from app.services.alm_uso.recuperacion import aplicar_desde_bandeja as aplicar_recuperacion
+    aplicar_recuperacion(req, decision, actor, db)
+
+
+def _aplicar_excepcion_de_vulnerabilidad(req, decision, aprobado, nota, actor, db) -> None:
+    # CMDB de software: aprobada, el hallazgo pasa a riesgo aceptado hasta su caducidad.
+    from app.services.cmdb_software.gestion import aplicar_desde_bandeja as aplicar_excepcion
+    aplicar_excepcion(db, req.entity_id, aprobado, actor, nota)
+
+
+def _aplicar_fase_de_cartera(req, decision, aprobado, nota, actor, db) -> None:
+    # Cartera (rev. 173): la fase de una propuesta; aprobada, pasa a la siguiente.
+    from app.services.cartera_service import aplicar_decision as aplicar_fase
+    aplicar_fase(db, req.entity_id, aprobado, actor, nota)
+
+
+def _aplicar_peticion_de_catalogo(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.service_desk.catalog_approval_service import aplicar_decision_del_motor
+    aplicar_decision_del_motor(db, req.entity_id, "approved" if aprobado else "rejected", actor, nota)
+
+
+def _aplicar_horas_extra(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.horas_extra.solicitudes import aplicar_desde_bandeja as aplicar_horas_extra
+    aplicar_horas_extra(req, decision, actor, db)
+
+
+def _aplicar_estado_de_cuenta(req, decision, aprobado, nota, actor, db) -> None:
+    # Proveedores (migración 191): aprobado, el estado de cuenta y su factura quedan aprobados;
+    # rechazado, en disputa con la nota de la bandeja.
+    from app.services.proveedores.facturacion import aplicar_desde_bandeja as aplicar_estado_de_cuenta
+    aplicar_estado_de_cuenta(db, req.entity_id, aprobado, actor, nota)
+
+
+def _aplicar_paso_de_demanda(req, decision, aprobado, nota, actor, db) -> None:
+    # Flujo de demanda: la decisión de la bandeja es la del paso, con su actor real.
+    from app.services.demanda.motor import aplicar_desde_bandeja as aplicar_paso_de_demanda
+    aplicar_paso_de_demanda(req, decision, actor, db)
+
+
+def _aplicar_cargo_interno(req, decision, aprobado, nota, actor, db) -> None:
+    # Clientes internos (rev. 193): aprobado, el cargo se emite; rechazado, vuelve a borrador.
+    from app.services.clientes_internos.cargos import aplicar_desde_bandeja as aplicar_cargo
+    aplicar_cargo(db, req.entity_id, aprobado, actor, nota)
+
+
+def _aplicar_paso_bpmn(req, decision, aprobado, nota, actor, db) -> None:
+    # BPM: la decisión es la del paso; la instancia sigue con `aprobado`.
+    from app.services.bpmn_engine import aplicar_desde_bandeja as aplicar_paso_bpmn
+    aplicar_paso_bpmn(req, decision, actor, db)
+
+
+def _aplicar_factura(req, decision, aprobado, nota, actor, db) -> None:
+    from app.models.billing_reports import Invoice, InvoiceStatus
+    inv = db.query(Invoice).filter(Invoice.id == req.entity_id).first()
+    if aprobado and inv and getattr(inv.status, "value", inv.status) == "draft":
+        inv.status = InvoiceStatus.sent
+        db.commit()
+
+
+_APLICAR = {
+    "expense": _aplicar_gasto,
+    "timesheet": _aplicar_parte_de_horas,
+    "leave": _aplicar_ausencia,
+    "change_request": _aplicar_cambio,
+    "budget": _aplicar_presupuesto,
+    "budget_transfer": _aplicar_traspaso,
+    "alm_assignment": _aplicar_asignacion_alm,
+    "license_reclaim": _aplicar_recuperacion_de_licencia,
+    "vuln_exception": _aplicar_excepcion_de_vulnerabilidad,
+    "portfolio_gate": _aplicar_fase_de_cartera,
+    "catalog_request": _aplicar_peticion_de_catalogo,
+    "overtime": _aplicar_horas_extra,
+    "supplier_statement": _aplicar_estado_de_cuenta,
+    "demand_step": _aplicar_paso_de_demanda,
+    "internal_charge": _aplicar_cargo_interno,
+    "bpmn_step": _aplicar_paso_bpmn,
+    "invoice": _aplicar_factura,
+}
+
+
 def aplicar(req, decision: str, actor, db: Session) -> None:
     """Decision final de la bandeja sobre la entidad de origen."""
     aprobado = decision == "approved"
     nota = req.final_note
+    accion = _APLICAR.get(req.entity_type)
+    if accion is None:
+        return
     try:
-        if req.entity_type == "expense":
-            from app.services.expense_service import review_expense
-            # Aprobada sin ninguna decisión humana = por regla o política (auto-aprobación).
-            por_regla = aprobado and not list(getattr(req, "decisions", None) or [])
-            review_expense(req.entity_id, aprobado, None if aprobado else nota, actor, db, por_regla=por_regla)
-        elif req.entity_type == "timesheet":
-            from app.services.psa_flows import review_timesheet_flow
-            review_timesheet_flow(db, req.entity_id, actor, aprobado, nota)
-        elif req.entity_type == "leave":
-            from app.models.resources import AbsenceStatus
-            from app.services import absence_service
-            ausencia = absence_service.get_absence_by_id(db, req.entity_id)
-            if ausencia and ausencia.status == AbsenceStatus.pending:
-                absence_service.review_absence(db, ausencia, approved=aprobado, approver_id=actor.id,
-                                               rejection_reason=None if aprobado else nota)
-        elif req.entity_type == "change_request":
-            from app.services import change_service
-            cr = change_service.get_by_id(db, req.entity_id)
-            if cr and getattr(cr.status, "value", cr.status) in ("submitted", "under_review"):
-                change_service.review_change_request(db, cr, approved=aprobado, reviewer_id=actor.id,
-                                                     resolution_notes=nota)
-        elif req.entity_type == "budget":
-            from app.services.budgets_service import aplicar_desde_bandeja
-            from app.models.mfa import Budget
-            b = db.query(Budget).filter(Budget.id == req.entity_id).first()
-            if b and b.estado == "enviado":
-                aplicar_desde_bandeja(db, actor, b.id, aprobado, nota)
-        elif req.entity_type == "budget_transfer":
-            from app.models.mfa import BudgetTransfer
-            from app.services.presupuestos_seguir import aplicar_desde_bandeja as aplicar_traspaso
-            t = db.query(BudgetTransfer).filter(BudgetTransfer.id == req.entity_id).first()
-            if t and t.estado == "pendiente":
-                aplicar_traspaso(db, actor, t.id, aprobado, nota)
-        elif req.entity_type == "alm_assignment":
-            # Licencias y hardware, fase 1: asignar una licencia o un equipo con aprobación.
-            from app.services.alm_asignaciones import aplicar_decision
-            aplicar_decision(db, req.entity_id, aprobado, actor, nota)
-        elif req.entity_type == "license_reclaim":
-            # Licencias y hardware, fase 2: aprobar libera la licencia sin uso; rechazar la conserva.
-            from app.services.alm_uso.recuperacion import aplicar_desde_bandeja as aplicar_recuperacion
-            aplicar_recuperacion(req, decision, actor, db)
-        elif req.entity_type == "vuln_exception":
-            # CMDB de software: aprobada, el hallazgo pasa a riesgo aceptado hasta su caducidad.
-            from app.services.cmdb_software.gestion import aplicar_desde_bandeja as aplicar_excepcion
-            aplicar_excepcion(db, req.entity_id, aprobado, actor, nota)
-        elif req.entity_type == "portfolio_gate":
-            # Cartera (rev. 173): la fase de una propuesta; aprobada, pasa a la siguiente.
-            from app.services.cartera_service import aplicar_decision as aplicar_fase
-            aplicar_fase(db, req.entity_id, aprobado, actor, nota)
-        elif req.entity_type == "catalog_request":
-            from app.services.service_desk.catalog_approval_service import aplicar_decision_del_motor
-            aplicar_decision_del_motor(db, req.entity_id, "approved" if aprobado else "rejected", actor, nota)
-        elif req.entity_type == "overtime":
-            from app.services.horas_extra.solicitudes import aplicar_desde_bandeja as aplicar_horas_extra
-            aplicar_horas_extra(req, decision, actor, db)
-        elif req.entity_type == "supplier_statement":
-            # Proveedores (migración 191): aprobado, el estado de cuenta y su factura quedan aprobados;
-            # rechazado, en disputa con la nota de la bandeja.
-            from app.services.proveedores.facturacion import aplicar_desde_bandeja as aplicar_estado_de_cuenta
-            aplicar_estado_de_cuenta(db, req.entity_id, aprobado, actor, nota)
-        elif req.entity_type == "demand_step":
-            # Flujo de demanda: la decisión de la bandeja es la del paso, con su actor real.
-            from app.services.demanda.motor import aplicar_desde_bandeja as aplicar_paso_de_demanda
-            aplicar_paso_de_demanda(req, decision, actor, db)
-        elif req.entity_type == "internal_charge":
-            # Clientes internos (rev. 193): aprobado, el cargo se emite; rechazado, vuelve a borrador.
-            from app.services.clientes_internos.cargos import aplicar_desde_bandeja as aplicar_cargo
-            aplicar_cargo(db, req.entity_id, aprobado, actor, nota)
-        elif req.entity_type == "bpmn_step":
-            # BPM: la decisión es la del paso; la instancia sigue con `aprobado`.
-            from app.services.bpmn_engine import aplicar_desde_bandeja as aplicar_paso_bpmn
-            aplicar_paso_bpmn(req, decision, actor, db)
-        elif req.entity_type == "invoice":
-            from app.models.billing_reports import Invoice, InvoiceStatus
-            inv = db.query(Invoice).filter(Invoice.id == req.entity_id).first()
-            if aprobado and inv and getattr(inv.status, "value", inv.status) == "draft":
-                inv.status = InvoiceStatus.sent
-                db.commit()
+        accion(req, decision, aprobado, nota, actor, db)
     except ErrorDeDominio as exc:
         # Ya no estaba pendiente (revisada, retirada o cancelada en su pantalla).
         logger.info("aprobacion %s: %s %s no aplicada: %s", req.id, req.entity_type, req.entity_id, exc.detail)

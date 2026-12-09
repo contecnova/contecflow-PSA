@@ -43,44 +43,10 @@ def create_approval_request(payload, db: Session, current_user: User, confirmar:
     """
 
     org_id = getattr(current_user, "organization_id", None)
-    contexto_cliente = payload.context if isinstance(getattr(payload, "context", None), dict) else {}
-    if de_confianza:
-        ctx_reglas = dict(contexto_cliente)
-        contexto_guardado = contexto_cliente or None
-    else:
-        from app.services.approval_engine.fuentes import contexto_de_entidad
-        servidor = contexto_de_entidad(db, payload.entity_type, payload.entity_id, org_id)
-        if servidor is None:
-            raise error(404, "no_encontrado", que="entidad")
-        ctx_reglas = dict(servidor)
-        contexto_guardado = {**servidor, "_cliente": contexto_cliente} if contexto_cliente else dict(servidor)
+    ctx_reglas, contexto_guardado = _contextos(db, payload, org_id, de_confianza)
     # Lo que se evalúa (auto-aprobación, condiciones de paso) es SIEMPRE ctx_reglas.
     payload_reglas = _ContextoDeReglas(ctx_reglas)
-
-    wf_id = payload.workflow_id
-    if not wf_id:
-        from app.services.approval_engine._base import elegir_flujo
-        contexto = dict(ctx_reglas)
-        contexto.setdefault("category", getattr(payload, "category", None))
-        # El departamento de quien pide, para las condiciones por departamento.
-        contexto.setdefault("department", getattr(current_user, "department", None))
-        wf = elegir_flujo(db, payload.entity_type, contexto)
-        # Rev. 166 (#27): sin flujo, una solicitud vale si las políticas piden
-        # niveles o pasos (la solicitud lleva solo esos pasos).
-        if not wf and not (politicas and (politicas.get("niveles") or politicas.get("pasos"))):
-            raise error(404, "sin_flujo_aprobacion", detail=f"No hay flujo de aprobación configurado para '{payload.entity_type}'", entidad=payload.entity_type)
-        wf_id = wf.id if wf else None
-    else:
-        q = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == wf_id)
-        if not de_confianza:
-            # C1: el flujo lo elige el cliente; solo uno activo, de ese tipo y de su empresa.
-            q = q.filter(ApprovalWorkflow.entity_type == payload.entity_type,
-                         ApprovalWorkflow.is_active.is_(True))
-            if org_id:
-                q = q.filter(ApprovalWorkflow.organization_id == org_id)
-        wf = q.first()
-        if not wf:
-            raise error(404, "no_encontrado", detail="Flujo no encontrado", que="flujo")
+    wf, wf_id = _flujo_de_la_solicitud(db, payload, current_user, ctx_reglas, politicas, de_confianza)
 
     if politicas and politicas.get("decision") == "block":
         motivo = "; ".join(b.get("mensaje") or "" for b in politicas.get("bloqueos") or [])
@@ -97,37 +63,7 @@ def create_approval_request(payload, db: Session, current_user: User, confirmar:
     if not auto_result and politicas and politicas.get("decision") == "auto_approve":
         auto_result = "política de " + str(payload.entity_type)
     if auto_result:
-        # Crear la solicitud ya aprobada directamente
-        req = ApprovalRequest(
-            id=str(uuid.uuid4()),
-            workflow_id=wf_id,
-            entity_type=payload.entity_type,
-            entity_id=payload.entity_id,
-            entity_summary=getattr(payload, 'entity_summary', None),
-            requested_by=current_user.id,
-            current_step=1,
-            status="approved",
-            final_decision="approved",
-            final_note=f"Auto-aprobado por regla: {auto_result}",
-            completed_at=datetime.now(timezone.utc),
-            step_started_at=datetime.now(timezone.utc),
-            contexto=contexto_json,
-        )
-        db.add(req)
-        db.flush()
-        log_financial_approval_event(
-            db=db, request_id=req.id, entity_type=req.entity_type,
-            entity_id=req.entity_id, action="approved", decision="approved",
-            actor_user_id=current_user.id, step_order=0,
-            note=req.final_note,
-        )
-        _apply_entity_final_decision(req, "approved", current_user, db)
-        if confirmar:
-            db.commit()
-            db.refresh(req)
-        else:
-            db.flush()
-        return req
+        return _crear_auto_aprobada(db, payload, current_user, wf_id, contexto_json, auto_result, confirmar)
 
     req = ApprovalRequest(
         id=str(uuid.uuid4()),
@@ -153,7 +89,107 @@ def create_approval_request(payload, db: Session, current_user: User, confirmar:
         step_order=1,
         note=getattr(payload, 'entity_summary', None),
     )
+    _abrir_primera_etapa(db, req, wf, politicas, current_user)
+    _confirmar_o_volcar(db, req, confirmar)
+    from app.core.events import emit, EventType
+    emit(db, EventType.APPROVAL_REQUESTED,
+         {"entity_type": req.entity_type, "entity_id": req.entity_id,
+          "summary": req.entity_summary, "workflow_id": req.workflow_id},
+         resource_type="approval_request", resource_id=req.id)
+    return req
 
+
+def _contextos(db: Session, payload, org_id, de_confianza: bool) -> tuple[dict, Optional[dict]]:
+    """(contexto con el que se evalúan las reglas, contexto que se guarda en la solicitud).
+
+    De confianza, el del servidor que llama; si no, el de la entidad real, y el del cliente solo
+    se guarda en `_cliente` para informar."""
+    contexto_cliente = payload.context if isinstance(getattr(payload, "context", None), dict) else {}
+    if de_confianza:
+        return dict(contexto_cliente), contexto_cliente or None
+    from app.services.approval_engine.fuentes import contexto_de_entidad
+    servidor = contexto_de_entidad(db, payload.entity_type, payload.entity_id, org_id)
+    if servidor is None:
+        raise error(404, "no_encontrado", que="entidad")
+    contexto_guardado = {**servidor, "_cliente": contexto_cliente} if contexto_cliente else dict(servidor)
+    return dict(servidor), contexto_guardado
+
+
+def _flujo_de_la_solicitud(db: Session, payload, current_user: User, ctx_reglas: dict,
+                           politicas: Optional[dict], de_confianza: bool):
+    """(flujo, id del flujo): el pedido por id o el que eligen las condiciones del tipo."""
+    wf_id = payload.workflow_id
+    if wf_id:
+        return _flujo_pedido(db, payload, wf_id, getattr(current_user, "organization_id", None), de_confianza), wf_id
+    from app.services.approval_engine._base import elegir_flujo
+    contexto = dict(ctx_reglas)
+    contexto.setdefault("category", getattr(payload, "category", None))
+    # El departamento de quien pide, para las condiciones por departamento.
+    contexto.setdefault("department", getattr(current_user, "department", None))
+    wf = elegir_flujo(db, payload.entity_type, contexto)
+    # Rev. 166 (#27): sin flujo, una solicitud vale si las políticas piden
+    # niveles o pasos (la solicitud lleva solo esos pasos).
+    if not wf and not (politicas and (politicas.get("niveles") or politicas.get("pasos"))):
+        raise error(404, "sin_flujo_aprobacion", detail=f"No hay flujo de aprobación configurado para '{payload.entity_type}'", entidad=payload.entity_type)
+    return wf, wf.id if wf else None
+
+
+def _flujo_pedido(db: Session, payload, wf_id: str, org_id, de_confianza: bool):
+    q = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == wf_id)
+    if not de_confianza:
+        # C1: el flujo lo elige el cliente; solo uno activo, de ese tipo y de su empresa.
+        q = q.filter(ApprovalWorkflow.entity_type == payload.entity_type,
+                     ApprovalWorkflow.is_active.is_(True))
+        if org_id:
+            q = q.filter(ApprovalWorkflow.organization_id == org_id)
+    wf = q.first()
+    if not wf:
+        raise error(404, "no_encontrado", detail="Flujo no encontrado", que="flujo")
+    return wf
+
+
+def _confirmar_o_volcar(db: Session, req, confirmar: bool) -> None:
+    """`confirmar=False`: quien llama confirma en su propia transacción; aquí solo se hace flush."""
+    if confirmar:
+        db.commit()
+        db.refresh(req)
+    else:
+        db.flush()
+
+
+def _crear_auto_aprobada(db: Session, payload, current_user: User, wf_id, contexto_json,
+                         auto_result: str, confirmar: bool):
+    """La solicitud nace aprobada (regla del flujo o política) y se aplica a su entidad."""
+    req = ApprovalRequest(
+        id=str(uuid.uuid4()),
+        workflow_id=wf_id,
+        entity_type=payload.entity_type,
+        entity_id=payload.entity_id,
+        entity_summary=getattr(payload, 'entity_summary', None),
+        requested_by=current_user.id,
+        current_step=1,
+        status="approved",
+        final_decision="approved",
+        final_note=f"Auto-aprobado por regla: {auto_result}",
+        completed_at=datetime.now(timezone.utc),
+        step_started_at=datetime.now(timezone.utc),
+        contexto=contexto_json,
+    )
+    db.add(req)
+    db.flush()
+    log_financial_approval_event(
+        db=db, request_id=req.id, entity_type=req.entity_type,
+        entity_id=req.entity_id, action="approved", decision="approved",
+        actor_user_id=current_user.id, step_order=0,
+        note=req.final_note,
+    )
+    _apply_entity_final_decision(req, "approved", current_user, db)
+    _confirmar_o_volcar(db, req, confirmar)
+    return req
+
+
+def _abrir_primera_etapa(db: Session, req, wf, politicas: Optional[dict], current_user: User) -> None:
+    """Pasos de las políticas, sus avisos y la primera etapa con algo que decidir."""
     from app.services.approval_engine import pasos as _pasos
     if politicas:
         _pasos.anadir_por_politicas(db, req, politicas)
@@ -164,30 +200,20 @@ def create_approval_request(payload, db: Session, current_user: User, confirmar:
     # Rev. 165: la primera etapa con algo que decidir (las de «informar» se
     # avisan y se pasan). Un flujo SOLO de pasos informativos se aprueba al
     # informar. Sin ninguna etapa activa, como antes: espera en el primer paso.
-    if not _pasos.avanzar(db, req, todos, 0):
-        decidir = [s for s in todos if not _pasos.es_informativo(s)]
-        if todos and not decidir:
-            req.status = req.final_decision = "approved"
-            req.final_note = "Solo pasos informativos"
-            req.completed_at = datetime.now(timezone.utc)
-            _apply_entity_final_decision(req, "approved", current_user, db)
-        else:
-            first_step = _first_active_step(decidir, req)
-            if first_step:
-                req.current_step = first_step.step_order
-                notify_approver(req, first_step, db)
+    if _pasos.avanzar(db, req, todos, 0):
+        return
+    decidir = [s for s in todos if not _pasos.es_informativo(s)]
+    if todos and not decidir:
+        req.status = req.final_decision = "approved"
+        req.final_note = "Solo pasos informativos"
+        req.completed_at = datetime.now(timezone.utc)
+        _apply_entity_final_decision(req, "approved", current_user, db)
+        return
+    first_step = _first_active_step(decidir, req)
+    if first_step:
+        req.current_step = first_step.step_order
+        notify_approver(req, first_step, db)
 
-    if confirmar:
-        db.commit()
-        db.refresh(req)
-    else:
-        db.flush()
-    from app.core.events import emit, EventType
-    emit(db, EventType.APPROVAL_REQUESTED,
-         {"entity_type": req.entity_type, "entity_id": req.entity_id,
-          "summary": req.entity_summary, "workflow_id": req.workflow_id},
-         resource_type="approval_request", resource_id=req.id)
-    return req
 
 def _load_request_and_workflow_for_decision(
     request_id: str, db: Session, current_user: User

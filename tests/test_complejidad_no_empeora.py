@@ -100,10 +100,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/ai_chat/tool_execution/software.py", "_search_software_inventory"): 12,
     ("app/services/ai_modules/voice.py", "process_voice_core"): 11,
     ("app/services/ai_provider_service/gestion.py", "update_provider"): 11,
-    ("app/services/approval_engine/_base.py", "aprobadores_del_paso"): 12,
-    ("app/services/approval_engine/diagrama.py", "validar"): 26,
-    ("app/services/approval_engine/fuentes.py", "aplicar"): 24,
-    ("app/services/approval_engine/requests.py", "create_approval_request"): 18,
     ("app/services/auditorias/bandeja.py", "bandeja"): 21,
     ("app/services/auditorias/catalogo.py", "cargar"): 14,
     ("app/services/auditorias/ejecucion.py", "_aplicar"): 17,
@@ -241,5 +237,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 481  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 441  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

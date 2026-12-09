@@ -203,31 +203,39 @@ def aprobadores_del_paso(request, step, db: Session) -> set:
     if org_de_la_solicitud:
         from app.db.session import _miembros_de
         q = q.filter(_miembros_de(User, org_de_la_solicitud))
-    tipo = step.approver_type or ""
-    ids: set = set()
-    if tipo == "user" and step.approver_user_id:
-        ids.add(step.approver_user_id)
-    elif tipo == "role" and step.approver_role:
-        ids |= {u for (u,) in q.filter(User.role == step.approver_role).all()}
-    elif tipo == "any_in_department" and step.approver_department:
-        ids |= {u for (u,) in q.filter(User.department == step.approver_department).all()}
-    elif tipo == "manager":
-        fila = db.query(User.manager_id).filter(User.id == request.requested_by).first()
-        if fila and fila[0]:
-            ids.add(fila[0])
-    elif tipo == "manager_level":
-        jefe = responsable_de_nivel(db, request.requested_by, int(getattr(step, "approver_level", None) or 1))
-        if jefe:
-            ids.add(jefe)
+    ids = _aprobadores_por_tipo(request, step, db, q)
     if step.approver_group_id:
-        grupo = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
-        try:
-            ids |= set(json.loads(grupo.member_ids or "[]")) if grupo else set()
-        except ValueError:
-            # §5 (auditoría 22-11-2026): grupo con miembros ilegibles → se anota
-            # (antes `pass` mudo: el paso se quedaba sin aprobadores sin rastro).
-            logger.warning("grupo de aprobación %s con member_ids ilegible", step.approver_group_id)
+        ids |= _miembros_del_grupo(step, db)
     return ids
+
+
+def _aprobadores_por_tipo(request, step, db: Session, q) -> set:
+    """Los del tipo de aprobador del paso (`q`: usuarios activos de la organización de la solicitud)."""
+    tipo = step.approver_type or ""
+    if tipo == "user" and step.approver_user_id:
+        return {step.approver_user_id}
+    if tipo == "role" and step.approver_role:
+        return {u for (u,) in q.filter(User.role == step.approver_role).all()}
+    if tipo == "any_in_department" and step.approver_department:
+        return {u for (u,) in q.filter(User.department == step.approver_department).all()}
+    if tipo == "manager":
+        fila = db.query(User.manager_id).filter(User.id == request.requested_by).first()
+        return {fila[0]} if fila and fila[0] else set()
+    if tipo == "manager_level":
+        jefe = responsable_de_nivel(db, request.requested_by, int(getattr(step, "approver_level", None) or 1))
+        return {jefe} if jefe else set()
+    return set()
+
+
+def _miembros_del_grupo(step, db: Session) -> set:
+    grupo = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
+    try:
+        return set(json.loads(grupo.member_ids or "[]")) if grupo else set()
+    except ValueError:
+        # §5 (auditoría 22-11-2026): grupo con miembros ilegibles → se anota
+        # (antes `pass` mudo: el paso se quedaba sin aprobadores sin rastro).
+        logger.warning("grupo de aprobación %s con member_ids ilegible", step.approver_group_id)
+        return set()
 
 
 def _correo_de_aprobacion(db: Session, user_id: str, titulo: str, cuerpo: str, request) -> None:
