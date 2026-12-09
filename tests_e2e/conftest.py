@@ -313,3 +313,19 @@ def cambiar_tema(page: Page, tema: str, guardar: bool = False) -> None:
         with page.expect_response(lambda r: "/users/me/preferences" in r.url and r.request.method == "PATCH"):
             panel.get_by_role("button", name=texto("userprofilepanel.guardar_apariencia", idioma_actual(page))).click()
     page.keyboard.press("Escape")
+
+
+_PORTAL = _DICCIONARIOS.parent / "portal"
+
+
+@functools.lru_cache(maxsize=8)
+def _diccionario_portal(idioma: str) -> dict:
+    js = "const m = await import(process.argv[1]); process.stdout.write(JSON.stringify(m.default));"
+    r = subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", js, str(_PORTAL / f"{idioma}.ts")],
+                       capture_output=True, text=True, timeout=120, check=True)
+    return json.loads(r.stdout)
+
+
+def texto_portal(clave: str, idioma: str = "es") -> str:
+    """Texto del portal de clientes (frontend/src/i18n/portal/<idioma>.ts; claves planas, 8 idiomas)."""
+    return _diccionario_portal(idioma)[clave]

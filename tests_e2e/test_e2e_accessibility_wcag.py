@@ -13,11 +13,32 @@ from __future__ import annotations
 from conftest import BASE_URL
 
 
+_JS_SIN_NOMBRE = """() => {
+  const visible = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
+  const nombre = e => {
+    const etiquetado = (e.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean)
+      .map(id => (document.getElementById(id) || {}).textContent || '').join(' ');
+    const alt = [...e.querySelectorAll('img[alt], svg title')].map(x => x.getAttribute('alt') || x.textContent).join(' ');
+    return [e.getAttribute('aria-label'), etiquetado, e.innerText, e.getAttribute('title'), alt]
+      .some(t => (t || '').trim());
+  };
+  return [...document.querySelectorAll('button, a[href], [role=button], [role=tab], [role=link]')]
+    .filter(e => visible(e) && !e.closest('[aria-hidden=true]') && !nombre(e))
+    .map(e => e.outerHTML.slice(0, 120));
+}"""
+
 A11Y_ROUTES = [
     "/tasks",
     "/projects",
     "/reports",
     "/org-chart",
+    # 09-12-2026 (PENDIENTE 48): módulos nuevos.
+    "/auditorias",
+    "/certificaciones",
+    "/documents",
+    "/preguntar",
+    "/pir",
+    "/settings/almacenamiento",
 ]
 
 
@@ -28,13 +49,12 @@ def _collect_critical_a11y_issues(page) -> list[str]:
     if page.locator("main, [role='main']").count() == 0:
         issues.append("missing-main-landmark")
 
-    # 2) Interactive elements must have accessible name
-    unlabeled_clickables = page.locator(
-        "button:not([aria-label]):not([aria-labelledby]):not(:has-text('*')), "
-        "a[href]:not([aria-label]):not([aria-labelledby]):not(:has-text('*'))"
-    ).count()
-    if unlabeled_clickables > 0:
-        issues.append(f"unlabeled-interactive:{unlabeled_clickables}")
+    # 2) Controles interactivos con nombre accesible. 09-12-2026 (PENDIENTE 48): la regla anterior
+    #    (`:not(:has-text('*'))`) buscaba un asterisco literal y contaba cualquier botón con texto visible; ahora se
+    #    calcula el nombre como lo hace el árbol de accesibilidad (aria-label/-labelledby, texto, title, alt).
+    sin_nombre = page.evaluate(_JS_SIN_NOMBRE)
+    if sin_nombre:
+        issues.append(f"unlabeled-interactive:{len(sin_nombre)} {sin_nombre[:5]}")
 
     # 3) Images should provide alt attribute
     missing_alt = page.locator("img:not([alt])").count()

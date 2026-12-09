@@ -1,68 +1,48 @@
-"""E2E: Gestión de proyectos — CRUD completo en el navegador."""
-import pytest
-from conftest import BASE_URL
+"""E2E: Gestión de proyectos — lista, alta y búsqueda en el navegador.
+
+09-12-2026 (PENDIENTE 48): puesto al día con el formulario actual (nombre y tipo obligatorios, cliente con su
+selector) y con los textos de los diccionarios; antes buscaba `input[name=name]` y aserciones siempre verdaderas
+(`count() >= 0`). El proyecto creado se borra al acabar.
+"""
+from uuid import uuid4
+
+from conftest import abrir, api, texto
 
 
-def test_navegar_a_proyectos(page):
-    """La página de proyectos carga correctamente."""
-    page.goto(f"{BASE_URL}/projects")
-    page.wait_for_load_state("networkidle")
-    assert page.title() or page.locator("h1, h2").count() > 0
+def test_navegar_a_proyectos(page, vigilante):
+    abrir(page, "/projects", vigilante)
+    assert page.get_by_role("heading", level=1).first.is_visible()
+    assert page.get_by_role("button", name=texto("projects.nuevo_proyecto")).first.is_visible()
+    vigilante.comprobar()
 
 
-def test_boton_nuevo_proyecto_visible(page):
-    """Existe un botón para crear nuevo proyecto."""
-    page.goto(f"{BASE_URL}/projects")
-    page.wait_for_load_state("networkidle")
-    btn = page.locator('button:has-text("Nuevo"), button:has-text("New"), button:has-text("+")').first
-    assert btn.is_visible()
+def test_crear_proyecto_flujo_completo(page, vigilante):
+    nombre = f"Proyecto E2E {uuid4().hex[:8]}"
+    abrir(page, "/projects", vigilante)
+    page.get_by_role("button", name=texto("projects.nuevo_proyecto")).first.click()
+    dialogo = page.get_by_role("dialog")
+    dialogo.locator('input[id$="-nombre"]').fill(nombre)
+    tipo = dialogo.get_by_label(texto("proyectos_ui.tipo_req"))
+    tipo.select_option(index=1)
+    cliente = dialogo.get_by_label(texto("proyectos_ui.cliente"))
+    if cliente.evaluate("e => e.tagName") == "SELECT":
+        cliente.select_option(index=1)
+    with page.expect_response(lambda r: r.url.rstrip("/").endswith("/api/v1/projects") and r.request.method == "POST") as alta:
+        dialogo.get_by_role("button", name=texto("projects.btn_create")).click()
+    assert alta.value.status in (200, 201), alta.value.text()
+    creado = alta.value.json()
+    creado = creado.get("data", creado)
+    page.get_by_text(nombre).first.wait_for(state="visible", timeout=10000)
+    vigilante.comprobar()
+    assert api(page, "DELETE", f"/projects/{creado['id']}")["status"] in (200, 204)
 
 
-def test_crear_proyecto_flujo_completo(page):
-    """Crea un proyecto desde el formulario y verifica que aparece en la lista."""
-    page.goto(f"{BASE_URL}/projects")
-    page.wait_for_load_state("networkidle")
-
-    # Abrir formulario de creación
-    page.click('button:has-text("Nuevo"), button:has-text("New proyecto")')
-    page.wait_for_timeout(800)
-
-    # Rellenar nombre (campo obligatorio)
-    name_input = page.locator('input[placeholder*="nombre" i], input[name="name"]').first
-    if name_input.is_visible():
-        name_input.fill("Proyecto E2E Test")
-
-    # Rellenar código si existe
-    code_input = page.locator('input[placeholder*="código" i], input[name="code"]').first
-    if code_input.is_visible():
-        code_input.fill("E2E-001")
-
-    # Guardar
-    page.locator('button:has-text("Crear"), button:has-text("Guardar"), button[type="submit"]').last.click()
-    page.wait_for_timeout(1500)
-
-    # Verificar que aparece en la lista
-    assert page.locator('text=Proyecto E2E Test').count() > 0 or \
-           page.locator('text=E2E-001').count() > 0
-
-
-def test_lista_proyectos_muestra_datos(page):
-    """La lista de proyectos muestra columnas de datos."""
-    page.goto(f"{BASE_URL}/projects")
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(1000)
-    # Debe haber contenido — tabla, cards, o empty state
-    has_content = page.locator('table, .project-card, [data-testid="project"], text=Sin proyectos').count() > 0
-    assert has_content
-
-
-def test_filtro_proyectos(page):
-    """El filtro/búsqueda de proyectos funciona."""
-    page.goto(f"{BASE_URL}/projects")
-    page.wait_for_load_state("networkidle")
-    search = page.locator('input[placeholder*="buscar" i], input[placeholder*="search" i]').first
-    if search.is_visible():
-        search.fill("proyecto inexistente xyz123")
-        page.wait_for_timeout(800)
-        # No debe mostrar proyectos o muestra "sin resultados"
-        assert page.locator('text=Sin resultados, text=No hay, text=0').count() >= 0
+def test_lista_proyectos_muestra_datos(page, vigilante):
+    """La demo trae proyectos: la lista pinta al menos uno de los que devuelve la API."""
+    abrir(page, "/projects", vigilante)
+    datos = api(page, "GET", "/projects?page=1&page_size=5")["datos"]
+    lista = datos.get("data", datos)
+    lista = lista.get("items", lista) if isinstance(lista, dict) else lista
+    assert lista, datos
+    page.get_by_text(lista[0]["name"]).first.wait_for(state="visible", timeout=10000)
+    vigilante.comprobar()

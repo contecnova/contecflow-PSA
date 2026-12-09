@@ -127,7 +127,7 @@ function PresetsTab({ presets, supportedMetrics, onOpen }: { presets: readonly P
       )}
       <div className="rep-grid-5">
         {filtered.map(p => (
-          <Pulsable className="rep-btn-3" key={p.id} type="button" onClick={() => onOpen(p)}
+          <Pulsable className="rep-btn-3" key={p.id} type="button" onClick={() => onOpen(p)} data-plantilla={p.id}
             style={{ '--rep-btn-3-border': `1px solid ${alpha(p.color, '25')}`, '--rep-btn-3-tono': p.color } as CSSProperties}>
             <div className="rep-icono-metrica rep-text-8" style={{ '--rep-text-8-color': p.color } as CSSProperties}><IconoCategoria cat={p.cat} size={18} /></div>
             <div className="rep-text-base-strong">{traducir(p.label)}</div>

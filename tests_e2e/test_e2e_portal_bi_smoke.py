@@ -117,44 +117,46 @@ def test_bi_click_to_filter_smoke(anon_page):
         assert anon_page.locator('text=Proyecto:').count() > 0
 
 
-def test_portal_multi_project_selector_smoke(anon_page):
-    """Portal cliente: usuario con 2 proyectos ve selector multi-proyecto."""
-    _ensure_admin_user()
-    api = anon_page.context.request
+def test_portal_multi_project_selector_smoke(page, anon_page, vigilante):
+    """Portal cliente: un usuario con 2 proyectos entra y ve el cambio de proyecto.
 
-    login = api.post(
-        f"{BASE_URL}/api/v1/auth/login",
-        data={"username": "admin", "password": ADMIN_PASS},
-    )
-    assert login.ok, login.text()
-    token = login.json()["access_token"]
-    _elegir_empresa_con_token(api, token)
-
+    09-12-2026 (PENDIENTE 48): los datos se preparan con la sesión del admin (cookies + CSRF, `conftest.api`); el
+    login ya no devuelve `access_token` y el `Bearer` daba 401. Los dos proyectos se borran al
+    acabar (el usuario del portal queda, como cualquier alta de prueba, desactivable desde Configuración).
+    Con dos proyectos el portal pide elegir uno y, ya dentro, ofrece «Cambiar proyecto»."""
+    from conftest import abrir, api, texto_portal
+    abrir(page, "/projects")
     suffix = uuid.uuid4().hex[:6].upper()
-    pid1 = _create_project(api, token, f"{suffix}A")
-    pid2 = _create_project(api, token, f"{suffix}B")
+    ids = []
+    for letra in "AB":
+        r = api(page, "POST", "/projects", {**PROJECT_PAYLOAD_BASE, "name": f"Proyecto Smoke {suffix}{letra}",
+                                             "code": f"SMK-{suffix}{letra}"[:20]})
+        assert r["status"] in (200, 201), r
+        ids.append((r["datos"].get("data") or r["datos"])["id"])
+    try:
+        client_email = f"portal-smoke-{suffix.lower()}@example.com"
+        clave = f"Zq7-{uuid.uuid4().hex[:12]}-Xk!"   # sin el nombre ni el correo (política del portal)
+        r = api(page, "POST", "/portal/clients", {"full_name": "Portal Smoke QA", "email": client_email,
+                                                   "password": clave, "project_ids": ids,
+                                                   "can_view_team": True, "can_view_budget": True})
+        assert r["status"] in (200, 201), r
 
-    client_email = f"portal-smoke-{suffix.lower()}@example.com"
-    create_client = api.post(
-        f"{BASE_URL}/api/v1/portal/clients",
-        data={
-            "full_name": "Portal Smoke QA",
-            "email": client_email,
-            "password": "PortalSmoke123!",
-            "project_ids": [pid1, pid2],
-            "can_view_team": True,
-            "can_view_budget": True,
-        },
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    assert create_client.ok, create_client.text()
-
-    anon_page.goto(f"{BASE_URL}/portal")
-    anon_page.fill('input[type="email"]', client_email)
-    anon_page.fill('input[type="password"]', 'PortalSmoke123!')
-    anon_page.click('button:has-text("Entrar")')
-    anon_page.wait_for_load_state("networkidle")
-    anon_page.wait_for_timeout(1200)
-
-    assert anon_page.locator("text=Selecciona uno para continuar").count() > 0
-    assert anon_page.locator('div[style*="cursor: pointer"]').count() >= 2
+        vigilante_portal = __import__("conftest").Vigilante(anon_page)
+        vigilante_portal.pantalla("/portal")
+        anon_page.goto(f"{BASE_URL}/portal")
+        anon_page.locator('input[type="email"]').fill(client_email)
+        anon_page.locator('input[type="password"]').fill(clave)
+        anon_page.locator('button[type="submit"]').click()
+        # Con dos proyectos, el portal pide elegir uno («Elige uno de tus 2 proyectos…») y enseña los dos.
+        idioma = anon_page.evaluate("document.documentElement.lang") or "es"
+        aviso = texto_portal("pdash_pick_project", idioma).replace("{{n}}", "2")
+        anon_page.get_by_text(aviso).first.wait_for(state="visible", timeout=15000)
+        for letra in "AB":
+            assert anon_page.get_by_text(f"Proyecto Smoke {suffix}{letra}").count() >= 1
+        anon_page.get_by_text(f"Proyecto Smoke {suffix}A").first.click()
+        anon_page.get_by_role("button", name=texto_portal("portaldashboard.cambiar_proyecto", idioma)).first.wait_for(
+            state="visible", timeout=15000)
+        vigilante_portal.comprobar()
+    finally:
+        for pid in ids:
+            api(page, "DELETE", f"/projects/{pid}")
