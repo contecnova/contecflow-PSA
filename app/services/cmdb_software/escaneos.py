@@ -387,12 +387,8 @@ def recoger_api(conf: dict) -> list[dict]:
 
 # ── Conexiones remotas (sustituibles en tests) ──────────────────────────────
 
-def _ssh(host: str, conf: dict):
-    try:
-        import paramiko
-    except ImportError:
-        raise ErrorConCodigo("sw_dependencia_no_instalada", paquete="paramiko")
-    cliente = paramiko.SSHClient()
+def _politica_de_claves_de_equipo(paramiko, cliente, conf: dict) -> None:
+    """Con `known_hosts`, solo esas claves; si no, rechazar salvo `accept_unknown_host_keys`."""
     if conf.get("known_hosts"):
         for linea in str(conf["known_hosts"]).splitlines():
             partes = linea.split()
@@ -410,15 +406,29 @@ def _ssh(host: str, conf: dict):
         cliente.set_missing_host_key_policy(paramiko.AutoAddPolicy())
     else:
         cliente.set_missing_host_key_policy(paramiko.RejectPolicy())
-    pkey = None
-    if conf.get("private_key"):
-        for tipo in (paramiko.Ed25519Key, paramiko.ECDSAKey, paramiko.RSAKey):
-            try:
-                pkey = tipo.from_private_key(io.StringIO(conf["private_key"]), password=conf.get("passphrase") or None)
-                break
-            except Exception:  # noqa: BLE001 - se prueba el siguiente tipo de clave
-                logger.warning("_ssh: excepcion ignorada", exc_info=True)
-                continue
+
+
+def _clave_privada(paramiko, conf: dict):
+    """La clave privada de `conf` probando Ed25519, ECDSA y RSA; None si no hay o no se lee."""
+    if not conf.get("private_key"):
+        return None
+    for tipo in (paramiko.Ed25519Key, paramiko.ECDSAKey, paramiko.RSAKey):
+        try:
+            return tipo.from_private_key(io.StringIO(conf["private_key"]), password=conf.get("passphrase") or None)
+        except Exception:  # noqa: BLE001 - se prueba el siguiente tipo de clave
+            logger.warning("_ssh: excepcion ignorada", exc_info=True)
+            continue
+    return None
+
+
+def _ssh(host: str, conf: dict):
+    try:
+        import paramiko
+    except ImportError:
+        raise ErrorConCodigo("sw_dependencia_no_instalada", paquete="paramiko")
+    cliente = paramiko.SSHClient()
+    _politica_de_claves_de_equipo(paramiko, cliente, conf)
+    pkey = _clave_privada(paramiko, conf)
     nombre, _, puerto = host.partition(":")
     try:
         cliente.connect(nombre, port=int(puerto or conf.get("port") or 22), username=conf.get("username"),

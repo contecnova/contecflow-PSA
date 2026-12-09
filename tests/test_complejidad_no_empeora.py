@@ -166,7 +166,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/cmdb_software/configuracion.py", "evaluar_regla"): 12,
     ("app/services/cmdb_software/configuracion.py", "parsear_nginx"): 12,
     ("app/services/cmdb_software/correlacion.py", "reevaluar"): 14,
-    ("app/services/cmdb_software/escaneos.py", "_ssh"): 12,
     ("app/services/cmdb_software/escaneos.py", "guardar"): 11,
     ("app/services/cmdb_software/escaneos.py", "recoger_api"): 12,
     ("app/services/cmdb_software/escaneos.py", "recoger_linux"): 12,
@@ -300,5 +299,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 767  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 765  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35
