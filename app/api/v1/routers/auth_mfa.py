@@ -180,6 +180,52 @@ def _paso_totp(totp, code: str):
     return None
 
 
+def _codigo_mfa_valido(db: Session, user, totp, code: str) -> bool:
+    """El código TOTP (sin repetir paso) o, si no vale, un código de respaldo (que se consume)."""
+    # Auditoria 2026-11: un codigo TOTP valido se podia reutilizar dentro de su
+    # ventana. Se guarda el paso aceptado y no se admite ninguno igual o anterior.
+    paso = _paso_totp(totp, code)
+    if paso is not None and (user.mfa_last_timestep is None or paso > user.mfa_last_timestep):
+        user.mfa_last_timestep = paso
+        return True
+    # Codigos de respaldo que entrega `verify-setup` al activarse.
+    return _svc.consumir_codigo_de_respaldo(db, user, code)
+
+
+def _rechazar_codigo_mfa(db: Session, request: Request, user, challenge_row) -> None:
+    """Código incorrecto: aviso al SOC, un fallo más en el reto (agotado, se consume) y 401."""
+    try:
+        soc = _soc_svc(db, user)
+        if soc:
+            soc.mfa_failed(user_id=user.id, ip=_client_ip(request), method="totp")
+    except Exception:
+        logger.warning("SOC mfa_failed audit raised for user=%s", user.id, exc_info=True)
+    # Auditoria 2026-11: el reto no tenia contador; con la contrasena ya
+    # sabida, el unico freno era 10/min por IP. Agotado, hay que volver a
+    # hacer login.
+    challenge_row.failed_attempts = (challenge_row.failed_attempts or 0) + 1
+    agotado = challenge_row.failed_attempts >= _MFA_MAX_FALLOS_POR_RETO
+    if agotado:
+        _consume_mfa_challenge(challenge_row)
+    _svc.commit_db(db)
+    if agotado:
+        raise error_http(401, "mfa_demasiados_intentos", detail="Demasiados intentos. Vuelve a iniciar sesión.")
+    raise error_http(401, "mfa_codigo_incorrecto", detail="Código 2FA incorrecto")
+
+
+def _avisar_soc_de_entrada_con_mfa(db: Session, request: Request, user) -> None:
+    try:
+        soc = _soc_svc(db, user)
+        if soc:
+            soc.login_success(
+                user_id=user.id,
+                ip=_client_ip(request),
+                ua=request.headers.get("User-Agent", ""),
+            )
+    except Exception:
+        logger.warning("SOC login_success audit raised for user=%s during MFA validate", user.id, exc_info=True)
+
+
 @router.post("/mfa/validate", summary="Validar código TOTP durante el login")
 @limiter.limit("10/minute")
 def mfa_validate(
@@ -212,34 +258,8 @@ def mfa_validate(
     metodo_permitido(db, user, "totp")
 
     totp  = pyotp.TOTP(decrypt_value(user.mfa_secret) or "")
-    # Auditoria 2026-11: un codigo TOTP valido se podia reutilizar dentro de su
-    # ventana. Se guarda el paso aceptado y no se admite ninguno igual o anterior.
-    paso = _paso_totp(totp, code)
-    valid = paso is not None and (user.mfa_last_timestep is None or paso > user.mfa_last_timestep)
-    if valid:
-        user.mfa_last_timestep = paso
-    else:
-        # Codigos de respaldo que entrega `verify-setup` al activarse.
-        valid = _svc.consumir_codigo_de_respaldo(db, user, code)
-
-    if not valid:
-        try:
-            soc = _soc_svc(db, user)
-            if soc:
-                soc.mfa_failed(user_id=user.id, ip=_client_ip(request), method="totp")
-        except Exception:
-            logger.warning("SOC mfa_failed audit raised for user=%s", user.id, exc_info=True)
-        # Auditoria 2026-11: el reto no tenia contador; con la contrasena ya
-        # sabida, el unico freno era 10/min por IP. Agotado, hay que volver a
-        # hacer login.
-        challenge_row.failed_attempts = (challenge_row.failed_attempts or 0) + 1
-        agotado = challenge_row.failed_attempts >= _MFA_MAX_FALLOS_POR_RETO
-        if agotado:
-            _consume_mfa_challenge(challenge_row)
-        _svc.commit_db(db)
-        if agotado:
-            raise error_http(401, "mfa_demasiados_intentos", detail="Demasiados intentos. Vuelve a iniciar sesión.")
-        raise error_http(401, "mfa_codigo_incorrecto", detail="Código 2FA incorrecto")
+    if not _codigo_mfa_valido(db, user, totp, code):
+        _rechazar_codigo_mfa(db, request, user, challenge_row)
 
     from app.services import entrada_service as _entrada
     org = _entrada.confirmar(db, user, request, challenge_data.get("org"))
@@ -252,16 +272,7 @@ def mfa_validate(
         refresh_token_jti=new_jti,
         auth_method="totp",
     )
-    try:
-        soc = _soc_svc(db, user)
-        if soc:
-            soc.login_success(
-                user_id=user.id,
-                ip=_client_ip(request),
-                ua=request.headers.get("User-Agent", ""),
-            )
-    except Exception:
-        logger.warning("SOC login_success audit raised for user=%s during MFA validate", user.id, exc_info=True)
+    _avisar_soc_de_entrada_con_mfa(db, request, user)
     # 23-11-2026: recordar este dispositivo (si la empresa lo permite).
     recordado = None
     if payload.remember_device:

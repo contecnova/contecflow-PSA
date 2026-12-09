@@ -80,13 +80,6 @@ from scripts.audit_complejidad import UMBRAL, medir
 # registran para que nada nuevo pase del umbral ni crezca lo registrado, y se refactorizan TODAS en la
 # auditoría final (docs/auditoria/PENDIENTE.md §8, 3x): la lista debe acabar vacía.
 CONOCIDAS: dict[tuple[str, str], int] = {
-    ("app/api/v1/endpoints/ai_chat.py", "chat"): 13,
-    ("app/api/v1/endpoints/documents.py", "serve_local_file"): 14,
-    ("app/api/v1/endpoints/esign.py", "adobe_webhook"): 11,
-    ("app/api/v1/endpoints/resource_forecast.py", "utilization_trend"): 12,
-    ("app/api/v1/endpoints/ws.py", "ws_notifications"): 11,
-    ("app/api/v1/routers/auth_core.py", "login"): 12,
-    ("app/api/v1/routers/auth_mfa.py", "mfa_validate"): 15,
     # 06-12-2026: medida en HEAD (31a994b3) ya era 16; la foto del 02-12 decía 14 (se quedó vieja, no subió ahora).
     ("app/db/session.py", "_enforce_tenant_isolation"): 16,
     ("app/db/session.py", "_sellar_organizacion"): 14,
@@ -224,5 +217,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 373  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 355  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

@@ -217,6 +217,48 @@ def _chat_con_el_motor(db: Session, current_user: User, payload: ChatPayload, me
                                 "correction_applied": False, "analitica": datos})
 
 
+def _preparar_conversacion(db: Session, current_user: User, payload: ChatPayload, effective_message: str):
+    """(conversación, historial, sistema). Obtiene o crea la conversación y guarda el mensaje; si falla,
+    sigue sin conversación con el contexto de la empresa."""
+    conv = None
+    try:
+        conv, messages, system = core_service.prepare_chat(
+            db, payload.conversation_id, current_user.id,
+            context_type=payload.context_type, context_id=payload.context_id,
+            effective_message=effective_message, system_template=NEXUSASSIST_SYSTEM,
+        )
+    except Exception as e:
+        _logger.error("prepare_chat failed, using fallback context: %s", e, exc_info=True)
+        ctx = _tenant_context(db, current_user)
+        system = NEXUSASSIST_SYSTEM.format(context=json.dumps(ctx, ensure_ascii=False)) + "\n\n" + instruccion_de_idioma_para(db, user_id=current_user.id, conversacional=True)
+        messages = [{"role": "user", "content": effective_message}]
+    return conv, messages, system
+
+
+def _respuesta_del_proveedor(db: Session, current_user: User, messages: list, system: str) -> str:
+    """Texto del proveedor de IA; sus fallos salen con su código HTTP."""
+    try:
+        return call_ai(
+            db, messages, system=system,
+            module="nexusassist", user_id=current_user.id, max_tokens=settings.AI_CHAT_MAX_TOKENS,
+            is_superadmin=bool(getattr(current_user, "is_superadmin", False)),
+            organization_id=getattr(current_user, "organization_id", None),
+        )
+    except PresupuestoDeIAAgotado as e:
+        # 19-11-2026: con su código (antes 429 sin código).
+        raise error_http(429, e.codigo, detail=str(e), **e.params)
+    except ValueError as e:
+        _logger.warning("IA chat: error de datos del proveedor: %s", e)
+        raise error_http(400, "ia_error_datos")
+    except ConnectionError as e:
+        _logger.warning("IA chat: sin conexion con el proveedor: %s", e)
+        raise error_http(503, "ia_proveedor_sin_conexion")
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).error(f"Error inesperado en IA chat: {e}", exc_info=True)
+        raise error_http(500, "ia_proveedor_error_inesperado")
+
+
 @router.post("/ai/chat", summary="NexusAssist — enviar mensaje (respuesta completa)")
 def chat(
     payload: ChatPayload,
@@ -250,41 +292,9 @@ def chat(
     if payload.context_type == "analitica":
         return _chat_con_el_motor(db, current_user, payload, effective_message, t0)
 
-    # Obtener o crear conversación, persistir mensaje y construir historial
-    conv = None
-    try:
-        conv, messages, system = core_service.prepare_chat(
-            db, payload.conversation_id, current_user.id,
-            context_type=payload.context_type, context_id=payload.context_id,
-            effective_message=effective_message, system_template=NEXUSASSIST_SYSTEM,
-        )
-    except Exception as e:
-        _logger.error("prepare_chat failed, using fallback context: %s", e, exc_info=True)
-        ctx = _tenant_context(db, current_user)
-        system = NEXUSASSIST_SYSTEM.format(context=json.dumps(ctx, ensure_ascii=False)) + "\n\n" + instruccion_de_idioma_para(db, user_id=current_user.id, conversacional=True)
-        messages = [{"role": "user", "content": effective_message}]
-
+    conv, messages, system = _preparar_conversacion(db, current_user, payload, effective_message)
     # Llamada al proveedor (guardrails aplicados dentro)
-    try:
-        assistant_text = call_ai(
-            db, messages, system=system,
-            module="nexusassist", user_id=current_user.id, max_tokens=settings.AI_CHAT_MAX_TOKENS,
-            is_superadmin=bool(getattr(current_user, "is_superadmin", False)),
-            organization_id=getattr(current_user, "organization_id", None),
-        )
-    except PresupuestoDeIAAgotado as e:
-        # 19-11-2026: con su código (antes 429 sin código).
-        raise error_http(429, e.codigo, detail=str(e), **e.params)
-    except ValueError as e:
-        _logger.warning("IA chat: error de datos del proveedor: %s", e)
-        raise error_http(400, "ia_error_datos")
-    except ConnectionError as e:
-        _logger.warning("IA chat: sin conexion con el proveedor: %s", e)
-        raise error_http(503, "ia_proveedor_sin_conexion")
-    except Exception as e:
-        import logging
-        logging.getLogger(__name__).error(f"Error inesperado en IA chat: {e}", exc_info=True)
-        raise error_http(500, "ia_proveedor_error_inesperado")
+    assistant_text = _respuesta_del_proveedor(db, current_user, messages, system)
 
     # Si el mensaje fue bloqueado por governance, propagamos 400 al cliente
     if _gobernado.es_bloqueo_de_entrada(assistant_text):  # en cualquier idioma (19-11-2026)

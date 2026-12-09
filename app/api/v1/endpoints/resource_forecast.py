@@ -372,6 +372,58 @@ def forecast_summary(
 
 # ── Utilization trend (historical actuals + forward projection) ────────────────
 
+def _horas_reales_por_semana(imputaciones) -> dict:
+    """{user_id: {lunes de la semana: horas imputadas}}."""
+    actual: dict = {}
+    for row in imputaciones:
+        uid  = row.user_id
+        wmon = _monday(row.date)
+        if uid not in actual:
+            actual[uid] = {}
+        actual[uid][wmon] = actual[uid].get(wmon, 0.0) + float(row.hours or 0)
+    return actual
+
+
+def _semana_del_usuario(db: Session, user, wk: date, today: date, cap_h: float, actual: dict,
+                        equipo: dict) -> dict:
+    """Punto semanal de una persona: real en el pasado, planificado en el futuro. Suma al equipo."""
+    is_future = wk >= _monday(today)
+    cap_w = cap_h
+    if is_future:
+        fw = _compute_user_week_hours(user.id, wk, db)
+        planned_h  = float(fw.get("committed_hours", 0) + fw.get("booking_hours", 0))
+        actual_h   = None
+        # Rev. 180: la capacidad de la semana sale de su horario efectivo.
+        cap_w      = _capacidad(cap_h, fw)
+        pct        = round(planned_h / cap_w * 100, 1) if cap_w > 0 else 0
+        equipo["planned_h"] += planned_h
+    else:
+        actual_h   = actual.get(user.id, {}).get(wk, 0.0)
+        planned_h  = None
+        pct        = round(actual_h / cap_h * 100, 1) if cap_h > 0 else 0
+        equipo["actual_h"] += actual_h
+
+    equipo["cap_h"] += cap_w
+    return {
+        "week":      _week_label(wk),
+        "pct":       pct,
+        "hours":     actual_h if not is_future else planned_h,
+        "capacity":  cap_w,
+        "is_future": is_future,
+    }
+
+
+def _semana_del_equipo(wk: date, today: date, equipo: dict, t: str) -> dict:
+    """Punto semanal del equipo: % real en el pasado y % planificado en el futuro."""
+    is_future = wk >= _monday(today)
+    cap = equipo["cap_h"]
+    if is_future:
+        pct = round(equipo["planned_h"] / cap * 100, 1) if cap > 0 else 0
+        return {"week": _week_label(wk), "t": t, "actual_pct": None, "planned_pct": pct, "is_future": True}
+    pct = round(equipo["actual_h"] / cap * 100, 1) if cap > 0 else 0
+    return {"week": _week_label(wk), "t": t, "actual_pct": pct, "planned_pct": None, "is_future": False}
+
+
 @router.get("/utilization-trend", summary="Tendencia de utilización histórica y proyectada")
 def utilization_trend(
     weeks_past:   int = Query(12, ge=1, le=52, description="Semanas pasadas con datos reales"),
@@ -435,14 +487,7 @@ def utilization_trend(
     past_end = min(today, future_end + timedelta(weeks=1))
     past_imputations = get_forecast_past_imputations(db, user_ids, past_start, past_end)
 
-    # {user_id: {week_monday: actual_hours}}
-    actual: dict = {}
-    for row in past_imputations:
-        uid  = row.user_id
-        wmon = _monday(row.date)
-        if uid not in actual:
-            actual[uid] = {}
-        actual[uid][wmon] = actual[uid].get(wmon, 0.0) + float(row.hours or 0)
+    actual = _horas_reales_por_semana(past_imputations)
 
     # ── Build per-user series ──────────────────────────────────────────────────
     user_series = []
@@ -450,33 +495,7 @@ def utilization_trend(
 
     for user in users:
         cap_h = float(capacidad_semanal(db, user))
-        series = []
-        for wk in all_weeks:
-            is_future = wk >= _monday(today)
-            cap_w = cap_h
-            if is_future:
-                fw = _compute_user_week_hours(user.id, wk, db)
-                planned_h  = float(fw.get("committed_hours", 0) + fw.get("booking_hours", 0))
-                actual_h   = None
-                # Rev. 180: la capacidad de la semana sale de su horario efectivo.
-                cap_w      = _capacidad(cap_h, fw)
-                pct        = round(planned_h / cap_w * 100, 1) if cap_w > 0 else 0
-                team_by_week[wk]["planned_h"] += planned_h
-            else:
-                actual_h   = actual.get(user.id, {}).get(wk, 0.0)
-                planned_h  = None
-                pct        = round(actual_h / cap_h * 100, 1) if cap_h > 0 else 0
-                team_by_week[wk]["actual_h"] += actual_h
-
-            team_by_week[wk]["cap_h"] += cap_w
-            series.append({
-                "week":      _week_label(wk),
-                "pct":       pct,
-                "hours":     actual_h if not is_future else planned_h,
-                "capacity":  cap_w,
-                "is_future": is_future,
-            })
-
+        series = [_semana_del_usuario(db, user, wk, today, cap_h, actual, team_by_week[wk]) for wk in all_weeks]
         user_series.append({
             "user_id":   user.id,
             "user_name": f"{user.first_name or ''} {user.last_name or ''}".strip() or user.email,
@@ -484,16 +503,7 @@ def utilization_trend(
         })
 
     # ── Team aggregate series ─────────────────────────────────────────────────
-    team_series = []
-    for wk in all_weeks:
-        is_future = wk >= _monday(today)
-        cap = team_by_week[wk]["cap_h"]
-        if is_future:
-            pct = round(team_by_week[wk]["planned_h"] / cap * 100, 1) if cap > 0 else 0
-            team_series.append({"week": _week_label(wk), "t": _t(wk), "actual_pct": None, "planned_pct": pct, "is_future": True})
-        else:
-            pct = round(team_by_week[wk]["actual_h"] / cap * 100, 1) if cap > 0 else 0
-            team_series.append({"week": _week_label(wk), "t": _t(wk), "actual_pct": pct, "planned_pct": None, "is_future": False})
+    team_series = [_semana_del_equipo(wk, today, team_by_week[wk], _t(wk)) for wk in all_weeks]
 
     return APIResponse.ok(data={
         "weeks":  [_week_label(w) for w in all_weeks],

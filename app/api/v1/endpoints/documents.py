@@ -492,6 +492,54 @@ def create_and_upload(
 
 # ── Serve local files ──────────────────────────────────────────────────────
 
+def _documento_del_fichero(db: Session, version, current_user: Optional[User], token_ok: bool):
+    """(documento, es de módulo) del fichero, comprobado el acceso; sin sesión ni módulo, (None, False).
+
+    D-27 (docs/DOCUMENTOS.md §28): el fichero de un documento de módulo (p. ej. un justificante de gasto) solo
+    sale con el token que firmó su módulo tras comprobar SU permiso; el gestor no lo concede por sesión."""
+    doc_de_modulo = doc_svc.documento_de_la_version(db, version)
+    es_de_modulo = bool(doc_de_modulo is not None and doc_de_modulo.modulo)
+    if es_de_modulo and not token_ok:
+        raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
+    if current_user is not None and not es_de_modulo:
+        _exigir_lector(db, current_user)
+        doc = get_document_or_404(db, version.document_id, current_user)
+        check_document_access(doc, current_user)  # raises 403 if no access
+        return doc, False
+    if es_de_modulo:
+        # Con solo el token, la descarga corre en la empresa del documento (como la del chat).
+        from app.db.session import publicar_empresa
+        publicar_empresa(db, doc_de_modulo.organization_id)
+        return doc_de_modulo, True
+    return None, False
+
+
+def _bytes_del_fichero(file_key: str) -> bytes:
+    try:
+        return file_storage.get_file_bytes(file_key)
+    except PermissionError:
+        raise error_http(403, "sin_permiso", detail="Access denied")
+    except FileNotFoundError:
+        raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
+
+
+def _entrega_con_marca(db: Session, current_user: Optional[User], doc_de_la_version, version, content: bytes,
+                       file_key: str):
+    """(contenido, estado de la marca de agua, nombre, tipo MIME) de lo que se entrega."""
+    estado_marca = "no-necesaria"
+    mime_type, _ = mimetypes.guess_type(file_key)
+    mime_type = mime_type or "application/octet-stream"
+    filename = file_key.split("/")[-1]
+    if doc_de_la_version is not None:
+        if current_user is None and marca_de_agua.necesita(db, doc_de_la_version):
+            raise error_http(403, "documento_descarga_directa_no_permitida")
+        content, estado_marca, nombre_marcado, mime_marcado = marca_de_agua.preparar_entrega(
+            db, current_user, doc_de_la_version, version, content)
+        if estado_marca == "marcada-pdf":
+            filename, mime_type = nombre_marcado, mime_marcado
+    return content, estado_marca, filename, mime_type
+
+
 @router.get("/file/{file_key:path}", summary="Download / stream a locally stored document file")
 def serve_local_file(
     file_key: str,
@@ -523,43 +571,14 @@ def serve_local_file(
     version = doc_svc.get_version_by_file_key(db, file_key)
     if not version:
         raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
-    # D-27 (docs/DOCUMENTOS.md §28): el fichero de un documento de módulo (p. ej. un justificante de gasto) solo
-    # sale con el token que firmó su módulo tras comprobar SU permiso; el gestor no lo concede por sesión.
-    doc_de_modulo = doc_svc.documento_de_la_version(db, version)
-    es_de_modulo = bool(doc_de_modulo is not None and doc_de_modulo.modulo)
-    if es_de_modulo and not token_ok:
-        raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
-    if current_user is not None and not es_de_modulo:
-        _exigir_lector(db, current_user)
-        doc = get_document_or_404(db, version.document_id, current_user)
-        check_document_access(doc, current_user)  # raises 403 if no access
-    elif es_de_modulo:
-        doc = doc_de_modulo
-        # Con solo el token, la descarga corre en la empresa del documento (como la del chat).
-        from app.db.session import publicar_empresa
-        publicar_empresa(db, doc.organization_id)
-
-    try:
-        content = file_storage.get_file_bytes(file_key)
-    except PermissionError:
-        raise error_http(403, "sin_permiso", detail="Access denied")
-    except FileNotFoundError:
-        raise error_http(404, "no_encontrado", detail="File not found", que="fichero")
+    doc, es_de_modulo = _documento_del_fichero(db, version, current_user, token_ok)
+    content = _bytes_del_fichero(file_key)
 
     # Gestor documental F4 (§26): lo confidencial o superior sale con marca de agua. F5 (§27.3): también
     # imágenes y ofimática (convertida a PDF), y con solo el token del enlace (sin sesión) no se entrega.
     doc_de_la_version = doc if current_user is not None else doc_svc.documento_de_la_version(db, version)
-    estado_marca = "no-necesaria"
-    mime_type, _ = mimetypes.guess_type(file_key)
-    mime_type = mime_type or "application/octet-stream"
-    filename = file_key.split("/")[-1]
-    if doc_de_la_version is not None:
-        if current_user is None and marca_de_agua.necesita(db, doc_de_la_version):
-            raise error_http(403, "documento_descarga_directa_no_permitida")
-        content, estado_marca, nombre_marcado, mime_marcado = marca_de_agua.preparar_entrega(
-            db, current_user, doc_de_la_version, version, content)
-        if estado_marca == "marcada-pdf":
-            filename, mime_type = nombre_marcado, mime_marcado
+    content, estado_marca, filename, mime_type = _entrega_con_marca(db, current_user, doc_de_la_version, version,
+                                                                    content, file_key)
 
     # Audit trail for file download
     if current_user is not None:

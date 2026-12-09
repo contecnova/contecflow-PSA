@@ -264,6 +264,34 @@ def _abrir_sesion(db: Session, user, request: Request, response: Response, org=N
     return TokenResponse(user=UserPublic.model_validate(con_rutas_cerradas(db, user)))
 
 
+def _anotar_bypass_de_superadmin(db: Session, user, request: Request) -> None:
+    """Uso del bypass de superadmin: log crítico y, desde 23-11-2026, auditoría (con IP) y SOC."""
+    logger.critical(
+        "Superadmin bypass used for user=%s ip=%s — review ENABLE_SUPERADMIN_BYPASS",
+        user.id, _client_ip(request),
+    )
+    from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
+    auditar(db, user, "SUPERADMIN_BYPASS_LOGIN", user, origen=Origen.de(request))
+    try:
+        soc = _soc_svc(db, user)
+        if soc:
+            soc.emit(event_type="superadmin_bypass", category="auth", severity="high", user_id=user.id,
+                     ip_address=_client_ip(request), detail="ENABLE_SUPERADMIN_BYPASS login")
+    except Exception:
+        logger.warning("SOC superadmin_bypass no registrado", exc_info=True)
+
+
+def _empresa_de_entrada(db: Session, user, request: Request, payload: LoginRequest):
+    """(empresa, empresas para elegir): en qué empresa entra; si pertenece a varias y no ha elegido,
+    ninguna y la lista para elegir."""
+    from app.services import entrada_service as _entrada
+    try:
+        org = _entrada.decidir(db, user, request, codigo=payload.organization)
+    except _entrada.EleccionPendiente as pendiente:
+        return None, pendiente.organizaciones
+    return org, None
+
+
 @router.post("/login", response_model=TokenResponse, summary="Login con credenciales locales")
 @limiter.limit("5/minute")
 def login(request: Request, response: Response, payload: LoginRequest, db: Session = Depends(sesion_de_sistema("login"))):
@@ -294,20 +322,7 @@ def login(request: Request, response: Response, payload: LoginRequest, db: Sessi
     password_ok = _contrasena_correcta(payload, user)
     if not password_ok and _bypass_de_superadmin_aplicable(user, payload):
         password_ok = True
-        logger.critical(
-            "Superadmin bypass used for user=%s ip=%s — review ENABLE_SUPERADMIN_BYPASS",
-            user.id, _client_ip(request),
-        )
-        # 23-11-2026: cada uso queda en la auditoria (con IP) y en el SOC.
-        from app.services.seguridad_de_cuentas.auditoria import Origen, auditar
-        auditar(db, user, "SUPERADMIN_BYPASS_LOGIN", user, origen=Origen.de(request))
-        try:
-            soc = _soc_svc(db, user)
-            if soc:
-                soc.emit(event_type="superadmin_bypass", category="auth", severity="high", user_id=user.id,
-                         ip_address=_client_ip(request), detail="ENABLE_SUPERADMIN_BYPASS login")
-        except Exception:
-            logger.warning("SOC superadmin_bypass no registrado", exc_info=True)
+        _anotar_bypass_de_superadmin(db, user, request)
 
     if not password_ok:
         _rechazar_credenciales(bucket, cuenta=cuenta, db=db, user=user, request=request)
@@ -322,13 +337,7 @@ def login(request: Request, response: Response, payload: LoginRequest, db: Sessi
     # En que empresa entra (revision multitenant 2026-11): segun el modo del
     # despliegue, la del host, la del codigo, la unica o la que elija. Un
     # rechazo por empresa responde como una contrasena mala.
-    from app.services import entrada_service as _entrada
-    try:
-        org = _entrada.decidir(db, user, request, codigo=payload.organization)
-    except _entrada.EleccionPendiente as pendiente:
-        org, eleccion = None, pendiente.organizaciones
-    else:
-        eleccion = None
+    org, eleccion = _empresa_de_entrada(db, user, request, payload)
 
     user.last_login = datetime.now(timezone.utc)
     audit_log(db, user, "LOGIN", "users", user.id, user.full_name, ip_address=(_client_ip(request) or None),

@@ -486,6 +486,51 @@ async def adobe_webhook_verify(request: Request, response: Response):
     return {"xAdobeSignClientId": client_id}
 
 
+async def _cuerpo_de_adobe(request: Request):
+    """(cuerpo, id del acuerdo) de la notificación de Adobe Sign; JSON inválido o sin `agreement.id`, 400."""
+    try:
+        payload = await request.json()
+    except Exception as e:
+        _logger.warning(f"[eSign] Adobe webhook JSON inválido: {e}")
+        raise error_http(400, "json_no_valido", detail="JSON inválido")
+
+    agreement   = payload.get("agreement", {}) if isinstance(payload, dict) else {}
+    provider_id = agreement.get("id")
+
+    if not provider_id:
+        _logger.warning("[eSign] Adobe webhook sin agreement.id")
+        raise error_http(400, "esign_payload_incompleto", detail="Payload Adobe sin agreement.id", servicio="Adobe Sign")
+    return payload, provider_id
+
+
+async def _aplicar_estado_de_adobe(db: Session, request: Request, env, payload, provider_id, raw_status: str,
+                                   new_status: str) -> None:
+    """Aplica el estado confirmado al sobre, en su empresa, anotado en los webhooks entrantes."""
+    from app.core.async_db import run_db
+    from app.services.service_desk.ticket_events import como_organizacion
+    # Audit #C7: same pattern as DocuSign webhook above — offload DB to threadpool.
+    try:
+        # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
+        from app.services.webhooks_entrantes import procesar_de_proveedor
+
+        def _aplicar():
+            with como_organizacion(db, env.organization_id):
+                return procesar_de_proveedor(
+                    db, proveedor="adobe_sign", organization_id=env.organization_id, evento=raw_status,
+                    id_externo=payload.get("webhookNotificationId") if isinstance(payload, dict) else None,
+                    cuerpo=payload, cabeceras=request.headers, ip=ip_del_cliente(request),
+                    funcion=lambda: esign_service.update_envelope_from_webhook(db, env, new_status))
+
+        await run_db(_aplicar)
+        _logger.info(f"[eSign] Adobe Sign webhook: agreement {provider_id} → {new_status}")
+    # intentional: chained re-raise preserves context
+    except (HTTPException, ErrorDeDominio):
+        raise
+    except Exception:
+        _logger.exception(f"[eSign] Adobe webhook processing failed for {provider_id}")
+        raise error_http(500, "webhook_error_procesando", detail="Error procesando webhook Adobe", servicio="Adobe Sign")
+
+
 @router.post("/webhooks/adobe", summary="Webhook de Adobe Sign")
 async def adobe_webhook(
     request:  Request,
@@ -501,18 +546,7 @@ async def adobe_webhook(
         raise error_http(403, "esign_client_id_no_valido", detail="Adobe Sign client id inválido")
     response.headers["X-AdobeSign-ClientId"] = client_id
 
-    try:
-        payload = await request.json()
-    except Exception as e:
-        _logger.warning(f"[eSign] Adobe webhook JSON inválido: {e}")
-        raise error_http(400, "json_no_valido", detail="JSON inválido")
-
-    agreement   = payload.get("agreement", {}) if isinstance(payload, dict) else {}
-    provider_id = agreement.get("id")
-
-    if not provider_id:
-        _logger.warning("[eSign] Adobe webhook sin agreement.id")
-        raise error_http(400, "esign_payload_incompleto", detail="Payload Adobe sin agreement.id", servicio="Adobe Sign")
+    payload, provider_id = await _cuerpo_de_adobe(request)
 
     # Auditoria 2026-11: el client id no es un secreto, asi que el estado del
     # cuerpo no se cree: se lee de la API de Adobe. Si no se puede, 503 y Adobe
@@ -548,28 +582,7 @@ async def adobe_webhook(
         _logger.info(f"[eSign] Adobe webhook: estado '{raw_status}' ignorado (no mapeado)")
         return {"status": "ignored", "reason": "status_not_mapped"}
 
-    # Audit #C7: same pattern as DocuSign webhook above — offload DB to threadpool.
-    try:
-        # D-17: anotada en el sitio común de webhooks entrantes (recepción + auditoría).
-        from app.services.webhooks_entrantes import procesar_de_proveedor
-
-        def _aplicar():
-            with como_organizacion(db, env.organization_id):
-                return procesar_de_proveedor(
-                    db, proveedor="adobe_sign", organization_id=env.organization_id, evento=raw_status,
-                    id_externo=payload.get("webhookNotificationId") if isinstance(payload, dict) else None,
-                    cuerpo=payload, cabeceras=request.headers, ip=ip_del_cliente(request),
-                    funcion=lambda: esign_service.update_envelope_from_webhook(db, env, new_status))
-
-        await run_db(_aplicar)
-        _logger.info(f"[eSign] Adobe Sign webhook: agreement {provider_id} → {new_status}")
-    # intentional: chained re-raise preserves context
-    except (HTTPException, ErrorDeDominio):
-        raise
-    except Exception:
-        _logger.exception(f"[eSign] Adobe webhook processing failed for {provider_id}")
-        raise error_http(500, "webhook_error_procesando", detail="Error procesando webhook Adobe", servicio="Adobe Sign")
-
+    await _aplicar_estado_de_adobe(db, request, env, payload, provider_id, raw_status, new_status)
     return {"status": "ok"}
 
 

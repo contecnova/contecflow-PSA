@@ -488,6 +488,36 @@ async def _presencia_en_ticket(db, cerrojo, usuario, ticket_id: str, modo: str) 
     await presencia.avisar(ticket_id, vivos, tambien_a=usuario.id, ttl=ttl)
 
 
+async def _atender_mensaje_del_cliente(websocket: WebSocket, db, cerrojo: asyncio.Lock, usuario, user_id: str,
+                                       data: str) -> None:
+    """Un mensaje del cliente: ping, marcar leída, presencia en un ticket o mensaje de las bandejas en vivo.
+    Un mensaje malformado o que falla se anota y la conexión sigue."""
+    try:
+        msg = json.loads(data)
+        if msg.get("type") == "ping":
+            await websocket.send_text(json.dumps({"type": "pong"}))
+        elif msg.get("type") == "mark_read" and msg.get("id"):
+            await _en_sesion(cerrojo, _ws_svc.mark_notification_read,
+                             db, msg["id"], user_id)
+        elif msg.get("type") == "ticket_presence" and msg.get("ticket_id"):
+            # Aviso de colision en el service desk (mejoras de
+            # mercado 16-11-2026): quien mira o escribe en un ticket.
+            await _presencia_en_ticket(db, cerrojo, usuario, str(msg["ticket_id"])[:36],
+                                       str(msg.get("mode") or "view"))
+        else:
+            # Bandeja de conversaciones en tiempo real (17-11-2026).
+            from app.services.service_desk import canales_en_vivo
+            from app.services.portal_conversation_service import en_vivo as chat_del_portal
+            en_sesion = lambda fn, *a: _en_sesion(cerrojo, fn, *a)  # noqa: E731
+            if not await canales_en_vivo.mensaje_del_operador(en_sesion, db, usuario, msg):
+                # Chat del portal (24-11-2026): «escribiendo…» del operador.
+                await chat_del_portal.mensaje_del_operador(en_sesion, db, usuario, msg)
+    except (json.JSONDecodeError, KeyError, TypeError) as e:
+        logging.getLogger(__name__).warning(f"WS notifications malformed message: {e}")
+    except Exception as e:
+        logging.getLogger(__name__).error(f"Unexpected error processing ws message: {e}")
+
+
 @router.websocket("/notifications")
 async def ws_notifications(
     websocket: WebSocket,
@@ -553,30 +583,7 @@ async def ws_notifications(
                 while True:
                     # Escuchar mensajes del cliente (ping/pong, mark_read)
                     data = await websocket.receive_text()
-                    try:
-                        msg = json.loads(data)
-                        if msg.get("type") == "ping":
-                            await websocket.send_text(json.dumps({"type": "pong"}))
-                        elif msg.get("type") == "mark_read" and msg.get("id"):
-                            await _en_sesion(cerrojo, _ws_svc.mark_notification_read,
-                                             db, msg["id"], user_id)
-                        elif msg.get("type") == "ticket_presence" and msg.get("ticket_id"):
-                            # Aviso de colision en el service desk (mejoras de
-                            # mercado 16-11-2026): quien mira o escribe en un ticket.
-                            await _presencia_en_ticket(db, cerrojo, usuario, str(msg["ticket_id"])[:36],
-                                                       str(msg.get("mode") or "view"))
-                        else:
-                            # Bandeja de conversaciones en tiempo real (17-11-2026).
-                            from app.services.service_desk import canales_en_vivo
-                            from app.services.portal_conversation_service import en_vivo as chat_del_portal
-                            en_sesion = lambda fn, *a: _en_sesion(cerrojo, fn, *a)  # noqa: E731
-                            if not await canales_en_vivo.mensaje_del_operador(en_sesion, db, usuario, msg):
-                                # Chat del portal (24-11-2026): «escribiendo…» del operador.
-                                await chat_del_portal.mensaje_del_operador(en_sesion, db, usuario, msg)
-                    except (json.JSONDecodeError, KeyError, TypeError) as e:
-                        logging.getLogger(__name__).warning(f"WS notifications malformed message: {e}")
-                    except Exception as e:
-                        logging.getLogger(__name__).error(f"Unexpected error processing ws message: {e}")
+                    await _atender_mensaje_del_cliente(websocket, db, cerrojo, usuario, user_id, data)
             except (WebSocketDisconnect, RuntimeError):
                 # Auditoria 2026-11: si el cliente cierra mientras el sondeo
                 # escribe, Starlette da RuntimeError («not connected») y no
