@@ -16,6 +16,7 @@ activity — New market-leader endpoints:
                              POST /alm/vendors/{id}/scores
   9. What-if Simulation      POST /projects/{id}/simulate
 """
+from app.schemas._enlaces import EnlaceSeguro
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
@@ -75,7 +76,7 @@ class ParseMentionIn(BaseModel):
     content: str
     entity_type: str
     entity_id: str
-    action_url: Optional[str] = None
+    action_url: EnlaceSeguro = None
 
 
 @router.post("/mentions/parse", summary="Parsear @menciones en un texto y enviar notificaciones", tags=["Mentions"])

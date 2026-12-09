@@ -1,6 +1,7 @@
 """
 integrations_hub.py — Endpoints para Slack, Teams y Jira.
 """
+from app.schemas._enlaces import UrlHttp, UrlHttpOpcional
 import logging
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Body, Query, Request
 from sqlalchemy.orm import Session
@@ -29,23 +30,23 @@ router = APIRouter(tags=["integrations-hub"])
 
 # ── Schemas ────────────────────────────────────────────────────────────────────
 class SlackTestIn(BaseModel):
-    webhook_url: str
+    webhook_url: UrlHttp
     message:     Optional[str] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
 
 class TeamsTestIn(BaseModel):
-    webhook_url: str
+    webhook_url: UrlHttp
     message:     Optional[str] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
 
 class JiraTestIn(BaseModel):
     # Segunda auditoria 2026-11 (#23): sin datos se prueba la conexion guardada
     # de la organizacion; sin token, el guardado con la URL/email del cuerpo.
-    base_url:  Optional[str] = None
+    base_url:  UrlHttpOpcional = None
     email:     Optional[str] = None
     api_token: Optional[str] = None
 
 class JiraConfigHubIn(BaseModel):
     name:        Optional[str] = None
-    base_url:    str
+    base_url:    UrlHttp
     email:       str
     api_token:   Optional[str] = None   # vacio = conservar el guardado
     project_key: Optional[str] = None

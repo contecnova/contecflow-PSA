@@ -1,4 +1,5 @@
 import json
+from app.schemas._enlaces import EnlaceSeguro
 import logging
 from typing import Optional, Any, List
 
@@ -154,4 +155,4 @@ class DecisionIn(BaseModel):
     decision: str = Field(..., description="Decisión del aprobador (approve, reject, delegate)")
     note: Optional[str] = Field(None, description="Comentario o justificación de la decisión")
     delegate_to: Optional[str] = Field(None, description="ID del usuario al que se delega la decisión")
-    attachment_url: Optional[str] = Field(None, description="URL del documento adjunto como evidencia")
+    attachment_url: EnlaceSeguro = Field(None, description="URL del documento adjunto como evidencia")

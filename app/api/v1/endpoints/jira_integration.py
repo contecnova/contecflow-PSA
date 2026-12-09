@@ -25,6 +25,7 @@ La conexion de las tareas de proyecto (`/jira/*`) es la fila con
 """
 from __future__ import annotations
 
+from app.schemas._enlaces import UrlHttp
 import json
 import logging
 from typing import Optional
@@ -67,7 +68,7 @@ router = APIRouter(prefix="/integrations/jira", tags=["Jira Integration"])
 
 class JiraConfigIn(BaseModel):
     name: str
-    jira_base_url: str
+    jira_base_url: UrlHttp
     jira_email: str
     jira_api_token: str          # plain text; service layer encrypts on store
     jira_project_key: str

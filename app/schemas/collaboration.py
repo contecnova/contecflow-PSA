@@ -1,4 +1,5 @@
 """Pydantic schemas for collaboration domain."""
+from app.schemas._enlaces import EnlaceSeguro, UrlHttpOpcional
 from datetime import datetime
 from typing import List, Optional
 
@@ -26,7 +27,7 @@ class WorkspaceOut(BaseModel):
 
 class WorkspaceUpdate(BaseModel):
     name: Optional[str] = Field(None, description="Nuevo nombre del workspace")
-    icon_url: Optional[str] = Field(None, description="Nueva URL del icono")
+    icon_url: EnlaceSeguro = Field(None, description="Nueva URL del icono")
     primary_color: Optional[str] = Field(None, description="Nuevo color primario en hexadecimal")
     settings: Optional[dict] = Field(None, description="Nueva configuración del workspace")
 
@@ -351,7 +352,7 @@ class IntegrationOut(BaseModel):
 class WebhookCreate(BaseModel):
     direction: str = Field("incoming", description="Dirección del webhook (incoming, outgoing)")
     name: str = Field(..., description="Nombre descriptivo del webhook")
-    url: Optional[str] = Field(None, description="URL destino para webhooks salientes")
+    url: UrlHttpOpcional = Field(None, description="URL destino para webhooks salientes")
     target_channel_id: Optional[str] = Field(None, description="ID del canal destino para webhooks entrantes")
     events: List[str] = Field([], description="Eventos a los que se suscribe el webhook")
 

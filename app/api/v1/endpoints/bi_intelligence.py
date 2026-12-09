@@ -5,6 +5,7 @@ and scheduled delivery operations.
 """
 from __future__ import annotations
 
+from app.schemas._enlaces import UrlHttpOpcional
 import asyncio
 import json
 import logging
@@ -337,8 +338,8 @@ class DeliveryScheduleCreateIn(BaseModel):
     frequency: str = Field("daily", pattern="^(hourly|daily|weekly|monthly)$")
     cron_expression: Optional[str] = Field(None, max_length=100)
     export_format: str = Field("xlsx", pattern="^(json|csv|xlsx|pdf)$")
-    slack_webhook_url: Optional[str] = Field(None, max_length=500)
-    teams_webhook_url: Optional[str] = Field(None, max_length=500)
+    slack_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
+    teams_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
     is_active: bool = True
     send_only_on_change: bool = False
 
@@ -351,8 +352,8 @@ class DeliveryScheduleUpdateIn(BaseModel):
     recipients: Optional[list[str]] = None
     frequency: Optional[str] = Field(None, pattern="^(hourly|daily|weekly|monthly)$")
     export_format: Optional[str] = Field(None, pattern="^(json|csv|xlsx|pdf)$")
-    slack_webhook_url: Optional[str] = Field(None, max_length=500)
-    teams_webhook_url: Optional[str] = Field(None, max_length=500)
+    slack_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
+    teams_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
     is_active: Optional[bool] = None
     send_only_on_change: Optional[bool] = None
 

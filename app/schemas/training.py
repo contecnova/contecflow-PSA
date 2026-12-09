@@ -1,4 +1,5 @@
 from datetime import date
+from app.schemas._enlaces import EnlaceSeguro
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -12,7 +13,7 @@ class CourseIn(BaseModel):
     provider: Optional[str] = Field(None, description="Proveedor o plataforma que imparte el curso")
     category: Optional[str] = Field(None, description="Categoría temática del curso")
     duration_h: Optional[float] = Field(None, description="Duración del curso en horas")
-    url: Optional[str] = Field(None, description="URL de acceso al curso")
+    url: EnlaceSeguro = Field(None, description="URL de acceso al curso")
     cost: Optional[float] = Field(None, description="Coste del curso")
 
 
@@ -35,5 +36,5 @@ class CertificationIn(BaseModel):
     cert_id: Optional[str] = Field(None, description="Identificador único de la certificación")
     obtained_at: Optional[date] = Field(None, description="Fecha de obtención de la certificación")
     expires_at: Optional[date] = Field(None, description="Fecha de expiración de la certificación")
-    url: Optional[str] = Field(None, description="URL de verificación de la certificación")
+    url: EnlaceSeguro = Field(None, description="URL de verificación de la certificación")
     notes: Optional[str] = Field(None, description="Notas adicionales sobre la certificación")

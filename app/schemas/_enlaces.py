@@ -38,3 +38,23 @@ def validar_enlace(valor: Optional[str]) -> Optional[str]:
 
 
 EnlaceSeguro = Annotated[Optional[str], AfterValidator(validar_enlace)]
+
+
+def validar_url_http(valor: Optional[str]) -> Optional[str]:
+    """Una URL de destino (webhook, API, reunión): obligatoriamente ``http://`` o ``https://`` con host.
+
+    PENDIENTE 55 [A2]: 41 campos ``*_url`` de los esquemas de entrada eran texto libre. La comprobación SSRF
+    completa (IP global, sin credenciales, cada redirección) la hace ``app.core.outbound_url`` al llamar.
+    """
+    if valor is None:
+        return None
+    limpio = re.sub(r"[\x00-\x1f]", "", valor.strip())
+    if not limpio:
+        return None
+    if not re.match(r"^https?://[^/\s?#]+", limpio, re.IGNORECASE):
+        raise ValueError("La URL debe empezar por http:// o https:// y llevar un servidor")
+    return limpio
+
+
+UrlHttp = Annotated[str, AfterValidator(validar_url_http)]
+UrlHttpOpcional = Annotated[Optional[str], AfterValidator(validar_url_http)]

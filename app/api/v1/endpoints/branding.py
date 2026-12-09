@@ -5,6 +5,7 @@
 # `routers/`, no la ruta del fichero.
 from __future__ import annotations
 
+from app.schemas._enlaces import EnlaceSeguro
 import json
 from typing import Dict, Optional
 
@@ -26,8 +27,8 @@ router = APIRouter()
 class BrandingUpdate(BaseModel):
     app_name: Optional[str] = None
     tagline: Optional[str] = None
-    logo_url: Optional[str] = None
-    favicon_url: Optional[str] = None
+    logo_url: EnlaceSeguro = None
+    favicon_url: EnlaceSeguro = None
     primary_color: Optional[str] = None
     secondary_color: Optional[str] = None
     accent_color: Optional[str] = None
@@ -35,12 +36,12 @@ class BrandingUpdate(BaseModel):
     text_color: Optional[str] = None
     custom_domain: Optional[str] = None
     support_email: Optional[str] = None
-    privacy_url: Optional[str] = None
-    terms_url: Optional[str] = None
+    privacy_url: EnlaceSeguro = None
+    terms_url: EnlaceSeguro = None
     welcome_message: Optional[str] = None
-    login_background_url: Optional[str] = None
+    login_background_url: EnlaceSeguro = None
     footer_text: Optional[str] = None
-    help_url: Optional[str] = None
+    help_url: EnlaceSeguro = None
     hide_powered_by: Optional[bool] = None
     enable_portal: Optional[bool] = None
     enable_ai: Optional[bool] = None

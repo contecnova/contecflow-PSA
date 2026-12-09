@@ -1,6 +1,7 @@
 """Esquemas de `/suppliers` (proveedores y externalizacion, migracion 189)."""
 from __future__ import annotations
 
+from app.schemas._enlaces import EnlaceSeguro, UrlHttp
 from datetime import date
 from typing import Any, List, Literal, Optional
 
@@ -36,12 +37,12 @@ class Clasificacion(BaseModel):
     category: Optional[CategoriaDeFabricante] = Field(None, description="Categoría como fabricante (ALM)")
     support_email: Optional[str] = Field(None, max_length=200, description="Correo de soporte")
     support_phone: Optional[str] = Field(None, max_length=50, description="Teléfono de soporte")
-    support_url: Optional[str] = Field(None, max_length=500, description="Web de soporte")
+    support_url: EnlaceSeguro = Field(None, max_length=500, description="Web de soporte")
     account_manager: Optional[str] = Field(None, max_length=200, description="Gestor de la cuenta en el tercero")
     account_number: Optional[str] = Field(None, max_length=100, description="Nº de cliente en el tercero")
     internal_owner_id: Optional[str] = Field(None, description="Responsable interno del proveedor")
     legal_name: Optional[str] = Field(None, description="Razón social")
-    website: Optional[str] = Field(None, description="Web")
+    website: EnlaceSeguro = Field(None, description="Web")
     address: Optional[str] = Field(None, description="Dirección")
     data_access: Optional[bool] = Field(None, description="Accede a datos personales (exige DPA art. 28)")
     data_categories: Optional[str] = Field(None, description="Categorías de datos a las que accede")
@@ -198,7 +199,7 @@ class TareasDelPaquete(BaseModel):
 
 class AdjuntoEnlace(BaseModel):
     name: Optional[str] = Field(None, max_length=255)
-    url: str = Field(..., min_length=8, max_length=1000, description="Enlace http(s) a la evidencia")
+    url: UrlHttp = Field(..., min_length=8, max_length=1000, description="Enlace http(s) a la evidencia")
 
 
 class InformeIn(BaseModel):

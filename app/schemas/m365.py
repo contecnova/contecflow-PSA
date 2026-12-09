@@ -1,4 +1,5 @@
 from datetime import datetime
+from app.schemas._enlaces import UrlHttpOpcional
 from typing import List, Optional
 from pydantic import BaseModel, Field
 
@@ -15,7 +16,7 @@ class TeamsNotification(BaseModel):
     title: str = Field(..., description="Título de la notificación en Teams")
     text: str = Field(..., description="Texto de la notificación")
     color: str = Field("0078D4", description="Color de la tarjeta en formato hexadecimal")
-    webhook_url: Optional[str] = Field(None, description="URL del webhook de Teams destino")
+    webhook_url: UrlHttpOpcional = Field(None, description="URL del webhook de Teams destino")
 
 class MilestoneSyncRequest(BaseModel):
     user_upn: str = Field(..., description="UPN del usuario al que sincronizar los hitos")

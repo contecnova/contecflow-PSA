@@ -17,6 +17,7 @@ When NO provider keys are configured:
   - Envelopes are created in "manual" mode — NexusPM manages state only.
 """
 
+from app.schemas._enlaces import UrlHttpOpcional
 import logging
 from datetime import datetime
 from typing import List, Optional
@@ -228,10 +229,10 @@ class ESignConfigIn(BaseModel):
     docusign_integration_key: Optional[str] = None
     docusign_secret_key:      Optional[str] = None
     docusign_account_id:      Optional[str] = None
-    docusign_base_url:        Optional[str] = None
+    docusign_base_url:        UrlHttpOpcional = None
     adobe_sign_client_id:     Optional[str] = None
     adobe_sign_client_secret: Optional[str] = None
-    adobe_sign_base_url:      Optional[str] = None
+    adobe_sign_base_url:      UrlHttpOpcional = None
 
 
 @router.get("/config", summary="Leer configuración de proveedores de firma")

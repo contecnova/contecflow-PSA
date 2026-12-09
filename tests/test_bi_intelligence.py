@@ -67,7 +67,7 @@ def test_bi_delivery_send_only_on_change_and_diff(client, admin_token, monkeypat
         _ = (db, organization_id, clave, errores)
         return report_state["columns"], report_state["rows"]
 
-    def _fake_send_email(recipients, subject, body_html, adjunto=None):
+    def _fake_send_email(recipients, subject, body_html, adjunto=None, servidor=None):
         _ = (recipients, subject, body_html, adjunto)
         send_calls["email"] += 1
         return True

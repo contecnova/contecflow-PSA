@@ -13,6 +13,7 @@ numero 1 de la auditoria.
 **Los paths no han cambiado.** ABAC y GRC derivan el modulo de la ruta, asi que
 tocarlos alteraria los permisos en silencio.
 """
+from app.schemas._enlaces import EnlaceSeguro
 from fastapi import APIRouter, Depends, Body, Response
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -89,7 +90,7 @@ class OrgUpdate(BaseModel):
     timezone: Optional[str] = None
     locale: Optional[str] = None
     primary_color: Optional[str] = None
-    logo_url: Optional[str] = None
+    logo_url: EnlaceSeguro = None
     require_mfa: Optional[bool] = None
     domain: Optional[str] = None
     suspension_reason: Optional[str] = None

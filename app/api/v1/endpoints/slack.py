@@ -13,6 +13,7 @@ numero 1 de la auditoria.
 **Los paths no han cambiado.** ABAC y GRC derivan el modulo de la ruta, asi que
 tocarlos alteraria los permisos en silencio.
 """
+from app.schemas._enlaces import UrlHttpOpcional
 from fastapi import APIRouter, Depends, Body
 from sqlalchemy.orm import Session
 from typing import Optional, List
@@ -42,7 +43,7 @@ class SlackConfigCreate(BaseModel):
     platform: str = "slack"
     workspace_name: Optional[str] = None
     bot_token: Optional[str] = None
-    webhook_url: Optional[str] = None
+    webhook_url: UrlHttpOpcional = None
     default_channel: str = "#contecflow-alerts"
     subscriptions: Optional[List[str]] = None
 

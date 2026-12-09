@@ -1,4 +1,5 @@
 from typing import Literal, Optional, List
+from app.schemas._enlaces import UrlHttp, UrlHttpOpcional
 from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator
 from app.core.config import settings
@@ -22,14 +23,14 @@ class PermissionUpdate(BaseModel):
 
 class WebhookCreate(BaseModel):
     name: str = Field(..., description="Nombre descriptivo del webhook")
-    url: str = Field(..., description="URL HTTPS destino del webhook")
+    url: UrlHttp = Field(..., description="URL HTTPS destino del webhook")
     secret: Optional[str] = Field(None, description="Secreto compartido para firmar las peticiones")
     events: List[str] = Field(..., description="Lista de eventos a los que se suscribe")
     project_id: Optional[str] = Field(None, description="ID del proyecto si el webhook es específico")
 
 class WebhookUpdate(BaseModel):
     name: Optional[str] = Field(None, description="Nuevo nombre del webhook")
-    url: Optional[str] = Field(None, description="Nueva URL destino")
+    url: UrlHttpOpcional = Field(None, description="Nueva URL destino")
     secret: Optional[str] = Field(None, description="Nuevo secreto compartido")
     events: Optional[List[str]] = Field(None, description="Nueva lista de eventos suscritos")
     is_active: Optional[bool] = Field(None, description="Activa o desactiva el webhook")

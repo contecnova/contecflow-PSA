@@ -63,8 +63,14 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
   POST; el estado de rotación de secretos (dato de la plataforma) pide `integraciones.administrar`; abrir un hilo
   antiguo del portal marcaba leídos los mensajes de todos los proyectos del cliente (ahora solo los del hilo); la
   caducidad de solicitudes de seguridad y la sincronización de la matriz GRC global dejan rastro en la cadena.
+- URLs de entrada con esquema validado: 34 campos `*_url` de 16 esquemas eran texto libre. Los que se pintan como
+  enlace o imagen (marca, logo, favicon, privacidad, ayuda, web y soporte de proveedor, cursos, adjuntos, iconos,
+  menciones, portal de desarrolladores) usan `EnlaceSeguro` (http(s) o ruta propia; rechaza `javascript:`, `data:`,
+  `file:`); los destinos a los que se llama (webhooks de empresa, Slack, Teams, Jira, DocuSign, Adobe Sign, reuniones,
+  entregas BI) usan `UrlHttp` (http(s) con servidor). Vigilante `tests/test_urls_validadas_p55.py`.
 - Estado del canal SMS: «configurado» mira la credencial de Twilio de la empresa (antes solo el `.env`).
-- **Avisos al actualizar**: `GET /analytics/narrative` ignora `force_refresh` (usar el POST nuevo); un empleado
+- **Avisos al actualizar**: un `*_url` con otro esquema (o, en webhooks e integraciones, sin `http(s)://servidor`)
+  ahora responde 422. `GET /analytics/narrative` ignora `force_refresh` (usar el POST nuevo); un empleado
   externo sin `divisas.usar` ya no convierte por GET. `GET /sd/predictive/scan` y `GET /accounting/xero/contacts?import_to_contecflow=true` ya no
   escriben (405 y solo lectura); usar los POST nuevos. En las búsquedas, `%` y `_` ahora son texto literal (antes comodines). El correo propio ya
   no cambia al guardar el perfil (tampoco el de un administrador): hay que abrir el enlace que llega al correo nuevo;

@@ -15,6 +15,7 @@ OAuth2 flow (can be called by third-party apps):
   POST   /developer/token/revoke    — revoke a token
   GET    /developer/userinfo        — return current user profile (token auth)
 """
+from app.schemas._enlaces import EnlaceSeguro
 import json
 import secrets
 from datetime import datetime, timezone
@@ -41,7 +42,7 @@ router = APIRouter(prefix="/developer", tags=["Developer Portal"])
 class AppCreateIn(BaseModel):
     name: str
     description: Optional[str] = None
-    homepage_url: Optional[str] = None
+    homepage_url: EnlaceSeguro = None
     redirect_uris: list[str] = []
     scopes: list[str] = ["read"]
 
@@ -49,7 +50,7 @@ class AppCreateIn(BaseModel):
 class AppUpdateIn(BaseModel):
     name: Optional[str] = None
     description: Optional[str] = None
-    homepage_url: Optional[str] = None
+    homepage_url: EnlaceSeguro = None
     redirect_uris: Optional[list[str]] = None
     scopes: Optional[list[str]] = None
     is_active: Optional[bool] = None

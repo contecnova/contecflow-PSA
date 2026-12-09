@@ -9,6 +9,7 @@ Los servicios no confirman: confirma la ruta.
 """
 from __future__ import annotations
 
+from app.schemas._enlaces import UrlHttp
 from app.db.buscar_texto import contiene
 from typing import List, Optional
 
@@ -119,7 +120,7 @@ class PreguntaIn(BaseModel):
 
 
 class BotIn(BaseModel):
-    meeting_url: str = Field(..., max_length=1000)
+    meeting_url: UrlHttp = Field(..., max_length=1000)
     title: Optional[str] = Field(None, max_length=255)
     join_at: Optional[str] = None
     project_id: Optional[str] = None
