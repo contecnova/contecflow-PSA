@@ -28,10 +28,15 @@ def _plazo() -> float:
 
 
 def http(metodo: str, url: str, *, plataforma: str, **kw) -> httpx.Response:
-    """Petición con errores con código (credencial, no encontrado, no responde)."""
+    """Petición con errores con código (credencial, no encontrado, no responde).
+
+    PENDIENTE 47: 429/503 con `Retry-After` se reintentan (`app/core/reintentos_http.py`): Graph,
+    Zoom y Meet limitan así; antes el primer 429 era `conector_rechazado`.
+    """
+    from app.core.reintentos_http import con_reintentos
     try:
         with httpx.Client(timeout=_plazo(), transport=_transporte, follow_redirects=True) as c:
-            r = c.request(metodo, url, **kw)
+            r = con_reintentos(lambda: c.request(metodo, url, **kw), que=plataforma)
     except httpx.HTTPError as exc:
         raise ErrorConCodigo("conector_no_responde", detail=f"{plataforma}: {exc}") from exc
     if r.status_code in (401, 403):

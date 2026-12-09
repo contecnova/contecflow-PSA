@@ -586,3 +586,36 @@ def test_bot_en_el_calendario_activado_por_defecto(db):
     from app.services.reuniones.servicio import preferencias
     u = db.query(User).filter(User.id == "admin-test-id").first()
     assert preferencias(db, u)["bot_for_my_calendar"] is True
+
+
+def test_teams_terminadas_recorre_paginas_y_reintenta_el_429(db, monkeypatch):
+    """PENDIENTE 47: `calendarView` con `@odata.nextLink` (antes solo los 50 primeros) y 429 con Retry-After."""
+    from app.core import reintentos_http
+    from app.services.reuniones.conectores import teams
+    esperas = []
+    monkeypatch.setattr(reintentos_http, "dormir", esperas.append)
+    monkeypatch.setattr(teams, "token", lambda db, org: "tk")
+    llamadas = {"cal": 0}
+    base = teams._graph()
+
+    def calendario(req):
+        llamadas["cal"] += 1
+        if llamadas["cal"] == 1:
+            return httpx.Response(429, headers={"Retry-After": "2"}, json={"error": {"code": "TooManyRequests"}})
+        if "skiptoken" not in str(req.url):
+            return httpx.Response(200, json={"value": [{"subject": "Sin enlace", "isOnlineMeeting": False}],
+                                             "@odata.nextLink": f"{base}/users/pm@test.com/calendarView?$skiptoken=p2"})
+        return httpx.Response(200, json={"value": [{"subject": "Revisión", "isOnlineMeeting": True,
+                                                    "onlineMeeting": {"joinUrl": "https://teams.microsoft.com/l/y"},
+                                                    "organizer": {"emailAddress": {"address": "pm@test.com"}}}]})
+    reunion = {"id": "MSo2", "subject": "Revisión", "startDateTime": "2026-12-09T09:00:00Z",
+               "endDateTime": "2026-12-09T09:30:00Z", "joinWebUrl": "https://teams.microsoft.com/l/y",
+               "participants": {"organizer": {"upn": "pm@test.com"}}}
+    _transporte(monkeypatch, {
+        "calendarView": calendario,
+        "/content": httpx.Response(200, text=_VTT),
+        "/transcripts": httpx.Response(200, json={"value": [{"id": "T9"}]}),
+        "onlineMeetings?$filter": httpx.Response(200, json={"value": [reunion]}),
+    })
+    imps = teams.terminadas_de(db, "1", "pm@test.com")
+    assert [i.external_id for i in imps] == ["MSo2:T9"] and esperas == [2.0] and llamadas["cal"] == 3

@@ -82,12 +82,16 @@ class RecallBots(ProveedorDeBots):
 
     def _http(self, metodo: str, ruta: str, **kw):
         cabeceras = {"Authorization": f"Token {self.api_key}", "Accept": "application/json"}
+        # PENDIENTE 47: Recall limita por clave y responde 429 con `Retry-After`; se reintenta.
+        from app.core.reintentos_http import con_reintentos
         try:
             if self._cliente is not None:
-                r = self._cliente.request(metodo, f"{self.base}{ruta}", headers=cabeceras, **kw)
+                r = con_reintentos(lambda: self._cliente.request(metodo, f"{self.base}{ruta}", headers=cabeceras, **kw),
+                                   que="Recall")
             else:
                 with httpx.Client(timeout=_plazo()) as c:
-                    r = c.request(metodo, f"{self.base}{ruta}", headers=cabeceras, **kw)
+                    r = con_reintentos(lambda: c.request(metodo, f"{self.base}{ruta}", headers=cabeceras, **kw),
+                                       que="Recall")
         except httpx.HTTPError as exc:
             raise ErrorDeBot("conector_no_responde", str(exc)) from exc
         if r.status_code in (401, 403):

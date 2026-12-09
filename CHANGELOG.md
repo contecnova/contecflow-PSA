@@ -268,6 +268,8 @@ código listo para meter la credencial. Tabla medida en
   CLI de Python y fallaba. El tiempo máximo es el ajuste `WHISPER_LOCAL_TIMEOUT_SEGUNDOS` (antes, 300 s fijos). Un
   servidor Whisper con la API de OpenAI se usa con el proveedor `openai` y `OPENAI_API_URL`; está en
   `tests/docker`, perfil `stt`.
+- **Reuniones.** Los conectores de Teams, Zoom y Meet y los bots de Recall reintentan el 429 con `Retry-After`. Teams
+  lee el calendario entero siguiendo `@odata.nextLink`; antes llegaban como mucho 50 eventos.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

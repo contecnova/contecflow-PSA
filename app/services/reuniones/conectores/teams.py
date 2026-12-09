@@ -51,6 +51,24 @@ def _get(tk: str, ruta: str, **kw):
                 headers={"Authorization": f"Bearer {tk}"}, **kw)
 
 
+def _todos(tk: str, ruta: str) -> list:
+    """Los `value` de todas las páginas (`@odata.nextLink` del mismo origen; tope `CONECTOR_MAX_PAGINAS`).
+
+    PENDIENTE 47: antes solo la primera página (50 eventos del calendario).
+    """
+    from app.core.config import settings
+    from app.core.outbound_url import mismo_origen
+    datos = _get(tk, ruta).json()
+    valores = list(datos.get("value") or [])
+    for _ in range(int(settings.CONECTOR_MAX_PAGINAS) - 1):
+        siguiente = datos.get("@odata.nextLink")
+        if not siguiente or not mismo_origen(_graph(), siguiente):
+            break
+        datos = _get(tk, siguiente).json()
+        valores += datos.get("value") or []
+    return valores
+
+
 def _reunion_por_url(tk: str, organizador: str, join_url: str) -> Optional[dict]:
     filtro = quote(f"JoinWebUrl eq '{join_url}'", safe="")
     datos = _get(tk, f"/users/{quote(organizador, safe='@')}/onlineMeetings?$filter={filtro}").json()
@@ -90,10 +108,10 @@ def terminadas_de(db: Session, org: Optional[str], correo: str, horas: int = 24)
     ahora = datetime.now(timezone.utc)
     desde = (ahora - timedelta(hours=horas)).strftime("%Y-%m-%dT%H:%M:%SZ")
     hasta = ahora.strftime("%Y-%m-%dT%H:%M:%SZ")
-    eventos = _get(tk, f"/users/{quote(correo, safe='@')}/calendarView?startDateTime={desde}&endDateTime={hasta}"
-                       "&$select=subject,start,end,isOnlineMeeting,onlineMeeting,organizer&$top=50").json()
+    eventos = _todos(tk, f"/users/{quote(correo, safe='@')}/calendarView?startDateTime={desde}&endDateTime={hasta}"
+                         "&$select=subject,start,end,isOnlineMeeting,onlineMeeting,organizer&$top=50")
     salida = []
-    for ev in eventos.get("value") or []:
+    for ev in eventos:
         url = ((ev.get("onlineMeeting") or {}).get("joinUrl"))
         if not ev.get("isOnlineMeeting") or not url:
             continue
