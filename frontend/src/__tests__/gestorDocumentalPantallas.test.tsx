@@ -202,18 +202,6 @@ describe('un solo explorador en todas partes', () => {
 
 describe('i18n del bloque documentos', () => {
   const grupo = (d: unknown) => (d as Record<string, Record<string, string>>).documentos
-  it('las mismas claves en es, en y zh, traducidas y con las mismas variables', () => {
-    const claves = Object.keys(grupo(es)).sort()
-    expect(claves.length).toBeGreaterThan(300)
-    expect(Object.keys(grupo(en)).sort()).toEqual(claves)
-    expect(Object.keys(grupo(zh)).sort()).toEqual(claves)
-    const vars = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort()
-    for (const k of claves) {
-      expect(vars(grupo(en)[k]), `en ${k}`).toEqual(vars(grupo(es)[k]))
-      expect(vars(grupo(zh)[k]), `zh ${k}`).toEqual(vars(grupo(es)[k]))
-    }
-    expect(grupo(en).subtitulo).not.toBe(grupo(es).subtitulo)
-  })
   it('cada clave estática usada en las pantallas existe', () => {
     const ficheros = [
       ...fs.readdirSync(path.join(raiz, 'components/documentos')).filter(f => f.endsWith('.tsx')).map(f => `components/documentos/${f}`),

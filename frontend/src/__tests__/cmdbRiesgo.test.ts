@@ -13,12 +13,6 @@ import zh from '../i18n/langs/zh.mjs'
 
 type Dic = Record<string, unknown>
 
-/** Rutas de todas las hojas de un objeto (`a.b.c`). */
-function hojas(o: unknown, prefijo = ''): string[] {
-  if (!o || typeof o !== 'object') return [prefijo]
-  return Object.entries(o as Dic).flatMap(([k, v]) => hojas(v, prefijo ? `${prefijo}.${k}` : k))
-}
-
 const DICCIONARIOS = { es, en, zh } as unknown as Record<string, Dic>
 const SRC = resolve(__dirname, '..')
 const leer = (...ruta: string[]) => readFileSync(resolve(SRC, ...ruta), 'utf8')
@@ -32,29 +26,6 @@ const CODIGOS = [
 const TIPOS_NUEVOS = ['sw_vm_trendmicro', 'sw_vm_defender', 'sw_vm_qualys', 'sw_vm_tenable', 'sw_vm_rapid7', 'sw_siem']
 
 describe('Índice de riesgo y gestión de vulnerabilidades', () => {
-  it('es, en y zh tienen las mismas claves en `swr` y ninguna vacía', () => {
-    const base = hojas(DICCIONARIOS.es.swr).sort()
-    expect(base.length).toBeGreaterThan(300)
-    for (const lang of ['en', 'zh']) {
-      expect(hojas(DICCIONARIOS[lang].swr).sort(), lang).toEqual(base)
-    }
-    for (const lang of ['es', 'en', 'zh']) {
-      const swr = DICCIONARIOS[lang].swr as Dic
-      for (const ruta of base) {
-        const valor = ruta.split('.').reduce<unknown>((o, k) => (o as Dic)[k], swr)
-        expect(typeof valor === 'string' && valor.trim().length > 0, `${lang}: swr.${ruta}`).toBe(true)
-      }
-    }
-  })
-
-  it('el chino no es una copia del inglés', () => {
-    const en_ = DICCIONARIOS.en.swr as Dic
-    const zh_ = DICCIONARIOS.zh.swr as Dic
-    const iguales = Object.keys(en_).filter(k => typeof en_[k] === 'string' && en_[k] === zh_[k] && /[a-z]{4,}/.test(String(en_[k])))
-    // Solo nombres propios o técnicos pueden coincidir.
-    expect(iguales.length).toBeLessThan(10)
-  })
-
   it('los errores `err_srv.swr_*` existen en los tres idiomas (con el texto en castellano acordado)', () => {
     for (const lang of ['es', 'en', 'zh']) {
       const err = (DICCIONARIOS[lang] as Record<string, Dic>).err_srv

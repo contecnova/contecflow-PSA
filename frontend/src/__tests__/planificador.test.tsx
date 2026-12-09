@@ -130,14 +130,6 @@ describe('Planificador', () => {
 })
 
 describe('Textos de la revisión 173', () => {
-  it('los tres idiomas tienen las mismas claves de planificador y cartera', () => {
-    for (const ns of ['planificador', 'cartera'] as const) {
-      const base = Object.keys((es as Record<string, Record<string, string>>)[ns]).sort()
-      expect(Object.keys((en as Record<string, Record<string, string>>)[ns]).sort()).toEqual(base)
-      expect(Object.keys((zh as Record<string, Record<string, string>>)[ns]).sort()).toEqual(base)
-    }
-  })
-
   it('sin emojis ni textos que empiecen por «+ »', () => {
     const emoji = /\p{Extended_Pictographic}/u
     for (const lang of [es, en, zh] as Record<string, Record<string, string>>[]) {

@@ -108,13 +108,6 @@ describe('/preguntar usa las piezas comunes del chat', () => {
 
 describe('i18n del grupo analitica', () => {
   const grupo = (d: unknown) => (d as Record<string, Record<string, string>>).analitica
-  it('las mismas claves en es, en y zh, y traducidas', () => {
-    const claves = Object.keys(grupo(es)).sort()
-    expect(claves.length).toBeGreaterThan(200)
-    expect(Object.keys(grupo(en)).sort()).toEqual(claves)
-    expect(Object.keys(grupo(zh)).sort()).toEqual(claves)
-    expect(grupo(en).conversacion_nueva).not.toBe(grupo(es).conversacion_nueva)
-  })
   it('cada clave estática usada en las pantallas existe', () => {
     const dirs = ['components/analitica', 'pages/analitica']
     for (const d of dirs) for (const f of fs.readdirSync(path.join(raiz, d))) {

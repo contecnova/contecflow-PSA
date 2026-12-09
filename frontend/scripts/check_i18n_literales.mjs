@@ -1,7 +1,7 @@
 // Texto visible escrito a pelo en el JSX, que no pasa por `t()`.
 //
 // Por qué hace falta otro medidor de i18n habiendo tres. Los que ya existen
-// —`check_i18n_coverage.mjs`, `check_i18n.mjs`, `check_i18n_no_new_debt.mjs`—
+// —`check_i18n_coverage.mjs` y `check_i18n.mjs` (el antiguo `check_i18n_no_new_debt.mjs` se retiró en el PENDIENTE 55)—
 // comparan los diccionarios entre sí: cuántas claves tiene `es` y cuántas de
 // esas están en `en` y en `zh`. Los tres están al 100 %, y eso es cierto.
 //

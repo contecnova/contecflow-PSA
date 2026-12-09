@@ -144,25 +144,9 @@ frontend/
 
 1. Edita `frontend/src/i18n/langs/es.mjs` — es la fuente de verdad
 2. Añade la clave en el módulo correspondiente (p.ej. `my_module: { my_key: 'Texto ES' }`)
-3. Actualiza el baseline para que el check de deuda no falle:
-   ```bash
-   cd frontend && node --input-type=module <<'EOF'
-   import { APP_TRANSLATIONS, getAllKeys } from './src/i18n/appTranslations.mjs'
-   const allKeys = getAllKeys()
-   const result = { generatedAt: new Date().toISOString(), totalKeys: allKeys.length, perLanguage: {} }
-   for (const [lang, pack] of Object.entries(APP_TRANSLATIONS)) {
-     let missing = 0
-     for (const entry of allKeys) {
-       if (!(entry.key in (pack[entry.module] || {}))) missing++
-     }
-     result.perLanguage[lang] = missing
-   }
-   import { writeFileSync } from 'fs'
-   writeFileSync('./scripts/i18n_baseline.json', JSON.stringify(result, null, 2) + '\n')
-   console.log('Baseline updated:', result.perLanguage)
-   EOF
-   ```
-4. Verifica: `npm run check:i18n:no-new-debt` debe devolver `es: 0`
+3. Añade la misma clave en `en.mjs` y `zh.mjs`, traducida (no copiada del castellano).
+4. Verifica: `npm run check:i18n` (claves que faltan o sobran, vacías y chino igual al inglés; PENDIENTE 55) y
+   `npx vitest run src/__tests__/i18nVigilanteDeClaves.test.ts`.
 5. **⚠️ Operadores y valores anidados**: las claves de operadores (p.ej. `op_greater_than`) deben ser strings planos, no objetos `{ greater_than: '...' }`. Si el runtime muestra `op_greater_than.greater_than` en los warnings, la clave está como objeto en lugar de string.
 
 ### 🤖 Añadir una herramienta al agente AI (NexusAgentPage / ai_chat)
@@ -186,7 +170,7 @@ frontend/
 - **E2E (Playwright)**: `tests_e2e/` — usa fixtures de `tests_e2e/conftest.py`
 - Ejecutar backend tests: `pytest tests/ -v`
 - Ejecutar E2E: `BASE_URL=http://localhost:8000 pytest tests_e2e/ -v`
-- Ejecutar i18n check: `cd frontend && npm run check:i18n:no-new-debt`
+- Ejecutar i18n check: `cd frontend && npm run check:i18n`
 
 ### 🔐 Seguridad / autenticación
 
@@ -244,7 +228,7 @@ alembic stamp head  # solo dev, para resolver drift
 # Frontend
 cd frontend
 npm run dev
-npm run check:i18n:no-new-debt
+npm run check:i18n
 npm run build
 npm run lint
 

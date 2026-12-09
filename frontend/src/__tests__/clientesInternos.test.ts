@@ -84,15 +84,6 @@ describe('configuración única', () => {
 })
 
 describe('textos en es, en y zh', () => {
-  it('mismas claves de internos en los tres idiomas y sin vacíos', () => {
-    const claves = Object.keys(IDIOMAS[0][1].internos).sort()
-    expect(claves.length).toBeGreaterThan(100)
-    for (const [lang, d] of IDIOMAS) {
-      expect(Object.keys(d.internos).sort(), lang).toEqual(claves)
-      for (const k of claves) expect(d.internos[k], `${lang}.internos.${k}`).toBeTruthy()
-    }
-  })
-
   it('cada clave internos.* usada en las pantallas existe', () => {
     const usadas = new Set<string>()
     for (const f of [...PANTALLAS, 'pages/ClientsPage.tsx']) {

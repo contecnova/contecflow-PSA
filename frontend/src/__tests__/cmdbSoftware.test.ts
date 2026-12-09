@@ -19,12 +19,6 @@ import { SECCIONES_DE_AJUSTES } from '../pages/settings/catalogoDeAjustes'
 
 type Dic = Record<string, unknown>
 
-/** Rutas de todas las hojas de un objeto (`a.b.c`). */
-function hojas(o: unknown, prefijo = ''): string[] {
-  if (!o || typeof o !== 'object') return [prefijo]
-  return Object.entries(o as Dic).flatMap(([k, v]) => hojas(v, prefijo ? `${prefijo}.${k}` : k))
-}
-
 const DICCIONARIOS = { es, en, zh } as unknown as Record<string, Dic>
 
 describe('CMDB de software y vulnerabilidades', () => {
@@ -39,29 +33,6 @@ describe('CMDB de software y vulnerabilidades', () => {
     expect(s).toBeTruthy()
     expect(s?.capacidad).toBe('software.config')
     expect(s?.grupo).toBe('servicedesk')
-  })
-
-  it('es, en y zh tienen las mismas claves en `sw` y ninguna vacía', () => {
-    const base = hojas(DICCIONARIOS.es.sw).sort()
-    expect(base.length).toBeGreaterThan(300)
-    for (const lang of ['en', 'zh']) {
-      expect(hojas(DICCIONARIOS[lang].sw).sort(), lang).toEqual(base)
-    }
-    for (const lang of ['es', 'en', 'zh']) {
-      const sw = DICCIONARIOS[lang].sw as Dic
-      for (const ruta of base) {
-        const valor = ruta.split('.').reduce<unknown>((o, k) => (o as Dic)[k], sw)
-        expect(typeof valor === 'string' && valor.trim().length > 0, `${lang}: sw.${ruta}`).toBe(true)
-      }
-    }
-  })
-
-  it('el chino no es una copia del inglés', () => {
-    const en_ = DICCIONARIOS.en.sw as Dic
-    const zh_ = DICCIONARIOS.zh.sw as Dic
-    const iguales = Object.keys(en_).filter(k => typeof en_[k] === 'string' && en_[k] === zh_[k] && /[a-z]{4,}/.test(String(en_[k])))
-    // Solo nombres propios o técnicos (TLS, CVSS, nginx…) pueden coincidir.
-    expect(iguales.length).toBeLessThan(10)
   })
 
   // 19-11-2026: ningún módulo lleva botón «Configurar»; en su lugar, avisos contextuales.

@@ -3,7 +3,7 @@
 // si alguien los lanzaba a mano; ningún test los ejecutaba. Aquí, en la suite:
 //   · check_i18n_traducido: nada nuevo copiado del castellano (operador es/en/zh y los 8 idiomas del portal), ningún
 //     literal nuevo fuera de t(), ninguna clave pedida a t() sin definir, ni claves que falten o sobren en el portal;
-//   · check_i18n_coverage: en y zh al 100 % de las claves de es;
+//   · check_i18n: es, en y zh con las mismas claves, ninguna vacía y el chino sin copiar del inglés (PENDIENTE 55);
 //   · check_i18n_variables: las mismas variables en los tres idiomas;
 //   · check_i18n_duplicates: ninguna clave declarada dos veces (JavaScript descarta en silencio la primera);
 //   · check_i18n_claves_sin_definir: ninguna t('x.y') sin su clave.
@@ -29,9 +29,12 @@ describe('vigilante unificado de traducciones', () => {
     expect(r.ok).toBe(true)
   }, 300_000)
 
-  it('en y zh cubren todas las claves de es', () => {
-    const r = correr('check_i18n_coverage')
-    expect(r.salida).not.toMatch(/faltan [1-9]/)
+  // PENDIENTE 55 [A4]: una sola comprobación para todas las claves; sustituye a las copias por módulo («mismas claves
+  // en X y ninguna vacía», «el chino no es una copia del inglés») que había en cmdbRiesgo, cmdbSoftware, sdMercado,
+  // clientesInternos, planificador, motorAnaliticoPantallas y gestorDocumentalPantallas.
+  it('es, en y zh con las mismas claves, ninguna vacía y el chino sin copiar del inglés', () => {
+    const r = correr('check_i18n')
+    expect(r.salida).toContain('"ok": true')
     expect(r.ok).toBe(true)
   }, 300_000)
 
