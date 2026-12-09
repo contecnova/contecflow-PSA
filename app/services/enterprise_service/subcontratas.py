@@ -429,6 +429,18 @@ def _sincronizar_usuario_enlazado(db: Session, worker, cambios: dict) -> None:
             usuario.email = nuevo_correo
 
 
+def _ajustar_acceso(db: Session, worker, acceso_antes: bool):
+    """Dar acceso genera contraseña temporal (se devuelve); quitarlo revoca sus sesiones."""
+    from app.services.externos import ciclo
+    if not (worker.is_active and worker.user_id):
+        return None
+    if worker.has_access and not acceso_antes:
+        return ciclo.dar_acceso(db, worker)
+    if acceso_antes and not worker.has_access:
+        ciclo.revocar_sesiones(db, worker.user_id)
+    return None
+
+
 def update_worker(worker_id: str, payload, db: Session, current_user=None) -> dict:
     """Actualiza un trabajador subcontratado y su usuario enlazado, si lo tiene.
 
@@ -461,12 +473,7 @@ def update_worker(worker_id: str, payload, db: Session, current_user=None) -> di
 
     _sincronizar_usuario_enlazado(db, worker, cambios)
 
-    temporal = None
-    if worker.is_active and worker.user_id:
-        if worker.has_access and not acceso_antes:
-            temporal = ciclo.dar_acceso(db, worker)
-        elif acceso_antes and not worker.has_access:
-            ciclo.revocar_sesiones(db, worker.user_id)
+    temporal = _ajustar_acceso(db, worker, acceso_antes)
     if current_user is not None:
         audit_log(db, current_user, "UPDATE", "subcontractor_workers", worker.id, worker.name,
                   new_values={k: str(v) for k, v in cambios.items()})
@@ -708,6 +715,29 @@ TRANSICIONES_DE_FACTURA = {
 }
 
 
+def _cambiar_estado_de_factura(inv, nuevo: str, payload: dict, current_user) -> None:
+    """Transición válida, segregación (quien la registró no la aprueba ni la paga) y fecha de pago."""
+    from app.core.codigos_de_error import error
+    actual = inv.status or "received"
+    if nuevo not in TRANSICIONES_DE_FACTURA.get(actual, set()):
+        raise error(409, "factura_subcontrata_transicion_no_valida", desde=actual, hasta=nuevo)
+    if nuevo in ("approved", "paid") and current_user is not None and inv.created_by \
+            and inv.created_by == getattr(current_user, "id", None):
+        raise error(403, "factura_subcontrata_misma_persona")
+    if nuevo == "paid" and not (payload.get("paid_date") or inv.paid_date):
+        raise error(422, "campo_obligatorio", campo="paid_date")
+    if nuevo == "approved":
+        # Migracion 200: queda quien la aprobo y cuando (evidencia de la segregacion).
+        from datetime import datetime as _dt, timezone as _tz
+        inv.approved_by = getattr(current_user, "id", None)
+        inv.approved_at = _dt.now(_tz.utc)
+    elif nuevo in ("rejected", "received"):
+        # Rechazada o devuelta a recibida: la aprobacion anterior ya no vale.
+        inv.approved_by = None
+        inv.approved_at = None
+    inv.status = nuevo
+
+
 def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, current_user=None) -> dict:
     """Cambia estado, fecha de pago o descripción de una factura de subcontrata.
 
@@ -725,24 +755,7 @@ def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, cur
              "description": inv.description, "approved_by": inv.approved_by}
     nuevo = payload.get("status")
     if nuevo is not None and nuevo != inv.status:
-        actual = inv.status or "received"
-        if nuevo not in TRANSICIONES_DE_FACTURA.get(actual, set()):
-            raise error(409, "factura_subcontrata_transicion_no_valida", desde=actual, hasta=nuevo)
-        if nuevo in ("approved", "paid") and current_user is not None and inv.created_by \
-                and inv.created_by == getattr(current_user, "id", None):
-            raise error(403, "factura_subcontrata_misma_persona")
-        if nuevo == "paid" and not (payload.get("paid_date") or inv.paid_date):
-            raise error(422, "campo_obligatorio", campo="paid_date")
-        if nuevo == "approved":
-            # Migracion 200: queda quien la aprobo y cuando (evidencia de la segregacion).
-            from datetime import datetime as _dt, timezone as _tz
-            inv.approved_by = getattr(current_user, "id", None)
-            inv.approved_at = _dt.now(_tz.utc)
-        elif nuevo in ("rejected", "received"):
-            # Rechazada o devuelta a recibida: la aprobacion anterior ya no vale.
-            inv.approved_by = None
-            inv.approved_at = None
-        inv.status = nuevo
+        _cambiar_estado_de_factura(inv, nuevo, payload, current_user)
     if "paid_date" in payload:
         if inv.status != "paid" and payload["paid_date"]:
             raise error(409, "factura_subcontrata_transicion_no_valida", desde=inv.status, hasta="paid")

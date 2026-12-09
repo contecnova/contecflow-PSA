@@ -108,76 +108,83 @@ def _roles_validos() -> set:
     return {r.value for r in UserRole}
 
 
-def validar_entrada_sso(data: dict, proveedor, *, actual=None) -> dict:
-    """Normaliza y valida `data` (alta o edición parcial). Devuelve `data` listo para el modelo.
+_CAMPOS_DE_TEXTO_SSO = ("oidc_client_id", "oidc_discovery_url", "name", "allowed_domains", "groups_claim",
+                        "oidc_scopes", "default_role", "saml_entity_id", "saml_sso_url", "saml_slo_url",
+                        "saml_certificate", "saml_attribute_email", "saml_attribute_name", "saml_attribute_role")
 
-    - discovery: HTTPS, sin marcadores por rellenar (`{tenant-id}`) y, para
-      Entra ID, en un host de Microsoft con el inquilino en la ruta;
-    - client id: obligatorio para activar; en Entra ID, un GUID;
-    - secreto: obligatorio para activar (se cifra al guardar, nunca vuelve);
-    - dominios: lista de dominios válidos, en minúsculas y sin `@`;
-    - mapeo de grupos y rol por defecto: solo roles que existen.
-    """
+
+def _validar_discovery(data: dict, proveedor) -> None:
+    """HTTPS, sin marcadores por rellenar y, en Entra ID, host de Microsoft con el inquilino en la ruta."""
     from urllib.parse import urlparse
-
     from app.models.enterprise import SSOProvider
-    proveedor = _proveedor(proveedor)
-    for campo in ("oidc_client_id", "oidc_discovery_url", "name", "allowed_domains", "groups_claim",
-                  "oidc_scopes", "default_role", "saml_entity_id", "saml_sso_url", "saml_slo_url",
-                  "saml_certificate", "saml_attribute_email", "saml_attribute_name", "saml_attribute_role"):
-        if isinstance(data.get(campo), str):
-            data[campo] = data[campo].strip()
-
     url = data.get("oidc_discovery_url")
-    if url:
-        partes = urlparse(url)
-        if partes.scheme != "https" or not partes.hostname or "{" in url or "}" in url or " " in url:
-            raise error(422, "sso_discovery_no_valida")
-        if proveedor == SSOProvider.azure:
-            inquilino = (partes.path.strip("/").split("/") or [""])[0]
-            if partes.hostname.lower() not in _HOSTS_DE_ENTRA or not inquilino or inquilino.startswith("."):
-                raise error(422, "sso_discovery_entra_no_valida", base=settings.MICROSOFT_OAUTH_BASE.rstrip("/"))
-    elif "oidc_discovery_url" in data:
-        data["oidc_discovery_url"] = None
+    if not url:
+        if "oidc_discovery_url" in data:
+            data["oidc_discovery_url"] = None
+        return
+    partes = urlparse(url)
+    if partes.scheme != "https" or not partes.hostname or "{" in url or "}" in url or " " in url:
+        raise error(422, "sso_discovery_no_valida")
+    if proveedor == SSOProvider.azure:
+        inquilino = (partes.path.strip("/").split("/") or [""])[0]
+        if partes.hostname.lower() not in _HOSTS_DE_ENTRA or not inquilino or inquilino.startswith("."):
+            raise error(422, "sso_discovery_entra_no_valida", base=settings.MICROSOFT_OAUTH_BASE.rstrip("/"))
 
+
+def _validar_cliente(data: dict, proveedor) -> None:
+    """Client id (GUID en Entra ID) y longitud del secreto."""
+    from app.models.enterprise import SSOProvider
     client_id = data.get("oidc_client_id")
     if client_id and (len(client_id) > 500 or (proveedor == SSOProvider.azure and not _GUID.fullmatch(client_id))):
         raise error(422, "sso_client_id_no_valido")
-
     secreto = data.get("oidc_client_secret")
     if secreto is not None and len(str(secreto)) > 300:
         raise error(422, "sso_secreto_no_valido")
 
-    if data.get("allowed_domains") is not None:
-        dominios = [d.strip().lower().lstrip("@") for d in _re.split(r"[,;\s]+", data["allowed_domains"]) if d.strip()]
-        for d in dominios:
-            if not _DOMINIO.fullmatch(d):
-                raise error(422, "sso_dominio_no_valido", dominio=d[:80])
-        unidos = ",".join(dict.fromkeys(dominios))
-        if len(unidos) > 500:
-            raise error(422, "sso_dominio_no_valido", dominio=unidos[:80])
-        data["allowed_domains"] = unidos or None
 
+def _validar_dominios(data: dict) -> None:
+    """Dominios válidos, en minúsculas, sin `@` ni repetidos."""
+    if data.get("allowed_domains") is None:
+        return
+    dominios = [d.strip().lower().lstrip("@") for d in _re.split(r"[,;\s]+", data["allowed_domains"]) if d.strip()]
+    for d in dominios:
+        if not _DOMINIO.fullmatch(d):
+            raise error(422, "sso_dominio_no_valido", dominio=d[:80])
+    unidos = ",".join(dict.fromkeys(dominios))
+    if len(unidos) > 500:
+        raise error(422, "sso_dominio_no_valido", dominio=unidos[:80])
+    data["allowed_domains"] = unidos or None
+
+
+def _mapeo_de_roles(mapa, roles) -> dict:
+    """Grupo → rol, solo con roles que existen."""
+    if not isinstance(mapa, dict) or len(mapa) > _MAX_GRUPOS:
+        raise error(422, "sso_mapeo_no_valido")
+    limpio = {}
+    for grupo, rol in mapa.items():
+        grupo, rol = str(grupo).strip(), str(rol).strip()
+        if not grupo or len(grupo) > 200:
+            raise error(422, "sso_mapeo_no_valido")
+        if rol not in roles:
+            raise error(422, "sso_rol_no_valido", rol=rol[:50])
+        limpio[grupo] = rol
+    return limpio
+
+
+def _validar_roles(data: dict) -> None:
+    """Rol por defecto, mapeo de grupos y la claim de grupos."""
     roles = _roles_validos()
     if data.get("default_role") is not None and data["default_role"] not in roles:
         raise error(422, "sso_rol_no_valido", rol=str(data["default_role"])[:50])
-    mapa = data.get("role_mapping")
-    if mapa is not None:
-        if not isinstance(mapa, dict) or len(mapa) > _MAX_GRUPOS:
-            raise error(422, "sso_mapeo_no_valido")
-        limpio = {}
-        for grupo, rol in mapa.items():
-            grupo, rol = str(grupo).strip(), str(rol).strip()
-            if not grupo or len(grupo) > 200:
-                raise error(422, "sso_mapeo_no_valido")
-            if rol not in roles:
-                raise error(422, "sso_rol_no_valido", rol=rol[:50])
-            limpio[grupo] = rol
-        data["role_mapping"] = limpio
+    if data.get("role_mapping") is not None:
+        data["role_mapping"] = _mapeo_de_roles(data["role_mapping"], roles)
     if data.get("groups_claim") and not _CLAIM.fullmatch(data["groups_claim"]):
         raise error(422, "sso_claim_no_valido")
 
-    # SAML (23-11-2026): URLs HTTPS y un certificado X.509 que se pueda leer.
+
+def _validar_saml(data: dict) -> None:
+    """SAML (23-11-2026): URLs HTTPS y un certificado X.509 que se pueda leer."""
+    from urllib.parse import urlparse
     for campo in ("saml_sso_url", "saml_slo_url"):
         if data.get(campo):
             partes = urlparse(data[campo])
@@ -195,23 +202,51 @@ def validar_entrada_sso(data: dict, proveedor, *, actual=None) -> dict:
     if data.get("saml_entity_id") and len(data["saml_entity_id"]) > 500:
         raise error(422, "sso_falta_dato", campo="saml_entity_id")
 
-    # Activo = usable en el login: tiene que tener lo mínimo.
+
+def _dato(data: dict, actual, campo: str):
+    """El valor que quedará: el que llega o, si no llega, el que ya tenía."""
+    return data.get(campo) if campo in data else getattr(actual, campo, None)
+
+
+def _exigir_minimo_para_activar(data: dict, proveedor, actual) -> None:
+    """Activo = usable en el login: tiene que tener lo mínimo."""
+    from app.models.enterprise import SSOProvider
     activo = data.get("is_active") if "is_active" in data else getattr(actual, "is_active", False)
-    if activo and proveedor == SSOProvider.saml:
+    if not activo:
+        return
+    if proveedor == SSOProvider.saml:
         for campo in ("saml_entity_id", "saml_sso_url", "saml_certificate"):
-            if not (data.get(campo) if campo in data else getattr(actual, campo, None)):
+            if not _dato(data, actual, campo):
                 raise error(422, "sso_falta_dato", campo=campo)
-    elif activo:
-        tiene_id = data.get("oidc_client_id") if "oidc_client_id" in data else getattr(actual, "oidc_client_id", None)
-        tiene_secreto = data.get("oidc_client_secret") or getattr(actual, "oidc_client_secret", None)
-        tiene_url = (data.get("oidc_discovery_url") if "oidc_discovery_url" in data
-                     else getattr(actual, "oidc_discovery_url", None))
-        if not tiene_id:
-            raise error(422, "sso_falta_dato", campo="oidc_client_id")
-        if not tiene_secreto:
-            raise error(422, "sso_falta_dato", campo="oidc_client_secret")
-        if proveedor in (SSOProvider.oidc, SSOProvider.azure) and not tiene_url:
-            raise error(422, "sso_falta_dato", campo="oidc_discovery_url")
+        return
+    if not _dato(data, actual, "oidc_client_id"):
+        raise error(422, "sso_falta_dato", campo="oidc_client_id")
+    if not (data.get("oidc_client_secret") or getattr(actual, "oidc_client_secret", None)):
+        raise error(422, "sso_falta_dato", campo="oidc_client_secret")
+    if proveedor in (SSOProvider.oidc, SSOProvider.azure) and not _dato(data, actual, "oidc_discovery_url"):
+        raise error(422, "sso_falta_dato", campo="oidc_discovery_url")
+
+
+def validar_entrada_sso(data: dict, proveedor, *, actual=None) -> dict:
+    """Normaliza y valida `data` (alta o edición parcial). Devuelve `data` listo para el modelo.
+
+    - discovery: HTTPS, sin marcadores por rellenar (`{tenant-id}`) y, para
+      Entra ID, en un host de Microsoft con el inquilino en la ruta;
+    - client id: obligatorio para activar; en Entra ID, un GUID;
+    - secreto: obligatorio para activar (se cifra al guardar, nunca vuelve);
+    - dominios: lista de dominios válidos, en minúsculas y sin `@`;
+    - mapeo de grupos y rol por defecto: solo roles que existen.
+    """
+    proveedor = _proveedor(proveedor)
+    for campo in _CAMPOS_DE_TEXTO_SSO:
+        if isinstance(data.get(campo), str):
+            data[campo] = data[campo].strip()
+    _validar_discovery(data, proveedor)
+    _validar_cliente(data, proveedor)
+    _validar_dominios(data)
+    _validar_roles(data)
+    _validar_saml(data)
+    _exigir_minimo_para_activar(data, proveedor, actual)
     return data
 
 
