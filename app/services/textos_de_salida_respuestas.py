@@ -216,7 +216,9 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "int.prueba.s3_sin_bucket": {"es": "Falta el bucket", "en": "The bucket is missing", "zh": "缺少存储桶"},
     "int.prueba.s3_sin_claves": {"es": "Faltan la clave de acceso y la clave secreta", "en": "The access key and secret key are missing", "zh": "缺少访问密钥和私密密钥"},
     "int.prueba.s3_ok": {"es": "Bucket accesible ({bucket})", "en": "Bucket reachable ({bucket})", "zh": "存储桶可访问（{bucket}）"},
-    "int.prueba.graph_ok": {"es": "Token e inquilino verificados ({tenant}; {origen})", "en": "Token and tenant verified ({tenant}; {origen})", "zh": "令牌和租户已验证（{tenant}；{origen}）"},
+    "int.prueba.graph_ok": {"es": "Token e inquilino verificados ({tenant}; {origen}). Permisos de aplicación del token: {permisos}", "en": "Token and tenant verified ({tenant}; {origen}). Application permissions in the token: {permisos}", "zh": "令牌和租户已验证（{tenant}；{origen}）。令牌中的应用程序权限：{permisos}"},
+    # 09-12-2026: token correcto sin Organization.Read.All (no hace falta para buzón ni calendario).
+    "int.prueba.graph_ok_permisos": {"es": "Token verificado ({origen}). Permisos de aplicación del token: {permisos}", "en": "Token verified ({origen}). Application permissions in the token: {permisos}", "zh": "令牌已验证（{origen}）。令牌中的应用程序权限：{permisos}"},
     "int.prueba.graph_incompleto": {"es": "Faltan el inquilino, el id de cliente o el secreto", "en": "The tenant, client id or secret is missing", "zh": "缺少租户、客户端 ID 或密钥"},
     "int.prueba.slack_sin_url": {"es": "Falta la dirección del webhook", "en": "The webhook address is missing", "zh": "缺少 Webhook 地址"},
     "int.prueba.slack_ok": {"es": "El webhook de Slack responde (HTTP {estado})", "en": "The Slack webhook responds (HTTP {estado})", "zh": "Slack Webhook 已响应（HTTP {estado}）"},

@@ -308,10 +308,41 @@ def graph_post_sync(path: str, payload: dict, *, db: Optional[Session] = None,
         return resp.json()
 
 
+def permisos_del_token(token: str) -> dict:
+    """Permisos de APLICACIÓN que lleva de verdad un token de Graph (09-12-2026).
+
+    El token de credenciales de cliente es un JWT emitido por Entra ID; su claim `roles` lista los permisos de
+    aplicación CON consentimiento de administrador. Es el diagnóstico exacto de «los permisos están puestos»:
+    si un permiso se añadió como delegado, o sin consentimiento, no aparece aquí. Solo se lee el contenido para
+    diagnosticar (no se usa para autorizar nada: eso lo hace Graph), así que no se verifica la firma.
+    Devuelve `{"roles": [...], "tid": ..., "appid": ...}`; con un token que no es JWT, `roles` vacío.
+    """
+    import base64
+    import json as _json
+    try:
+        carga = token.split(".")[1]
+        datos = _json.loads(base64.urlsafe_b64decode(carga + "=" * (-len(carga) % 4)))
+    except (IndexError, ValueError):
+        return {"roles": [], "tid": None, "appid": None}
+    roles = datos.get("roles") or []
+    return {"roles": sorted(r for r in roles if isinstance(r, str)), "tid": datos.get("tid"),
+            "appid": datos.get("appid") or datos.get("azp")}
+
+
+def tiene_permiso(roles: list[str], *aceptados: str) -> bool:
+    """Si `roles` incluye alguno de `aceptados` (p. ej. Mail.Read o Mail.ReadWrite)."""
+    return any(r in roles for r in aceptados)
+
+
 def probar_conexion(db: Session, org_id: Optional[str]) -> dict:
-    """Prueba real (23-11-2026): pide el token con la credencial de la empresa y
-    lee `/organization` (su propio tenant; permiso `Organization.Read.All`).
-    Devuelve qué se ha verificado; nunca el texto de la respuesta remota."""
+    """Prueba real (23-11-2026): pide el token con la credencial de la empresa y dice qué permisos de aplicación
+    lleva (09-12-2026, claim `roles`). Devuelve qué se ha verificado; nunca el texto de la respuesta remota.
+
+    09-12-2026: antes exigía `Organization.Read.All` (leía `/organization`) y daba la prueba por fallida aunque la
+    empresa solo usara el buzón o el calendario, que no lo necesitan. Ahora: sin ningún permiso de aplicación en el
+    token, falla y dice por qué (añadidos como delegados o sin consentimiento); con permisos, es correcta y los
+    lista; el nombre del inquilino se lee solo si el token trae `Organization.Read.All`.
+    """
     cred = credenciales_de_graph(db, org_id)
     if cred is None:
         return {"ok": False, "verificado": "sin_credencial", "origen": None}
@@ -320,17 +351,24 @@ def probar_conexion(db: Session, org_id: Optional[str]) -> dict:
     except Exception as exc:  # noqa: BLE001 - se informa la clase, no el texto remoto
         logging.getLogger(__name__).debug("probar_conexion: excepcion ignorada", exc_info=True)
         return {"ok": False, "verificado": "nada", "origen": cred["origen"], "error": type(exc).__name__}
-    try:
-        with httpx.Client(timeout=outbound_http_timeout(db, default=15)) as client:
-            resp = client.get(f"{GRAPH_BASE}/organization?$select=id,displayName",
-                              headers={"Authorization": f"Bearer {token}"})
-    except httpx.HTTPError as exc:
-        return {"ok": False, "verificado": "token", "origen": cred["origen"], "error": type(exc).__name__}
-    if resp.status_code != 200:
-        return {"ok": False, "verificado": "token", "origen": cred["origen"], "status": resp.status_code}
-    org = (resp.json().get("value") or [{}])[0]
-    return {"ok": True, "verificado": "token_y_organizacion", "origen": cred["origen"],
-            "tenant": org.get("displayName")}
+    roles = permisos_del_token(token)["roles"]
+    if not roles:
+        return {"ok": False, "verificado": "token", "origen": cred["origen"], "roles": [], "sin_permisos": True}
+    tenant = None
+    if tiene_permiso(roles, "Organization.Read.All", "Organization.ReadWrite.All", "Directory.Read.All"):
+        try:
+            with httpx.Client(timeout=outbound_http_timeout(db, default=15)) as client:
+                resp = client.get(f"{GRAPH_BASE}/organization?$select=id,displayName",
+                                  headers={"Authorization": f"Bearer {token}"})
+        except httpx.HTTPError as exc:
+            return {"ok": False, "verificado": "token", "origen": cred["origen"], "error": type(exc).__name__,
+                    "roles": roles}
+        if resp.status_code != 200:
+            return {"ok": False, "verificado": "token", "origen": cred["origen"], "status": resp.status_code,
+                    "roles": roles}
+        tenant = ((resp.json().get("value") or [{}])[0]).get("displayName")
+    return {"ok": True, "verificado": "token_y_organizacion" if tenant else "token_y_permisos",
+            "origen": cred["origen"], "tenant": tenant, "roles": roles}
 
 
 def _upns_de_la_organizacion(db: Session, user, upns: list[str]) -> set[str]:

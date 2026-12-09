@@ -28,6 +28,21 @@ Guía para el administrador de Entra y detalle medido: [docs/integraciones/SSO_E
   entradas** hasta que se rellene la lista de `tenant ID`. Los de un solo inquilino (GUID en la URL) siguen igual.
 - Los proveedores existentes quedan con ámbito `app` (sin cambios para el personal).
 
+
+## 09-12-2026 — Microsoft 365: diagnóstico por los permisos que lleva el token
+
+Caso real de un cliente: «Probar conexión» fallaba pidiendo `Organization.Read.All` y el buzón del service desk daba
+403 «aunque los permisos están puestos».
+- `m365_service.permisos_del_token`: lee el claim `roles` del token de Entra ID (los permisos de **aplicación** con
+  consentimiento de administrador; los delegados o sin consentimiento no aparecen). Solo diagnostica: no autoriza nada.
+- **Probar conexión** ya no exige `Organization.Read.All` (el buzón y el calendario no lo necesitan): es correcta si el
+  token lleva algún permiso de aplicación y los lista; sin ninguno, `graph_sin_permisos_de_aplicacion` explica que
+  deben ser de tipo «Aplicación» y con consentimiento. El nombre del inquilino solo se lee si el token trae el permiso.
+- **403 del buzón**: con Mail.Read/Mail.ReadWrite en el token, `buzon_graph_directiva_exchange` (directiva de acceso
+  de aplicaciones de Exchange Online o RBAC para aplicaciones que no incluye ese buzón, con el comando para
+  comprobarlo); sin él, `buzon_graph_sin_permiso` con los permisos que sí lleva. Textos es/en/zh.
+- Tests: `tests/test_graph_permisos_del_token.py`. Alta de unidad interna con el formulario completo:
+  `tests/test_alta_unidad_interna_formulario_completo.py` (no se reproduce el 500 con el código actual).
 ## 09-12-2026 — Errores 500 con referencia en pantalla
 
 - Un error inesperado del servidor salía en pantalla solo como «Internal Server Error», sin forma de encontrarlo en el

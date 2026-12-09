@@ -111,11 +111,18 @@ def _test_ms_graph(cfg: dict, db: Session) -> dict:
     explícita), pide el token y lee `/organization` de su tenant."""
     from app.services.m365_service import probar_conexion
     r = probar_conexion(db, _org_de_la_prueba.get())
+    permisos = ", ".join(r.get("roles") or [])
     if r["ok"]:
-        return {"ok": True, "detail": texto("int.prueba.graph_ok", tenant=r.get("tenant") or "-", origen=r["origen"]),
-                "verificado": r["verificado"]}
+        # 09-12-2026: la prueba lista los permisos de aplicación que lleva el token (claim `roles`).
+        clave = "int.prueba.graph_ok" if r.get("tenant") else "int.prueba.graph_ok_permisos"
+        return {"ok": True, "detail": texto(clave, tenant=r.get("tenant") or "-", origen=r["origen"], permisos=permisos),
+                "verificado": r["verificado"], "permisos": r.get("roles") or []}
     if r["verificado"] == "sin_credencial":
         return {"ok": False, "detail": texto("int.prueba.graph_incompleto"), "verificado": "nada"}
+    if r.get("sin_permisos"):
+        # Token bueno pero sin ningún permiso de aplicación: añadidos como «Delegado» o sin consentimiento.
+        return {"ok": False, "detail": "MS Graph: sin permisos de aplicación", "code": "graph_sin_permisos_de_aplicacion",
+                "params": {}, "verificado": "token", "permisos": []}
     motivo = r.get("error") or f"HTTP {r.get('status')}"
     # 30-11-2026: «MS Graph: HTTP 403» no decía qué hacer. Con token y 401/403 las credenciales
     # son buenas y falta el permiso de aplicación (consentimiento de administrador).
