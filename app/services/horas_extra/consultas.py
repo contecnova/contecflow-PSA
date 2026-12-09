@@ -408,9 +408,77 @@ def _consumo_de_persona(filas: list, fecha: date) -> dict:
     return salida
 
 
+_AGRUPACIONES = ("persona", "equipo", "departamento", "proyecto")
+_HORAS_DEL_RESUMEN = ("horas_pedidas", "horas_aprobadas", "horas_pendientes", "horas_rechazadas", "horas_reales",
+                      "horas_sin_autorizar", "horas_pago", "horas_bolsa", "horas_ponderadas_pago")
+
+
+def _clave_de_grupo(agrupar: str, usuarios: dict, proyectos: dict, user_id, project_id=None) -> tuple:
+    """(clave, etiqueta) del grupo de una persona (o de su proyecto) según `agrupar`."""
+    u = usuarios.get(user_id)
+    if agrupar == "persona":
+        return user_id, getattr(u, "full_name", None) or user_id
+    if agrupar == "equipo":
+        return getattr(u, "team", None) or "—", getattr(u, "team", None) or "—"
+    if agrupar == "departamento":
+        return getattr(u, "department", None) or "—", getattr(u, "department", None) or "—"
+    return project_id or "—", proyectos.get(project_id) or "—"
+
+
+def _grupo(grupos: dict, k, etiqueta) -> dict:
+    return grupos.setdefault(k, {"clave": k, "etiqueta": etiqueta, "peticiones": 0, "horas_pedidas": 0.0,
+                                 "horas_aprobadas": 0.0, "horas_pendientes": 0.0, "horas_rechazadas": 0.0,
+                                 "horas_reales": 0.0, "horas_sin_autorizar": 0.0, "horas_pago": 0.0,
+                                 "horas_bolsa": 0.0, "horas_ponderadas_pago": 0.0, "presupuesto": None,
+                                 "limites": [], "_filas": []})
+
+
+def _sumar_peticion(g: dict, p) -> None:
+    """Suma la petición a su grupo según su estado (y, si está aprobada, su compensación)."""
+    g["peticiones"] += 1
+    g["horas_pedidas"] += p.horas
+    g["_filas"].append(p)
+    if p.estado == "aprobada":
+        h = calculo.horas_vivas(p)
+        g["horas_aprobadas"] += h
+        if p.compensacion == "pago":
+            g["horas_pago"] += h
+            g["horas_ponderadas_pago"] += calculo.horas_ponderadas(p)
+        elif p.compensacion == "bolsa":
+            g["horas_bolsa"] += h
+    elif p.estado == "pendiente":
+        g["horas_pendientes"] += p.horas
+    elif p.estado == "rechazada":
+        g["horas_rechazadas"] += p.horas
+
+
+def _limites_de_persona(db: Session, user_id, hasta: date, limites: list) -> list[dict]:
+    """Cada límite publicado con su consumo; el acumulado anual cuenta todo el año de `hasta`."""
+    anio = [p for p in db.query(PeticionDeHorasExtra).filter(
+        PeticionDeHorasExtra.user_id == user_id, PeticionDeHorasExtra.fecha >= date(hasta.year, 1, 1),
+        PeticionDeHorasExtra.fecha <= hasta).all()]
+    consumo = _consumo_de_persona(anio, hasta)
+    return [{**lim, "consumo": consumo.get(lim["campo"], 0.0),
+             "pct": round(100 * consumo.get(lim["campo"], 0.0) / lim["umbral"], 1)
+             if lim["umbral"] else None} for lim in limites]
+
+
+def _presupuesto_del_grupo(db: Session, agrupar: str, k, pres: list, hasta: date) -> Optional[dict]:
+    """Presupuesto activo del equipo, departamento o proyecto (del año de `hasta` o sin año) y lo que le queda."""
+    ambito = {"equipo": "equipo", "departamento": "departamento", "proyecto": "proyecto"}.get(agrupar)
+    if not ambito:
+        return None
+    p = next((x for x in pres if x.ambito == ambito and x.valor == k
+              and (x.anio is None or x.anio == hasta.year)), None)
+    if p is None:
+        return None
+    consumido = calculo.consumo_de(db, p, hasta)
+    return {"horas": p.horas, "restantes": round(p.horas - consumido, 2)}
+
+
 def resumen(db: Session, usuario, desde: date, hasta: date, agrupar: str = "persona") -> dict:
     from app.models.user import User
-    if agrupar not in ("persona", "equipo", "departamento", "proyecto"):
+    if agrupar not in _AGRUPACIONES:
         agrupar = "persona"
     cfg = config.actual(db)
     q = acotar(db.query(PeticionDeHorasExtra), db, usuario).filter(PeticionDeHorasExtra.fecha >= desde,
@@ -422,67 +490,23 @@ def resumen(db: Session, usuario, desde: date, hasta: date, agrupar: str = "pers
     usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()} if ids else {}
     proyectos = _proyectos(db, [p.project_id for p in filas])
 
-    def clave_de(user_id, project_id=None):
-        u = usuarios.get(user_id)
-        if agrupar == "persona":
-            return user_id, getattr(u, "full_name", None) or user_id
-        if agrupar == "equipo":
-            return getattr(u, "team", None) or "—", getattr(u, "team", None) or "—"
-        if agrupar == "departamento":
-            return getattr(u, "department", None) or "—", getattr(u, "department", None) or "—"
-        return project_id or "—", proyectos.get(project_id) or "—"
-
     grupos: dict = {}
-
-    def fila(k, etiqueta):
-        return grupos.setdefault(k, {"clave": k, "etiqueta": etiqueta, "peticiones": 0, "horas_pedidas": 0.0,
-                                     "horas_aprobadas": 0.0, "horas_pendientes": 0.0, "horas_rechazadas": 0.0,
-                                     "horas_reales": 0.0, "horas_sin_autorizar": 0.0, "horas_pago": 0.0,
-                                     "horas_bolsa": 0.0, "horas_ponderadas_pago": 0.0, "presupuesto": None,
-                                     "limites": [], "_filas": []})
     for p in filas:
-        g = fila(*clave_de(p.user_id, p.project_id))
-        g["peticiones"] += 1
-        g["horas_pedidas"] += p.horas
-        g["_filas"].append(p)
-        if p.estado == "aprobada":
-            h = calculo.horas_vivas(p)
-            g["horas_aprobadas"] += h
-            if p.compensacion == "pago":
-                g["horas_pago"] += h
-                g["horas_ponderadas_pago"] += calculo.horas_ponderadas(p)
-            elif p.compensacion == "bolsa":
-                g["horas_bolsa"] += h
-        elif p.estado == "pendiente":
-            g["horas_pendientes"] += p.horas
-        elif p.estado == "rechazada":
-            g["horas_rechazadas"] += p.horas
+        _sumar_peticion(_grupo(grupos, *_clave_de_grupo(agrupar, usuarios, proyectos, p.user_id, p.project_id)), p)
     if agrupar != "proyecto":
         for e in excesos:
-            g = fila(*clave_de(e["user_id"]))
+            g = _grupo(grupos, *_clave_de_grupo(agrupar, usuarios, proyectos, e["user_id"]))
             g["horas_reales"] += e["exceso_real"]
             g["horas_sin_autorizar"] += e["sin_autorizar"]
     limites = limites_publicados(db)
     pres = config.presupuestos(db, solo_activos=True)
     for k, g in grupos.items():
         if agrupar == "persona" and limites:
-            # El acumulado anual cuenta todo el año de `hasta`, no solo el periodo consultado.
-            anio = [p for p in db.query(PeticionDeHorasExtra).filter(
-                PeticionDeHorasExtra.user_id == k, PeticionDeHorasExtra.fecha >= date(hasta.year, 1, 1),
-                PeticionDeHorasExtra.fecha <= hasta).all()]
-            consumo = _consumo_de_persona(anio, hasta)
-            g["limites"] = [{**lim, "consumo": consumo.get(lim["campo"], 0.0),
-                             "pct": round(100 * consumo.get(lim["campo"], 0.0) / lim["umbral"], 1)
-                             if lim["umbral"] else None} for lim in limites]
-        ambito = {"equipo": "equipo", "departamento": "departamento", "proyecto": "proyecto"}.get(agrupar)
-        if ambito:
-            p = next((x for x in pres if x.ambito == ambito and x.valor == k
-                      and (x.anio is None or x.anio == hasta.year)), None)
-            if p is not None:
-                consumido = calculo.consumo_de(db, p, hasta)
-                g["presupuesto"] = {"horas": p.horas, "restantes": round(p.horas - consumido, 2)}
-        for c in ("horas_pedidas", "horas_aprobadas", "horas_pendientes", "horas_rechazadas", "horas_reales",
-                  "horas_sin_autorizar", "horas_pago", "horas_bolsa", "horas_ponderadas_pago"):
+            g["limites"] = _limites_de_persona(db, k, hasta, limites)
+        presupuesto = _presupuesto_del_grupo(db, agrupar, k, pres, hasta)
+        if presupuesto is not None:
+            g["presupuesto"] = presupuesto
+        for c in _HORAS_DEL_RESUMEN:
             g[c] = round(g[c], 2)
         g.pop("_filas", None)
     return {"agrupar": agrupar, "filas": sorted(grupos.values(), key=lambda g: -g["horas_aprobadas"]),

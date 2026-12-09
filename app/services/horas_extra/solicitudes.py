@@ -142,29 +142,31 @@ def puede_pedir_para(db: Session, usuario, user_id: str, cfg: dict) -> bool:
     return es_gestion(usuario) or es_responsable_de(db, usuario, user_id)
 
 
-def construir(db: Session, usuario, datos: dict, cfg: dict, p: Optional[PeticionDeHorasExtra] = None
-              ) -> PeticionDeHorasExtra:
-    """Una petición (nueva SIN guardar, o la existente con los cambios) desde los datos de la pantalla."""
+def _peticion_nueva(db: Session, usuario, user_id: str, cfg: dict) -> PeticionDeHorasExtra:
+    """Petición nueva (sin guardar) para una persona activa por la que el usuario puede pedir."""
     from app.models.user import User
-    user_id = (p.user_id if p is not None else None) or datos.get("user_id") or usuario.id
-    if p is None:
-        if not puede_pedir_para(db, usuario, user_id, cfg):
-            raise error_con_codigo(403, "horas_extra_no_puedes_pedir_para_otro")
-        persona = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
-        if persona is None:
-            raise error_con_codigo(404, "persona_no_existe_en_empresa")
-        p = PeticionDeHorasExtra(id=None, user_id=user_id, solicitante_id=usuario.id,
-                                 organization_id=getattr(persona, "organization_id", None), origen="previa",
-                                 estado="pendiente", factor=1.0)
-    tipo = datos.get("tipo") or "laborable"
-    if tipo not in config.TIPOS:
-        raise error_con_codigo(422, "horas_extra_tipo_no_valido", tipo=tipo)
-    fecha = _fecha(datos.get("fecha"))
+    if not puede_pedir_para(db, usuario, user_id, cfg):
+        raise error_con_codigo(403, "horas_extra_no_puedes_pedir_para_otro")
+    persona = db.query(User).filter(User.id == user_id, User.is_active.is_(True)).first()
+    if persona is None:
+        raise error_con_codigo(404, "persona_no_existe_en_empresa")
+    return PeticionDeHorasExtra(id=None, user_id=user_id, solicitante_id=usuario.id,
+                                organization_id=getattr(persona, "organization_id", None), origen="previa",
+                                estado="pendiente", factor=1.0)
+
+
+def _franja_pedida(datos: dict) -> tuple[Optional[time], Optional[time]]:
+    """Hora de inicio y de fin: las dos o ninguna, y distintas."""
     h_ini, h_fin = _hora(datos.get("hora_inicio"), "hora de inicio"), _hora(datos.get("hora_fin"), "hora de fin")
     if (h_ini is None) != (h_fin is None):
         raise error_con_codigo(422, "indica_hora_inicio_y_fin")
     if h_ini is not None and h_ini == h_fin:
         raise error_con_codigo(422, "franja_misma_hora")
+    return h_ini, h_fin
+
+
+def _horas_pedidas(datos: dict, h_ini: Optional[time], h_fin: Optional[time]) -> float:
+    """Las horas pedidas (o las de la franja): entre 0 y 24 y nunca más que la franja."""
     horas = datos.get("horas")
     franja_h = None
     if h_ini is not None:
@@ -182,20 +184,46 @@ def construir(db: Session, usuario, datos: dict, cfg: dict, p: Optional[Peticion
         raise error_con_codigo(422, "horas_extra_horas_no_validas")
     if franja_h is not None and horas > franja_h + 1e-6:
         raise error_con_codigo(422, "horas_extra_horas_mayor_que_franja", horas=f"{horas:g}", franja=f"{franja_h:g}")
-    compensacion = datos.get("compensacion") or p.compensacion or cfg["compensacion_por_defecto"]
-    if compensacion not in cfg["compensaciones"]:
-        raise error_con_codigo(422, "horas_extra_compensacion_no_permitida", compensacion=compensacion)
-    proyecto = datos.get("project_id") or None
+    return horas
+
+
+def _exigir_proyecto(db: Session, proyecto) -> None:
     if proyecto:
         from app.models.project import Project
         if db.query(Project.id).filter(Project.id == proyecto).first() is None:
             raise error_con_codigo(404, "proyecto_no_encontrado")
+
+
+def _exigir_sustituto(db: Session, sustituto, user_id: str) -> None:
+    """El sustituto, si lo hay, es otra persona y está activa."""
+    if not sustituto:
+        return
+    from app.models.user import User
+    if sustituto == user_id:
+        raise error_con_codigo(422, "horas_extra_no_puedes_pedir_para_otro")
+    if db.query(User.id).filter(User.id == sustituto, User.is_active.is_(True)).first() is None:
+        raise error_con_codigo(404, "persona_no_existe_en_empresa")
+
+
+def construir(db: Session, usuario, datos: dict, cfg: dict, p: Optional[PeticionDeHorasExtra] = None
+              ) -> PeticionDeHorasExtra:
+    """Una petición (nueva SIN guardar, o la existente con los cambios) desde los datos de la pantalla."""
+    user_id = (p.user_id if p is not None else None) or datos.get("user_id") or usuario.id
+    if p is None:
+        p = _peticion_nueva(db, usuario, user_id, cfg)
+    tipo = datos.get("tipo") or "laborable"
+    if tipo not in config.TIPOS:
+        raise error_con_codigo(422, "horas_extra_tipo_no_valido", tipo=tipo)
+    fecha = _fecha(datos.get("fecha"))
+    h_ini, h_fin = _franja_pedida(datos)
+    horas = _horas_pedidas(datos, h_ini, h_fin)
+    compensacion = datos.get("compensacion") or p.compensacion or cfg["compensacion_por_defecto"]
+    if compensacion not in cfg["compensaciones"]:
+        raise error_con_codigo(422, "horas_extra_compensacion_no_permitida", compensacion=compensacion)
+    proyecto = datos.get("project_id") or None
+    _exigir_proyecto(db, proyecto)
     sustituto = datos.get("sustituto_id") or None
-    if sustituto:
-        if sustituto == user_id:
-            raise error_con_codigo(422, "horas_extra_no_puedes_pedir_para_otro")
-        if db.query(User.id).filter(User.id == sustituto, User.is_active.is_(True)).first() is None:
-            raise error_con_codigo(404, "persona_no_existe_en_empresa")
+    _exigir_sustituto(db, sustituto, user_id)
     p.tipo, p.fecha, p.hora_inicio, p.hora_fin, p.horas = tipo, fecha, h_ini, h_fin, horas
     p.motivo = (datos.get("motivo") or "").strip() or None
     p.project_id, p.ticket_id, p.sustituto_id = proyecto, (datos.get("ticket_id") or None), sustituto

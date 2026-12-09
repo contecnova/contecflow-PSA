@@ -72,14 +72,11 @@ def para_pantalla(db: Session, usuario) -> dict:
             "tipos_de_bolsa": [{"id": t.id, "nombre": t.nombre} for t in bolsa.tipos_de_bolsa(db)]}
 
 
-def guardar(db: Session, usuario, datos: dict) -> dict:
-    """Valida y guarda (crea la fila la primera vez). Audita antes/después."""
-    from app.services.audit import audit_log
-    v = {**actual(db), **{k: datos[k] for k in DEFECTO if k in datos}}
+def _errores_de_valores(v: dict, comp: list) -> list:
+    """Control, compensaciones y tolerancia (normaliza `tolerancia_minutos` a entero si se puede)."""
     errores = []
     if v["control_imputacion"] not in CONTROLES:
         errores.append(f"control_imputacion: {v['control_imputacion']}")
-    comp = [c for c in (v["compensaciones"] or []) if c]
     if not comp or any(c not in COMPENSACIONES for c in comp):
         errores.append("compensaciones")
     if v["compensacion_por_defecto"] not in comp:
@@ -90,6 +87,12 @@ def guardar(db: Session, usuario, datos: dict) -> dict:
             errores.append("tolerancia_minutos (0-240)")
     except (TypeError, ValueError):
         errores.append("tolerancia_minutos")
+    return errores
+
+
+def _errores_de_referencias(db: Session, v: dict) -> list:
+    """El flujo ha de ser de horas extra y el tipo de ausencia, una bolsa."""
+    errores = []
     if v["workflow_id"]:
         from app.models.billing_reports import ApprovalWorkflow
         wf = db.query(ApprovalWorkflow).filter(ApprovalWorkflow.id == v["workflow_id"]).first()
@@ -100,6 +103,15 @@ def guardar(db: Session, usuario, datos: dict) -> dict:
         t = db.query(TipoDeAusencia).filter(TipoDeAusencia.id == v["tipo_bolsa_id"]).first()
         if t is None or t.saldo != "bolsa":
             errores.append(texto("hx.config.bolsa"))
+    return errores
+
+
+def guardar(db: Session, usuario, datos: dict) -> dict:
+    """Valida y guarda (crea la fila la primera vez). Audita antes/después."""
+    from app.services.audit import audit_log
+    v = {**actual(db), **{k: datos[k] for k in DEFECTO if k in datos}}
+    comp = [c for c in (v["compensaciones"] or []) if c]
+    errores = _errores_de_valores(v, comp) + _errores_de_referencias(db, v)
     if errores:
         raise error_con_codigo(422, "horas_extra_config_no_valida", detalle=", ".join(errores))
     antes = actual(db)
@@ -136,6 +148,30 @@ def presupuestos(db: Session, solo_activos: bool = False) -> list[PresupuestoDeH
     return q.order_by(PresupuestoDeHorasExtra.ambito, PresupuestoDeHorasExtra.valor).all()
 
 
+def _horas_de_presupuesto(datos: dict, errores: list) -> float:
+    try:
+        horas = float(datos.get("horas"))
+        import math
+        if horas < 0 or not math.isfinite(horas):   # M28: `nan` e `inf` ya no pasan
+            errores.append("horas")
+    except (TypeError, ValueError):
+        horas = 0.0
+        errores.append("horas")
+    return horas
+
+
+def _anio_de_presupuesto(datos: dict, errores: list):
+    """El año como entero (o None si no viene); si no es un número, se anota el error y se devuelve tal cual."""
+    anio = datos.get("anio")
+    if anio in (None, ""):
+        return None
+    try:
+        return int(anio)
+    except (TypeError, ValueError):
+        errores.append("anio")
+        return anio
+
+
 def _validar_presupuesto(db: Session, datos: dict) -> dict:
     errores = []
     ambito, periodo = datos.get("ambito"), datos.get("periodo") or "anio"
@@ -150,22 +186,8 @@ def _validar_presupuesto(db: Session, datos: dict) -> dict:
         from app.models.project import Project
         if db.query(Project.id).filter(Project.id == valor).first() is None:
             errores.append("proyecto")
-    try:
-        horas = float(datos.get("horas"))
-        import math
-        if horas < 0 or not math.isfinite(horas):   # M28: `nan` e `inf` ya no pasan
-            errores.append("horas")
-    except (TypeError, ValueError):
-        horas = 0.0
-        errores.append("horas")
-    anio = datos.get("anio")
-    if anio not in (None, ""):
-        try:
-            anio = int(anio)
-        except (TypeError, ValueError):
-            errores.append("anio")
-    else:
-        anio = None
+    horas = _horas_de_presupuesto(datos, errores)
+    anio = _anio_de_presupuesto(datos, errores)
     if errores:
         raise error_con_codigo(422, "horas_extra_presupuesto_no_valido", detalle=", ".join(errores))
     return {"ambito": ambito, "valor": valor, "periodo": periodo, "anio": anio, "horas": horas,
