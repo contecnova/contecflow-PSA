@@ -13,6 +13,17 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   volver a migrar). `POST /api/v1/bpmn-processes/seed` (y crear o duplicar un proceso) con un usuario sin empresa
   responde ahora **400 `bpm_proceso_sin_empresa`** (antes fallaba a medias al crear la versión).
 
+- **Conectores del marketplace con código y Salesforce de salida (09-12-2026, PENDIENTE 42, segunda parte; migración
+  279).** Vuelven al catálogo `sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`, `azure_devops` y
+  `google_workspace`, ahora programados de verdad (solo entrada) y certificados. Salesforce hace `outbound` y
+  `bidirectional` de verdad: **escribe en el Salesforce del cliente** (actualiza y, si `crear_en_salesforce` = «sí», crea
+  oportunidades). Por eso la migración pone en `inbound` las instalaciones ya hechas de Salesforce y de los 7 (antes
+  nacían `bidirectional` por defecto sin que nadie lo eligiera y solo traían datos): la salida tiene que elegirla una
+  persona en **Enterprise › Mercado de conectores**. Nueva tarea `conectores_marketplace_programados` (cada hora, minuto
+  25): sincroniza según `sync_frequency` (`manual`: nunca), también Salesforce, que antes solo se sincronizaba a mano.
+  Workday pasa a `auth_scheme = oauth2`. Desinstalar una instalación borra ahora lo que trajo y sus credenciales (salvo
+  bloqueo legal).
+
 - **Conectores sin código fuera del marketplace, Salesforce solo de entrada y `GET /labels` retirado (09-12-2026,
   PENDIENTE 42; migración 277).** Salen del catálogo `sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`,
   `azure_devops` y `google_workspace`: no tenían código (cinco iban marcados como certificados). La migración los
@@ -61,6 +72,28 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   texto: **Geist en todos los temas**, fuera DM Sans; fuentes en latín de 12 ficheros y 152 KB a 7 y 83 KB). Vigilante
   `src/__tests__/guiaLoQueQuedaACero.test.ts`. Cambio visible: los temas distintos del de por defecto (`freight`)
   pasan de DM Sans a Geist.
+
+## Conectores del marketplace con código (PENDIENTE 42, 09-12-2026; migración 279)
+
+- **7 conectores programados** (`app/services/conectores_marketplace/`): SAP S/4HANA (OData: clientes, facturas,
+  asientos; básica u OAuth 2.0), NetSuite (SuiteQL: clientes, facturas, asientos; TBA u OAuth 2.0), Workday (personas
+  y ausencias; OAuth 2.0 con refresh token), BambooHR (personas y ausencias aprobadas), Greenhouse (vacantes y
+  candidatos), Azure DevOps (elementos de trabajo y repositorios; PAT) y Google Workspace (usuarios, eventos y
+  metadatos de Drive; cuenta de servicio). Credenciales por empresa cifradas en el almacén común, prueba de conexión
+  real, renovación de tokens (también los rotados), reintentos con `Retry-After`, errores con código y textos es/en/zh.
+- **Lo traído** en `registros_de_conector` (con huella; se borra lo que la fuente ya no tiene, salvo bloqueo legal):
+  personas casadas con su usuario por el correo; clientes de los ERP conciliados con `clients` por NIF o nombre (y
+  creados si faltan, con auditoría).
+- **Salesforce de salida y bidireccional**, con regla de conflictos por instalación (`salesforce`, `contecflow` o
+  `mas_reciente`), renovación del token y paginación; la prueba dice si puede escribir.
+- **Rutas** (`integraciones.administrar` + ABAC): `GET`/`PUT /integrations/instances/{id}/config`, `POST …/test`,
+  `POST …/sync`, `GET …/records`. El listado del marketplace dice campos, entidades y sentidos de cada conector.
+- **Pantalla** Enterprise › Mercado de conectores (kit de componentes): instalar, configurar (los secretos no vuelven),
+  probar, sincronizar y ver lo traído (código y nombre, nunca ids).
+- **RGPD**: copia y supresión por correo en la solicitud RGPD (también de quien no es usuario, p. ej. un candidato),
+  retención y bloqueo legal del tipo `registros_de_conector`. Ajustes nuevos `CONECTOR_*` (direcciones públicas de las
+  API y límites). Detalle: [docs/integraciones/CONECTORES_MARKETPLACE.md](docs/integraciones/CONECTORES_MARKETPLACE.md).
+  Probado con dobles HTTP; la prueba con credenciales reales es el punto 47.
 
 ## Auditorías en campo (PENDIENTE 37, 09-12-2026; migración 274)
 

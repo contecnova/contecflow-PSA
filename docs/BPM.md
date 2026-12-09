@@ -658,6 +658,11 @@ Inventario medido y lo que se arregló: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_B
     impacto (catálogo de procesos, sin datos personales; las `variables` de instancias no se tocan); privilegios sin
     cambios (`bpm.gestionar`).
 
+- `integration_connection` (09-12-2026, PENDIENTE 42): el paso «Sincronizar» refleja los conectores del marketplace con
+  código: a mano o según `sync_frequency` (tarea `conectores_marketplace_programados`) y, en Salesforce bidireccional,
+  conflictos resueltos por la regla de la instalación
+  ([integraciones/CONECTORES_MARKETPLACE.md](integraciones/CONECTORES_MARKETPLACE.md)).
+
 ## 14. Núcleo común de los motores de flujo (30-11-2026, paso 2; D-01)
 
 Los flujos de §12 se siguen ejecutando en su motor, pero los motores comparten ahora un núcleo

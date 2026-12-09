@@ -317,6 +317,27 @@ paso «muestras»).
 - **Gasto de IA:** los vectores cuentan para el tope diario `AI_DAILY_BUDGET_USD`.
 - **BPM:** sin proceso nuevo (preferencia personal y utilidad de enlace; el ciclo del documento sigue en su proceso).
 
+## 7.2 Conectores del marketplace con código (PENDIENTE 42, 09-12-2026; migración 279)
+
+Detalle: [integraciones/CONECTORES_MARKETPLACE.md](integraciones/CONECTORES_MARKETPLACE.md).
+
+- **Auditoría** (cadena HMAC): `UPDATE integration_instance` al configurar (solo qué claves cambiaron; los secretos,
+  además, con `record_change` del almacén de credenciales), `SYNC integration_instance` por sincronización (recuentos
+  por entidad, errores, avisos y, en Salesforce, conflictos con quién ganó), `CREATE client` por cada cliente creado al
+  conciliar SAP S/4HANA o NetSuite, `DELETE integration_instance` al desinstalar (filas borradas).
+- **Privilegios:** las 5 rutas nuevas (`/integrations/instances/{id}/config` GET y PUT, `/test`, `/sync`, `/records`)
+  con `integraciones.administrar` + ABAC `integration_instance`; ABAC y GRC por el prefijo `/api/v1/integrations`.
+  `RUTAS_ESPERADAS` +3 (las de escritura).
+- **Multitenant:** `registros_de_conector` con `organization_id` NOT NULL (RLS por `env.py`); las consultas del servicio
+  llevan además el filtro explícito de empresa (`audit_tenant_isolation.py --strict`: 0 nuevos).
+- **RGPD:** datos de personas (nombre y correo de empleados, candidatos, usuarios de Google y asignados de Azure
+  DevOps), minimizados. Copia (art. 15/20) y supresión (art. 17) por correo, tenga o no cuenta, enlazadas en la
+  solicitud RGPD (`conectores_marketplace/rgpd.py`, 409 con bloqueo legal); la copia genérica también la alcanza por
+  `correo` y `user_id`. Retención y bloqueo legal: tipo `registros_de_conector` (etiquetas `grc.retencion_tipo_*` y
+  `grc.bloqueo_campo_{correo,entidad}` es/en/zh). Lo que la fuente ya no tiene se borra (salvo bloqueo legal), y todo
+  al desinstalar.
+- **BPM:** proceso `integration_connection` (paso «Sincronizar» con frecuencia y regla de conflictos).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

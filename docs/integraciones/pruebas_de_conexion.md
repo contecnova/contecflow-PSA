@@ -23,7 +23,8 @@ Lo que más importa confirmar con un servicio real:
 
 - **Jira Cloud:** `POST /rest/api/3/search/jql` con `nextPageToken`, que es la ruta de búsqueda actual (A56), y que `/rest/api/3/status` traiga `statusCategory` (A57). La prueba lo comprueba por separado en `comprobaciones`.
 - **Microsoft Graph:** que la aplicación de Azure de la empresa tenga `Organization.Read.All`, y para cada función su permiso: `Calendars.ReadWrite`, `Presence.Read.All`, `Tasks.ReadWrite.All`, `TeamsTab.ReadWriteForTeam.All`, `ChannelMessage.Send`, `Sites.ReadWrite.All` y `Files.ReadWrite.All`. La prueba solo verifica el token y la lectura del tenant; un permiso que falte se ve al usar esa función (403 de Graph).
-- **Salesforce:** la versión de API configurada (`SALESFORCE_API_VERSION`, `v57.0` por defecto) y la lectura de `Opportunity`.
+- **Salesforce:** la versión de API configurada (`SALESFORCE_API_VERSION`, `v57.0` por defecto), la lectura de `Opportunity` y, para la salida, el permiso de crear y editar oportunidades.
+- **SAP S/4HANA, NetSuite, Workday, BambooHR, Greenhouse, Azure DevOps y Google Workspace:** ver [CONECTORES_MARKETPLACE.md](CONECTORES_MARKETPLACE.md) («Lo que no se ha podido probar aquí»).
 
 ## Por conector
 
@@ -33,7 +34,8 @@ Lo que más importa confirmar con un servicio real:
 | Microsoft 365 / Graph | `POST /settings/integrations/ms_graph/test` | Token de aplicación de la empresa y `GET /organization` | `credencial_y_uso` | Tenant, client id y secret de su aplicación de Azure; permisos de aplicación con consentimiento de administrador |
 | Buzón del service desk (IMAP / Graph) | `POST /settings/integrations/sd_mailbox/test` y `POST /sd/inbound/test` | IMAP con la IP validada y fijada, login y `UNSEEN`, o Graph con `GET /users/{buzón}/mailFolders/inbox` | `credencial_y_uso` | Host, usuario y contraseña IMAP, o la credencial Graph y el buzón |
 | WhatsApp Business | `POST /settings/integrations/whatsapp/test` | `GET graph.facebook.com/{versión}/{phone_number_id}` | `credencial_y_uso` | `phone_number_id` y token de usuario del sistema |
-| Salesforce | `POST /salesforce-sync/integrations/salesforce/test?instance_id=` (capacidad `integraciones.responsables`) | `GET /services/data/{v}/limits` y `SELECT Id FROM Opportunity LIMIT 1` | `credencial_y_uso`; `salida: no_implementada` | `instance_url` y `access_token` de la instancia |
+| Salesforce | `POST /salesforce-sync/integrations/salesforce/test?instance_id=` (capacidad `integraciones.responsables`) o `POST /integrations/instances/{id}/test` | `GET /services/data/{v}/limits`, `SELECT Id FROM Opportunity LIMIT 1` y `GET /sobjects/Opportunity/describe` | `credencial_y_uso`; `salida`: `true` si puede crear y editar oportunidades | `instance_url` y `access_token` (o `refresh_token` + `client_id`) de la instancia |
+| SAP S/4HANA, NetSuite, Workday, BambooHR, Greenhouse, Azure DevOps, Google Workspace (09-12-2026, PENDIENTE 42) | `POST /integrations/instances/{id}/test` (capacidad `integraciones.administrar`) | La lectura que usa la sincronización, con una fila (detalle en [CONECTORES_MARKETPLACE.md](CONECTORES_MARKETPLACE.md)) | `credencial_y_uso`; si falla, `codigo` (`AUTH_FAILED`, `FORBIDDEN`…) y `status` | Las credenciales de su instalación |
 | SMTP de empresa | `POST /settings/integrations/smtp/test` | Conexión (IP fijada), TLS, login y `NOOP` | `credencial` | Host, puerto, usuario y contraseña |
 | AWS S3 | `…/aws_s3/test` | `head_bucket` | `credencial_y_uso` | Bucket, región y claves |
 | Slack (credenciales) | `…/slack/test` | `POST` vacío al webhook (400 de Slack = existe) | `alcance` | Webhook |
@@ -58,11 +60,10 @@ Lo que más importa confirmar con un servicio real:
 
 Está en el informe 03, §5:
 
-- la sincronización de salida de Salesforce: la prueba lo dice (`salida: no_implementada`) y, desde el 09-12-2026
-  (PENDIENTE 42), sincronizar o instalar con `outbound` o `bidirectional` da 422 en vez de aceptarse sin hacer nada;
-- los 7 conectores del marketplace que no tenían código (`sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`,
-  `azure_devops`, `google_workspace`; cinco marcados `is_certified`) salieron del catálogo el 09-12-2026 (PENDIENTE 42,
-  migración 277). Hacerlos de verdad es decisión del usuario;
+- la sincronización de salida de Salesforce y los 7 conectores del marketplace que no tenían código (`sap_s4`,
+  `netsuite`, `workday`, `bamboohr`, `greenhouse`, `azure_devops`, `google_workspace`): salieron del catálogo el
+  09-12-2026 (PENDIENTE 42, migración 277) y el mismo día se programaron de verdad y volvieron (migración 279,
+  [CONECTORES_MARKETPLACE.md](CONECTORES_MARKETPLACE.md)); sin credenciales reales aquí, la prueba real es el punto 47;
 - 5 proveedores de discovery de la CMDB sin dependencia instalada;
 - `slack_service` en modo simulado.
 
