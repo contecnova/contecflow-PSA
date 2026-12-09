@@ -25,7 +25,6 @@ from app.services import almacen_por_empresa as _alm
 
 router = APIRouter()
 
-_ADMIN = requiere_capacidad("org.administrar")
 _CODIGO = Path(..., pattern=r"^MIG-\d{4,}$", max_length=20)
 
 
@@ -39,26 +38,26 @@ class MigracionIn(BaseModel):
 
 
 @router.get("/almacen", summary="Almacenamiento de la empresa: destino, cifrado, prueba y migraciones")
-def ver(db: Session = Depends(get_db), current_user: User = Depends(_ADMIN)):
+def ver(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_alm.estado(db, current_user.organization_id))
 
 
 @router.put("/almacen", summary="Cambiar el modo (plataforma o propio) y el cifrado en reposo")
-def guardar(payload: AjusteIn, db: Session = Depends(get_db), current_user: User = Depends(_ADMIN)):
+def guardar(payload: AjusteIn, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_alm.guardar(db, current_user, current_user.organization_id,
                                             modo=payload.modo, cifrado=payload.cifrado))
 
 
 @router.post("/almacen/probar", summary="Probar la conexión con el destino propio")
-def probar(db: Session = Depends(get_db), current_user: User = Depends(_ADMIN)):
+def probar(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_alm.probar(db, current_user, current_user.organization_id))
 
 
 @router.post("/almacen/migraciones", summary="Trasladar los ficheros de la empresa al otro destino")
-def migrar(payload: MigracionIn, db: Session = Depends(get_db), current_user: User = Depends(_ADMIN)):
+def migrar(payload: MigracionIn, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_mig.iniciar(db, current_user, current_user.organization_id, payload.destino))
 
 
 @router.post("/almacen/migraciones/{codigo}/reanudar", summary="Reanudar una migración interrumpida o con fallos")
-def reanudar(codigo: str = _CODIGO, db: Session = Depends(get_db), current_user: User = Depends(_ADMIN)):
+def reanudar(codigo: str = _CODIGO, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
     return APIResponse.ok(data=_mig.reanudar(db, current_user, current_user.organization_id, codigo))

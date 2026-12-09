@@ -444,7 +444,7 @@ Detalle: [ALMACENAMIENTO.md](ALMACENAMIENTO.md).
 - **Auditoría** (cadena HMAC): `TEST almacen_de_empresa` (resultado y pasos de la prueba), `UPDATE almacen_de_empresa`
   (modo y cifrado antes/después), `CREATE almacen_migracion`, un `UPDATE almacen_migracion` por lote (recuentos,
   cursor y versiones renombradas) y otro con el resultado; las credenciales, con el rastro de `set_credential`.
-- **Privilegios:** 5 rutas en `/settings/almacen` con `org.administrar` (`RUTAS_ESPERADAS` +4, las de escritura); las
+- **Privilegios:** 5 rutas en `/settings/almacen` con `org.administrar` (`RUTAS_ESPERADAS` +4, 1561 → 1565, las de escritura); las
   credenciales, con la ruta de siempre del registro (`/settings/integrations/almacen_empresa/{campo}`).
 - **Multitenant:** `almacenes_de_empresa` y `almacen_migraciones` con `organization_id` NOT NULL y RLS; el proveedor
   `almacen_empresa` sin respaldo global ni del entorno (`_SIN_RESPALDO_GLOBAL`); un cliente S3 por destino, nunca el de

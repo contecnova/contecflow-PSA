@@ -80,7 +80,7 @@ comprueba el tamaño (`copiado` o `fallido`, que no toca el origen) → se borra
   almacen_de_empresa` (modo y cifrado antes/después), `CREATE almacen_migracion`, un `UPDATE` por lote (recuentos,
   cursor y versiones renombradas) y otro con el resultado; las credenciales, con su rastro de siempre
   (`set_credential`).
-- **Privilegios:** las 5 rutas con `org.administrar` (`RUTAS_ESPERADAS` +4, las de escritura).
+- **Privilegios:** las 5 rutas con `org.administrar` (`RUTAS_ESPERADAS` +4, 1561 → 1565, las de escritura).
 - **Multitenant:** las dos tablas con `organization_id` NOT NULL en cascada y RLS; todo sobre la empresa de la sesión.
   El enrutador lee la configuración con una sesión propia en el contexto de esa empresa.
 - **RGPD:** los ficheros pueden llevar datos personales; el borrado alcanza a los dos destinos y la migración borra el
