@@ -403,18 +403,23 @@ carencias:
   descripcion: setup.bat/setup.sh release y make release (scripts/release.py), sin hooks ni CI.
 - clave: modelado-amenazas
   titulo: Modelado de amenazas y revisión de diseño de seguridad del producto
-  estado: pendiente
+  estado: implementada
   tamano: grande
   controles: [modelado-amenazas, revision-diseno-seguridad, contexto-seguridad-producto]
   descripcion: >-
     Documento de contexto de seguridad del producto (uso previsto, entorno SaaS e instalado), modelo de
     amenazas por módulo con mitigaciones y revisión de diseño en los cambios grandes (62443-4-1 SR y SD).
+    Implementada el 09-12-2026 (PENDIENTE 54): docs/seguridad/modelado_de_amenazas.md (contexto, flujos y fronteras,
+    STRIDE con 24 amenazas y su estado, regla de revisión de diseño).
 - clave: pruebas-intrusion
   titulo: Pruebas de intrusión anuales por un tercero
   estado: pendiente
   tamano: grande
   controles: [pruebas-intrusion, pruebas-seguridad]
-  descripcion: Contratar una prueba de intrusión anual (SaaS y paquete instalado) y gestionar sus hallazgos como CAPA.
+  descripcion: >-
+    Contratar una prueba de intrusión anual (SaaS y paquete instalado) y gestionar sus hallazgos como CAPA. El plan,
+    el alcance, las reglas y la lista de comprobación están en docs/seguridad/plan_de_pruebas_de_intrusion.md
+    (09-12-2026); la ejecución por un tercero es del usuario.
 - clave: recuperacion-desastres
   titulo: Prueba de recuperación ante desastres registrada
   estado: implementada

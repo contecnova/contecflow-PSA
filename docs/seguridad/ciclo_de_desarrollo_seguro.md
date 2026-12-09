@@ -125,7 +125,7 @@ manifiesto y en la etiqueta. El SAST no bloquea (hay deuda conocida); su tendenc
 | Práctica | Qué se hace | Evidencia |
 |---|---|---|
 | **SM** Gestión de la seguridad (SM-1 a SM-13) | Este documento, papeles (§1), alcance SaaS/instalado, proceso documentado y mejorado con CAPA; integridad de los artefactos y protección de claves (SM-8, SM-9, SM-12) | este fichero; `scripts/release.py`; `versiones/firmantes_permitidos`; programa «contecflow como proveedor» |
-| **SR** Requisitos de seguridad | Contexto de seguridad del producto y requisitos por módulo en los documentos de diseño (`docs/*.md`), revisados en la revisión de versión | `docs/`; carencia pendiente «modelado de amenazas» (§8) |
+| **SR** Requisitos de seguridad | Contexto de seguridad del producto y requisitos por módulo en los documentos de diseño (`docs/*.md`), revisados en la revisión de versión | `docs/` y [modelado_de_amenazas.md](modelado_de_amenazas.md) (STRIDE, 09-12-2026) |
 | **SD** Diseño seguro | Defensa en profundidad documentada (aislamiento por empresa, capacidades, ABAC, cadena de auditoría) | `docs/seguridad/*.md`; carencia pendiente de revisión de diseño formal |
 | **SI** Implementación segura | Reglas de codificación (ruff, errores con código, sin `eval`), revisión por versión del diff completo, SAST informativo | `ruff.toml`; `sast-ruff.json`; revisión |
 | **SVV** Verificación y validación | Prueba general manual antes de subir; tests de aislamiento, guardas y rutas anónimas; análisis de dependencias por versión; **independencia** de quien revisa (SVV-5) | `tests/`; `auditoria-*.json`; `versiones/revisiones/` |
@@ -171,7 +171,7 @@ Recorrido del código frente a la matriz del programa. La tabla viva está en
 | Avisos de npm abiertos | Pendiente (tarea pequeña) | Revisarlos; la próxima versión no sale sin cerrarlos o aceptarlos |
 | Zonas y conductos en la CMDB | **Implementada 09-12-2026** (PENDIENTE 54) | `app/services/cmdb_zonas.py`, [CMDB_ZONAS_Y_CONDUCTOS.md](../CMDB_ZONAS_Y_CONDUCTOS.md) |
 | Desarrollo seguro (revisión, SBOM, firma) | **Implementada ahora** | Este documento y `scripts/release.py` |
-| Modelado de amenazas, pruebas de intrusión, prueba de DR | Pendiente (tareas) | Trabajo de organización y de terceros |
+| Modelado de amenazas, pruebas de intrusión, prueba de DR | Modelado **hecho 09-12-2026** ([modelado_de_amenazas.md](modelado_de_amenazas.md)); intrusión: plan y lista listos ([plan_de_pruebas_de_intrusion.md](plan_de_pruebas_de_intrusion.md)), **la ejecuta un tercero contratado por el usuario**; DR: [plan_de_dr.md](plan_de_dr.md) | Intrusión: trabajo de terceros |
 
 Arreglo de paso: `programas._medida` tenía mal sangrada la rama de `retencion_datos`, y las medidas de
 recertificación, proveedores, CMDB, vulnerabilidades, CAB e incidentes no se calculaban nunca (salían «no

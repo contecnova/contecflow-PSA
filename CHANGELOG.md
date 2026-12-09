@@ -177,6 +177,10 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Zonas y conductos en la CMDB (IEC 62443-3-2)** ([docs/CMDB_ZONAS_Y_CONDUCTOS.md](docs/CMDB_ZONAS_Y_CONDUCTOS.md)):
   pestaña CMDB › Zonas y conductos. Zonas con SL objetivo y alcanzado por requisito fundamental (FR1-FR7) y su brecha,
   conductos entre zonas con protocolos y cifrado, y cada CI en su zona. API `/api/v1/cmdb/zonas` (`cmdb.zonas`).
+- **Modelado de amenazas y plan de intrusión**: [docs/seguridad/modelado_de_amenazas.md](docs/seguridad/modelado_de_amenazas.md)
+  (contexto del producto, flujos y fronteras de confianza, 24 amenazas STRIDE con su mitigación y estado, revisión de
+  diseño en los cambios grandes) y [docs/seguridad/plan_de_pruebas_de_intrusion.md](docs/seguridad/plan_de_pruebas_de_intrusion.md)
+  (alcance, reglas y lista de comprobación para el tercero; **la ejecución es del usuario**).
 - Migración **289** (cuelga de 300, la del 45): `periodos_cerrados`, `reaperturas_de_periodo`, `cmdb_zonas`, `cmdb_conductos` y
   `sd_configuration_items.zona_id`; ida y vuelta probada en SQLite.
 - Migración **288** (cuelga de 287): `pam_elevaciones`, `niveles_de_clasificacion`, `claves_de_cifrado` (empresa NOT

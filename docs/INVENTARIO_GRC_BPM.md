@@ -512,6 +512,9 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
   `cierre.aprobar` (admin). **RGPD:** sin datos personales nuevos.
 - **Zonas y conductos:** auditoría `CREATE`/`UPDATE`/`DELETE` de zonas y conductos y `ZONE_ASSIGN` de CI.
   **Privilegios:** `cmdb.zonas` (admin, PM). **RGPD:** solo el responsable de la zona.
+- **Modelado de amenazas e intrusión:** STRIDE de los flujos reales (docs/seguridad/modelado_de_amenazas.md) revisado
+  en cada versión; plan y lista de la prueba de intrusión del tercero (docs/seguridad/plan_de_pruebas_de_intrusion.md),
+  sus hallazgos como CAPA en Certificaciones.
 - **Cifrado en reposo:** auditoría `CREATE`, `ROTATE`, `REENCRYPT`, `VERIFY` y `GENERATE` en `claves_de_cifrado` (nunca
   la clave de datos, su sobre ni la clave maestra; referencia enmascarada). **Privilegios:** `cifrado.administrar`
   (admin). **RGPD:** sin datos personales nuevos; borrar las claves es borrado criptográfico (aviso en el CHANGELOG).
