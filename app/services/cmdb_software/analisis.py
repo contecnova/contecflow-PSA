@@ -219,6 +219,29 @@ def productos_que_casan(db: Session, org, texto: str) -> list[SoftwareProduct]:
                                                   and ids.normalizar_texto(x.purl_name) != exacto, x.name))
 
 
+def _software_que_lo_lleva(comps: list, versiones_padre: dict, productos_padre: dict, inst_padre: list,
+                           nombres: dict, cis: dict, ciclos: _Ciclos) -> dict:
+    """Por versión padre: el software que lleva los componentes y las máquinas donde corre."""
+    por_padre: dict = {}
+    for c in comps:
+        pv = versiones_padre.get(c.parent_version_id)
+        pp = productos_padre.get(pv.product_id) if pv else None
+        if not pv or not pp:
+            continue
+        d = por_padre.setdefault(pv.id, {"product_id": pp.id, "product_name": pp.name, "origin": pp.origin,
+                                         "version_id": pv.id, "version": pv.version, "components": [],
+                                         "machines": []})
+        d["components"].append({"component_id": c.id, "name": nombres.get(c.component_product_id),
+                                "version": c.component_version, "direct": c.direct, "relation": c.relation,
+                                **ciclos.estado(c.component_product_id, c.component_version)})
+    for i in inst_padre:
+        d = por_padre.get(i.version_id)
+        if d is not None and i.ci_id:
+            d["machines"].append({**(_ci_breve(cis.get(i.ci_id)) or {}), "instance_id": i.id,
+                                  "environment": i.environment})
+    return por_padre
+
+
 def donde_se_usa(db: Session, org, q: str, op: Optional[str] = None, version: Optional[str] = None,
                  entorno: Optional[str] = None, exactos: bool = False, limite: int = 2000) -> dict:
     """«¿Dónde está nginx?», «¿qué usa PHP < 8.2?», «pkg:npm/lodash»."""
@@ -264,23 +287,7 @@ def donde_se_usa(db: Session, org, q: str, op: Optional[str] = None, version: Op
                                                                          "server_tokens", "upstreams") if k in config},
                             "open_findings": hallazgos.get(i.id, {}).get("count", 0),
                             **ciclos.estado(i.product_id, i.version)})
-    por_padre: dict = {}
-    for c in comps:
-        pv = versiones_padre.get(c.parent_version_id)
-        pp = productos_padre.get(pv.product_id) if pv else None
-        if not pv or not pp:
-            continue
-        d = por_padre.setdefault(pv.id, {"product_id": pp.id, "product_name": pp.name, "origin": pp.origin,
-                                         "version_id": pv.id, "version": pv.version, "components": [],
-                                         "machines": []})
-        d["components"].append({"component_id": c.id, "name": nombres.get(c.component_product_id),
-                                "version": c.component_version, "direct": c.direct, "relation": c.relation,
-                                **ciclos.estado(c.component_product_id, c.component_version)})
-    for i in inst_padre:
-        d = por_padre.get(i.version_id)
-        if d is not None and i.ci_id:
-            d["machines"].append({**(_ci_breve(cis.get(i.ci_id)) or {}), "instance_id": i.id,
-                                  "environment": i.environment})
+    por_padre = _software_que_lo_lleva(comps, versiones_padre, productos_padre, inst_padre, nombres, cis, ciclos)
     maquinas = {i.ci_id for i in instancias if i.ci_id} | {i.ci_id for i in inst_padre if i.ci_id}
     distribucion: dict = {}
     for v in [i.version for i in instancias] + [c.component_version for c in comps]:
@@ -369,29 +376,63 @@ def cis_afectados_por_fallo(db: Session, org, origen: set[str], profundidad: int
     return vistos
 
 
+def _hallazgos_de_impacto(db: Session, org, finding_id: Optional[str], vulnerability_id: Optional[str]) -> list:
+    """El hallazgo pedido o los vivos de la vulnerabilidad."""
+    q = _q(db, VulnerabilityFinding, org)
+    q = q.filter(VulnerabilityFinding.id == finding_id) if finding_id else q.filter(
+        VulnerabilityFinding.vulnerability_id == vulnerability_id, VulnerabilityFinding.status.in_(VIVOS))
+    return q.all()
+
+
+def _afectados_por_hallazgo(db: Session, f, instancias: dict, versiones_padre: set, productos_afectados: set) -> None:
+    """Producto, instancia y versión padre que señala un hallazgo."""
+    productos_afectados.add(f.product_id)
+    if f.instance_id:
+        i = db.get(SoftwareInstance, f.instance_id)
+        if i is not None:
+            instancias[i.id] = i
+    if f.parent_version_id:
+        versiones_padre.add(f.parent_version_id)
+
+
+def _dependientes_en_cascada(db: Session, org, instancia_id: str, instancias: dict) -> None:
+    """Quien depende de esta instancia (relaciones entre instancias), en cascada."""
+    frontera = {instancia_id}
+    for _ in range(4):
+        nuevos = {r.source_instance_id for r in _q(db, SoftwareInstanceRelation, org).filter(
+            SoftwareInstanceRelation.target_instance_id.in_(frontera))} - set(instancias)
+        for x in _q(db, SoftwareInstance, org).filter(SoftwareInstance.id.in_(nuevos or {""})):
+            instancias[x.id] = x
+        if not nuevos:
+            break
+        frontera = nuevos
+
+
+def _clientes_afectados(db: Session, org, instancias: dict, cis: dict, prods: dict) -> set:
+    """Clientes de las instancias y de los proyectos de los CIs y productos."""
+    from app.models.project import Project
+    clientes = {i.client_id for i in instancias.values() if i.client_id}
+    proyectos = {c.project_id for c in cis.values() if c.project_id} | {p.project_id for p in prods.values()
+                                                                        if p.project_id}
+    for pr in _q(db, Project, org).filter(Project.id.in_(proyectos or {""})):
+        if getattr(pr, "client_id", None):
+            clientes.add(pr.client_id)
+    return clientes
+
+
 def impacto(db: Session, org, product_id: Optional[str] = None, instance_id: Optional[str] = None,
             vulnerability_id: Optional[str] = None, finding_id: Optional[str] = None) -> dict:
     """Software, versiones, máquinas, servicios, clientes y responsables afectados."""
     from app.models.clients import Client
-    from app.models.project import Project
     from app.models.user import User
     instancias: dict[str, SoftwareInstance] = {}
     versiones_padre: set[str] = set()
     productos_afectados: set[str] = set()
     hallazgos = []
     if finding_id or vulnerability_id:
-        q = _q(db, VulnerabilityFinding, org)
-        q = q.filter(VulnerabilityFinding.id == finding_id) if finding_id else q.filter(
-            VulnerabilityFinding.vulnerability_id == vulnerability_id, VulnerabilityFinding.status.in_(VIVOS))
-        hallazgos = q.all()
+        hallazgos = _hallazgos_de_impacto(db, org, finding_id, vulnerability_id)
         for f in hallazgos:
-            productos_afectados.add(f.product_id)
-            if f.instance_id:
-                i = db.get(SoftwareInstance, f.instance_id)
-                if i is not None:
-                    instancias[i.id] = i
-            if f.parent_version_id:
-                versiones_padre.add(f.parent_version_id)
+            _afectados_por_hallazgo(db, f, instancias, versiones_padre, productos_afectados)
     if product_id:
         productos_afectados.add(product_id)
         for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.product_id == product_id,
@@ -403,16 +444,7 @@ def impacto(db: Session, org, product_id: Optional[str] = None, instance_id: Opt
         i = cat.instancia(db, org, instance_id)
         instancias[i.id] = i
         productos_afectados.add(i.product_id)
-        # Quien depende de esta instancia (relaciones entre instancias), en cascada
-        frontera = {i.id}
-        for _ in range(4):
-            nuevos = {r.source_instance_id for r in _q(db, SoftwareInstanceRelation, org).filter(
-                SoftwareInstanceRelation.target_instance_id.in_(frontera))} - set(instancias)
-            for x in _q(db, SoftwareInstance, org).filter(SoftwareInstance.id.in_(nuevos or {""})):
-                instancias[x.id] = x
-            if not nuevos:
-                break
-            frontera = nuevos
+        _dependientes_en_cascada(db, org, i.id, instancias)
     for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.version_id.in_(versiones_padre or {""}),
                                                   SoftwareInstance.is_active.is_(True)):
         instancias[i.id] = i
@@ -429,12 +461,7 @@ def impacto(db: Session, org, product_id: Optional[str] = None, instance_id: Opt
     todos_cis = arriba | servicios
     cis = {c.id: c for c in _q(db, ConfigurationItem, org).filter(ConfigurationItem.id.in_(todos_cis or {""}))}
     servicios_ci = [c for c in cis.values() if c.id in servicios or _valor(c.ci_type) in ("service", "application")]
-    clientes = {i.client_id for i in instancias.values() if i.client_id}
-    proyectos = {c.project_id for c in cis.values() if c.project_id} | {p.project_id for p in prods.values()
-                                                                        if p.project_id}
-    for pr in _q(db, Project, org).filter(Project.id.in_(proyectos or {""})):
-        if getattr(pr, "client_id", None):
-            clientes.add(pr.client_id)
+    clientes = _clientes_afectados(db, org, instancias, cis, prods)
     responsables = {i.owner_user_id for i in instancias.values() if i.owner_user_id} | {
         p.owner_user_id for p in prods.values() if p.owner_user_id} | {
         c.owner_user_id for c in cis.values() if c.owner_user_id}
@@ -687,102 +714,133 @@ _REL_GRAFO = {"depends_on": "depends_on", "runs_on": "hosts", "connects_to": "co
               "part_of": "part_of"}
 
 
-def grafo(db: Session, org, product_id: Optional[str] = None, instance_id: Optional[str] = None,
-          ci_id: Optional[str] = None, componentes: int = 25) -> dict:
-    """Nodos y aristas con la forma de `CMDBTopologyGraph` (`id, name, ci_type, is_center`; `source, target, rel_type`)."""
-    nodos: dict[str, dict] = {}
-    aristas: list[dict] = []
+class _Grafo:
+    """Nodos y aristas del grafo de software (forma de `CMDBTopologyGraph`)."""
 
-    def n_ci(c: ConfigurationItem, centro=False):
-        nodos.setdefault(f"ci:{c.id}", {"id": f"ci:{c.id}", "name": c.name, "ci_type": _valor(c.ci_type),
-                                        "status": _valor(c.status), "criticality": c.criticality,
-                                        "hostname": c.hostname, "is_center": centro, "kind": "ci", "ref_id": c.id})
+    def __init__(self, db: Session, org, componentes: int):
+        self.db, self.org, self.componentes = db, org, componentes
+        self.nodos: dict[str, dict] = {}
+        self.aristas: list[dict] = []
 
-    def n_inst(i: SoftwareInstance, p: Optional[SoftwareProduct], centro=False):
-        nodos.setdefault(f"in:{i.id}", {"id": f"in:{i.id}", "name": f"{p.name if p else '?'} {i.version or ''}".strip(),
-                                        "ci_type": _TIPO_CI.get(p.category if p else "other", "other"),
-                                        "status": "operational" if i.status == "running" else "maintenance",
-                                        "criticality": i.criticality or (p.criticality if p else None),
-                                        "is_center": centro, "kind": "instance", "ref_id": i.id,
-                                        "environment": i.environment})
+    def n_ci(self, c: ConfigurationItem, centro=False):
+        self.nodos.setdefault(f"ci:{c.id}", {"id": f"ci:{c.id}", "name": c.name, "ci_type": _valor(c.ci_type),
+                                             "status": _valor(c.status), "criticality": c.criticality,
+                                             "hostname": c.hostname, "is_center": centro, "kind": "ci",
+                                             "ref_id": c.id})
 
-    def n_prod(p: SoftwareProduct, version: Optional[str] = None, centro=False, ref=None):
+    def n_inst(self, i: SoftwareInstance, p: Optional[SoftwareProduct], centro=False):
+        self.nodos.setdefault(f"in:{i.id}", {
+            "id": f"in:{i.id}", "name": f"{p.name if p else '?'} {i.version or ''}".strip(),
+            "ci_type": _TIPO_CI.get(p.category if p else "other", "other"),
+            "status": "operational" if i.status == "running" else "maintenance",
+            "criticality": i.criticality or (p.criticality if p else None),
+            "is_center": centro, "kind": "instance", "ref_id": i.id, "environment": i.environment})
+
+    def n_prod(self, p: SoftwareProduct, version: Optional[str] = None, centro=False, ref=None):
         clave = f"pv:{ref}" if ref else f"pr:{p.id}"
-        nodos.setdefault(clave, {"id": clave, "name": f"{p.name} {version or ''}".strip(),
-                                 "ci_type": _TIPO_CI.get(p.category, "other"), "criticality": p.criticality,
-                                 "is_center": centro, "kind": "product" if not ref else "component", "ref_id": p.id})
+        self.nodos.setdefault(clave, {"id": clave, "name": f"{p.name} {version or ''}".strip(),
+                                      "ci_type": _TIPO_CI.get(p.category, "other"), "criticality": p.criticality,
+                                      "is_center": centro, "kind": "product" if not ref else "component",
+                                      "ref_id": p.id})
         return clave
 
-    def arista(a, b, tipo):
-        if a in nodos and b in nodos and a != b:
-            aristas.append({"source": a, "target": b, "rel_type": tipo})
+    def arista(self, a, b, tipo):
+        if a in self.nodos and b in self.nodos and a != b:
+            self.aristas.append({"source": a, "target": b, "rel_type": tipo})
 
-    def componentes_de(version_id: str, destino: str):
-        for c in _q(db, SoftwareComponent, org).filter(SoftwareComponent.parent_version_id == version_id,
-                                                       SoftwareComponent.direct.is_(True)).limit(componentes):
+    def host_de(self, i: SoftwareInstance):
+        """La máquina donde corre la instancia, con su arista ``hosts``."""
+        if not i.ci_id:
+            return
+        host = self.db.get(ConfigurationItem, i.ci_id)
+        if host is not None:
+            self.n_ci(host)
+            self.arista(f"ci:{host.id}", f"in:{i.id}", "hosts")
+
+    def componentes_de(self, version_id: str, destino: str):
+        db = self.db
+        for c in _q(db, SoftwareComponent, self.org).filter(SoftwareComponent.parent_version_id == version_id,
+                                                            SoftwareComponent.direct.is_(True)).limit(self.componentes):
             p = db.get(SoftwareProduct, c.component_product_id)
             if p:
-                clave = n_prod(p, c.component_version, ref=c.id)
-                arista(clave, destino, "part_of")
+                clave = self.n_prod(p, c.component_version, ref=c.id)
+                self.arista(clave, destino, "part_of")
 
-    def relaciones_de(i: SoftwareInstance):
-        for r in _q(db, SoftwareInstanceRelation, org).filter(or_(SoftwareInstanceRelation.source_instance_id == i.id,
-                                                                  SoftwareInstanceRelation.target_instance_id == i.id)):
-            for otro_id in (r.source_instance_id, r.target_instance_id):
-                if otro_id and otro_id != i.id:
-                    otro = db.get(SoftwareInstance, otro_id)
-                    if otro is not None:
-                        n_inst(otro, db.get(SoftwareProduct, otro.product_id))
-            if r.target_ci_id:
-                destino_ci = db.get(ConfigurationItem, r.target_ci_id)
-                if destino_ci is not None:
-                    n_ci(destino_ci)
+    def _extremos_de(self, r: SoftwareInstanceRelation, propia_id: str):
+        """Nodos de la otra instancia y del CI destino de una relación."""
+        db = self.db
+        for otro_id in (r.source_instance_id, r.target_instance_id):
+            if otro_id and otro_id != propia_id:
+                otro = db.get(SoftwareInstance, otro_id)
+                if otro is not None:
+                    self.n_inst(otro, db.get(SoftwareProduct, otro.product_id))
+        if r.target_ci_id:
+            destino_ci = db.get(ConfigurationItem, r.target_ci_id)
+            if destino_ci is not None:
+                self.n_ci(destino_ci)
+
+    def relaciones_de(self, i: SoftwareInstance):
+        for r in _q(self.db, SoftwareInstanceRelation, self.org).filter(or_(
+                SoftwareInstanceRelation.source_instance_id == i.id,
+                SoftwareInstanceRelation.target_instance_id == i.id)):
+            self._extremos_de(r, i.id)
             destino = f"in:{r.target_instance_id}" if r.target_instance_id else f"ci:{r.target_ci_id}"
-            arista(f"in:{r.source_instance_id}", destino, _REL_GRAFO.get(r.relation_type, "depends_on"))
+            self.arista(f"in:{r.source_instance_id}", destino, _REL_GRAFO.get(r.relation_type, "depends_on"))
 
-    if ci_id:
-        c = cat.ci(db, org, ci_id)
-        n_ci(c, centro=True)
-        for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.ci_id == c.id, SoftwareInstance.is_active.is_(True)):
-            n_inst(i, db.get(SoftwareProduct, i.product_id))
-            arista(f"ci:{c.id}", f"in:{i.id}", "hosts")
-            relaciones_de(i)
-    elif instance_id:
-        i = cat.instancia(db, org, instance_id)
-        n_inst(i, db.get(SoftwareProduct, i.product_id), centro=True)
-        if i.ci_id:
-            host = db.get(ConfigurationItem, i.ci_id)
-            if host is not None:
-                n_ci(host)
-                arista(f"ci:{host.id}", f"in:{i.id}", "hosts")
-        relaciones_de(i)
+    def desde_ci(self, ci_id: str):
+        db = self.db
+        c = cat.ci(db, self.org, ci_id)
+        self.n_ci(c, centro=True)
+        for i in _q(db, SoftwareInstance, self.org).filter(SoftwareInstance.ci_id == c.id,
+                                                           SoftwareInstance.is_active.is_(True)):
+            self.n_inst(i, db.get(SoftwareProduct, i.product_id))
+            self.arista(f"ci:{c.id}", f"in:{i.id}", "hosts")
+            self.relaciones_de(i)
+
+    def desde_instancia(self, instance_id: str):
+        db = self.db
+        i = cat.instancia(db, self.org, instance_id)
+        self.n_inst(i, db.get(SoftwareProduct, i.product_id), centro=True)
+        self.host_de(i)
+        self.relaciones_de(i)
         if i.version_id:
-            componentes_de(i.version_id, f"in:{i.id}")
-    elif product_id:
+            self.componentes_de(i.version_id, f"in:{i.id}")
+
+    def desde_producto(self, product_id: str):
+        db, org = self.db, self.org
         p = cat.producto(db, org, product_id)
-        centro = n_prod(p, centro=True)
+        centro = self.n_prod(p, centro=True)
         for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.product_id == p.id,
                                                       SoftwareInstance.is_active.is_(True)).limit(100):
-            n_inst(i, p)
-            arista(f"in:{i.id}", centro, "part_of")
-            if i.ci_id:
-                host = db.get(ConfigurationItem, i.ci_id)
-                if host is not None:
-                    n_ci(host)
-                    arista(f"ci:{host.id}", f"in:{i.id}", "hosts")
-        for c, pv in (db.query(SoftwareComponent, SoftwareVersion)
-                      .join(SoftwareVersion, SoftwareVersion.id == SoftwareComponent.parent_version_id)
-                      .filter(SoftwareComponent.component_product_id == p.id,
-                              *([SoftwareComponent.organization_id == org] if org else [])).limit(50)):
+            self.n_inst(i, p)
+            self.arista(f"in:{i.id}", centro, "part_of")
+            self.host_de(i)
+        # Software que lo lleva como componente
+        for _comp, pv in (db.query(SoftwareComponent, SoftwareVersion)
+                         .join(SoftwareVersion, SoftwareVersion.id == SoftwareComponent.parent_version_id)
+                         .filter(SoftwareComponent.component_product_id == p.id,
+                                 *([SoftwareComponent.organization_id == org] if org else [])).limit(50)):
             padre = db.get(SoftwareProduct, pv.product_id)
             if padre:
-                clave = n_prod(padre, pv.version, ref=f"v{pv.id}")
-                arista(centro, clave, "part_of")
+                clave = self.n_prod(padre, pv.version, ref=f"v{pv.id}")
+                self.arista(centro, clave, "part_of")
         ultima = _q(db, SoftwareVersion, org).filter(SoftwareVersion.product_id == p.id).all()
         ultima.sort(key=lambda v: Version(v.version), reverse=True)
         if ultima:
-            componentes_de(ultima[0].id, centro)
-    return {"nodes": list(nodos.values()), "edges": aristas}
+            self.componentes_de(ultima[0].id, centro)
+
+
+def grafo(db: Session, org, product_id: Optional[str] = None, instance_id: Optional[str] = None,
+          ci_id: Optional[str] = None, componentes: int = 25) -> dict:
+    """Nodos y aristas con la forma de `CMDBTopologyGraph` (`id, name, ci_type, is_center`; `source, target, rel_type`)."""
+    g = _Grafo(db, org, componentes)
+    if ci_id:
+        g.desde_ci(ci_id)
+    elif instance_id:
+        g.desde_instancia(instance_id)
+    elif product_id:
+        g.desde_producto(product_id)
+    return {"nodes": list(g.nodos.values()), "edges": g.aristas}
 
 
 # ── Exportación ──────────────────────────────────────────────────────────────

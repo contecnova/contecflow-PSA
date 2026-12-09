@@ -106,28 +106,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/bpmn_gobierno.py", "suprimir"): 12,
     ("app/services/cab_service/gdpr.py", "_ejecutar_solicitud"): 19,
     ("app/services/clientes_internos/unidades.py", "validar"): 22,
-    ("app/services/cmdb_software/ajustes.py", "guardar"): 16,
-    ("app/services/cmdb_software/analisis.py", "donde_se_usa"): 11,
-    ("app/services/cmdb_software/analisis.py", "grafo"): 29,
-    ("app/services/cmdb_software/analisis.py", "impacto"): 15,
-    ("app/services/cmdb_software/configuracion.py", "evaluar_regla"): 12,
-    ("app/services/cmdb_software/configuracion.py", "parsear_nginx"): 12,
-    ("app/services/cmdb_software/correlacion.py", "reevaluar"): 14,
-    ("app/services/cmdb_software/escaneos.py", "guardar"): 11,
-    ("app/services/cmdb_software/escaneos.py", "recoger_api"): 12,
-    ("app/services/cmdb_software/escaneos.py", "recoger_linux"): 12,
-    ("app/services/cmdb_software/gestion.py", "listar"): 12,
-    ("app/services/cmdb_software/gestion.py", "remediar"): 11,
-    ("app/services/cmdb_software/riesgo/alertas.py", "revisar"): 13,
-    ("app/services/cmdb_software/riesgo/calculo.py", "contexto"): 14,
-    ("app/services/cmdb_software/riesgo/calculo.py", "plan"): 11,
-    ("app/services/cmdb_software/riesgo/controles.py", "aplicar_eventos"): 11,
-    ("app/services/cmdb_software/riesgo/informes.py", "_aplicar"): 15,
-    ("app/services/cmdb_software/riesgo/metricas.py", "_validar_vista"): 12,
-    ("app/services/cmdb_software/riesgo/metricas.py", "hallazgos"): 16,
-    ("app/services/cmdb_software/riesgo/terceros.py", "aplicar"): 35,
-    ("app/services/cmdb_software/riesgo/terceros.py", "leer_fichero"): 12,
-    ("app/services/cmdb_software/versiones.py", "rango_de_texto"): 14,
     ("app/services/conocimiento/buscar.py", "buscar"): 11,
     ("app/services/conocimiento/extraer.py", "extraer"): 13,
     ("app/services/conocimiento/trocear.py", "trocear"): 12,
@@ -214,5 +192,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 343  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 243  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35

@@ -29,7 +29,7 @@ import logging
 import json
 from datetime import date, datetime, timedelta, timezone
 from app.core import timeutil
-from typing import Optional
+from typing import Callable, Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
@@ -124,32 +124,64 @@ def serializar(db: Session, f: VulnerabilityFinding, v: Optional[Vulnerability] 
     }
 
 
+def _por_estado(consulta, estado: Optional[str]):
+    """``live`` (vivos), ``open_all`` (abiertos) o un estado concreto."""
+    if estado == "live":
+        return consulta.filter(VulnerabilityFinding.status.in_(VIVOS))
+    if estado == "open_all":
+        return consulta.filter(VulnerabilityFinding.status.in_(ABIERTOS))
+    if estado:
+        return consulta.filter(VulnerabilityFinding.status == estado)
+    return consulta
+
+
+def _por_producto(db: Session, org, consulta, producto_id: str):
+    """Hallazgos del producto o de versiones suyas que llevan el componente vulnerable."""
+    versiones = [x for (x,) in _q(db, SoftwareVersion, org).with_entities(SoftwareVersion.id)
+                 .filter(SoftwareVersion.product_id == producto_id)]
+    return consulta.filter(or_(VulnerabilityFinding.product_id == producto_id,
+                               VulnerabilityFinding.parent_version_id.in_(versiones or [""])))
+
+
+def _por_ci(db: Session, org, consulta, ci_id: str):
+    """Hallazgos de las instancias del CI o de las versiones que corren en él."""
+    instancias = [x for (x,) in _q(db, SoftwareInstance, org).with_entities(SoftwareInstance.id)
+                  .filter(SoftwareInstance.ci_id == ci_id)]
+    versiones = [x for (x,) in _q(db, SoftwareInstance, org).with_entities(SoftwareInstance.version_id)
+                 .filter(SoftwareInstance.ci_id == ci_id, SoftwareInstance.version_id.isnot(None))]
+    return consulta.filter(or_(VulnerabilityFinding.instance_id.in_(instancias or [""]),
+                               VulnerabilityFinding.parent_version_id.in_(versiones or [""])))
+
+
+def _por_texto(db: Session, org, consulta, q: str):
+    """Por id, título o alias de la vulnerabilidad, o por nombre del producto."""
+    patron = f"%{q.strip()}%"
+    prods = [x for (x,) in _q(db, SoftwareProduct, org).with_entities(SoftwareProduct.id)
+             .filter(SoftwareProduct.name.ilike(patron))]
+    return consulta.filter(or_(Vulnerability.vuln_id.ilike(patron), Vulnerability.title.ilike(patron),
+                               Vulnerability.aliases.ilike(patron),
+                               VulnerabilityFinding.product_id.in_(prods or [""])))
+
+
+def _por_posible(consulta, posible: bool):
+    """Solo los posibles (versión desconocida) o solo los confirmados."""
+    marca = VulnerabilityFinding.score_detail.like('%"possible": true%')
+    return consulta.filter(marca if posible else ~marca | VulnerabilityFinding.score_detail.is_(None))
+
+
 def listar(db: Session, org, estado: Optional[str] = None, severidad: Optional[str] = None,
            producto_id: Optional[str] = None, ci_id: Optional[str] = None, kev: Optional[bool] = None,
            fuera_de_sla: Optional[bool] = None, q: Optional[str] = None, entorno: Optional[str] = None,
            pagina: int = 1, por_pagina: int = 50, posible: Optional[bool] = None) -> dict:
     consulta = _q(db, VulnerabilityFinding, org).join(Vulnerability,
                                                       Vulnerability.id == VulnerabilityFinding.vulnerability_id)
-    if estado == "live":
-        consulta = consulta.filter(VulnerabilityFinding.status.in_(VIVOS))
-    elif estado == "open_all":
-        consulta = consulta.filter(VulnerabilityFinding.status.in_(ABIERTOS))
-    elif estado:
-        consulta = consulta.filter(VulnerabilityFinding.status == estado)
+    consulta = _por_estado(consulta, estado)
     if severidad:
         consulta = consulta.filter(VulnerabilityFinding.severity.in_(severidad.split(",")))
     if producto_id:
-        versiones = [x for (x,) in _q(db, SoftwareVersion, org).with_entities(SoftwareVersion.id)
-                     .filter(SoftwareVersion.product_id == producto_id)]
-        consulta = consulta.filter(or_(VulnerabilityFinding.product_id == producto_id,
-                                       VulnerabilityFinding.parent_version_id.in_(versiones or [""])))
+        consulta = _por_producto(db, org, consulta, producto_id)
     if ci_id:
-        instancias = [x for (x,) in _q(db, SoftwareInstance, org).with_entities(SoftwareInstance.id)
-                      .filter(SoftwareInstance.ci_id == ci_id)]
-        versiones = [x for (x,) in _q(db, SoftwareInstance, org).with_entities(SoftwareInstance.version_id)
-                     .filter(SoftwareInstance.ci_id == ci_id, SoftwareInstance.version_id.isnot(None))]
-        consulta = consulta.filter(or_(VulnerabilityFinding.instance_id.in_(instancias or [""]),
-                                       VulnerabilityFinding.parent_version_id.in_(versiones or [""])))
+        consulta = _por_ci(db, org, consulta, ci_id)
     if kev is not None:
         consulta = consulta.filter(Vulnerability.kev.is_(bool(kev)))
     if fuera_de_sla:
@@ -157,15 +189,9 @@ def listar(db: Session, org, estado: Optional[str] = None, severidad: Optional[s
     if entorno:
         consulta = consulta.filter(VulnerabilityFinding.environment == entorno)
     if posible is not None:
-        marca = VulnerabilityFinding.score_detail.like('%"possible": true%')
-        consulta = consulta.filter(marca if posible else ~marca | VulnerabilityFinding.score_detail.is_(None))
+        consulta = _por_posible(consulta, posible)
     if q:
-        patron = f"%{q.strip()}%"
-        prods = [x for (x,) in _q(db, SoftwareProduct, org).with_entities(SoftwareProduct.id)
-                 .filter(SoftwareProduct.name.ilike(patron))]
-        consulta = consulta.filter(or_(Vulnerability.vuln_id.ilike(patron), Vulnerability.title.ilike(patron),
-                                       Vulnerability.aliases.ilike(patron),
-                                       VulnerabilityFinding.product_id.in_(prods or [""])))
+        consulta = _por_texto(db, org, consulta, q)
     total = consulta.count()
     filas = (consulta.order_by(VulnerabilityFinding.priority_score.desc().nullslast(),
                                VulnerabilityFinding.sla_due_at.asc())
@@ -245,72 +271,95 @@ def _contexto_texto(db, f: VulnerabilityFinding) -> tuple[str, str, list[str]]:
     return titulo[:250], "\n".join(lineas), list(dict.fromkeys(cis))
 
 
+def _remediar_con_ticket(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
+                         descripcion: str, cis: list[str], prioridad: str) -> str:
+    from app.schemas.service_desk import TicketCreateIn
+    from app.services.service_desk.ticket_creation_service import build_internal_ticket
+    t = build_internal_ticket(db, TicketCreateIn(title=titulo, description=descripcion, ticket_type="incident",
+                                                 priority=prioridad, ci_id=cis[0] if cis else None,
+                                                 tags="vulnerabilidad"), usuario.id)
+    db.flush()
+    return t.id
+
+
+def _remediar_con_problema(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
+                           descripcion: str, cis: list[str], prioridad: str) -> str:
+    from app.schemas.service_desk import ProblemIn
+    from app.services.service_desk.problem_service import create_problem_record
+    p = create_problem_record(db, usuario, ProblemIn(title=titulo, description=descripcion, priority=prioridad,
+                                                     ci_id=cis[0] if cis else None,
+                                                     owner_user_id=f.assignee_user_id))
+    p.affected_services_json = json.dumps(cis) if cis else None
+    db.flush()
+    return p.id
+
+
+def _remediar_con_cambio(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
+                         descripcion: str, cis: list[str], prioridad: str) -> str:
+    from app.services.service_desk.change_service import create_change_record
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto as _tx
+    _id = idioma_de_salida(db, org_id=getattr(f, "organization_id", None))
+    fixed = f.fixed_version or _tx("sw_remediacion.version_corregida", _id)
+    c = create_change_record(db, usuario, {
+        "title": _tx("sw_remediacion.cambio_titulo", _id, titulo=titulo)[:250], "description": descripcion, "change_type": "normal",
+        "risk": "high" if ORDEN_SEV.get(f.severity, 2) >= 3 else "medium", "priority": prioridad,
+        "implementation_plan": datos.get("implementation_plan") or _tx("sw_remediacion.cambio_plan", _id, version=fixed),
+        "rollback_plan": datos.get("rollback_plan"), "business_justification": descripcion[:2000],
+        "planned_start": datos.get("planned_start"), "planned_end": datos.get("planned_end")})
+    c.affected_cis = json.dumps(cis) if cis else None
+    db.flush()
+    try:
+        from app.services.service_desk.change_impact_service.cab import score_and_persist
+        with db.begin_nested():
+            score_and_persist(db, c.id)
+    except Exception:  # noqa: BLE001 - el cambio queda creado aunque no se puntúe ahora
+        logging.getLogger(__name__).debug("remediar: excepcion ignorada", exc_info=True)
+    return c.id
+
+
+def _proyecto_de_tarea(db: Session, f: VulnerabilityFinding, datos: dict) -> Optional[str]:
+    """El proyecto pedido; si no, el del software que lleva el componente; si no, el del producto."""
+    prod = db.get(SoftwareProduct, f.product_id)
+    proyecto = datos.get("project_id")
+    if not proyecto and f.parent_version_id:
+        pv = db.get(SoftwareVersion, f.parent_version_id)
+        padre = db.get(SoftwareProduct, pv.product_id) if pv else None
+        proyecto = padre.project_id if padre else None
+    return proyecto or (prod.project_id if prod else None)
+
+
+def _remediar_con_tarea(db: Session, f: VulnerabilityFinding, usuario, datos: dict, titulo: str,
+                        descripcion: str, cis: list[str], prioridad: str) -> str:
+    from app.schemas import TaskCreate
+    from app.services.task_service import create_task_record
+    proyecto = _proyecto_de_tarea(db, f, datos)
+    if not proyecto:
+        raise error(422, "sw_sin_proyecto")
+    t = create_task_record(db, TaskCreate(project_id=proyecto, title=titulo, description=descripcion,
+                                          assignee_id=f.assignee_user_id), usuario)
+    return t.id
+
+
+#: tipo de remediación → (campo del hallazgo que la enlaza, quién la crea).
+_REMEDIACIONES: dict[str, tuple[str, Callable]] = {
+    "ticket": ("ticket_id", _remediar_con_ticket), "problem": ("problem_id", _remediar_con_problema),
+    "change": ("change_id", _remediar_con_cambio), "task": ("task_id", _remediar_con_tarea)}
+
+
 def remediar(db: Session, org, f: VulnerabilityFinding, tipo: str, usuario, datos: Optional[dict] = None) -> dict:
     """Crea el ticket, problema, cambio o tarea de remediación y lo enlaza."""
     datos = datos or {}
     if f.status in ("resolved", "false_positive"):
         raise error(422, "sw_hallazgo_cerrado")
-    campo = {"ticket": "ticket_id", "problem": "problem_id", "change": "change_id", "task": "task_id"}.get(tipo)
-    if campo is None:
+    if tipo not in _REMEDIACIONES:
         raise error(422, "sw_valor_no_valido", campo="type", valor=tipo)
+    campo, crear = _REMEDIACIONES[tipo]
     if getattr(f, campo):
         raise error(409, "sw_remediacion_existente", tipo=tipo)
     titulo, descripcion, cis = _contexto_texto(db, f)
     prioridad = PRIORIDAD_TICKET.get(f.severity, "p3_medium")
-    creado_id = None
-    if tipo == "ticket":
-        from app.schemas.service_desk import TicketCreateIn
-        from app.services.service_desk.ticket_creation_service import build_internal_ticket
-        t = build_internal_ticket(db, TicketCreateIn(title=titulo, description=descripcion, ticket_type="incident",
-                                                     priority=prioridad, ci_id=cis[0] if cis else None,
-                                                     tags="vulnerabilidad"), usuario.id)
-        db.flush()
-        creado_id = t.id
-    elif tipo == "problem":
-        from app.schemas.service_desk import ProblemIn
-        from app.services.service_desk.problem_service import create_problem_record
-        p = create_problem_record(db, usuario, ProblemIn(title=titulo, description=descripcion, priority=prioridad,
-                                                         ci_id=cis[0] if cis else None,
-                                                         owner_user_id=f.assignee_user_id))
-        p.affected_services_json = json.dumps(cis) if cis else None
-        db.flush()
-        creado_id = p.id
-    elif tipo == "change":
-        from app.services.service_desk.change_service import create_change_record
-        from app.services.formato_regional import idioma_de_salida
-        from app.services.textos_de_salida import texto as _tx
-        _id = idioma_de_salida(db, org_id=getattr(f, "organization_id", None))
-        fixed = f.fixed_version or _tx("sw_remediacion.version_corregida", _id)
-        c = create_change_record(db, usuario, {
-            "title": _tx("sw_remediacion.cambio_titulo", _id, titulo=titulo)[:250], "description": descripcion, "change_type": "normal",
-            "risk": "high" if ORDEN_SEV.get(f.severity, 2) >= 3 else "medium", "priority": prioridad,
-            "implementation_plan": datos.get("implementation_plan") or _tx("sw_remediacion.cambio_plan", _id, version=fixed),
-            "rollback_plan": datos.get("rollback_plan"), "business_justification": descripcion[:2000],
-            "planned_start": datos.get("planned_start"), "planned_end": datos.get("planned_end")})
-        c.affected_cis = json.dumps(cis) if cis else None
-        db.flush()
-        try:
-            from app.services.service_desk.change_impact_service.cab import score_and_persist
-            with db.begin_nested():
-                score_and_persist(db, c.id)
-        except Exception:  # noqa: BLE001 - el cambio queda creado aunque no se puntúe ahora
-            logging.getLogger(__name__).debug("remediar: excepcion ignorada", exc_info=True)
-        creado_id = c.id
-    else:
-        from app.schemas import TaskCreate
-        from app.services.task_service import create_task_record
-        prod = db.get(SoftwareProduct, f.product_id)
-        proyecto = datos.get("project_id")
-        if not proyecto and f.parent_version_id:
-            pv = db.get(SoftwareVersion, f.parent_version_id)
-            padre = db.get(SoftwareProduct, pv.product_id) if pv else None
-            proyecto = padre.project_id if padre else None
-        proyecto = proyecto or (prod.project_id if prod else None)
-        if not proyecto:
-            raise error(422, "sw_sin_proyecto")
-        t = create_task_record(db, TaskCreate(project_id=proyecto, title=titulo, description=descripcion,
-                                              assignee_id=f.assignee_user_id), usuario)
-        creado_id = t.id
+    creado_id = crear(db, f, usuario, datos, titulo, descripcion, cis, prioridad)
     setattr(f, campo, creado_id)
     if f.status in ("open", "triaged"):
         f.status = "in_progress"

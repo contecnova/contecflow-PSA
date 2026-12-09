@@ -187,20 +187,8 @@ def _cliente_de_proyectos(db, org, cis: dict) -> dict:
     return {c.id: por_proyecto.get(c.project_id) for c in cis.values() if por_proyecto.get(c.project_id)}
 
 
-def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[datetime] = None) -> Contexto:
-    from app.models.cmdb_riesgo import ExploitEvent
-    from app.models.cmdb_software import (SoftwareInstance, SoftwareProduct, SoftwareVersion, Vulnerability,
-                                          VulnerabilityFinding)
-    from app.models.service_desk.cmdb import ConfigurationItem
-    from app.services.cmdb_software.analisis import deriva, fin_de_vida
-    from app.services.cmdb_software.correlacion import VIVOS
-    conf = conf or aj.leer(db, org)
-    momento = momento or ahora()
-    prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
-    cis = {c.id: c for c in _q(db, ConfigurationItem, org).filter(ConfigurationItem.is_active.is_(True))}
-    cliente_ci = _cliente_de_proyectos(db, org, cis)
-    instancias = {i.id: i for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True),
-                                                                        SoftwareInstance.status != "retired")}
+def _ambitos_de_instancias(instancias: dict, prods: dict, cliente_ci: dict) -> tuple[dict, dict]:
+    """Instancias por versión de software y, por instancia, sus CIs, clientes, servicios y aplicaciones."""
     por_version: dict[str, list] = {}
     inst_ambitos: dict[str, dict] = {}
     for i in instancias.values():
@@ -212,39 +200,45 @@ def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[da
             "clientes": {x for x in (i.client_id, cliente_ci.get(i.ci_id)) if x},
             "servicios": {x for x in (i.service_ci_id, p.service_ci_id if p else None) if x},
             "apps": {i.product_id}}
-    versiones = {v.id: v.product_id for v in _q(db, SoftwareVersion, org)}
-    hallazgos_q = _q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.status.in_(VIVOS)).all()
-    vulns = {v.id: v for v in _q(db, Vulnerability, org).filter(
-        Vulnerability.id.in_({f.vulnerability_id for f in hallazgos_q} or {""}))}
-    reducciones = reducciones_activas(db, org)
-    lista = []
-    for f in hallazgos_q:
-        v = vulns.get(f.vulnerability_id)
-        detalle_prio = _json(f.score_detail, {}) or {}
-        crit = detalle_prio.get("criticality_level") or (prods[f.product_id].criticality if f.product_id in prods
-                                                          else "medium")
-        r, det = riesgo_de_hallazgo(conf, v, f, crit, f.exposure or "internal", reducciones.get(f.id, 0.0), momento)
-        h = Hallazgo(f=f, v=v, r=r, detalle=det, aceptado=f.status == "accepted", severidad=f.severity or "unknown",
-                     kev=bool(v is not None and v.kev), epss=float(v.epss_score or 0) if v is not None else 0.0,
-                     intentos=int(f.exploit_attempts or 0), expuesto=(f.exposure == "internet"))
-        relacionadas = []
-        if f.instance_id and f.instance_id in instancias:
-            relacionadas = [instancias[f.instance_id]]
-        elif f.parent_version_id:
-            relacionadas = por_version.get(f.parent_version_id, [])
-            if f.parent_version_id in versiones:
-                h.apps.add(versiones[f.parent_version_id])
-        h.apps.add(f.product_id)
-        for i in relacionadas:
-            amb = inst_ambitos[i.id]
-            h.cis |= amb["cis"]
-            h.clientes |= amb["clientes"]
-            h.servicios |= amb["servicios"]
-            h.apps |= amb["apps"]
-        for ci_id in h.cis or {None}:
-            h.superficies |= superficies_de_ci(cis.get(ci_id), f.exposure)
-        lista.append(h)
-    # Configuración: deriva e incumplimientos
+    return por_version, inst_ambitos
+
+
+def _nuevo_hallazgo(conf: dict, f, v, prods: dict, reducciones: dict, momento: datetime) -> Hallazgo:
+    """El hallazgo con su riesgo (criticidad de la prioridad o del producto; reducción de controles)."""
+    detalle_prio = _json(f.score_detail, {}) or {}
+    crit = detalle_prio.get("criticality_level") or (prods[f.product_id].criticality if f.product_id in prods
+                                                      else "medium")
+    r, det = riesgo_de_hallazgo(conf, v, f, crit, f.exposure or "internal", reducciones.get(f.id, 0.0), momento)
+    return Hallazgo(f=f, v=v, r=r, detalle=det, aceptado=f.status == "accepted", severidad=f.severity or "unknown",
+                    kev=bool(v is not None and v.kev), epss=float(v.epss_score or 0) if v is not None else 0.0,
+                    intentos=int(f.exploit_attempts or 0), expuesto=(f.exposure == "internet"))
+
+
+def _poner_ambitos(h: Hallazgo, instancias: dict, por_version: dict, versiones: dict, inst_ambitos: dict,
+                   cis: dict) -> None:
+    """Ámbitos del hallazgo: los de su instancia o los de las que corren la versión que lo lleva; y superficies."""
+    f = h.f
+    relacionadas = []
+    if f.instance_id and f.instance_id in instancias:
+        relacionadas = [instancias[f.instance_id]]
+    elif f.parent_version_id:
+        relacionadas = por_version.get(f.parent_version_id, [])
+        if f.parent_version_id in versiones:
+            h.apps.add(versiones[f.parent_version_id])
+    h.apps.add(f.product_id)
+    for i in relacionadas:
+        amb = inst_ambitos[i.id]
+        h.cis |= amb["cis"]
+        h.clientes |= amb["clientes"]
+        h.servicios |= amb["servicios"]
+        h.apps |= amb["apps"]
+    for ci_id in h.cis or {None}:
+        h.superficies |= superficies_de_ci(cis.get(ci_id), f.exposure)
+
+
+def _lista_deriva(db: Session, org) -> list[tuple]:
+    """Configuración: deriva e incumplimientos de la línea base (con su peso)."""
+    from app.services.cmdb_software.analisis import deriva
     der = deriva(db, org)
     lista_deriva = [(x["id"], 1.0, {"kind": "drift", "changed_keys": x.get("changed_keys")}) for x in der["drift"]]
     for x in der["violations"]:
@@ -253,7 +247,12 @@ def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[da
             lista_deriva.append((x["instance_id"], _PESO_REGLA.get(sev, 0.4),
                                  {"kind": "violation", "baseline": x.get("baseline_name"), "rule": regla,
                                   "severity": sev}))
-    # Fin de vida
+    return lista_deriva
+
+
+def _lista_eol(db: Session, org) -> list[tuple]:
+    """Fin de vida: instancias sin soporte (doble peso el sistema operativo; la mitad fuera de producción)."""
+    from app.services.cmdb_software.analisis import fin_de_vida
     lista_eol = []
     for x in fin_de_vida(db, org, dias=0)["instances"]:
         if x.get("lifecycle") not in ("eol", "unsupported"):
@@ -263,6 +262,35 @@ def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[da
             pts *= 2
         lista_eol.append((x["id"], pts, {"kind": "eol", "lifecycle": x["lifecycle"], "product": x.get("product_name"),
                                          "version": x.get("version"), "eol_date": x.get("eol_date")}))
+    return lista_eol
+
+
+def contexto(db: Session, org, conf: Optional[dict] = None, momento: Optional[datetime] = None) -> Contexto:
+    from app.models.cmdb_riesgo import ExploitEvent
+    from app.models.cmdb_software import (SoftwareInstance, SoftwareProduct, SoftwareVersion, Vulnerability,
+                                          VulnerabilityFinding)
+    from app.models.service_desk.cmdb import ConfigurationItem
+    from app.services.cmdb_software.correlacion import VIVOS
+    conf = conf or aj.leer(db, org)
+    momento = momento or ahora()
+    prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
+    cis = {c.id: c for c in _q(db, ConfigurationItem, org).filter(ConfigurationItem.is_active.is_(True))}
+    cliente_ci = _cliente_de_proyectos(db, org, cis)
+    instancias = {i.id: i for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True),
+                                                                        SoftwareInstance.status != "retired")}
+    por_version, inst_ambitos = _ambitos_de_instancias(instancias, prods, cliente_ci)
+    versiones = {v.id: v.product_id for v in _q(db, SoftwareVersion, org)}
+    hallazgos_q = _q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.status.in_(VIVOS)).all()
+    vulns = {v.id: v for v in _q(db, Vulnerability, org).filter(
+        Vulnerability.id.in_({f.vulnerability_id for f in hallazgos_q} or {""}))}
+    reducciones = reducciones_activas(db, org)
+    lista = []
+    for f in hallazgos_q:
+        h = _nuevo_hallazgo(conf, f, vulns.get(f.vulnerability_id), prods, reducciones, momento)
+        _poner_ambitos(h, instancias, por_version, versiones, inst_ambitos, cis)
+        lista.append(h)
+    lista_deriva = _lista_deriva(db, org)
+    lista_eol = _lista_eol(db, org)
     # Señales: intentos de explotación de 30 días
     desde = momento - timedelta(days=30)
     eventos = [(e, _PESO_ACCION.get(e.action, 0.5)) for e in _q(db, ExploitEvent, org)
@@ -543,12 +571,8 @@ def _acciones(ctx: Contexto, h: Hallazgo) -> list[dict]:
     return acciones
 
 
-def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Optional[float] = None,
-         maximo: int = 200) -> dict:
-    from app.services.cmdb_software.gestion import serializar
-    tipo, id_ = comprobar_ambito(tipo, id_)
-    ctx = contexto(db, org)
-    conf = ctx.conf
+def _objetivo(objetivo, conf: dict) -> float:
+    """El índice objetivo pedido (o el de la configuración), entre 0 y 100."""
     if objetivo is None or objetivo == "":
         objetivo = conf["target"]
     try:
@@ -557,6 +581,40 @@ def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Op
         raise error(422, "swr_objetivo_no_valido")
     if not 0 <= objetivo <= 100:
         raise error(422, "swr_objetivo_no_valido")
+    return objetivo
+
+
+def _mejor_paso(candidatos: dict, p: dict, activos: dict, conf: dict):
+    """El hallazgo cuya corrección más baja el índice (a igualdad, el de más riesgo) y el índice resultante."""
+    mejor, mejor_idx = None, None
+    for h in candidatos.values():
+        q = dict(p)
+        q["vulnerabilities"] -= h.r / 100.0
+        q["exploitation"] -= puntos_de_exploit(h, conf)
+        q["exposure"] -= sum(1 for a in activos_expuestos(h) if activos.get(a, 0) == 1)
+        idx = indice_de_puntos(q, conf)
+        if mejor is None or idx < mejor_idx or (idx == mejor_idx and h.r > mejor.r):
+            mejor, mejor_idx = h, idx
+    return mejor, mejor_idx
+
+
+def _descontar(h, p: dict, activos: dict, conf: dict) -> None:
+    """Quita de los puntos lo que aporta el hallazgo (un activo deja de contar al quedarse sin hallazgos)."""
+    p["vulnerabilities"] -= h.r / 100.0
+    p["exploitation"] -= puntos_de_exploit(h, conf)
+    for a in activos_expuestos(h):
+        activos[a] -= 1
+        if activos[a] == 0:
+            p["exposure"] -= 1
+
+
+def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Optional[float] = None,
+         maximo: int = 200) -> dict:
+    from app.services.cmdb_software.gestion import serializar
+    tipo, id_ = comprobar_ambito(tipo, id_)
+    ctx = contexto(db, org)
+    conf = ctx.conf
+    objetivo = _objetivo(objetivo, conf)
     sub = filtrar(ctx, tipo, id_)
     p = puntos(sub, conf)
     actual = indice_de_puntos(p, conf)
@@ -567,22 +625,8 @@ def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Op
             activos[a] = activos.get(a, 0) + 1
     pasos, ahora_idx = [], actual
     while ahora_idx > objetivo and candidatos and len(pasos) < maximo:
-        mejor, mejor_idx = None, None
-        for h in candidatos.values():
-            q = dict(p)
-            q["vulnerabilities"] -= h.r / 100.0
-            q["exploitation"] -= puntos_de_exploit(h, conf)
-            q["exposure"] -= sum(1 for a in activos_expuestos(h) if activos.get(a, 0) == 1)
-            idx = indice_de_puntos(q, conf)
-            if mejor is None or idx < mejor_idx or (idx == mejor_idx and h.r > mejor.r):
-                mejor, mejor_idx = h, idx
-        h = mejor
-        p["vulnerabilities"] -= h.r / 100.0
-        p["exploitation"] -= puntos_de_exploit(h, conf)
-        for a in activos_expuestos(h):
-            activos[a] -= 1
-            if activos[a] == 0:
-                p["exposure"] -= 1
+        h, mejor_idx = _mejor_paso(candidatos, p, activos, conf)
+        _descontar(h, p, activos, conf)
         del candidatos[h.f.id]
         impacto = round(ahora_idx - mejor_idx, 2)
         ahora_idx = mejor_idx

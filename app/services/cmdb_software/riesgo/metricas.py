@@ -136,20 +136,27 @@ def superficies(db: Session, org) -> dict:
             for s, d in salida.items()}
 
 
-def hallazgos(db: Session, org, superficie: Optional[str] = None, agrupar: Optional[str] = None,
-              severidad: Optional[str] = None, estado: Optional[str] = "live", q: Optional[str] = None,
-              kev: Optional[bool] = None, pagina: int = 1, por_pagina: int = 50) -> dict:
-    from app.services.cmdb_software.gestion import serializar
-    if superficie and superficie not in SUPERFICIES:
-        raise error(422, "swr_ajuste_no_valido", campo="surface")
-    ctx = calc.contexto(db, org)
-    lista = ctx.hallazgos
-    if estado == "live" or not estado:
-        lista = [h for h in lista if not h.aceptado] if estado == "live" else lista
-    elif estado == "accepted":
-        lista = [h for h in lista if h.aceptado]
-    else:
-        lista = [h for h in lista if h.f.status == estado]
+def _por_estado(lista: list, estado: Optional[str]) -> list:
+    """``live``: sin los aceptados; ``accepted``: solo ellos; otro: ese estado; vacío: todos."""
+    if estado == "live":
+        return [h for h in lista if not h.aceptado]
+    if estado == "accepted":
+        return [h for h in lista if h.aceptado]
+    if estado:
+        return [h for h in lista if h.f.status == estado]
+    return lista
+
+
+def _texto_de_hallazgo(ctx, h) -> str:
+    """Id y título de la vulnerabilidad, producto y máquinas, para buscar."""
+    return ((h.v.vuln_id if h.v else "") + " " + (h.v.title or "" if h.v else "") + " "
+            + (ctx.prods[h.f.product_id].name if h.f.product_id in ctx.prods else "")
+            + " " + " ".join(ctx.cis[c].name for c in h.cis if c in ctx.cis)).lower()
+
+
+def _filtrar(ctx, estado: Optional[str], superficie: Optional[str], severidad: Optional[str], kev: Optional[bool],
+             q: Optional[str]) -> list:
+    lista = _por_estado(ctx.hallazgos, estado)
     if superficie:
         lista = [h for h in lista if superficie in h.superficies]
     if severidad:
@@ -159,52 +166,76 @@ def hallazgos(db: Session, org, superficie: Optional[str] = None, agrupar: Optio
         lista = [h for h in lista if h.kev]
     if q:
         t = q.strip().lower()
-        lista = [h for h in lista if t in ((h.v.vuln_id if h.v else "") + " " + (h.v.title or "" if h.v else "") + " "
-                                           + (ctx.prods[h.f.product_id].name if h.f.product_id in ctx.prods else "")
-                                           + " " + " ".join(ctx.cis[c].name for c in h.cis if c in ctx.cis)).lower()]
+        lista = [h for h in lista if t in _texto_de_hallazgo(ctx, h)]
+    return lista
+
+
+def _agrupar_por_cve(ctx, lista: list) -> list[dict]:
+    """Una fila por vulnerabilidad: activos, hallazgos, riesgo máximo y productos (de más a menos riesgo)."""
+    grupos: dict = {}
+    for h in lista:
+        g = grupos.setdefault(h.f.vulnerability_id, {
+            "vulnerability_id": h.f.vulnerability_id, "vuln_id": h.v.vuln_id if h.v else None,
+            "title": h.v.title if h.v else None, "severity": h.severidad,
+            "cvss_score": h.v.cvss_score if h.v else None, "epss_score": h.v.epss_score if h.v else None,
+            "kev": h.kev, "assets": set(), "findings": 0, "max_risk": 0.0, "products": set()})
+        g["assets"] |= h.cis
+        g["findings"] += 1
+        g["max_risk"] = max(g["max_risk"], h.r)
+        if h.f.product_id in ctx.prods:
+            g["products"].add(ctx.prods[h.f.product_id].name)
+    filas = sorted(grupos.values(), key=lambda g: -g["max_risk"])
+    return [{**g, "assets": len(g["assets"]), "products": sorted(g["products"])} for g in filas]
+
+
+def _agrupar_por_activo(ctx, lista: list) -> list[dict]:
+    """Una fila por máquina (o «-» sin máquina): hallazgos, críticos, altos, riesgo máximo y exposición."""
+    grupos: dict = {}
+    for h in lista:
+        for ci_id in h.cis or {None}:
+            ci = ctx.cis.get(ci_id)
+            clave = ci_id or "-"
+            g = grupos.setdefault(clave, {
+                "ci_id": ci_id, "ci_name": ci.name if ci else None, "ci_hostname": ci.hostname if ci else None,
+                "surface": sorted(calc.superficies_de_ci(ci, h.f.exposure)), "exposure": h.f.exposure,
+                "findings": 0, "critical": 0, "high": 0, "max_risk": 0.0})
+            g["findings"] += 1
+            g["critical"] += int(h.severidad == "critical")
+            g["high"] += int(h.severidad == "high")
+            g["max_risk"] = max(g["max_risk"], h.r)
+            if h.f.exposure == "internet":
+                g["exposure"] = "internet"
+    return sorted(grupos.values(), key=lambda g: -g["max_risk"])
+
+
+def _pagina_de_hallazgos(db: Session, org, lista: list, pagina: int, por_pagina: int) -> dict:
+    """Hallazgos sueltos de más a menos riesgo, serializados solo los de la página."""
+    from app.services.cmdb_software.gestion import serializar
+    lista = sorted(lista, key=lambda h: (-h.r, -(h.f.priority_score or 0)))
+    trozo = lista[(pagina - 1) * por_pagina: pagina * por_pagina]
+    items = []
+    for h in trozo:
+        d = serializar(db, h.f, v=h.v, org=org)
+        d.update(risk_points=h.r, surface=sorted(h.superficies), detected_by=calc._json(h.f.detected_by, []) or [],
+                 controls_active=1 if h.detalle.get("reduction") else 0, exploit_attempts=h.intentos)
+        items.append(d)
+    return {"items": items, "total": len(lista)}
+
+
+def hallazgos(db: Session, org, superficie: Optional[str] = None, agrupar: Optional[str] = None,
+              severidad: Optional[str] = None, estado: Optional[str] = "live", q: Optional[str] = None,
+              kev: Optional[bool] = None, pagina: int = 1, por_pagina: int = 50) -> dict:
+    if superficie and superficie not in SUPERFICIES:
+        raise error(422, "swr_ajuste_no_valido", campo="surface")
+    ctx = calc.contexto(db, org)
+    lista = _filtrar(ctx, estado, superficie, severidad, kev, q)
     pagina, por_pagina = max(1, pagina), max(1, min(por_pagina, 500))
     if agrupar == "cve":
-        grupos: dict = {}
-        for h in lista:
-            g = grupos.setdefault(h.f.vulnerability_id, {
-                "vulnerability_id": h.f.vulnerability_id, "vuln_id": h.v.vuln_id if h.v else None,
-                "title": h.v.title if h.v else None, "severity": h.severidad,
-                "cvss_score": h.v.cvss_score if h.v else None, "epss_score": h.v.epss_score if h.v else None,
-                "kev": h.kev, "assets": set(), "findings": 0, "max_risk": 0.0, "products": set()})
-            g["assets"] |= h.cis
-            g["findings"] += 1
-            g["max_risk"] = max(g["max_risk"], h.r)
-            if h.f.product_id in ctx.prods:
-                g["products"].add(ctx.prods[h.f.product_id].name)
-        filas = sorted(grupos.values(), key=lambda g: -g["max_risk"])
-        filas = [{**g, "assets": len(g["assets"]), "products": sorted(g["products"])} for g in filas]
+        filas = _agrupar_por_cve(ctx, lista)
     elif agrupar == "asset":
-        grupos = {}
-        for h in lista:
-            for ci_id in h.cis or {None}:
-                ci = ctx.cis.get(ci_id)
-                clave = ci_id or "-"
-                g = grupos.setdefault(clave, {
-                    "ci_id": ci_id, "ci_name": ci.name if ci else None, "ci_hostname": ci.hostname if ci else None,
-                    "surface": sorted(calc.superficies_de_ci(ci, h.f.exposure)), "exposure": h.f.exposure,
-                    "findings": 0, "critical": 0, "high": 0, "max_risk": 0.0})
-                g["findings"] += 1
-                g["critical"] += int(h.severidad == "critical")
-                g["high"] += int(h.severidad == "high")
-                g["max_risk"] = max(g["max_risk"], h.r)
-                if h.f.exposure == "internet":
-                    g["exposure"] = "internet"
-        filas = sorted(grupos.values(), key=lambda g: -g["max_risk"])
+        filas = _agrupar_por_activo(ctx, lista)
     else:
-        lista = sorted(lista, key=lambda h: (-h.r, -(h.f.priority_score or 0)))
-        trozo = lista[(pagina - 1) * por_pagina: pagina * por_pagina]
-        items = []
-        for h in trozo:
-            d = serializar(db, h.f, v=h.v, org=org)
-            d.update(risk_points=h.r, surface=sorted(h.superficies), detected_by=calc._json(h.f.detected_by, []) or [],
-                     controls_active=1 if h.detalle.get("reduction") else 0, exploit_attempts=h.intentos)
-            items.append(d)
-        return {"items": items, "total": len(lista)}
+        return _pagina_de_hallazgos(db, org, lista, pagina, por_pagina)
     return {"items": filas[(pagina - 1) * por_pagina: pagina * por_pagina], "total": len(filas)}
 
 
@@ -315,34 +346,47 @@ def vistas(db: Session, org, usuario) -> list[dict]:
     return [_vista_dict(v, usuario.id) for v in filas]
 
 
+def _nombre_de_vista(valor) -> str:
+    nombre = (valor or "").strip()
+    if len(nombre) < 2:
+        raise error(422, "sw_nombre_obligatorio")
+    return nombre[:120]
+
+
+def _superficie_de_vista(valor) -> Optional[str]:
+    if valor not in (None, "", *SUPERFICIES):
+        raise error(422, "swr_ajuste_no_valido", campo="surface")
+    return valor or None
+
+
+def _agrupacion_de_vista(valor) -> Optional[str]:
+    if valor not in (None, "", "none", "cve", "asset"):
+        raise error(422, "swr_ajuste_no_valido", campo="group_by")
+    return None if valor in (None, "", "none") else valor
+
+
+def _filtros_de_vista(valor) -> dict:
+    """Filtros con clave y valor de texto acotados; los vacíos se quitan."""
+    if not isinstance(valor or {}, dict):
+        raise error(422, "swr_ajuste_no_valido", campo="filters")
+    return {str(k)[:40]: str(v)[:200] for k, v in (valor or {}).items() if v not in (None, "")}
+
+
+def _columnas_de_vista(valor) -> list:
+    cols = valor or []
+    if not isinstance(cols, list) or any(c not in COLUMNAS for c in cols):
+        raise error(422, "swr_ajuste_no_valido", campo="columns")
+    return list(dict.fromkeys(cols))
+
+
+#: Campo de la vista → su validación (en este orden).
+_CAMPOS_DE_VISTA = {"name": _nombre_de_vista, "surface": _superficie_de_vista, "group_by": _agrupacion_de_vista,
+                    "filters": _filtros_de_vista, "columns": _columnas_de_vista, "shared": bool}
+
+
 def _validar_vista(d: dict) -> dict:
-    salida = {}
-    if "name" in d:
-        nombre = (d.get("name") or "").strip()
-        if len(nombre) < 2:
-            raise error(422, "sw_nombre_obligatorio")
-        salida["name"] = nombre[:120]
-    if "surface" in d:
-        if d["surface"] not in (None, "", *SUPERFICIES):
-            raise error(422, "swr_ajuste_no_valido", campo="surface")
-        salida["surface"] = d["surface"] or None
-    if "group_by" in d:
-        if d["group_by"] not in (None, "", "none", "cve", "asset"):
-            raise error(422, "swr_ajuste_no_valido", campo="group_by")
-        salida["group_by"] = None if d["group_by"] in (None, "", "none") else d["group_by"]
-    if "filters" in d:
-        if not isinstance(d["filters"] or {}, dict):
-            raise error(422, "swr_ajuste_no_valido", campo="filters")
-        salida["filters"] = {str(k)[:40]: str(v)[:200] for k, v in (d["filters"] or {}).items()
-                             if v not in (None, "")}
-    if "columns" in d:
-        cols = d["columns"] or []
-        if not isinstance(cols, list) or any(c not in COLUMNAS for c in cols):
-            raise error(422, "swr_ajuste_no_valido", campo="columns")
-        salida["columns"] = list(dict.fromkeys(cols))
-    if "shared" in d:
-        salida["shared"] = bool(d["shared"])
-    return salida
+    """Los campos que llegan, validados y normalizados."""
+    return {campo: validar(d[campo]) for campo, validar in _CAMPOS_DE_VISTA.items() if campo in d}
 
 
 def _aplicar_vista(v, datos: dict) -> None:

@@ -158,39 +158,54 @@ def en_rango(version: Optional[str], introduced: Optional[str] = None, fixed: Op
 _OP = re.compile(r"^\s*(>=|<=|==|=|>|<|!=|~>|\^|~)?\s*v?([^\s,]+)\s*$")
 
 
+def _limite_de_caret_o_tilde(r: dict, op: str, ver: str) -> None:
+    """``^1.2`` → [1.2, 2); ``~1.2`` / ``~>1.2`` → [1.2, 1.3) (``^0.x`` como tilde)."""
+    partes = ver.split(".")
+    r["introduced"], r["introduced_inclusive"] = ver, True
+    if op == "^" and partes and partes[0] != "0":
+        r["fixed"] = f"{int(partes[0]) + 1}" if partes[0].isdigit() else None
+    elif len(partes) >= 2 and partes[1].isdigit():
+        r["fixed"] = f"{partes[0]}.{int(partes[1]) + 1}"
+
+
+def _anadir_limite(r: dict, op: str, ver: str) -> bool:
+    """Pone en `r` el límite de un operador; False si el operador no se entiende (``!=``)."""
+    if op in (">=", ">"):
+        r["introduced"], r["introduced_inclusive"] = ver, op == ">="
+    elif op == "<":
+        r["fixed"] = ver
+    elif op == "<=":
+        r["last_affected"] = ver
+    elif op in ("=", "=="):
+        r.setdefault("versions", []).append(ver)
+    elif op in ("^", "~", "~>"):
+        _limite_de_caret_o_tilde(r, op, ver)
+    else:
+        return False
+    return True
+
+
+def _rango_de_trozo(trozo: str) -> Optional[dict]:
+    """Límites de un rango sin ``||``; None si alguna parte no se entiende."""
+    r: dict = {}
+    for parte in re.split(r",|\s+(?=[<>=!])", trozo.strip()):
+        if not parte.strip():
+            continue
+        m = _OP.match(parte)
+        if not m or not _anadir_limite(r, m.group(1) or "=", m.group(2)):
+            return None
+    return r
+
+
 def rango_de_texto(texto: Optional[str]) -> list[dict]:
     """Rango de GitHub/npm/composer a límites: ``">= 1.0, < 1.2.5"`` →
     ``[{introduced: '1.0', fixed: '1.2.5'}]``. Admite ``||`` (varios rangos) y
     ``= 1.2.3`` (exacta). Lo que no entiende lo devuelve vacío."""
     salida = []
     for trozo in (texto or "").split("||"):
-        r: dict = {}
-        for parte in re.split(r",|\s+(?=[<>=!])", trozo.strip()):
-            if not parte.strip():
-                continue
-            m = _OP.match(parte)
-            if not m:
-                return []
-            op, ver = m.group(1) or "=", m.group(2)
-            if op == ">=":
-                r["introduced"], r["introduced_inclusive"] = ver, True
-            elif op == ">":
-                r["introduced"], r["introduced_inclusive"] = ver, False
-            elif op == "<":
-                r["fixed"] = ver
-            elif op == "<=":
-                r["last_affected"] = ver
-            elif op in ("=", "=="):
-                r.setdefault("versions", []).append(ver)
-            elif op in ("^", "~", "~>"):
-                partes = ver.split(".")
-                r["introduced"], r["introduced_inclusive"] = ver, True
-                if op == "^" and partes and partes[0] != "0":
-                    r["fixed"] = f"{int(partes[0]) + 1}" if partes[0].isdigit() else None
-                elif len(partes) >= 2 and partes[1].isdigit():
-                    r["fixed"] = f"{partes[0]}.{int(partes[1]) + 1}"
-            else:
-                return []
+        r = _rango_de_trozo(trozo)
+        if r is None:
+            return []
         if r:
             salida.append(r)
     return salida

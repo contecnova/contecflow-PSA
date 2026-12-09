@@ -70,6 +70,52 @@ def _mandar(db: Session, org, alertas: dict, tipo: str, clave: str, aviso: dict,
     return True
 
 
+def _avisar_kev(db: Session, org, ctx: calc.Contexto, al: dict, url: str) -> int:
+    """Un aviso por hallazgo no aceptado con KEV o intentos de explotación."""
+    enviados = 0
+    for h in ctx.hallazgos:
+        if h.aceptado or not (h.kev or h.intentos > 0):
+            continue
+        nombre = ctx.prods[h.f.product_id].name if h.f.product_id in ctx.prods else "?"
+        maquinas = ", ".join(sorted(ctx.cis[c].name for c in h.cis if c in ctx.cis)) or "-"
+        aviso = {"titulo": "aviso.swr_kev.titulo", "cuerpo": "aviso.swr_kev.cuerpo",
+                 "params": {"cve": h.v.vuln_id if h.v else "?", "producto": nombre, "maquinas": maquinas,
+                            "riesgo": round(h.r)}}
+        if _mandar(db, org, al, "kev_new", f"f:{h.f.id}", aviso, url):
+            enviados += 1
+    return enviados
+
+
+def _avisar_indice(db: Session, org, ctx: calc.Contexto, al: dict, umbral, url: str) -> int:
+    """Un aviso al día por empresa o cliente cuyo índice supera el umbral."""
+    enviados = 0
+    hoy = calc.ahora().date().isoformat()
+    for tipo in ("org", "client"):
+        for id_ in calc.entidades(db, org, ctx, tipo):
+            r = calc.indice(calc.filtrar(ctx, tipo, id_), ctx.conf)
+            if r["score"] <= umbral:
+                continue
+            nombre = calc._nombre(db, org, tipo, id_) or tipo
+            aviso = {"titulo": "aviso.swr_indice.titulo", "cuerpo": "aviso.swr_indice.cuerpo",
+                     "params": {"ambito": nombre, "indice": round(r["score"], 1), "umbral": umbral}}
+            if _mandar(db, org, al, "index_above", f"{tipo}:{id_}:{hoy}", aviso, url):
+                enviados += 1
+    return enviados
+
+
+def _avisar_sla(db: Session, org, ctx: calc.Contexto, al: dict, dias, url: str) -> int:
+    """Un aviso al día si hay hallazgos no aceptados cuyo SLA vence en los próximos `dias`."""
+    limite = calc.ahora() + timedelta(days=int(dias))
+    proximos = [h for h in ctx.hallazgos if not h.aceptado and h.f.sla_due_at is not None
+                and calc.ahora() <= calc._utc(h.f.sla_due_at) <= limite]
+    if not proximos:
+        return 0
+    hoy = calc.ahora().date().isoformat()
+    aviso = {"titulo": "aviso.swr_sla.titulo", "cuerpo": "aviso.swr_sla.cuerpo",
+             "params": {"n": len(proximos), "dias": int(dias)}}
+    return int(bool(_mandar(db, org, al, "sla_due_days", f"sla:{hoy}", aviso, url)))
+
+
 def revisar(db: Session, org, ctx: Optional[calc.Contexto] = None) -> dict:
     """Manda los avisos que tocan. No confirma. Devuelve cuántos avisos (no destinatarios)."""
     ctx = ctx or calc.contexto(db, org)
@@ -77,38 +123,11 @@ def revisar(db: Session, org, ctx: Optional[calc.Contexto] = None) -> dict:
     resumen = {"kev_new": 0, "index_above": 0, "sla_due_days": 0}
     url = "/cmdb?tab=risk"
     if al.get("kev_new"):
-        for h in ctx.hallazgos:
-            if h.aceptado or not (h.kev or h.intentos > 0):
-                continue
-            nombre = ctx.prods[h.f.product_id].name if h.f.product_id in ctx.prods else "?"
-            maquinas = ", ".join(sorted(ctx.cis[c].name for c in h.cis if c in ctx.cis)) or "-"
-            aviso = {"titulo": "aviso.swr_kev.titulo", "cuerpo": "aviso.swr_kev.cuerpo",
-                     "params": {"cve": h.v.vuln_id if h.v else "?", "producto": nombre, "maquinas": maquinas,
-                                "riesgo": round(h.r)}}
-            if _mandar(db, org, al, "kev_new", f"f:{h.f.id}", aviso, url):
-                resumen["kev_new"] += 1
+        resumen["kev_new"] += _avisar_kev(db, org, ctx, al, url)
     umbral = al.get("index_above")
     if umbral is not None:
-        hoy = calc.ahora().date().isoformat()
-        for tipo in ("org", "client"):
-            for id_ in calc.entidades(db, org, ctx, tipo):
-                r = calc.indice(calc.filtrar(ctx, tipo, id_), ctx.conf)
-                if r["score"] <= umbral:
-                    continue
-                nombre = calc._nombre(db, org, tipo, id_) or tipo
-                aviso = {"titulo": "aviso.swr_indice.titulo", "cuerpo": "aviso.swr_indice.cuerpo",
-                         "params": {"ambito": nombre, "indice": round(r["score"], 1), "umbral": umbral}}
-                if _mandar(db, org, al, "index_above", f"{tipo}:{id_}:{hoy}", aviso, url):
-                    resumen["index_above"] += 1
+        resumen["index_above"] += _avisar_indice(db, org, ctx, al, umbral, url)
     dias = al.get("sla_due_days")
     if dias is not None:
-        limite = calc.ahora() + timedelta(days=int(dias))
-        proximos = [h for h in ctx.hallazgos if not h.aceptado and h.f.sla_due_at is not None
-                    and calc.ahora() <= calc._utc(h.f.sla_due_at) <= limite]
-        if proximos:
-            hoy = calc.ahora().date().isoformat()
-            aviso = {"titulo": "aviso.swr_sla.titulo", "cuerpo": "aviso.swr_sla.cuerpo",
-                     "params": {"n": len(proximos), "dias": int(dias)}}
-            if _mandar(db, org, al, "sla_due_days", f"sla:{hoy}", aviso, url):
-                resumen["sla_due_days"] += 1
+        resumen["sla_due_days"] += _avisar_sla(db, org, ctx, al, dias, url)
     return resumen

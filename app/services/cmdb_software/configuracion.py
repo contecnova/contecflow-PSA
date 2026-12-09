@@ -31,7 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 MASCARA = "***"
 
@@ -150,12 +150,8 @@ _NGINX_CLAVES = ("listen", "server_name", "ssl_protocols", "ssl_ciphers", "ssl_p
                  "access_log", "error_log", "user", "http2", "limit_req_zone", "auth_basic", "allow", "deny")
 
 
-def parsear_nginx(texto: str) -> dict:
-    """Las directivas relevantes de un `nginx.conf` (o de `nginx -T`)."""
-    d: dict = {}
-    m = re.search(r"nginx version:\s*nginx/([\w.\-]+)", texto or "")
-    if m:
-        d["version"] = m.group(1)
+def _directivas_nginx(texto: str, d: dict) -> int:
+    """Añade a `d` las directivas relevantes; devuelve cuántos bloques `server` hay."""
     servidores = 0
     for linea in _sin_comentarios(texto):
         if re.match(r"^server\s*\{", linea):
@@ -168,22 +164,40 @@ def parsear_nginx(texto: str) -> dict:
             directiva = trozos[0]
             if directiva in _NGINX_CLAVES and len(trozos) > 1:
                 _anadir(d, directiva, trozos[1].strip().rstrip("{").strip())
+    return servidores
+
+
+def _uno_o_varios(v) -> list:
+    """El valor de una directiva repetida es lista; el de una sola, el valor."""
+    return v if isinstance(v, list) else [v]
+
+
+def _derivados_nginx(d: dict) -> None:
+    """Puertos, TLS, protocolos, módulos y destinos (upstreams) a partir de las directivas."""
     if "listen" in d:
         d["ports"] = _puertos(d["listen"])
-        d["tls"] = any("ssl" in str(x) or "443" in str(x) for x in (d["listen"] if isinstance(d["listen"], list)
-                                                                    else [d["listen"]]))
+        d["tls"] = any("ssl" in str(x) or "443" in str(x) for x in _uno_o_varios(d["listen"]))
     if "ssl_protocols" in d:
-        protos = " ".join(d["ssl_protocols"] if isinstance(d["ssl_protocols"], list) else [d["ssl_protocols"]])
+        protos = " ".join(_uno_o_varios(d["ssl_protocols"]))
         d["tls_protocols"] = sorted(set(protos.split()))
     if "load_module" in d:
-        d["modules"] = sorted({re.sub(r"^.*/|\.so$", "", m) for m in
-                               (d["load_module"] if isinstance(d["load_module"], list) else [d["load_module"]])})
+        d["modules"] = sorted({re.sub(r"^.*/|\.so$", "", m) for m in _uno_o_varios(d["load_module"])})
     upstreams = []
     for k in ("proxy_pass", "fastcgi_pass", "uwsgi_pass"):
         v = d.get(k)
         upstreams += v if isinstance(v, list) else ([v] if v else [])
     if upstreams:
         d["upstreams"] = sorted(set(upstreams))
+
+
+def parsear_nginx(texto: str) -> dict:
+    """Las directivas relevantes de un `nginx.conf` (o de `nginx -T`)."""
+    d: dict = {}
+    m = re.search(r"nginx version:\s*nginx/([\w.\-]+)", texto or "")
+    if m:
+        d["version"] = m.group(1)
+    servidores = _directivas_nginx(texto, d)
+    _derivados_nginx(d)
     d["server_blocks"] = servidores
     return d
 
@@ -300,41 +314,81 @@ def _como_lista(v) -> list:
     return [str(v)]
 
 
+def _vacio(actual) -> bool:
+    return actual in (None, "", [])
+
+
+def _presente(actual, texto: str, esperado) -> bool:
+    return not _vacio(actual)
+
+
+def _ausente(actual, texto: str, esperado) -> bool:
+    return _vacio(actual)
+
+
+def _igual(actual, texto: str, esperado) -> bool:
+    return texto == str(esperado or "").lower()
+
+
+def _distinto(actual, texto: str, esperado) -> bool:
+    return texto != str(esperado or "").lower()
+
+
+def _contiene(actual, texto: str, esperado) -> bool:
+    return str(esperado or "").lower() in texto
+
+
+def _no_contiene(actual, texto: str, esperado) -> bool:
+    return str(esperado or "").lower() not in texto
+
+
+def _regex(actual, texto: str, esperado) -> bool:
+    try:
+        return re.search(str(esperado or ""), " ".join(_como_lista(actual))) is not None
+    except re.error:
+        return False
+
+
+def _valores_y_permitidos(actual, esperado) -> tuple[set, set]:
+    permitidos = {x.strip().lower() for x in (esperado if isinstance(esperado, list)
+                                               else str(esperado or "").split(","))}
+    valores = {x.strip().lower() for x in " ".join(_como_lista(actual)).split()} if actual not in (None, "") else set()
+    return valores, permitidos
+
+
+def _en(actual, texto: str, esperado) -> bool:
+    """Todos los valores están permitidos."""
+    valores, permitidos = _valores_y_permitidos(actual, esperado)
+    return valores <= permitidos
+
+
+def _no_en(actual, texto: str, esperado) -> bool:
+    """Ninguno de los valores está en la lista."""
+    valores, permitidos = _valores_y_permitidos(actual, esperado)
+    return not (valores & permitidos)
+
+
+def _version_minima(actual, texto: str, esperado) -> bool:
+    from app.services.cmdb_software.versiones import comparar, valida
+    return valida(str(actual or "")) and comparar(str(actual), str(esperado)) >= 0
+
+
+#: Cada operador: (valor actual, su texto en minúsculas, valor esperado) → cumple.
+_OPERADOR: dict[str, Callable[[Any, str, Any], bool]] = {
+    "present": _presente, "absent": _ausente, "eq": _igual, "neq": _distinto, "contains": _contiene,
+    "not_contains": _no_contiene, "regex": _regex, "in": _en, "not_in": _no_en, "min_version": _version_minima}
+
+
 def evaluar_regla(config: dict, regla: dict) -> Optional[dict]:
-    """None si cumple; si no, {key, op, expected, actual, severity}."""
+    """None si cumple; si no, {key, op, expected, actual, severity}. Un operador desconocido cumple."""
     plano = aplanar(config or {})
     clave = str(regla.get("key") or "")
     op = regla.get("op") or "eq"
     esperado = regla.get("value")
     actual = plano.get(clave, (config or {}).get(clave))
     texto = " ".join(_como_lista(actual)).lower()
-    ok = True
-    if op == "present":
-        ok = actual not in (None, "", [])
-    elif op == "absent":
-        ok = actual in (None, "", [])
-    elif op == "eq":
-        ok = texto == str(esperado or "").lower()
-    elif op == "neq":
-        ok = texto != str(esperado or "").lower()
-    elif op == "contains":
-        ok = str(esperado or "").lower() in texto
-    elif op == "not_contains":
-        ok = str(esperado or "").lower() not in texto
-    elif op == "regex":
-        try:
-            ok = re.search(str(esperado or ""), " ".join(_como_lista(actual))) is not None
-        except re.error:
-            ok = False
-    elif op in ("in", "not_in"):
-        permitidos = {x.strip().lower() for x in (esperado if isinstance(esperado, list)
-                                                   else str(esperado or "").split(","))}
-        valores = {x.strip().lower() for x in " ".join(_como_lista(actual)).split()} if actual not in (None, "") else set()
-        ok = valores <= permitidos if op == "in" else not (valores & permitidos)
-    elif op == "min_version":
-        from app.services.cmdb_software.versiones import comparar, valida
-        ok = valida(str(actual or "")) and comparar(str(actual), str(esperado)) >= 0
-    if ok:
+    evaluar = _OPERADOR.get(op)
+    if evaluar is None or evaluar(actual, texto, esperado):
         return None
     return {"key": clave, "op": op, "expected": esperado, "actual": actual,
             "severity": regla.get("severity") or "medium", "description": regla.get("description")}

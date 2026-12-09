@@ -284,8 +284,28 @@ def desde_csv(texto: str) -> list[dict]:
     return salida
 
 
+#: Lector de la exportación JSON de cada consola.
+_LECTORES_JSON: dict[str, Callable[[object], list[dict]]] = {
+    "trendmicro": desde_trendmicro, "defender": desde_defender, "tenable": desde_tenable, "rapid7": desde_rapid7}
+
+
 class _NoReconocido(Exception):
     """El contenido no es del formato de esa fuente (se responde con `swr_fichero_no_reconocido`)."""
+
+
+def _leer_texto(fuente: str, texto: str) -> list[dict]:
+    """Detecciones según el formato del texto: XML (Qualys), JSON de la consola de la fuente o CSV común."""
+    if texto.startswith("<"):
+        if fuente != "qualys":
+            raise _NoReconocido("xml")
+        return desde_qualys(texto)
+    if texto[0] in "[{":
+        datos = json.loads(texto)
+        lector = _LECTORES_JSON.get(fuente)
+        if lector is None:
+            raise _NoReconocido("json")
+        return lector(datos)
+    return desde_csv(texto)
 
 
 def leer_fichero(fuente: str, contenido: bytes) -> list[dict]:
@@ -295,22 +315,7 @@ def leer_fichero(fuente: str, contenido: bytes) -> list[dict]:
     if not texto:
         raise error(422, "sw_fichero_vacio")
     try:
-        if texto.startswith("<"):
-            if fuente != "qualys":
-                raise _NoReconocido("xml")
-            return desde_qualys(texto)
-        if texto[0] in "[{":
-            datos = json.loads(texto)
-            if fuente == "trendmicro":
-                return desde_trendmicro(datos)
-            if fuente == "defender":
-                return desde_defender(datos)
-            if fuente == "tenable":
-                return desde_tenable(datos)
-            if fuente == "rapid7":
-                return desde_rapid7(datos)
-            raise _NoReconocido("json")
-        return desde_csv(texto)
+        return _leer_texto(fuente, texto)
     except (_NoReconocido, ValueError, KeyError, TypeError, AttributeError) as e:
         logger.info("fichero de %s no reconocido: %s", fuente, e)
         raise error(422, "swr_fichero_no_reconocido", fuente=fuente)
@@ -346,24 +351,8 @@ def _ci(db: Session, org, d: dict, crear: bool, tipo_proveedor: str, proveedor=N
     return buscar_ci(db, org, host["hostname"]) or buscar_ci(db, org, d.get("ip")), True
 
 
-def aplicar(db: Session, org, fuente: str, detecciones: list[dict], crear_cis: bool = True, completa: bool = False,
-            usuario=None, proveedor=None, entorno: Optional[str] = None) -> dict:
-    """Lleva las detecciones a CIs, productos, instancias, avisos y hallazgos. No confirma."""
-    from app.models.cmdb_software import SoftwareInstance, SoftwareProduct, Vulnerability, VulnerabilityFinding
-    from app.services.cmdb_software import ajustes as base
-    from app.services.cmdb_software import catalogo as cat
-    from app.services.cmdb_software.avisos import guardar_avisos
-    from app.services.cmdb_software.correlacion import VIVOS, _clave, fuentes_de, poner_fuentes, vencimiento
-    from app.services.cmdb_software.importacion import _instancia_existente
-    conf = base.leer(db, org)
-    momento = _ahora()
-    tipo_proveedor = getattr(proveedor, "provider_type", None) or f"sw_import_{fuente}"
-    r = {"source": fuente, "detections": len(detecciones), "cis_created": 0, "products_created": 0,
-         "instances_created": 0, "findings_new": 0, "findings_updated": 0, "findings_resolved": 0,
-         "unmatched_hosts": [], "errors": []}
-    vistos: set = set()
-    cache_ci: dict = {}
-    # Avisos (sin pisar lo mejor que ya hubiera: guardar_avisos solo pone lo que trae)
+def _avisos_de(detecciones: list[dict], fuente: str) -> dict:
+    """Avisos por id con lo primero que traiga cada detección (las ``fixed`` no cuentan)."""
     avisos: dict = {}
     for d in detecciones:
         if d.get("status") == "fixed":
@@ -372,102 +361,185 @@ def aplicar(db: Session, org, fuente: str, detecciones: list[dict], crear_cis: b
         for k_origen, k_destino in (("title", "title"), ("cvss", "cvss_score"), ("severity", "severity")):
             if d.get(k_origen) and not a.get(k_destino):
                 a[k_destino] = d[k_origen]
+    return avisos
+
+
+def _completar_aviso(v, a: dict) -> None:
+    """Solo se completa lo que le falta al aviso existente."""
+    if v.cvss_score is None and a.get("cvss_score") is not None:
+        v.cvss_score = float(a["cvss_score"])
+    if (not v.severity or v.severity == "unknown") and a.get("severity"):
+        v.severity = a["severity"]
+    if not v.title and a.get("title"):
+        v.title = str(a["title"])[:500]
+
+
+def _guardar_avisos(db: Session, org, detecciones: list[dict], fuente: str) -> dict:
+    """Crea los avisos nuevos, completa los existentes y devuelve todos por id."""
+    from app.models.cmdb_software import Vulnerability
+    from app.services.cmdb_software.avisos import guardar_avisos
+    avisos = _avisos_de(detecciones, fuente)
     existentes_v = {v.vuln_id: v for v in calc_q(db, Vulnerability, org).filter(
         Vulnerability.vuln_id.in_(list(avisos) or [""]))}
     nuevos_avisos = [a for vid, a in avisos.items() if vid not in existentes_v]
     for vid, a in avisos.items():
         v = existentes_v.get(vid)
         if v is not None:
-            # Solo se completa lo que falta.
-            if v.cvss_score is None and a.get("cvss_score") is not None:
-                v.cvss_score = float(a["cvss_score"])
-            if (not v.severity or v.severity == "unknown") and a.get("severity"):
-                v.severity = a["severity"]
-            if not v.title and a.get("title"):
-                v.title = str(a["title"])[:500]
+            _completar_aviso(v, a)
     if nuevos_avisos:
         guardar_avisos(db, org, nuevos_avisos, fuente[:12])
-    vulns = {v.vuln_id: v for v in calc_q(db, Vulnerability, org).filter(
+    return {v.vuln_id: v for v in calc_q(db, Vulnerability, org).filter(
         Vulnerability.vuln_id.in_(list(avisos) or [""]))}
+
+
+def _ci_de_deteccion(db: Session, org, d: dict, ctx: dict, r: dict):
+    """CI de la detección (con caché por host/IP); anota los hosts sin CI."""
+    cache_ci = ctx["cache_ci"]
+    clave_host = (d.get("host") or "", d.get("ip") or "")
+    if clave_host not in cache_ci:
+        with db.begin_nested():
+            cache_ci[clave_host] = _ci(db, org, d, ctx["crear_cis"], ctx["tipo_proveedor"], ctx["proveedor"])
+        r["cis_created"] += int(cache_ci[clave_host][1])
+    ci = cache_ci[clave_host][0]
+    if ci is None:
+        h = d.get("host") or d.get("ip")
+        if h and h not in r["unmatched_hosts"]:
+            r["unmatched_hosts"].append(h)
+    return ci
+
+
+def _producto(db: Session, org, d: dict, fuente: str):
+    """Producto conciliado por nombre/fabricante o el «sin identificar» de la fuente: (producto, nuevo)."""
+    from app.models.cmdb_software import SoftwareProduct
+    from app.services.cmdb_software import catalogo as cat
+    if d.get("product"):
+        return cat.buscar_o_crear_producto(db, org, str(d["product"])[:200], None, None, None, None,
+                                           "application", "purchased", None,
+                                           (str(d["vendor"])[:200] if d.get("vendor") else None))
+    clave = f"import:{fuente}:unidentified"
+    prod = cat.por_clave(db, org, clave)
+    nuevo = prod is None
+    if prod is None:
+        prod = SoftwareProduct(organization_id=org, name=f"Sin identificar ({fuente})", category="other",
+                               origin="purchased", match_key=clave)
+        db.add(prod)
+        db.flush()
+    return prod, nuevo
+
+
+def _instancia(db: Session, org, d: dict, prod, ci, ctx: dict, r: dict):
+    """Instancia del producto en el CI (la crea o completa su versión)."""
+    from app.services.cmdb_software import catalogo as cat
+    from app.services.cmdb_software.importacion import _instancia_existente
+    fuente = ctx["fuente"]
+    inst = _instancia_existente(db, org, prod.id, ci.id, None, f"{fuente}:{ci.id}:{prod.id}", None)
+    if inst is None:
+        datos = {"product_id": prod.id, "ci_id": ci.id, "version": str(d["version"]) if d.get("version") else None,
+                 "external_key": f"{fuente}:{ci.id}:{prod.id}", "name": prod.name, "status": "running",
+                 "ports": d.get("ports") or []}
+        if ctx["entorno"]:
+            datos["environment"] = ctx["entorno"]
+        inst = cat.crear_instancia(db, org, datos, ctx["usuario"], origen="import", auditar=False)
+        r["instances_created"] += 1
+    elif d.get("version") and not inst.version:
+        inst.version = str(d["version"])[:100]
+    return inst
+
+
+def _quitar_fuente(f, fuente: str, momento: datetime, resolucion: str, r: dict) -> None:
+    """Quita la fuente del hallazgo; sin ninguna fuente viva, queda resuelto."""
+    from app.services.cmdb_software.correlacion import fuentes_de, poner_fuentes
+    restantes = [x for x in fuentes_de(f) if x != fuente]
+    poner_fuentes(f, restantes)
+    if not restantes:
+        f.status, f.closed_at, f.verified_at, f.resolution = "resolved", momento, momento, resolucion
+        r["findings_resolved"] += 1
+
+
+def _registrar_hallazgo(db: Session, org, f, clave_f: str, v, prod, inst, d: dict, ctx: dict, r: dict):
+    """Crea el hallazgo o lo reabre y le añade la fuente."""
+    from app.models.cmdb_software import VulnerabilityFinding
+    from app.services.cmdb_software.correlacion import fuentes_de, poner_fuentes
+    fuente, momento = ctx["fuente"], ctx["momento"]
+    if f is None:
+        f = VulnerabilityFinding(organization_id=org, finding_key=clave_f, vulnerability_id=v.id,
+                                 product_id=prod.id, affected_version=inst.version, instance_id=inst.id,
+                                 status="open", first_seen_at=_fecha(d.get("first_seen")) or momento,
+                                 severity=v.severity or "unknown", environment=inst.environment,
+                                 exposure=inst.exposure, detected_by=json.dumps([fuente]))
+        db.add(f)
+        r["findings_new"] += 1
+        return f
+    if f.status == "resolved":
+        f.status, f.closed_at, f.verified_at, f.resolution = "open", None, None, None
+    poner_fuentes(f, fuentes_de(f) + [fuente] if f.detected_by else [fuente, "correlation"])
+    r["findings_updated"] += 1
+    return f
+
+
+def _completar_hallazgo(f, v, prod, inst, d: dict, conf, momento: datetime) -> None:
+    """Visto ahora, versión corregida, prioridad (a la mitad si es posible) y plazo del SLA."""
+    from app.services.cmdb_software.correlacion import VIVOS, vencimiento
+    f.last_seen_at = momento
+    if d.get("fixed_version") and not f.fixed_version:
+        f.fixed_version = str(d["fixed_version"])[:100]
+    if f.priority_score is None:
+        from app.services.cmdb_software.correlacion import prioridad
+        puntos, detalle = prioridad(v, prod.criticality or "medium", inst.exposure or "internal",
+                                    inst.environment or "prod")
+        if d.get("possible"):
+            puntos, detalle = round(puntos / 2, 1), {**detalle, "possible": True, "score": round(puntos / 2, 1)}
+        f.priority_score, f.score_detail = puntos, json.dumps(detalle)
+    if f.status in VIVOS and f.sla_due_at is None and not d.get("possible"):
+        f.sla_due_at = vencimiento(conf, v, f.first_seen_at or momento)
+
+
+def _aplicar_deteccion(db: Session, org, d: dict, ctx: dict, r: dict, vistos: set) -> None:
+    """Lleva una detección a CI, producto, instancia y hallazgo."""
+    from app.models.cmdb_software import VulnerabilityFinding
+    from app.services.cmdb_software.correlacion import VIVOS, _clave
+    ci = _ci_de_deteccion(db, org, d, ctx, r)
+    if ci is None:
+        return
+    prod, nuevo = _producto(db, org, d, ctx["fuente"])
+    r["products_created"] += int(nuevo)
+    inst = _instancia(db, org, d, prod, ci, ctx, r)
+    v = ctx["vulns"].get(d["cve"])
+    if v is None:
+        return
+    oc = {"instance": inst, "parent_version_id": None, "product": prod, "version": inst.version}
+    clave_f = _clave(v, oc)
+    f = calc_q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.finding_key == clave_f).first()
+    if d.get("status") == "fixed":
+        if f is not None and f.status in VIVOS:
+            _quitar_fuente(f, ctx["fuente"], ctx["momento"], "fixed", r)
+        return
+    vistos.add(clave_f)
+    f = _registrar_hallazgo(db, org, f, clave_f, v, prod, inst, d, ctx, r)
+    _completar_hallazgo(f, v, prod, inst, d, ctx["conf"], ctx["momento"])
+    db.flush()
+
+
+def aplicar(db: Session, org, fuente: str, detecciones: list[dict], crear_cis: bool = True, completa: bool = False,
+            usuario=None, proveedor=None, entorno: Optional[str] = None) -> dict:
+    """Lleva las detecciones a CIs, productos, instancias, avisos y hallazgos. No confirma."""
+    from app.models.cmdb_software import VulnerabilityFinding
+    from app.services.cmdb_software import ajustes as base
+    from app.services.cmdb_software.correlacion import VIVOS
+    conf = base.leer(db, org)
+    momento = _ahora()
+    tipo_proveedor = getattr(proveedor, "provider_type", None) or f"sw_import_{fuente}"
+    r = {"source": fuente, "detections": len(detecciones), "cis_created": 0, "products_created": 0,
+         "instances_created": 0, "findings_new": 0, "findings_updated": 0, "findings_resolved": 0,
+         "unmatched_hosts": [], "errors": []}
+    vistos: set = set()
+    # Avisos (sin pisar lo mejor que ya hubiera: guardar_avisos solo pone lo que trae)
+    vulns = _guardar_avisos(db, org, detecciones, fuente)
+    ctx = {"fuente": fuente, "momento": momento, "conf": conf, "vulns": vulns, "cache_ci": {}, "crear_cis": crear_cis,
+           "tipo_proveedor": tipo_proveedor, "proveedor": proveedor, "entorno": entorno, "usuario": usuario}
     for n, d in enumerate(detecciones, start=1):
         try:
-            clave_host = (d.get("host") or "", d.get("ip") or "")
-            if clave_host not in cache_ci:
-                with db.begin_nested():
-                    cache_ci[clave_host] = _ci(db, org, d, crear_cis, tipo_proveedor, proveedor)
-                r["cis_created"] += int(cache_ci[clave_host][1])
-            ci = cache_ci[clave_host][0]
-            if ci is None:
-                h = d.get("host") or d.get("ip")
-                if h and h not in r["unmatched_hosts"]:
-                    r["unmatched_hosts"].append(h)
-                continue
-            if d.get("product"):
-                prod, nuevo = cat.buscar_o_crear_producto(db, org, str(d["product"])[:200], None, None, None, None,
-                                                          "application", "purchased", None,
-                                                          (str(d["vendor"])[:200] if d.get("vendor") else None))
-            else:
-                clave = f"import:{fuente}:unidentified"
-                prod = cat.por_clave(db, org, clave)
-                nuevo = prod is None
-                if prod is None:
-                    prod = SoftwareProduct(organization_id=org, name=f"Sin identificar ({fuente})", category="other",
-                                           origin="purchased", match_key=clave)
-                    db.add(prod)
-                    db.flush()
-            r["products_created"] += int(nuevo)
-            inst = _instancia_existente(db, org, prod.id, ci.id, None, f"{fuente}:{ci.id}:{prod.id}", None)
-            if inst is None:
-                datos = {"product_id": prod.id, "ci_id": ci.id, "version": str(d["version"]) if d.get("version") else None,
-                         "external_key": f"{fuente}:{ci.id}:{prod.id}", "name": prod.name, "status": "running",
-                         "ports": d.get("ports") or []}
-                if entorno:
-                    datos["environment"] = entorno
-                inst = cat.crear_instancia(db, org, datos, usuario, origen="import", auditar=False)
-                r["instances_created"] += 1
-            elif d.get("version") and not inst.version:
-                inst.version = str(d["version"])[:100]
-            v = vulns.get(d["cve"])
-            if v is None:
-                continue
-            oc = {"instance": inst, "parent_version_id": None, "product": prod, "version": inst.version}
-            clave_f = _clave(v, oc)
-            f = calc_q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.finding_key == clave_f).first()
-            if d.get("status") == "fixed":
-                if f is not None and f.status in VIVOS:
-                    restantes = [x for x in fuentes_de(f) if x != fuente]
-                    poner_fuentes(f, restantes)
-                    if not restantes:
-                        f.status, f.closed_at, f.verified_at, f.resolution = "resolved", momento, momento, "fixed"
-                        r["findings_resolved"] += 1
-                continue
-            vistos.add(clave_f)
-            if f is None:
-                f = VulnerabilityFinding(organization_id=org, finding_key=clave_f, vulnerability_id=v.id,
-                                         product_id=prod.id, affected_version=inst.version, instance_id=inst.id,
-                                         status="open", first_seen_at=_fecha(d.get("first_seen")) or momento,
-                                         severity=v.severity or "unknown", environment=inst.environment,
-                                         exposure=inst.exposure, detected_by=json.dumps([fuente]))
-                db.add(f)
-                r["findings_new"] += 1
-            else:
-                if f.status == "resolved":
-                    f.status, f.closed_at, f.verified_at, f.resolution = "open", None, None, None
-                poner_fuentes(f, fuentes_de(f) + [fuente] if f.detected_by else [fuente, "correlation"])
-                r["findings_updated"] += 1
-            f.last_seen_at = momento
-            if d.get("fixed_version") and not f.fixed_version:
-                f.fixed_version = str(d["fixed_version"])[:100]
-            if f.priority_score is None:
-                from app.services.cmdb_software.correlacion import prioridad
-                puntos, detalle = prioridad(v, prod.criticality or "medium", inst.exposure or "internal",
-                                            inst.environment or "prod")
-                if d.get("possible"):
-                    puntos, detalle = round(puntos / 2, 1), {**detalle, "possible": True, "score": round(puntos / 2, 1)}
-                f.priority_score, f.score_detail = puntos, json.dumps(detalle)
-            if f.status in VIVOS and f.sla_due_at is None and not d.get("possible"):
-                f.sla_due_at = vencimiento(conf, v, f.first_seen_at or momento)
-            db.flush()
+            _aplicar_deteccion(db, org, d, ctx, r, vistos)
         except Exception as e:  # noqa: BLE001 - una detección mala no tumba el resto
             logger.warning("aplicar: excepcion ignorada", exc_info=True)
             r["errors"].append({"row": n, "error": getattr(e, "codigo", None) or getattr(e, "code", None)
@@ -475,13 +547,8 @@ def aplicar(db: Session, org, fuente: str, detecciones: list[dict], crear_cis: b
     if completa:
         for f in calc_q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.status.in_(VIVOS),
                                                              VulnerabilityFinding.detected_by.like(f'%"{fuente}"%')):
-            if f.finding_key in vistos:
-                continue
-            restantes = [x for x in fuentes_de(f) if x != fuente]
-            poner_fuentes(f, restantes)
-            if not restantes:
-                f.status, f.closed_at, f.verified_at, f.resolution = "resolved", momento, momento, "not_present"
-                r["findings_resolved"] += 1
+            if f.finding_key not in vistos:
+                _quitar_fuente(f, fuente, momento, "not_present", r)
     db.flush()
     audit_log(db, usuario, "IMPORT", "sw_third_party", getattr(proveedor, "id", None) or fuente, fuente,
               metadata={k: v for k, v in r.items() if k not in ("errors", "unmatched_hosts")}

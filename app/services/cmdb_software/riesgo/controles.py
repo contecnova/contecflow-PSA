@@ -214,12 +214,58 @@ def _normal(d: dict) -> dict:
             "action": accion, "count": cuenta, "id": primero("id", "event_id", "uid")}
 
 
+def _clave_externa(d: dict) -> str:
+    """El id del evento o, si no trae, una huella de CVE, host, IP, momento y acción."""
+    return str(d["id"] or hashlib.sha256(json.dumps(
+        [d["cve"], d["host"], d["ip"], d["observed_at"].isoformat(), d["action"]]).encode()).hexdigest())[:200]
+
+
+def _ci_del_evento(db: Session, org, d: dict):
+    """CI por host o IP; si no, por el nombre corto del host."""
+    from app.services.cmdb_software.importacion import buscar_ci
+    ci = buscar_ci(db, org, d["host"]) or buscar_ci(db, org, d["ip"])
+    if ci is None and d["host"] and "." in str(d["host"]):
+        ci = buscar_ci(db, org, str(d["host"]).split(".")[0])
+    return ci
+
+
+def _hallazgo_del_evento(db: Session, org, ci, cve: str) -> Optional[str]:
+    """El hallazgo vivo de más prioridad de esa vulnerabilidad (por id o alias) en el CI."""
+    from sqlalchemy import or_
+    from app.models.cmdb_software import SoftwareInstance, Vulnerability, VulnerabilityFinding
+    from app.services.cmdb_software.correlacion import VIVOS
+    vids = [v.id for v in _q(db, Vulnerability, org).filter(Vulnerability.vuln_id == cve)]
+    if not vids:
+        vids = [v.id for v in _q(db, Vulnerability, org).filter(Vulnerability.aliases.like(f'%"{cve}"%'))]
+    insts = [i.id for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.ci_id == ci.id)]
+    versiones = [i.version_id for i in _q(db, SoftwareInstance, org).filter(
+        SoftwareInstance.ci_id == ci.id, SoftwareInstance.version_id.isnot(None))]
+    if not vids:
+        return None
+    f = (_q(db, VulnerabilityFinding, org)
+         .filter(VulnerabilityFinding.vulnerability_id.in_(vids), VulnerabilityFinding.status.in_(VIVOS),
+                 or_(VulnerabilityFinding.instance_id.in_(insts or [""]),
+                     VulnerabilityFinding.parent_version_id.in_(versiones or [""])))
+         .order_by(VulnerabilityFinding.priority_score.desc().nullslast()).first())
+    return f.id if f is not None else None
+
+
+def _recontar_intentos(db: Session, org, tocados: set) -> None:
+    """`exploit_attempts` y `last_exploit_at` de los hallazgos tocados, desde todos sus eventos."""
+    from sqlalchemy import func
+    from app.models.cmdb_riesgo import ExploitEvent
+    from app.models.cmdb_software import VulnerabilityFinding
+    for fid in tocados:
+        f = db.get(VulnerabilityFinding, fid)
+        total, ultima = (_q(db, ExploitEvent, org).with_entities(func.coalesce(func.sum(ExploitEvent.count), 0),
+                                                                 func.max(ExploitEvent.observed_at))
+                         .filter(ExploitEvent.finding_id == fid).one())
+        f.exploit_attempts, f.last_exploit_at = int(total or 0), ultima
+
+
 def aplicar_eventos(db: Session, org, filas: list[dict], fuente: str = "file", usuario=None) -> dict:
     """Guarda (deduplicando), casa con CI y hallazgo y actualiza `exploit_attempts`. No confirma."""
     from app.models.cmdb_riesgo import ExploitEvent
-    from app.models.cmdb_software import SoftwareInstance, Vulnerability, VulnerabilityFinding
-    from app.services.cmdb_software.correlacion import VIVOS
-    from app.services.cmdb_software.importacion import buscar_ci
     resumen = {"rows": 0, "created": 0, "duplicates": 0, "matched": 0, "errors": []}
     tocados: set = set()
     for n, bruto in enumerate(filas[:20000], start=1):
@@ -228,31 +274,12 @@ def aplicar_eventos(db: Session, org, filas: list[dict], fuente: str = "file", u
         if not d["observed_at"] or not (d["host"] or d["ip"]):
             resumen["errors"].append({"row": n, "error": "swr_ajuste_no_valido"})
             continue
-        ext = str(d["id"] or hashlib.sha256(json.dumps(
-            [d["cve"], d["host"], d["ip"], d["observed_at"].isoformat(), d["action"]]).encode()).hexdigest())[:200]
+        ext = _clave_externa(d)
         if _q(db, ExploitEvent, org).filter(ExploitEvent.source == fuente, ExploitEvent.external_id == ext).first():
             resumen["duplicates"] += 1
             continue
-        ci = buscar_ci(db, org, d["host"]) or buscar_ci(db, org, d["ip"])
-        if ci is None and d["host"] and "." in str(d["host"]):
-            ci = buscar_ci(db, org, str(d["host"]).split(".")[0])
-        hallazgo_id = None
-        if ci is not None and d["cve"]:
-            vids = [v.id for v in _q(db, Vulnerability, org).filter(Vulnerability.vuln_id == d["cve"])]
-            if not vids:
-                vids = [v.id for v in _q(db, Vulnerability, org).filter(Vulnerability.aliases.like(f'%"{d["cve"]}"%'))]
-            insts = [i.id for i in _q(db, SoftwareInstance, org).filter(SoftwareInstance.ci_id == ci.id)]
-            versiones = [i.version_id for i in _q(db, SoftwareInstance, org).filter(
-                SoftwareInstance.ci_id == ci.id, SoftwareInstance.version_id.isnot(None))]
-            if vids:
-                from sqlalchemy import or_
-                f = (_q(db, VulnerabilityFinding, org)
-                     .filter(VulnerabilityFinding.vulnerability_id.in_(vids), VulnerabilityFinding.status.in_(VIVOS),
-                             or_(VulnerabilityFinding.instance_id.in_(insts or [""]),
-                                 VulnerabilityFinding.parent_version_id.in_(versiones or [""])))
-                     .order_by(VulnerabilityFinding.priority_score.desc().nullslast()).first())
-                if f is not None:
-                    hallazgo_id = f.id
+        ci = _ci_del_evento(db, org, d)
+        hallazgo_id = _hallazgo_del_evento(db, org, ci, d["cve"]) if ci is not None and d["cve"] else None
         e = ExploitEvent(organization_id=org, source=fuente[:30], external_id=ext, vuln_id=d["cve"],
                          ci_id=ci.id if ci else None, host=(str(d["host"])[:255] if d["host"] else None),
                          ip=(str(d["ip"])[:45] if d["ip"] else None), observed_at=d["observed_at"],
@@ -264,13 +291,7 @@ def aplicar_eventos(db: Session, org, filas: list[dict], fuente: str = "file", u
             resumen["matched"] += 1
             tocados.add(hallazgo_id)
     db.flush()
-    from sqlalchemy import func
-    for fid in tocados:
-        f = db.get(VulnerabilityFinding, fid)
-        total, ultima = (_q(db, ExploitEvent, org).with_entities(func.coalesce(func.sum(ExploitEvent.count), 0),
-                                                                 func.max(ExploitEvent.observed_at))
-                         .filter(ExploitEvent.finding_id == fid).one())
-        f.exploit_attempts, f.last_exploit_at = int(total or 0), ultima
+    _recontar_intentos(db, org, tocados)
     db.flush()
     audit_log(db, usuario, "IMPORT", "sw_exploit_events", fuente, fuente,
               metadata={k: v for k, v in resumen.items() if k != "errors"} | {"errors": len(resumen["errors"])})

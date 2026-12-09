@@ -90,6 +90,49 @@ def sla_dias(conf: dict, severidad: str, kev: bool = False) -> int:
     return int(conf.get(clave) or 180)
 
 
+def _poner_enteros(c: SoftwareConfig, datos: dict) -> None:
+    """Enteros dentro de su rango (422 si no son número o se salen)."""
+    from app.core.codigos_de_error import error
+    for campo, (minimo, maximo) in _ENTEROS.items():
+        if campo not in datos or datos[campo] is None:
+            continue
+        try:
+            v = int(datos[campo])
+        except (TypeError, ValueError):
+            raise error(422, "sw_ajuste_no_valido", campo=campo)
+        if not minimo <= v <= maximo:
+            raise error(422, "sw_ajuste_fuera_de_rango", campo=campo, minimo=minimo, maximo=maximo)
+        setattr(c, campo, v)
+
+
+def _poner_textos(c: SoftwareConfig, datos: dict) -> None:
+    """Textos (vacío → nulo); las URL solo http(s)."""
+    from app.core.codigos_de_error import error
+    for campo in _TEXTOS:
+        if campo not in datos:
+            continue
+        v = (str(datos[campo]).strip() or None) if datos[campo] is not None else None
+        if v and campo.endswith("_url") and not v.lower().startswith(("https://", "http://")):
+            raise error(422, "sw_ajuste_no_valido", campo=campo)
+        setattr(c, campo, v)
+
+
+def _guardar_secretos(db: Session, c: SoftwareConfig, datos: dict, usuario) -> list[str]:
+    """Guarda en el almacén de credenciales los secretos que llegan (vacío: no cambia). Devuelve cuáles."""
+    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, guardar_secreto_de_conexion
+    cambiados = []
+    for s in SECRETOS:
+        v = datos.get(s)
+        if v is None or v == "":
+            continue           # vacío o ausente: no cambia
+        guardar_secreto_de_conexion(db, proveedor=CONEXION_CMDB_SOFTWARE, conexion_id=c.id, clave=s,
+                                    valor=None if v == "__borrar__" else str(v),
+                                    organization_id=c.organization_id,
+                                    actor_id=getattr(usuario, "id", None))
+        cambiados.append(s)
+    return cambiados
+
+
 def guardar(db: Session, org: Optional[str], datos: dict, usuario=None) -> dict:
     """Valida y guarda; audita sin secretos. No confirma (lo hace el endpoint)."""
     from app.core.codigos_de_error import error
@@ -99,38 +142,14 @@ def guardar(db: Session, org: Optional[str], datos: dict, usuario=None) -> dict:
     for campo in _BOOLEANOS:
         if campo in datos and datos[campo] is not None:
             setattr(c, campo, bool(datos[campo]))
-    for campo, (minimo, maximo) in _ENTEROS.items():
-        if campo in datos and datos[campo] is not None:
-            try:
-                v = int(datos[campo])
-            except (TypeError, ValueError):
-                raise error(422, "sw_ajuste_no_valido", campo=campo)
-            if not minimo <= v <= maximo:
-                raise error(422, "sw_ajuste_fuera_de_rango", campo=campo, minimo=minimo, maximo=maximo)
-            setattr(c, campo, v)
-    for campo in _TEXTOS:
-        if campo in datos:
-            v = (str(datos[campo]).strip() or None) if datos[campo] is not None else None
-            if v and campo.endswith("_url") and not v.lower().startswith(("https://", "http://")):
-                raise error(422, "sw_ajuste_no_valido", campo=campo)
-            setattr(c, campo, v)
+    _poner_enteros(c, datos)
+    _poner_textos(c, datos)
     if "auto_ticket_min_severity" in datos:
         v = datos["auto_ticket_min_severity"] or None
         if v is not None and v not in SEVERIDADES:
             raise error(422, "sw_ajuste_no_valido", campo="auto_ticket_min_severity")
         c.auto_ticket_min_severity = v
-    cambiados = []
-    from app.services.integration_credentials_service import CONEXION_CMDB_SOFTWARE, guardar_secreto_de_conexion
-    for s in SECRETOS:
-        if s in datos:
-            v = datos[s]
-            if v is None or v == "":
-                continue           # vacío: no cambia
-            guardar_secreto_de_conexion(db, proveedor=CONEXION_CMDB_SOFTWARE, conexion_id=c.id, clave=s,
-                                        valor=None if v == "__borrar__" else str(v),
-                                        organization_id=c.organization_id,
-                                        actor_id=getattr(usuario, "id", None))
-            cambiados.append(s)
+    cambiados = _guardar_secretos(db, c, datos, usuario)
     if usuario is not None:
         c.updated_by = usuario.id
     db.flush()

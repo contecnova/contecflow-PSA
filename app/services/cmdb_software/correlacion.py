@@ -222,6 +222,77 @@ def poner_fuentes(f: VulnerabilityFinding, fuentes: list[str]) -> None:
     f.detected_by = json.dumps(sorted(set(fuentes))) if fuentes else json.dumps([])
 
 
+def _puntuar(vuln, oc: dict, posible: bool) -> tuple[float, dict]:
+    """Prioridad de la ocurrencia; con versión desconocida, a la mitad y marcada como posible."""
+    puntos, detalle = prioridad(vuln, oc["criticality"], oc["exposure"], oc["environment"])
+    if posible:
+        puntos = round(puntos / 2, 1)
+        detalle = {**detalle, "possible": True, "score": puntos, "reason": "unknown_version"}
+    return puntos, detalle
+
+
+def _nuevo_hallazgo(org, clave: str, vuln, oc: dict, momento) -> VulnerabilityFinding:
+    return VulnerabilityFinding(organization_id=org, finding_key=clave, vulnerability_id=vuln.id,
+                                product_id=oc["product"].id, affected_version=oc["version"],
+                                instance_id=oc["instance"].id if oc["instance"] is not None else None,
+                                parent_version_id=oc["parent_version_id"],
+                                component_id=oc["component"].id if oc["component"] is not None else None,
+                                status="open", first_seen_at=momento)
+
+
+def _reabrir(db: Session, f: VulnerabilityFinding, vuln, momento, usuario) -> None:
+    """Un hallazgo resuelto que reaparece vuelve a abrirse (queda en la auditoría)."""
+    f.status, f.closed_at, f.verified_at, f.resolution = "open", None, None, None
+    f.first_seen_at = momento
+    audit_log(db, usuario, "UPDATE", "sw_finding", f.id, vuln.vuln_id,
+              old_values={"status": "resolved"}, new_values={"status": "open"},
+              metadata={"reason": "reappeared"})
+
+
+def _actualizar_hallazgo(f: VulnerabilityFinding, vuln, oc: dict, afecta, puntos: float, detalle: dict,
+                         reduccion, conf: dict, posible: bool, momento) -> None:
+    """Fuentes, prioridad (con los controles compensatorios), severidad, contexto, corrección y SLA."""
+    f.last_seen_at = momento
+    if "correlation" not in fuentes_de(f) or not f.detected_by:
+        poner_fuentes(f, fuentes_de(f) + ["correlation"] if f.detected_by else ["correlation"])
+    if reduccion:
+        puntos = round(puntos * (1 - reduccion), 1)
+        detalle = {**detalle, "controls": reduccion, "score": puntos}
+    f.severity = severidad_efectiva(vuln)
+    f.priority_score, f.score_detail = puntos, json.dumps(detalle)
+    f.environment, f.exposure = oc["environment"], oc["exposure"]
+    f.fixed_version = afecta.fixed or f.fixed_version
+    if f.status in VIVOS:
+        f.sla_due_at = None if posible else vencimiento(conf, vuln, f.first_seen_at or momento)
+
+
+def _cerrar_si_no_se_ve(db: Session, f: VulnerabilityFinding, momento, usuario) -> bool:
+    """Cierra un hallazgo vivo que ya no ve la correlación, salvo que lo siga informando un tercero."""
+    externas = [x for x in fuentes_de(f) if x != "correlation"]
+    if externas:
+        # Lo sigue informando un tercero: no lo cierra la correlación.
+        if "correlation" in fuentes_de(f):
+            poner_fuentes(f, externas)
+        return False
+    anterior = f.status
+    f.status, f.closed_at, f.verified_at = "resolved", momento, momento
+    f.resolution = f.resolution or "not_present"
+    audit_log(db, usuario, "UPDATE", "sw_finding", f.id, f.finding_key[:80],
+              old_values={"status": anterior}, new_values={"status": "resolved"},
+              metadata={"reason": "verified_by_rescan"})
+    return True
+
+
+def _cerrar_no_vistos(db: Session, existentes: dict, vistos: set, momento, usuario) -> int:
+    """Resuelve los hallazgos vivos que la correlación ya no ve; devuelve cuántos."""
+    resueltos = 0
+    for clave, f in existentes.items():
+        if clave in vistos or f.status not in VIVOS:
+            continue
+        resueltos += int(_cerrar_si_no_se_ve(db, f, momento, usuario))
+    return resueltos
+
+
 def reevaluar(db: Session, org, usuario=None) -> dict:
     """Recalcula todos los hallazgos de la empresa. No confirma.
 
@@ -251,56 +322,17 @@ def reevaluar(db: Session, org, usuario=None) -> dict:
                 continue
             vistos.add(clave)
             f = existentes.get(clave)
-            puntos, detalle = prioridad(vuln, oc["criticality"], oc["exposure"], oc["environment"])
-            if posible:
-                puntos = round(puntos / 2, 1)
-                detalle = {**detalle, "possible": True, "score": puntos, "reason": "unknown_version"}
+            puntos, detalle = _puntuar(vuln, oc, posible)
             if f is None:
-                f = VulnerabilityFinding(organization_id=org, finding_key=clave, vulnerability_id=vuln.id,
-                                         product_id=oc["product"].id, affected_version=oc["version"],
-                                         instance_id=oc["instance"].id if oc["instance"] is not None else None,
-                                         parent_version_id=oc["parent_version_id"],
-                                         component_id=oc["component"].id if oc["component"] is not None else None,
-                                         status="open", first_seen_at=momento)
+                f = _nuevo_hallazgo(org, clave, vuln, oc, momento)
                 db.add(f)
                 existentes[clave] = f
                 nuevos.append(f)
             elif f.status == "resolved":
-                f.status, f.closed_at, f.verified_at, f.resolution = "open", None, None, None
-                f.first_seen_at = momento
+                _reabrir(db, f, vuln, momento, usuario)
                 reabiertos += 1
-                audit_log(db, usuario, "UPDATE", "sw_finding", f.id, vuln.vuln_id,
-                          old_values={"status": "resolved"}, new_values={"status": "open"},
-                          metadata={"reason": "reappeared"})
-            f.last_seen_at = momento
-            if "correlation" not in fuentes_de(f) or not f.detected_by:
-                poner_fuentes(f, fuentes_de(f) + ["correlation"] if f.detected_by else ["correlation"])
-            if reducciones.get(f.id):
-                puntos = round(puntos * (1 - reducciones[f.id]), 1)
-                detalle = {**detalle, "controls": reducciones[f.id], "score": puntos}
-            f.severity = severidad_efectiva(vuln)
-            f.priority_score, f.score_detail = puntos, json.dumps(detalle)
-            f.environment, f.exposure = oc["environment"], oc["exposure"]
-            f.fixed_version = afecta.fixed or f.fixed_version
-            if f.status in VIVOS:
-                f.sla_due_at = None if posible else vencimiento(conf, vuln, f.first_seen_at or momento)
-    resueltos = 0
-    for clave, f in existentes.items():
-        if clave in vistos or f.status not in VIVOS:
-            continue
-        externas = [x for x in fuentes_de(f) if x != "correlation"]
-        if externas:
-            # Lo sigue informando un tercero: no lo cierra la correlación.
-            if "correlation" in fuentes_de(f):
-                poner_fuentes(f, externas)
-            continue
-        anterior = f.status
-        f.status, f.closed_at, f.verified_at = "resolved", momento, momento
-        f.resolution = f.resolution or "not_present"
-        resueltos += 1
-        audit_log(db, usuario, "UPDATE", "sw_finding", f.id, f.finding_key[:80],
-                  old_values={"status": anterior}, new_values={"status": "resolved"},
-                  metadata={"reason": "verified_by_rescan"})
+            _actualizar_hallazgo(f, vuln, oc, afecta, puntos, detalle, reducciones.get(f.id), conf, posible, momento)
+    resueltos = _cerrar_no_vistos(db, existentes, vistos, momento, usuario)
     db.flush()
     return {"findings_new": len(nuevos), "findings_reopened": reabiertos, "findings_resolved": resueltos,
             "findings_live": sum(1 for f in existentes.values() if f.status in VIVOS),

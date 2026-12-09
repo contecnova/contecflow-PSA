@@ -187,9 +187,74 @@ def _escuchando(ejecutar: Ejecutor) -> dict[str, list[int]]:
     return {k: sorted(v) for k, v in puertos.items()}
 
 
+def _instancia_de_sistema(osr: dict, host: dict) -> Optional[dict]:
+    """El sistema operativo (de `/etc/os-release`) como instancia; None si no se identifica."""
+    sistema = osr.get("ID", "").lower()
+    if not sistema:
+        return None
+    nombre, cv, cp = SISTEMAS.get(sistema, (osr.get("NAME") or sistema, None, None))
+    return {"name": nombre, "version": osr.get("VERSION_ID"), "category": "os", "origin": "open_source",
+            "cpe": f"cpe:2.3:o:{cv}:{cp}:{osr.get('VERSION_ID') or '*'}:*:*:*:*:*:*:*" if cv else None,
+            "instance_name": f"{nombre} {osr.get('VERSION_ID') or ''}".strip(),
+            "config": {"kernel": host["kernel_version"], "pretty_name": osr.get("PRETTY_NAME")}}
+
+
+def _puertos_por_sonda(escuchando: dict) -> dict[str, list[int]]:
+    """Puertos en escucha agrupados por la sonda del proceso que los abre."""
+    puertos_por_sonda: dict[str, list[int]] = {}
+    for proceso, puertos in escuchando.items():
+        clave = PROCESOS.get(proceso) or next((v for k, v in PROCESOS.items() if proceso.startswith(k)), None)
+        if clave:
+            puertos_por_sonda.setdefault(clave, [])
+            puertos_por_sonda[clave] = sorted(set(puertos_por_sonda[clave]) | set(puertos))
+    return puertos_por_sonda
+
+
+def _leer_config_de_sonda(ejecutar: Ejecutor, d: dict, conf: tuple, sudo: str) -> None:
+    """Lee e interpreta el fichero de configuración del producto (con sudo si se pidió)."""
+    from app.services.cmdb_software.configuracion import interpretar
+    orden_conf, formato, ruta = conf
+    rc2, texto = ejecutar(sudo + orden_conf if sudo and not orden_conf.startswith("cat \"$(") else orden_conf)
+    if rc2 == 0 and (texto or "").strip():
+        config, fmt = interpretar(texto=texto, formato=formato, producto=d["name"], ruta=ruta)
+        d.update(config=config, config_format=fmt, config_path=ruta)
+
+
+def _sonda(ejecutar: Ejecutor, clave: str, sonda: tuple, puertos_por_sonda: dict, opciones: dict,
+           sudo: str) -> Optional[dict]:
+    """Instancia que detecta una sonda (MySQL que resulta ser MariaDB se renombra); None si no está."""
+    orden, patron, categoria, conf = sonda
+    _rc, salida = ejecutar(orden)
+    version = _primero(patron, salida)
+    if not version:
+        return None
+    nombre = clave
+    if clave == "mysql" and "mariadb" in (salida or "").lower():
+        nombre = "mariadb"
+        version = _primero(r"Distrib ([\d.]+)", salida) or _primero(r"([\d.]+)-MariaDB", salida) or version
+    d = {"name": nombre, "version": version, "category": categoria,
+         "ports": puertos_por_sonda.get(clave, []), "instance_name": nombre}
+    if conf and opciones.get("read_configs", True):
+        _leer_config_de_sonda(ejecutar, d, conf, sudo)
+    return d
+
+
+def _instancias_de_paquetes(ejecutar: Ejecutor, sistema: str, opciones: dict) -> list[dict]:
+    """Paquetes del gestor del sistema (solo los relevantes salvo `all_packages`)."""
+    gestor, paquetes = _paquetes(ejecutar)
+    if not gestor:
+        return []
+    tipo = _PURL_DE_PAQUETE[gestor]
+    todos = bool(opciones.get("all_packages"))
+    from app.services.cmdb_software.identificadores import construir_purl
+    return [{"name": nombre, "version": version, "category": "library", "origin": "open_source",
+             "purl": construir_purl(tipo, sistema or None, nombre, version),
+             "instance_name": nombre, "key": f"pkg:{tipo}:{nombre}"}
+            for nombre, version in paquetes if todos or nombre.lower().startswith(PAQUETES_RELEVANTES)]
+
+
 def recoger_linux(ejecutar: Ejecutor, opciones: Optional[dict] = None) -> dict:
     """Inventario de un Linux con el formato de `importacion.aplicar_inventario` (+ ``host``)."""
-    from app.services.cmdb_software.configuracion import interpretar
     opciones = opciones or {}
     sudo = "sudo -n " if opciones.get("sudo") else ""
     _, os_txt = ejecutar("cat /etc/os-release 2>/dev/null")
@@ -201,49 +266,15 @@ def recoger_linux(ejecutar: Ejecutor, opciones: Optional[dict] = None) -> dict:
             "ip_address": (ips or "").split()[0] if (ips or "").split() else None, "os_type": "linux",
             "os_version": osr.get("PRETTY_NAME"), "kernel_version": (kernel or "").strip() or None}
     instancias: list[dict] = []
-    sistema = osr.get("ID", "").lower()
-    if sistema:
-        nombre, cv, cp = SISTEMAS.get(sistema, (osr.get("NAME") or sistema, None, None))
-        instancias.append({"name": nombre, "version": osr.get("VERSION_ID"), "category": "os", "origin": "open_source",
-                           "cpe": f"cpe:2.3:o:{cv}:{cp}:{osr.get('VERSION_ID') or '*'}:*:*:*:*:*:*:*" if cv else None,
-                           "instance_name": f"{nombre} {osr.get('VERSION_ID') or ''}".strip(),
-                           "config": {"kernel": host["kernel_version"], "pretty_name": osr.get("PRETTY_NAME")}})
-    escuchando = _escuchando(ejecutar)
-    puertos_por_sonda: dict[str, list[int]] = {}
-    for proceso, puertos in escuchando.items():
-        clave = PROCESOS.get(proceso) or next((v for k, v in PROCESOS.items() if proceso.startswith(k)), None)
-        if clave:
-            puertos_por_sonda.setdefault(clave, [])
-            puertos_por_sonda[clave] = sorted(set(puertos_por_sonda[clave]) | set(puertos))
-    for clave, (orden, patron, categoria, conf) in SONDAS_LINUX.items():
-        rc, salida = ejecutar(orden)
-        version = _primero(patron, salida)
-        if not version:
-            continue
-        nombre = clave
-        if clave == "mysql" and "mariadb" in (salida or "").lower():
-            nombre = "mariadb"
-            version = _primero(r"Distrib ([\d.]+)", salida) or _primero(r"([\d.]+)-MariaDB", salida) or version
-        d = {"name": nombre, "version": version, "category": categoria,
-             "ports": puertos_por_sonda.get(clave, []), "instance_name": nombre}
-        if conf and opciones.get("read_configs", True):
-            orden_conf, formato, ruta = conf
-            rc2, texto = ejecutar(sudo + orden_conf if sudo and not orden_conf.startswith("cat \"$(") else orden_conf)
-            if rc2 == 0 and (texto or "").strip():
-                config, fmt = interpretar(texto=texto, formato=formato, producto=nombre, ruta=ruta)
-                d.update(config=config, config_format=fmt, config_path=ruta)
-        instancias.append(d)
-    gestor, paquetes = _paquetes(ejecutar)
-    if gestor:
-        tipo = _PURL_DE_PAQUETE[gestor]
-        todos = bool(opciones.get("all_packages"))
-        from app.services.cmdb_software.identificadores import construir_purl
-        for nombre, version in paquetes:
-            if not todos and not nombre.lower().startswith(PAQUETES_RELEVANTES):
-                continue
-            instancias.append({"name": nombre, "version": version, "category": "library", "origin": "open_source",
-                               "purl": construir_purl(tipo, sistema or None, nombre, version),
-                               "instance_name": nombre, "key": f"pkg:{tipo}:{nombre}"})
+    sistema_os = _instancia_de_sistema(osr, host)
+    if sistema_os is not None:
+        instancias.append(sistema_os)
+    puertos_por_sonda = _puertos_por_sonda(_escuchando(ejecutar))
+    for clave, sonda in SONDAS_LINUX.items():
+        d = _sonda(ejecutar, clave, sonda, puertos_por_sonda, opciones, sudo)
+        if d is not None:
+            instancias.append(d)
+    instancias += _instancias_de_paquetes(ejecutar, osr.get("ID", "").lower(), opciones)
     return {"host": host, "instances": instancias, "complete": True}
 
 
@@ -336,13 +367,58 @@ def _http_get(url: str, headers: Optional[dict] = None, timeout: float = 30):
     return r.json()
 
 
-def recoger_api(conf: dict) -> list[dict]:
-    """Equipos del EDR/RMM en el formato del inventario."""
+def _cabeceras_api(conf: dict) -> dict:
+    """Accept JSON y, con token, la cabecera de autenticación (``Bearer`` si es `Authorization` sin esquema)."""
     cabeceras = {"Accept": "application/json"}
     if conf.get("token"):
         nombre = conf.get("auth_header") or "Authorization"
         cabeceras[nombre] = conf["token"] if nombre.lower() != "authorization" or " " in conf["token"] \
             else f"Bearer {conf['token']}"
+    return cabeceras
+
+
+def _siguiente_api(conf: dict, datos) -> Optional[str]:
+    """URL de la página siguiente solo si es del mismo origen que la configurada."""
+    siguiente = _ruta(datos, conf.get("next_path")) if conf.get("next_path") else None
+    if not (isinstance(siguiente, str) and siguiente.startswith(("http://", "https://"))):
+        return None
+    from app.core.outbound_url import mismo_origen
+    if mismo_origen(conf.get("url"), siguiente):
+        return siguiente
+    # el `next` de la respuesta no decide a qué host va el token
+    logger.warning("paginación de la API de EDR/RMM: la página siguiente es de otro origen; se detiene")
+    return None
+
+
+def _programas_api(programas, conf: dict) -> list[dict]:
+    """Instancias de la lista de software de un equipo (las que no tienen nombre se ignoran)."""
+    instancias = []
+    for s in programas if isinstance(programas, list) else []:
+        if not isinstance(s, dict):
+            continue
+        nombre = _ruta(s, conf.get("name_field") or "name")
+        if not nombre:
+            continue
+        instancias.append({"name": str(nombre), "version": _ruta(s, conf.get("version_field") or "version"),
+                           "vendor": _ruta(s, conf.get("vendor_field") or "vendor"),
+                           "install_path": _ruta(s, conf.get("path_field") or "path"),
+                           "category": "application", "origin": "purchased", "instance_name": str(nombre)})
+    return instancias
+
+
+def _equipo_api(e: dict, conf: dict) -> dict:
+    """Inventario de un equipo: ya en el formato del inventario o con los campos configurados."""
+    if "instances" in e and not conf.get("software_field"):
+        host = e.get("host") or e.get("ci") or {}
+        return {"host": host, "instances": e.get("instances") or [], "complete": e.get("complete", True)}
+    host = {"hostname": _ruta(e, conf.get("host_field") or "hostname"), "ip_address": _ruta(e, conf.get("ip_field") or "ip")}
+    programas = _ruta(e, conf.get("software_field") or "software") or []
+    return {"host": host, "instances": _programas_api(programas, conf), "complete": True}
+
+
+def recoger_api(conf: dict) -> list[dict]:
+    """Equipos del EDR/RMM en el formato del inventario."""
+    cabeceras = _cabeceras_api(conf)
     url = conf.get("url")
     if not url:
         raise ErrorConCodigo("sw_conexion_incompleta", campo="url")
@@ -352,37 +428,8 @@ def recoger_api(conf: dict) -> list[dict]:
         paginas += 1
         lista = _ruta(datos, conf.get("list_path"))
         equipos += lista if isinstance(lista, list) else []
-        siguiente = _ruta(datos, conf.get("next_path")) if conf.get("next_path") else None
-        url = None
-        if isinstance(siguiente, str) and siguiente.startswith(("http://", "https://")):
-            from app.core.outbound_url import mismo_origen
-            if mismo_origen(conf.get("url"), siguiente):
-                url = siguiente
-            else:  # el `next` de la respuesta no decide a qué host va el token
-                logger.warning("paginación de la API de EDR/RMM: la página siguiente es de otro origen; se detiene")
-    salida = []
-    for e in equipos:
-        if not isinstance(e, dict):
-            continue
-        if "instances" in e and not conf.get("software_field"):
-            host = e.get("host") or e.get("ci") or {}
-            salida.append({"host": host, "instances": e.get("instances") or [], "complete": e.get("complete", True)})
-            continue
-        host = {"hostname": _ruta(e, conf.get("host_field") or "hostname"), "ip_address": _ruta(e, conf.get("ip_field") or "ip")}
-        programas = _ruta(e, conf.get("software_field") or "software") or []
-        instancias = []
-        for s in programas if isinstance(programas, list) else []:
-            if not isinstance(s, dict):
-                continue
-            nombre = _ruta(s, conf.get("name_field") or "name")
-            if not nombre:
-                continue
-            instancias.append({"name": str(nombre), "version": _ruta(s, conf.get("version_field") or "version"),
-                               "vendor": _ruta(s, conf.get("vendor_field") or "vendor"),
-                               "install_path": _ruta(s, conf.get("path_field") or "path"),
-                               "category": "application", "origin": "purchased", "instance_name": str(nombre)})
-        salida.append({"host": host, "instances": instancias, "complete": True})
-    return salida
+        url = _siguiente_api(conf, datos)
+    return [_equipo_api(e, conf) for e in equipos if isinstance(e, dict)]
 
 
 # ── Conexiones remotas (sustituibles en tests) ──────────────────────────────
@@ -548,6 +595,29 @@ def listar(db, org) -> list[dict]:
     return [serializar(c) for c in _q(db, org).order_by(CMDBDiscoveryProvider.name)]
 
 
+def _fusionar_config(actual: dict, config: dict, tipo: str) -> tuple[dict, list]:
+    """La configuración nueva con los campos permitidos del tipo y los secretos que cambian.
+
+    Un secreto vacío no cambia y ``'__borrar__'`` lo quita."""
+    nueva = dict(actual)
+    permitidas = {k.rstrip("*") for k in CAMPOS[tipo]}
+    cambiados = []
+    for k, v in config.items():
+        if k not in permitidas:
+            continue
+        if k not in SECRETOS:
+            nueva[k] = v
+            continue
+        if v in (None, ""):
+            continue
+        if v == "__borrar__":
+            nueva.pop(k, None)
+        else:
+            nueva[k] = str(v)
+        cambiados.append(k)
+    return nueva, cambiados
+
+
 def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryProvider] = None) -> CMDBDiscoveryProvider:
     """Alta o cambio. Los secretos vacíos no cambian; ``'__borrar__'`` los quita. Audita sin secretos."""
     from app.services.cmdb.parser import guardar_config, load_config
@@ -558,22 +628,7 @@ def guardar(db: Session, org, datos: dict, usuario, c: Optional[CMDBDiscoveryPro
     if len(nombre) < 2:
         raise error(422, "sw_nombre_obligatorio")
     actual = load_config(c) if c else {}
-    nueva = dict(actual)
-    permitidas = {k.rstrip("*") for k in CAMPOS[tipo]}
-    cambiados = []
-    for k, v in (datos.get("config") or {}).items():
-        if k not in permitidas:
-            continue
-        if k in SECRETOS:
-            if v in (None, ""):
-                continue
-            if v == "__borrar__":
-                nueva.pop(k, None)
-            else:
-                nueva[k] = str(v)
-            cambiados.append(k)
-        else:
-            nueva[k] = v
+    nueva, cambiados = _fusionar_config(actual, datos.get("config") or {}, tipo)
     intervalo = int(datos.get("scan_interval_minutes") or (c.scan_interval_minutes if c else 1440) or 1440)
     if not 15 <= intervalo <= 60 * 24 * 31:
         raise error(422, "sw_ajuste_fuera_de_rango", campo="scan_interval_minutes", minimo=15, maximo=60 * 24 * 31)

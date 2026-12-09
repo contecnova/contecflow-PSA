@@ -83,38 +83,66 @@ def _entero(campo: str, v, minimo: int, maximo: int) -> Optional[int]:
     return n
 
 
-def _aplicar(r, d: dict, nuevo: bool) -> None:
-    if "name" in d or nuevo:
-        nombre = (d.get("name") or "").strip()
-        if len(nombre) < 2:
-            raise error(422, "sw_nombre_obligatorio")
-        r.name = nombre[:255]
-    if "report_type" in d or nuevo:
-        if d.get("report_type") not in TIPOS:
-            raise error(422, "swr_informe_tipo", tipo=d.get("report_type"))
-        r.report_type = d["report_type"]
-    if "scope_type" in d or "scope_id" in d or nuevo:
-        f = _filtros(r)
-        tipo, id_ = calc.comprobar_ambito(d.get("scope_type", f.get("scope_type")), d.get("scope_id", f.get("scope_id")))
-        r.filters_json = json.dumps({**f, "scope_type": tipo, "scope_id": id_ or None})
-    if "frequency" in d or nuevo:
-        if (d.get("frequency") or "weekly") not in FRECUENCIAS:
-            raise error(422, "swr_ajuste_no_valido", campo="frequency")
-        r.frequency = d.get("frequency") or "weekly"
+def _poner_nombre(r, d: dict) -> None:
+    nombre = (d.get("name") or "").strip()
+    if len(nombre) < 2:
+        raise error(422, "sw_nombre_obligatorio")
+    r.name = nombre[:255]
+
+
+def _poner_tipo(r, d: dict) -> None:
+    if d.get("report_type") not in TIPOS:
+        raise error(422, "swr_informe_tipo", tipo=d.get("report_type"))
+    r.report_type = d["report_type"]
+
+
+def _poner_ambito(r, d: dict) -> None:
+    """Ámbito validado; lo que no llega se conserva de los filtros guardados."""
+    f = _filtros(r)
+    tipo, id_ = calc.comprobar_ambito(d.get("scope_type", f.get("scope_type")), d.get("scope_id", f.get("scope_id")))
+    r.filters_json = json.dumps({**f, "scope_type": tipo, "scope_id": id_ or None})
+
+
+def _poner_frecuencia(r, d: dict) -> None:
+    if (d.get("frequency") or "weekly") not in FRECUENCIAS:
+        raise error(422, "swr_ajuste_no_valido", campo="frequency")
+    r.frequency = d.get("frequency") or "weekly"
+
+
+def _poner_horario(r, d: dict) -> None:
+    """Hora de envío (vacía: 8), día de la semana y día del mes."""
     if "send_hour" in d:
         r.send_hour = _entero("send_hour", d["send_hour"], 0, 23) if d["send_hour"] not in (None, "") else 8
     if "day_of_week" in d:
         r.day_of_week = _entero("day_of_week", d["day_of_week"], 0, 6)
     if "day_of_month" in d:
         r.day_of_month = _entero("day_of_month", d["day_of_month"], 1, 28)
+
+
+def _poner_destinatarios(r, d: dict) -> None:
+    """Correos (lista o texto separado por comas, espacios o punto y coma), sin repetir y hasta 50."""
+    lista = d.get("recipients") or []
+    if isinstance(lista, str):
+        lista = re.split(r"[\s,;]+", lista)
+    lista = [x.strip() for x in lista if x and x.strip()]
+    if not lista or any(not _CORREO.match(x) for x in lista):
+        raise error(422, "swr_destinatarios")
+    r.recipients = json.dumps(list(dict.fromkeys(lista))[:50])
+
+
+def _aplicar(r, d: dict, nuevo: bool) -> None:
+    """Valida y pone los campos que llegan (en un alta, también los obligatorios que falten)."""
+    if "name" in d or nuevo:
+        _poner_nombre(r, d)
+    if "report_type" in d or nuevo:
+        _poner_tipo(r, d)
+    if "scope_type" in d or "scope_id" in d or nuevo:
+        _poner_ambito(r, d)
+    if "frequency" in d or nuevo:
+        _poner_frecuencia(r, d)
+    _poner_horario(r, d)
     if "recipients" in d or nuevo:
-        lista = d.get("recipients") or []
-        if isinstance(lista, str):
-            lista = re.split(r"[\s,;]+", lista)
-        lista = [x.strip() for x in lista if x and x.strip()]
-        if not lista or any(not _CORREO.match(x) for x in lista):
-            raise error(422, "swr_destinatarios")
-        r.recipients = json.dumps(list(dict.fromkeys(lista))[:50])
+        _poner_destinatarios(r, d)
     if "is_active" in d:
         r.is_active = bool(d["is_active"])
 
