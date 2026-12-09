@@ -140,7 +140,8 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   (`INTRUSION_PLANTILLAS_NUCLEI`), ZAP pasivo y **ZAP activo sobre todo el OpenAPI** (generado desde el código porque
   en producción no se publica). Informe con recuento por gravedad y huella en `informes/intrusion/` (fuera de git);
   sale con 1 desde `INTRUSION_FALLA_DESDE` (alta). Los hallazgos de media en adelante se abren como CAPA.
-- Ejecutado aquí contra la API en modo producción: ver la tabla medida en el documento. Certificación
+- Ejecutado aquí contra la API en modo producción: nuclei 0 hallazgos; ZAP activo sobre 3 349 URL (15 min) 0 críticas
+  y 0 altas, 3 medias de la CSP global (`form-action`, `ws:`/`wss:`, `style-src 'unsafe-inline'`) y 2 bajas, como CAPA. Certificación
   `pruebas-intrusion` implementada (decisión del usuario: automáticas en lugar de un tercero); BPM `pentest_automatico`
   (es/en/zh).
 

@@ -59,7 +59,22 @@ ellas se añade `INTRUSION_PLANTILLAS_NUCLEI`.
 
 ### 3.1 ZAP
 
-En ejecución el 09-12-2026 (escaneo activo de 3 349 URL con tope de 15 min); el resultado se añade aquí en cuanto termine.
+ZAP 2.16.1 `zap-api-scan.py`, 3 349 URL importadas del OpenAPI, tope 15 min de escaneo activo (13:03–13:17),
+sin autenticación: **0 críticas, 0 altas**, 3 medias, 2 bajas, 3 informativas; 105 reglas pasadas. Superada con el
+umbral `high`.
+
+| Gravedad | Regla | Hallazgo | Análisis | CAPA |
+|---|---|---|---|---|
+| media | 10055 | CSP sin directiva con fallback (`form-action`) | la CSP global de `app/main.py` no fija `form-action` | añadir `form-action 'self'` y probar el frontend |
+| media | 10055 | CSP con comodín (`connect-src ws: wss:`) | los WebSocket se permiten a cualquier host | limitar a `'self'` / `wss://<dominio>` desde `BACKEND_URL` |
+| media | 10055 | CSP `style-src 'unsafe-inline'` | lo exige el frontend (estilos en línea de React) | aceptar con motivo o pasar a nonce/hash |
+| baja | 100000 | 503 en `/invoices/stripe/webhook` | Stripe sin configurar responde 503 a propósito | aceptar con motivo |
+| baja | 100001 | Content-Type inesperado | `/status/*.js` y `/widget/ticket.js` son JavaScript a propósito; el callback OAuth responde HTML | aceptar con motivo |
+
+Las tres medias son la misma CSP de todas las respuestas (ZAP las vio en el callback OAuth porque es la única página
+HTML de la API); no se cambian en este relevo porque afectan al frontend entero: quedan como CAPA del control
+`pruebas-intrusion`. Falta el escaneo **autenticado** (con token de una persona de pruebas) para llegar detrás de
+las guardas; sin token, 10 000 respuestas fueron 401/403/404 como se espera.
 
 ## 4. Tests
 
