@@ -170,8 +170,8 @@
 }
 
 .rep-btn {
-  width: 24px;
-  min-height: 24px;
+  width: var(--alto-control-xs);
+  min-height: var(--alto-control-xs);
   border-radius: var(--radius-sm);
   border: 2px solid transparent;
   cursor: pointer;

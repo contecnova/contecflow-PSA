@@ -745,9 +745,10 @@ export default function WikiPage() {
             </Button>
           </div>
           <div className="wk-present-body">
-            <h1 className="wk-present-title">
+            {/* h2: el h1 de la pantalla es el de PageHeader; aquí es el título de la presentación. */}
+            <h2 className="wk-present-title">
               {page.title}
-            </h1>
+            </h2>
             <div className="wk-present-content">
               {renderBlocks(Array.isArray(page.content) ? page.content : [], traducir)}
             </div>

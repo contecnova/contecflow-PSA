@@ -334,9 +334,9 @@ export default function TimesheetsPage() {
                   <option value="">{t('timesheets.estado_todos')}</option>
                   {statusOptions}
                 </Select>
-                <DateInput value={mineFrom} onChange={e => setMineFrom(e.target.value)} aria-label={t('timesheets.semana_desde')} className="ds-input" />
+                <DateInput value={mineFrom} onChange={e => setMineFrom(e.target.value)} aria-label={t('timesheets.semana_desde')} />
                 <span className="u-text3" aria-hidden="true">—</span>
-                <DateInput value={mineTo} onChange={e => setMineTo(e.target.value)} aria-label={t('timesheets.semana_hasta')} className="ds-input" />
+                <DateInput value={mineTo} onChange={e => setMineTo(e.target.value)} aria-label={t('timesheets.semana_hasta')} />
                 {(mineStatusFilter || mineFrom || mineTo) && (
                   <Button variant="ghost" onClick={() => { setMineStatusFilter(''); setMineFrom(''); setMineTo('') }}>{t('timesheets.limpiar')}</Button>
                 )}
@@ -381,9 +381,9 @@ export default function TimesheetsPage() {
             <div className="u-stack-10">
               <div className="ds-toolbar ts-toolbar">
                 <Buscador value={pendingSearch} onChange={v => { setPendingSearch(v); setPendingPage(1) }} placeholder={t('timesheets.buscar_placeholder')} aria-label={t('timesheets.buscar_pendientes')} className="ts-search" />
-                <DateInput value={pendingFrom} onChange={e => { setPendingFrom(e.target.value); setPendingPage(1) }} aria-label={t('timesheets.pendientes_desde')} className="ds-input" />
+                <DateInput value={pendingFrom} onChange={e => { setPendingFrom(e.target.value); setPendingPage(1) }} aria-label={t('timesheets.pendientes_desde')} />
                 <span className="u-text3" aria-hidden="true">—</span>
-                <DateInput value={pendingTo} onChange={e => { setPendingTo(e.target.value); setPendingPage(1) }} aria-label={t('timesheets.pendientes_hasta')} className="ds-input" />
+                <DateInput value={pendingTo} onChange={e => { setPendingTo(e.target.value); setPendingPage(1) }} aria-label={t('timesheets.pendientes_hasta')} />
                 {(pendingSearch || pendingFrom || pendingTo) && (
                   <Button variant="ghost" onClick={() => { setPendingSearch(''); setPendingFrom(''); setPendingTo(''); setPendingPage(1) }}>{t('timesheets.limpiar')}</Button>
                 )}
@@ -438,9 +438,9 @@ export default function TimesheetsPage() {
                   <option value="">{t('timesheets.estado_todos')}</option>
                   {statusOptions}
                 </Select>
-                <DateInput value={teamFrom} onChange={e => { setTeamFrom(e.target.value); setTeamPage(1) }} aria-label={t('timesheets.equipo_desde')} className="ds-input" />
+                <DateInput value={teamFrom} onChange={e => { setTeamFrom(e.target.value); setTeamPage(1) }} aria-label={t('timesheets.equipo_desde')} />
                 <span className="u-text3" aria-hidden="true">—</span>
-                <DateInput value={teamTo} onChange={e => { setTeamTo(e.target.value); setTeamPage(1) }} aria-label={t('timesheets.equipo_hasta')} className="ds-input" />
+                <DateInput value={teamTo} onChange={e => { setTeamTo(e.target.value); setTeamPage(1) }} aria-label={t('timesheets.equipo_hasta')} />
                 {(teamSearch || teamStatusFilter || teamFrom || teamTo) && (
                   <Button variant="ghost" onClick={() => { setTeamSearch(''); setTeamStatusFilter(''); setTeamFrom(''); setTeamTo(''); setTeamPage(1) }}>{t('timesheets.limpiar')}</Button>
                 )}

@@ -21793,6 +21793,7 @@ const en = {
     p107: "Pipeline by owner",
   },
   reportes_ui: {
+    opciones_del_informe: "Report options",
     eliminar_informe_confirm: "Delete the report \"{nombre}\"?",
     elige_entre_metricas: "Choose from {n} available metrics",
     graf_bar: "Bars",

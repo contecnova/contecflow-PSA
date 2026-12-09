@@ -8,7 +8,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { useAuth } from '../../context/AuthContext'
 import { extractErr } from '../../utils/helpers'
 import { CLIENT_API, S as PORTAL_STYLES, useClientAuth, useErrorDelPortal } from '../../pages/portal-client/portalClientContext'
-import { Button, Modal, Select, Cargando, EmptyState } from '../ui'
+import { Button, Modal, Select, Cargando, EmptyState, SelectorDeContexto } from '../ui'
 import { MessagesSquare, Phone, PhoneIncoming, PhoneOff, Plus, Video } from 'lucide-react'
 import { POLL_ACTIVE_CHAT_MS, POLL_FAST_MS, POLL_FREQUENT_MS, WS_HEARTBEAT_MS } from '../../constants/timings'
 import type { PortalAjustesDelChat, PortalLlamada } from '../../services/api/tipos-alm'
@@ -456,13 +456,15 @@ export function GovernedConversationInbox({
           <div className="u-text3-xs">{t('governedconversations.resumen', { n: conversations.length, sin_leer: headerKpi })}</div>
         </div>
         <span className="ds-toolbar__spacer" />
-        {projectOptions.length > 1 && (
-          <Select suelto aria-label={t('gas.proyecto')} placeholder={t('governedconversations.todos_los_proyectos')} value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)}>
-            {projectOptions.map((project) => <option key={project.id} value={project.id}>{project.code ? `${project.code} — ` : ''}{project.name}</option>)}
-          </Select>
-        )}
         {botonNueva}
       </div>
+      {projectOptions.length > 1 && (
+        <SelectorDeContexto>
+          <Select label={t('gas.proyecto')} placeholder={t('governedconversations.todos_los_proyectos')} value={selectedProject} onChange={(event) => setSelectedProject(event.target.value)}>
+            {projectOptions.map((project) => <option key={project.id} value={project.id}>{project.code ? `${project.code} — ` : ''}{project.name}</option>)}
+          </Select>
+        </SelectorDeContexto>
+      )}
 
       {entrante && (
         <div className="chat-portal-entrante" role="alert">

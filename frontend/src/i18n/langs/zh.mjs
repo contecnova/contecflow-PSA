@@ -21799,6 +21799,7 @@ const zh = {
     p107: "按负责人统计销售管道",
   },
   reportes_ui: {
+    opciones_del_informe: "报表选项",
     eliminar_informe_confirm: "要删除报告“{nombre}”吗？",
     elige_entre_metricas: "可从 {n} 个可用指标中选择",
     graf_bar: "柱状图",

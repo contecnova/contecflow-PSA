@@ -11,7 +11,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { invoicesApi, accountingApi, clientsApi, unwrapList } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { BorradorDeFacturaDesdePartes, Factura } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, useSort, SortableTH, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, useSort, SortableTH, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw } from 'lucide-react'
@@ -192,15 +192,18 @@ function InvoicesTab() {
         </div>
       )}
 
+      <SelectorDeContexto>
+        <Select label={t('invoices.project')} placeholder={false} value={selectedProject} onChange={e => setSelectedProject(e.target.value)}>
+          <option value="">{t('invoices.all_projects')}</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+        </Select>
+      </SelectorDeContexto>
+
       <Toolbar className="invoices-sx1"
       >
         {/* Mismo reparto que left/right de Toolbar, pero el bloque derecho
             puede partir línea: en un móvil no cabe entero. */}
         <div className="invs-row">
-            <Select suelto placeholder={false} value={selectedProject} onChange={e => setSelectedProject(e.target.value)} className="invoices-page-e3">
-              <option value="">{t('invoices.all_projects')}</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-            </Select>
             <Select suelto placeholder={false} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`invoices-page-e4 ${statusFilter ? 'invoices-page-m5' : 'invoices-page-m6'}`}>
               <option value="">{t('invoices.all_statuses')}</option>
               {Object.entries(STATUS_CFG).map(([v,c]) => <option key={v} value={v}>{c.label}</option>)}

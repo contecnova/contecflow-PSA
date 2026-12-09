@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Bot, Brain, Check, ListChecks, Loader2, Zap } from 'lucide-react'
 import { semanticApi } from '../../services/api'
 import type { ConfigDelMotorSemantico } from '../../services/api/tipos-analitica'
-import { Button, Pulsable, Select } from '../ui'
+import { Button, Pulsable, Select, Switch } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -179,12 +179,7 @@ export default function ConfigMotorSemantico() {
               { key: 'auto_assign_tickets', label: traducir('semanticengine.auto_tickets'), val: config.auto_assign_tickets },
               { key: 'auto_assign_tasks',   label: traducir('semanticengine.auto_tareas'),  val: config.auto_assign_tasks },
             ].map(f => (
-              <div key={f.key} className="sem-toggle-row">
-                <span className="sem-base">{f.label}</span>
-                <Pulsable type="button" aria-label={f.label} aria-pressed={!!f.val} onClick={() => saveConfig({ [f.key]: !f.val })} className="sem-switch">
-                  <span className="sem-switch__knob" />
-                </Pulsable>
-              </div>
+              <Switch key={f.key} checked={!!f.val} label={f.label} onChange={marcado => saveConfig({ [f.key]: marcado })} />
             ))}
             <div className="ds-card ds-card--compacto sem-box sem-box--warning sem-con-icono">
               <AlertTriangle size={14} aria-hidden />

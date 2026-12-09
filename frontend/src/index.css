@@ -185,6 +185,8 @@
   --alto-control-sm: 32px;
   --alto-control:    38px;
   --alto-control-lg: 44px;
+  /* Hueco a la izquierda de la barra superior para el botón del menú lateral en pantallas estrechas. */
+  --hueco-boton-menu: 56px;
   /* Ancho mínimo de un desplegable (24-11-2026). Un <select> en una fila de
      filtros medía lo que su opción más larga: «Unidad» salía estrecha y
      «Proyecto» ancha en la misma pantalla. Todos miden este ancho
@@ -264,6 +266,8 @@
   --overlay-chat-soft:     rgb(8 12 20 / 24%);
   /* Sombras de menus, paneles laterales y tarjetas con hover */
   --shadow-menu:            0 8px 24px rgb(0 0 0 / 50%);
+  --shadow-sticky:          0 8px 16px -8px rgb(0 0 0 / 60%);
+  --shadow-nav:             4px 0 24px rgb(0 0 0 / 40%);
   --shadow-drawer-lateral:  -8px 0 32px rgb(0 0 0 / 40%);
   --shadow-sidebar:         4px 0 24px rgb(0 0 0 / 40%);
   --shadow-panel-inferior:  4px -4px 32px rgb(0 0 0 / 40%);
@@ -536,7 +540,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   padding-right: var(--page-pad-x);
 }
 .sticky-top--shadow {
-  box-shadow: 0 1px 0 var(--surface-4), 0 8px 16px -8px rgb(0 0 0 / 60%);
+  box-shadow: 0 1px 0 var(--surface-4), var(--shadow-sticky);
 }
 
 .app-main-shell {
@@ -915,7 +919,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
     width: 222px !important;
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    box-shadow: 4px 0 24px rgb(0 0 0 / 40%);
+    box-shadow: var(--shadow-nav);
   }
 
   aside[aria-label="Navegación principal"].mobile-open {
@@ -1508,7 +1512,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
     height: auto;
     min-height: 48px;
     flex-wrap: wrap;
-    padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-3) + var(--safe-right)) var(--space-3) calc(56px + var(--safe-left));
+    padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-3) + var(--safe-right)) var(--space-3) calc(var(--hueco-boton-menu) + var(--safe-left));
     gap: var(--space-2);
   }
   .app-topbar-breadcrumb {
@@ -1552,9 +1556,9 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   .app-topbar-center button,
   .app-topbar-right > button,
   .app-topbar-right > a,
-  .app-topbar-right > div { height: 34px !important; min-height: 34px; box-sizing: border-box; display: flex; align-items: center; }
-  /* 24-11-2026: los contadores (BotonConContador) no se fuerzan a 34 px de ancho: el número va al lado del icono. */
-  .app-topbar-right > button:not(:has(.app-topbar-texto), .ui-boton-contador) { width: 34px !important; justify-content: center; padding: 0 !important; }
+  .app-topbar-right > div { height: var(--alto-control-sm) !important; min-height: var(--alto-control-sm); box-sizing: border-box; display: flex; align-items: center; }
+  /* 24-11-2026: los contadores (BotonConContador) no se fuerzan al ancho fijo: el número va al lado del icono. */
+  .app-topbar-right > button:not(:has(.app-topbar-texto), .ui-boton-contador) { width: var(--alto-control-sm) !important; justify-content: center; padding: 0 !important; }
 }
 
 /* ── Print media ──────────────────────────────────────────────── */
@@ -1614,7 +1618,7 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   /* Larger form inputs for touch */
   input, select, textarea {
     font-size: var(--text-lg) !important; /* prevents iOS zoom */
-    min-height: 44px;
+    min-height: var(--alto-control-lg);
   }
 
   /* Page padding reduced on mobile */

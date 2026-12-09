@@ -118,11 +118,6 @@
   font-size: var(--text-sm);
 }
 
-.almint-campo .ds-input {
-  width: 100%;
-  box-sizing: border-box;
-}
-
 .almint-fila {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

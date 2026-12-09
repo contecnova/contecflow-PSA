@@ -21297,6 +21297,7 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
     p107: "Pipeline por responsable",
   },
   reportes_ui: {
+    opciones_del_informe: "Opciones del informe",
     eliminar_informe_confirm: "¿Eliminar el informe «{nombre}»?",
     elige_entre_metricas: "Elige entre {n} métricas disponibles",
     graf_bar: "Barras",

@@ -317,11 +317,11 @@ export default function TimerPage() {
 
             <div className="tm-controls">
               {isPaused ? (
-                <Button size="lg" icon={<Play />} onClick={() => resumeMutation.mutate()} disabled={isLoading}>{t('timer.reanudar')}</Button>
+                <Button icon={<Play />} onClick={() => resumeMutation.mutate()} disabled={isLoading}>{t('timer.reanudar')}</Button>
               ) : (
-                <Button size="lg" variant="secondary" icon={<Pause />} onClick={() => pauseMutation.mutate()} disabled={isLoading}>{t('timer.pausar')}</Button>
+                <Button variant="secondary" icon={<Pause />} onClick={() => pauseMutation.mutate()} disabled={isLoading}>{t('timer.pausar')}</Button>
               )}
-              <Button size="lg" icon={<Square />} onClick={() => setShowStop(true)} disabled={isLoading}>{t('timer.detener_y_guardar')}</Button>
+              <Button icon={<Square />} onClick={() => setShowStop(true)} disabled={isLoading}>{t('timer.detener_y_guardar')}</Button>
             </div>
           </Card>
         ) : (

@@ -95,7 +95,8 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
   return (
     <div>
       {/* Controls bar */}
-      <div className="ds-card rep-card-3">
+      {/* Las opciones del informe son un formulario (métrica, filtros, color y gráfico): se aplican al momento. */}
+      <form className="ds-card rep-card-3" aria-label={traducir('reportes_ui.opciones_del_informe')} onSubmit={e => e.preventDefault()}>
         <div className="rep-grid" style={{ '--rep-grid-grid-template-columns': narrow ? 'repeat(2, minmax(0, 1fr))' : '2fr 1.5fr 1.5fr 1fr 1fr 1fr' } as CSSProperties}>
           {/* Metric selector */}
           <div className={narrow ? 'rep-campo-ancho' : undefined}>
@@ -156,7 +157,7 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
             ))}
           </div>
         </div>
-      </div>
+      </form>
 
       {/* Chart area */}
       {!metric ? (

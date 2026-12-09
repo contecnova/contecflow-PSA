@@ -89,19 +89,6 @@
 .sem-range-val { font-size: var(--text-base); font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .sem-range { width: 100%; accent-color: var(--accent); }
 
-.sem-toggle-row {
-  display: flex; justify-content: space-between; align-items: center; padding: var(--space-3) 0; gap: var(--space-3);
-  border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 19%, transparent);
-}
-.sem-base { font-size: var(--text-base); }
-.sem-switch {
-  width: 44px; min-height: 24px; border-radius: var(--radius-lg); background: var(--surface-4); border: 1px solid var(--surface-4);
-  cursor: pointer; position: relative; transition: all 0.2s; flex-shrink: 0;
-}
-.sem-switch[aria-pressed="true"] { background: var(--success-border); border-color: var(--success-border); }
-.sem-switch:disabled { cursor: not-allowed; opacity: 0.6; }
-.sem-switch__knob { width: 18px; min-height: 18px; border-radius: var(--radius-md); background: var(--text-2); position: absolute; top: 2px; left: 2px; transition: all 0.2s; }
-.sem-switch[aria-pressed="true"] .sem-switch__knob { background: var(--success); left: 22px; }
 
 .sem-table { min-width: 900px; }
 .sem-row {
@@ -148,4 +135,4 @@
 .sem-sys__value { font-size: var(--text-xl-em); font-weight: 900; color: var(--sem-c); }
 .sem-sys__label { font-size: var(--text-sm); font-weight: 700; color: var(--text-1); }
 
-.sem-mode:focus-visible, .sem-switch:focus-visible, .sem-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sem-mode:focus-visible, .sem-edit:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

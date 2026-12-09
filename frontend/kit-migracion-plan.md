@@ -23,10 +23,10 @@ Objetivo: dejar cada fichero a 0 y que salga de la lista. Piezas y cuándo usarl
 | CSS `monoespaciada` | 0 | 0 |
 | CSS `colorLiteral` | 0 | 0 |
 | CSS `altoFijoControl` | 0 | 0 |
-| CSS `minAltoCampo` | 3 | 2 |
-| CSS `selectorDsInput` | 8 | 3 |
+| CSS `minAltoCampo` | 0 | 0 |
+| CSS `selectorDsInput` | 0 | 0 |
 | CSS `botonDeIcono` | 0 | 0 |
-| **Total** | **11** | **5** |
+| **Total** | **0** | **0** |
 
 ## Campos con etiqueta del kit (vigilante `campos`)
 
@@ -36,7 +36,7 @@ contexto de una pantalla (proyecto, cliente, sprint, unidad…) va SIEMPRE en `<
 | Regla | Incumplimientos | Ficheros |
 |---|---:|---:|
 | `campoConEtiquetaPropia` | 0 | 0 |
-| `selectorDeContextoAMano` | 5 | 5 |
+| `selectorDeContextoAMano` | 0 | 0 |
 
 ## Avisos de configuración y contadores (vigilante `avisos`)
 
@@ -56,7 +56,7 @@ se adapta sola con `PaginaIncrustada`. Ningún `<h1>` fuera de la cabecera del k
 | Regla | Incumplimientos | Ficheros |
 |---|---:|---:|
 | `paginaSinCabecera` | 0 | 0 |
-| `h1AMano` | 1 | 1 |
+| `h1AMano` | 0 | 0 |
 
 ## Diálogos (vigilante `modales`)
 
@@ -67,7 +67,7 @@ Pie de botones con `PieDeModal` o la prop `footer`. Cupo que solo puede bajar:
 |---|---:|---:|
 | `anchoSuelto` |0 | 0 |
 | `pieDeModalAMano` |0 | 0 |
-| `modalXl` |13 | 12 |
+| `modalXl` |0 | 0 |
 | `dialogoPropio` |0 | 0 |
 
 ## Tarjetas y separaciones (vigilante `tarjetas`)
@@ -92,7 +92,7 @@ sueltas). Nada de clases de botón propias que copien una variante: `Button` o `
 |---|---:|---:|
 | `tamanoDeIconoFueraDeEscala` | 0 | 0 |
 | `tamanoDeIconoEnBoton` | 0 | 0 |
-| `tamanoDeBotonSuelto` | 4 | 2 |
+| `tamanoDeBotonSuelto` | 0 | 0 |
 | `botonQueImitaVariante` | 0 | 0 |
 
 ## Valores de diseño (vigilante `valores`)
@@ -104,9 +104,9 @@ Cupo que solo puede bajar:
 | Regla | Incumplimientos | Ficheros |
 |---|---:|---:|
 | `radioLiteral` | 0 | 0 |
-| `espacioLiteral` | 1 | 1 |
-| `colorSinToken` | 2 | 1 |
-| `altoDeControlAMano` | 8 | 6 |
+| `espacioLiteral` | 0 | 0 |
+| `colorSinToken` | 0 | 0 |
+| `altoDeControlAMano` | 0 | 0 |
 | `estiloEnLineaNoVariable` | 0 | 0 |
 
 ## Pastillas, cargas, vacíos y avisos (vigilante `estados`)
@@ -134,30 +134,25 @@ ninguna clase de pantalla vuelve a ponerlos con `!important` o más especificida
 
 | Bloque | Ficheros | Incumplimientos |
 |---|---:|---:|
-| A. Operador A–L | 2 | 4 |
-| B. Operador M–Z (incluido service desk) | 2 | 2 |
-| C. Portal de clientes, componentes compartidos y Ajustes | 1 | 5 |
+| A. Operador A–L | 0 | 0 |
+| B. Operador M–Z (incluido service desk) | 0 | 0 |
+| C. Portal de clientes, componentes compartidos y Ajustes | 0 | 0 |
 
 Columnas: botón = `<button>`, tabla = `<table>`, select = `<select>`, casilla = checkbox/radio suelto,
 fieldset = `<fieldset>` propio, MAYÚS = text-transform, mono = letra monoespaciada, color = hex/rgb literal,
 alto px = `height` fijo en un control.
 
-## Bloque A. Operador A–L — 2 ficheros, 4 incumplimientos
+## Bloque A. Operador A–L — 0 ficheros, 0 incumplimientos
 
 | Área | Fichero |  | botón | botón icono | tabla | select | casilla | input | fieldset | MAYÚS | mono | color | alto px | min alto campo | .ds-input | botón icono CSS | Total |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| components/alm | `components/alm/almIntegracion.css` |  |  |  |  |  |  |  |  |  |  |  |  |  | 2 |  | 2 |
-| pages/Imputar | `pages/ImputarPage.css` |  |  |  |  |  |  |  |  |  |  |  |  | 2 |  |  | 2 |
 
-## Bloque B. Operador M–Z (incluido service desk) — 2 ficheros, 2 incumplimientos
+## Bloque B. Operador M–Z (incluido service desk) — 0 ficheros, 0 incumplimientos
 
 | Área | Fichero |  | botón | botón icono | tabla | select | casilla | input | fieldset | MAYÚS | mono | color | alto px | min alto campo | .ds-input | botón icono CSS | Total |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| pages/Profitability | `pages/ProfitabilityPage.css` |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  |  | 1 |
-| pages/Timesheets | `pages/TimesheetsPage.css` |  |  |  |  |  |  |  |  |  |  |  |  |  | 1 |  | 1 |
 
-## Bloque C. Portal de clientes, componentes compartidos y Ajustes — 1 ficheros, 5 incumplimientos
+## Bloque C. Portal de clientes, componentes compartidos y Ajustes — 0 ficheros, 0 incumplimientos
 
 | Área | Fichero |  | botón | botón icono | tabla | select | casilla | input | fieldset | MAYÚS | mono | color | alto px | min alto campo | .ds-input | botón icono CSS | Total |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| components/planificador | `components/planificador/planificador.css` |  |  |  |  |  |  |  |  |  |  |  |  |  | 5 |  | 5 |

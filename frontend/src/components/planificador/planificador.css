@@ -47,8 +47,6 @@
 
 /* Vistas de trabajo (16-11-2026): una sola barra y la tabla del kit
    (`contecflow-table`) con celdas que muestran el valor y se editan en el sitio. */
-.plan-vbarra { --plan-alto-control: 38px; }
-.plan-vbarra__select.ds-input { width: auto; min-width: 160px; max-width: 100%; height: var(--plan-alto-control); padding-block: 0; }
 .plan-columnas { position: relative; }
 .plan-columnas__panel {
   position: absolute;

@@ -260,6 +260,8 @@ export default function ContractsAIPage(): JSX.Element {
       <div className="ds-page">
 
       <Card>
+        {/* Formulario de análisis: Intro en un campo analiza como el botón. */}
+        <form onSubmit={e => { e.preventDefault(); if (canSubmit && !isAnalyzing) { if (mode === 'text') analyzeText(); else analyzePdf() } }}>
         {/* Modo de entrada */}
         <Tabs
           items={[
@@ -327,15 +329,16 @@ export default function ContractsAIPage(): JSX.Element {
 
         <div className="cai-submit">
           <Button
+            type="submit"
             variant="primary"
             icon={<Sparkles />}
             loading={isAnalyzing}
             disabled={!canSubmit || isAnalyzing}
-            onClick={() => (mode === 'text' ? analyzeText() : analyzePdf())}
           >
             {isAnalyzing ? t('contractsaipage.analizando') : t('contractsaipage.analizar')}
           </Button>
         </div>
+        </form>
       </Card>
 
       {/* Historial */}

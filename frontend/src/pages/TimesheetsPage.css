@@ -3,8 +3,7 @@
 /* 30-11-2026: la separación la da el hueco de la página; aquí solo la raya. */
 .ts-tabs { padding-bottom: var(--space-3); border-bottom: 1px solid var(--surface-4); }
 
-/* Barra de filtros (ds-toolbar + ds-input del kit) */
-.ts-toolbar .ds-input { width: auto; }
+/* Barra de filtros (ds-toolbar + campos del kit) */
 .ts-toolbar .ts-search { min-width: 220px; flex: 1 1 220px; max-width: 340px; }
 .ts-count { margin-left: auto; font-size: var(--text-xs); color: var(--text-3); }
 

@@ -69,9 +69,9 @@ function CreateTaskForm({ onClose }: { onClose: () => void }) {
   })
 
   return (
-    <div className="qucrme-stack-1">
+    <form className="qucrme-stack-1" onSubmit={e => { e.preventDefault(); if (title.trim() && !isPending) create() }}>
       <div className="qucrme-box-1">{t('quickcreatemenu.nueva_tarea')}</div>
-      <Input aria-label={t('quickcreatemenu.titulo_de_la_tarea')} ref={inputRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('quickcreatemenu.titulo_de_la_tarea')} onKeyDown={e => { if (e.key === 'Enter' && title.trim()) create() }} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} inputClassName="qucrme-box-2" />
+      <Input aria-label={t('quickcreatemenu.titulo_de_la_tarea')} ref={inputRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('quickcreatemenu.titulo_de_la_tarea')} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} inputClassName="qucrme-box-2" />
       {projects.length > 0 && (
         <Select suelto className={`qucrme-box-5 ${projectId ? 'quick-create-menu-m1' : 'quick-create-menu-m2'}`}
           value={projectId}
@@ -85,14 +85,13 @@ function CreateTaskForm({ onClose }: { onClose: () => void }) {
         <Pulsable onClick={onClose} className="qucrme-box-3">
           {t('common.cancel')}
         </Pulsable>
-        <Pulsable className={`qucrme-box-6 ${title.trim() ? 'quick-create-menu-m3' : 'quick-create-menu-m4'}`}
-          onClick={() => title.trim() && create()}
+        <Pulsable type="submit" className={`qucrme-box-6 ${title.trim() ? 'quick-create-menu-m3' : 'quick-create-menu-m4'}`}
           disabled={!title.trim() || isPending}
         >
           {isPending ? t('quickcreatemenu.creando') : t('quickcreatemenu.crear_tarea')}
         </Pulsable>
       </div>
-    </div>
+    </form>
   )
 }
 

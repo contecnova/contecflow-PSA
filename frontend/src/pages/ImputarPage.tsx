@@ -510,21 +510,16 @@ export default function ImputarPage(): JSX.Element {
             <div className="imput-box-9">
               <AlertTriangle size={14} aria-hidden /><span>{duplicateError}</span>
             </div>
-            <label className="imput-label-9">
-              <Checkbox
-                checked={forceDuplicate}
-                aria-label={traducir('imputar.permitir_imputacion_duplicada_y_avisar_al_manager')}
-                onChange={(_, e) => setForceDuplicate(e.target.checked)}
-                className="imput-input-5"
-              />
-              <span>{traducir('imputar.permitir_imputacion_duplicada_y_avisar_al_manager')}</span>
-            </label>
+            <Checkbox
+              checked={forceDuplicate}
+              label={traducir('imputar.permitir_imputacion_duplicada_y_avisar_al_manager')}
+              onChange={marcado => setForceDuplicate(marcado)}
+            />
           </div>
         )}
 
         <div className="imput-enviar">
           <Button
-            size="lg"
             onClick={handleSubmit}
             disabled={!canSubmit || (!!duplicateError && !forceDuplicate)}
             loading={isPending}
@@ -553,15 +548,11 @@ export default function ImputarPage(): JSX.Element {
                     {msgEdit('description')}
                   </div>
                   <div className="imput-box-12">
-                    <label className={`imput-label-11 ${editForm.is_billable ? 'imputarp-sx14' : 'imputarp-sx17'}`}>
-                      <Checkbox
-                        checked={editForm.is_billable}
-                        aria-label={t('imputa_page.billable_label')}
-                        onChange={(_, e) => setEditForm(f => ({ ...f, is_billable: e.target.checked }))}
-                        className="imput-input-8"
-                      />
-                      {t('imputa_page.billable_label')}
-                    </label>
+                    <Checkbox
+                      checked={editForm.is_billable}
+                      label={t('imputa_page.billable_label')}
+                      onChange={marcado => setEditForm(f => ({ ...f, is_billable: marcado }))}
+                    />
                   </div>
                   <div className="u-row-6">
                     <Button

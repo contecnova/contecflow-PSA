@@ -7,8 +7,10 @@
 //   pieDeModalAMano   pie de un `<Modal>` hecho a mano: el último bloque del contenido es un `<div>` de botones
 //                     (clase de acciones, botonera, pie, `u-row-end`…) con un botón dentro, en vez de `PieDeModal`
 //                     o la prop `footer`. Secundario («Cancelar») a la izquierda del principal, todo a la derecha.
-//   modalXl           `size="xl"`: excepcional (vista grande de lectura); la lista de motivos está en
-//                     docs/GUIA_DE_DISENO.md §8.2. Un `xl` nuevo exige subir el cupo A MANO con motivo.
+//   modalXl           `size="xl"`: excepcional (vista grande de lectura o tabla ancha). Los permitidos, con su motivo
+//                     y cuántos, están en XL_PERMITIDOS (09-12-2026, PENDIENTE 56: dejan de ser cupo de deuda; son
+//                     excepciones revisadas, ver docs/GUIA_DE_DISENO.md §8.2). Un `xl` nuevo o de más cuenta: se baja a
+//                     `lg` o se añade A MANO a XL_PERMITIDOS con motivo (y a la guía).
 //   dialogoPropio     (30-11-2026, duplicados D-36) `role="dialog"` escrito a mano fuera del kit: el diálogo es
 //                     `Modal` (con `PieDeModal`/`footer`) o `Drawer`. Las excepciones, con su motivo, están en
 //                     DIALOGOS_PROPIOS_PERMITIDOS (no son diálogos modales con título y pie).
@@ -26,6 +28,23 @@ export const DIALOGOS_PROPIOS_PERMITIDOS = {
   'src/pages/portal-client/PortalUI.tsx': 'es el kit del portal (PortalModal)',
   'src/pages/ResourceSchedulerPage.tsx': 'popover anclado a la celda pulsada',
   'src/pages/WikiPage.tsx': 'modo presentación a pantalla completa',
+}
+
+/** Modales `size="xl"` permitidos: fichero → [cuántos, motivo]. Revisados el 24-11-2026 y el 09-12-2026. */
+export const XL_PERMITIDOS = {
+  'src/components/certificaciones/AplicabilidadCert.tsx': [1, 'tres tablas de la matriz de aplicabilidad'],
+  'src/components/certificaciones/Nis2Cert.tsx': [1, 'relojes de plazos y tabla de comunicaciones de 5 columnas'],
+  'src/components/certificaciones/PlanDeAuditoriaCert.tsx': [1, 'agenda editable en tabla de 7 columnas y tabla de muestras'],
+  'src/components/cmdb/software/DetalleDeHallazgo.tsx': [1, 'pestañas y tablas'],
+  'src/components/cmdb/software/FichaDeSoftware.tsx': [1, 'pestañas y tablas'],
+  'src/components/cmdb/software/riesgo/Plan.tsx': [1, 'tabla de 7 columnas'],
+  'src/components/cuaderno/ModalDibujo.tsx': [1, 'el lienzo fija el ancho'],
+  'src/components/invoices/FichaDeFactura.tsx': [1, 'ficha de lectura con líneas y totales'],
+  'src/components/lecciones/FichaDeLeccion.tsx': [1, 'tabla y rejilla'],
+  'src/components/pir/FichaDePir.tsx': [2, 'ficha grande; la carga con su Spinner va igual de ancha para que no salte'],
+  'src/components/portal/AdjuntoDelChat.tsx': [1, 'vista previa del adjunto'],
+  'src/components/presupuestos/FichaDePresupuesto.tsx': [1, 'ficha con pestañas'],
+  'src/pages/bpm/BpmRunPanel.tsx': [1, 'traza de la instancia BPM'],
 }
 
 const KIT = /^src\/(components\/ui\/|__tests__\/)|\.test\.tsx?$/
@@ -73,6 +92,7 @@ export function recuentoModales(raiz) {
     if (!DIALOGOS_PROPIOS_PERMITIDOS[rel]) {
       for (const _ of s.matchAll(/(^|\s)role="dialog"/gm)) suma('dialogoPropio', rel) // eslint-disable-line no-unused-vars
     }
+    let xl = 0
     const re = /<(Modal|Drawer|PortalModal)\b/g
     let m
     while ((m = re.exec(s))) {
@@ -80,7 +100,7 @@ export function recuentoModales(raiz) {
       const j = finDeEtiqueta(s, i)
       const tag = s.slice(i, j)
       if (/\swidth=/.test(tag)) suma('anchoSuelto', rel)
-      if (/\ssize="xl"/.test(tag)) suma('modalXl', rel)
+      if (/\ssize="xl"/.test(tag)) { xl += 1; if (xl > (XL_PERMITIDOS[rel]?.[0] ?? 0)) suma('modalXl', rel) }
       if (m[1] !== 'Modal') continue
       const fin = s.indexOf('</Modal>', j)
       if (fin < 0) continue

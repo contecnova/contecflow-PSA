@@ -136,9 +136,9 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
   return (
     <div className="plan-stack">
       {/* Una sola barra: vista (si la página no la controla), filtros, columnas
-          y, a la derecha, las vistas guardadas. Todo a 38 px (md del kit). */}
+          y, a la derecha, las vistas guardadas. Todo al alto md del kit. */}
       <BarraDeFiltros className="plan-vbarra" acciones={<>
-        <Select suelto className="ds-input plan-vbarra__select" aria-label={t('planificador.vistas_guardadas')} value={vistaGuardada} onChange={e => aplicarGuardada(e.target.value)} placeholder={t('planificador.vistas_guardadas')}>
+        <Select suelto aria-label={t('planificador.vistas_guardadas')} value={vistaGuardada} onChange={e => aplicarGuardada(e.target.value)} placeholder={t('planificador.vistas_guardadas')}>
           {guardadas.map((v: VistaGuardada) => <option key={v.id} value={v.id}>{v.name}{v.is_shared ? ` · ${t('planificador.compartida')}` : ''}</option>)}
         </Select>
         <Button variant="secondary" icon={<Save />} loading={guardar.isPending}
@@ -158,11 +158,11 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
         {filtrosDePagina}
         {vista !== 'workload' && !filtros && (
           <>
-            <Select suelto className="ds-input plan-vbarra__select" aria-label={t('planificador.filtro_estado')} value={config.status ?? ''}
+            <Select suelto aria-label={t('planificador.filtro_estado')} value={config.status ?? ''}
               onChange={e => setConfig(c => ({ ...c, status: e.target.value || undefined }))} placeholder={t('planificador.todos_los_estados')}>
               {ESTADOS.map(s => <option key={s} value={s}>{t(`planificador.estado_${s}`)}</option>)}
             </Select>
-            <Select suelto className="ds-input plan-vbarra__select" aria-label={t('planificador.filtro_persona')} value={config.assignee ?? ''}
+            <Select suelto aria-label={t('planificador.filtro_persona')} value={config.assignee ?? ''}
               onChange={e => setConfig(c => ({ ...c, assignee: e.target.value || undefined }))} placeholder={t('planificador.todas_las_personas')}>
               {personas.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
             </Select>

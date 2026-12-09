@@ -118,7 +118,6 @@
   background: var(--success-bg);
   border-color: var(--success-border);
 }
-.prof-input { width: 16px; min-height: 16px; cursor: pointer; accent-color: var(--accent); }
 .prof-hito__nombre {
   font-size: var(--text-sm);
   font-weight: 600;
