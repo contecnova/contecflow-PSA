@@ -70,7 +70,10 @@ def _leer(db: Session, token: str):
         # 24-11-2026 (migración 208): también con un superadmin aprobador (antes
         # su sesión quedaba en su empresa de ficha, o en ninguna, y el rastro de
         # la decisión no tenía de dónde sacar la empresa). Su ficha no se toca.
-        db.info["organization_id"] = req.organization_id
+        # PENDIENTE 57 (09-12-2026): `publicar_empresa`, no solo la empresa: con un superadmin la
+        # sesión seguía en `libre` y toda la decisión (siguiente paso, avisos) corría sin filtro.
+        from app.db.session import publicar_empresa
+        publicar_empresa(db, req.organization_id)
     if req.organization_id and not usuario.is_superadmin:
         from sqlalchemy.orm.attributes import set_committed_value
         set_committed_value(usuario, "organization_id", req.organization_id)

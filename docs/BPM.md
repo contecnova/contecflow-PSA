@@ -238,6 +238,9 @@ cola o persona); el admin puede siempre, salvo la segregación de funciones.
 Portal de clientes y subcontratistas: 403. Todo se acota por empresa (filtro de
 tenant de la sesión y filtro explícito en el motor); una llamada a proceso solo
 encuentra procesos de la misma empresa.
+La aprobación por el enlace del correo corre en la empresa de la solicitud,
+también si quien aprueba es un superadmin (PENDIENTE 57, 09-12-2026; antes su
+sesión quedaba sin filtro de empresa).
 
 ## 8. GRC
 

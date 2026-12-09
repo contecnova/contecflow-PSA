@@ -264,6 +264,9 @@ def procesar_interaccion(db: Session, payload: dict, usuario) -> dict:
                 "text": _t(db, "slack.sin_usuario", None, getattr(db, "info", {}).get("organization_id"))}
     from app.db.session import publicar_contexto_de_tenant
     publicar_contexto_de_tenant(db, usuario)
+    # PENDIENTE 57 (09-12-2026): el usuario es de la empresa del workspace (`_quien` lo busca en ella);
+    # un superadmin quedaba en `libre` y el botón abría tickets de cualquier empresa.
+    db.info["is_superadmin"] = False
     accion = ((payload.get("actions") or [{}])[0])
     if accion.get("action_id") == "sd_open":
         return {}

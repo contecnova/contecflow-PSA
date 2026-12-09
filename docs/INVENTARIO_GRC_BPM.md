@@ -202,6 +202,15 @@ masivos fuera de la empresa, recarga de un objeto fabricado, sesión de otra fá
 test cada uno (`tests/test_multitenant_caminos_2026_12_09.py`; detalle en `docs/seguridad/multitenant.md` §8).
 Sin cambios de privilegios, datos personales, retención ni flujos BPM; auditoría sin cambios (no hay datos nuevos).
 
+**Línea base multitenant (PENDIENTE 57, 09-12-2026, sin migración).** Aislamiento: 6 caminos que corrían sin filtro de
+empresa, cerrados con test (`tests/test_multitenant_linea_base_2026_12_09.py`): el informe de cumplimiento (ISO 27001,
+SOC 2, ENS) ya se mide solo sobre la empresa del informe (antes, sus controles de horas extra mezclaban turnos y
+festivos de otras); la aprobación por correo, el agente en segundo plano, el bot de Teams y el botón de Slack de un
+superadmin trabajan en la empresa (elegida vigente o la de la solicitud/workspace), nunca en todas; el login del portal
+no devuelve proyectos de otra empresa. Privilegios: el superadmin fuera de HTTP sin empresa elegida no ve nada (antes,
+todo). RGPD: las copias y supresiones de la persona se revisaron (acotadas por su `user_id`, con bloqueo legal); sin
+datos nuevos. Auditoría sin cambios. Detalle: `docs/seguridad/multitenant.md` §9.
+
 **Retirada de lo de compatibilidad (PENDIENTE 33, 08-12-2026, migración 271).** Superficie: fuera las 91 parejas
 método+ruta `deprecated` y `POST /analytics/ask` (0 llamadas medidas); las vigentes conservan guardas y auditoría y el
 recuento de rutas con guarda baja en consecuencia (`tests/test_guardas_deniegan.py`). Datos: `task_types`,

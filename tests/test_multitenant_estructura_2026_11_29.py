@@ -152,7 +152,6 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
                                                    "códigos que tecleados en el bot dicen la empresa"),
     "services/grc_service.py": (7, _GLOBAL + " (matriz GRC y reglas SoD)"),
     "services/grc_sod.py": (1, _GLOBAL),
-    "services/informe_de_cumplimiento.py": (1, _ACOTADO),
     # 01-12-2026 (D-16): + el secreto de una conexión o ajuste por su `conexion_id` (el id de una fila que
     # ya es de una empresa; lo leen trabajos de fondo y webhooks sin empresa publicada) y las internas por empresa.
     "services/integration_credentials_service.py": (5, _ACOTADO + " o por `conexion_id` de una fila de la empresa"),

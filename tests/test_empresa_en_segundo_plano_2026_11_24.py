@@ -208,4 +208,6 @@ def test_la_instantanea_colaborativa_lleva_la_empresa_del_documento():
 def test_la_aprobacion_por_correo_de_un_superadmin_va_a_la_empresa_de_la_solicitud():
     from app.services.approval_engine import por_correo
     fuente = inspect.getsource(por_correo._leer)
-    assert 'db.info["organization_id"] = req.organization_id' in fuente
+    # PENDIENTE 57 (09-12-2026): `publicar_empresa`, que además saca al superadmin de `libre`
+    # (tests/test_multitenant_linea_base_2026_12_09.py lo prueba con datos).
+    assert "publicar_empresa(db, req.organization_id)" in fuente

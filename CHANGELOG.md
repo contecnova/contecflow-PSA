@@ -24,6 +24,10 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   Workday pasa a `auth_scheme = oauth2`. Desinstalar una instalación borra ahora lo que trajo y sus credenciales (salvo
   bloqueo legal).
 
+- **Superadmin fuera de la web: solo con empresa elegida (09-12-2026, PENDIENTE 57).** El agente de IA en segundo plano
+  y el bot de Teams de un superadmin trabajan ahora en la empresa que tenga elegida y vigente (como sus WebSockets);
+  sin elección, no ven datos (antes veían y tocaban los de todas las empresas). Para usarlos, elegir empresa en la web.
+
 - **Conectores sin código fuera del marketplace, Salesforce solo de entrada y `GET /labels` retirado (09-12-2026,
   PENDIENTE 42; migración 277).** Salen del catálogo `sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`,
   `azure_devops` y `google_workspace`: no tenían código (cinco iban marcados como certificados). La migración los
@@ -94,6 +98,19 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   retención y bloqueo legal del tipo `registros_de_conector`. Ajustes nuevos `CONECTOR_*` (direcciones públicas de las
   API y límites). Detalle: [docs/integraciones/CONECTORES_MARKETPLACE.md](docs/integraciones/CONECTORES_MARKETPLACE.md).
   Probado con dobles HTTP; la prueba con credenciales reales es el punto 47.
+
+## Aislamiento entre empresas: revisión de la línea base multitenant (PENDIENTE 57, 09-12-2026; sin migración)
+
+- **Antes:** la línea base de `scripts/audit_tenant_isolation.py` tenía 2 955 consultas, 1 637 sin motivo. Seis caminos
+  corrían sin filtro de empresa: el informe de cumplimiento entero (`sin_filtro_de_tenant`; sus controles de horas
+  extra mezclaban turnos y festivos de otras empresas); la aprobación por correo, el agente en segundo plano, el bot
+  de Teams y el botón de Slack cuando quien actuaba era un superadmin (sesión en `libre`: todas las empresas); y el
+  login del portal leía los proyectos de la cuenta sin empresa (uno mal enlazado de otra salía con su nombre).
+- **Ahora:** los seis cerrados, con un test cada uno (`tests/test_multitenant_linea_base_2026_12_09.py`). Las 2 949
+  entradas llevan motivo: 92 leídas a mano (las alcanzables desde un contexto sin filtro), 7 del punto 41 y 2 850
+  clasificadas por herramienta (pendiente leerlas por módulos). Herramienta nueva: `scripts/alcance_sin_filtro.py` (grafo de llamadas
+  que lista las consultas alcanzables desde un contexto sin filtro). Detalle: [docs/seguridad/multitenant.md](docs/seguridad/multitenant.md) §9.
+- GRC: refuerza el aislamiento (ISO 27001 A.8.3, RGPD art. 32); sin datos personales nuevos ni cambios de retención.
 
 ## Auditorías en campo (PENDIENTE 37, 09-12-2026; migración 274)
 

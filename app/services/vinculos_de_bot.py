@@ -121,7 +121,7 @@ def usuario_de_teams(db, tenant_id: Optional[str], aad_object_id: Optional[str])
     """
     from app.models.cierres_multitenant import VinculoDeBot
     from app.models.user import User
-    from app.services.entrada_service import fijar_organizacion_activa, pertenece, pertenece_a_activa
+    from app.services.entrada_service import fijar_empresa_fuera_de_peticion, pertenece, pertenece_a_activa
     from app.services.integrations import VinculoAmbiguo, _organizacion_vinculada
 
     tenant, externo = _tenant(tenant_id), (aad_object_id or "").strip()
@@ -151,7 +151,8 @@ def usuario_de_teams(db, tenant_id: Optional[str], aad_object_id: Optional[str])
             return None
         vinculo.last_seen_at = datetime.now(timezone.utc)
         db.flush()
-    fijar_organizacion_activa(db, usuario, vinculo.organization_id)
+    # PENDIENTE 57: un superadmin vinculado, en la empresa elegida vigente o en ninguna (nunca `libre`).
+    fijar_empresa_fuera_de_peticion(db, usuario, vinculo.organization_id)
     return usuario
 
 

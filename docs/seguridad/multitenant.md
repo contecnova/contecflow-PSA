@@ -492,3 +492,48 @@ contaba la tabla que el ORM guarda en `_setup_joins`, costaba +0,4 ms (+19 %) y 
 - Una relación cuyo hijo es de otra empresa (clave ajena cruzada) solo puede existir si se escribió desde un contexto
   de sistema: la guarda de escrituras impide crearla desde una sesión de empresa.
 - PostgreSQL con RLS: la prueba de las políticas sigue en `tests/test_rls_postgres.py` (punto 62, `./setup.sh test-postgres`).
+
+## 9. Revisión de la línea base multitenant (PENDIENTE 57, 09-12-2026)
+
+`scripts/audit_tenant_isolation.py` marca cada `db.query(` de `app/services` sin pista de empresa en el texto. Su
+línea base (`scripts/tenant_audit_baseline.txt`) tenía 2 955 entradas, 1 637 sin motivo. Ahora quedan 2 949 (las que ya no
+existían en el código salen; 7 nuevas del punto 41 traen su motivo y el grafo confirma que no son alcanzables sin filtro) y **todas llevan su motivo** `revisado 09-12-2026`.
+
+**Método.** En tiempo de ejecución toda consulta pasa por el filtro de empresa de la sesión (§1, capas 2-3) y por RLS
+salvo que la sesión esté en estado `libre`. Lo que hay que mirar es, por tanto, qué consultas pueden correr en `libre`.
+`scripts/alcance_sin_filtro.py` lo calcula con un grafo de llamadas estático (AST de `app/`, resolución por imports):
+
+- **Raíces libres:** bloques `sin_filtro_de_tenant`/`contexto_de_sistema`/`trabajo_de_sistema`, `declarar_sistema`,
+  tareas Celery (`TareaDeSistema`), rutas de plataforma y rutas anónimas con `sesion_de_sistema`, y lo lanzado fuera
+  de la petición (`encolar` sin empresa, `add_task`, hilos, `add_job`).
+- **Corte:** `with con_empresa/como_organizacion` y, dentro de una función, todo lo que va después de publicar la
+  empresa (`publicar_empresa`, `publicar_contexto_de_tenant`, `fijar_contexto`, `info["is_superadmin"] = False`) o de
+  llamar a una función que la publica.
+
+Medido (tras los arreglos): 79 entradas alcanzables con la resolución estricta (`--ambiguedad 1`) y 102 con la amplia (`--ambiguedad 10`;
+las de más son caminos falsos por nombre, p. ej. `smtplib.send_message` o `re.search`, revisados uno a uno). Esas **92
+se leyeron a mano**, con motivo propio (identidad por id o huella de token antes de saber la empresa, tabla global
+`Organization`, RGPD por el `user_id` de la persona, operaciones de plataforma declaradas…). Las otras **2 850 se
+clasificaron por herramienta, no leídas una a una**: su motivo dice que no hay camino desde un contexto libre y cómo se
+acota su modelo (los 588 modelos tienen `organization_id` salvo `Organization` y `FlujoMotorViejo`, exentos; `User`
+por miembros; 12 catálogos con filas globales).
+
+**Lo que se arregló (6), con su test en `tests/test_multitenant_linea_base_2026_12_09.py`:**
+
+| Dónde | Qué pasaba | Arreglo |
+|---|---|---|
+| `informe_de_cumplimiento.generar` | Todo el informe corría en `sin_filtro_de_tenant`: los controles de una docena de módulos que no acotaban a mano (turnos, festivos y sedes del horario efectivo, que usa el control de horas extra) mezclaban filas de otras empresas | `con_empresa(db, org)` |
+| `approval_engine/por_correo._leer` | Un superadmin que aprueba por el enlace del correo quedaba en `libre`: la decisión (siguiente paso, avisos) corría sin filtro | `publicar_empresa(db, req.organization_id)` |
+| `ai_chat/agente_en_segundo_plano` | El agente de un superadmin en el worker corría en `libre` (lee y escribe con herramientas) | `entrada_service.fijar_empresa_fuera_de_peticion`: la empresa elegida vigente o ninguna, como el WebSocket (§7.5) |
+| `vinculos_de_bot` (Teams) | Igual con un superadmin vinculado al bot | El mismo ayudante |
+| `canal_slack.procesar_interaccion` | Un superadmin que pulsa un botón de Slack quedaba en `libre` y abría tickets de cualquier empresa | En la empresa del workspace (`is_superadmin=False`) |
+| `client_portal_service.client_login` | Ruta anónima: los proyectos de la cuenta se leían sin empresa; uno mal enlazado de otra empresa salía con su nombre | Filtro explícito por la empresa de la cuenta |
+
+**Queda abierto (con motivo).** `publicar_contexto_de_tenant` con un superadmin sin empresa elegida sigue dejando
+`libre` (lo fija `tests/test_sesiones_a_mano_con_contexto.py::test_un_superadmin_queda_marcado_como_tal`); los sitios
+que podían recibir un superadmin fuera de HTTP quedan arreglados arriba o ya pasaban por `aplicar_a_la_conexion`. El
+grafo es una ayuda: no ve llamadas dinámicas (`getattr`, tablas de despacho); por eso las raíces son amplias y las
+rutas anónimas se revisan además en [rutas_anonimas.md](rutas_anonimas.md).
+
+**Mantenerlo.** Una entrada nueva en `--strict`: pasar `python scripts/alcance_sin_filtro.py --pendientes`; si sale,
+leerla y arreglarla o escribir su motivo; si no, anotar su contexto y cómo se acota su modelo.

@@ -367,7 +367,10 @@ def client_login(email: str, password: str, db: Session, *, organization_id: Opt
     projects = []
     if project_ids:
         projects = [{"id": p.id, "name": p.name, "code": p.code, "status": p.status}
-                    for p in db.query(ProjectModel).filter(ProjectModel.id.in_(project_ids)).all()]
+                    # PENDIENTE 57 (09-12-2026): ruta anónima con sesión de sistema (sin filtro de empresa
+                    # todavía): solo los proyectos de la empresa de la cuenta, aunque la lista trajera otro.
+                    for p in db.query(ProjectModel).filter(ProjectModel.id.in_(project_ids),
+                                                           ProjectModel.organization_id == client.organization_id).all()]
     return {
         "token": token,
         "client": {

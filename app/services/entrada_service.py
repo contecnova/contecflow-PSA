@@ -232,6 +232,21 @@ def fijar_organizacion_activa(db: Session, user, org: Optional[str]) -> Optional
     return _fijar_en_memoria(user, org)
 
 
+def fijar_empresa_fuera_de_peticion(db: Session, user, org: Optional[str]) -> Optional[str]:
+    """Trabajo fuera de HTTP (worker, bot) de `user` en `org`; nunca deja al superadmin en `libre`.
+
+    PENDIENTE 57 (09-12-2026, línea base multitenant): `fijar_organizacion_activa` devuelve sin
+    tocar nada para un superadmin, y `publicar_contexto_de_tenant` lo dejaba en estado `libre`: el
+    agente en segundo plano o el bot de Teams de un superadmin leían y escribían en todas las
+    empresas. Como en el WebSocket (`acceso_de_superadmin.aplicar_a_la_conexion`): la empresa con
+    elección vigente o ninguna (estado `empresa` sin filas).
+    """
+    if getattr(user, "is_superadmin", False):
+        from app.services.acceso_de_superadmin import aplicar_a_la_conexion
+        return aplicar_a_la_conexion(db, user, org)
+    return fijar_organizacion_activa(db, user, org)
+
+
 def emitir_tokens(user, org: Optional[str], sid: Optional[str] = None) -> tuple[str, str, str]:
     """(acceso, refresco, jti) de una sesion de `user` en la empresa `org`.
 

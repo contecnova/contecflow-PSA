@@ -50,7 +50,7 @@ def _ajuste_general(db, clave: str, org):
 
 def generar(db, org: str) -> dict:
     from app.core.config import settings
-    from app.db.session import sin_filtro_de_tenant
+    from app.db.session import con_empresa
     from app.models.bookings import ApiKey
     from app.models.billing_reports import SodViolation
     from app.models.cab import GDPRRequest, GDPRRequestStatus
@@ -63,7 +63,10 @@ def generar(db, org: str) -> dict:
 
     ahora = datetime.now(timezone.utc)
     controles: list[dict] = []
-    with sin_filtro_de_tenant(db):
+    # PENDIENTE 57 (09-12-2026): en la empresa del informe (`con_empresa`), no sin filtro. Los controles de
+    # una docena de módulos corrían sin filtro de empresa: los que no acotaban a mano (turnos, festivos y
+    # sedes del horario efectivo, que usa el control de horas extra) mezclaban filas de otras empresas.
+    with con_empresa(db, org):
         empresa = db.get(Organization, org)
         # Revisión GRC 2026-11b: con varias empresas por usuario, sus miembros
         # son los de su ficha y los que tienen pertenencia (el mismo criterio
