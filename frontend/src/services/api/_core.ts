@@ -800,6 +800,8 @@ export const predictiveObservabilityApi = {
 // ── ML Predictions ────────────────────────────────────────────────────────────
 export const predictionsApi = {
   overrunRisk:    (projectId: PathId): Promise<AxiosResponse<PrediccionDeDesvio | PrediccionImposible>> => api.post('/predictions/overrun-risk', { project_id: projectId }),
+  /** PENDIENTE 55: varias de una vez ({project_id: predicción}); el servidor corta en PREDICTIONS_BATCH_MAX. */
+  overrunRiskLote: (projectIds: string[]): Promise<AxiosResponse<{ items: Record<string, PrediccionDeDesvio | PrediccionImposible> }>> => api.post('/predictions/overrun-risk', { project_ids: projectIds }),
   portfolioRisk:  (): Promise<AxiosResponse<RiesgoDeLaCartera>> => api.get('/predictions/portfolio-risk'),
   train:          (): Promise<AxiosResponse<EntrenamientoDelModelo>> => api.post('/predictions/train'),
   models:         (): Promise<AxiosResponse<ModeloDePrediccion[]>> => api.get('/predictions/models'),

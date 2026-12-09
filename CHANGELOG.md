@@ -74,6 +74,10 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   Los routers de dominio pasan a ser `RouterAgregado` (`app/api/v1/routers/_agregado.py`): la app incluye cada router
   de endpoint una sola vez, mismo orden, **mismas rutas y OpenAPI idéntica byte a byte**. Medido con 4 workers:
   arranque 26,9 → 21,9 s y memoria por worker 1.061 → 827 MB (−936 MB en total).
+- **Lista de proyectos: una petición de riesgo en vez de una por tarjeta.** Medido en el navegador (Playwright): al
+  abrir `/projects` salían 40 `POST /predictions/overrun-risk` (una por tarjeta); ahora las insignias del mismo
+  instante viajan juntas (`project_ids`, tope `PREDICTIONS_BATCH_MAX`, por defecto 100): **62 → 26 peticiones** al
+  cargar la pantalla. Saldos de vacaciones de Configuración (`/advanced-config/vacation-balances`): 84 → 12 consultas.
 - Salud de cartera (`/analytics/olap/portfolio-health`): 133 → 16 consultas (tres agrupadas en vez de tres por
   proyecto). Mensajes programados del chat: el planificador ya no lee cada 30 s todos los mensajes programados de la
   historia, solo los que vencen.

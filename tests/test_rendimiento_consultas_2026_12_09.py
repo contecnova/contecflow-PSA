@@ -68,6 +68,7 @@ RUTAS_POR_PERSONA = (
     "/api/v1/users/load",                   # 293 → 29
     "/api/v1/users",                        # 60 → 12
     "/api/v1/users/with-rates",             # 59 → 11
+    "/api/v1/advanced-config/vacation-balances",  # 84 → 12
 )
 
 
@@ -188,3 +189,50 @@ def test_salud_de_cartera_no_crece_con_los_proyectos(db, monkeypatch):
         event.remove(engine, "before_cursor_execute", contar)
     assert filas_muchos == filas_pocos + 6 > 6
     assert con_muchos <= con_pocos, f"{con_pocos} consultas con {filas_pocos} proyectos y {con_muchos} con {filas_muchos}"
+
+
+def test_riesgo_de_desvio_en_lote(client, db, admin_token, monkeypatch):
+    """`POST /predictions/overrun-risk` con `project_ids`: una predicción por proyecto en una sola petición (la lista
+    de proyectos hacía 40 peticiones en una página de 40), con tope `PREDICTIONS_BATCH_MAX` y sin salirse de la
+    empresa (un proyecto de otra empresa sale como «no se puede predecir», igual que pedido suelto)."""
+    from app.core.config import settings
+    from app.models.project import Project, ProjectStatus, ProjectType
+    from tests.conftest import organizaciones
+    organizaciones(db, "2")
+    for pid, org in (("lote-1", ORG), ("lote-2", ORG), ("lote-ajeno", "2")):
+        db.add(Project(id=pid, code=pid.upper(), name=pid, status=ProjectStatus.active,
+                       project_type=ProjectType.consulting, organization_id=org))
+    db.commit()
+    ruta = "/api/v1/predictions/overrun-risk"
+    suelto = client.post(ruta, json={"project_id": "lote-1"}, headers=auth(admin_token)).json()["data"]
+    r = client.post(ruta, json={"project_ids": ["lote-1", "lote-2", "lote-1", "lote-ajeno"]}, headers=auth(admin_token))
+    assert r.status_code == 200, r.text[:300]
+    items = r.json()["data"]["items"]
+    assert list(items) == ["lote-1", "lote-2", "lote-ajeno"]
+    assert items["lote-1"] == suelto
+    assert items["lote-ajeno"]["can_predict"] is False and items["lote-ajeno"]["risk_level"] == "unknown"
+    monkeypatch.setattr(settings, "PREDICTIONS_BATCH_MAX", 1)
+    r = client.post(ruta, json={"project_ids": ["lote-1", "lote-2"]}, headers=auth(admin_token))
+    assert list(r.json()["data"]["items"]) == ["lote-1"]
+
+
+def test_saldos_de_vacaciones_en_lote_cuentan_lo_de_cada_persona(client, db, admin_token):
+    from app.models.advanced_config import UserVacationBalance
+    from app.models.resources import AbsenceType
+    a, b = _personas(db, "vac", 2)
+    anio = timeutil.today().year
+    db.add(UserVacationBalance(id=str(uuid.uuid4()), organization_id=ORG, user_id=a.id, year=anio, days_entitled=25,
+                               days_carried_over=3))
+    for persona, estado, dias in ((a, AbsenceStatus.approved, 2), (a, AbsenceStatus.pending, 1),
+                                  (b, AbsenceStatus.approved, 4)):
+        dia = date(anio, 3, 2)
+        db.add(Absence(id=str(uuid.uuid4()), organization_id=ORG, user_id=persona.id, type=AbsenceType.vacation,
+                       start_date=dia, end_date=dia, working_days=dias, amount=dias, unit="dias", status=estado,
+                       is_active=True))
+    db.commit()
+    r = client.get(f"/api/v1/advanced-config/vacation-balances?year={anio}", headers=auth(admin_token))
+    assert r.status_code == 200, r.text[:300]
+    filas = {f["user_id"]: f for f in (r.json().get("items") or r.json().get("data"))}
+    assert (filas[a.id]["days_entitled"], filas[a.id]["days_taken"], filas[a.id]["days_pending"],
+            filas[a.id]["days_remaining"], filas[a.id]["days_carried_over"]) == (25, 2, 1, 22, 3)
+    assert (filas[b.id]["days_taken"], filas[b.id]["days_pending"]) == (4, 0)

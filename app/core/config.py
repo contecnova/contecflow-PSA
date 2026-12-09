@@ -129,6 +129,9 @@ class Settings(
     # clients» (100 de 100) sin poder decir de quién eran. docker-compose lo fija por servicio.
     DB_POOL_RECYCLE: int = Field(default=3600, env="DB_POOL_RECYCLE")
     DB_APPLICATION_NAME: str = Field(default="contecflow", env="DB_APPLICATION_NAME")
+    # PENDIENTE 55: proyectos por petición en `POST /predictions/overrun-risk` con `project_ids` (antes la lista de
+    # proyectos hacía una petición por tarjeta: 40 en una página de 40).
+    PREDICTIONS_BATCH_MAX: int = Field(default=100, env="PREDICTIONS_BATCH_MAX")
     # Motor analítico: pool APARTE para que un panel pesado nunca deje sin conexiones al
     # login ni a la operativa. ANALITICA_DATABASE_URL apunta a una réplica de lectura
     # (vacío: la base principal, pero con su propio pool limitado).

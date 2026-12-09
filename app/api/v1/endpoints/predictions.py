@@ -37,6 +37,14 @@ def overrun_risk(
     # Audit #C7: endpoint converted from async→def. It only does DB work; the
     # previous async wrapper forced sync ORM calls onto the event loop. FastAPI
     # now runs this in the threadpool. Body is parsed by FastAPI/Pydantic.
+    # PENDIENTE 55 (rendimiento): `project_ids` → {project_id: predicción} en una sola petición (la lista de
+    # proyectos pedía una por tarjeta). Tope: PREDICTIONS_BATCH_MAX.
+    ids = body.get("project_ids") if isinstance(body, dict) else None
+    if isinstance(ids, list):
+        from app.core.config import settings
+        unicos = list(dict.fromkeys(str(i) for i in ids if i))[: max(1, int(settings.PREDICTIONS_BATCH_MAX))]
+        return APIResponse.ok(data={"items": {pid: _prediccion(db, current_user, pid) for pid in unicos}})
+
     project_id = body.get("project_id") if isinstance(body, dict) else None
 
     if not project_id:
@@ -46,19 +54,19 @@ def overrun_risk(
             "can_predict": False,
         })
 
+    # Con error, 200 con la marca en vez de 422 (evita avisos en bucle en la pantalla).
+    return APIResponse.ok(data=_prediccion(db, current_user, project_id))
+
+
+def _prediccion(db: Session, current_user: User, project_id: str) -> dict:
+    """Lo mismo que devuelve la petición de un proyecto (también el «no se puede predecir»)."""
     result = ml_trainer.predict_project(
         db, project_id, current_user.organization_id,
         is_superadmin=bool(getattr(current_user, "is_superadmin", False)),
     )
     if "error" in result:
-        # Return 200 with error flag instead of 422 to avoid spam warnings
-        return APIResponse.ok(data={
-            "project_id": project_id,
-            "error": result["error"],
-            "risk_level": "unknown",
-            "can_predict": False,
-        })
-    return APIResponse.ok(data=result)
+        return {"project_id": project_id, "error": result["error"], "risk_level": "unknown", "can_predict": False}
+    return result
 
 
 @router.get("/portfolio-risk", summary="Resumen de riesgo de toda la cartera de proyectos")

@@ -1,7 +1,8 @@
 /**
  * ProjectRiskBadge — ML-powered overrun risk badge for project cards.
  *
- * Calls POST /predictions/overrun-risk for the given projectId.
+ * Calls POST /predictions/overrun-risk for the given projectId (PENDIENTE 55: las insignias
+ * pintadas a la vez viajan en una sola petición; ver services/riesgoDeProyectoEnLote.ts).
  * Shows a coloured dot + label. On hover shows a tooltip with CPI/SPI and
  * the top risk signals.
  *
@@ -10,7 +11,7 @@
  */
 import { type CSSProperties, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { predictionsApi } from '../../services/api'
+import { riesgoDeProyecto } from '../../services/riesgoDeProyectoEnLote'
 import { useTextoUi } from './useTextoUi'
 import { alpha } from '../../constants/theme'
 import { STALE_5_MIN_MS } from '../../constants/timings'
@@ -44,7 +45,7 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
   // Skip prediction if project has insufficient data
   const { data, isError } = useQuery({
     queryKey: ['ml-risk', projectId],
-    queryFn: () => predictionsApi.overrunRisk(projectId).then(r => r.data),
+    queryFn: () => riesgoDeProyecto(String(projectId)),
     staleTime: STALE_5_MIN_MS,
     retry: false,
     enabled: !!projectId && hasData,

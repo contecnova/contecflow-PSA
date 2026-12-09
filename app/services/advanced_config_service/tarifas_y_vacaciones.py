@@ -30,26 +30,30 @@ def get_vacation_balances(year: Optional[int], db: Session) -> list:
     year_end = date(year + 1, 1, 1)
 
     users = db.query(UserModel).filter(UserModel.is_active == True).all()
+    # PENDIENTE 55 (rendimiento): fichas y días de todas las personas en tres consultas (antes, tres por persona:
+    # 84 consultas con 25 personas).
+    ids = [u.id for u in users]
+    fichas: dict = {}
+    for f in db.query(UserVacationBalance).filter(UserVacationBalance.user_id.in_(ids),
+                                                  UserVacationBalance.year == year).all() if ids else []:
+        fichas.setdefault(f.user_id, f)   # como el .first() de antes
+
+    def _dias(estado) -> dict:
+        if not ids:
+            return {}
+        return dict(db.query(Absence.user_id, func.sum(Absence.working_days)).filter(
+            Absence.user_id.in_(ids),
+            Absence.type == AbsenceType.vacation,
+            Absence.status == estado,
+            Absence.start_date >= year_start,
+            Absence.start_date < year_end,
+        ).group_by(Absence.user_id).all())
+    tomados, pedidos = _dias(AbsenceStatus.approved), _dias(AbsenceStatus.pending)
     results = []
     for u in users:
-        bal = db.query(UserVacationBalance).filter(
-            UserVacationBalance.user_id == u.id,
-            UserVacationBalance.year == year,
-        ).first()
-        taken = db.query(func.sum(Absence.working_days)).filter(
-            Absence.user_id == u.id,
-            Absence.type == AbsenceType.vacation,
-            Absence.status == AbsenceStatus.approved,
-            Absence.start_date >= year_start,
-            Absence.start_date < year_end,
-        ).scalar() or 0
-        pending = db.query(func.sum(Absence.working_days)).filter(
-            Absence.user_id == u.id,
-            Absence.type == AbsenceType.vacation,
-            Absence.status == AbsenceStatus.pending,
-            Absence.start_date >= year_start,
-            Absence.start_date < year_end,
-        ).scalar() or 0
+        bal = fichas.get(u.id)
+        taken = tomados.get(u.id) or 0
+        pending = pedidos.get(u.id) or 0
         entitled = bal.days_entitled if bal else settings.DEFAULT_VACATION_DAYS_PER_YEAR
         results.append({
             "user_id": u.id, "user_name": u.full_name, "department": u.department,
