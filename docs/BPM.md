@@ -368,6 +368,12 @@ sesión quedaba sin filtro de empresa).
   (`portal_knowledge_question`: pregunta en su idioma → portal activo, ritmo y gasto → solo lo publicado para ese
   cliente → respuesta con citas → valoración → hueco de la KB si no hay respuesta o no es útil → artículo que lo
   cierra).
+  PENDIENTE 50 (09-12-2026, migración 282, [DOCUMENTOS.md](DOCUMENTOS.md) §29): **Análisis de imágenes y datos
+  personales al indexar** (`document_image_analysis`: documento con texto, imágenes o vídeo → detectar datos personales
+  (contar; enmascarar si la empresa lo pide) → clasificación para la IA (la del documento o la de los datos personales)
+  → IA de visión de la empresa hasta el tope, por encima solo local (D6) → sin IA permitida, sin descripción y con
+  aviso visible → descripción de cada imagen o fotograma con tope de gasto y uso registrados → vector de imagen local
+  → índice con cita por página o segundo y análisis visible en la ficha).
   Auditorías F0 (30-11-2026, migración 225, [AUDITORIAS.md](AUDITORIAS.md) §8): **Ciclo de una auditoría**
   (`audit_execution`: planificada → asignada con independencia si el tipo la exige → en curso con la versión congelada
   → respuestas y evidencias → enviada → revisión por otra persona → hallazgos propuestos → cerrada con nota y semáforo,

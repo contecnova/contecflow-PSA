@@ -639,6 +639,20 @@ const textos: TextosLineales = {
       "Borrar a petición (RGPD) salvo bloqueo legal"
     ]
   },
+  "document_image_analysis": {
+    "name": "Análisis de imágenes y datos personales al indexar",
+    "description": "Antes de indexar un documento se detectan sus datos personales (se cuentan y, si la empresa lo pide, se enmascaran en el índice) y se analizan sus imágenes y los fotogramas de sus vídeos: una descripción con IA de visión y un vector de imagen local para buscarlas por lo que se ve. Lo confidencial, y lo que lleva datos personales sin enmascarar, solo va a una IA local; sin ella no se manda a nadie y queda un aviso visible.",
+    "steps": [
+      "Documento con texto, imágenes o vídeo para indexar",
+      "Detectar datos personales (contar; enmascarar si la empresa lo pide)",
+      "Clasificación para la IA: la del documento o la de los datos personales",
+      "Elegir IA de visión: la de la empresa hasta el tope; por encima, solo local (D6)",
+      "Sin IA permitida: sin descripción y con aviso visible",
+      "Descripción de cada imagen o fotograma (tope de gasto y uso registrados)",
+      "Vector de imagen local para buscar por lo que se ve",
+      "Indexar con cita por página o segundo; análisis visible en la ficha"
+    ]
+  },
   "portal_knowledge_question": {
     "name": "Pregunta del cliente a la documentación",
     "description": "Un cliente pregunta en el portal sobre lo que ya tiene publicado (base de conocimiento pública, wiki del portal y documentos del portal de sus proyectos). Los permisos se aplican antes de buscar; la respuesta lleva citas y, si no hay información o el cliente la marca como no útil, la pregunta pasa a los huecos de la base de conocimiento para que alguien la responda y la publique.",

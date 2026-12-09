@@ -382,6 +382,11 @@ PROCESS_CATALOGUE: list[dict] = [
      "name": "Transcripción de vídeo y audio",
      "description": "Una versión de vídeo o audio del gestor se transcribe con el STT propio para que el índice la cite por segundo: primero lo local; un proveedor externo solo si la clasificación no pasa del tope de la IA externa; si no hay proveedor permitido, queda pendiente con estado visible. La voz es dato personal: se puede borrar la transcripción a petición, salvo bloqueo legal.",
      "steps": ["Versión de vídeo o audio subida", "Transcripción pendiente (cola de documentos o tarea periódica)", "Elegir proveedor: local primero; externo solo hasta el tope (D6)", "Sin proveedor permitido: pendiente con estado visible", "Transcripción hecha (segmentos con segundos)", "Indexar con cita por segundo", "Borrar a petición (RGPD) salvo bloqueo legal"]},
+    # PENDIENTE 50 (09-12-2026, docs/DOCUMENTOS.md §29): visión de imágenes y fotogramas y datos personales al indexar.
+    {"key": "document_image_analysis", "category": "admin", "icon": "🖼️",
+     "name": "Análisis de imágenes y datos personales al indexar",
+     "description": "Antes de indexar un documento se detectan sus datos personales (se cuentan y, si la empresa lo pide, se enmascaran en el índice) y se analizan sus imágenes y los fotogramas de sus vídeos: una descripción con IA de visión y un vector de imagen local para buscarlas por lo que se ve. Lo confidencial, y lo que lleva datos personales sin enmascarar, solo va a una IA local; sin ella no se manda a nadie y queda un aviso visible.",
+     "steps": ["Documento con texto, imágenes o vídeo para indexar", "Detectar datos personales (contar; enmascarar si la empresa lo pide)", "Clasificación para la IA: la del documento o la de los datos personales", "Elegir IA de visión: la de la empresa hasta el tope; por encima, solo local (D6)", "Sin IA permitida: sin descripción y con aviso visible", "Descripción de cada imagen o fotograma (tope de gasto y uso registrados)", "Vector de imagen local para buscar por lo que se ve", "Indexar con cita por página o segundo; análisis visible en la ficha"]},
     # PENDIENTE 22 (06-12-2026): invitación al portal sin contraseña por correo (docs/seguridad/politicas_de_cuenta.md).
     {"key": "portal_user_access", "category": "admin", "icon": "🔑",
      "name": "Acceso de un usuario del portal (invitación)",

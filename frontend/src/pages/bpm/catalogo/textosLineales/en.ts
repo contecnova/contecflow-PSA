@@ -638,6 +638,20 @@ const textos: TextosLineales = {
       "Delete on request (GDPR) unless under legal hold"
     ]
   },
+  "document_image_analysis": {
+    "name": "Image analysis and personal data at indexing",
+    "description": "Before a document is indexed, its personal data is detected (counted and, if the company asks, masked in the index) and its images and video frames are analysed: a vision AI description and a local image vector to search them by what they show. Confidential content, and content with unmasked personal data, only goes to a local AI; without one nothing is sent and a visible notice remains.",
+    "steps": [
+      "Document with text, images or video to index",
+      "Detect personal data (count; mask if the company asks)",
+      "Classification for AI: the document's or the personal data one",
+      "Choose the vision AI: the company's up to the ceiling; above it, local only (D6)",
+      "No AI allowed: no description, with a visible notice",
+      "Description of each image or frame (spend cap and usage recorded)",
+      "Local image vector to search by what it shows",
+      "Index with citation by page or second; analysis shown on the record"
+    ]
+  },
   "portal_knowledge_question": {
     "name": "Customer question about the documentation",
     "description": "A customer asks in the portal about what is already published to them (public knowledge base, portal wiki and portal documents of their projects). Permissions are applied before searching; the answer comes with citations and, if there is no information or the customer marks it as not helpful, the question goes to the knowledge base gaps so someone answers and publishes it.",

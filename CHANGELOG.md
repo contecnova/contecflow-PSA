@@ -6,6 +6,15 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **El índice de documentos manda imágenes a la IA de visión y trata los datos personales (09-12-2026, PENDIENTE 50;
+  migración 282).** Al indexar (o reindexar), las imágenes subidas y los fotogramas de los vídeos con clasificación
+  hasta el tope de la IA externa se describen con el proveedor de IA de la empresa **si tiene visión** (coste en el uso
+  de IA y dentro del tope de gasto diario); lo confidencial solo con una IA local. Para no hacerlo:
+  `CONOCIMIENTO_VISION = false` en Configuración › Documentos. Además, por defecto (`CONOCIMIENTO_DATOS_PERSONALES =
+  detectar`) un documento con datos personales (correo, DNI/NIE, IBAN, tarjeta, teléfono…) ya no manda su texto a un
+  proveedor de vectores externo: usa el modelo local (o solo texto completo) hasta que se enmascare o se cambie el
+  ajuste.
+
 - **Plantillas BPM globales retiradas: todo proceso es de una empresa (09-12-2026, PENDIENTE 38; migración 280).**
   `bpmn_processes.organization_id` pasa a NOT NULL. La migración copia cada proceso sin empresa a cada empresa que no
   tenga ya esa clave (con sus versiones e instancias, y rastro en la cadena de auditoría) y después lo borra; si la
@@ -57,6 +66,25 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## Documentos: IA local para lo confidencial, visión, búsqueda de imágenes, tablas de PDF y datos personales (PENDIENTE 50, 09-12-2026; migración 282)
+
+- **IA local para lo confidencial (D6)**: una sola regla (`conocimiento/proveedores.para_clasificacion`) para toda
+  llamada de IA sobre datos clasificados: hasta el tope, la IA de la empresa; por encima, solo un proveedor local con la
+  capacidad pedida y su modelo. La opción local de partida es un dato del catálogo (`_locales_por_defecto` de
+  `app/core/ai_models.json`: chat, visión e imagen), cambiable. El **resumen con IA** de un documento confidencial va
+  ahora a la IA local (antes, 409 siempre); sin local, 409 como antes. La ficha lo explica.
+- **Visión de imágenes y fotogramas** con cualquier proveedor del catálogo con visión, por el punto único de llamadas
+  (tope de gasto y `AIUsageLog`); fotogramas de vídeo con ffmpeg, citables por segundo.
+- **Búsqueda de imágenes** por lo que se ve: vectores de imagen locales (familia CLIP, `requirements-ml.txt`) en el
+  servicio único de vectores, con el mismo filtro de permisos antes de ordenar y umbral propio; la cita dice «Imagen».
+- **Tablas de PDF** fila a fila con sus columnas (`pdfplumber` opcional en `requirements-documentos.txt`, lock con
+  hashes; sin él, aviso y el texto de siempre).
+- **Datos personales antes de indexar**: `no`, `detectar` (defecto: se cuentan y lo que los lleva solo va a IA local) o
+  `enmascarar` (el índice guarda la marca, no el dato). La ficha muestra los tipos detectados y lo hecho.
+- 15 ajustes nuevos del grupo `conocimiento` en Configuración › Documentos (proveedor de visión por su nombre). Proceso
+  BPM nuevo `document_image_analysis`. Migración 282: `conocimiento_indexados.analisis` y `documents.estado_indice` a
+  30 caracteres (F5 escribía 23 en 20: PostgreSQL lo rechazaba). Detalle: [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §29.
 
 ## Kit de diseño sin deuda (PENDIENTE 56, 09-12-2026; sin migración)
 

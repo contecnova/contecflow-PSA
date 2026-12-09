@@ -347,6 +347,22 @@ Detalle: [integraciones/CONECTORES_MARKETPLACE.md](integraciones/CONECTORES_MARK
   al desinstalar.
 - **BPM:** proceso `integration_connection` (paso «Sincronizar» con frecuencia y regla de conflictos).
 
+## 7.3 Índice de documentos: IA local, visión, imágenes, tablas y datos personales (PENDIENTE 50, 09-12-2026; migración 282)
+
+Detalle: [DOCUMENTOS.md](DOCUMENTOS.md) §29.
+
+- **Auditoría:** sin escrituras de negocio nuevas (el indexado es trabajo de sistema, como F2). Cada descripción con IA
+  de visión deja su fila en `AIUsageLog` (módulo `conocimiento`: proveedor, modelo, tokens, coste, éxito o error).
+- **Privilegios:** sin rutas nuevas (`RUTAS_ESPERADAS` igual); 15 ajustes del grupo `conocimiento` que escribe
+  `org.administrar`; la búsqueda de imágenes usa el mismo predicado de lectura que la de texto, antes de ordenar.
+- **RGPD:** detección de datos personales antes de indexar (`detectar` por defecto: solo conteos por tipo y lo que los
+  lleva no sale a una IA externa; `enmascarar`: el índice no guarda el dato). Las descripciones de imágenes son
+  fragmentos del índice (misma retención, bloqueo legal y supresión). La instrucción de visión no identifica personas.
+- **D6 / gasto de IA:** lo confidencial solo a un proveedor local (`proveedores.para_clasificacion`), también el resumen
+  con IA; la visión cuenta para el tope diario de gasto (`vision_tope_de_gasto`).
+- **Multitenant:** `conocimiento_indexados.analisis` en tabla con `organization_id` y RLS.
+- **BPM:** proceso nuevo `document_image_analysis` (módulo `conocimiento`).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
@@ -401,7 +417,7 @@ entrada común si nadie más audita.
 | `clients` | 15 | `churn_prediction` | sí | en servicios (+ común) |
 | `cmdb` | 76 | `change_impact_analysis`, `software_vulnerability_management`, `software_license_compliance` | sí | **hueco** → auditoría común |
 | `collaboration` | 57 | `legal_hold_ediscovery` | **no** (nuevo) | en servicios (+ común) |
-| `conocimiento` | 4 | `portal_knowledge_question`, `document_media_transcription` | sí | en la ruta (+ común) |
+| `conocimiento` | 4 | `portal_knowledge_question`, `document_media_transcription`, `document_image_analysis` | sí | en la ruta (+ común) |
 | `contracts` | 6 | `contract_management` | **no** (nuevo) | **hueco** → auditoría común |
 | `contracts-ai` | 2 | `contract_management` | **no** (nuevo) | **hueco** → auditoría común |
 | `currency` | 4 | — (sin proceso: dato maestro de tipos de cambio (alta y sincronización), sin ciclo de vida) | — | **hueco** → auditoría común |

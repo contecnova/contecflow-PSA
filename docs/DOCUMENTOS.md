@@ -1264,3 +1264,149 @@ borrar nada si algo no cuadra, borrado de las nueve tablas y deshacer real (docs
 de un adjunto del chat no era su última versión (o no tenía versiones), se guarda como versión sintética
 (uuid5 `cabeza:<id>`) para no perder su fichero; al deshacer no vuelve como fila. Tests:
 `tests/test_d27_adjuntos_en_el_gestor.py` (ejecutados en la prueba general del 01-12-2026).
+
+---
+
+# IA local para lo confidencial, visión, búsqueda de imágenes, tablas de PDF y datos personales (PENDIENTE 50)
+
+**Estado:** hecho el 09-12-2026 (migración `282_analisis_del_indice`). Probado con dobles de la IA y de los modelos de
+imagen (ningún proveedor real en la prueba): `tests/test_ia_local_vision_imagenes_p50.py` (21 tests, en verde junto a
+F1, F2, F4, F5, pgvector y los vigilantes de IA agnóstica, complejidad, ajustes, BPM, locks y multitenant: 196 pasan,
+1 saltado). ffmpeg, pdfplumber y reportlab reales en la prueba. La prueba con un proveedor de visión real (uno en la
+nube y uno local) va con el PENDIENTE 47 / 62, como la del punto 8.
+
+| Pieza | Dónde |
+|---|---|
+| Regla única D6 para cualquier llamada de IA sobre datos clasificados | `app/services/conocimiento/proveedores.py` (`para_clasificacion`, `proveedor_local(capacidad)`, `modelo_local`) |
+| Opción local de partida (cambiable) | `app/core/ai_models.json` › `_locales_por_defecto` (`chat`, `vision`, `imagen`, `imagen_texto`); `catalogo.modelo_local_por_defecto` |
+| Visión de imágenes y fotogramas | `app/services/conocimiento/vision.py` |
+| Vectores de imagen (único servicio de vectores) | `app/services/conocimiento/vectores.py` (`codificar_imagenes`, `codificar_texto_para_imagenes`, firma `imagen:local:<modelo>`) |
+| Búsqueda de imágenes | `app/services/conocimiento/buscar.py` (`vectores_de_consulta`, `_umbrales`, cita `origen`) |
+| Tablas de PDF | `app/services/conocimiento/extraer.py` (`_tablas_pdf`, `pdfplumber` opcional en `requirements-documentos.txt`) |
+| Datos personales antes de indexar | `app/services/conocimiento/datos_personales.py` (detector único `ai_governance.detect_pii` / `redact_pii`) |
+| Orquestación | `app/services/conocimiento/indice.py` (`indexar`), `fuentes/documento.py` (`_con_fotogramas`, `tablas`) |
+| Resumen con IA de lo confidencial | `documentos/servicio.ia_para_documento`, `POST /documents/{id}/ai-summary` |
+| Pantalla | `ConfigDocumentos.tsx` (ajustes), `PestanasDeFicha.tsx` (`AnalisisDelIndiceDeDocumento`), `FichaDeDocumento.tsx` (IA local), `PreguntarALosDocumentos.tsx` (cita «Imagen») |
+
+## 29.1 IA local para lo confidencial (D6)
+
+`proveedores.para_clasificacion(db, org, clasificacion, capacidad)` es la regla única: hasta el tope
+(`CONOCIMIENTO_MAX_CLASIF_EXTERNA`), la IA de la empresa (o la de la función) con su respaldo; por encima, **solo** un
+proveedor local con la capacidad pedida (`chat`, `vision`) y sin respaldo; sin él, no se manda a nadie. El modelo local:
+para chat, el del proveedor y, si no dice ninguno, `_locales_por_defecto.chat` del catálogo; para visión, primero
+`_locales_por_defecto.vision` (el modelo por defecto de un proveedor suele ser de chat) y luego el del proveedor. La
+opción de partida solo se usa si ese tipo de proveedor la tiene en su lista del catálogo (un servidor compatible sin
+lista no recibe un nombre que quizá no tenga). Es un dato cambiable del catálogo (o de `AI_MODELS_CATALOG_PATH`), no una
+elección del código (IA agnóstica, DECISIONES §5).
+
+- **Resumen con IA** (`POST /documents/{id}/ai-summary`): por encima del tope ya no responde siempre 409: va a la IA
+  local (`provider_id`, `model`, `respaldo=False`); sin local, 409 `documento_clasificacion_impide_ia` como antes. Si la
+  local no responde, 503 `ia_resumen_no_disponible` (no se guarda el aviso como resumen ni se prueba otra).
+- **Preguntas con cita** (§18): el modo `local` pasa además el modelo local de partida.
+- `GET /documents/{id}/acceso` añade `ia_local_disponible`; la ficha habilita el resumen y lo explica («Con la IA local
+  de la empresa»).
+
+## 29.2 Tablas de PDF
+
+Con `CONOCIMIENTO_TABLAS_PDF` (sí por defecto) y `pdfplumber` instalado (extra opcional de
+`requirements-documentos.txt`, con lock y hashes; la imagen Docker lo trae con `CON_EXTRAS_DOCUMENTOS=1`), cada fila de
+una tabla de cada página es un bloque **detrás del texto de su página** con su número de párrafo y, si la cabecera
+tiene nombres únicos, «Columna: valor | …» (la fila se entiende sola en un fragmento y en la cita). Sin `pdfplumber`,
+aviso `tablas_pdf_sin_pdfplumber` y el texto de siempre. `pdfplumber==0.11.9`: la 0.11.10 exige `pypdfium2>=5.9` y la
+base fija 4.30.0 (medido al bloquear). docling (§27.5.1) sigue siendo opcional y aparte.
+
+## 29.3 Visión de imágenes y fotogramas; búsqueda de imágenes
+
+- **Qué se analiza**: la imagen subida (además de su OCR de siempre) y, en un vídeo ya transcrito, un fotograma cada
+  `CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS` (ffmpeg, el del centro de cada tramo); hasta `CONOCIMIENTO_IMAGENES_MAX` por
+  documento (aviso `imagenes_truncadas`). Solo si la visión o los vectores de imagen están activos.
+- **Descripción** (`CONOCIMIENTO_VISION`): `call_ai` con el adjunto de la imagen (reducida a
+  `CONOCIMIENTO_VISION_LADO_MAX` px, JPEG), módulo `conocimiento`, `respaldo=False`, `temperature=0`,
+  `CONOCIMIENTO_VISION_TOKENS_MAX`: tope de gasto diario de la empresa y registro de uso y coste en `AIUsageLog` (el
+  punto único de llamadas). Proveedor: `CONOCIMIENTO_VISION_PROVEEDOR_ID` (en pantalla se elige por su nombre), si no
+  el de la empresa si tiene la capacidad `vision` en el catálogo, si no uno local. Por encima del tope, o con datos
+  personales sin enmascarar (§29.4), solo local (`sin_vision_local` si no hay). La instrucción pide no identificar
+  personas por su cara ni suponer nombres. Tope gastado: se para (`vision_tope_de_gasto`).
+- **Vector de imagen** (`CONOCIMIENTO_IMAGEN_VECTORES`): siempre **local** (la imagen nunca sale): un modelo de
+  imágenes y frases (familia CLIP, `sentence-transformers` de `requirements-ml.txt`) codifica la imagen y un modelo de
+  texto alineado (multilingüe) codifica la consulta. Nombres: `CONOCIMIENTO_IMAGEN_MODELO` /
+  `CONOCIMIENTO_IMAGEN_MODELO_TEXTO` o, vacíos, `_locales_por_defecto.imagen` / `imagen_texto` del catálogo. Sin la
+  librería o sin el modelo (sin red para bajarlo): aviso `sin_modelo_de_imagen` y la imagen se encuentra por su
+  descripción y su OCR. Al cambiar de modelo, reindexar (la firma cambia).
+- **Índice**: con vector de imagen, un fragmento por imagen (texto = «[imagen] descripción», o el título; `pagina` o
+  `segundo_ini/fin`; `modelo_vector = imagen:local:<modelo>`), en pgvector si lo hay. Sin él, la descripción entra con
+  el texto del documento (vectores de texto de siempre), en su página o, en vídeo, ordenada por segundo.
+- **Búsqueda** (§17): la consulta se codifica también en el espacio de las imágenes y se compara con los fragmentos de
+  esa firma **con las mismas condiciones de permisos, en la misma consulta, antes de ordenar**. Su umbral es
+  `CONOCIMIENTO_UMBRAL_IMAGEN` (0,2; la escala texto → imagen es otra que texto → texto): lo que lo pasa entra en la
+  fusión con el margen sobre él más el umbral común. La cita lleva `origen: "imagen"` (pastilla «Imagen» en pantalla).
+- **Degradación**: sin proveedor con visión (`sin_proveedor_de_vision`), sin ffmpeg (`fotogramas_sin_ffmpeg`), vídeo sin
+  pista de imagen (`fotogramas_fallidos`), imagen ilegible (`imagen_ilegible`), IA que no responde (`vision_fallida`):
+  el documento se indexa igual con lo que haya y el aviso queda en `conocimiento_indexados.error`, traducido en la
+  ficha (nunca el nombre técnico).
+
+## 29.4 Datos personales antes de indexar
+
+`CONOCIMIENTO_DATOS_PERSONALES` por empresa, sobre el texto extraído (y el OCR) y sobre las descripciones de la visión,
+con el detector único de la plataforma (el de los guardarraíles de IA):
+
+| Modo | Qué hace |
+|---|---|
+| `no` | No se mira. |
+| `detectar` (defecto) | Cuenta por tipo (`analisis.datos_personales`, nunca los valores). Si hay alguno, las llamadas de IA del indexado (vectores con proveedor externo, visión) se tratan con `CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION` («confidencial»): solo a un proveedor local. El texto del índice no cambia. |
+| `enmascarar` | Además, el texto indexado lleva la marca del tipo («[EMAIL]», «[ID_DOC]»…) en lugar del valor: ni la búsqueda, ni las citas, ni los vectores llevan el dato. Las llamadas de IA siguen la clasificación del documento. |
+
+El documento original nunca cambia (se abre con sus permisos). Tipos que cuentan: `CONOCIMIENTO_DATOS_PERSONALES_TIPOS`
+(por defecto sin `full_name_hint` ni `ip_address`: son heurísticos y en documentos de empresa daban falsos positivos
+—títulos con tres palabras en mayúscula, versiones con puntos— que subirían casi todo a confidencial). La ficha enseña
+los tipos detectados con su número y qué se hizo.
+
+## 29.5 Modelo de datos y migración 282
+
+`conocimiento_indexados.analisis` (JSON): `imagenes`, `descritas`, `vectores_de_imagen`, `vision_proveedor`,
+`vision_local`, `tablas`, `datos_personales` ({tipo: n}) y `datos_personales_modo`. Lo devuelve
+`GET /conocimiento/documentos/{id}/estado` (`detalle.analisis`). La migración también amplía `documents.estado_indice`
+a `String(30)`: F5 escribe `transcripcion_pendiente` (23 caracteres), que PostgreSQL rechazaba (4 tests de F5 fallaban
+en `main` por el vigilante de longitudes; medido el 09-12-2026). Ida y vuelta probada en SQLite (deshacer vuelve a 20
+solo si ningún valor pasa de 20). Cuelga de la 279 (la cabeza al subirla; una sola cabeza).
+
+## 29.6 Ajustes (Config. dinámica, grupo `conocimiento`; Configuración › Documentos)
+
+| Ajuste | Defecto | Qué |
+|---|---|---|
+| `CONOCIMIENTO_VISION` | true | Describir imágenes y fotogramas con IA de visión |
+| `CONOCIMIENTO_VISION_PROVEEDOR_ID` / `_MODELO` | (vacío) | Proveedor (por su nombre en pantalla) y modelo de visión |
+| `CONOCIMIENTO_VISION_TOKENS_MAX` / `_LADO_MAX` | 300 / 1024 | Longitud de la descripción y tamaño de la imagen enviada |
+| `CONOCIMIENTO_IMAGENES_MAX` / `CONOCIMIENTO_FOTOGRAMAS_CADA_SEGUNDOS` | 20 / 30 | Imágenes o fotogramas por documento; un fotograma cada N s |
+| `CONOCIMIENTO_IMAGEN_VECTORES` | true | Buscar imágenes por lo que se ve (modelo local) |
+| `CONOCIMIENTO_IMAGEN_MODELO` / `_MODELO_TEXTO` | (vacío: catálogo) | Modelos locales de imagen y de texto alineado |
+| `CONOCIMIENTO_UMBRAL_IMAGEN` | 0.2 | Similitud mínima texto → imagen |
+| `CONOCIMIENTO_TABLAS_PDF` | true | Filas de tablas de PDF con sus columnas |
+| `CONOCIMIENTO_DATOS_PERSONALES` | detectar | `no`, `detectar` o `enmascarar` |
+| `CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION` | confidencial | Clasificación de las llamadas de IA con datos personales |
+| `CONOCIMIENTO_DATOS_PERSONALES_TIPOS` | email,phone_es,… | Tipos del detector que cuentan |
+
+## 29.7 GRC
+
+- **Auditoría**: el indexado es trabajo de sistema y no audita (como F2); cada llamada de visión deja su fila en
+  `AIUsageLog` (módulo `conocimiento`: proveedor, modelo, tokens, coste, éxito o error). El resumen con IA local sigue
+  como antes (`save_ai_summary`). Ningún cambio de datos de negocio nuevo.
+- **RGPD**: el análisis guarda solo conteos por tipo; las descripciones son fragmentos del índice (misma retención,
+  bloqueo legal y supresión que los demás, §21); la instrucción de visión no identifica personas; los datos personales
+  sin enmascarar no salen a una IA externa (privacidad desde el diseño, art. 25). `app/services/rgpd_tratamiento.py`
+  (consentimiento y limitación aplicados al tratamiento, PENDIENTE 7b) **no existe en `main`** a 09-12-2026 (medido):
+  cuando llegue, el indexado de documentos de empresa no es un tratamiento por persona (art. 17.3.b/e), como §21.
+- **Privilegios**: sin rutas nuevas; los ajustes los escribe `org.administrar`; la búsqueda de imágenes usa el mismo
+  predicado de lectura que la de texto (§17).
+- **BPM**: proceso nuevo «Análisis de imágenes y datos personales al indexar» (`document_image_analysis`, módulo
+  `conocimiento`; docs/BPM.md).
+- **Multitenant**: `analisis` va en una tabla con `organization_id` y RLS; los proveedores se eligen en la empresa (o de
+  plataforma) como siempre.
+
+## 29.8 Limitaciones conocidas
+
+- Las imágenes incrustadas dentro de PDF, Word o PowerPoint no se analizan (solo las imágenes subidas y los fotogramas
+  de vídeo).
+- Los vectores de imagen son solo locales: ningún proveedor del catálogo da hoy vectores de imagen con una API común;
+  con un proveedor de IA las imágenes se encuentran por su descripción (vectores de texto de la empresa).
+- Sin proveedor de visión real ni modelo CLIP en el equipo de la prueba: probado con dobles; prueba real en el 47/62.

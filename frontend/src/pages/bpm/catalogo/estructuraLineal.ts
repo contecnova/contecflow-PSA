@@ -69,6 +69,7 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'supplier_audit', category: 'admin', pasos: 7 },  // 30-11-2026: auditorías F5 (docs/AUDITORIAS.md §14)
   { id: 'audit_ai_assist', category: 'admin', pasos: 7 },  // 30-11-2026: auditorías F7, IA como propuesta (docs/AUDITORIAS.md §16.4)
   { id: 'document_media_transcription', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F5 (docs/DOCUMENTOS.md §27.2)
+  { id: 'document_image_analysis', category: 'admin', pasos: 8 },  // 09-12-2026: PENDIENTE 50, visión y datos personales al indexar (docs/DOCUMENTOS.md §29)
   { id: 'portal_knowledge_question', category: 'admin', pasos: 7 },  // 30-11-2026: gestor documental F5 (docs/DOCUMENTOS.md §27.1)
   { id: 'access_review_campaign', category: 'admin', pasos: 7 },  // 30-11-2026: inventario GRC/BPM
   { id: 'security_change_request', category: 'admin', pasos: 6 },  // 30-11-2026: inventario GRC/BPM
