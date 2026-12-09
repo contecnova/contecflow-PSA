@@ -181,6 +181,34 @@ def _descifrar(db: Session, org: Optional[str], cid: str, cfg: dict, tipo: str) 
     return claro
 
 
+def _aplicar_config(db: Session, org: Optional[str], cid: str, tipo: str, ficha: dict, cfg: dict, config: dict,
+                    actor_id: Optional[str]) -> None:
+    """Valida los campos de `config` contra la ficha del tipo y los pasa a `cfg`; los secretos, al almacén común."""
+    validas = {c["clave"] for c in ficha["campos"]}
+    sobran = set(config) - validas
+    if sobran:
+        raise ErrorConCodigo("campos_no_permitidos", detail=f"Campos que {tipo} no usa: {', '.join(sorted(sobran))}", tipo=tipo, campos=', '.join(sorted(sobran)))
+    for k, v in config.items():
+        v = "" if v is None else str(v).strip()
+        if k in _secretos(tipo):
+            cfg.pop(k, None)            # nunca dentro del JSON (D-16)
+            if v:                       # vacío = dejar el que hay
+                _guardar_secreto(db, org, cid, k, v, actor_id)
+        else:
+            cfg[k] = v
+
+
+def _guardar_activacion(db: Session, org: Optional[str], cid: str, enabled: bool) -> None:
+    """Activa o desactiva el conector (desactivado = desconectado)."""
+    estado = _estado(db, org)
+    fila = dict(estado.get(cid, {}))
+    fila["enabled"] = bool(enabled)
+    if not enabled:
+        fila["status"] = "disconnected"
+    estado[cid] = fila
+    _guardar(db, CLAVE_ESTADO, org, estado, "Conectores ETL de BI — estado")
+
+
 def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[bool] = None,
                entity: Optional[str] = None, config: Optional[dict] = None,
                actor_id: Optional[str] = None) -> dict:
@@ -191,18 +219,7 @@ def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[b
     ficha = etl.ficha(tipo)
     cfg = dict(configs.get(cid, {}))
     if config is not None:
-        validas = {c["clave"] for c in ficha["campos"]}
-        sobran = set(config) - validas
-        if sobran:
-            raise ErrorConCodigo("campos_no_permitidos", detail=f"Campos que {tipo} no usa: {', '.join(sorted(sobran))}", tipo=tipo, campos=', '.join(sorted(sobran)))
-        for k, v in config.items():
-            v = "" if v is None else str(v).strip()
-            if k in _secretos(tipo):
-                cfg.pop(k, None)            # nunca dentro del JSON (D-16)
-                if v:                       # vacío = dejar el que hay
-                    _guardar_secreto(db, org, cid, k, v, actor_id)
-            else:
-                cfg[k] = v
+        _aplicar_config(db, org, cid, tipo, ficha, cfg, config, actor_id)
     if entity is not None:
         if entity not in ficha["entidades"]:
             raise ErrorConCodigo("entidad_desconocida", detail=f"Entidad «{entity}» no soportada: {', '.join(ficha['entidades'])}", entidad=entity)
@@ -212,13 +229,7 @@ def configurar(db: Session, org: Optional[str], cid: str, *, enabled: Optional[b
     if enabled and etl.ficha(tipo)["falta"]:
         raise ErrorConCodigo("dependencia_no_instalada", detail=f"No está instalado: {etl.ficha(tipo)['falta']}", paquete=etl.ficha(tipo)['falta'])
     if enabled is not None:
-        estado = _estado(db, org)
-        fila = dict(estado.get(cid, {}))
-        fila["enabled"] = bool(enabled)
-        if not enabled:
-            fila["status"] = "disconnected"
-        estado[cid] = fila
-        _guardar(db, CLAVE_ESTADO, org, estado, "Conectores ETL de BI — estado")
+        _guardar_activacion(db, org, cid, enabled)
     return uno(db, org, cid)
 
 

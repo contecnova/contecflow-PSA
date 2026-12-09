@@ -79,8 +79,30 @@ def process_due_recurring_records(db, current_user) -> dict:
     return {"processed": len(due), "generated": len(generated)}
 
 
-def generate_recurring_now_record(rec_id: str, db, current_user, solo_si_toca: bool = False) -> dict:
+def _sumar_meses(fecha, meses: int):
+    """`fecha` más `meses` meses; el día se recorta al último del mes de destino."""
     import calendar as _cal
+    m = fecha.month + meses
+    y = fecha.year + (m - 1) // 12
+    m = ((m - 1) % 12) + 1
+    day = min(fecha.day, _cal.monthrange(y, m)[1])
+    return fecha.replace(year=y, month=m, day=day)
+
+
+def _siguiente_fecha(fecha, freq: str):
+    """La próxima fecha de la serie según su frecuencia (igual si la frecuencia no se conoce)."""
+    if freq == "weekly":
+        return fecha + timedelta(weeks=1)
+    if freq == "monthly":
+        return _sumar_meses(fecha, 1)
+    if freq == "quarterly":
+        return _sumar_meses(fecha, 3)
+    if freq == "annually":
+        return _sumar_meses(fecha, 12)
+    return fecha
+
+
+def generate_recurring_now_record(rec_id: str, db, current_user, solo_si_toca: bool = False) -> dict:
     from decimal import ROUND_HALF_UP, Decimal
     from app.db.session import is_postgres
     q = db.query(RecurringInvoice).options(joinedload(RecurringInvoice.project)).filter(RecurringInvoice.id == rec_id)
@@ -124,24 +146,7 @@ def generate_recurring_now_record(rec_id: str, db, current_user, solo_si_toca: b
             source_type="recurring",
         ))
     freq = r.frequency.value if hasattr(r.frequency, "value") else str(r.frequency)
-    if freq == "weekly":
-        r.next_date = r.next_date + timedelta(weeks=1)
-    elif freq == "monthly":
-        m = r.next_date.month + 1
-        y = r.next_date.year + (m - 1) // 12
-        m = ((m - 1) % 12) + 1
-        day = min(r.next_date.day, _cal.monthrange(y, m)[1])
-        r.next_date = r.next_date.replace(year=y, month=m, day=day)
-    elif freq == "quarterly":
-        m = r.next_date.month + 3
-        y = r.next_date.year + (m - 1) // 12
-        m = ((m - 1) % 12) + 1
-        day = min(r.next_date.day, _cal.monthrange(y, m)[1])
-        r.next_date = r.next_date.replace(year=y, month=m, day=day)
-    elif freq == "annually":
-        y   = r.next_date.year + 1
-        day = min(r.next_date.day, _cal.monthrange(y, r.next_date.month)[1])
-        r.next_date = r.next_date.replace(year=y, day=day)
+    r.next_date = _siguiente_fecha(r.next_date, freq)
     if r.end_date and r.next_date > r.end_date:
         r.is_active = False
     r.last_generated_at = datetime.now(timezone.utc)

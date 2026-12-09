@@ -35,29 +35,24 @@ def es_interno(cliente) -> bool:
 
 # ── Validación de la ficha ───────────────────────────────────────────────────
 
-def validar(data: dict, actual: Optional[Client] = None, org_id: Optional[str] = None) -> dict:
-    """Normaliza y valida los campos internos de `data` (alta o edición).
+def _limpiar_externo(data: dict, actual: Optional[Client]) -> dict:
+    """Un externo no lleva campos internos: se anulan (si había) o se descartan."""
+    if actual is not None and es_interno(actual) or "kind" in data:
+        for campo in CAMPOS_INTERNOS:
+            if campo in data or (actual is not None and getattr(actual, campo, None) is not None):
+                data[campo] = None
+    else:
+        for campo in CAMPOS_INTERNOS:
+            data.pop(campo, None)
+    return data
 
-    Devuelve `data` modificado: un externo no lleva campos internos (se limpian).
-    """
-    kind = data.get("kind", getattr(actual, "kind", None) or "externo") or "externo"
-    if kind not in KINDS:
-        raise error(422, "interno_tipo_no_valido", valor=kind)
-    if "kind" in data:
-        data["kind"] = kind
-    if kind == "externo":
-        if actual is not None and es_interno(actual) or "kind" in data:
-            for campo in CAMPOS_INTERNOS:
-                if campo in data or (actual is not None and getattr(actual, campo, None) is not None):
-                    data[campo] = None
-        else:
-            for campo in CAMPOS_INTERNOS:
-                data.pop(campo, None)
-        return data
 
-    def valor(campo):
-        return data[campo] if campo in data else getattr(actual, campo, None)
+def _valor_efectivo(data: dict, actual: Optional[Client], campo: str):
+    """Valor que quedará: el de `data` si viene, si no el actual."""
+    return data[campo] if campo in data else getattr(actual, campo, None)
 
+
+def _validar_catalogos_y_coherencia(valor, org_id: Optional[str]) -> None:
     for campo, lista, codigo in (("internal_type", INTERNAL_TYPES, "interno_subtipo_no_valido"),
                                  ("finance_mode", FINANCE_MODES, "interno_modo_no_valido"),
                                  ("cost_method", COST_METHODS, "interno_metodo_no_valido")):
@@ -70,23 +65,52 @@ def validar(data: dict, actual: Optional[Client] = None, org_id: Optional[str] =
             raise error(422, "interno_intercompania_sin_empresa")
     if valor("cost_method") == "tarifa_interna" and not valor("internal_rate_table_id"):
         raise error(422, "interno_tarifa_obligatoria")
+
+
+def _normalizar_cuenta_erp(data: dict) -> None:
     cuenta = data.get("erp_account")
-    if cuenta not in (None, ""):
-        from app.services.settings_service.valores_de_negocio import CUENTA_ERP
-        cuenta = str(cuenta).strip()
-        if not CUENTA_ERP.match(cuenta):
-            raise error(422, "interno_cuenta_erp_no_valida")
-        data["erp_account"] = cuenta
+    if cuenta in (None, ""):
+        return
+    from app.services.settings_service.valores_de_negocio import CUENTA_ERP
+    cuenta = str(cuenta).strip()
+    if not CUENTA_ERP.match(cuenta):
+        raise error(422, "interno_cuenta_erp_no_valida")
+    data["erp_account"] = cuenta
+
+
+def _normalizar_margen(data: dict, valor) -> None:
     margen = valor("transfer_markup_pct")
-    if margen not in (None, ""):
-        try:
-            margen = float(margen)
-        except (TypeError, ValueError):
-            raise error(422, "interno_margen_fuera_de_rango")
-        if not -100 <= margen <= 1000:
-            raise error(422, "interno_margen_fuera_de_rango")
-        if "transfer_markup_pct" in data:
-            data["transfer_markup_pct"] = margen
+    if margen in (None, ""):
+        return
+    try:
+        margen = float(margen)
+    except (TypeError, ValueError):
+        raise error(422, "interno_margen_fuera_de_rango")
+    if not -100 <= margen <= 1000:
+        raise error(422, "interno_margen_fuera_de_rango")
+    if "transfer_markup_pct" in data:
+        data["transfer_markup_pct"] = margen
+
+
+def validar(data: dict, actual: Optional[Client] = None, org_id: Optional[str] = None) -> dict:
+    """Normaliza y valida los campos internos de `data` (alta o edición).
+
+    Devuelve `data` modificado: un externo no lleva campos internos (se limpian).
+    """
+    kind = data.get("kind", getattr(actual, "kind", None) or "externo") or "externo"
+    if kind not in KINDS:
+        raise error(422, "interno_tipo_no_valido", valor=kind)
+    if "kind" in data:
+        data["kind"] = kind
+    if kind == "externo":
+        return _limpiar_externo(data, actual)
+
+    def valor(campo):
+        return _valor_efectivo(data, actual, campo)
+
+    _validar_catalogos_y_coherencia(valor, org_id)
+    _normalizar_cuenta_erp(data)
+    _normalizar_margen(data, valor)
     if valor("finance_mode") in (None, "") and actual is None:
         data["finance_mode"] = "showback"
     if valor("cost_method") in (None, "") and actual is None:
