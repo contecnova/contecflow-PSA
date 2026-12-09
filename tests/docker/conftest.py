@@ -20,6 +20,7 @@ PUERTOS = {
     "openssh": 12222,
     "k3s": 16443,
     "whisper": 18000,
+    "vcsim": 18989,
 }
 
 

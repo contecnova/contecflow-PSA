@@ -41,8 +41,10 @@ def test_kubernetes_prueba_con_su_configuracion_descifrada(client, admin_token, 
     assert r.status_code == 200 and r.json()["data"]["ok"] is True, r.text
     assert vistas == [{"kubeconfig": "apiVersion: v1\nkind: Config\n"}]
 
-    assert client.post(URL.format("prov-vs"), headers=h).json()["data"] == {
-        "ok": False, "code": "cmdb_discovery_sin_prueba"}
+    # vSphere tiene su prueba desde el agente W2 (probada contra vcsim): aquí, sin servidor, falla la conexión y
+    # se dice la clase, no el texto.
+    datos = client.post(URL.format("prov-vs"), headers=h).json()["data"]
+    assert datos["ok"] is False and "code" not in datos and datos["error"]
     assert client.post(URL.format("prov-ajeno"), headers=h).status_code == 404
 
 

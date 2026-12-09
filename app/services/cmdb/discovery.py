@@ -317,90 +317,11 @@ def discover_kubernetes(provider_config: dict[str, Any]) -> list[dict[str, Any]]
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def discover_vsphere(provider_config: dict[str, Any]) -> list[dict[str, Any]]:
-    """Descubre VMs y hosts ESXi de vSphere/vCenter."""
-    host = provider_config.get("host", "")
-    user = provider_config.get("user", "")
-    password = provider_config.get("password", "")
-    port = int(provider_config.get("port", 443))
-    disable_ssl = provider_config.get("disable_ssl_verification", False)
-
+    """Descubre VMs y hosts ESXi de vSphere/vCenter (`descubrimiento_vsphere`, probado con vcsim; PENDIENTE 47)."""
     discovered: list[dict] = []
-
     try:
-        from pyVim.connect import SmartConnect, Disconnect
-        from pyVmomi import vim
-        import ssl
-
-        ssl_ctx = ssl.create_default_context()
-        if disable_ssl:
-            ssl_ctx.check_hostname = False
-            ssl_ctx.verify_mode = ssl.CERT_NONE
-
-        si = SmartConnect(host=host, user=user, pwd=password, port=port, sslContext=ssl_ctx)
-        content = si.RetrieveContent()
-        container = content.viewManager.CreateContainerView(
-            content.rootFolder, [vim.VirtualMachine, vim.HostSystem], True
-        )
-
-        for obj in container.view:
-            if isinstance(obj, vim.VirtualMachine):
-                cfg = obj.config
-                if not cfg:
-                    continue
-                runtime = obj.runtime
-                guest = obj.guest
-                ip = getattr(guest, "ipAddress", "") or ""
-                hostname = getattr(guest, "hostName", cfg.name) or cfg.name
-                power = getattr(runtime, "powerState", "poweredOff")
-
-                discovered.append({
-                    "external_id": cfg.instanceUuid or cfg.name,
-                    "name": cfg.name,
-                    "ci_type": "virtual_machine",
-                    "status": "active" if power == "poweredOn" else "maintenance",
-                    "environment": "production",
-                    "ip_address": ip,
-                    "hostname": hostname,
-                    "version": getattr(cfg, "guestFullName", "") or "",
-                    "description": f"VMware VM — {power}",
-                    "attributes": json.dumps({
-                        "num_cpu": cfg.hardware.numCPU if cfg.hardware else 0,
-                        "memory_mb": cfg.hardware.memoryMB if cfg.hardware else 0,
-                        "guest_os": getattr(cfg, "guestFullName", ""),
-                        "power_state": power,
-                    }),
-                    "discovery_provider": PROVIDER_VSPHERE,
-                    "last_discovered_at": utcnow().isoformat(),
-                })
-
-            elif isinstance(obj, vim.HostSystem):
-                runtime = obj.runtime
-                hw = obj.hardware
-                hostname = obj.name
-                connection_state = getattr(runtime, "connectionState", "disconnected")
-
-                discovered.append({
-                    "external_id": obj._moId or hostname,
-                    "name": hostname,
-                    "ci_type": "server",
-                    "status": "active" if connection_state == "connected" else "maintenance",
-                    "environment": "production",
-                    "ip_address": hostname,
-                    "hostname": hostname,
-                    "version": getattr(hw, "systemInfo", None) and hw.systemInfo.model or "",
-                    "description": f"VMware ESXi Host — {connection_state}",
-                    "attributes": json.dumps({
-                        "vendor": hw.systemInfo.vendor if hw and hw.systemInfo else "",
-                        "model": hw.systemInfo.model if hw and hw.systemInfo else "",
-                        "cpu_model": hw.cpuInfo.hz if hw and hw.cpuInfo else 0,
-                    }),
-                    "discovery_provider": PROVIDER_VSPHERE,
-                    "last_discovered_at": utcnow().isoformat(),
-                })
-
-        container.Destroy()
-        Disconnect(si)
-
+        from app.services.cmdb import descubrimiento_vsphere
+        discovered = descubrimiento_vsphere.descubrir(provider_config, PROVIDER_VSPHERE, utcnow().isoformat())
     except ImportError as exc:
         _anotar_error("vSphere (pyVmomi no instalado)", exc)
     except Exception as exc:
@@ -898,9 +819,10 @@ def jobs_de_un_proveedor(
 def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
     """Prueba de conexión de un proveedor de descubrimiento, sin guardar nada (PENDIENTE 47).
 
-    Kubernetes: versión del clúster y permiso de listar (probado contra k3s). Las
-    conexiones de escaneo (`sw_*`): la prueba de `escaneos` (SSH probado contra OpenSSH).
-    El resto (AWS, vSphere, Azure, GCP, SNMP) aún no tiene prueba propia: lo dice el
+    Kubernetes: versión del clúster y permiso de listar (probado contra k3s). vSphere: sesión,
+    versión y permiso de leer el inventario (probado contra vcsim). Las conexiones de escaneo
+    (`sw_*`): la prueba de `escaneos` (SSH probado contra OpenSSH).
+    El resto (AWS, Azure, GCP, SNMP) aún no tiene prueba propia: lo dice el
     código `cmdb_discovery_sin_prueba` y su barrido real se ve en el job.
     Nunca devuelve el texto del error remoto: solo su clase o el estado HTTP.
     """
@@ -909,15 +831,28 @@ def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
     if tipo.startswith("sw_"):
         from app.services.cmdb_software.escaneos import probar
         return probar(None, provider)
-    if tipo != PROVIDER_K8S:
+    prueba = _PRUEBAS.get(tipo)
+    if prueba is None:
         return {"ok": False, "code": "cmdb_discovery_sin_prueba"}
+    funcion, paquete = prueba
     try:
-        return probar_kubernetes(load_config(provider))
+        return funcion(load_config(provider))
     except ImportError:
-        return {"ok": False, "code": "sw_dependencia_no_instalada", "paquete": "kubernetes"}
+        return {"ok": False, "code": "sw_dependencia_no_instalada", "paquete": paquete}
     except Exception as exc:  # noqa: BLE001 - la prueba informa, no rompe
-        logger.info("probar_proveedor k8s: %s", type(exc).__name__)
+        logger.info("probar_proveedor %s: %s", tipo, type(exc).__name__)
         return {"ok": False, "error": type(exc).__name__, "status": getattr(exc, "status", None)}
+
+
+def _probar_vsphere(conf: dict[str, Any]) -> dict[str, Any]:
+    from app.services.cmdb import descubrimiento_vsphere
+    return descubrimiento_vsphere.probar(conf)
+
+
+#: Prueba de conexión de cada tipo y el paquete que necesita (PENDIENTE 47: k8s con k3s, vSphere con vcsim).
+#: Se resuelven al llamar (así los tests pueden sustituir `probar_kubernetes`).
+_PRUEBAS = {PROVIDER_K8S: (lambda conf: probar_kubernetes(conf), "kubernetes"),
+            PROVIDER_VSPHERE: (lambda conf: _probar_vsphere(conf), "pyvmomi")}
 
 
 def run_discovery_for_provider(db: Session, provider: CMDBDiscoveryProvider,

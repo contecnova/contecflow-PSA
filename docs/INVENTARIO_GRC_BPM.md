@@ -203,6 +203,12 @@ API, solo al log; el STT `whisper_local` con whisper.cpp funciona de verdad, as�
 servidor sin proveedor externo. Sin datos nuevos ni cambio de proceso (BPM igual); el uso y el coste siguen en
 `ai_usage_logs` (módulo `voice`). Pruebas: `tests/docker/test_stt_whisper_docker.py`, `tests/test_stt_respuestas_2026_12_09.py`.
 
+**Descubrimiento de vSphere probado contra vcsim (PENDIENTE 47, 09-12-2026, agente W2, sin migración).** Seguridad: el
+certificado del vCenter se verifica con la CA de la empresa (`ca_cert`, dentro de la conexión cifrada) en lugar de
+desactivar la verificación; la sesión se cierra siempre. Privilegios: la prueba de conexión es la ruta que ya existía
+(`cmdb.administrar`) y solo lee una máquina. Sin datos personales nuevos; los CI siguen el proceso de descubrimiento y
+reconciliación de siempre (BPM igual). Pruebas: `tests/docker/test_vsphere_vcsim_docker.py`, `tests/test_cmdb_vsphere_2026_12_09.py`.
+
 **Capacidades, privilegios y SoD (PENDIENTE 59, 09-12-2026, sin migración).** Revisión medida de toda la API
 (`scripts/revision_de_privilegios.py`, vigilante `tests/test_revision_de_privilegios_2026_12_09.py`): 3 168 pares;
 129 escrituras sin capacidad, todas con control de objeto; 55 lecturas sensibles abiertas (23 huecos); 70

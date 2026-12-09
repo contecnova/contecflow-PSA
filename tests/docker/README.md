@@ -15,13 +15,15 @@ docker compose -f tests/docker/docker-compose.yml down -v
 
 - Cada test se **salta** (no falla) si su emulador no escucha, así que la suite normal no necesita Docker.
 - Los puertos escuchan solo en `127.0.0.1`. Son 19093 (Alertmanager), 13993/13025 (GreenMail IMAPS/SMTP), 12222 (SSH),
-  16443 (k3s) y 18000 (Whisper).
+  16443 (k3s), 18989 (vcsim) y 18000 (Whisper).
 - Las imágenes van fijadas por versión y se bajan de `mirror.gcr.io`, el espejo de Docker Hub. Si tu Docker Hub no tiene
   límite, puedes quitar el prefijo.
 - Las credenciales del compose son solo de prueba (`clave-de-prueba`). No hay ningún secreto real.
 - El test de Alertmanager levanta un receptor en el puerto 18099 del equipo. El contenedor llega a él por
   `host.docker.internal` (`host-gateway`).
 - `tests/docker/salida/` (el kubeconfig de k3s, el modelo de Whisper) no va a git (`.gitignore`).
+- vSphere (`test_vsphere_vcsim_docker.py`): vcsim, el simulador de vCenter de govmomi, con usuario `contecflow`.
+  El test del certificado levanta un segundo vcsim con una CA y un certificado generados en el momento y lo borra.
 - STT (`test_stt_whisper_docker.py`): whisper.cpp `whisper-server` con `--inference-path /v1/audio/transcriptions`.
   El test de `whisper-cli` lo ejecuta con `docker run` sobre la misma imagen, con la carpeta temporal compartida.
   Si tu red no llega a `ghcr.io`, cualquier imagen de whisper.cpp con `build/bin/whisper-server` sirve:

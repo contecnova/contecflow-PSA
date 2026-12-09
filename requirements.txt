@@ -198,3 +198,5 @@ paramiko==5.0.0
 pywinrm==0.5.0
 # PENDIENTE 47 (09-12-2026): descubrimiento de Kubernetes de la CMDB (probado contra k3s). Se importa al usarlo.
 kubernetes==36.0.3
+# PENDIENTE 47 (09-12-2026, W2): descubrimiento de vSphere de la CMDB (probado contra vcsim). Sin dependencias.
+pyvmomi==9.1.2.0

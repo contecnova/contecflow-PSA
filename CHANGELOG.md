@@ -338,6 +338,14 @@ código listo para meter la credencial. Tabla medida en
   reintentan (reintentos comunes) en el STT `ia`, el `openai` y el servidor local de la base de conocimiento. La base de
   conocimiento también usa ahora las opciones y el JSON de `whisper-cli`. whisper.cpp se detecta por el nombre del binario o con el ajuste
   nuevo `WHISPER_LOCAL_TIPO`; el tiempo máximo es `WHISPER_LOCAL_TIMEOUT_SEGUNDOS`.
+- **Descubrimiento de vSphere probado contra vcsim** (el simulador de vCenter de VMware, en Docker; agente W2). Antes
+  no salía ninguna máquina contra vcsim (leer `runtime` entero falla en el cliente) y, contra un vCenter real, se
+  hacían varias llamadas por máquina y la sesión quedaba abierta si algo fallaba. Ahora se piden solo las propiedades
+  que se usan con el `PropertyCollector`, **por páginas** (`CONECTOR_TAM_PAGINA`, tope `CONECTOR_MAX_PAGINAS`), las
+  plantillas no cuentan como máquinas y la sesión se cierra siempre. El certificado del vCenter se puede verificar con
+  la CA de la empresa (`ca_cert` en la conexión, guardada cifrada) en vez de desactivar la verificación. La prueba de
+  conexión (`POST /sd/cmdb/discovery/providers/{id}/test`) vale ya para vSphere. `pyvmomi` entra en
+  `requirements.txt`. En el CI de un host, `cpu_model` es ahora el modelo de CPU (antes, los hercios).
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

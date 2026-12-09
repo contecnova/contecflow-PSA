@@ -44,6 +44,14 @@ services:
       K3S_KUBECONFIG_OUTPUT: /salida/kubeconfig.yaml
     ports: ["127.0.0.1:16443:6443"]
 
+  vcsim:
+    # Simulador oficial de vCenter (govmomi): API SOAP de vSphere con 1 centro de datos, 1 clúster,
+    # 3 hosts y 4 VM por host. Certificado propio autofirmado. PENDIENTE 47, agente W2.
+    image: mirror.gcr.io/vmware/vcsim:v0.56.2
+    command: ["-l", "0.0.0.0:8989", "-username", "contecflow", "-password", "clave-de-prueba",
+              "-dc", "1", "-cluster", "1", "-host", "3", "-vm", "4"]
+    ports: ["127.0.0.1:18989:8989"]
+
   whisper:
     # whisper.cpp `whisper-server` con la ruta de OpenAI (/v1/audio/transcriptions): lo usan el STT `ia`
     # (proveedor `stt_local` del centro de IA), el `openai` con OPENAI_API_URL apuntando aquí y el servidor
