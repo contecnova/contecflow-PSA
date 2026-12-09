@@ -55,6 +55,10 @@ class Entidad:
 class Esquema:
     entidades: dict[str, Entidad] = field(default_factory=dict)
     relaciones: tuple[Relacion, ...] = ()
+    #: Punto 41 (09-12-2026): las filas de catálogo de la empresa con que se construyó (`esquema_de`), para que el
+    #: catálogo de etiquetas y el enrutador no las vuelvan a leer en la misma petición. Vacías desde la semilla.
+    filas_entidades: tuple = field(default=(), compare=False, repr=False)
+    filas_columnas: tuple = field(default=(), compare=False, repr=False)
 
     def entidad(self, clave: str) -> Optional[Entidad]:
         return self.entidades.get((clave or "").lower())

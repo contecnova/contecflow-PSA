@@ -350,3 +350,37 @@ def test_el_portal_no_crece_con_los_datos(nombre, metodo, ruta, cuerpo, techo, c
     informar(nombre, medidas)
     assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
     assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"
+
+
+# ── Caso 3: motor analítico (coste por métrica de un panel) ────────────────────────────────────
+
+from tests.test_motor_analitico_f1 import motor  # noqa: E402,F401  (fixture: imputaciones, vistas y capa semántica)
+from tests.test_motor_analitico_f2 import _certificar, ajustes_f2  # noqa: E402,F401
+
+
+#: (nombre, método, ruta, cuerpo, techo). Consulta gobernada de una métrica del catálogo: 24 consultas antes (el
+#: catálogo de la empresa leído dos veces, la comprobación de siembra y la pregunta, el recibo y la métrica releídos
+#: tras confirmar) → 17. Las métricas del panel de BI (`/analytics/query`, sin su caché de respuesta) no crecían
+#: (9 y 19, lecturas en lote del horario): quedan vigiladas.
+RUTAS_DEL_MOTOR = [
+    ("motor_consultar", "post", "/api/v1/analitica/metricas/horas_imputadas/consultar",
+     {"consulta": {"metric": "horas_imputadas"}}, 17),
+    ("bi_carga_semanal", "get", "/api/v1/analytics/query/load_by_week?no_cache=true", None, 9),
+    ("bi_productividad", "get", "/api/v1/analytics/query/productivity_by_person?no_cache=true", None, 19),
+]
+
+
+@pytest.mark.parametrize("nombre,metodo,ruta,cuerpo,techo", RUTAS_DEL_MOTOR, ids=[r[0] for r in RUTAS_DEL_MOTOR])
+def test_el_coste_por_metrica_no_crece(nombre, metodo, ruta, cuerpo, techo, client, admin_token, motor, ajustes_f2):
+    _certificar(motor)
+    cabeceras = auth(admin_token)
+    kw = {"json": cuerpo} if cuerpo is not None else {}
+    medidas = []
+    for n, pref in ((2, "a"), (8, "b")):
+        sembrar(motor, 2 if pref == "a" else 6, pref)
+        q, seg, datos = medir_ruta(client, metodo, ruta, cabeceras, **kw)
+        medidas.append((n, q, seg))
+    volcar(nombre, datos)
+    informar(nombre, medidas)
+    assert medidas[0][1] == medidas[1][1], f"{nombre}: {medidas[0][1]} consultas con 2 y {medidas[1][1]} con 8"
+    assert medidas[1][1] <= techo, f"{nombre}: {medidas[1][1]} consultas, techo {techo}"

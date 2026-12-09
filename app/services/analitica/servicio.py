@@ -137,9 +137,13 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
                                  alcance=alcance.como_dict(), columnas=columnas, filas=filas,
                                  estado="ok" if filas else "vacio", ms=res.ms, idioma=idioma,
                                  conversacion_id=conversacion_id)
-        db.commit()
+        # Punto 41 (09-12-2026, caso 3 de RENDIMIENTO): la respuesta se monta ANTES de confirmar; después, cada
+        # objeto caducado (pregunta, recibo, métrica) se releía con una consulta (y en PostgreSQL, una transacción
+        # nueva con su contexto de empresa). El rastro de auditoría se confirma igual.
         r = _respuesta(fila, recibo, None, res, decision, alcance.como_dict(), {**meta, **extra}, avisos)
-        return legible(db, usuario, org, idioma, r, metrica=m, lim=lim) if presentar else r
+        r = legible(db, usuario, org, idioma, r, metrica=m, lim=lim) if presentar else r
+        db.commit()
+        return r
 
     esquema = esquema_de(db, org)
     contexto = contexto_de(esquema, org, caps, alcance, lim.filas_max)
@@ -148,7 +152,7 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
     previo = compilar(definicion, consulta, esquema, dialecto="postgres", filas_max=lim.filas_max, visibles=visibles)
     meta["uniones"] = previo.uniones
     decision = enrutar(db, org, previo.entidades, previo.ventana, frescura_max_min=frescura_max_min,
-                       preferencia=preferencia)
+                       preferencia=preferencia, filas_entidades=esquema.filas_entidades)
 
     def fuente(dialecto: str):
         return compilar(definicion, consulta, esquema, dialecto=dialecto, filas_max=lim.filas_max,
@@ -168,9 +172,12 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
                              alcance=alcance.como_dict(), columnas=res.columnas, filas=res.filas,
                              estado="ok" if res.filas else "vacio", ms=int((time.monotonic() - inicio) * 1000),
                              idioma=idioma, conversacion_id=conversacion_id)
-    db.commit()
+    # Punto 41: la respuesta antes de confirmar (ver la rama de las calculadas).
     r = _respuesta(fila, recibo, seguro, res, decision, alcance.como_dict(), meta, avisos)
-    return legible(db, usuario, org, idioma, r, metrica=m, esquema=esquema, contexto=contexto, lim=lim)         if presentar else r
+    r = legible(db, usuario, org, idioma, r, metrica=m, esquema=esquema, contexto=contexto, lim=lim) \
+        if presentar else r
+    db.commit()
+    return r
 
 
 def ejecutar_sql(db: Session, usuario, sql: str, *, org_id: Optional[str] = None, canal: str = "api",

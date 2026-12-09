@@ -45,12 +45,16 @@ def legibles_de_semilla() -> dict[str, tuple[str, ...]]:
 def esquema_de(db: Session, org: str) -> Esquema:
     """El esquema semántico vigente de la empresa (siembra la primera vez)."""
     from app.services.analitica.catalogo.semilla import asegurar
-    asegurar(db, org)
     entidades = db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org).all()
+    if not entidades:
+        # Punto 41 (09-12-2026): la siembra se comprueba con esta misma lectura (antes, una consulta más siempre).
+        asegurar(db, org)
+        entidades = db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org).all()
     por_id = {e.id: e for e in entidades}
     columnas: dict[str, list] = {}
-    for c in db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org).order_by(
-            AnaliticaColumna.columna):
+    filas_columnas = db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org).order_by(
+        AnaliticaColumna.columna).all()
+    for c in filas_columnas:
         columnas.setdefault(c.entidad_id, []).append(Columna(c.columna, c.tipo, c.sensibilidad, c.capacidad_requerida,
                                                              bool(c.visible)))
     legibles = legibles_de_semilla()
@@ -63,7 +67,7 @@ def esquema_de(db: Session, org: str) -> Esquema:
         o, d = por_id.get(r.entidad_origen_id), por_id.get(r.entidad_destino_id)
         if o and d:
             relaciones.append(Relacion(o.clave, r.columna_origen, d.clave, r.columna_destino, bool(r.admite_nulos)))
-    return Esquema(salida, tuple(relaciones))
+    return Esquema(salida, tuple(relaciones), filas_entidades=tuple(entidades), filas_columnas=tuple(filas_columnas))
 
 
 # ── Serialización ─────────────────────────────────────────────────────────────

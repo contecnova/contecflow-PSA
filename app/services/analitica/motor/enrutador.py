@@ -141,12 +141,17 @@ def umbrales_de(db, org_id: str) -> Umbrales:
 
 
 def enrutar(db, org_id: str, entidades: list[str], ventana, *, frescura_max_min: Optional[int] = None,
-            preferencia: str = "auto") -> Decision:
+            preferencia: str = "auto", filas_entidades: tuple = ()) -> Decision:
+    """`filas_entidades`: las del catálogo de la empresa ya leídas en esta petición (`Esquema.filas_entidades`);
+    sin ellas se leen aquí (punto 41, 09-12-2026: una consulta menos por métrica)."""
     from app.models.analitica import AnaliticaEntidad
     from app.services.analitica.motor import almacen
     principal = "postgres" if db.get_bind().dialect.name == "postgresql" else db.get_bind().dialect.name
-    filas = (db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org_id,
-                                               AnaliticaEntidad.clave.in_(entidades)).all()) if entidades else []
+    if filas_entidades:
+        filas = [f for f in filas_entidades if f.organization_id == org_id and f.clave in set(entidades or ())]
+    else:
+        filas = (db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org_id,
+                                                   AnaliticaEntidad.clave.in_(entidades)).all()) if entidades else []
     estados = [EstadoEntidad(f.clave, f.almacen_estado, f.almacen_cargado_en, f.almacen_completa_en, f.almacen_filas)
                for f in filas]
     abrible = False

@@ -71,9 +71,18 @@ reservas, planes, licencias y contratos enlazados). Respuesta guardada antes y d
 | 4 | `GET /activity/projects/{id}/health` | 20 → 20 | 14 → 14 | El mismo cálculo (el proyecto se leía tres veces) |
 | 4 | `POST /portal/ai-chat` (asistente del portal) | 42 → 51 | 36 → 36 | Proyectos por columnas y tareas contadas con `GROUP BY` (antes, tareas enteras con imputaciones y comentarios por proyecto) |
 | 4 | `GET /dashboard/kpis` (en frío) · `/dashboard/projects-health` · `/enterprise/revenue-forecast/portfolio` · `GET /sd/catalog` · `GET /portal/dashboard` | 15 · 5 · 6 · 25 · 7, sin crecer | igual | No crecen con los datos sembrados; quedan vigiladas. Las cifras de producción del inventario (23–73) incluyen el coste fijo de la petición (caso 1) y monedas distintas en la cartera, que aquí no se siembran |
+| 3 | `POST /analitica/metricas/{clave}/consultar` (coste por métrica de un panel) | 24 → 24 | 17 → 17 | El catálogo de etiquetas y el enrutador reutilizan las filas que ya leyó `esquema_de` (antes, entidades y columnas otra vez); la siembra se comprueba con la misma lectura; la respuesta se monta antes de confirmar (antes se releían pregunta, recibo y métrica caducados, y en PostgreSQL con una transacción nueva y su contexto de empresa) |
+| 3 | `GET /analytics/query/load_by_week` · `productivity_by_person` (sin caché) | 9 · 19, sin crecer | igual | Lecturas en lote; quedan vigiladas |
 
 Caso 7, además: el panel SLA, la antigüedad y el wallboard daban **500 en SQLite** con cualquier ticket con
 vencimiento (fecha guardada sin zona comparada con la hora con zona). Arreglado (las fechas sin zona se leen como
 UTC, `timeutil.as_utc`) antes de medir; en PostgreSQL no cambia nada. En esas tres respuestas solo cambian, entre
 la pasada de antes y la de después, los campos que dependen de la hora de la siembra (`sla_due`, edades y minutos).
+
+Caso 3, lo que **no** se hizo y por qué (medido): de las 17 consultas de una métrica gobernada, 5 son el coste fijo
+de la petición (autenticación y sesión, caso 1), 1 es la propia consulta de la métrica (más 2 `PRAGMA` en SQLite) y 5
+son el rastro obligatorio (pregunta, recibo, auditoría encadenada). Una caché del resultado ahorraría solo la
+consulta de la métrica y no puede saltarse el rastro; la llamada por lotes de un panel ahorraría las 5 fijas por
+métrica, que es el caso 1 (una sola sesión por petición) y un cambio del frontend (`useCifraDelCatalogo`): queda
+para el caso 1.
 

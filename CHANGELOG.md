@@ -72,6 +72,9 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   enlazados en una consulta (antes, una por enlace; la ficha pasaba de 22 a 34 consultas con 8 enlaces, ahora 20
   fijas). Salud de la cartera: de unas 9 consultas por proyecto (94 con 14 proyectos) a 11 fijas. Asistente del
   portal: las tareas de los proyectos del cliente contadas, no cargadas (51 → 36).
+- **Motor analítico (caso 3).** Cada métrica gobernada de un panel pasa de 24 a 17 consultas: el catálogo de la
+  empresa se lee una vez por petición y la respuesta se prepara antes de confirmar el rastro (pregunta, recibo y
+  auditoría se guardan igual).
 
 ## BPM: las 29 plantillas del frontend sin sembrar, resueltas (PENDIENTE 38, 09-12-2026)
 

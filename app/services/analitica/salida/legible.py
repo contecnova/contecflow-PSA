@@ -177,13 +177,17 @@ def catalogo(db, org: str, idioma: str, esquema=None, metricas: Optional[list] =
     cat = Catalogo(idioma=idioma, esquema=esquema)
     try:
         from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
-        entidades = db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org).all()
+        # Punto 41 (09-12-2026, caso 3 de RENDIMIENTO): las filas que ya leyó `esquema_de` en esta petición.
+        filas_e = getattr(esquema, "filas_entidades", ()) if esquema is not None else ()
+        entidades = list(filas_e) if filas_e else \
+            db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org).all()
         por_id = {}
         for e in entidades:
             cat.entidades[e.clave] = {"etiqueta": texto(e.etiqueta_i18n, idioma) or _humanizar(e.clave),
                                       "vista": e.vista}
             por_id[e.id] = e.clave
-        for c in db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org):
+        filas_c = getattr(esquema, "filas_columnas", ()) if filas_e else ()
+        for c in (filas_c or db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org)):
             clave = por_id.get(c.entidad_id)
             if clave is None:
                 continue
