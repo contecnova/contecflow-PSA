@@ -49,39 +49,55 @@ def tipos(db: Session, usuario, idioma: str = "es", solo_activos: bool = False) 
     return [tipo_dict(t, idioma, flujos) for t in q.order_by(DemandRequestType.sort_order, DemandRequestType.name)]
 
 
-def guardar_tipo(db: Session, usuario, datos: dict, tipo_id: Optional[str] = None) -> dict:
-    from app.models.demanda import DemandFlow, DemandRequestType
-    from app.services.audit import audit_log
-    org = _org(usuario)
+def _tipo_a_guardar(db: Session, org, datos: dict, tipo_id: Optional[str]):
+    """(tipo, foto previa para la auditoría): el existente de la empresa o uno nuevo con su clave."""
+    from app.models.demanda import DemandRequestType
     if tipo_id:
         t = db.query(DemandRequestType).filter(DemandRequestType.id == tipo_id,
                                                DemandRequestType.organization_id == org).first()
         if t is None:
             raise error(404, "dem_tipo_no_encontrado")
-        previo = tipo_dict(t)
-    else:
-        if not datos.get("key"):
-            raise error(422, "campo_obligatorio", campo="key")
-        t = DemandRequestType(organization_id=org)
-        previo = None
-    if "key" in datos and datos["key"] != t.key:
-        if db.query(DemandRequestType.id).filter(DemandRequestType.organization_id == org,
-                                                 DemandRequestType.key == datos["key"],
-                                                 DemandRequestType.id != (t.id or "")).first():
-            raise error(409, "dem_tipo_clave_duplicada", clave=datos["key"])
-        t.key = datos["key"]
-    if datos.get("flow_id") and not db.query(DemandFlow.id).filter(DemandFlow.id == datos["flow_id"],
-                                                                    DemandFlow.organization_id == org).first():
-        raise error(404, "dem_flujo_no_encontrado")
-    for campo in ("description", "requires_project", "allows_standalone", "flow_id", "sort_order", "is_active"):
-        if campo in datos:
-            setattr(t, campo, datos[campo])
+        return t, tipo_dict(t)
+    if not datos.get("key"):
+        raise error(422, "campo_obligatorio", campo="key")
+    return DemandRequestType(organization_id=org), None
+
+
+def _poner_clave(db: Session, org, t, datos: dict) -> None:
+    """La clave nueva, si cambia y no la usa otro tipo de la empresa."""
+    from app.models.demanda import DemandRequestType
+    if "key" not in datos or datos["key"] == t.key:
+        return
+    if db.query(DemandRequestType.id).filter(DemandRequestType.organization_id == org,
+                                             DemandRequestType.key == datos["key"],
+                                             DemandRequestType.id != (t.id or "")).first():
+        raise error(409, "dem_tipo_clave_duplicada", clave=datos["key"])
+    t.key = datos["key"]
+
+
+def _poner_nombre(t, datos: dict) -> None:
+    """Nombres por idioma y el nombre de respaldo (el dado, el del idioma de respaldo o la clave)."""
     if "name_i18n" in datos and isinstance(datos["name_i18n"], dict):
         t.name_i18n = json.dumps(datos["name_i18n"], ensure_ascii=False)
     if datos.get("name") or (isinstance(datos.get("name_i18n"), dict) and datos["name_i18n"].get(IDIOMA_DE_RESPALDO)):
         t.name = (datos.get("name") or datos["name_i18n"][IDIOMA_DE_RESPALDO])[:200]
     if not t.name:
         t.name = t.key
+
+
+def guardar_tipo(db: Session, usuario, datos: dict, tipo_id: Optional[str] = None) -> dict:
+    from app.models.demanda import DemandFlow
+    from app.services.audit import audit_log
+    org = _org(usuario)
+    t, previo = _tipo_a_guardar(db, org, datos, tipo_id)
+    _poner_clave(db, org, t, datos)
+    if datos.get("flow_id") and not db.query(DemandFlow.id).filter(DemandFlow.id == datos["flow_id"],
+                                                                    DemandFlow.organization_id == org).first():
+        raise error(404, "dem_flujo_no_encontrado")
+    for campo in ("description", "requires_project", "allows_standalone", "flow_id", "sort_order", "is_active"):
+        if campo in datos:
+            setattr(t, campo, datos[campo])
+    _poner_nombre(t, datos)
     if "channels" in datos:
         t.channels = json.dumps([c for c in datos["channels"] or [] if c in D.CANALES])
     if "scopes" in datos:

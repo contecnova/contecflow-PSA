@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -273,10 +274,33 @@ def acciones_posibles(db: Session, req, actor: Actor, f: dict, p: dict, estados:
     return lista
 
 
-def decidir(db: Session, req, actor: Actor, paso_clave: str, decision: str, *,
-            destino: Optional[str] = None, justificacion: Optional[str] = None,
-            desde_bandeja: bool = False) -> None:
-    """Una decisión sobre un paso de la fase actual. Commitea."""
+@dataclass
+class _Decision:
+    """Lo que ya se ha comprobado de una decisión y necesita cada forma de aplicarla."""
+    db: Session
+    req: object
+    actor: Actor
+    defn: dict
+    f: dict
+    p: dict
+    st: object
+    paso_clave: str
+    decision: str
+    destino: Optional[str]
+    justificacion: Optional[str]
+    es_bypass: bool
+
+    @property
+    def clave_fase(self) -> str:
+        return self.f["key"]
+
+    @property
+    def nombre_de_aprobar(self) -> str:
+        return "complete" if self.p.get("mode") == "task" else "approve"
+
+
+def _paso_pendiente(db: Session, req, paso_clave: str) -> tuple[dict, dict, dict, object]:
+    """(definición, fase, paso, estado) del paso si se puede decidir ahora; si no, el error."""
     if req.status not in ("in_progress", "on_hold"):
         raise error(409, "dem_estado_no_permite", estado=req.status)
     defn = flujo_de(req)
@@ -289,110 +313,176 @@ def decidir(db: Session, req, actor: Actor, paso_clave: str, decision: str, *,
     if st is None or st.status != "pending" or not paso_activo(f, estados, paso_clave):
         # Sin ids a la vista (30-11-2026): el paso por su nombre, no por su clave interna.
         raise error(409, "dem_paso_ya_decidido", paso=D.nombre(p.get("name")) or "—")
+    return defn, f, p, st
+
+
+def _decision_permitida(req, f: dict, decision: str) -> str:
+    """La decisión normalizada («complete» es «approve») si la fase y el estado la admiten."""
     if decision == "complete":
         decision = "approve"
     permitidas = ["approve" if d == "complete" else d for d in D.decisiones(f)]
     if decision not in permitidas or (req.status == "on_hold" and decision not in ("approve", "reject")):
         raise error(422, "dem_decision_no_permitida", decision=decision)
-    if not desde_bandeja:
-        if st.approval_request_id:
-            from app.services.approval_engine import fuentes
-            if fuentes.estado(db, TIPO_DE_APROBACION, st.id) == "pending":
-                raise error(409, "dem_paso_en_bandeja")
-        if not es_responsable(db, actor, req, p, f):
-            raise error(403, "dem_no_eres_responsable")
-    exigir_segregacion(db, actor, req, f)
+    return decision
+
+
+def _exigir_responsable(db: Session, req, actor: Actor, f: dict, p: dict, st) -> None:
+    """Fuera de la bandeja: el paso no puede estar delegado en ella y el actor debe ser responsable."""
+    if st.approval_request_id:
+        from app.services.approval_engine import fuentes
+        if fuentes.estado(db, TIPO_DE_APROBACION, st.id) == "pending":
+            raise error(409, "dem_paso_en_bandeja")
+    if not es_responsable(db, actor, req, p, f):
+        raise error(403, "dem_no_eres_responsable")
+
+
+def _es_bypass(req, f: dict, decision: str) -> bool:
     es_bypass = decision == "fast_track" and bool(req.committee_required)
     if es_bypass and not (f.get("gate") or {}).get("allow_bypass", True):
         raise error(409, "dem_bypass_no_permitido")
-    _exigir_justificacion(decision, justificacion, es_bypass)
-    if decision in ("approve", "fast_track", "to_committee"):
-        faltan = D.faltan(datos_de(req), f.get("required_fields") or [], req.title)
-        if faltan:
-            raise error(422, "dem_campos_obligatorios", campos=", ".join(faltan))
-    momento = ahora()
-    clave_fase = f["key"]
+    return es_bypass
 
-    if decision in ("approve", "reject") and p.get("quorum") in ("all", "majority") \
-            and (p.get("assignee") or {}).get("type") in ("group", "committee") and actor.kind == "user":
-        votos = jload(st.votes, [])
-        if any(v.get("user_id") == actor.id for v in votos):
-            raise error(409, "dem_ya_votaste")
-        votos.append({"user_id": actor.id, "name": actor.nombre, "decision": decision,
-                      "note": justificacion, "at": momento.isoformat()})
-        st.votes = json.dumps(votos, ensure_ascii=False)
-        necesarias, a_favor, en_contra, n = _recuento(db, p, votos)
-        from app.services.flujos_comunes import aprobaciones as A
-        cuenta = A.recuento((v.get("decision") for v in votos), necesarias=necesarias, miembros=n)
-        if cuenta.estado == A.PENDIENTE:
-            registrar(db, req, actor, "vote_" + decision, desde=clave_fase, hacia=clave_fase, paso=paso_clave,
-                      justificacion=justificacion, estado_previo=req.status,
-                      datos={"a_favor": a_favor, "en_contra": en_contra, "necesarias": necesarias})
+
+def _exigir_campos(req, f: dict, decision: str) -> None:
+    if decision not in ("approve", "fast_track", "to_committee"):
+        return
+    faltan = D.faltan(datos_de(req), f.get("required_fields") or [], req.title)
+    if faltan:
+        raise error(422, "dem_campos_obligatorios", campos=", ".join(faltan))
+
+
+def _es_voto(actor: Actor, p: dict, decision: str) -> bool:
+    """Aprobar o rechazar en un paso de grupo o comité con quórum «all» o «majority» es un voto."""
+    return decision in ("approve", "reject") and p.get("quorum") in ("all", "majority") \
+        and (p.get("assignee") or {}).get("type") in ("group", "committee") and actor.kind == "user"
+
+
+def _votar(c: _Decision, momento: datetime) -> Optional[str]:
+    """Anota el voto. Con el quórum resuelto da la decisión final; si aún falta, registra y da None."""
+    votos = jload(c.st.votes, [])
+    if any(v.get("user_id") == c.actor.id for v in votos):
+        raise error(409, "dem_ya_votaste")
+    votos.append({"user_id": c.actor.id, "name": c.actor.nombre, "decision": c.decision,
+                  "note": c.justificacion, "at": momento.isoformat()})
+    c.st.votes = json.dumps(votos, ensure_ascii=False)
+    necesarias, a_favor, en_contra, n = _recuento(c.db, c.p, votos)
+    from app.services.flujos_comunes import aprobaciones as A
+    cuenta = A.recuento((v.get("decision") for v in votos), necesarias=necesarias, miembros=n)
+    if cuenta.estado == A.PENDIENTE:
+        registrar(c.db, c.req, c.actor, "vote_" + c.decision, desde=c.clave_fase, hacia=c.clave_fase,
+                  paso=c.paso_clave, justificacion=c.justificacion, estado_previo=c.req.status,
+                  datos={"a_favor": a_favor, "en_contra": en_contra, "necesarias": necesarias})
+        return None
+    return "approve" if cuenta.estado == A.APROBADO else "reject"
+
+
+def _aplicar_aprobar(c: _Decision) -> None:
+    """Aprueba el paso; si quedan pasos obligatorios pendientes sigue en la fase, si no pasa a la siguiente."""
+    c.st.status = "done" if c.p.get("mode") == "task" else "approved"
+    estados = estados_de_la_ronda(c.db, c.req)
+    pendientes = [s for s in estados if s.status == "pending"
+                  and not (D.paso(c.f, s.step_key) or {}).get("optional")]
+    if pendientes:
+        registrar(c.db, c.req, c.actor, c.nombre_de_aprobar, desde=c.clave_fase,
+                  hacia=c.clave_fase, paso=c.paso_clave, justificacion=c.justificacion, estado_previo=c.req.status)
+        _activar(c.db, c.req, c.f, c.actor)
+        from app.services.demanda import avisos
+        avisos.emitir(c.db, c.req, "decision", c.f)
+        return
+    destino_ = D.resolver_destino(c.defn, c.clave_fase,
+                                  (c.f.get("targets") or {}).get("approve") or c.f.get("on_approve"), "next")
+    entrar_en_fase(c.db, c.req, destino_, c.actor, c.nombre_de_aprobar,
+                   justificacion=c.justificacion, paso=c.paso_clave)
+
+
+def _aplicar_rechazar(c: _Decision) -> None:
+    c.st.status = "rejected"
+    _cancelar_bandeja(c.db, c.req, "cancelled", "Fase rechazada")
+    destino_ = D.resolver_destino(c.defn, c.clave_fase,
+                                  (c.f.get("targets") or {}).get("reject") or c.f.get("on_reject"), D.FIN_RECHAZADA)
+    entrar_en_fase(c.db, c.req, destino_, c.actor, "reject", justificacion=c.justificacion, paso=c.paso_clave)
+
+
+def _aplicar_devolver(c: _Decision) -> None:
+    posibles = D.destinos_de_devolucion(c.defn, c.f)
+    if c.destino not in posibles:
+        raise error(422, "dem_destino_no_valido", destino=c.destino or "")
+    c.st.status = "returned"
+    _cancelar_bandeja(c.db, c.req, "cancelled", "Devuelta a otra fase")
+    entrar_en_fase(c.db, c.req, c.destino, c.actor, "return", justificacion=c.justificacion, paso=c.paso_clave)
+
+
+def _aplicar_saltar(c: _Decision) -> None:
+    c.st.status = "skipped"
+    _cancelar_bandeja(c.db, c.req, "cancelled", "Fase saltada")
+    destino_ = c.destino if c.destino and D.fase(c.defn, c.destino) else D.siguiente(c.defn, c.clave_fase)
+    entrar_en_fase(c.db, c.req, destino_, c.actor, "skip", justificacion=c.justificacion, paso=c.paso_clave,
+                   bypass=True)
+
+
+def _aplicar_pedir_informacion(c: _Decision) -> None:
+    pedir_informacion(c.db, c.req, c.actor, c.paso_clave, c.justificacion)
+    c.st.decided_by = None
+    c.st.decided_at = None
+
+
+def _aplicar_retener(c: _Decision) -> None:
+    estado_previo = c.req.status
+    c.req.status = "on_hold"
+    c.st.decided_by = None
+    c.st.decided_at = None
+    registrar(c.db, c.req, c.actor, "hold", desde=c.clave_fase, hacia=c.clave_fase, paso=c.paso_clave,
+              justificacion=c.justificacion, estado_previo=estado_previo)
+
+
+def _aplicar_puerta(c: _Decision) -> None:
+    """«fast_track» sale por la rama sin comité de la puerta; «to_committee», por la del comité."""
+    c.st.status = "approved"
+    g = c.f.get("gate") or {}
+    destino_ = g.get("if_false") if c.decision == "fast_track" else g.get("if_true")
+    destino_ = D.resolver_destino(c.defn, c.clave_fase, destino_, "next")
+    entrar_en_fase(c.db, c.req, destino_, c.actor, c.decision, justificacion=c.justificacion, paso=c.paso_clave,
+                   bypass=c.es_bypass,
+                   datos_extra={"committee_required": c.req.committee_required,
+                                "reasons": jload(c.req.committee_reasons, [])})
+
+
+_APLICAR = {"approve": _aplicar_aprobar, "reject": _aplicar_rechazar, "return": _aplicar_devolver,
+            "skip": _aplicar_saltar, "request_info": _aplicar_pedir_informacion, "hold": _aplicar_retener,
+            "fast_track": _aplicar_puerta, "to_committee": _aplicar_puerta}
+
+
+def decidir(db: Session, req, actor: Actor, paso_clave: str, decision: str, *,
+            destino: Optional[str] = None, justificacion: Optional[str] = None,
+            desde_bandeja: bool = False) -> None:
+    """Una decisión sobre un paso de la fase actual. Commitea."""
+    defn, f, p, st = _paso_pendiente(db, req, paso_clave)
+    decision = _decision_permitida(req, f, decision)
+    if not desde_bandeja:
+        _exigir_responsable(db, req, actor, f, p, st)
+    exigir_segregacion(db, actor, req, f)
+    es_bypass = _es_bypass(req, f, decision)
+    _exigir_justificacion(decision, justificacion, es_bypass)
+    _exigir_campos(req, f, decision)
+    momento = ahora()
+    c = _Decision(db=db, req=req, actor=actor, defn=defn, f=f, p=p, st=st, paso_clave=paso_clave,
+                  decision=decision, destino=destino, justificacion=justificacion, es_bypass=es_bypass)
+
+    if _es_voto(actor, p, decision):
+        decision = _votar(c, momento)
+        if decision is None:
             db.commit()
             return
-        decision = "approve" if cuenta.estado == A.APROBADO else "reject"
+        c.decision = decision
 
     st.decided_by = actor.id if actor.kind == "user" else None
     st.decided_at = momento
     st.note = justificacion
     if req.status == "on_hold":
         req.status = "in_progress"
-
-    if decision == "approve":
-        st.status = "done" if p.get("mode") == "task" else "approved"
-        estados = estados_de_la_ronda(db, req)
-        pendientes = [s for s in estados if s.status == "pending"
-                      and not (D.paso(f, s.step_key) or {}).get("optional")]
-        if pendientes:
-            registrar(db, req, actor, "complete" if p.get("mode") == "task" else "approve", desde=clave_fase,
-                      hacia=clave_fase, paso=paso_clave, justificacion=justificacion, estado_previo=req.status)
-            _activar(db, req, f, actor)
-            from app.services.demanda import avisos
-            avisos.emitir(db, req, "decision", f)
-            db.commit()
-            return
-        destino_ = D.resolver_destino(defn, clave_fase, (f.get("targets") or {}).get("approve") or f.get("on_approve"),
-                                      "next")
-        entrar_en_fase(db, req, destino_, actor, "complete" if p.get("mode") == "task" else "approve",
-                       justificacion=justificacion, paso=paso_clave)
-    elif decision == "reject":
-        st.status = "rejected"
-        _cancelar_bandeja(db, req, "cancelled", "Fase rechazada")
-        destino_ = D.resolver_destino(defn, clave_fase, (f.get("targets") or {}).get("reject") or f.get("on_reject"),
-                                      D.FIN_RECHAZADA)
-        entrar_en_fase(db, req, destino_, actor, "reject", justificacion=justificacion, paso=paso_clave)
-    elif decision == "return":
-        posibles = D.destinos_de_devolucion(defn, f)
-        if destino not in posibles:
-            raise error(422, "dem_destino_no_valido", destino=destino or "")
-        st.status = "returned"
-        _cancelar_bandeja(db, req, "cancelled", "Devuelta a otra fase")
-        entrar_en_fase(db, req, destino, actor, "return", justificacion=justificacion, paso=paso_clave)
-    elif decision == "skip":
-        st.status = "skipped"
-        _cancelar_bandeja(db, req, "cancelled", "Fase saltada")
-        destino_ = destino if destino and D.fase(defn, destino) else D.siguiente(defn, clave_fase)
-        entrar_en_fase(db, req, destino_, actor, "skip", justificacion=justificacion, paso=paso_clave, bypass=True)
-    elif decision == "request_info":
-        pedir_informacion(db, req, actor, paso_clave, justificacion)
-        st.decided_by = None
-        st.decided_at = None
-    elif decision == "hold":
-        estado_previo = req.status
-        req.status = "on_hold"
-        st.decided_by = None
-        st.decided_at = None
-        registrar(db, req, actor, "hold", desde=clave_fase, hacia=clave_fase, paso=paso_clave,
-                  justificacion=justificacion, estado_previo=estado_previo)
-    elif decision in ("fast_track", "to_committee"):
-        st.status = "approved"
-        g = f.get("gate") or {}
-        destino_ = g.get("if_false") if decision == "fast_track" else g.get("if_true")
-        destino_ = D.resolver_destino(defn, clave_fase, destino_, "next")
-        entrar_en_fase(db, req, destino_, actor, decision, justificacion=justificacion, paso=paso_clave,
-                       bypass=es_bypass,
-                       datos_extra={"committee_required": req.committee_required,
-                                    "reasons": jload(req.committee_reasons, [])})
+    aplicar = _APLICAR.get(decision)
+    if aplicar is not None:
+        aplicar(c)
     db.commit()
 
 

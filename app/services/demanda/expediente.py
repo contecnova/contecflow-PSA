@@ -144,20 +144,10 @@ def _tipo(db: Session, org_id: Optional[str], clave: str):
     return t, f
 
 
-def crear(db: Session, actor: Actor, origen: str, datos: dict, *, org_id: Optional[str],
-          proyectos_permitidos: Optional[list] = None) -> object:
-    """Alta de un expediente desde un canal. Commitea. Devuelve el expediente."""
-    from app.models.demanda import DemandRequest
+def _alcance_permitido(db: Session, t, datos: dict, proyecto_id: Optional[str], org_id: Optional[str],
+                       proyectos_permitidos: Optional[list]) -> str:
+    """El alcance del expediente si el tipo lo admite y, con proyecto, si el actor tiene acceso a él."""
     from app.models.project import Project
-    from app.services.numbering import next_numbered_code
-    t, flujo = _tipo(db, org_id, datos.get("type_key") or "")
-    canales = jload(t.channels, [])
-    if CANAL_DE_ORIGEN.get(origen) not in canales:
-        raise error(403, "dem_canal_no_disponible", canal=origen)
-    titulo = (datos.get("title") or "").strip()
-    if len(titulo) < 3:
-        raise error(422, "campo_obligatorio", campo="title")
-    proyecto_id = datos.get("project_id") or None
     alcances = jload(t.scopes, []) or (["project"] if t.requires_project else ["project", "none"])
     alcance = datos.get("scope_kind") or ("project" if proyecto_id else "none")
     if alcance not in alcances and not (alcance == "none" and t.allows_standalone):
@@ -170,13 +160,35 @@ def crear(db: Session, actor: Actor, origen: str, datos: dict, *, org_id: Option
         p = db.query(Project).filter(Project.id == proyecto_id).first()
         if p is None or (org_id and p.organization_id not in (org_id, None)):
             raise error(403, "dem_sin_acceso_proyecto")
-    solicitante_id = None
-    if actor.kind == "user":
-        solicitante_id = actor.id
-        if datos.get("requester_user_id") and datos["requester_user_id"] != actor.id:
-            if not puede_gestionar(actor):
-                raise error(403, "capacidad_requerida", capacidad="demanda.gestionar")
-            solicitante_id = datos["requester_user_id"]
+    return alcance
+
+
+def _solicitante(actor: Actor, datos: dict) -> Optional[str]:
+    """Usuario solicitante: el propio operador, u otro si quien da de alta gestiona la demanda."""
+    if actor.kind != "user":
+        return None
+    if datos.get("requester_user_id") and datos["requester_user_id"] != actor.id:
+        if not puede_gestionar(actor):
+            raise error(403, "capacidad_requerida", capacidad="demanda.gestionar")
+        return datos["requester_user_id"]
+    return actor.id
+
+
+def crear(db: Session, actor: Actor, origen: str, datos: dict, *, org_id: Optional[str],
+          proyectos_permitidos: Optional[list] = None) -> object:
+    """Alta de un expediente desde un canal. Commitea. Devuelve el expediente."""
+    from app.models.demanda import DemandRequest
+    from app.services.numbering import next_numbered_code
+    t, flujo = _tipo(db, org_id, datos.get("type_key") or "")
+    canales = jload(t.channels, [])
+    if CANAL_DE_ORIGEN.get(origen) not in canales:
+        raise error(403, "dem_canal_no_disponible", canal=origen)
+    titulo = (datos.get("title") or "").strip()
+    if len(titulo) < 3:
+        raise error(422, "campo_obligatorio", campo="title")
+    proyecto_id = datos.get("project_id") or None
+    alcance = _alcance_permitido(db, t, datos, proyecto_id, org_id, proyectos_permitidos)
+    solicitante_id = _solicitante(actor, datos)
     with db.no_autoflush:
         codigo = next_numbered_code(db, "demand_request", prefix="DEM", padding=4)
     req = DemandRequest(

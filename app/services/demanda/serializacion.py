@@ -66,8 +66,82 @@ def _campo_dict(c: dict, idioma: str, editables: list, requeridos: list) -> dict
             "required_now": c["key"] in requeridos}
 
 
+def _estado_de_fase(req, f: dict, i: int, i_actual: int, ultimos: list) -> str:
+    """Estado de la fase en la ficha según los pasos de su última ronda."""
+    if f["key"] == req.current_phase_key and req.status in ("in_progress", "pending_info", "on_hold"):
+        return "current"
+    if ultimos and all(s.status in ("approved", "done") for s in ultimos):
+        return "done"
+    if ultimos and any(s.status == "skipped" for s in ultimos):
+        return "skipped"
+    if ultimos and any(s.status == "rejected" for s in ultimos):
+        return "rejected"
+    if i_actual >= 0 and i < i_actual and not ultimos:
+        return "skipped"
+    return "pending"
+
+
+def _acciones_del_paso(db: Session, req, actor: Actor, f: dict, p: dict, actuales: list) -> list:
+    """Lo que el actor puede decidir en el paso: el operador en la fase actual; el cliente, solo en
+    los pasos asignados al solicitante de la fase actual."""
+    if f["key"] != req.current_phase_key:
+        return []
+    if actor.kind != "client" or (p.get("assignee") or {}).get("type") == "requester":
+        return acciones_posibles(db, req, actor, f, p, actuales)
+    return []
+
+
+def _paso_dict(p: dict, st, puede: list, cliente: bool, nombres: dict, idioma: str) -> dict:
+    item = {"key": p["key"], "name": D.nombre(p.get("name"), idioma), "mode": p.get("mode", "approval"),
+            "status": st.status if st else None, "can_decide": bool(puede), "decisions": puede}
+    if cliente:
+        return item
+    asignado = p.get("assignee") or {}
+    item.update({"assignee_label": asignado.get("label") or asignado.get("type"),
+                 "assignee": p.get("assignee"), "quorum": p.get("quorum", "any")})
+    if st:
+        item.update({"decided_by_name": nombres.get(st.decided_by), "decided_at": st.decided_at, "note": st.note,
+                     "votes": jload(st.votes, []), "approval_request_id": st.approval_request_id})
+    else:
+        item.update({"decided_by_name": None, "decided_at": None, "note": None, "votes": [],
+                     "approval_request_id": None})
+    return item
+
+
+def _fases(db: Session, req, actor: Actor, defn: dict, idioma: str) -> list[dict]:
+    """Las fases del flujo con su estado y sus pasos (el cliente solo ve los que puede decidir)."""
+    from app.models.demanda import DemandStepState
+    cliente = actor.kind == "client"
+    estados = db.query(DemandStepState).filter(DemandStepState.request_id == req.id).all()
+    nombres = _nombres_de_usuario(db, {s.decided_by for s in estados})
+    actuales = estados_de_la_ronda(db, req) if req.current_phase_key else []
+    i_actual = D.indice(defn, req.current_phase_key)
+    fases = []
+    for i, f in enumerate(D.fases(defn)):
+        de_la_fase = [s for s in estados if s.phase_key == f["key"]]
+        ronda = max((s.round for s in de_la_fase), default=0)
+        ultimos = [s for s in de_la_fase if s.round == ronda]
+        pasos = []
+        for p in D.pasos(f):
+            st = next((s for s in ultimos if s.step_key == p["key"]), None)
+            puede = _acciones_del_paso(db, req, actor, f, p, actuales)
+            pasos.append(_paso_dict(p, st, puede, cliente, nombres, idioma))
+        fase = {"key": f["key"], "name": D.nombre(f.get("name"), idioma), "kind": f.get("kind", "approval"),
+                "status": _estado_de_fase(req, f, i, i_actual, ultimos), "parallel": bool(f.get("parallel"))}
+        if cliente:
+            fase["steps"] = [x for x in pasos if x["can_decide"]]
+        else:
+            es_actual = f["key"] == req.current_phase_key
+            fase.update({"steps": pasos, "return_targets": D.destinos_de_devolucion(defn, f),
+                         "entered_at": req.phase_entered_at if es_actual else None,
+                         "sla_due_at": req.sla_due_at if es_actual else None,
+                         "sla_hours": f.get("sla_hours")})
+        fases.append(fase)
+    return fases
+
+
 def detalle(db: Session, req, actor: Actor, idioma: str = "es") -> dict:
-    from app.models.demanda import DemandComment, DemandFieldVersion, DemandStepState, DemandTransition
+    from app.models.demanda import DemandComment, DemandFieldVersion, DemandTransition
     from app.services.demanda.expediente import campos_editables, es_solicitante, puede_editar_como_solicitante
     cliente = actor.kind == "client"
     defn = flujo_de(req)
@@ -84,55 +158,7 @@ def detalle(db: Session, req, actor: Actor, idioma: str = "es") -> dict:
     d["data"] = {c["key"]: datos.get(c["key"]) for c in visibles}
     d["fields"] = [_campo_dict(c, idioma, editables, requeridos) for c in visibles]
     d["title_editable"] = "title" in editables
-    estados = db.query(DemandStepState).filter(DemandStepState.request_id == req.id).all()
-    nombres = _nombres_de_usuario(db, {s.decided_by for s in estados})
-    actuales = estados_de_la_ronda(db, req) if req.current_phase_key else []
-    i_actual = D.indice(defn, req.current_phase_key)
-    fases = []
-    for i, f in enumerate(D.fases(defn)):
-        de_la_fase = [s for s in estados if s.phase_key == f["key"]]
-        ronda = max((s.round for s in de_la_fase), default=0)
-        ultimos = [s for s in de_la_fase if s.round == ronda]
-        if f["key"] == req.current_phase_key and req.status in ("in_progress", "pending_info", "on_hold"):
-            estado = "current"
-        elif ultimos and all(s.status in ("approved", "done") for s in ultimos):
-            estado = "done"
-        elif ultimos and any(s.status == "skipped" for s in ultimos):
-            estado = "skipped"
-        elif ultimos and any(s.status == "rejected" for s in ultimos):
-            estado = "rejected"
-        elif i_actual >= 0 and i < i_actual and not ultimos:
-            estado = "skipped"
-        else:
-            estado = "pending"
-        pasos = []
-        for p in D.pasos(f):
-            st = next((s for s in ultimos if s.step_key == p["key"]), None)
-            puede = acciones_posibles(db, req, actor, f, p, actuales) if (f["key"] == req.current_phase_key
-                                                                          and not cliente) else []
-            if cliente and (p.get("assignee") or {}).get("type") == "requester" and f["key"] == req.current_phase_key:
-                puede = acciones_posibles(db, req, actor, f, p, actuales)
-            item = {"key": p["key"], "name": D.nombre(p.get("name"), idioma), "mode": p.get("mode", "approval"),
-                    "status": st.status if st else None, "can_decide": bool(puede), "decisions": puede}
-            if not cliente:
-                item.update({"assignee_label": (p.get("assignee") or {}).get("label")
-                             or (p.get("assignee") or {}).get("type"),
-                             "assignee": p.get("assignee"), "quorum": p.get("quorum", "any"),
-                             "decided_by_name": nombres.get(st.decided_by) if st else None,
-                             "decided_at": st.decided_at if st else None, "note": st.note if st else None,
-                             "votes": jload(st.votes, []) if st else [],
-                             "approval_request_id": st.approval_request_id if st else None})
-            pasos.append(item)
-        fase = {"key": f["key"], "name": D.nombre(f.get("name"), idioma), "kind": f.get("kind", "approval"),
-                "status": estado, "parallel": bool(f.get("parallel"))}
-        if not cliente:
-            fase.update({"steps": pasos, "return_targets": D.destinos_de_devolucion(defn, f),
-                         "entered_at": req.phase_entered_at if f["key"] == req.current_phase_key else None,
-                         "sla_due_at": req.sla_due_at if f["key"] == req.current_phase_key else None,
-                         "sla_hours": f.get("sla_hours")})
-        else:
-            fase["steps"] = [x for x in pasos if x["can_decide"]]
-        fases.append(fase)
+    fases = _fases(db, req, actor, defn, idioma)
     d["phases"] = fases
     transiciones = db.query(DemandTransition).filter(DemandTransition.request_id == req.id) \
         .order_by(DemandTransition.seq).all()
