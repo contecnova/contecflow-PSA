@@ -511,10 +511,19 @@ def _http_real(metodo: str, url: str, *, headers: Optional[dict] = None, params:
                timeout: float = 30):
     # SSRF: la URL es de la conexión (empresa) o del proveedor; `peticion` valida URL, redirecciones e IP
     # conectada. Con credenciales (cabeceras que no sean Accept, auth o cuerpo) no se siguen redirecciones.
+    # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (Tenable y Defender limitan así; Qualys
+    # avisa con `X-RateLimit-*` y responde 409 al pasar su concurrencia, que también se reintenta).
     from app.core.outbound_url import peticion
+    from app.core.reintentos_http import con_reintentos
     con_credenciales = bool(auth or data or any(k.lower() != "accept" for k in (headers or {})))
-    r = peticion(metodo, url, field="url", headers=headers, params=params, json=json_, data=data, auth=auth,
-                 timeout=timeout, follow_redirects=not con_credenciales)
+
+    def enviar():
+        r = peticion(metodo, url, field="url", headers=headers, params=params, json=json_, data=data, auth=auth,
+                     timeout=timeout, follow_redirects=not con_credenciales)
+        if r.status_code == 409 and "qualys" in url.lower():
+            r.status_code = 503   # concurrencia de Qualys: transitorio, se reintenta igual
+        return r
+    r = con_reintentos(enviar, que=url)
     r.raise_for_status()
     tipo = r.headers.get("content-type", "")
     return r.json() if "json" in tipo else r.text
@@ -655,13 +664,13 @@ def recoger_tenable(conf: dict) -> list[dict]:
     # (`QUEUED`/`PROCESSING` → `FINISHED`); se espera entre consultas con
     # retroceso (`poll_seconds`, hasta 30 s) y, si no termina o falla, error:
     # antes se consultaba sin espera y se seguía con los trozos que hubiera.
-    import time as _time
+    from app.core import reintentos_http
     espera = float(conf.get("poll_seconds") or 2)
     for _ in range(int(conf.get("max_pages") or 30)):
         estado = _llamar("tenable", "GET", f"{base}/vulns/export/{uuid_}/status", headers=cab, timeout=t)
         if estado.get("status") in ("FINISHED", "ERROR", "CANCELLED"):
             break
-        _time.sleep(espera)
+        reintentos_http.dormir(espera)
         espera = min(espera * 2, 30.0)
     if estado.get("status") != "FINISHED":
         raise ErrorConCodigo("sw_respuesta_truncada", fuente="tenable")
@@ -773,10 +782,40 @@ def ejecutar_conexion(db: Session, c, usuario=None, disparo: str = "manual") -> 
             "findings_resolved": r["findings_resolved"], "import": r, "trigger": disparo}
 
 
+def _probar_qualys(conf: dict) -> dict:
+    """`host list` con un solo equipo (API VM v2): credencial, permiso y suscripción."""
+    for campo in ("url", "username", "password"):
+        if not conf.get(campo):
+            raise ErrorConCodigo("sw_conexion_incompleta", campo=campo)
+    texto = _llamar("qualys", "POST", f"{conf['url'].rstrip('/')}/api/2.0/fo/asset/host/",
+                    headers={"X-Requested-With": "contecflow"}, auth=(conf["username"], conf["password"]),
+                    data={"action": "list", "truncation_limit": 1}, timeout=float(conf.get("timeout") or 60))
+    return {"ok": True, "verificado": "credencial_y_uso", "devices": sum(1 for _ in _xml(texto).iter("HOST"))}
+
+
+def _probar_tenable(conf: dict) -> dict:
+    """`GET /session` (la sesión de las claves de API): credencial válida, sin exportar nada."""
+    for campo in ("access_key", "secret_key"):
+        if not conf.get(campo):
+            raise ErrorConCodigo("sw_conexion_incompleta", campo=campo)
+    cab = {"X-ApiKeys": f"accessKey={conf['access_key']};secretKey={conf['secret_key']}", "Accept": "application/json"}
+    _llamar("tenable", "GET", f"{_base(conf, 'sw_vm_tenable')}/session", headers=cab,
+            timeout=float(conf.get("timeout") or 30))
+    return {"ok": True, "verificado": "credencial"}
+
+
+_PRUEBAS_LIGERAS = {"sw_vm_qualys": _probar_qualys, "sw_vm_tenable": _probar_tenable}
+
+
 def probar_conexion(c) -> dict:
     from app.services.cmdb.parser import load_config
     conf = load_config(c)
     try:
+        # PENDIENTE 47: Qualys y Tenable con una llamada ligera de solo lectura. Antes la prueba
+        # era la recogida con una página: en Qualys fallaba con más de 1000 equipos (respuesta
+        # truncada) y en Tenable lanzaba una exportación real que casi nunca terminaba a tiempo.
+        if c.provider_type in _PRUEBAS_LIGERAS:
+            return _PRUEBAS_LIGERAS[c.provider_type](conf)
         if c.provider_type == "sw_siem":
             return {"ok": True, "devices": len(recoger_siem({**conf, "max_pages": 1}))}
         n = len(RECOGEDORES[c.provider_type]({**conf, "max_pages": 1}))
