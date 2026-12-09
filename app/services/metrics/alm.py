@@ -13,7 +13,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.core import timeutil
 
@@ -58,8 +58,8 @@ def metric_license_cost_by_vendor(
             }
             for r in q.all()
         ]
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -115,8 +115,8 @@ def metric_license_utilization(
                 "assigned": assigned,
                 "total": total
             })
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -158,8 +158,8 @@ def metric_license_expiry_timeline(
             {"label": k, "value": v}
             for k, v in sorted(monthly.items())
         ]
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -196,7 +196,7 @@ def metric_assets_by_type(
         for r in rows_raw:
             code = getattr(r.type, "value", str(r.type))
             rows.append({"label": ASSET_TYPE_LABELS.get(code, code), "code": code, "value": r.n})
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}

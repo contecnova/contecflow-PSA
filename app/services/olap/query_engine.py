@@ -13,6 +13,7 @@ El nombre del paquete (`olap`) se conserva por compatibilidad de importaciones.
 from __future__ import annotations
 
 import logging
+from contextlib import contextmanager
 from typing import Optional
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo
@@ -21,6 +22,34 @@ from app.models.pipeline import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+@contextmanager
+def _sesion(db, org_id: Optional[str]):
+    """La sesión de la petición si la hay; si no, una propia con el contexto de empresa declarado.
+
+    PENDIENTE 55 [A3]: antes cada KPI abría SIEMPRE su `SessionLocal()` (una conexión más por
+    llamada, fuera de la transacción de la petición)."""
+    if db is not None:
+        yield db
+        return
+    from app.db.contexto_de_tenant import fijar_contexto
+    from app.db.session import SessionLocal
+    propia = SessionLocal()
+    fijar_contexto(propia, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
+    try:
+        yield propia
+    finally:
+        propia.close()
+
+
+def _fallo(que: str, exc: Exception):
+    """PENDIENTE 55 [A3]: un fallo de la consulta ya no se disfraza de «sin datos»
+    (`[]` o `{"source": "unavailable"}`): 503 con código, que la API, el PDF y el
+    informe programado distinguen de una lista vacía."""
+    from app.core.codigos_de_error import error
+    logger.warning("KPI %s: consulta fallida: %s", que, exc)
+    raise error(503, "informe_bi_sin_datos", que=que) from exc
 
 
 def _win_rate(ganadas, perdidas) -> float:
@@ -83,28 +112,24 @@ def get_margin_evolution(org_id: Optional[str] = None, months: int = 12, p=None,
     return _pg_margin_evolution(org_id, p, db)
 
 
-def get_utilization_by_user(
-    org_id: Optional[str] = None,
-    since_key: Optional[int] = None,
-    until_key: Optional[int] = None,
-) -> list[dict]:
+def get_utilization_by_user(org_id: Optional[str] = None, db=None) -> list[dict]:
     """Actual vs capacity utilisation per user."""
-    return _pg_utilization_by_user(org_id)
+    return _pg_utilization_by_user(org_id, db)
 
 
-def get_portfolio_health(org_id: Optional[str] = None) -> list[dict]:
+def get_portfolio_health(org_id: Optional[str] = None, db=None) -> list[dict]:
     """Project health snapshot: margin%, task completion%, risk level."""
-    return _pg_portfolio_health(org_id)
+    return _pg_portfolio_health(org_id, db)
 
 
-def get_pipeline_funnel(org_id: Optional[str] = None) -> list[dict]:
+def get_pipeline_funnel(org_id: Optional[str] = None, db=None) -> list[dict]:
     """Pipeline funnel: count and weighted revenue by stage."""
-    return _pg_pipeline_funnel(org_id)
+    return _pg_pipeline_funnel(org_id, db)
 
 
-def get_kpi_summary(org_id: Optional[str] = None) -> dict:
+def get_kpi_summary(org_id: Optional[str] = None, db=None) -> dict:
     """Top-level KPIs for storytelling and dashboard summary."""
-    return _pg_kpi_summary(org_id)
+    return _pg_kpi_summary(org_id, db)
 
 
 def _round(expr, digits: int):
@@ -132,16 +157,11 @@ def _pg_margin_evolution(org_id: Optional[str], p, db=None) -> list[dict]:
         from sqlalchemy import func, select
 
         from app.core.periodo import expresion_de_bucket, filtro_de_periodo
-        from app.db.session import SessionLocal
         from app.models.imputation import Imputation
         from app.models.project import Project
 
         propia = db is None
-        if propia:
-            db = SessionLocal()
-            from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
-            _fijar_contexto(db, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        try:
+        with _sesion(db, org_id) as db:
             tramo = expresion_de_bucket(db, Imputation.date, p).label("clave")
             q = (
                 db.query(tramo, func.sum(Imputation.cost_amount), func.count(func.distinct(Imputation.project_id)))
@@ -152,15 +172,11 @@ def _pg_margin_evolution(org_id: Optional[str], p, db=None) -> list[dict]:
                 q = q.filter(Imputation.project_id.in_(select(Project.id).where(Project.organization_id == org_id)))
             filas = q.group_by(tramo).all()
             return _serie_de_margen(p, filas)
-        finally:
-            if propia:
-                db.close()
     except Exception as exc:
-        logger.warning("PostgreSQL margin_evolution fallback failed: %s", exc)
-        return []
+        _fallo("margin_evolution", exc)
 
 
-def _pg_utilization_by_user(org_id: Optional[str]) -> list[dict]:
+def _pg_utilization_by_user(org_id: Optional[str], db=None) -> list[dict]:
     """Utilization per user from PostgreSQL when DuckDB is not ready.
 
     Auditoria 2026-08. Esta funcion **devolvia siempre lista vacia**, y no por
@@ -185,15 +201,10 @@ def _pg_utilization_by_user(org_id: Optional[str]) -> list[dict]:
     try:
         from sqlalchemy import func
 
-        from app.core.config import settings
-        from app.db.session import SessionLocal
         from app.models.imputation import Imputation
         from app.models.user import User
 
-        db = SessionLocal()
-        from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
-        _fijar_contexto(db, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        try:
+        with _sesion(db, org_id) as db:
             today = timeutil.today()
             month_start = today.replace(day=1)
 
@@ -240,25 +251,18 @@ def _pg_utilization_by_user(org_id: Optional[str]) -> list[dict]:
                 })
             result.sort(key=lambda x: x["utilization_pct"], reverse=True)
             return result
-        finally:
-            db.close()
     except Exception as exc:
-        logger.warning("PostgreSQL utilization fallback failed: %s", exc)
-        return []
+        _fallo("utilization", exc)
 
 
-def _pg_pipeline_funnel(org_id: Optional[str]) -> list[dict]:
+def _pg_pipeline_funnel(org_id: Optional[str], db=None) -> list[dict]:
     """Pipeline funnel from PostgreSQL when DuckDB is not ready."""
     logger.info("OLAP unavailable — pipeline_funnel using PostgreSQL fallback")
     try:
-        from app.db.session import SessionLocal
         from app.models.pipeline import Opportunity
         from sqlalchemy import func
 
-        db = SessionLocal()
-        from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
-        _fijar_contexto(db, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        try:
+        with _sesion(db, org_id) as db:
             STAGE_ORDER = {"lead": 1, "qualification": 2, "proposal": 3, "negotiation": 4}
             filters = [Opportunity.stage.notin_(ETAPAS_CERRADAS)]
             if org_id:
@@ -297,27 +301,20 @@ def _pg_pipeline_funnel(org_id: Optional[str]) -> list[dict]:
             ]
             result.sort(key=lambda x: STAGE_ORDER.get(x["stage"], 99))
             return result
-        finally:
-            db.close()
     except Exception as exc:
-        logger.warning("PostgreSQL pipeline fallback failed: %s", exc)
-        return []
+        _fallo("pipeline", exc)
 
 
-def _pg_portfolio_health(org_id: Optional[str]) -> list[dict]:
+def _pg_portfolio_health(org_id: Optional[str], db=None) -> list[dict]:
     """Portfolio health from PostgreSQL when DuckDB is not ready."""
     logger.info("OLAP unavailable — portfolio_health using PostgreSQL fallback")
     try:
-        from app.db.session import SessionLocal
         from app.models.project import Project
         from app.models.task import Task, TaskStatus
         from app.models.imputation import Imputation
         from sqlalchemy import func
 
-        db = SessionLocal()
-        from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
-        _fijar_contexto(db, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        try:
+        with _sesion(db, org_id) as db:
             filters = [Project.status.notin_(["cancelled", "archived"])]
             if org_id:
                 filters.append(Project.organization_id == org_id)
@@ -360,27 +357,20 @@ def _pg_portfolio_health(org_id: Optional[str]) -> list[dict]:
                 })
             result.sort(key=lambda x: x["margin_pct"])
             return result
-        finally:
-            db.close()
     except Exception as exc:
-        logger.warning("PostgreSQL portfolio fallback failed: %s", exc)
-        return []
+        _fallo("portfolio", exc)
 
 
-def _pg_kpi_summary(org_id: Optional[str]) -> dict:
+def _pg_kpi_summary(org_id: Optional[str], db=None) -> dict:
     """Fallback KPIs from PostgreSQL when DuckDB is not ready."""
     logger.info("OLAP unavailable — kpi_summary using PostgreSQL fallback")
     try:
-        from app.db.session import SessionLocal
         from app.models.project import Project, ProjectStatus, ProjectRisk
         from app.models.pipeline import Opportunity
         from app.models.imputation import Imputation
         from sqlalchemy import case, false, func
 
-        db = SessionLocal()
-        from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
-        _fijar_contexto(db, org_id, "olap: respaldo sin empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        try:
+        with _sesion(db, org_id) as db:
             proj_filters = [Project.status == ProjectStatus.active]
             if org_id:
                 proj_filters.append(Project.organization_id == org_id)
@@ -486,8 +476,5 @@ def _pg_kpi_summary(org_id: Optional[str]) -> dict:
                 "win_rate": _win_rate(won_count, lost_count),
                 "source": "postgresql",
             }
-        finally:
-            db.close()
     except Exception as exc:
-        logger.warning("PostgreSQL KPI fallback failed: %s", exc)
-        return {"source": "unavailable"}
+        _fallo("kpis", exc)

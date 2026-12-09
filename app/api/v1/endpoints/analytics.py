@@ -364,7 +364,7 @@ def get_olap_kpis(
 ):
     from app.services.olap.query_engine import get_kpi_summary
     org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=get_kpi_summary(org_id))
+    return APIResponse.ok(data=get_kpi_summary(org_id, db=db))
 
 
 @router.get("/olap/pipeline-funnel", summary="Embudo del pipeline (PostgreSQL)")
@@ -376,7 +376,7 @@ def get_olap_pipeline_funnel(
 ):
     from app.services.olap.query_engine import get_pipeline_funnel
     org_id = getattr(current_user, "organization_id", None)
-    return APIListResponse.ok(items=get_pipeline_funnel(org_id))
+    return APIListResponse.ok(items=get_pipeline_funnel(org_id, db=db))
 
 
 @router.get("/olap/portfolio-health", summary="Salud del portfolio (PostgreSQL)")
@@ -388,7 +388,7 @@ def get_olap_portfolio_health(
 ):
     from app.services.olap.query_engine import get_portfolio_health
     org_id = getattr(current_user, "organization_id", None)
-    return APIListResponse.ok(items=get_portfolio_health(org_id))
+    return APIListResponse.ok(items=get_portfolio_health(org_id, db=db))
 
 
 def _periodo_de_margen(p: Periodo, months: Optional[int], db: Session, org_id) -> Periodo:
@@ -458,4 +458,4 @@ def get_olap_utilization(
 ):
     from app.services.olap.query_engine import get_utilization_by_user
     org_id = getattr(current_user, "organization_id", None)
-    return APIListResponse.ok(items=get_utilization_by_user(org_id))
+    return APIListResponse.ok(items=get_utilization_by_user(org_id, db=db))

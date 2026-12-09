@@ -2,13 +2,12 @@
 invoices_by_status, invoice_amount_by_month, invoice_amount_by_client,
 invoice_overdue_amount, alerts_by_severity, alerts_by_type,
 unresolved_alerts_by_project, sla_breach_trend, sla_breach_by_type."""
-import logging
 from datetime import date
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from ._monthly import agrupar_por_mes, serie_de_cuentas
 from app.core import timeutil
@@ -47,10 +46,9 @@ def metric_invoices_by_status(
             }
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_invoices_by_status: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Importe (¤)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("invoice_amount_by_month")
@@ -86,10 +84,9 @@ def metric_invoice_amount_by_month(
             {"label": f"{int(r.year)}-{int(r.month):02d}", "value": round(float(r.total or 0), 2), "count": r.cnt}
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_invoice_amount_by_month: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Facturado (¤)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("invoice_amount_by_client")
@@ -127,10 +124,9 @@ def metric_invoice_amount_by_client(
             }
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_invoice_amount_by_client: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Facturado (¤)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("invoice_overdue_amount")
@@ -163,10 +159,9 @@ def metric_invoice_overdue_amount(
                 "days_late": days_late,
                 "invoice_number": inv.number,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_invoice_overdue_amount: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Importe vencido (¤)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("alerts_by_severity")
@@ -199,9 +194,8 @@ def metric_alerts_by_severity(
         filas = sorted(q.all(), key=lambda r: SEVERITY_ORDER.get(getattr(r.severity, "value", r.severity), 99))
         rows = [{"label": etiqueta_de_codigo("etiqueta.alerta_severidad", r.severity, "sin_severidad"),
                  "code": getattr(r.severity, "value", r.severity), "value": r.cnt} for r in filas]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_alerts_by_severity: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -227,9 +221,8 @@ def metric_alerts_by_type(
 
         rows = [{"label": etiqueta_de_codigo("etiqueta.alerta_tipo", r.alert_type, "sin_tipo"),
                  "code": getattr(r.alert_type, "value", r.alert_type), "value": r.cnt} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_alerts_by_type: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -264,10 +257,9 @@ def metric_unresolved_alerts_by_project(
             {"label": proj_map.get(r.project_id, etiqueta_de_metrica("desconocido")), "value": r.cnt}
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_unresolved_alerts_by_project: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Alertas no resueltas"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("sla_breach_trend")
@@ -295,10 +287,9 @@ def metric_sla_breach_trend(
         ).all()
 
         rows = serie_de_cuentas(agrupar_por_mes(instantes, lambda r: r[0]))
-    except Exception:
-        logging.getLogger(__name__).warning("metric_sla_breach_trend: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Incumplimientos SLA"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("sla_breach_by_type")
@@ -334,7 +325,6 @@ def metric_sla_breach_by_type(
             }
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_sla_breach_by_type: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}

@@ -285,7 +285,7 @@ export interface EnvioDeCorreo {
   created_at: string | null
 }
 /** send_email_action. */
-export interface CorreoEnviado { ok: boolean; sent: boolean; to: string[]; subject: string }
+export interface CorreoEnviado { ok: boolean; sent: boolean; simulated: boolean; status: 'sent' | 'failed' | 'simulated'; to: string[]; subject: string }
 
 /** cab_service.integraciones.list_integrations (`config` ya descifrado). */
 export interface IntegracionOAuth {

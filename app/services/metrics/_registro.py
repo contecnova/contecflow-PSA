@@ -29,3 +29,14 @@ def register_metrics_from_module(module):
         if callable(attr) and hasattr(attr, "_metric_id"):
             metric_id = attr._metric_id
             METRICS_REGISTRY[metric_id] = attr
+
+
+def metrica_fallida(exc: Exception):
+    """PENDIENTE 55 [A3]: una consulta de métrica que falla ya no devuelve `[]` como si no
+    hubiera datos (68 `except` lo hacían): 503 con código, que el panel, el PDF y la entrega
+    programada distinguen de «sin datos». Se conserva la causa en el registro."""
+    import logging
+
+    from app.core.codigos_de_error import error
+    logging.getLogger(__name__).warning("métrica fallida", exc_info=exc)
+    raise error(503, "informe_bi_sin_datos", que="metrica") from exc

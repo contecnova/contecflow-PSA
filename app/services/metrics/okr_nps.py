@@ -1,12 +1,11 @@
 """OKR and NPS metrics: okr_progress_by_objective, okr_kr_completion_rate,
 nps_by_client, nps_trend, nps_distribution, client_health_score."""
-import logging
 from datetime import date
 from typing import Optional
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from ._monthly import agrupar_por_mes
 
@@ -45,11 +44,10 @@ def metric_okr_progress_by_objective(
                 "status": obj.status,
                 "period": f"{obj.period} {obj.year}" if obj.year else obj.period,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_okr_progress_by_objective: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Progreso (%)"}
+    return rows, {}
 
 
 @register_metric("okr_kr_completion_rate")
@@ -86,11 +84,10 @@ def metric_okr_kr_completion_rate(
                 "kr_count": r.total,
             })
         rows.sort(key=lambda x: x["value"], reverse=True)
-    except Exception:
-        logging.getLogger(__name__).warning("metric_okr_kr_completion_rate: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Tasa consecución KR (%)"}
+    return rows, {}
 
 
 def _aporte(nota) -> float:
@@ -147,11 +144,10 @@ def metric_nps_by_client(
                 "avg_score": round(float(r.avg_score or 0), 1),
                 "responses": r.responses,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_nps_by_client: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "NPS"}
+    return rows, {}
 
 
 @register_metric("nps_trend")
@@ -196,9 +192,8 @@ def metric_nps_trend(
                 "value": round(suma / respuestas, 1) if respuestas else 0.0,
                 "responses": respuestas,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_nps_trend: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -238,9 +233,8 @@ def metric_nps_distribution(
             {"label": etiqueta_de_metrica("detractores"), "value": detractors,
              "pct": round(detractors / total * 100, 1) if total else 0},
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_nps_distribution: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -264,8 +258,7 @@ def metric_client_health_score(
         from app.services.nps_service import get_health_leaderboard
         rows = [{"label": name, "value": round(float(snap.health_score or 0), 1)}
                 for snap, name in get_health_leaderboard(db)[:top_n]]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_client_health_score: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Health Score (0-100)"}
+    return rows, {}

@@ -2,13 +2,12 @@
 automation_success_rate, automation_run_stats, cmdb_items_by_status,
 cmdb_items_by_environment, cmdb_items_by_type, clients_by_industry,
 opportunity_by_owner."""
-import logging
 from datetime import date
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
@@ -41,9 +40,8 @@ def metric_automation_success_rate(
                 "label": etiqueta_de_metrica("exitosa" if r.success else "fallida"),
                 "value": r.cnt,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_automation_success_rate: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -79,10 +77,9 @@ def metric_automation_run_stats(
                 "errors": error,
                 "success_rate": rate,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_automation_run_stats: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Ejecuciones totales"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("cmdb_items_by_status")
@@ -108,9 +105,8 @@ def metric_cmdb_items_by_status(
 
         rows = [{"label": etiqueta_de_codigo("etiqueta.ci_estado", r.status), "code": getattr(r.status, "value", r.status),
                  "value": r.cnt} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_cmdb_items_by_status: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -135,9 +131,8 @@ def metric_cmdb_items_by_environment(
 
         rows = [{"label": etiqueta_de_codigo("etiqueta.entorno", r.environment, "sin_entorno"), "code": r.environment,
                  "value": r.cnt} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_cmdb_items_by_environment: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -164,9 +159,8 @@ def metric_cmdb_items_by_type(
 
         rows = [{"label": etiqueta_de_codigo("etiqueta.ci_tipo", r.ci_type, "sin_tipo"),
                  "code": getattr(r.ci_type, "value", r.ci_type), "value": r.cnt} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_cmdb_items_by_type: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -190,9 +184,8 @@ def metric_clients_by_industry(
         ).group_by(Client.industry).order_by(func.count(Client.id).desc()).limit(top_n)
 
         rows = [{"label": r.industry or etiqueta_de_metrica("sin_sector"), "value": r.cnt} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_clients_by_industry: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -233,7 +226,6 @@ def metric_opportunity_by_owner(
                 "opportunities": r.cnt,
                 "total_revenue": round(float(r.revenue or 0), 0),
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_opportunity_by_owner: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Pipeline ponderado (¤)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}

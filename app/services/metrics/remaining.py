@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.services.horario import efectivo as hor
 from app.models.imputation import Imputation
@@ -57,8 +57,8 @@ def metric_sprint_velocity(
                 "planned": total_pts,
                 "value": done_pts
             })
-    except (ImportError, Exception):
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -97,8 +97,8 @@ def metric_semantic_accuracy_trend(
                 "accepted": m["accepted"],
                 "total": m["total"]
             })
-    except (ImportError, Exception):
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -132,8 +132,8 @@ def metric_semantic_assignments_by_mode(
              "value": r.n}
             for r in rows_raw if r.engine_mode
         ]
-    except (ImportError, Exception):
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 

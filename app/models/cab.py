@@ -145,7 +145,7 @@ class EmailLog(Base):
     subject      = Column(String(500), nullable=False)
     template_id  = Column(String(36), ForeignKey("email_templates.id", ondelete="SET NULL"), nullable=True, index=True)
     body_preview = Column(String(500), nullable=True)  # First 500 chars
-    status       = Column(String(20), default="queued")  # queued|sent|failed|bounced
+    status       = Column(String(20), default="queued")  # queued|sent|failed|bounced|simulated
     error        = Column(String(500), nullable=True)
     sent_at      = Column(DateTime(timezone=True), nullable=True)
     opened_at    = Column(DateTime(timezone=True), nullable=True)

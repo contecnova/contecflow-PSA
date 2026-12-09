@@ -12,7 +12,7 @@ from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.models.project import Project
 from app.models.task import Task, TaskStatus
 from app.models.resources import Deliverable
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.core import timeutil
 from app.services.textos_de_salida import texto
 
@@ -331,7 +331,7 @@ def metric_risks_by_level(
             {"label": _etiqueta(db, kwargs.get("organization_id"), "riesgo", k), "value": v}
             for k, v in sorted(levels.items(), key=lambda x: ["critical", "high", "medium", "low"].index(x[0]))
         ]
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}

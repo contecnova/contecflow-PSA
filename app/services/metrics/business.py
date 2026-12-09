@@ -5,7 +5,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.models.resources import ChangeRequest
 from app.services.rotulos import Rotulos
 
@@ -49,8 +49,8 @@ def metric_pipeline_by_stage(
                 "weighted": round(weighted, 0),
                 "value": round(weighted, 0)
             })
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -86,8 +86,8 @@ def metric_pipeline_evolution(
             {"label": k, "value": round(v, 0)}
             for k, v in sorted(monthly.items())[-12:]
         ]
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -121,8 +121,8 @@ def metric_contracts_by_status(
             }
             for r in rows_raw
         ]
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -177,8 +177,8 @@ def metric_win_rate_evolution(
                 "cancelled": m["cancelled"],
                 "total": m["total"]
             })
-    except ImportError:
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 

@@ -1,13 +1,12 @@
 """Revenue and Expenses metrics: revenue_recognized_by_month, revenue_by_contract,
 expenses_by_category, expenses_by_project, expenses_billable_vs_internal,
 expenses_trend, expenses_pending_approval."""
-import logging
 from datetime import date
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
@@ -45,11 +44,10 @@ def metric_revenue_recognized_by_month(
                 "label": f"{r.period_year}-{r.period_month:02d}",
                 "value": round(float(r.total or 0), 2),
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_revenue_recognized_by_month: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Ingreso reconocido (¤)"}
+    return rows, {}
 
 
 @register_metric("revenue_by_contract")
@@ -92,11 +90,10 @@ def metric_revenue_by_contract(
                 "label": contracts_map.get(r.rev_contract_id) or etiqueta_de_metrica("contrato_desconocido"),
                 "value": round(float(r.total or 0), 2),
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_revenue_by_contract: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Ingreso reconocido (¤)"}
+    return rows, {}
 
 
 @register_metric("expenses_by_category")
@@ -124,11 +121,10 @@ def metric_expenses_by_category(
         rows = [{"label": etiqueta_de_categoria(k) if k else etiqueta_de_metrica("sin_categoria"), "code": k or None,
                  "value": round(v, 2), "count": n}
                 for k, (v, n) in sorted(grupos.items(), key=lambda x: -x[1][0])[:top_n]]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_expenses_by_category: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Importe (¤)"}
+    return rows, {}
 
 
 @register_metric("expenses_by_project")
@@ -163,11 +159,10 @@ def metric_expenses_by_project(
         orden = sorted(totales.items(), key=lambda x: -x[1])[:top_n]
         proj_map = {p.id: p.name for p in db.query(Project).filter(Project.id.in_([k for k, _ in orden])).all()} if orden else {}
         rows = [{"label": proj_map.get(pid, str(pid)), "value": round(float(v), 2)} for pid, v in orden]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_expenses_by_project: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Importe (¤)"}
+    return rows, {}
 
 
 @register_metric("expenses_billable_vs_internal")
@@ -191,9 +186,8 @@ def metric_expenses_billable_vs_internal(
             grupos[bool(g.is_billable)] = (total + importe, n + 1)
         rows = [{"label": etiqueta_de_metrica("facturable" if k else "interno"), "value": round(v, 2), "count": n}
                 for k, (v, n) in grupos.items()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_expenses_billable_vs_internal: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
     return rows, {}
 
@@ -218,11 +212,10 @@ def metric_expenses_trend(
             m = f"{g.expense_date.year}-{g.expense_date.month:02d}"
             meses[m] = meses.get(m, 0.0) + importe
         rows = [{"label": m, "value": round(v, 2)} for m, v in sorted(meses.items())]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_expenses_trend: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Gastos aprobados (¤)"}
+    return rows, {}
 
 
 @register_metric("expenses_pending_approval")
@@ -259,8 +252,7 @@ def metric_expenses_pending_approval(
                 "value": round(float(r.total or 0), 2),
                 "count": r.count,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_expenses_pending_approval: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Importe pendiente (¤)"}
+    return rows, {}

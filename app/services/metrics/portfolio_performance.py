@@ -2,13 +2,12 @@
 portfolio_budget_usage, performance_scores_by_person,
 performance_cycle_completion_rate, timesheets_approval_rate,
 timesheets_billable_hours_trend, absences_by_type, absences_by_person."""
-import logging
 from datetime import date
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
@@ -51,10 +50,9 @@ def metric_portfolio_budget_usage(
                 "pct_used": pct,
             })
         rows.sort(key=lambda x: x["pct_used"], reverse=True)
-    except Exception:
-        logging.getLogger(__name__).warning("metric_portfolio_budget_usage: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Gasto (¤)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("performance_scores_by_person")
@@ -100,10 +98,9 @@ def metric_performance_scores_by_person(
                 "score_delivery": round(float(rev.score_delivery or 0), 1),
                 "score_teamwork": round(float(rev.score_teamwork or 0), 1),
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_performance_scores_by_person: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Score global (0-10)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("performance_cycle_completion_rate")
@@ -151,10 +148,9 @@ def metric_performance_cycle_completion_rate(
                 "completed": done,
             })
         rows.sort(key=lambda x: x["value"], reverse=True)
-    except Exception:
-        logging.getLogger(__name__).warning("metric_performance_cycle_completion_rate: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Completado (%)"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("timesheets_approval_rate")
@@ -179,9 +175,8 @@ def metric_timesheets_approval_rate(
 
         rows = [{"label": etiqueta_de_codigo("etiqueta.parte_estado", r.status), "code": getattr(r.status, "value", r.status),
                  "value": r.cnt} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_timesheets_approval_rate: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
     return rows, {}
 
 
@@ -220,10 +215,9 @@ def metric_timesheets_billable_hours_trend(
             }
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_timesheets_billable_hours_trend: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Horas facturables"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("absences_by_type")
@@ -255,10 +249,9 @@ def metric_absences_by_type(
             {"label": _tipo_de_ausencia(r.type), "code": r.type, "value": round(float(r.days or 0), 1), "count": r.cnt}
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_absences_by_type: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Días laborables"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}
 
 
 @register_metric("absences_by_person")
@@ -293,7 +286,6 @@ def metric_absences_by_person(
             {"label": users_map.get(r.user_id, etiqueta_de_metrica("desconocido")), "value": round(float(r.days or 0), 1)}
             for r in q.all()
         ]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_absences_by_person: excepcion ignorada", exc_info=True)
-        rows = []
-    return rows, {"y_label": "Días laborables"}
+    except Exception as exc:
+        metrica_fallida(exc)
+    return rows, {}

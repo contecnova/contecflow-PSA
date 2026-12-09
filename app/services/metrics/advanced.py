@@ -4,7 +4,7 @@ from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 from app.core import timeutil
 
@@ -122,8 +122,8 @@ def metric_forecast_revenue(
              "percentage": porcentaje(contratos), "type": "contracts"},
         ]
         return filas, {"forecast_days": DIAS, "forecast_end": str(hoy + timedelta(days=DIAS))}
-    except (ImportError, Exception):
-        return [], {}
+    except Exception as exc:
+        metrica_fallida(exc)
 
 
 @register_metric("burnout_index")
@@ -148,7 +148,6 @@ def metric_burnout_index(
         from app.models.imputation import Imputation
         from app.models.resources import Absence, AbsenceStatus
         from app.models.task import Task
-        from app.core.config import settings
 
         today = timeutil.today()
         four_weeks_ago = today - timedelta(days=28)
@@ -219,5 +218,5 @@ def metric_burnout_index(
 
         rows.sort(key=lambda x: -x["value"])
         return rows, {}
-    except (ImportError, Exception):
-        return [], {}
+    except Exception as exc:
+        metrica_fallida(exc)

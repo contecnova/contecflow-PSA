@@ -88,24 +88,28 @@ def render_template(template_str: str, variables: dict) -> str:
     return template_str
 
 
+ESTADO_ENVIADO, ESTADO_FALLIDO, ESTADO_SIMULADO = "sent", "failed", "simulated"
+
+
 def send_email_smtp(to: list, subject: str, body_html: str, cc: list = None, db: Optional[Session] = None,
-                    org_id: Optional[str] = None) -> bool:
+                    org_id: Optional[str] = None) -> str:
     """Envia el correo por el emisor comun (`notification_service.enviar_correo`).
 
     Con el SMTP de la empresa y el de la plataforma de respaldo (PENDIENTE 55 [A2]: antes siempre el global).
-    Sin servidor no envia y devuelve True (modo simulado, como siempre). Auditoria 2026-11 (hallazgo 20): ya no
-    abre SMTP aqui. Sin los destinatarios ni el asunto en el log (datos personales).
+    Devuelve el estado: `sent`, `failed` o `simulated`. Sin servidor no envia nada y lo dice (`simulated`):
+    antes devolvia True y el registro quedaba como «enviado» (PENDIENTE 55 [A3]). Auditoria 2026-11
+    (hallazgo 20): ya no abre SMTP aqui. Sin los destinatarios ni el asunto en el log (datos personales).
     """
     from app.services.notification_service import ServidorSmtp, enviar_correo
     servidor = ServidorSmtp.de_organizacion(db, org_id) if db is not None else ServidorSmtp.del_entorno()
     if not (servidor.host and servidor.user):
         logger.warning("[EMAIL SIMULATED] %d destinatarios (SMTP sin configurar)", len(to or []))
-        return True
+        return ESTADO_SIMULADO
     resultado = enviar_correo(to, subject, body_html, cc=cc or None,
                               remitente=servidor.remitente or servidor.user, servidor=servidor)
     if not resultado.enviado:
         logger.error("SMTP error sending email: %s", resultado.error)
-    return resultado.enviado
+    return ESTADO_ENVIADO if resultado.enviado else ESTADO_FALLIDO
 
 
 # ─── Email templates + send ───────────────────────────────────────────────────
@@ -182,8 +186,9 @@ def send_email_action(payload, db: Session) -> dict:
     )
     template_id_ref = payload.template_id
 
-    sent = send_email_smtp(payload.to, subject, body_html, payload.cc, db=db,
-                           org_id=(db.info or {}).get("organization_id"))
+    estado = send_email_smtp(payload.to, subject, body_html, payload.cc, db=db,
+                             org_id=(db.info or {}).get("organization_id"))
+    sent = estado == ESTADO_ENVIADO
 
     resolved_template_id = template_id_ref if db.query(EmailTemplate).filter(
         EmailTemplate.id == template_id_ref
@@ -196,14 +201,15 @@ def send_email_action(payload, db: Session) -> dict:
             subject=subject[:500],
             template_id=resolved_template_id,
             body_preview=body_html[:500],
-            status="sent" if sent else "failed",
+            status=estado,
             sent_at=datetime.now(timezone.utc) if sent else None,
             source=payload.source,
             source_id=payload.source_id,
         )
         db.add(log)
     db.commit()
-    return {"ok": True, "sent": sent, "to": payload.to, "subject": subject}
+    return {"ok": True, "sent": sent, "simulated": estado == ESTADO_SIMULADO, "status": estado,
+            "to": payload.to, "subject": subject}
 
 
 def get_email_logs(limit: int, status: Optional[str], db: Session) -> list:

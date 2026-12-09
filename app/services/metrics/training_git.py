@@ -1,12 +1,11 @@
 """Training and Git metrics: training_completion_rate, certifications_by_user,
 prs_by_author, prs_by_project, pr_cycle_time, deployments_by_env, deployment_success_rate."""
-import logging
 from datetime import date
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from ._registro import register_metric
+from ._registro import metrica_fallida, register_metric
 from app.services.rotulos import Rotulos, etiqueta_de_codigo, etiqueta_de_metrica  # noqa: F401 (12d)
 
 
@@ -52,11 +51,10 @@ def metric_training_completion_rate(
                 "completed": done,
             })
         rows.sort(key=lambda x: x["value"], reverse=True)
-    except Exception:
-        logging.getLogger(__name__).warning("metric_training_completion_rate: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Tasa finalización (%)"}
+    return rows, {}
 
 
 @register_metric("certifications_by_user")
@@ -92,11 +90,10 @@ def metric_certifications_by_user(
                 "label": users_map.get(r.user_id, etiqueta_de_metrica("desconocido")),
                 "value": r.certs,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_certifications_by_user: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Certificaciones"}
+    return rows, {}
 
 
 @register_metric("prs_by_author")
@@ -123,11 +120,10 @@ def metric_prs_by_author(
         ).group_by(GitPullRequest.author_login).order_by(func.count(GitPullRequest.id).desc()).limit(top_n)
 
         rows = [{"label": r.author_login or etiqueta_de_metrica("desconocido"), "value": r.prs} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_prs_by_author: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Pull Requests"}
+    return rows, {}
 
 
 @register_metric("prs_by_project")
@@ -166,11 +162,10 @@ def metric_prs_by_project(
                 "label": proj_map.get(r.project_id, etiqueta_de_metrica("desconocido")),
                 "value": r.prs,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_prs_by_project: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Pull Requests"}
+    return rows, {}
 
 
 @register_metric("pr_cycle_time")
@@ -213,11 +208,10 @@ def metric_pr_cycle_time(
                 "value": avg_h,
                 "pr_count": len(times),
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_pr_cycle_time: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Horas (media ciclo PR)"}
+    return rows, {}
 
 
 @register_metric("deployments_by_env")
@@ -245,11 +239,10 @@ def metric_deployments_by_env(
 
         rows = [{"label": etiqueta_de_codigo("etiqueta.entorno", r.environment, "sin_entorno"), "code": r.environment,
                  "value": r.deploys} for r in q.all()]
-    except Exception:
-        logging.getLogger(__name__).warning("metric_deployments_by_env: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Despliegues"}
+    return rows, {}
 
 
 @register_metric("deployment_success_rate")
@@ -293,8 +286,7 @@ def metric_deployment_success_rate(
                 "total": total,
                 "success": success,
             })
-    except Exception:
-        logging.getLogger(__name__).warning("metric_deployment_success_rate: excepcion ignorada", exc_info=True)
-        rows = []
+    except Exception as exc:
+        metrica_fallida(exc)
 
-    return rows, {"y_label": "Tasa éxito (%)"}
+    return rows, {}
