@@ -174,6 +174,8 @@ EXCEPCIONES_DE_LITERAL: dict[tuple[str, str], str] = {
 }
 #: Tablas código → etiqueta en castellano que se quedan, (fichero, primera clave) -> motivo.
 EXCEPCIONES_DE_TABLA: dict[tuple[str, str], str] = {
+    ("app/services/conectores_marketplace/proveedores/netsuite.py", "cliente"):
+        "consultas SuiteQL que se mandan a NetSuite (conectores del marketplace), no textos para la persona",
     ("app/services/ai_provider_service/rutas.py", "nexusassist"):
         "nombre de cada función de IA: la interfaz lo traduce por clave (`ia_hub.modulo_<clave>`); es el respaldo",
     ("app/core/permisos_de_proyecto.py", "project_level_none"):

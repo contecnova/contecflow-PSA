@@ -703,6 +703,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "color_hex_no_valido": "El color debe ser un valor hexadecimal válido, como #RRGGBB",
     "comentario_con_respuestas": "No se puede eliminar un comentario con respuestas",
     "comms_plan_no_generado": "No hay plan de comunicaciones: genéralo primero con POST /comms-plan",
+    "conector_campo_no_valido": "El valor de «{campo}» no es válido",
     "conector_desactivado": "El conector está desactivado",
     "conector_no_responde": "La aplicación conectada no responde",
     "conector_rechazado": "La aplicación conectada ha rechazado la petición",

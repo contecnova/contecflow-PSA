@@ -1,8 +1,8 @@
 """PENDIENTE 42 (09-12-2026): el catálogo de conectores no promete lo que no existe.
 
 - Los 7 conectores del marketplace sin código salen del catálogo (y la migración 277 los desactiva y les quita
-  `is_certified` en las bases ya sembradas).
-- Salesforce solo trae oportunidades: «outbound» y «bidirectional» dan 422 en vez de aceptarse y no hacer nada.
+  `is_certified` en las bases ya sembradas). Segunda parte (misma fecha): se programaron y la 279 los reactiva.
+- Salesforce solo traía oportunidades (422 a la salida); segunda parte: hace los tres sentidos.
 - `GET /labels` (501) se retira.
 """
 from __future__ import annotations
@@ -11,9 +11,6 @@ import importlib.util
 from pathlib import Path
 
 import pytest
-from fastapi import HTTPException
-
-from app.core.errores import ErrorDeDominio
 
 REPO = Path(__file__).resolve().parents[1]
 ORG = "org-con-honestos"
@@ -33,41 +30,15 @@ class _Usuario:
     organization_id = ORG
 
 
-def test_el_catalogo_no_trae_conectores_sin_codigo():
+# 09-12-2026 (PENDIENTE 42, segunda parte): los 7 conectores se programaron y vuelven al catálogo, y
+# Salesforce hace salida y bidireccional; lo comprueba `test_conectores_marketplace_servicio_2026_12_09.py`.
+# Aquí queda lo que sigue valiendo de la primera parte: el catálogo solo trae lo que tiene código.
+
+def test_el_catalogo_solo_certifica_lo_que_tiene_codigo():
+    from app.services.conectores_marketplace.sincronizacion import tiene_codigo
     from app.services.marketplace_service import CONNECTOR_CATALOG
-    from app.services.textos_de_salida import TEXTOS
     slugs = {c["slug"] for c in CONNECTOR_CATALOG}
-    assert not slugs & RETIRADOS
-    assert not {f"marketplace.desc.{s}" for s in RETIRADOS} & set(TEXTOS)
-    sf = next(c for c in CONNECTOR_CATALOG if c["slug"] == "salesforce")
-    assert "idirectional" not in sf["description"]
-    for idioma in ("es", "en", "zh"):
-        assert TEXTOS["marketplace.desc.salesforce"][idioma]
-
-
-def test_salesforce_se_instala_solo_de_entrada(db):
-    from app.services import marketplace_service as svc
-    sf = next(c for c in svc.catalogo_para_service_desk(db, _Usuario()) if c["slug"] == "salesforce")
-    for sentido in ("outbound", "bidirectional"):
-        with pytest.raises((HTTPException, ErrorDeDominio)) as exc:
-            svc.instalar_por_id(db, _Usuario(), {"connector_id": sf["id"], "name": "SF", "sync_direction": sentido})
-        assert exc.value.status_code == 422
-    inst = svc.instalar_por_id(db, _Usuario(), {"connector_id": sf["id"], "name": "SF"})
-    assert inst.sync_direction == "inbound"
-    # Los demás conservan su valor de siempre.
-    datos = svc.install_integration_connector(connector_slug="jira", name="J", config={}, sync_direction=None,
-                                              sync_frequency="hourly", organization_id=ORG,
-                                              user_id="u-con-honestos", db=db)
-    assert datos["sync_direction"] == "bidirectional"
-
-
-def test_la_sincronizacion_de_salida_de_salesforce_da_422(db):
-    from app.services import salesforce_service
-    assert salesforce_service.SENTIDOS_IMPLEMENTADOS == ("inbound",)
-    for sentido in ("outbound", "bidirectional"):
-        with pytest.raises((HTTPException, ErrorDeDominio)) as exc:
-            salesforce_service.sincronizar_oportunidades(db, instance_id="x", direction=sentido, org_id=ORG)
-        assert exc.value.status_code == 422
+    assert RETIRADOS <= slugs and all(tiene_codigo(s) for s in RETIRADOS | {"salesforce"})
 
 
 def test_labels_retirado(client, admin_token):

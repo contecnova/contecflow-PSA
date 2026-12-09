@@ -317,7 +317,14 @@ _bloque({
 })
 
 _bloque({
-    'marketplace.desc.salesforce': {"es": 'Trae las oportunidades abiertas al pipeline (solo entrada).', "en": 'Imports open opportunities into the pipeline (inbound only).', "zh": '将未结商机导入销售管道（仅导入）。'},
+    'marketplace.desc.salesforce': {"es": 'Sincroniza oportunidades: entrada, salida o bidireccional con reglas de conflicto.', "en": 'Opportunity sync: inbound, outbound or bidirectional with conflict rules.', "zh": '商机同步：导入、导出或双向同步，并按规则解决冲突。'},
+    'marketplace.desc.sap_s4': {"es": 'Trae clientes, facturas y asientos contables (OData).', "en": 'Imports customers, billing documents and journal entries (OData).', "zh": '导入客户、开票凭证和会计分录（OData）。'},
+    'marketplace.desc.netsuite': {"es": 'Trae clientes, facturas y asientos contables (SuiteQL).', "en": 'Imports customers, invoices and journal entries (SuiteQL).', "zh": '导入客户、发票和会计分录（SuiteQL）。'},
+    'marketplace.desc.workday': {"es": 'Trae la plantilla y sus ausencias.', "en": 'Imports workers and time off.', "zh": '导入员工及其休假。'},
+    'marketplace.desc.bamboohr': {"es": 'Trae la plantilla y las ausencias aprobadas.', "en": 'Imports employees and approved time off.', "zh": '导入员工和已批准的休假。'},
+    'marketplace.desc.greenhouse': {"es": 'Trae vacantes abiertas y candidatos para planificar recursos.', "en": 'Imports open jobs and candidates for resource planning.', "zh": '导入空缺职位和候选人，用于资源规划。'},
+    'marketplace.desc.azure_devops': {"es": 'Trae elementos de trabajo y repositorios Git.', "en": 'Imports work items and Git repositories.', "zh": '导入工作项和 Git 存储库。'},
+    'marketplace.desc.google_workspace': {"es": 'Trae usuarios, eventos de calendario y metadatos de archivos de Drive.', "en": 'Imports users, calendar events and Drive file metadata.', "zh": '导入用户、日历事件和 Drive 文件元数据。'},
     'marketplace.desc.hubspot': {"es": 'Sincroniza negocios, contactos y fases del embudo con HubSpot.', "en": 'Sync deals, contacts and pipeline stages with HubSpot.', "zh": '与 HubSpot 同步交易、联系人和销售漏斗阶段。'},
     'marketplace.desc.jira': {"es": 'Sincronización bidireccional de incidencias, importación de sprints y eventos de webhook.', "en": 'Bidirectional issue sync, sprint import and webhook events.', "zh": '双向同步问题，导入迭代，并支持 Webhook 事件。'},
     'marketplace.desc.github': {"es": 'Estado de las PR, actividad de commits y eventos de despliegue.', "en": 'PR status, commit activity and deployment events.', "zh": 'PR 状态、提交活动和部署事件。'},

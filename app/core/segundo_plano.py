@@ -91,6 +91,8 @@ FUNCIONES_ENCOLABLES: frozenset[str] = frozenset({
     "app.services.notification_service:NotificationService.send_email",
     "app.services.notification_service:send_email_notification",
     "app.services.salesforce_service:sincronizar_oportunidades",
+    # PENDIENTE 42 (09-12-2026): conectores del marketplace (lee la fuente y guarda; solo con ids).
+    "app.services.conectores_marketplace.sincronizacion:sincronizar",
     "app.services.scheduled_reports:execute_report_now",
     "app.services.seguridad_de_cuentas.restablecimiento:enviar_correo_de_restablecimiento",
     "app.services.service_desk.alert_correlation_service:run_correlation_scan_job",

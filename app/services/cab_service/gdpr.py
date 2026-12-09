@@ -317,8 +317,11 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
     # 24-11-2026 (migración 212): o auditor/consultor externo de Certificaciones (sin cuenta).
     from app.services.certificaciones import rgpd as rgpd_cert
     es_auditor = bool(email and rgpd_cert.auditores_por_email(db, email, org))
+    # 09-12-2026 (PENDIENTE 42): o persona traída por un conector del marketplace (p. ej. candidato).
+    from app.services.conectores_marketplace import rgpd as rgpd_conectores
+    en_conectores = rgpd_conectores.hay_datos(db, email, org)
     if tipo in _CON_COPIA and user is None and not es_contacto and not en_reuniones and not es_auditor \
-            and not req.subject_ref:
+            and not en_conectores and not req.subject_ref:
         raise error(422, "rgpd_sin_persona")
     if tipo == GDPRRequestType.erasure:
         # Segunda auditoría 2026-11: bajo bloqueo legal, 409 antes de marcarla en curso.
@@ -327,6 +330,8 @@ def process_gdpr_request(request_id: str, current_user, db: Session) -> dict:
         if user:
             from app.services.supresion_service import exigir_sin_bloqueo_legal
             exigir_sin_bloqueo_legal(db, user)
+        if en_conectores:
+            rgpd_conectores.exigir_sin_bloqueo_legal(db, email, org)
         if es_contacto:
             contactos_rgpd.exigir_sin_bloqueo_legal(db, email, org)
             # 24-11-2026: también sus adjuntos del chat del portal.
@@ -377,6 +382,18 @@ def _como_externo_de_auditorias(db: Session, tipo, org, cuentas_del_portal: list
         return {**(export_data or {"anonymised": True}), "audit_external": externos_aud.suprimir_rgpd(db, prefijos, org)}
     if tipo in _CON_COPIA:
         export_data.update(externos_aud.copia_rgpd(db, prefijos, org))
+    return export_data
+
+
+def _traido_por_conectores(db: Session, tipo, org, email, export_data: dict) -> dict:
+    """PENDIENTE 42: copia o supresión de lo que los conectores del marketplace trajeron de la persona."""
+    from app.services.conectores_marketplace import rgpd as rgpd_conectores
+    if not rgpd_conectores.hay_datos(db, email, org):
+        return export_data
+    if tipo == GDPRRequestType.erasure:
+        return {**(export_data or {"anonymised": True}), "connector_records": rgpd_conectores.suprimir(db, email, org)}
+    if tipo in _CON_COPIA:
+        export_data.update(rgpd_conectores.copia(db, email, org))
     return export_data
 
 
@@ -463,6 +480,8 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
     # 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): lo que respondió y subió como externo (cliente del portal o
     # auditor por enlace). Antes de la supresión del auditor de Certificaciones, que seudonimiza su correo.
     export_data = _como_externo_de_auditorias(db, tipo, org, cuentas_del_portal, email, export_data)
+    # 09-12-2026 (PENDIENTE 42): lo traído por los conectores del marketplace, por su correo.
+    export_data = _traido_por_conectores(db, tipo, org, email, export_data)
     # 24-11-2026 (migración 212): su ficha de auditor externo de Certificaciones (por su correo).
     from app.services.certificaciones import rgpd as rgpd_cert
     if tipo == GDPRRequestType.erasure and email:

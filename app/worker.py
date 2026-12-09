@@ -275,6 +275,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.alm_uso_pasada_diaria",
         "schedule": crontab(hour=7, minute=40),
     },
+    # PENDIENTE 42 (09-12-2026): conectores del marketplace con código. Cada hora, las
+    # instalaciones cuya `sync_frequency` toca (hourly/realtime: 1 h; daily: 24 h; manual: nunca).
+    "conectores-marketplace-programados": {
+        "task": "app.worker.conectores_marketplace_programados",
+        "schedule": crontab(minute=25),
+    },
     # Licencias y hardware, fase 4: bajas programadas y fines de contrato,
     # licencias cuyo plazo tras la baja vence y devoluciones al día. A diario.
     "alm-altas-y-bajas": {
@@ -798,6 +804,13 @@ def alm_uso_sincronizar():
     """Licencias fase 2: lee cada fuente de uso activa cuyo intervalo vencio (`ALM_USAGE_SYNC_INTERVAL_HOURS`)."""
     from app.services.alm_uso.sincronizacion import sincronizar_pendientes
     return _por_organizacion("alm_uso_sincronizar", lambda db, org: sincronizar_pendientes(db, org))
+
+
+@celery_app.task(name="app.worker.conectores_marketplace_programados")
+def conectores_marketplace_programados():
+    """PENDIENTE 42: sincroniza las instalaciones del marketplace con código según su frecuencia."""
+    from app.services.conectores_marketplace.sincronizacion import pasada_programada
+    return _por_organizacion("conectores_marketplace_programados", lambda db, org: pasada_programada(db, org))
 
 
 @celery_app.task(name="app.worker.alm_uso_pasada_diaria")

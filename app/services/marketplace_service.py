@@ -51,12 +51,16 @@ SENTIDOS_DE_SINCRONIZACION = {"inbound", "outbound", "bidirectional"}
 #: Frecuencias admitidas, igual que arriba.
 FRECUENCIAS_DE_SINCRONIZACION = {"realtime", "hourly", "daily", "manual"}
 
-#: Sentidos que el código de cada conector hace de verdad, cuando no son todos. Salesforce solo
-#: trae oportunidades (entrada): la salida no existe (salesforce_service.SENTIDOS_IMPLEMENTADOS).
+#: Sentidos que el código de cada conector hace de verdad, cuando no son todos. Salesforce hace los
+#: tres (salesforce_service.SENTIDOS_IMPLEMENTADOS); los 7 de `conectores_marketplace` solo traen
+#: datos (entrada): lo que leen de RR. HH., ERP, DevOps o Google es la fuente de verdad.
 def sentidos_del_conector(slug: Optional[str]) -> tuple:
     if slug == "salesforce":
         from app.services.salesforce_service import SENTIDOS_IMPLEMENTADOS
         return SENTIDOS_IMPLEMENTADOS
+    from app.services.conectores_marketplace.proveedores import SLUGS
+    if slug in SLUGS:
+        return ("inbound",)
     return tuple(sorted(SENTIDOS_DE_SINCRONIZACION))
 
 
@@ -80,15 +84,43 @@ CONECTORES_DESTACADOS = [
 #: instalación sin salida a internet o con su propio CDN los sirve desde su host.
 _LOGOS = settings.CONNECTOR_LOGO_BASE_URL.rstrip("/")
 
-#: 09-12-2026 (PENDIENTE 42): el catálogo solo trae conectores con código detrás. Se retiraron
-#: los 7 que no lo tenían (sap_s4, netsuite, workday, bamboohr, greenhouse, azure_devops y
-#: google_workspace; cinco marcados `is_certified`); la migración 277 los desactiva en las bases
-#: ya sembradas. Hacerlos de verdad es decisión del usuario (docs/auditoria/PENDIENTE.md, 42).
+#: 09-12-2026 (PENDIENTE 42): el catálogo solo trae conectores con código detrás. La primera parte
+#: retiró los 7 que no lo tenían (migración 277); la segunda los programó de verdad
+#: (`app/services/conectores_marketplace/`, con test de cada uno) y la migración 279 los reactiva en
+#: las bases ya sembradas. `is_certified` solo con código y test.
 CONNECTOR_CATALOG = [
     {"name": "Salesforce CRM", "slug": "salesforce", "category": "crm",
-     "description": "Imports open opportunities into the pipeline (inbound only).",
+     "description": "Opportunity sync: inbound, outbound or bidirectional with conflict rules.",
      "auth_scheme": "oauth2", "is_certified": True,
      "logo_url": f"{_LOGOS}/salesforce.svg"},
+    {"name": "SAP S/4HANA", "slug": "sap_s4", "category": "erp",
+     "description": "Imports customers, billing documents and journal entries (OData).",
+     "auth_scheme": "api_key", "is_certified": True,
+     "logo_url": f"{_LOGOS}/sap.svg"},
+    {"name": "Oracle NetSuite", "slug": "netsuite", "category": "erp",
+     "description": "Imports customers, invoices and journal entries (SuiteQL).",
+     "auth_scheme": "oauth2", "is_certified": True,
+     "logo_url": f"{_LOGOS}/netsuite.svg"},
+    {"name": "Workday HCM", "slug": "workday", "category": "hris",
+     "description": "Imports workers and time off.",
+     "auth_scheme": "oauth2", "is_certified": True,
+     "logo_url": f"{_LOGOS}/workday.svg"},
+    {"name": "BambooHR", "slug": "bamboohr", "category": "hris",
+     "description": "Imports employees and approved time off.",
+     "auth_scheme": "api_key", "is_certified": True,
+     "logo_url": f"{_LOGOS}/bamboohr.svg"},
+    {"name": "Greenhouse ATS", "slug": "greenhouse", "category": "hris",
+     "description": "Imports open jobs and candidates for resource planning.",
+     "auth_scheme": "api_key", "is_certified": True,
+     "logo_url": f"{_LOGOS}/greenhouse.svg"},
+    {"name": "Azure DevOps", "slug": "azure_devops", "category": "devops",
+     "description": "Imports work items and Git repositories.",
+     "auth_scheme": "api_key", "is_certified": True,
+     "logo_url": f"{_LOGOS}/azuredevops.svg"},
+    {"name": "Google Workspace", "slug": "google_workspace", "category": "comms",
+     "description": "Imports users, calendar events and Drive file metadata.",
+     "auth_scheme": "oauth2", "is_certified": True,
+     "logo_url": f"{_LOGOS}/google.svg"},
     {"name": "HubSpot CRM", "slug": "hubspot", "category": "crm",
      "description": "Sync deals, contacts and pipeline stages with HubSpot.",
      "auth_scheme": "oauth2", "is_certified": True,
@@ -420,9 +452,17 @@ def list_marketplace_connectors(
             "logo_url": c.logo_url, "docs_url": c.docs_url,
             "auth_scheme": c.auth_scheme, "is_certified": c.is_certified,
             "is_installed": c.slug in installed_slugs,
+            # PENDIENTE 42: lo que pide su pantalla de configuración, lo que trae y en qué sentidos.
+            **_capacidades(c.slug),
         }
         for c in connectors
     ]
+
+
+def _capacidades(slug: str) -> dict:
+    from app.services.conectores_marketplace import sincronizacion as sinc
+    return {"con_codigo": sinc.tiene_codigo(slug), "campos": sinc.campos(slug), "entidades": sinc.entidades(slug),
+            "sentidos": list(sentidos_del_conector(slug))}
 
 
 def install_integration_connector(
@@ -493,7 +533,7 @@ def list_integration_instances(organization_id: Optional[str], db: Session) -> l
 
 
 def uninstall_integration_connector(
-    instance_id: str, organization_id: Optional[str], db: Session,
+    instance_id: str, organization_id: Optional[str], db: Session, user=None,
 ) -> None:
     inst = db.query(IntegrationInstance).filter(
         IntegrationInstance.id == instance_id,
@@ -503,4 +543,10 @@ def uninstall_integration_connector(
     if not inst:
         raise error(404, "no_encontrado", detail="Integration instance not found", que="integracion")
     inst.is_enabled = False
+    # PENDIENTE 42: fuera lo traído por la instalación (salvo bloqueo legal) y sus credenciales.
+    from app.services.audit import audit_log
+    from app.services.conectores_marketplace.sincronizacion import al_desinstalar
+    borrados = al_desinstalar(db, inst, getattr(user, "id", None))
+    audit_log(db, user, "DELETE", "integration_instance", inst.id, inst.name,
+              new_values={"registros_borrados": borrados}, organization_id=inst.organization_id)
     db.commit()

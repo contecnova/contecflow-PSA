@@ -135,6 +135,7 @@ from app.models.alm_uso import (  # noqa: F401  — licencias y hardware, fase 2
     ALMUsoConexion, ALMUsoSincronizacion, ALMUsoEvidencia, ALMUsoMapeo, ALMUsoDerecho, ALMUsoNivel,
     ALMUsoAjusteDecision, ALMUsoRecuperacion, ALMSoftwareNoControlado,
 )
+from app.models.conectores_marketplace import RegistroDeConector  # noqa: F401 — PENDIENTE 42 (migración 279)
 from app.models.alm_integracion import (  # noqa: F401  — licencias y hardware, fase 4: integración
     ALMKit, ALMKitElemento, ALMPropuestaDeKit, ALMBaja, ALMDevolucion, ALMItemDeCatalogo, ALMPeticion,
 )

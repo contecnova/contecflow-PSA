@@ -482,7 +482,7 @@ PROCESS_CATALOGUE: list[dict] = [
     {"key": "integration_connection", "category": "admin", "icon": "🔌",
      "name": "Conexión de una integración",
      "description": "Un administrador conecta Slack, Teams/M365, Jira, Salesforce, Git, webhooks, OAuth, IA, SSO, e-firma o un conector del catálogo: credenciales cifradas en el almacén común (un solo sitio para todas, una rotación de clave y la auditoría de cada cambio; nunca vuelven en claro), prueba, sincronización y eventos firmados; se supervisa, se rota el secreto o se desconecta borrando sus secretos.",
-     "steps": ["Elegir integración o conector", "Credenciales cifradas en el almacén común (y guardia SSRF en las URL)", "Guardar la conexión", "Probar la conexión", "Sincronizar y recibir eventos firmados", "Supervisar registros y estado", "Rotar el secreto o desconectar (borra sus secretos)"]},
+     "steps": ["Elegir integración o conector", "Credenciales cifradas en el almacén común (y guardia SSRF en las URL)", "Guardar la conexión", "Probar la conexión", "Sincronizar (a mano o según su frecuencia; conflictos por la regla de la instalación) y recibir eventos firmados", "Supervisar registros y estado", "Rotar el secreto o desconectar (borra sus secretos)"]},
     {"key": "overtime_request", "category": "rrhh", "icon": "⏰",
      "name": "Autorización de horas extra",
      "description": "Petición previa o declaración posterior de horas extra, evaluada por políticas y horario, aprobada por el flujo o el responsable (nunca el propio trabajador ni quien la pidió por él), compensada en la bolsa de horas o pagada y liquidada.",

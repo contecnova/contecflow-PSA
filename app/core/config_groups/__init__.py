@@ -29,8 +29,10 @@ from app.core.config_groups.valores_de_negocio_config import ValoresDeNegocioSet
 from app.core.config_groups.seguridad_salida_config import SeguridadSalidaSettingsMixin
 from app.core.config_groups.seguridad_de_cuentas_config import SeguridadDeCuentasSettingsMixin
 from app.core.config_groups.analitica_config import AnaliticaSettingsMixin
+from app.core.config_groups.conectores_config import ConectoresSettingsMixin
 
 __all__ = [
+    "ConectoresSettingsMixin",
     "AnaliticaSettingsMixin",
     "SeguridadSalidaSettingsMixin",
     "SeguridadDeCuentasSettingsMixin",

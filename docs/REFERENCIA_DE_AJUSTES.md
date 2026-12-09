@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **795 campos de `Settings`**. Medido el 01-12-2026 importando `Settings` (antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **817 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -895,10 +895,33 @@ Valores por defecto de la plataforma. Cada empresa activa el módulo (desactivad
 | `TICKET_PR_MAX_CHANGED_FILES` | `50` | Por encima de este número de ficheros modificados se bloquea la PR. |
 | `TICKET_PR_MAX_DIFF_KB` | `512` | Por encima de este tamaño de contenido modificado se bloquea la PR (KB). |
 
+**Conectores del marketplace (`config_groups/conectores_config.py`, 09-12-2026, PENDIENTE 42, docs/integraciones/CONECTORES_MARKETPLACE.md) — 16 variables**
+
+Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén común (`conexion.marketplace`, una por instalación). Aquí las direcciones públicas de cada API (cambiables para un proxy o un entorno de pruebas del proveedor) y los límites de la sincronización.
+
+| Nombre | Defecto | Significado |
+|---|---|---|
+| `CONECTOR_REINTENTOS` | `3` | Reintentos ante 429, 502, 503, 504 y fallos de red o de tiempo. |
+| `CONECTOR_ESPERA_MAXIMA_SEGUNDOS` | `30.0` | Tope de espera por reintento: `Retry-After` se respeta hasta aquí; sin él, 1, 2, 4… s. |
+| `CONECTOR_MAX_PAGINAS` | `50` | Páginas que se leen como mucho por entidad y sincronización (más: aviso `TRUNCATED` y no se borra lo no visto). |
+| `CONECTOR_TAM_PAGINA` | `100` | Tamaño de página pedido a la fuente. |
+| `CONECTOR_DIAS_ATRAS` | `90` | Ventana hacia atrás de ausencias, candidatos, facturas, asientos, elementos de trabajo y eventos. |
+| `CONECTOR_DIAS_ADELANTE` | `180` | Ventana hacia delante de ausencias y eventos de calendario. |
+| `CONECTOR_WORKDAY_MAX_PERSONAS_AUSENCIAS` | `500` | Personas de Workday cuyas ausencias se leen (una llamada por persona). |
+| `CONECTOR_BAMBOOHR_API_BASE` | `'https://api.bamboohr.com/api/gateway.php'` | API de BambooHR (se añade `/{subdominio}/v1`). |
+| `CONECTOR_GREENHOUSE_API_BASE` | `'https://harvest.greenhouse.io/v1'` | Harvest API de Greenhouse. |
+| `CONECTOR_AZURE_DEVOPS_API_BASE` | `'https://dev.azure.com'` | Azure DevOps Services (se añade `/{organizacion}`). |
+| `CONECTOR_AZURE_DEVOPS_API_VERSION` | `'7.1'` | `api-version` de Azure DevOps. |
+| `CONECTOR_NETSUITE_DOMINIO` | `'suitetalk.api.netsuite.com'` | Dominio de SuiteTalk REST (`https://{cuenta}.{dominio}`). |
+| `CONECTOR_GOOGLE_DIRECTORY_BASE` | `'https://admin.googleapis.com/admin/directory/v1'` | Admin SDK Directory de Google Workspace. |
+| `CONECTOR_GOOGLE_CALENDAR_BASE` | `'https://www.googleapis.com/calendar/v3'` | Google Calendar API. |
+| `CONECTOR_GOOGLE_DRIVE_BASE` | `'https://www.googleapis.com/drive/v3'` | Google Drive API (solo metadatos). |
+| `CONECTOR_SALESFORCE_LOGIN_URL` | `'https://login.salesforce.com'` | Renovación del token de Salesforce (`/services/oauth2/token`); `https://test.salesforce.com` para sandbox. |
+
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 504 claves**. «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 506 claves** (medido el 09-12-2026; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.

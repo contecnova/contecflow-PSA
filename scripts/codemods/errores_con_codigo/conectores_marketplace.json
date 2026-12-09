@@ -1,0 +1,12 @@
+{
+  "codigos": {
+    "conector_campo_no_valido": {
+      "es": "El valor de «{campo}» no es válido",
+      "en": "The value of «{campo}» is not valid",
+      "zh": "«{campo}» 的值无效"
+    }
+  },
+  "que": {},
+  "entidades": {},
+  "textos": {}
+}

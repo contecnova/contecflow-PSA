@@ -802,7 +802,7 @@ const textos: TextosLineales = {
       "Credenciales cifradas en el almacén común (y guardia SSRF en las URL)",
       "Guardar la conexión",
       "Probar la conexión",
-      "Sincronizar y recibir eventos firmados",
+      "Sincronizar (a mano o según su frecuencia; conflictos por la regla de la instalación) y recibir eventos firmados",
       "Supervisar registros y estado",
       "Rotar el secreto o desconectar (borra sus secretos)"
     ]

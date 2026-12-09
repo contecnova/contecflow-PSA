@@ -801,7 +801,7 @@ const textos: TextosLineales = {
       "Credentials encrypted in the common store (and SSRF guard on URLs)",
       "Save the connection",
       "Test the connection",
-      "Synchronise and receive signed events",
+      "Synchronise (manually or on its schedule; conflicts by the installation rule) and receive signed events",
       "Monitor logs and status",
       "Rotate the secret or disconnect (deletes its secrets)"
     ]

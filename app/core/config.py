@@ -24,6 +24,7 @@ from app.core.config_groups import (
     SeguridadSalidaSettingsMixin,
     SeguridadDeCuentasSettingsMixin,
     AnaliticaSettingsMixin,
+    ConectoresSettingsMixin,
 )
 
 
@@ -47,6 +48,7 @@ class Settings(
     SeguridadSalidaSettingsMixin,
     SeguridadDeCuentasSettingsMixin,
     AnaliticaSettingsMixin,
+    ConectoresSettingsMixin,
     BaseSettings,
 ):
     """

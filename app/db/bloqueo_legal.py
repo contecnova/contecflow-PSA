@@ -426,6 +426,11 @@ def _conocimiento_modelo(nombre: str):
 # `collaboration_messages`, pero `validar_bloqueo` rechazaba esa entidad (no estaba aquí). Los accesos del
 # superadmin a una empresa (motivo, IP) se purgaban a los `SUPERADMIN_ACCESS_RETENTION_DAYS` sin mirar
 # ningún bloqueo.
+def _registro_de_conector():
+    from app.models.conectores_marketplace import RegistroDeConector
+    return RegistroDeConector
+
+
 def _mensaje_de_colaboracion():
     from app.models.collaboration import CollaborationMessage
     return CollaborationMessage
@@ -508,6 +513,10 @@ RETENCIONES: dict[str, str] = {
 TIPOS: dict[str, Tipo] = {
     # 30-11-2026 (inventario GRC/BPM): mensajes del chat interno (por mensaje, autor o conversación) y
     # accesos del superadmin a una empresa, cerrados, desde que se cerraron.
+    # 09-12-2026 (PENDIENTE 42, migración 279): lo traído por los conectores del marketplace (personas,
+    # ausencias, candidatos, clientes, facturas…), desde la última vez que la fuente lo dio.
+    "registros_de_conector": Tipo(_registro_de_conector, lambda M: M.visto_en, None,
+                                  ("id", "instance_id", "proveedor", "entidad", "correo", "user_id", "client_id")),
     "collaboration_messages": Tipo(_mensaje_de_colaboracion, lambda M: M.sent_at, None,
                                    ("id", "user_id", "conversation_id")),
     # D-27 (01-12-2026, migración 257): adjuntos del chat interno (documentos del gestor del módulo `chat`), desde
