@@ -190,6 +190,57 @@ def _resolver_propios(db: Session, dominio: catalogo.Dominio, salida: list, ctx:
     return final
 
 
+def _medir_exceso(ev: Evaluador, r: dict, ctx: dict, salida: list, fila: dict) -> None:
+    """Resultados por banda de exceso (`r["exceso"]`): los añade a `salida` y deja el detalle en la fila."""
+    exc = r["exceso"]
+    detalle: dict = {}
+    try:
+        pct = ev.exceso_pct(exc["campo"], exc.get("referencia") or {}, ctx, detalle)
+        banda = _banda(exc.get("bandas"), pct)
+        detalle["banda"] = banda and {"desde": banda.get("desde"), "hasta": banda.get("hasta")}
+        salida += list((banda or {}).get("resultados") or [])
+    except Indeterminado as e:
+        detalle["nota"] = str(e)
+        salida.append({"tipo": "warn", "mensaje": texto("pol.ambito.exceso_no_medido", regla=r["nombre"], error=e)})
+    fila["exceso"] = detalle
+
+
+def _evaluar_regla(db: Session, ev: Evaluador, dominio: catalogo.Dominio, p: dict, r: dict, ctx: dict,
+                   item: dict, aplicados: list) -> bool:
+    """Evalúa una regla de una política que aplica; devuelve si se encajó (para «detener»)."""
+    traza: list = []
+    cumple = ev.evaluar(r["condicion"], ctx, traza)
+    fila = {"regla_id": r["id"], "regla": r["nombre"], "cumple": cumple, "traza": traza, "resultados": []}
+    item["reglas"].append(fila)
+    origen = {"politica_id": p["id"], "politica": p["nombre"], "regla_id": r["id"], "regla": r["nombre"]}
+    if cumple is None:
+        aviso = {"tipo": "warn", "mensaje": texto("pol.ambito.no_evaluada", regla=r["nombre"], politica=p["nombre"],
+                                            notas="; ".join(t["nota"] for t in traza if t.get("nota")))}
+        aplicados.append((origen, aviso))
+        fila["resultados"].append(aviso)
+        return False
+    if not cumple:
+        return False
+    salida = list(r["resultados"] or [])
+    exc = r["exceso"]
+    if exc and exc.get("campo"):
+        _medir_exceso(ev, r, ctx, salida, fila)
+    salida = _resolver_propios(db, dominio, salida, ctx, fila)
+    for x in salida:
+        aplicados.append((origen, x))
+    fila["resultados"] = salida
+    return True
+
+
+def _aplica(p: dict, sujeto: dict, fecha) -> tuple[bool, Optional[str]]:
+    """(aplica, motivo) de una política: activa, vigente en la fecha y con el sujeto en su ámbito."""
+    if not p["activa"]:
+        return False, "desactivada"
+    if not vigente(p, fecha):
+        return False, "fuera de vigencia"
+    return en_ambito(p["ambito"], sujeto)
+
+
 def evaluar_con(db: Session, dominio: catalogo.Dominio, politicas: list, tablas: dict, ctx: dict) -> dict:
     """Evalúa una lista de políticas compiladas contra un contexto. Sin efectos."""
     ev = Evaluador(db, dominio, tablas)
@@ -201,48 +252,12 @@ def evaluar_con(db: Session, dominio: catalogo.Dominio, politicas: list, tablas:
         item = {"politica_id": p["id"], "familia_id": p["familia_id"], "politica": p["nombre"],
                 "version": p["version"], "prioridad": p["prioridad"], "reglas": []}
         explicacion.append(item)
-        if not p["activa"]:
-            item.update(aplica=False, motivo="desactivada")
-            continue
-        if not vigente(p, fecha):
-            item.update(aplica=False, motivo="fuera de vigencia")
-            continue
-        dentro, motivo = en_ambito(p["ambito"], sujeto)
+        dentro, motivo = _aplica(p, sujeto, fecha)
         item.update(aplica=dentro, motivo=motivo)
         if not dentro:
             continue
         for r in p["reglas"]:
-            traza: list = []
-            cumple = ev.evaluar(r["condicion"], ctx, traza)
-            fila = {"regla_id": r["id"], "regla": r["nombre"], "cumple": cumple, "traza": traza, "resultados": []}
-            item["reglas"].append(fila)
-            origen = {"politica_id": p["id"], "politica": p["nombre"], "regla_id": r["id"], "regla": r["nombre"]}
-            if cumple is None:
-                aviso = {"tipo": "warn", "mensaje": texto("pol.ambito.no_evaluada", regla=r["nombre"], politica=p["nombre"],
-                                                    notas="; ".join(t["nota"] for t in traza if t.get("nota")))}
-                aplicados.append((origen, aviso))
-                fila["resultados"].append(aviso)
-                continue
-            if not cumple:
-                continue
-            salida = list(r["resultados"] or [])
-            exc = r["exceso"]
-            if exc and exc.get("campo"):
-                detalle: dict = {}
-                try:
-                    pct = ev.exceso_pct(exc["campo"], exc.get("referencia") or {}, ctx, detalle)
-                    banda = _banda(exc.get("bandas"), pct)
-                    detalle["banda"] = banda and {"desde": banda.get("desde"), "hasta": banda.get("hasta")}
-                    salida += list((banda or {}).get("resultados") or [])
-                except Indeterminado as e:
-                    detalle["nota"] = str(e)
-                    salida.append({"tipo": "warn", "mensaje": texto("pol.ambito.exceso_no_medido", regla=r["nombre"], error=e)})
-                fila["exceso"] = detalle
-            salida = _resolver_propios(db, dominio, salida, ctx, fila)
-            for x in salida:
-                aplicados.append((origen, x))
-            fila["resultados"] = salida
-            if r["detener"]:
+            if _evaluar_regla(db, ev, dominio, p, r, ctx, item, aplicados) and r["detener"]:
                 break
     combinado = res.combinar(aplicados)
     return {"decision": combinado["decision"], "resultado": combinado, "explicacion": explicacion}

@@ -214,76 +214,88 @@ def _norm_texto(v) -> str:
     return str(v if v is not None else "").strip().lower()
 
 
-def comparar(ev: Evaluador, tipo: str, op: str, real: Any, valor: Any, valor2: Any,
-             referencia: Optional[dict], ctx: dict, paso: dict) -> Optional[bool]:
-    if op in SIN_VALOR:
-        vacio = real is None or real == "" or real == []
-        return vacio if op == "empty" else not vacio
-    if op == "pct_over":
-        detalle: dict = {}
-        campo = paso.get("campo")
-        pct = ev.exceso_pct(campo, referencia or {}, ctx, detalle)
-        paso["detalle"] = detalle
-        return pct > float(valor or 0)
-    if real is None:
-        # Sin valor no se cumple ninguna comparación positiva; «distinto de» sí.
-        return op in ("ne", "not_in", "not_contains", "weekday_not_in")
-    fecha_ctx = ctx.get("_fecha")
-    if tipo == "importe":
-        moneda = (valor or {}).get("moneda") or real.get("moneda")
-        v = ev.convertir(real, moneda, fecha_ctx)
-        paso["convertido"] = {"cantidad": round(v, 2), "moneda": moneda}
-        a = float((valor or {}).get("cantidad") or 0)
-        if op == "between":
-            return a <= v <= float((valor2 or {}).get("cantidad") or 0)
-        return _ORDEN[op](v, a)
-    if tipo == "numero":
-        v = float(real)
-        if op in ("in", "not_in"):
-            r = v in {float(x) for x in (valor or [])}
-            return r if op == "in" else not r
-        if op == "between":
-            return float(valor) <= v <= float(valor2)
-        return _ORDEN[op](v, float(valor))
-    if tipo == "fecha":
-        v = _fecha(real)
-        if op in ("weekday_in", "weekday_not_in"):
-            r = v.isoweekday() in {int(x) for x in (valor or [])}
-            return r if op == "weekday_in" else not r
-        if op == "between":
-            return _fecha(valor) <= v <= _fecha(valor2)
-        return _ORDEN[op](v, _fecha(valor))
-    if tipo == "periodo":
-        # real = {"desde", "hasta"} del contexto; la condición, otro periodo.
-        desde, hasta = _fecha((real or {}).get("desde")), _fecha((real or {}).get("hasta"))
-        a, b = _fecha(valor), _fecha(valor2)
-        if desde is None or hasta is None or a is None or b is None:
-            raise Indeterminado(texto("pol.eval.periodo"))
-        solapa = desde <= b and hasta >= a
-        if op in ("overlaps", "not_overlaps"):
-            return solapa if op == "overlaps" else not solapa
-        raise ErrorConCodigo("operador_no_admitido", detail=f"operador {op} no vale para un periodo", tipo="periodo", operador=op)
-    if tipo == "booleano":
-        return bool(real) == bool(valor)
-    if tipo == "hora":
-        # «HH:MM» con ceros a la izquierda se compara como texto (rev. 180).
-        v, a = _hora(real), _hora(valor)
-        if op == "between":
-            return a <= v <= _hora(valor2)
-        return _ORDEN[op](v, a)
-    if isinstance(real, (list, tuple, set)):
-        # Un campo con varios valores (grupos, tipos que solapan; rev. 180):
-        # «es» / «está en» = alguno coincide; «no es» / «no está en» = ninguno.
-        reales = {_norm_texto(x) for x in real}
-        buscados = {_norm_texto(x) for x in (valor if isinstance(valor, (list, tuple)) else [valor])}
-        if op in ("eq", "in"):
-            return bool(reales & buscados)
-        if op in ("ne", "not_in"):
-            return not (reales & buscados)
-        if op in ("contains", "not_contains"):
-            r = any(_norm_texto(valor) in x for x in reales)
-            return r if op == "contains" else not r
-        raise ErrorConCodigo("operador_no_admitido", detail=f"operador {op} no vale para una lista", tipo="lista", operador=op)
+def _comparar_importe(ev: Evaluador, op: str, real: Any, valor: Any, valor2: Any, ctx: dict,
+                      paso: dict) -> bool:
+    """En la moneda de la condición, convirtiendo el importe real con el tipo de cambio de su fecha."""
+    moneda = (valor or {}).get("moneda") or real.get("moneda")
+    v = ev.convertir(real, moneda, ctx.get("_fecha"))
+    paso["convertido"] = {"cantidad": round(v, 2), "moneda": moneda}
+    a = float((valor or {}).get("cantidad") or 0)
+    if op == "between":
+        return a <= v <= float((valor2 or {}).get("cantidad") or 0)
+    return _ORDEN[op](v, a)
+
+
+def _comparar_numero(ev: Evaluador, op: str, real: Any, valor: Any, valor2: Any, ctx: dict,
+                     paso: dict) -> bool:
+    v = float(real)
+    if op in ("in", "not_in"):
+        r = v in {float(x) for x in (valor or [])}
+        return r if op == "in" else not r
+    if op == "between":
+        return float(valor) <= v <= float(valor2)
+    return _ORDEN[op](v, float(valor))
+
+
+def _comparar_fecha(ev: Evaluador, op: str, real: Any, valor: Any, valor2: Any, ctx: dict,
+                    paso: dict) -> bool:
+    v = _fecha(real)
+    if op in ("weekday_in", "weekday_not_in"):
+        r = v.isoweekday() in {int(x) for x in (valor or [])}
+        return r if op == "weekday_in" else not r
+    if op == "between":
+        return _fecha(valor) <= v <= _fecha(valor2)
+    return _ORDEN[op](v, _fecha(valor))
+
+
+def _comparar_periodo(ev: Evaluador, op: str, real: Any, valor: Any, valor2: Any, ctx: dict,
+                      paso: dict) -> bool:
+    # real = {"desde", "hasta"} del contexto; la condición, otro periodo.
+    desde, hasta = _fecha((real or {}).get("desde")), _fecha((real or {}).get("hasta"))
+    a, b = _fecha(valor), _fecha(valor2)
+    if desde is None or hasta is None or a is None or b is None:
+        raise Indeterminado(texto("pol.eval.periodo"))
+    solapa = desde <= b and hasta >= a
+    if op in ("overlaps", "not_overlaps"):
+        return solapa if op == "overlaps" else not solapa
+    raise ErrorConCodigo("operador_no_admitido", detail=f"operador {op} no vale para un periodo", tipo="periodo", operador=op)
+
+
+def _comparar_booleano(ev: Evaluador, op: str, real: Any, valor: Any, valor2: Any, ctx: dict,
+                       paso: dict) -> bool:
+    return bool(real) == bool(valor)
+
+
+def _comparar_hora(ev: Evaluador, op: str, real: Any, valor: Any, valor2: Any, ctx: dict,
+                   paso: dict) -> bool:
+    # «HH:MM» con ceros a la izquierda se compara como texto (rev. 180).
+    v, a = _hora(real), _hora(valor)
+    if op == "between":
+        return a <= v <= _hora(valor2)
+    return _ORDEN[op](v, a)
+
+
+#: Tipo de campo → comparación (los demás tipos se comparan como lista o como texto).
+_POR_TIPO = {"importe": _comparar_importe, "numero": _comparar_numero, "fecha": _comparar_fecha,
+             "periodo": _comparar_periodo, "booleano": _comparar_booleano, "hora": _comparar_hora}
+
+
+def _comparar_lista(op: str, real: Any, valor: Any) -> bool:
+    # Un campo con varios valores (grupos, tipos que solapan; rev. 180):
+    # «es» / «está en» = alguno coincide; «no es» / «no está en» = ninguno.
+    reales = {_norm_texto(x) for x in real}
+    buscados = {_norm_texto(x) for x in (valor if isinstance(valor, (list, tuple)) else [valor])}
+    if op in ("eq", "in"):
+        return bool(reales & buscados)
+    if op in ("ne", "not_in"):
+        return not (reales & buscados)
+    if op in ("contains", "not_contains"):
+        r = any(_norm_texto(valor) in x for x in reales)
+        return r if op == "contains" else not r
+    raise ErrorConCodigo("operador_no_admitido", detail=f"operador {op} no vale para una lista", tipo="lista", operador=op)
+
+
+def _comparar_texto(tipo: str, op: str, real: Any, valor: Any) -> bool:
     # texto, enum, entidad, pais, ciudad: comparación sin mayúsculas ni espacios.
     v = _norm_texto(real)
     if op in LISTA:
@@ -299,46 +311,86 @@ def comparar(ev: Evaluador, tipo: str, op: str, real: Any, valor: Any, valor2: A
     raise ErrorConCodigo("operador_no_admitido", detail=f"operador {op} no vale para {tipo}", operador=op, tipo=tipo)
 
 
+def comparar(ev: Evaluador, tipo: str, op: str, real: Any, valor: Any, valor2: Any,
+             referencia: Optional[dict], ctx: dict, paso: dict) -> Optional[bool]:
+    if op in SIN_VALOR:
+        vacio = real is None or real == "" or real == []
+        return vacio if op == "empty" else not vacio
+    if op == "pct_over":
+        detalle: dict = {}
+        campo = paso.get("campo")
+        pct = ev.exceso_pct(campo, referencia or {}, ctx, detalle)
+        paso["detalle"] = detalle
+        return pct > float(valor or 0)
+    if real is None:
+        # Sin valor no se cumple ninguna comparación positiva; «distinto de» sí.
+        return op in ("ne", "not_in", "not_contains", "weekday_not_in")
+    comparador = _POR_TIPO.get(tipo) if isinstance(tipo, str) else None
+    if comparador is not None:
+        return comparador(ev, op, real, valor, valor2, ctx, paso)
+    if isinstance(real, (list, tuple, set)):
+        return _comparar_lista(op, real, valor)
+    return _comparar_texto(tipo, op, real, valor)
+
+
+def _error_de_arbol(errores: list, ruta: str, clave: str, **datos) -> None:
+    errores.append({"ruta": ruta, "mensaje": texto(clave, **datos)})
+
+
+def _validar_referencia(nodo: dict, campo, ruta: str, errores: list) -> None:
+    """`pct_over`: la referencia es un valor, un campo o una tabla (con su id)."""
+    ref = nodo.get("referencia") or {}
+    if ref.get("tipo") not in ("valor", "campo", "tabla"):
+        _error_de_arbol(errores, ruta, "pol.condicion.porcentaje", campo=campo.etiqueta)
+    elif ref.get("tipo") == "tabla" and not ref.get("tabla_id"):
+        _error_de_arbol(errores, ruta, "pol.condicion.tabla", campo=campo.etiqueta)
+
+
+def _validar_valor(nodo: dict, campo, op: str, ruta: str, errores: list) -> None:
+    """El valor (y el segundo de un intervalo) con la forma que pide el tipo del campo."""
+    valor = nodo.get("valor")
+    if valor is None or valor == "" or valor == []:
+        _error_de_arbol(errores, ruta, "pol.condicion.valor", campo=campo.etiqueta)
+        return
+    if op in DOS_VALORES and nodo.get("valor2") in (None, ""):
+        _error_de_arbol(errores, ruta, "pol.condicion.intervalo", campo=campo.etiqueta)
+    if campo.tipo == "importe" and not (isinstance(valor, dict) and valor.get("moneda")):
+        _error_de_arbol(errores, ruta, "pol.condicion.moneda", campo=campo.etiqueta)
+    if campo.tipo == "enum" and campo.opciones:
+        validos = {o.valor for o in campo.opciones}
+        malos = [x for x in (valor if isinstance(valor, list) else [valor]) if x not in validos]
+        if malos:
+            _error_de_arbol(errores, ruta, "pol.condicion.valor_no_valido", campo=campo.etiqueta, valores=malos)
+
+
+def _validar_condicion(dominio: Dominio, nodo: dict, ruta: str, errores: list) -> None:
+    campo = dominio.campo(nodo.get("campo") or "")
+    if campo is None:
+        _error_de_arbol(errores, ruta, "pol.condicion.campo", campo=nodo.get("campo"))
+        return
+    op = nodo.get("operador")
+    if op not in campo.ops:
+        _error_de_arbol(errores, ruta, "pol.condicion.operador", campo=campo.etiqueta, operador=op)
+        return
+    if op in SIN_VALOR:
+        return
+    if op == "pct_over":
+        _validar_referencia(nodo, campo, ruta, errores)
+        return
+    _validar_valor(nodo, campo, op, ruta, errores)
+
+
 def validar_arbol(dominio: Dominio, nodo: Optional[dict], ruta: str, errores: list, prof: int = 0) -> None:
     """Errores de estructura y de tipo, con la ruta del nodo (la pantalla los señala)."""
     if not nodo:
         return
     if prof > 8:
-        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.niveles")})
+        _error_de_arbol(errores, ruta, "pol.condicion.niveles")
         return
     if nodo.get("tipo") == "grupo":
         if nodo.get("op") not in ("and", "or"):
-            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.grupo")})
+            _error_de_arbol(errores, ruta, "pol.condicion.grupo")
         for i, h in enumerate(nodo.get("hijos") or []):
             validar_arbol(dominio, h, f"{ruta}.hijos[{i}]", errores, prof + 1)
         return
-    campo = dominio.campo(nodo.get("campo") or "")
-    if campo is None:
-        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.campo", campo=nodo.get("campo"))})
-        return
-    op = nodo.get("operador")
-    if op not in campo.ops:
-        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.operador", campo=campo.etiqueta, operador=op)})
-        return
-    if op in SIN_VALOR:
-        return
-    if op == "pct_over":
-        ref = nodo.get("referencia") or {}
-        if ref.get("tipo") not in ("valor", "campo", "tabla"):
-            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.porcentaje", campo=campo.etiqueta)})
-        elif ref.get("tipo") == "tabla" and not ref.get("tabla_id"):
-            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.tabla", campo=campo.etiqueta)})
-        return
-    valor = nodo.get("valor")
-    if valor is None or valor == "" or valor == []:
-        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.valor", campo=campo.etiqueta)})
-        return
-    if op in DOS_VALORES and nodo.get("valor2") in (None, ""):
-        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.intervalo", campo=campo.etiqueta)})
-    if campo.tipo == "importe" and not (isinstance(valor, dict) and valor.get("moneda")):
-        errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.moneda", campo=campo.etiqueta)})
-    if campo.tipo == "enum" and campo.opciones:
-        validos = {o.valor for o in campo.opciones}
-        malos = [x for x in (valor if isinstance(valor, list) else [valor]) if x not in validos]
-        if malos:
-            errores.append({"ruta": ruta, "mensaje": texto("pol.condicion.valor_no_valido", campo=campo.etiqueta, valores=malos)})
+    _validar_condicion(dominio, nodo, ruta, errores)

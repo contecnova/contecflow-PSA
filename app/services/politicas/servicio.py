@@ -139,13 +139,8 @@ def politica_dict(p: Politica, con_reglas: bool = True) -> dict:
 
 # ── Validación ───────────────────────────────────────────────────────────────
 
-def validar(db: Session, usuario, doc: dict) -> list[dict]:
-    """Errores del documento de una política, cada uno con su `ruta` (la pantalla los señala)."""
-    errores: list[dict] = []
-    try:
-        dominio = catalogo.dominio(doc.get("dominio") or "")
-    except ErrorDeDominio:
-        return [{"ruta": "dominio", "mensaje": texto("pol.validar.elige_dominio")}]
+def _validar_cabecera(doc: dict, errores: list) -> None:
+    """Nombre, vigencia y ubicaciones del ámbito (país de dos letras delante)."""
     if not (doc.get("nombre") or "").strip():
         errores.append({"ruta": "nombre", "mensaje": texto("pol.validar.sin_nombre")})
     desde, hasta = _fecha(doc.get("vigente_desde")), _fecha(doc.get("vigente_hasta"))
@@ -154,6 +149,46 @@ def validar(db: Session, usuario, doc: dict) -> list[dict]:
     for u in (doc.get("ambito") or {}).get("ubicaciones") or []:
         if len(str(u).split("/", 1)[0]) != 2:
             errores.append({"ruta": "ambito.ubicaciones", "mensaje": texto("pol.validar.ubicacion", ubicacion=u)})
+
+
+def _validar_bandas(dominio, exc: dict, ruta: str, tipos_doc: list, errores: list) -> None:
+    """Bandas del exceso ordenadas por `desde`, sin huecos al revés ni solapes, y sus resultados."""
+    previo = None
+    bandas = sorted(exc.get("bandas") or [], key=lambda b: float(b.get("desde") or 0))
+    if not bandas:
+        errores.append({"ruta": f"{ruta}.exceso.bandas", "mensaje": texto("pol.validar.sin_bandas")})
+    for j, b in enumerate(bandas):
+        d0 = float(b.get("desde") or 0)
+        h0 = b.get("hasta")
+        if d0 < 0 or (h0 not in (None, "") and float(h0) <= d0):
+            errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": texto("pol.validar.banda_orden")})
+        if previo is not None and (previo in (None, "") or d0 < float(previo)):
+            errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": texto("pol.validar.bandas_solapan")})
+        previo = h0
+        res.validar(dominio, b.get("resultados") or [], f"{ruta}.exceso.bandas[{j}].resultados", errores, tipos_doc)
+
+
+def _validar_exceso(dominio, exc: dict, ruta: str, tablas: set, tipos_doc: list, errores: list) -> None:
+    """El exceso de una regla: campo numérico o importe, referencia válida y bandas."""
+    campo = dominio.campo(exc["campo"])
+    if campo is None or campo.tipo not in ("importe", "numero"):
+        errores.append({"ruta": f"{ruta}.exceso.campo", "mensaje": texto("pol.validar.exceso_campo")})
+    ref = exc.get("referencia") or {}
+    if ref.get("tipo") not in ("valor", "campo", "tabla"):
+        errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": texto("pol.validar.exceso_referencia")})
+    if ref.get("tipo") == "tabla" and ref.get("tabla_id") not in tablas:
+        errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": texto("pol.validar.tabla_no_existe")})
+    _validar_bandas(dominio, exc, ruta, tipos_doc, errores)
+
+
+def validar(db: Session, usuario, doc: dict) -> list[dict]:
+    """Errores del documento de una política, cada uno con su `ruta` (la pantalla los señala)."""
+    errores: list[dict] = []
+    try:
+        dominio = catalogo.dominio(doc.get("dominio") or "")
+    except ErrorDeDominio:
+        return [{"ruta": "dominio", "mensaje": texto("pol.validar.elige_dominio")}]
+    _validar_cabecera(doc, errores)
     reglas = doc.get("reglas") or []
     if len(reglas) > MAX_REGLAS:
         errores.append({"ruta": "reglas", "mensaje": texto("pol.validar.max_reglas", n=MAX_REGLAS)})
@@ -167,27 +202,7 @@ def validar(db: Session, usuario, doc: dict) -> list[dict]:
         res.validar(dominio, r.get("resultados") or [], f"{ruta}.resultados", errores, tipos_doc)
         exc = r.get("exceso")
         if exc and exc.get("campo"):
-            campo = dominio.campo(exc["campo"])
-            if campo is None or campo.tipo not in ("importe", "numero"):
-                errores.append({"ruta": f"{ruta}.exceso.campo", "mensaje": texto("pol.validar.exceso_campo")})
-            ref = exc.get("referencia") or {}
-            if ref.get("tipo") not in ("valor", "campo", "tabla"):
-                errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": texto("pol.validar.exceso_referencia")})
-            if ref.get("tipo") == "tabla" and ref.get("tabla_id") not in tablas:
-                errores.append({"ruta": f"{ruta}.exceso.referencia", "mensaje": texto("pol.validar.tabla_no_existe")})
-            previo = None
-            bandas = sorted(exc.get("bandas") or [], key=lambda b: float(b.get("desde") or 0))
-            if not bandas:
-                errores.append({"ruta": f"{ruta}.exceso.bandas", "mensaje": texto("pol.validar.sin_bandas")})
-            for j, b in enumerate(bandas):
-                d0 = float(b.get("desde") or 0)
-                h0 = b.get("hasta")
-                if d0 < 0 or (h0 not in (None, "") and float(h0) <= d0):
-                    errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": texto("pol.validar.banda_orden")})
-                if previo is not None and (previo in (None, "") or d0 < float(previo)):
-                    errores.append({"ruta": f"{ruta}.exceso.bandas[{j}]", "mensaje": texto("pol.validar.bandas_solapan")})
-                previo = h0
-                res.validar(dominio, b.get("resultados") or [], f"{ruta}.exceso.bandas[{j}].resultados", errores, tipos_doc)
+            _validar_exceso(dominio, exc, ruta, tablas, tipos_doc, errores)
         _tablas_de_arbol(r.get("condicion"), tablas, f"{ruta}.condicion", errores)
     return errores
 
