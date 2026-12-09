@@ -411,65 +411,98 @@ def _solo_en_bi(db: Session, req, tipo, org, export_data: dict) -> dict:
     return export_data
 
 
-def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, en_reuniones: bool, org) -> dict:
+def _suprimir_del_portal(db: Session, cuentas_del_portal: list, org) -> dict:
+    """24-11-2026 (chat del portal completo): sus mensajes, adjuntos, reacciones y llamadas del chat del portal, por
+    sus cuentas del portal; y (30-11-2026, gestor documental F5) sus preguntas a la documentación desde el portal."""
+    if not cuentas_del_portal:
+        return {}
+    from app.services.portal_conversation_service import rgpd as rgpd_chat_portal
+    chat_portal_suprimido = rgpd_chat_portal.suprimir(db, cuentas_del_portal, org)
+    from app.services.collaboration import portal_chat as chat_colaboracion
+    chat_colab_suprimido = chat_colaboracion.suprimir_rgpd(db, cuentas_del_portal, org)
+    from app.services.service_desk import chat_en_vivo as chat_de_soporte
+    chat_soporte_suprimido = chat_de_soporte.suprimir_rgpd(db, cuentas_del_portal, org)
+    from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
+    grabaciones_suprimidas = grabaciones_del_portal.suprimir_rgpd(db, cuentas_del_portal, org)
+    from app.services.conocimiento import portal as conocimiento_portal
+    preguntas_suprimidas = sum(conocimiento_portal.portal_rgpd_suprimir(db, c) for c in cuentas_del_portal)
+    suprimido = {"portal_chat": chat_portal_suprimido, "portal_collaboration_chat": chat_colab_suprimido,
+                 "livechat": chat_soporte_suprimido, "portal_call_recordings": grabaciones_suprimidas,
+                 "portal_knowledge_questions": {"erased": preguntas_suprimidas}}
+    return {k: v for k, v in suprimido.items() if v is not None}
+
+
+def _suprimir_titular(db: Session, user, email, es_contacto: bool, en_reuniones: bool, org,
+                      cuentas_del_portal: list) -> dict:
+    """Supresión (art. 17): lo del portal, luego sus fichas de contacto (con el email original) y por último la
+    cuenta."""
     from app.services import datos_personales_de_contactos as contactos_rgpd
     from app.services.reuniones import rgpd as rgpd_reuniones
-    export_data: dict = {}
-    # 24-11-2026 (chat del portal completo): sus mensajes, adjuntos, reacciones y
-    # llamadas del chat del portal, por sus cuentas del portal (antes de
-    # anonimizarlas: se las encuentra por el correo original).
+    del_portal = _suprimir_del_portal(db, cuentas_del_portal, org)
+    contactos_suprimidos = contactos_rgpd.anonimizar(db, email, org) if es_contacto else None
+    reuniones_suprimidas = rgpd_reuniones.suprimir(db, org, email=email) if en_reuniones else None
+    export_data = _gdpr_erase_user(db, user) if user else {"anonymised": True}
+    if contactos_suprimidos is not None:
+        export_data["client_contacts"] = contactos_suprimidos
+    if reuniones_suprimidas is not None:
+        export_data["meetings"] = reuniones_suprimidas
+    export_data.update(del_portal)
+    return export_data
+
+
+def _copia_del_portal(db: Session, cuentas_del_portal: list, org, export_data: dict) -> None:
+    """Copia de lo suyo en el chat del portal, colaboración, soporte, grabaciones y preguntas a la documentación."""
     from app.services.portal_conversation_service import rgpd as rgpd_chat_portal
+    export_data.update(rgpd_chat_portal.copia(db, cuentas_del_portal, org))
+    from app.services.collaboration import portal_chat as chat_colaboracion
+    export_data.update(chat_colaboracion.copia_rgpd(db, cuentas_del_portal, org))
+    from app.services.service_desk import chat_en_vivo as chat_de_soporte
+    export_data.update(chat_de_soporte.copia_rgpd(db, cuentas_del_portal, org))
+    from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
+    export_data.update(grabaciones_del_portal.copia_rgpd(db, cuentas_del_portal, org))
+    from app.services.conocimiento import portal as conocimiento_portal
+    export_data["portal_knowledge_questions"] = [
+        p for c in cuentas_del_portal for p in conocimiento_portal.portal_rgpd_copia(db, c)]
+
+
+def _copia_del_titular(db: Session, user, email, es_contacto: bool, en_reuniones: bool, org,
+                       cuentas_del_portal: list) -> dict:
+    """Acceso (art. 15) y portabilidad (art. 20). Revisión GRC 16-11-2026: «acceso» se marcaba completada sin
+    entregar nada; da la misma copia que la portabilidad."""
+    from app.services import datos_personales_de_contactos as contactos_rgpd
+    from app.services.reuniones import rgpd as rgpd_reuniones
+    export_data = _gdpr_portability_export(db, user) if user else {
+        "export_date": str(timeutil.today()), "format": "JSON"}
+    if es_contacto:
+        export_data.update(contactos_rgpd.copia(db, email, org))
+        if cuentas_del_portal:
+            _copia_del_portal(db, cuentas_del_portal, org, export_data)
+    if en_reuniones:
+        export_data["meetings"] = rgpd_reuniones.copia(db, org, email=email)["meetings"]
+    return export_data
+
+
+def _como_auditor_de_certificaciones(db: Session, tipo, email, org, export_data):
+    """24-11-2026 (migración 212): su ficha de auditor externo de Certificaciones (por su correo)."""
+    from app.services.certificaciones import rgpd as rgpd_cert
+    if tipo == GDPRRequestType.erasure and email:
+        auditor_suprimido = rgpd_cert.suprimir_por_email(db, email, org)
+        if auditor_suprimido is not None:
+            export_data = {**(export_data or {"anonymised": True}), **auditor_suprimido}
+    elif tipo in _CON_COPIA and email and rgpd_cert.auditores_por_email(db, email, org):
+        export_data.update(rgpd_cert.copia_por_email(db, email, org))
+    return export_data
+
+
+def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, en_reuniones: bool, org) -> dict:
+    from app.services import datos_personales_de_contactos as contactos_rgpd
+    export_data: dict = {}
+    # Sus cuentas del portal, antes de anonimizarlas: se las encuentra por el correo original.
     cuentas_del_portal = [u.id for u in contactos_rgpd.usuarios_del_portal_de(db, email, org)] if es_contacto else []
     if tipo == GDPRRequestType.erasure and (user or es_contacto or en_reuniones):
-        chat_portal_suprimido = rgpd_chat_portal.suprimir(db, cuentas_del_portal, org) if cuentas_del_portal else None
-        from app.services.collaboration import portal_chat as chat_colaboracion
-        chat_colab_suprimido = chat_colaboracion.suprimir_rgpd(db, cuentas_del_portal, org) if cuentas_del_portal else None
-        from app.services.service_desk import chat_en_vivo as chat_de_soporte
-        chat_soporte_suprimido = chat_de_soporte.suprimir_rgpd(db, cuentas_del_portal, org) if cuentas_del_portal else None
-        from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
-        grabaciones_suprimidas = grabaciones_del_portal.suprimir_rgpd(db, cuentas_del_portal, org) if cuentas_del_portal else None
-        # 30-11-2026 (gestor documental F5): sus preguntas a la documentación desde el portal.
-        from app.services.conocimiento import portal as conocimiento_portal
-        preguntas_suprimidas = (sum(conocimiento_portal.portal_rgpd_suprimir(db, c) for c in cuentas_del_portal)
-                                if cuentas_del_portal else None)
-        # Primero sus fichas de contacto (con el email original), luego la cuenta.
-        contactos_suprimidos = contactos_rgpd.anonimizar(db, email, org) if es_contacto else None
-        reuniones_suprimidas = rgpd_reuniones.suprimir(db, org, email=email) if en_reuniones else None
-        export_data = _gdpr_erase_user(db, user) if user else {"anonymised": True}
-        if contactos_suprimidos is not None:
-            export_data["client_contacts"] = contactos_suprimidos
-        if reuniones_suprimidas is not None:
-            export_data["meetings"] = reuniones_suprimidas
-        if chat_portal_suprimido is not None:
-            export_data["portal_chat"] = chat_portal_suprimido
-        if chat_colab_suprimido is not None:
-            export_data["portal_collaboration_chat"] = chat_colab_suprimido
-        if chat_soporte_suprimido is not None:
-            export_data["livechat"] = chat_soporte_suprimido
-        if grabaciones_suprimidas is not None:
-            export_data["portal_call_recordings"] = grabaciones_suprimidas
-        if preguntas_suprimidas is not None:
-            export_data["portal_knowledge_questions"] = {"erased": preguntas_suprimidas}
+        export_data = _suprimir_titular(db, user, email, es_contacto, en_reuniones, org, cuentas_del_portal)
     elif tipo in _CON_COPIA:
-        # Revisión GRC 16-11-2026: «acceso» (art. 15) se marcaba completada sin
-        # entregar nada; da la misma copia que la portabilidad.
-        export_data = _gdpr_portability_export(db, user) if user else {
-            "export_date": str(timeutil.today()), "format": "JSON"}
-        if es_contacto:
-            export_data.update(contactos_rgpd.copia(db, email, org))
-            if cuentas_del_portal:
-                export_data.update(rgpd_chat_portal.copia(db, cuentas_del_portal, org))
-                from app.services.collaboration import portal_chat as chat_colaboracion
-                export_data.update(chat_colaboracion.copia_rgpd(db, cuentas_del_portal, org))
-                from app.services.service_desk import chat_en_vivo as chat_de_soporte
-                export_data.update(chat_de_soporte.copia_rgpd(db, cuentas_del_portal, org))
-                from app.services.portal_conversation_service import grabacion as grabaciones_del_portal
-                export_data.update(grabaciones_del_portal.copia_rgpd(db, cuentas_del_portal, org))
-                from app.services.conocimiento import portal as conocimiento_portal
-                export_data["portal_knowledge_questions"] = [
-                    p for c in cuentas_del_portal for p in conocimiento_portal.portal_rgpd_copia(db, c)]
-        if en_reuniones:
-            export_data["meetings"] = rgpd_reuniones.copia(db, org, email=email)["meetings"]
+        export_data = _copia_del_titular(db, user, email, es_contacto, en_reuniones, org, cuentas_del_portal)
     elif tipo == GDPRRequestType.rectification:
         # La rectificación la hace una persona en la ficha: aquí se deja
         # constancia de quién la confirma.
@@ -484,15 +517,7 @@ def _ejecutar_solicitud(db: Session, req, tipo, user, email, es_contacto: bool, 
     export_data = _como_externo_de_auditorias(db, tipo, org, cuentas_del_portal, email, export_data)
     # 09-12-2026 (PENDIENTE 42): lo traído por los conectores del marketplace, por su correo.
     export_data = _traido_por_conectores(db, tipo, org, email, export_data)
-    # 24-11-2026 (migración 212): su ficha de auditor externo de Certificaciones (por su correo).
-    from app.services.certificaciones import rgpd as rgpd_cert
-    if tipo == GDPRRequestType.erasure and email:
-        auditor_suprimido = rgpd_cert.suprimir_por_email(db, email, org)
-        if auditor_suprimido is not None:
-            export_data = {**(export_data or {"anonymised": True}), **auditor_suprimido}
-    elif tipo in _CON_COPIA and email and rgpd_cert.auditores_por_email(db, email, org):
-        export_data.update(rgpd_cert.copia_por_email(db, email, org))
-    return export_data
+    return _como_auditor_de_certificaciones(db, tipo, email, org, export_data)
 
 
 def reject_gdpr_request(request_id: str, motivo: str, current_user, db: Session) -> dict:

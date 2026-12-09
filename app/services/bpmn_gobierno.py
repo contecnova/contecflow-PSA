@@ -142,32 +142,22 @@ def copia(db: Session, user_id: str) -> dict:
     }
 
 
-def suprimir(db: Session, user, valores: Optional[set] = None) -> dict:
-    """Tacha sus datos personales en las instancias. No hace commit.
+def _tachar(datos: dict, nombres: set, identidad: set) -> bool:
+    """Tacha las claves de `nombres` y los valores que son su identidad. Devuelve si cambió algo."""
+    cambio = False
+    for k, v in list(datos.items()):
+        if k in nombres or (isinstance(v, str) and v.strip().lower() in identidad):
+            if v != SUPRIMIDO:
+                datos[k] = SUPRIMIDO
+                cambio = True
+    return cambio
 
-    - En las instancias que arranco: las variables marcadas `personal`.
-    - En cualquier instancia de sus empresas: las variables (y lo aportado en
-      los pasos) cuyo valor es su correo, nombre, usuario o id.
-    - Las instancias bajo bloqueo legal (tipo `bpmn_instances`) no se tocan.
-    Quien arranco o completo un paso se queda en NULL al borrar la persona
-    (claves ajenas `SET NULL`); aqui solo se tachan los datos.
-    """
+
+def _tachar_instancias(db: Session, user, identidad: set, informe: dict) -> set:
+    """Tacha las variables de las instancias no retenidas; devuelve los ids de las retenidas por bloqueo legal."""
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
     from app.services.bpmn_engine import _json
-    identidad = {str(v).strip().lower() for v in (valores or {user.id, user.email, user.full_name, user.username})
-                 if v and len(str(v).strip()) >= 3}
-    informe = {"instances": 0, "steps": 0, "held": 0}
     bloqueos: dict = {}
-
-    def tachar(datos: dict, nombres: set) -> bool:
-        cambio = False
-        for k, v in list(datos.items()):
-            if k in nombres or (isinstance(v, str) and v.strip().lower() in identidad):
-                if v != SUPRIMIDO:
-                    datos[k] = SUPRIMIDO
-                    cambio = True
-        return cambio
-
     candidatas = db.query(BPMNInstance).filter(
         (BPMNInstance.started_by_user_id == user.id) | BPMNInstance.variables.isnot(None)).limit(_MAX_FILAS * 4).all()
     personales = _personales(db, {i.process_id for i in candidatas})
@@ -181,15 +171,38 @@ def suprimir(db: Session, user, valores: Optional[set] = None) -> dict:
             continue
         datos = _json(inst.variables)
         nombres = personales.get(inst.process_id, set()) if inst.started_by_user_id == user.id else set()
-        if tachar(datos, nombres):
+        if _tachar(datos, nombres, identidad):
             inst.variables = json.dumps(datos, default=str)
             informe["instances"] += 1
-    informe["held"] = len(retenidas)
+    return retenidas
+
+
+def _tachar_pasos(db: Session, identidad: set, retenidas: set, informe: dict) -> None:
+    """Tacha lo aportado en los pasos (salvo los de instancias retenidas)."""
+    from app.services.bpmn_engine import _json
     for paso in db.query(BPMNInstanceStep).filter(BPMNInstanceStep.result.isnot(None)).limit(_MAX_FILAS * 4).all():
         if paso.instance_id in retenidas:
             continue
         datos = _json(paso.result)
-        if tachar(datos, set()):
+        if _tachar(datos, set(), identidad):
             paso.result = json.dumps(datos, default=str)
             informe["steps"] += 1
+
+
+def suprimir(db: Session, user, valores: Optional[set] = None) -> dict:
+    """Tacha sus datos personales en las instancias. No hace commit.
+
+    - En las instancias que arranco: las variables marcadas `personal`.
+    - En cualquier instancia de sus empresas: las variables (y lo aportado en
+      los pasos) cuyo valor es su correo, nombre, usuario o id.
+    - Las instancias bajo bloqueo legal (tipo `bpmn_instances`) no se tocan.
+    Quien arranco o completo un paso se queda en NULL al borrar la persona
+    (claves ajenas `SET NULL`); aqui solo se tachan los datos.
+    """
+    identidad = {str(v).strip().lower() for v in (valores or {user.id, user.email, user.full_name, user.username})
+                 if v and len(str(v).strip()) >= 3}
+    informe = {"instances": 0, "steps": 0, "held": 0}
+    retenidas = _tachar_instancias(db, user, identidad, informe)
+    informe["held"] = len(retenidas)
+    _tachar_pasos(db, identidad, retenidas, informe)
     return informe

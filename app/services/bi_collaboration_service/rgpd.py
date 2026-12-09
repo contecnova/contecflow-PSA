@@ -81,12 +81,9 @@ def _empresas_de_la_persona(db: Session, user) -> set:
     return {o for o in suyas if o}
 
 
-def suprimir(db: Session, user) -> dict:
-    """Tacha sus comentarios de panel y quita sus reacciones. No confirma."""
+def _tachar_comentarios_de_tabla(db: Session, user, nombre: str, suyas: set, informe: dict) -> None:
+    """`dashboard_comments`: tacha texto y autor (bajo bloqueo legal solo quita el autor) y el «resuelto por»."""
     from app.db.bloqueo_legal import _bloqueo_de, bloqueos_activos
-    from app.db.session import sin_filtro_de_tenant
-    informe = {"comentarios": 0, "reacciones": 0, "held": 0}
-    nombre = (user.full_name or "").strip()
     bloqueos: dict = {}
 
     def bloqueado(obj) -> bool:
@@ -95,55 +92,81 @@ def suprimir(db: Session, user) -> dict:
             bloqueos[org] = bloqueos_activos(db, org)
         return _bloqueo_de("dashboard_comments", obj, bloqueos[org]) is not None
 
+    for c in db.query(DashboardComment).filter(DashboardComment.author_id == user.id).all():
+        retenido = bloqueado(c)   # antes de quitar el autor: un bloqueo puede ser por `author_id`
+        c.author_id, c.author_name = None, BORRADO
+        if retenido:
+            informe["held"] += 1
+        else:
+            c.message = BORRADO
+            informe["comentarios"] += 1
+    if nombre:
+        for c in db.query(DashboardComment).filter(DashboardComment.resolved_by == nombre,
+                                                   DashboardComment.organization_id.in_(suyas or [""])).all():
+            c.resolved_by = BORRADO
+
+
+def _tachar_comentario_json(c, user_id: str, nombre: str, de_la_persona: bool, informe: dict) -> bool:
+    """Tacha un comentario del JSON heredado si es suyo o lo resolvió ella. Devuelve si cambió."""
+    if not isinstance(c, dict):
+        return False
+    if c.get("author_id") == user_id:
+        c.update(author_id=None, author_name=BORRADO, message=BORRADO)
+        informe["comentarios"] += 1
+        return True
+    if nombre and c.get("resolved_by") == nombre and de_la_persona:
+        c["resolved_by"] = BORRADO
+        return True
+    return False
+
+
+def _tachar_comentarios_json(db: Session, user, nombre: str, suyas: set, informe: dict) -> None:
+    """Comentarios del JSON heredado `bi.phase1.comments`."""
+    for fila in _filas_json(db, CLAVE_COMENTARIOS_JSON):
+        filas = _cargar(fila, [])
+        cambiado = False
+        for c in filas if isinstance(filas, list) else []:
+            if _tachar_comentario_json(c, user.id, nombre, fila.organization_id in suyas, informe):
+                cambiado = True
+        if cambiado:
+            fila.value = json.dumps(filas, ensure_ascii=False, separators=(",", ":"))
+
+
+def _quitar_reacciones(db: Session, user, informe: dict) -> None:
+    """Quita su id de cada reacción y la reacción que se queda sin personas."""
+    for fila in _filas_json(db, CLAVE_REACCIONES):
+        todas = _cargar(fila, {})
+        if not isinstance(todas, dict):
+            continue
+        cambiado = False
+        for clave in list(todas):
+            r = todas[clave]
+            usuarios = (r.get("users") or []) if isinstance(r, dict) else []
+            if user.id not in usuarios:
+                continue
+            usuarios = [u for u in usuarios if u != user.id]
+            informe["reacciones"] += 1
+            cambiado = True
+            if usuarios:
+                r["users"], r["count"] = usuarios, len(usuarios)
+            else:
+                todas.pop(clave)
+        if cambiado:
+            fila.value = json.dumps(todas, ensure_ascii=False, separators=(",", ":"))
+
+
+def suprimir(db: Session, user) -> dict:
+    """Tacha sus comentarios de panel y quita sus reacciones. No confirma."""
+    from app.db.session import sin_filtro_de_tenant
+    informe = {"comentarios": 0, "reacciones": 0, "held": 0}
+    nombre = (user.full_name or "").strip()
     with sin_filtro_de_tenant(db):
         # 01-12-2026 (línea base multitenant): «resuelto por» guarda un NOMBRE, no un id. Se tacha solo en
         # las empresas de la persona (ficha y pertenencias); antes, sin filtro, se tachaba también el de
         # un homónimo de otra empresa.
         suyas = _empresas_de_la_persona(db, user)
-        for c in db.query(DashboardComment).filter(DashboardComment.author_id == user.id).all():
-            retenido = bloqueado(c)   # antes de quitar el autor: un bloqueo puede ser por `author_id`
-            c.author_id, c.author_name = None, BORRADO
-            if retenido:
-                informe["held"] += 1
-            else:
-                c.message = BORRADO
-                informe["comentarios"] += 1
-        if nombre:
-            for c in db.query(DashboardComment).filter(DashboardComment.resolved_by == nombre,
-                                                       DashboardComment.organization_id.in_(suyas or [""])).all():
-                c.resolved_by = BORRADO
-        for fila in _filas_json(db, CLAVE_COMENTARIOS_JSON):
-            filas = _cargar(fila, [])
-            cambiado = False
-            for c in filas if isinstance(filas, list) else []:
-                if isinstance(c, dict) and c.get("author_id") == user.id:
-                    c.update(author_id=None, author_name=BORRADO, message=BORRADO)
-                    informe["comentarios"] += 1
-                    cambiado = True
-                elif (isinstance(c, dict) and nombre and c.get("resolved_by") == nombre
-                      and fila.organization_id in suyas):
-                    c["resolved_by"] = BORRADO
-                    cambiado = True
-            if cambiado:
-                fila.value = json.dumps(filas, ensure_ascii=False, separators=(",", ":"))
-        for fila in _filas_json(db, CLAVE_REACCIONES):
-            todas = _cargar(fila, {})
-            if not isinstance(todas, dict):
-                continue
-            cambiado = False
-            for clave in list(todas):
-                r = todas[clave]
-                usuarios = (r.get("users") or []) if isinstance(r, dict) else []
-                if user.id not in usuarios:
-                    continue
-                usuarios = [u for u in usuarios if u != user.id]
-                informe["reacciones"] += 1
-                cambiado = True
-                if usuarios:
-                    r["users"], r["count"] = usuarios, len(usuarios)
-                else:
-                    todas.pop(clave)
-            if cambiado:
-                fila.value = json.dumps(todas, ensure_ascii=False, separators=(",", ":"))
+        _tachar_comentarios_de_tabla(db, user, nombre, suyas, informe)
+        _tachar_comentarios_json(db, user, nombre, suyas, informe)
+        _quitar_reacciones(db, user, informe)
         db.flush()
     return informe
