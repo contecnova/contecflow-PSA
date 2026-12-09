@@ -71,6 +71,28 @@ def _elegir_empresa_si_superadmin(page: Page) -> None:
         page.wait_for_load_state("domcontentloaded")
 
 
+# Espera máxima ante el límite de intentos de login (429): la ventana del limitador es de un minuto.
+_ESPERA_MAXIMA_429_S = 65
+
+
+def enviar_login(page: Page, boton=None, campo=None) -> int:
+    """Envía el formulario de login y devuelve el estado de `POST /auth/login`.
+
+    09-12-2026 (PENDIENTE 48): la API limita los intentos de login por origen (429 con `Retry-After`). Repetir la suite
+    o un fichero seguido lo alcanza y antes salía como «el login no funciona». Ahora se respeta `Retry-After` (hasta
+    `_ESPERA_MAXIMA_429_S`) y se reintenta una vez."""
+    for intento in range(2):
+        with page.expect_response(lambda r: "/auth/login" in r.url and r.request.method == "POST",
+                                  timeout=20000) as respuesta:
+            (boton.click() if boton is not None else campo.press("Enter"))
+        estado = respuesta.value.status
+        if estado != 429 or intento:
+            return estado
+        espera = min(int(respuesta.value.headers.get("retry-after") or 60), _ESPERA_MAXIMA_429_S)
+        page.wait_for_timeout(espera * 1000)
+    return estado
+
+
 def _try_login(page: Page) -> bool:
     """Best-effort login compatible with localized/variant login UIs."""
     page.goto(f"{BASE_URL}/login")
@@ -99,11 +121,7 @@ def _try_login(page: Page) -> bool:
 
     user_input.fill(ADMIN_USER)
     pass_input.fill(ADMIN_PASS)
-
-    if submit_btn.count() > 0:
-        submit_btn.click()
-    else:
-        pass_input.press("Enter")
+    enviar_login(page, submit_btn if submit_btn.count() > 0 else None, pass_input)
 
     try:
         page.wait_for_url(lambda url: "/login" not in url, timeout=10000)

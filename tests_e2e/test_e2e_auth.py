@@ -1,6 +1,5 @@
 """E2E: Autenticación y sesión de usuario."""
-import pytest
-from conftest import BASE_URL, ADMIN_USER, ADMIN_PASS, abrir
+from conftest import BASE_URL, ADMIN_USER, ADMIN_PASS, abrir, enviar_login
 
 
 def test_login_correcto(anon_page):
@@ -8,7 +7,7 @@ def test_login_correcto(anon_page):
     anon_page.goto(f"{BASE_URL}/login")
     anon_page.fill('#login_username', ADMIN_USER)
     anon_page.fill('#login_password', ADMIN_PASS)
-    anon_page.click('form button[type="submit"]')
+    assert enviar_login(anon_page, anon_page.locator('form button[type="submit"]').first) == 200
     # 09-12-2026 (PENDIENTE 48): `wait_for_url(BASE_URL/**)` ya casaba con /login y comprobaba antes de entrar.
     anon_page.wait_for_url(lambda url: "/login" not in url, timeout=10000)
     assert "/login" not in anon_page.url
@@ -19,7 +18,7 @@ def test_login_credenciales_incorrectas(anon_page):
     anon_page.goto(f"{BASE_URL}/login")
     anon_page.fill('#login_username', ADMIN_USER)
     anon_page.fill('#login_password', "password_incorrecta")
-    anon_page.click('form button[type="submit"]')
+    assert enviar_login(anon_page, anon_page.locator('form button[type="submit"]').first) == 401
     # Debe mostrar mensaje de error y quedarse en login
     anon_page.wait_for_timeout(2000)
     assert "/login" in anon_page.url
@@ -44,11 +43,12 @@ def test_logout(browser):
 
     09-12-2026 (PENDIENTE 48): en un contexto propio, no en el compartido de la sesión de pruebas (si no,
     los tests siguientes se quedaban sin sesión), y sin el `if visible` que lo convertía en un test vacío."""
-    from conftest import _try_login, idioma_actual, texto
+    from conftest import _elegir_empresa_si_superadmin, _try_login, idioma_actual, texto
     contexto = browser.new_context(viewport={"width": 1280, "height": 800}, locale="es-ES")
     try:
         pagina = contexto.new_page()
         assert _try_login(pagina)
+        _elegir_empresa_si_superadmin(pagina)      # si no, el selector de empresa tapa la barra (superadmin)
         pagina.wait_for_load_state("domcontentloaded")
         pagina.get_by_role("button", name=texto("nav.logout", idioma_actual(pagina))).first.click()
         pagina.wait_for_url(lambda url: "/login" in url, timeout=10000)

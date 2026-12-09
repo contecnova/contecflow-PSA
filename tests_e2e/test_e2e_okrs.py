@@ -1,41 +1,27 @@
-"""E2E: OKRs — crear objetivo, añadir KR, hacer check-in."""
-import pytest
-from conftest import BASE_URL
+"""E2E: OKR — pantalla y alta de objetivo.
+
+09-12-2026 (PENDIENTE 48): con el vigilante común y textos de los diccionarios; el alta ya no se salta si no ve el
+botón (eso escondía fallos) y el «filtro por periodo» (que era `assert True`) sale: no comprobaba nada.
+"""
+from uuid import uuid4
+
+from conftest import abrir, texto
 
 
-def test_okrs_carga(page):
-    page.goto(f"{BASE_URL}/okrs")
-    page.wait_for_load_state("networkidle")
-    assert "404" not in page.title()
+def test_okrs_carga(page, vigilante):
+    abrir(page, "/okrs", vigilante)
+    assert page.get_by_role("heading", level=1).first.is_visible()
+    vigilante.comprobar()
 
 
-def test_crear_objetivo_desde_ui(page):
-    page.goto(f"{BASE_URL}/okrs")
-    page.wait_for_load_state("networkidle")
-    page.wait_for_timeout(1000)
-
-    btn = page.locator('button:has-text("Nuevo objetivo"), button:has-text("+ Nuevo")').first
-    if not btn.is_visible():
-        pytest.skip("Botón de nuevo objetivo no visible")
-
-    btn.click()
-    page.wait_for_timeout(700)
-
-    title_input = page.locator('input[placeholder*="objetivo" i], input[placeholder*="Ej:"]').first
-    if title_input.is_visible():
-        title_input.fill("OKR E2E: Incrementar revenue Q2")
-
-    page.locator('button:has-text("Crear objetivo"), button[type="submit"]').last.click()
-    page.wait_for_timeout(1500)
-
-    assert page.locator("text=OKR E2E").count() > 0
-
-
-def test_filtro_por_periodo(page):
-    page.goto(f"{BASE_URL}/okrs")
-    page.wait_for_load_state("networkidle")
-    selector = page.locator('select, [role="combobox"]').first
-    if selector.is_visible():
-        selector.select_option("Q1")
-        page.wait_for_timeout(600)
-    assert True  # no debe romper
+def test_crear_objetivo_desde_ui(page, vigilante):
+    titulo = f"OKR E2E {uuid4().hex[:8]}"
+    abrir(page, "/okrs", vigilante)
+    page.get_by_role("button", name=texto("okrs.new_objective")).first.click()
+    dialogo = page.get_by_role("dialog")
+    dialogo.get_by_label(texto("okrs.titulo")).fill(titulo)
+    with page.expect_response(lambda r: "/okrs" in r.url and r.request.method == "POST", timeout=20000) as alta:
+        dialogo.get_by_role("button", name=texto("pagina_okr.crear_objetivo")).click()
+    assert alta.value.status in (200, 201), alta.value.text()
+    page.get_by_text(titulo).first.wait_for(state="visible", timeout=10000)
+    vigilante.comprobar()
