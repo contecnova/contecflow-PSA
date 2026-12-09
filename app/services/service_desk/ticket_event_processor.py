@@ -534,7 +534,7 @@ def _avisar(db: Session, ev: TicketEvent, ticket: Ticket, data: dict) -> dict:
     # avisos de los demas destinatarios.
     from app.services.service_desk.sms_service import send_sms
     for dest, asunto in pendientes_de_sms:
-        send_sms(dest.telefono, f"{asunto[:120]} {_enlace(ticket, dest)}")
+        send_sms(dest.telefono, f"{asunto[:120]} {_enlace(ticket, dest)}", db=db, org_id=org)
         cuenta["sms"] = cuenta.get("sms", 0) + 1
     for dest, asunto, cuerpo in pendientes_de_correo:
         r = correo.enviar(db, org, dest.email, asunto, cuerpo, _texto_plano(cuerpo), responder_a=responder_a)

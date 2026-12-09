@@ -111,7 +111,7 @@ def test_un_p1_avisa_a_quien_esta_de_guardia_tambien_por_sms(db, monkeypatch):
     from app.services.service_desk.ticket_event_processor import procesar_pendientes
 
     sms, mails = [], []
-    monkeypatch.setattr(sms_service, "send_sms", lambda to, body: sms.append(to) or True)
+    monkeypatch.setattr(sms_service, "send_sms", lambda to, body, **k: sms.append(to) or True)
     monkeypatch.setattr(correo, "enviar", lambda *a, **k: mails.append(a[2]) or correo.ResultadoEnvio(True))
     db.add(User(id="guardia-1", username="guardia", email="guardia@x.com", full_name="De Guardia", phone="+34600999888",
                 role=UserRole.employee, status=UserStatus.active, is_active=True, hashed_password="x", organization_id="1"))

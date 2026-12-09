@@ -24,8 +24,22 @@ except ImportError:
     logger.info("Twilio not installed — SMS features disabled. Run: pip install twilio>=8.0.0")
 
 
-def _get_twilio_config() -> tuple[Optional[str], Optional[str], Optional[str]]:
-    """Return (account_sid, auth_token, from_number) from settings or env."""
+def _get_twilio_config(db=None, org_id: Optional[str] = None) -> tuple[Optional[str], Optional[str], Optional[str]]:
+    """(account_sid, auth_token, from_number).
+
+    PENDIENTE 47: con `db`, la credencial **de la empresa** (Ajustes > Credenciales > Twilio,
+    cifrada); antes el envío usaba siempre los `TWILIO_*` del `.env` y todas las empresas
+    mandaban desde la misma cuenta y número. Si la empresa no la tiene completa, la de la
+    plataforma (`.env`), como antes.
+    """
+    if db is not None:
+        try:
+            from app.services.integration_credentials_service import get_provider_config
+            cfg = get_provider_config(db, "twilio", org_id=org_id)
+            if cfg.get("account_sid") and cfg.get("auth_token") and cfg.get("from_number"):
+                return str(cfg["account_sid"]), str(cfg["auth_token"]), str(cfg["from_number"])
+        except Exception:
+            logger.debug("_get_twilio_config: credencial de empresa no leída", exc_info=True)
     try:
         from app.core.config import settings
         sid = getattr(settings, "TWILIO_ACCOUNT_SID", None)
@@ -37,12 +51,13 @@ def _get_twilio_config() -> tuple[Optional[str], Optional[str], Optional[str]]:
         return None, None, None
 
 
-def send_sms(to: str, body: str) -> bool:
+def send_sms(to: str, body: str, db=None, org_id: Optional[str] = None) -> bool:
     """Send an SMS message via Twilio.
 
     Args:
         to:   Recipient phone number in E.164 format (e.g. +34612345678).
         body: Message text (≤160 characters for single SMS segment).
+        db, org_id: la empresa que envía (su credencial de Twilio; PENDIENTE 47).
 
     Returns:
         True if sent successfully, False otherwise.
@@ -51,7 +66,7 @@ def send_sms(to: str, body: str) -> bool:
         logger.warning("SMS send skipped — Twilio not installed")
         return False
 
-    sid, token, from_num = _get_twilio_config()
+    sid, token, from_num = _get_twilio_config(db, org_id)
     if not all([sid, token, from_num]):
         logger.warning("SMS send skipped — Twilio credentials not configured (TWILIO_ACCOUNT_SID/AUTH_TOKEN/FROM_NUMBER)")
         return False

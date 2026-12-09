@@ -224,6 +224,10 @@ código listo para meter la credencial. Tabla medida en
   renovaba: el acceso caducaba a la hora. La URL de renovación de QuickBooks es el ajuste `QB_TOKEN_URL`. Los dos
   respetan el 429 con `Retry-After`. Los contactos de Xero se leen por páginas; antes solo llegaba la primera. El
   filtro de clientes usa ahora la sintaxis de Xero, `IsCustomer==true`.
+- **SMS por Twilio con la cuenta de cada empresa.** Los avisos de guardia, los acuses de los SMS entrantes y las
+  notificaciones de tickets salen ahora con la credencial de Twilio de la empresa (Ajustes > Credenciales). Antes
+  salían siempre con la cuenta y el número del `.env`. Si la empresa no la tiene completa, se usa la de la
+  plataforma, como hasta ahora.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

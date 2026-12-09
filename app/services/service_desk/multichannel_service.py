@@ -160,6 +160,7 @@ def process_inbound_sms(db: Session, from_phone: str, body: str, to_phone: Optio
             from_phone,
             f"[{NOMBRE_DEL_PRODUCTO}] Ticket {ticket.number} creado. Seguimiento: "
             f"{settings.FRONTEND_URL.rstrip('/')}/portal?ticket={ticket.id}",
+            db=db, org_id=org_id,
         )
     except Exception as exc:
         logger.warning("Could not send SMS confirmation to %s: %s", from_phone, exc)
@@ -250,7 +251,7 @@ def notify_requester(
                         status=str(getattr(ticket.status, "value", ticket.status)),
                         idioma=_idioma_del_ticket(db, ticket),
                     )
-                    ok = send_sms(phone, sms_body)
+                    ok = send_sms(phone, sms_body, db=db, org_id=getattr(ticket, "organization_id", None))
                     results["sms"] = ok
                 else:
                     results["sms"] = False

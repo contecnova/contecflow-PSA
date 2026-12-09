@@ -216,7 +216,7 @@ def test_un_sms_sin_firma_o_con_firma_falsa_se_rechaza(client, db, monkeypatch):
     monkeypatch.setattr(sms_service, "_get_twilio_config", lambda: ("sid", "token", "+3491"))
     acuses = []
     # El acuse por SMS saldria a la API de Twilio de verdad.
-    monkeypatch.setattr(multichannel_service, "send_sms", lambda to, body: acuses.append(to))
+    monkeypatch.setattr(multichannel_service, "send_sms", lambda to, body, **k: acuses.append(to))
     url = "http://testserver/api/v1/sd/multichannel/inbound/sms"
     datos = {"From": "+34600111222", "To": "+3491", "Body": "hola"}
     assert client.post(url, data=datos).status_code == 403
