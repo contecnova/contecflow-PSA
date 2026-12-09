@@ -1,0 +1,22 @@
+id: contecflow-ficheros-sensibles
+info:
+  name: contecflow - ficheros sensibles servidos (.env, .git, copias, subidas)
+  author: contecflow
+  severity: high
+  description: Ni el .env, ni el repositorio, ni las copias ni las subidas se sirven por HTTP.
+  tags: contecflow,exposicion
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.env"
+      - "{{BaseURL}}/.git/config"
+      - "{{BaseURL}}/backups/"
+      - "{{BaseURL}}/uploads/"
+      - "{{BaseURL}}/alembic.ini"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status: [200]
+      - type: regex
+        part: body
+        regex: ["SECRET_KEY=", "\\[core\\]", "contecflow-docker-", "sqlalchemy.url", "Index of"]

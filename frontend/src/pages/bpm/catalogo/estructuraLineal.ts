@@ -94,4 +94,5 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'period_close', category: 'finanzas', pasos: 5 },  // 09-12-2026: PENDIENTE 54
   { id: 'cmdb_zones_conduits', category: 'servicedesk', pasos: 5 },  // 09-12-2026: PENDIENTE 54
   { id: 'dr_drill', category: 'admin', pasos: 6 },  // 09-12-2026: PENDIENTE 54, prueba de recuperación
+  { id: 'pentest_automatico', category: 'admin', pasos: 6 },  // 09-12-2026: PENDIENTE 54, intrusión automática
 ]

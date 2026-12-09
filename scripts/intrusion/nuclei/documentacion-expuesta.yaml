@@ -1,0 +1,19 @@
+id: contecflow-documentacion-expuesta
+info:
+  name: contecflow - documentación de la API o métricas abiertas en producción
+  author: contecflow
+  severity: medium
+  description: En producción /docs, /redoc, openapi.json y /metrics sin token no deben responder 200.
+  tags: contecflow,exposicion
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/docs"
+      - "{{BaseURL}}/redoc"
+      - "{{BaseURL}}/openapi.json"
+      - "{{BaseURL}}/api/v1/openapi.json"
+      - "{{BaseURL}}/metrics"
+    stop-at-first-match: false
+    matchers:
+      - type: status
+        status: [200]

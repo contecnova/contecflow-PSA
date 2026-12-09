@@ -1,0 +1,21 @@
+id: contecflow-cors-origen-arbitrario
+info:
+  name: contecflow - CORS acepta un origen cualquiera con credenciales
+  author: contecflow
+  severity: high
+  description: Solo los orígenes de ALLOWED_ORIGINS; nunca reflejar un origen ajeno con credenciales.
+  tags: contecflow,cors
+http:
+  - raw:
+      - |
+        GET /api/v1/auth/me HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://atacante.example
+      - |
+        OPTIONS /api/v1/auth/me HTTP/1.1
+        Host: {{Hostname}}
+        Origin: https://atacante.example
+        Access-Control-Request-Method: GET
+    matchers:
+      - type: dsl
+        dsl: ["contains(tolower(header), 'access-control-allow-origin: https://atacante.example') || contains(tolower(header), 'access-control-allow-origin: *')"]

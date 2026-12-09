@@ -106,6 +106,7 @@ usage() {
   echo "  ./setup.sh backup             → copia de la base y los ficheros en backups"
   echo "  ./setup.sh restore <carpeta>  → verifica la copia, para la app y la restaura (pide confirmación)"
   echo "  ./setup.sh prueba-recuperacion [<carpeta>] → restaura la copia en un entorno limpio, mide RTO/RPO y deja el acta"
+  echo "  ./setup.sh pruebas-intrusion <url> → ZAP y nuclei en Docker contra la instalación; informe para CAPA"
   echo "  ./setup.sh docker-clean       → borra los volúmenes regenerables (conserva PostgreSQL y S3)"
   echo ""
   echo "Modo programador (API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker):"
@@ -849,6 +850,11 @@ case "$CMD" in
     # Prueba de recuperación ante desastres (PENDIENTE 54): entorno desechable, nunca toca la base del usuario.
     cd "$SCRIPT_DIR"
     "$(docker_stack_python)" scripts/prueba_recuperacion.py "${@:2}"
+    ;;
+  pruebas-intrusion)
+    # Pruebas de intrusión automáticas (PENDIENTE 54): ZAP y nuclei en Docker; informe en informes/intrusion.
+    cd "$SCRIPT_DIR"
+    "$(docker_stack_python)" scripts/pruebas_intrusion.py "${@:2}"
     ;;
   test-postgres|cobertura)
     # Calidad a mano (24-11-2026): nunca en hooks ni CI y sin umbrales. La lógica vive en

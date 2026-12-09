@@ -17,6 +17,7 @@ setlocal EnableDelayedExpansion
 ::   setup.bat backup   - copia de la base y los ficheros del stack en backups\
 ::   setup.bat restore ^<carpeta^> - restaura una copia (verifica integridad antes)
 ::   setup.bat prueba-recuperacion [^<carpeta^>] - prueba de recuperacion en entorno limpio (RTO/RPO, acta)
+::   setup.bat pruebas-intrusion ^<url^> - ZAP y nuclei en Docker; informe para CAPA
 ::   setup.bat docker-clean - borra los volumenes regenerables (conserva PostgreSQL y S3)
 ::   setup.bat dev [install^|demo^|clean^|start^|stop^|update^|backup^|restore] - modo programador
 ::   setup.bat test-postgres / cobertura / lint-css - calidad a mano (ver README)
@@ -95,6 +96,7 @@ if /I "%CMD%"=="actualizar"    goto :docker_actualizar
 if /I "%CMD%"=="backup"        goto :docker_backup
 if /I "%CMD%"=="restore"       goto :docker_restore
 if /I "%CMD%"=="prueba-recuperacion" goto :docker_dr
+if /I "%CMD%"=="pruebas-intrusion" goto :docker_intrusion
 
 echo [ERROR] Opcion desconocida: %CMD%
 echo.
@@ -133,6 +135,7 @@ echo   setup.bat check              -^> solo controles: Docker, WSL2, Compose, m
 echo   setup.bat backup             -^> copia de la base y los ficheros en backups
 echo   setup.bat restore ^<carpeta^>  -^> verifica la copia, para la app y la restaura ^(pide confirmacion^)
 echo   setup.bat prueba-recuperacion [^<carpeta^>] -^> restaura en un entorno limpio, mide RTO/RPO y deja el acta
+echo   setup.bat pruebas-intrusion ^<url^> -^> ZAP y nuclei en Docker contra la instalacion; informe para CAPA
 echo   setup.bat docker-clean       -^> borra los volumenes regenerables ^(conserva PostgreSQL y S3^)
 echo.
 echo Modo programador ^(API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker^):
@@ -282,6 +285,14 @@ REM Copias del stack Docker (02-12-2026): scripts\copia_docker.py, el mismo que 
 call :docker_stack_python
 if errorlevel 1 goto :error
 "!DS_PY!" "%SCRIPT_DIR%\scripts\copia_docker.py" backup
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
+
+REM Pruebas de intrusion automaticas (PENDIENTE 54): ZAP y nuclei en Docker.
+:docker_intrusion
+call :docker_stack_python
+if errorlevel 1 goto :error
+"!DS_PY!" "%SCRIPT_DIR%\scripts\pruebas_intrusion.py" %ARG%
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 

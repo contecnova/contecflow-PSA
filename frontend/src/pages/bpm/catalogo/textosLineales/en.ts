@@ -964,6 +964,18 @@ const textos: TextosLineales = {
       "Completed or automatic rollback; every step in the audit chain"
     ]
   },
+  "pentest_automatico": {
+    "name": "Automated penetration tests",
+    "description": "Before every major version and at least once a year, OWASP ZAP and nuclei are run in Docker against the installation (with permission and in an agreed window): the product's own templates, a passive scan and an active scan of every API operation. The report with its checksum lists findings by severity; medium and above are opened as corrective actions and retested until they are gone.",
+    "steps": [
+      "Agreed window and authorised target",
+      "nuclei with the product templates (and the official ones if available)",
+      "Passive ZAP on the URL and active ZAP on the OpenAPI",
+      "Report with counts by severity and checksum",
+      "Corrective action per finding of medium and above; low ones accepted with a reason",
+      "Retest until no findings remain above the threshold"
+    ]
+  },
   "dr_drill": {
     "name": "Disaster recovery test",
     "description": "At least once a year (and after every infrastructure change) the latest backup is restored into a clean, disposable environment without touching the real database: the backup checksums are verified, the database and files are restored, the revision, tables, files and audit chain are checked, and RTO and RPO are measured against their targets. The report with its checksum is the evidence for the continuity control.",

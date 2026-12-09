@@ -131,6 +131,19 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - `frontend/.npmrc`: más reintentos y margen para `npm ci` (la imagen web no se construía con una red lenta).
 - Al actualizar: `setup start` recrea la API con el montaje nuevo; no hay que hacer nada más.
 
+## Pruebas de intrusión automáticas con ZAP y nuclei en Docker (PENDIENTE 54, 09-12-2026; sin migración)
+
+- **`setup pruebas-intrusion <url>`** (`setup.sh` y `setup.bat`; `scripts/pruebas_intrusion.py`,
+  [docs/seguridad/pruebas_de_intrusion.md](docs/seguridad/pruebas_de_intrusion.md)): nuclei con 8 plantillas propias
+  del producto (`scripts/intrusion/nuclei/`: cabeceras, documentación y métricas abiertas, ficheros sensibles, CORS,
+  JWT sin firma, credenciales de ejemplo, errores con traza, cookies) y las oficiales si se dan
+  (`INTRUSION_PLANTILLAS_NUCLEI`), ZAP pasivo y **ZAP activo sobre todo el OpenAPI** (generado desde el código porque
+  en producción no se publica). Informe con recuento por gravedad y huella en `informes/intrusion/` (fuera de git);
+  sale con 1 desde `INTRUSION_FALLA_DESDE` (alta). Los hallazgos de media en adelante se abren como CAPA.
+- Ejecutado aquí contra la API en modo producción: ver la tabla medida en el documento. Certificación
+  `pruebas-intrusion` implementada (decisión del usuario: automáticas en lugar de un tercero); BPM `pentest_automatico`
+  (es/en/zh).
+
 ## Prueba de recuperación ante desastres con acta medida (PENDIENTE 54, 09-12-2026; sin migración)
 
 - **`setup prueba-recuperacion [<copia>]`** (`setup.sh` y `setup.bat`; `scripts/prueba_recuperacion.py`,

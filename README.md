@@ -1007,6 +1007,8 @@ cambia los cupos en la ficha de la empresa.
 Resumen de los controles de seguridad y de lo que hay que configurar. El detalle de cada área está en
 `docs/seguridad/`.
 
+**Pruebas de intrusión automáticas (09-12-2026, PENDIENTE 54):** `./setup.sh pruebas-intrusion <url>` o `setup.bat pruebas-intrusion <url>` lanza nuclei (plantillas del producto) y OWASP ZAP (pasivo y activo sobre todo el OpenAPI) en Docker contra tu instalación y deja un informe con huella en `informes/intrusion/`; los hallazgos de media en adelante se tratan como CAPA ([docs/seguridad/pruebas_de_intrusion.md](docs/seguridad/pruebas_de_intrusion.md)). Solo contra instalaciones propias o con permiso.
+
 Aislamiento entre empresas (todas las capas y la revisión del 29-11-2026):
 [`docs/seguridad/multitenant.md`](docs/seguridad/multitenant.md) y [§7](#7-multiempresa-y-aislamiento-de-datos).
 

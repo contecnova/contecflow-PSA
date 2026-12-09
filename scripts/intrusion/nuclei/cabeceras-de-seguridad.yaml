@@ -1,0 +1,26 @@
+id: contecflow-cabeceras-de-seguridad
+info:
+  name: contecflow - faltan cabeceras de seguridad en la API
+  author: contecflow
+  severity: medium
+  description: La API debe responder siempre con nosniff, DENY, HSTS y CSP (app/core/security_headers).
+  tags: contecflow,cabeceras
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/health"
+      - "{{BaseURL}}/api/v1/auth/me"
+    matchers-condition: or
+    matchers:
+      - type: dsl
+        name: falta-nosniff
+        dsl: ["!contains(tolower(header), 'x-content-type-options: nosniff')"]
+      - type: dsl
+        name: falta-frame
+        dsl: ["!contains(tolower(header), 'x-frame-options')"]
+      - type: dsl
+        name: falta-hsts
+        dsl: ["!contains(tolower(header), 'strict-transport-security')"]
+      - type: dsl
+        name: falta-csp
+        dsl: ["!contains(tolower(header), 'content-security-policy')"]

@@ -214,8 +214,8 @@ cobertura:
     evidencia: [docs/DESPLIEGUE.md, docs/CONFIGURACION.md, docs/seguridad/rutas_anonimas.md]
   pruebas-seguridad:
     estado: parcial
-    nota: Tests de aislamiento, rutas anónimas y guardas; SAST informativo por versión. Sin DAST.
-    evidencia: [scripts/audit_tenant_isolation.py, scripts/release.py]
+    nota: Tests de aislamiento, rutas anónimas y guardas; SAST informativo por versión; DAST con ZAP y nuclei (setup pruebas-intrusion).
+    evidencia: [scripts/audit_tenant_isolation.py, scripts/release.py, scripts/pruebas_intrusion.py, docs/seguridad/pruebas_de_intrusion.md]
   codificacion-segura:
     estado: parcial
     nota: Reglas ruff, errores con código, sin eval; SAST (ruff S) informativo por versión.
@@ -412,14 +412,16 @@ carencias:
     Implementada el 09-12-2026 (PENDIENTE 54): docs/seguridad/modelado_de_amenazas.md (contexto, flujos y fronteras,
     STRIDE con 24 amenazas y su estado, regla de revisión de diseño).
 - clave: pruebas-intrusion
-  titulo: Pruebas de intrusión anuales por un tercero
-  estado: pendiente
+  titulo: Pruebas de intrusión automáticas por versión y anuales
+  estado: implementada
   tamano: grande
   controles: [pruebas-intrusion, pruebas-seguridad]
   descripcion: >-
-    Contratar una prueba de intrusión anual (SaaS y paquete instalado) y gestionar sus hallazgos como CAPA. El plan,
-    el alcance, las reglas y la lista de comprobación están en docs/seguridad/plan_de_pruebas_de_intrusion.md
-    (09-12-2026); la ejecución por un tercero es del usuario.
+    Decisión del usuario (DECISIONES §8): automáticas con OWASP ZAP y nuclei en Docker en lugar de un tercero.
+    Implementada el 09-12-2026 (PENDIENTE 54): `setup pruebas-intrusion <url>` (scripts/pruebas_intrusion.py) con
+    plantillas nuclei del producto, ZAP pasivo y activo sobre todo el OpenAPI, informe con huella y hallazgos como
+    CAPA (docs/seguridad/pruebas_de_intrusion.md). El plan, el alcance, las reglas y la lista de comprobación para
+    una prueba manual por un tercero (mejora opcional) están en docs/seguridad/plan_de_pruebas_de_intrusion.md.
 - clave: recuperacion-desastres
   titulo: Prueba de recuperación ante desastres registrada
   estado: implementada

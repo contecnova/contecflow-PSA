@@ -965,6 +965,18 @@ const textos: TextosLineales = {
       "Completada o vuelta atrás automática; cada paso en la cadena de auditoría"
     ]
   },
+  "pentest_automatico": {
+    "name": "Pruebas de intrusión automáticas",
+    "description": "Antes de cada versión mayor y al menos una vez al año se lanzan OWASP ZAP y nuclei en Docker contra la instalación (con permiso y en una ventana acordada): plantillas propias del producto, escaneo pasivo y escaneo activo de todas las operaciones de la API. El informe con su huella recoge los hallazgos por gravedad; los de media en adelante se abren como acción correctiva y se vuelve a probar hasta que desaparecen.",
+    "steps": [
+      "Ventana acordada y objetivo autorizado",
+      "nuclei con las plantillas del producto (y las oficiales si las hay)",
+      "ZAP pasivo sobre la URL y activo sobre el OpenAPI",
+      "Informe con recuento por gravedad y huella",
+      "Acción correctiva por hallazgo de media en adelante; aceptación con motivo de los de baja",
+      "Nueva prueba hasta que no queden hallazgos por encima del umbral"
+    ]
+  },
   "dr_drill": {
     "name": "Prueba de recuperación ante desastres",
     "description": "Una vez al año como mínimo (y tras cada cambio de infraestructura) se restaura la última copia en un entorno limpio y desechable, sin tocar la base real: se verifican las huellas de la copia, se restauran la base y los ficheros, se comprueba que la revisión, las tablas, los ficheros y la cadena de auditoría cuadran y se miden el RTO y el RPO frente a sus objetivos. El acta con su huella es la evidencia del control de continuidad.",

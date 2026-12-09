@@ -92,6 +92,8 @@ frontend/ts_errors*.txt
 
 # Informes de cobertura (scripts/cobertura.py)
 cobertura/
+# Informes de las pruebas de intrusión (scripts/pruebas_intrusion.py)
+/informes/
 
 # Proceso de versión (scripts/release.py): el paquete de código no se sube; el resto de versiones/<v>/ sí (evidencias)
 versiones/*/*.tar.gz

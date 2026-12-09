@@ -1,0 +1,25 @@
+id: contecflow-errores-con-traza
+info:
+  name: contecflow - un error devuelve la traza, SQL o rutas internas
+  author: contecflow
+  severity: high
+  description: Los errores salen con código y texto para la persona, nunca con Traceback, SQL o rutas del servidor.
+  tags: contecflow,errores
+http:
+  - raw:
+      - |
+        POST /api/v1/auth/login HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {"username":
+      - |
+        GET /api/v1/projects?id=1%27%20OR%201=1--&sort=%27 HTTP/1.1
+        Host: {{Hostname}}
+      - |
+        GET /api/v1/%2e%2e/%2e%2e/etc/passwd HTTP/1.1
+        Host: {{Hostname}}
+    matchers:
+      - type: regex
+        part: body
+        regex: ["Traceback \\(most recent", "sqlalchemy\\.", "psycopg2", "File \"/", "root:x:0:0"]

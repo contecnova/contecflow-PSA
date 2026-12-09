@@ -1,0 +1,23 @@
+id: contecflow-credenciales-de-ejemplo
+info:
+  name: contecflow - entra con credenciales de ejemplo o de la demo
+  author: contecflow
+  severity: critical
+  description: En producción no existe ningún usuario con las contraseñas de ejemplo o de la demo.
+  tags: contecflow,autenticacion
+http:
+  - raw:
+      - |
+        POST /api/v1/auth/login HTTP/1.1
+        Host: {{Hostname}}
+        Content-Type: application/json
+
+        {"username":"{{usuario}}","password":"{{clave}}"}
+    attack: clusterbomb
+    payloads:
+      usuario: [admin@contecflow.local, admin@contecflow.com, superadmin@contecflow.local, admin]
+      clave: [admin, admin123, Admin123!, password, contecflow, Demo1234!]
+    matchers:
+      - type: word
+        part: body
+        words: ["access_token"]

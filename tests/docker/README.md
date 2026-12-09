@@ -66,3 +66,10 @@ python -m pytest tests/docker/test_recuperacion_dr_docker.py -q -s   # ~1 min; i
 
 Medido el 09-12-2026: 2/2, apto, RTO 0,163 min (585 tablas, 2 ficheros, cadena de 25 filas sin roturas).
 Detalle: [docs/seguridad/plan_de_dr.md](../../docs/seguridad/plan_de_dr.md).
+
+## Pruebas de intrusión (PENDIENTE 54)
+
+`tests/docker/test_intrusion_docker.py`: `nuclei -validate` de `scripts/intrusion/nuclei/` y control positivo contra
+un servidor vulnerable de pega. Necesita la imagen `projectdiscovery/nuclei:v3.4.10` (con el límite de Docker Hub:
+`docker pull mirror.gcr.io/projectdiscovery/nuclei:v3.4.10` y `docker tag`). Contra una instalación:
+`./setup.sh pruebas-intrusion <url>` ([docs/seguridad/pruebas_de_intrusion.md](../../docs/seguridad/pruebas_de_intrusion.md)).
