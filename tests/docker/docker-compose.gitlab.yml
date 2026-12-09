@@ -1,0 +1,34 @@
+# GitLab CE de pruebas para «Del ticket al PR» (PENDIENTE 45, 09-12-2026). Guía: tests/docker/README.md.
+# Solo para la máquina del desarrollador: sin volúmenes persistentes, sin correo, sin registro ni métricas.
+# Arranque:   docker compose -f tests/docker/docker-compose.gitlab.yml up -d
+# Preparar:   tests/docker/preparar_gitlab.sh    (espera a que responda y crea el token de pruebas)
+# Tests:      pytest -m docker tests/docker/test_ticket_a_pr_gitlab_docker.py
+# Parar:      docker compose -f tests/docker/docker-compose.gitlab.yml down -v
+services:
+  gitlab:
+    image: ${GITLAB_CE_IMAGE:-mirror.gcr.io/gitlab/gitlab-ce:17.11.7-ce.0}
+    container_name: ${GITLAB_PRUEBAS_CONTENEDOR:-contecflow-gitlab-pruebas}
+    ports:
+      - "127.0.0.1:${GITLAB_PRUEBAS_PUERTO:-8929}:8929"
+    shm_size: 256m
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url 'http://localhost:${GITLAB_PRUEBAS_PUERTO:-8929}'
+        nginx['listen_port'] = 8929
+        gitlab_rails['initial_root_password'] = nil
+        gitlab_rails['gitlab_email_enabled'] = false
+        gitlab_rails['usage_ping_enabled'] = false
+        gitlab_rails['allow_local_requests_from_web_hooks_and_services'] = true
+        gitlab_kas['enable'] = false
+        registry['enable'] = false
+        mattermost['enable'] = false
+        gitlab_pages['enable'] = false
+        prometheus_monitoring['enable'] = false
+        puma['worker_processes'] = 0
+        sidekiq['concurrency'] = 5
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8929/users/sign_in > /dev/null || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 60
+      start_period: 120s

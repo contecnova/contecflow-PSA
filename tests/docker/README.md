@@ -22,3 +22,33 @@ docker compose -f tests/docker/docker-compose.yml down -v
 - El test de Alertmanager levanta un receptor en el puerto 18099 del equipo. El contenedor llega a él por
   `host.docker.internal` (`host-gateway`).
 - `tests/docker/salida/` (por ejemplo, el kubeconfig de k3s) no va a git.
+
+## GitLab CE: «Del ticket al PR» con GitLab (PENDIENTE 45)
+
+Va en un compose aparte (`docker-compose.gitlab.yml`) porque pesa: ~1,5 GB de imagen, ~4 GB de RAM y 3-6 minutos
+el primer arranque. Puerto 8929, solo en `127.0.0.1`. Detalle: [TICKET_A_PR.md §13](../../docs/integraciones/TICKET_A_PR.md).
+
+```bash
+docker compose -f tests/docker/docker-compose.gitlab.yml up -d
+tests/docker/preparar_gitlab.sh        # espera a GitLab y crea un token de root de 2 días en tests/docker/.env.gitlab-pruebas
+.venv/bin/python -m pytest -m docker tests/docker/test_ticket_a_pr_gitlab_docker.py -s -p no:cacheprovider
+docker compose -f tests/docker/docker-compose.gitlab.yml down -v && rm -f tests/docker/.env.gitlab-pruebas
+```
+
+- Cada ejecución crea un proyecto nuevo con «Pipelines must succeed» y un **token de proyecto** (Developer, `api`),
+  el mismo tipo que usa contecflow, y lo borra al terminar. El token de root (`.env.gitlab-pruebas`, 0600) no va a git
+  (`.env.*`).
+- Qué comprueba: el cliente GitLab contra la API real (rama, archivo, commit con `start_sha` y `execute_filemode`, MR en
+  borrador, estado `contecflow/cab`, CI, nota, quitar el borrador, estado del MR, prueba con token de proyecto); que el
+  borrador y el estado pendiente **bloquean el merge** y que con `success` sin borrador se fusiona; y un repositorio
+  grande generado y empujado (2 000 ficheros + 24 MB de binarios con historia): archivo frente a clonado parcial.
+- La instancia es local, así que el test la declara host interno permitido (`OUTBOUND_PRIVATE_HOSTS_ALLOWED`), como
+  haría el operador con un GitLab autoalojado en su red.
+- Variables opcionales: `GITLAB_CE_IMAGE`, `GITLAB_PRUEBAS_PUERTO`, `GITLAB_PRUEBAS_CONTENEDOR`,
+  `GITLAB_PRUEBAS_ESPERA_S`; `GITLAB_PRUEBAS_URL` y `GITLAB_PRUEBAS_TOKEN` en el entorno mandan sobre el fichero.
+- Migración 300 en PostgreSQL: con un `postgres:16` cualquiera,
+  `PRUEBAS_POSTGRES_URL=postgresql://… pytest -m docker tests/test_ticket_a_pr_gitlab.py -k migracion_300`.
+
+Resultado del 09-12-2026 (entorno del agente, GitLab CE 17.11.7): 2/2; merge rechazado con borrador y estado
+pendiente, permitido con `success` sin borrador; archivo 24,1 MB en ~1 s; clonado parcial con rutas `src` 0,54 MB
+en 0,55 s (45 veces menos).
