@@ -680,9 +680,11 @@ cita.
 |---|---|---|---|
 | `CON_MEDIOS` | `1` | `ffmpeg` | Audio de los vídeos y su duración para la transcripción |
 | `CON_OFIMATICA` | `1` (de serie desde el 30-11-2026; `0` para una imagen ligera) | LibreOffice sin interfaz (~400 MB) | Marca de agua de Word/Excel/PowerPoint/OpenDocument (convertidos a PDF) |
-| `CON_OCR` | `0` | `tesseract-ocr` (spa, eng) | OCR de PDF escaneados e imágenes del índice |
+| `CON_OCR` | `1` (de serie desde el 03-12-2026) | `tesseract-ocr` (spa, eng, chi-sim) | OCR de PDF escaneados e imágenes del índice |
 | `CON_EXTRAS_DOCUMENTOS` | `1` (de serie desde el 30-11-2026; `0` para una imagen ligera) | `requirements-documentos.txt` (`faster-whisper`; `docling` salió el 01-12-2026: no cabe con los pines, [DOCUMENTOS.md §27.5.1](DOCUMENTOS.md)) | Transcripción local con segmentos; usa el mismo secreto `ca_equipo` (§G) |
 
+  Con el setup se fijan en el `.env` (`CON_OCR=0`, etc.): `docker-compose.yml` los pasa a la construcción (09-12-2026,
+  PENDIENTE 48; antes el setup ignoraba el `.env` y construía siempre con los valores por defecto).
   Ejemplo: `docker build -f deploy/Dockerfile.backend --build-arg CON_OFIMATICA=1 --build-arg CON_EXTRAS_DOCUMENTOS=1
   --secret id=ca_equipo,src=deploy/ca/equipo.pem -t contecflow-api:local .`
 - **Transcripción local sin extras**: un servidor de transcripción compatible con OpenAI en la red propia
@@ -698,6 +700,12 @@ cita.
 **Red lenta o inestable (09-12-2026).** `frontend/.npmrc` da a `npm ci` hasta 6 reintentos por descarga y más margen
 (`fetch-retries`, `fetch-retry-mintimeout`, `fetch-retry-maxtimeout`, `fetch-timeout`): con una conexión mala la
 construcción de la imagen web cortaba con `ETIMEDOUT` a los ~450 s. En una red buena no cambia nada.
+
+**Límite de descargas de Docker Hub (09-12-2026, PENDIENTE 48).** En una red compartida, Docker Hub puede responder
+`429 Too Many Requests` a las descargas anónimas (`pgvector/pgvector`, `redis`, `python`…). Antes el setup solo decía «La
+base de datos no arranca» con un log vacío (el contenedor ni se había creado); ahora enseña el error real de compose y la
+salida: `docker login` o un espejo en el daemon (`/etc/docker/daemon.json` → `{"registry-mirrors": ["https://mirror.gcr.io"]}`
+y reiniciar Docker; en Docker Desktop, *Settings → Docker Engine*).
 
 **Proxy corporativo que inspecciona TLS.** Dentro del build, `npm ci` y `pip install` fallaban con
 `SELF_SIGNED_CERT_IN_CHAIN`: el contenedor no confía en la CA de la empresa, que el equipo sí tiene instalada.

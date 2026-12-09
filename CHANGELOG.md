@@ -104,6 +104,17 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## Pruebas de extremo a extremo al día y setup en entorno limpio (PENDIENTE 48, 09-12-2026; sin migración)
+
+- **Setup: el error real cuando la base no arranca.** Si `docker compose up postgres` fallaba (por ejemplo, Docker Hub
+  respondiendo `429 Too Many Requests` a descargas anónimas), el setup decía «La base de datos no arranca» con un log
+  vacío. Ahora enseña el error de compose y la salida (`docker login` o un espejo `registry-mirrors`; DESPLIEGUE §G).
+- **Setup: paquetes opcionales de la imagen desde el `.env`.** `CON_MEDIOS`, `CON_OFIMATICA`, `CON_OCR` y
+  `CON_EXTRAS_DOCUMENTOS` (vacío = 1, de serie) llegan a la construcción (`docker-compose.yml`, `args`). Antes el setup
+  ignoraba el `.env` y no había forma de pedir una imagen ligera. DESPLIEGUE §F.7 corregido (`CON_OCR` es `1` de serie).
+- **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
+  significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
+
 ## Docker: aviso de actualizaciones sin 500 y construcción con red mala (09-12-2026; sin migración)
 
 - **Aviso de versión daba 500 en cada pantalla en Docker** (`GET /api/v1/plataforma/actualizaciones/aviso`,

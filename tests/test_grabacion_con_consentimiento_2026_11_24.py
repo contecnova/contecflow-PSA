@@ -290,3 +290,13 @@ def test_siembra_demo_de_chats_idempotente(db, almacen):  # noqa: F811
     assert any(getattr(m.grc_status, "value", m.grc_status) == "pending_review" for m in formal.messages)
     vivo = db.query(ChannelConversation).filter_by(organization_id=org, external_id="demo-livechat-1").one()
     assert vivo.ticket_id and vivo.status == "agent"
+
+
+def test_resumen_de_la_siembra_de_chats_no_parece_un_fallo():
+    """09-12-2026 (PENDIENTE 48): una segunda siembra imprimía cuatro `False`; ahora dice «ya existía»."""
+    from app.db.seed_parts.chats_demo import resumen_de_siembra
+    claves = ("chat_interno", "chat_del_portal", "conversacion_formal", "chat_en_vivo")
+    assert resumen_de_siembra(dict.fromkeys(claves, True)).count("creado") == 4
+    segunda = resumen_de_siembra(dict.fromkeys(claves, False))
+    assert "False" not in segunda and segunda.startswith("interno: ya existía")
+    assert resumen_de_siembra({"omitido": "sin usuarios en la empresa"}) == "omitidos (sin usuarios en la empresa)"

@@ -64,5 +64,30 @@ def test_cambio_de_glibc_con_version_guardada_reindexa_y_refresca(monkeypatch):
 def test_el_arranque_prepara_la_base_antes_de_levantar_todo():
     import inspect
     fuente = inspect.getsource(d.arrancar)
-    # 01-12-2026: primero se construyen las imágenes (`build migrate web`) y luego `up -d`.
-    assert fuente.index("preparar_base(env)") < fuente.index('"build", "migrate", "web"') < fuente.index('"up", "-d")')
+    # 01-12-2026: primero se construyen las imágenes y luego `up -d`. 02-12-2026: de una en una
+    # (`for servicio in ("migrate", "web")` + `"build"`); el test seguía buscando `"build", "migrate", "web"`.
+    assert (fuente.index("preparar_base(env)") < fuente.index('for servicio in ("migrate", "web")')
+            < fuente.index('"build"') < fuente.index('"up", "-d")'))
+
+
+def test_si_compose_up_falla_ensena_el_error_real_y_la_salida_del_429(monkeypatch, capsys):
+    """09-12-2026 (PENDIENTE 48): con Docker Hub dando 429 el contenedor ni existía y el setup solo decía
+    «La base de datos no arranca» con un log vacío. Ahora enseña el error de compose y cómo salir."""
+    import pytest
+    error = ("Image pgvector/pgvector:pg16 Pulling\nError response from daemon: unknown: failed to resolve reference "
+             "\"docker.io/pgvector/pgvector:pg16\": unexpected status: 429 Too Many Requests")
+    monkeypatch.setattr(d, "compose", lambda *a, **k: types.SimpleNamespace(returncode=1, stdout="", stderr=error))
+    monkeypatch.setattr(d, "esperar_sano", lambda *a, **k: pytest.fail("no debe esperar a un contenedor que no existe"))
+    with pytest.raises(SystemExit):
+        d.preparar_base(_Env())
+    salida = capsys.readouterr()
+    texto = salida.out + salida.err
+    assert "429 Too Many Requests" in texto
+    assert "registry-mirrors" in texto and "docker login" in texto
+
+
+def test_compose_pasa_los_paquetes_opcionales_del_env_a_la_construccion():
+    """09-12-2026 (PENDIENTE 48): CON_MEDIOS/CON_OFIMATICA/CON_OCR/CON_EXTRAS_DOCUMENTOS se fijan en el .env."""
+    compose = (Path(__file__).resolve().parents[1] / "docker-compose.yml").read_text(encoding="utf-8")
+    for arg in ("CON_MEDIOS", "CON_OFIMATICA", "CON_OCR", "CON_EXTRAS_DOCUMENTOS"):
+        assert f"{arg}: ${{{arg}:-1}}" in compose

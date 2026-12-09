@@ -382,6 +382,22 @@ def sembrar_chats(db, org_id: str) -> dict:
     return hecho
 
 
+def resumen_de_siembra(hecho: dict) -> str:
+    """Resumen legible de `sembrar_chats` para la salida del setup (09-12-2026, PENDIENTE 48).
+
+    Antes se imprimía el diccionario tal cual y, en una segunda siembra, salían cuatro `False` que parecían un fallo:
+    `False` quiere decir «ya existía» (la siembra es idempotente) o, en los tres chats con cliente, que la empresa
+    no tiene ni pudo crear usuarios del portal (`clientes_del_portal` crea los dos de la demo si faltan)."""
+    if "omitido" in hecho:
+        return f"omitidos ({hecho['omitido']})"
+    nombres = {"chat_interno": "interno", "chat_del_portal": "portal", "conversacion_formal": "formal con supervisión",
+               "chat_en_vivo": "chat en vivo"}
+    trozos = []
+    for clave, nombre in nombres.items():
+        trozos.append(f"{nombre}: {'creado' if hecho.get(clave) else 'ya existía o sin usuarios del portal' if clave != 'chat_interno' else 'ya existía'}")
+    return ", ".join(trozos)
+
+
 def seed_chats_demo() -> None:
     """`python -m app.db.seed` (modo demo de setup.bat/setup.sh): chats de ejemplo de la empresa demo."""
     from app.db.seed_parts._sesion import sesion_de_siembra
@@ -394,7 +410,7 @@ def seed_chats_demo() -> None:
             print("  Chats de ejemplo: sin empresa demo, nada que sembrar")
             return
         hecho = sembrar_chats(db, org.id)
-        print(f"  Chats de ejemplo (interno, portal, formal con supervisión, chat en vivo): {hecho}")
+        print(f"  Chats de ejemplo: {resumen_de_siembra(hecho)}")
     except Exception as exc:  # noqa: BLE001 - un chat de ejemplo no tumba la siembra
         logging.getLogger(__name__).warning("seed_chats_demo: excepcion ignorada", exc_info=True)
         db.rollback()

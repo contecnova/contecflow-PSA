@@ -101,6 +101,12 @@ def compose(*args, capturar=False, comprobar=False):
     return r
 
 
+def _ultimas_lineas(texto: str, n: int = 8) -> str:
+    """Últimas `n` líneas no vacías de una salida (para enseñar el error real sin volcarlo entero)."""
+    lineas = [l for l in (texto or "").splitlines() if l.strip()]
+    return "\n".join(lineas[-n:]) or "(sin salida)"
+
+
 def _daemon_vivo() -> bool:
     return subprocess.run(["docker", "info"], capture_output=True).returncode == 0
 
@@ -428,7 +434,16 @@ def preparar_base(env: "Env") -> None:
     """
     info("Preparando la base de datos (intercalación y pgvector)...")
     r = compose("up", "-d", "postgres", capturar=True)
-    if r.returncode != 0 or not esperar_sano("contecflow-postgres", 180):
+    if r.returncode != 0:
+        # 09-12-2026 (PENDIENTE 48): si `compose up` falla (p. ej. la descarga de la imagen da
+        # 429 Too Many Requests en Docker Hub) el contenedor ni existe y su log sale vacío: se
+        # enseña el error real de compose y la salida para el límite de descargas.
+        fallo("La base de datos no arranca: " + _ultimas_lineas(r.stderr or r.stdout))
+        if "429" in (r.stderr or "") or "toomanyrequests" in (r.stderr or "").lower():
+            aviso("Docker Hub limita las descargas anónimas: inicia sesión (`docker login`) o configura "
+                  "un espejo en el daemon (registry-mirrors) y vuelve a lanzar el setup (DESPLIEGUE §G).")
+        raise SystemExit(1)
+    if not esperar_sano("contecflow-postgres", 180):
         fallo("La base de datos no arranca. Últimas líneas de su log:")
         compose("logs", "--tail", "40", "postgres")
         raise SystemExit(1)

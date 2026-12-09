@@ -59,6 +59,13 @@ x-app: &app
     dockerfile: deploy/Dockerfile.backend
     # CAs del equipo (proxy corporativo) solo para construir; no quedan en la imagen.
     secrets: [ca_equipo]
+    # 09-12-2026 (PENDIENTE 48): paquetes opcionales de la imagen desde el .env (DESPLIEGUE §F.7); antes el setup
+    # siempre construía con los valores por defecto del Dockerfile y no había forma de pedir una imagen ligera.
+    args:
+      CON_MEDIOS: ${CON_MEDIOS:-1}
+      CON_OFIMATICA: ${CON_OFIMATICA:-1}
+      CON_OCR: ${CON_OCR:-1}
+      CON_EXTRAS_DOCUMENTOS: ${CON_EXTRAS_DOCUMENTOS:-1}
   env_file: [.env]
   environment: &app-env
     # Estas ganan sobre el .env: dentro de la red de compose los servicios se
