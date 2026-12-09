@@ -80,11 +80,13 @@ def get_group_members_or_400(db: Session, group_id: str):
     return members
 
 
-def apply_auto_assignment(ticket: Ticket, best_agent_id: str):
+def apply_auto_assignment(db: Session, ticket: Ticket, best_agent_id: str):
     old_assignee = ticket.assigned_to_user_id
     ticket.assigned_to_user_id = best_agent_id
     if ticket.status == TicketStatus.new:
-        ticket.status = TicketStatus.assigned
+        # PENDIENTE 55 [A2]: por la máquina de estados (historial y auditoría encadenada).
+        from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+        cambiar_estado_por_automatismo(db, ticket, TicketStatus.assigned.value, origen="asignacion_automatica")
     return old_assignee
 
 
@@ -120,7 +122,7 @@ def auto_assign_ticket_ml_command(db: Session, ticket_id: str, current_user_id: 
     if not best_agent_id:
         raise error(400, "sin_agentes_disponibles")
 
-    old_assignee = apply_auto_assignment(ticket, best_agent_id)
+    old_assignee = apply_auto_assignment(db, ticket, best_agent_id)
     log_history(db, ticket.id, "assigned_to_user_id", old_assignee, best_agent_id, current_user_id)
     record_routing_event(db, ticket)
     registrar_sugerencia_semantica(db, ticket)

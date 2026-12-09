@@ -61,7 +61,10 @@ def add_internal_comment(
     if not ticket.first_response_at and current_user and is_public:
         ticket.first_response_at = datetime.now(timezone.utc)
         if ticket.status == TicketStatus.new:
-            ticket.status = TicketStatus.in_progress
+            # PENDIENTE 55 [A2]: por la máquina de estados (historial y auditoría encadenada).
+            from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+            cambiar_estado_por_automatismo(db, ticket, TicketStatus.in_progress.value, actor=current_user,
+                                           origen="primera_respuesta")
 
     return comment
 
@@ -93,9 +96,8 @@ def add_client_comment(db: Session, ticket: Ticket, ticket_id: str, body: str, c
     db.add(comment)
 
     if ticket.status == TicketStatus.pending_client:
-        ticket.status = TicketStatus.in_progress
-        # 23-11-2026 (A-SD2): la misma reanudacion que el resto, en el calendario del SLA.
-        from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado
-        _reanudar_sla_pausado(ticket, datetime.now(timezone.utc))
+        # PENDIENTE 55 [A2]: por la máquina de estados, que además reanuda el SLA (A-SD2) y audita.
+        from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+        cambiar_estado_por_automatismo(db, ticket, TicketStatus.in_progress.value, origen="respuesta_del_cliente")
 
     return comment

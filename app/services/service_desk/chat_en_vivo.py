@@ -250,7 +250,7 @@ def _al_ticket(db: Session, conv: ChannelConversation, m: ChannelMessage, cuerpo
     m.ticket_comment_id = comentario.id
     if cliente is not None:
         from app.services.service_desk.conversaciones import _reactivar
-        _reactivar(ticket)
+        _reactivar(db, ticket)
 
 
 def subir(db: Session, conv: ChannelConversation, fichero, caption: Optional[str], reply_to: Optional[str], *,

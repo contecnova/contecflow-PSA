@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session, joinedload
 
@@ -35,10 +34,14 @@ def ensure_same_customer(primary: Ticket, duplicate: Ticket) -> None:
         raise error(409, "ticket_fusionar_otro_cliente")
 
 
-def apply_duplicate_closure(primary: Ticket, duplicate: Ticket) -> None:
-    duplicate.status = TicketStatus.closed
-    duplicate.resolution = f"Ticket duplicado. Fusionado en {primary.number}."
-    duplicate.closed_at = datetime.now(timezone.utc)
+def apply_duplicate_closure(db: Session, primary: Ticket, duplicate: Ticket, actor=None) -> None:
+    """PENDIENTE 55 [A2]: el cierre del duplicado pasa por la máquina de estados (historial, SLA y auditoría)."""
+    from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+    from app.services.textos_de_salida import texto_para
+    resolucion = texto_para(db, "ticket.duplicado_fusionado", org_id=duplicate.organization_id, numero=primary.number)
+    if not cambiar_estado_por_automatismo(db, duplicate, TicketStatus.closed.value, actor=actor, origen="fusion",
+                                          resolucion=resolucion, metadatos={"fusionado_en": primary.number}):
+        duplicate.resolution = resolucion
 
 
 def transfer_ticket_comments(db: Session, source_ticket_id: str, target_ticket_id: str) -> None:
@@ -62,7 +65,8 @@ def merge_ticket_record(db: Session, ticket_id: str, merged_ticket_id: str, reas
     ensure_distinct_tickets(primary, duplicate)
     ensure_same_customer(primary, duplicate)
 
-    apply_duplicate_closure(primary, duplicate)
+    from app.models.user import User
+    apply_duplicate_closure(db, primary, duplicate, actor=db.get(User, merged_by_user) if merged_by_user else None)
     transfer_ticket_comments(db, duplicate.id, primary.id)
     merge_log = build_merge_log(primary.id, duplicate.id, reason, merged_by_user)
 

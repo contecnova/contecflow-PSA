@@ -101,6 +101,13 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
   menciones, portal de desarrolladores) usan `EnlaceSeguro` (http(s) o ruta propia; rechaza `javascript:`, `data:`,
   `file:`); los destinos a los que se llama (webhooks de empresa, Slack, Teams, Jira, DocuSign, Adobe Sign, reuniones,
   entregas BI) usan `UrlHttp` (http(s) con servidor). Vigilante `tests/test_urls_validadas_p55.py`.
+- Estado de un ticket solo por la máquina de estados: 10 escrituras directas de `ticket.status` (pausa de SLA,
+  fusión de duplicados, encuesta CSAT, asignación automática, primera respuesta, respuesta del cliente por comentario
+  y por canal en vivo, cierre automático de la IA y la acción «cambiar estado» de las automatizaciones) pasan por
+  `cambiar_estado_por_automatismo`: historial, ciclo de vida, SLA y entrada en la cadena de auditoría con su
+  `origen`. Quedan 2 con motivo (alta del ticket y deshacer una espera). Vigilante
+  `tests/test_estado_de_ticket_por_la_maquina_p55.py`. La resolución del duplicado sale de `textos_de_salida`.
+- Dependencias: `pip-audit` sobre los 4 `requirements*.lock` y `npm audit` del frontend: 0 vulnerabilidades conocidas.
 - Estado del canal SMS: «configurado» mira la credencial de Twilio de la empresa (antes solo el `.env`).
 - **Avisos al actualizar**: un `*_url` con otro esquema (o, en webhooks e integraciones, sin `http(s)://servidor`)
   ahora responde 422. `GET /analytics/narrative` ignora `force_refresh` (usar el POST nuevo); un empleado

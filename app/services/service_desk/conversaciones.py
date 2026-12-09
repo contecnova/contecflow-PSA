@@ -119,16 +119,14 @@ def _asegurar_ticket(db: Session, conv: ChannelConversation, primer_texto: str, 
     return ticket
 
 
-def _reactivar(ticket: Ticket) -> None:
+def _reactivar(db: Session, ticket: Ticket) -> None:
     """Responde el cliente a un ticket que esperaba por el: vuelve a curso y el SLA sigue
-    (lo mismo que `comment_service.add_client_comment`)."""
+    (lo mismo que `comment_service.add_client_comment`). PENDIENTE 55 [A2]: por la máquina de estados."""
     from app.models.service_desk import TicketStatus
+    from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
     if ticket.status != TicketStatus.pending_client:
         return
-    ticket.status = TicketStatus.in_progress
-    # 23-11-2026 (A-SD2): la misma reanudacion que el resto, en el calendario del SLA.
-    from app.services.service_desk.sla_del_ticket import _reanudar_sla_pausado
-    _reanudar_sla_pausado(ticket, _ahora())
+    cambiar_estado_por_automatismo(db, ticket, TicketStatus.in_progress.value, origen="respuesta_del_cliente")
 
 
 def _guardar_adjuntos(db: Session, conv: ChannelConversation, ticket: Ticket, m: ChannelMessage, adjuntos) -> str:
@@ -219,7 +217,7 @@ def mensaje_del_cliente(db: Session, conv: ChannelConversation, texto: str, *, c
             db.flush()
             m.ticket_comment_id = comentario.id
             if not es_interno:
-                _reactivar(ticket)
+                _reactivar(db, ticket)
     db.commit()
     from app.services.service_desk import canales_en_vivo
     canales_en_vivo.avisar_mensaje(db, conv, m)

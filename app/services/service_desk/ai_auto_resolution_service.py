@@ -567,11 +567,9 @@ def run_auto_close_job(db: Session, organization_id: str | None = None) -> dict:
 
         for ticket in candidates:
             try:
-                ticket.status = TicketStatus.closed
-                ticket.closed_at = datetime.now(timezone.utc)
-                # 23-11-2026: historial del nivel 3 (texto y quien lo resolvio).
-                from app.services.service_desk.semantic_feedback_service import registrar_cierre_semantico
-                registrar_cierre_semantico(db, ticket)
+                # PENDIENTE 55 [A2]: por la máquina de estados (historial, auditoría y cierre semántico).
+                from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+                cambiar_estado_por_automatismo(db, ticket, TicketStatus.closed.value, origen="cierre_automatico_ia")
                 stats["auto_closed"] += 1
                 stats["processed"] += 1
                 db.commit()

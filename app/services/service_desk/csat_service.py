@@ -1,4 +1,3 @@
-from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
@@ -37,7 +36,8 @@ def submit_ticket_csat(
     ticket.csat_score = score
     ticket.csat_comment = comment
     if ticket.status == "resolved":
-        ticket.status = TicketStatus.closed
-        ticket.closed_at = datetime.now(timezone.utc)
+        # PENDIENTE 55 [A2]: por la máquina de estados (historial y auditoría encadenada).
+        from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+        cambiar_estado_por_automatismo(db, ticket, TicketStatus.closed.value, origen="encuesta_csat")
 
     return {"ok": True}

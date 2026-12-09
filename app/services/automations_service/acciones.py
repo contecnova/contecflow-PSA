@@ -4,7 +4,7 @@ Parte de `app.services.automations_service` (auditoria 2026-11, #24): se partio 
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -348,9 +348,9 @@ def _accion_change_ticket_status(db: Session, atype, action: dict, params: dict,
         results.append({"action": atype, "ok": False, "error": _t(db, context, "auto.error.sin_ticket")})
         return
     nuevo = TicketStatus(params["status"])
-    ticket.status = nuevo
-    if nuevo == TicketStatus.resolved and not ticket.resolved_at:
-        ticket.resolved_at = datetime.now(timezone.utc)
+    # PENDIENTE 55 [A2]: por la máquina de estados (historial, SLA, ciclo de vida y auditoría encadenada).
+    from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+    cambiar_estado_por_automatismo(db, ticket, nuevo.value, origen="automatizacion")
     results.append({"action": atype, "ok": True, "ticket": ticket.number})
 
 

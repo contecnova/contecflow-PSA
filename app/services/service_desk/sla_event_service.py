@@ -25,7 +25,6 @@ from app.services.service_desk.historial_del_ticket import anotar_sla, linea_del
 
 def pause_ticket_sla(db: Session, ticket_id: str, user_id: str, note: str) -> dict:
     from app.services.service_desk.sla_del_ticket import pausar_sla
-    from app.services.sla_service import log_history
     ticket = get_ticket_or_404(db, ticket_id)
     if ticket.sla_paused_at:
         raise error(400, "sla_ya_pausado", detail="SLA ya está pausado")
@@ -34,8 +33,11 @@ def pause_ticket_sla(db: Session, ticket_id: str, user_id: str, note: str) -> di
     # Auditoria 2026-11-22 (A-SD1): el cambio de estado no dejaba historial y
     # usaba el texto "pending_client" en vez del estado.
     if _valor(ticket.status) not in ESTADOS_DE_TICKET_RESUELTOS and ticket.status != TicketStatus.pending_client:
-        log_history(db, ticket.id, "status", ticket.status, TicketStatus.pending_client, user_id)
-        ticket.status = TicketStatus.pending_client
+        # PENDIENTE 55 [A2]: por la máquina de estados (historial, ciclo de vida y auditoría encadenada).
+        from app.models.user import User
+        from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
+        cambiar_estado_por_automatismo(db, ticket, TicketStatus.pending_client.value,
+                                       actor=db.get(User, user_id) if user_id else None, origen="pausa_de_sla")
 
     # Migracion 200: la nota por defecto se guarda tambien por clave; la libre del usuario no.
     # Migracion 256: la linea del SLA va a la auditoria comun encadenada.
