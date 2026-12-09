@@ -127,12 +127,82 @@ def _usuarios_del_ambito(db: Session, b: Budget) -> Optional[list[str]]:
     return [uid for (uid,) in db.query(User.id).filter(User.department.in_(departamentos)).all()]
 
 
-def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
-    """{mes: {tipo: importe}} calculado de imputaciones y gastos del ámbito."""
-    from app.models.expenses import Expense
+def _primer_dia_tras(fin: date) -> date:
+    """El día 1 del mes siguiente al de ``fin`` (límite exclusivo del periodo)."""
+    return date(fin.year + (fin.month == 12), 1 if fin.month == 12 else fin.month + 1, 1)
+
+
+def _imputaciones_del_ambito(db: Session, desde: date, hasta: date, proyecto: Optional[str],
+                            usuarios: Optional[list]) -> tuple[list, dict, dict]:
+    """``(imputaciones, {uid: tarifa}, {uid: moneda})`` del periodo: las del proyecto o
+    las de las personas del ámbito.
+
+    M1 (auditoría 22-11-2026): solo imputaciones activas; tarifa y moneda de
+    las personas que imputaron, en UNA consulta (antes la tabla de personas
+    entera, dos veces); y sin el `hasattr(User, "currency")` que, si la columna
+    cambiaba de nombre, dejaba de convertir en silencio."""
     from app.models.imputation import Imputation
     from app.models.user import User
+    q = db.query(Imputation).filter(Imputation.date >= desde, Imputation.date < hasta,
+                                    Imputation.is_active.is_(True))
+    q = q.filter(Imputation.project_id == proyecto) if proyecto else q.filter(Imputation.user_id.in_(usuarios or [""]))
+    imputaciones = q.all()
+    uids = {i.user_id for i in imputaciones if i.user_id}
+    personas = ({uid: (tarifa, cur) for uid, tarifa, cur in db.query(User.id, User.hourly_rate, User.currency)
+                 .filter(User.id.in_(uids)).all()} if uids else {})
+    return imputaciones, {uid: v[0] for uid, v in personas.items()}, {uid: v[1] for uid, v in personas.items()}
+
+
+def _sumar_personal(imputaciones: list, tarifas: dict, moneda_de: dict, tipo: str, sumar, convertir) -> None:
+    """Coste de cada imputación (el suyo o horas × tarifa) en el tipo de personal."""
+    for i in imputaciones:
+        coste = (float(i.cost_amount) if i.cost_amount is not None
+                 else float(i.hours or 0) * float(i.hourly_rate_snapshot or tarifas.get(i.user_id) or 0))
+        sumar(i.date, tipo, convertir(coste, moneda_de.get(i.user_id), i.date))
+
+
+def _mapa_de_categorias(db: Session, organization_id) -> dict:
+    """``BUDGET_EXPENSE_TYPE_MAP``: ``{categoría de gasto: tipo de partida}``."""
+    mapa = {}
+    for par in _csv(db, "BUDGET_EXPENSE_TYPE_MAP", organization_id):
+        if ":" in par:
+            k, v = par.split(":", 1)
+            mapa[k.strip()] = v.strip()
+    return mapa
+
+
+def _gastos_del_ambito(db: Session, desde: date, hasta: date, proyecto: Optional[str],
+                       usuarios: Optional[list]) -> list:
+    """``[(gasto, importe)]`` con coste del periodo: los del proyecto (con su parte de los
+    repartidos) o los de las personas del ámbito."""
+    from app.models.expenses import Expense
     from app.services.gastos_avanzados import COSTE, importe_por_proyecto
+    gq = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.expense_date >= desde, Expense.expense_date < hasta)
+    if not proyecto:
+        return [(g, float(g.amount)) for g in gq.filter(Expense.user_id.in_(usuarios or [""])).all()]
+    from sqlalchemy import or_
+
+    from app.models.expenses import ExpenseAllocation
+    por_reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id == proyecto)
+    return importe_por_proyecto(db, gq.filter(or_(Expense.project_id == proyecto,
+                                                  Expense.id.in_(por_reparto))).all(), proyecto)
+
+
+def _sumar_subcontrata(db: Session, b: Budget, proyecto: str, desde: date, hasta: date, sumar, convertir) -> None:
+    """El coste de las horas de subcontrata en el proyecto, en el tipo de la categoría «subcontract»."""
+    from app.models.enterprise import Subcontractor, SubcontractorTimeLog
+    from app.services.presupuestos_seguir import tipo_de_gasto
+    tipo_sub = tipo_de_gasto(db, b.organization_id, "subcontract")
+    for log, cur in db.query(SubcontractorTimeLog, Subcontractor.currency).join(
+            Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
+            SubcontractorTimeLog.project_id == proyecto, SubcontractorTimeLog.is_active.isnot(False),
+            SubcontractorTimeLog.cost_amount.isnot(None),
+            SubcontractorTimeLog.log_date >= desde, SubcontractorTimeLog.log_date < hasta).all():
+        sumar(log.log_date, tipo_sub, convertir(log.cost_amount, cur, log.log_date))
+
+
+def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
+    """{mes: {tipo: importe}} calculado de imputaciones y gastos del ámbito."""
     if not (b.periodo_desde and b.periodo_hasta):
         return {}
     proyecto = b.project_id if b.ambito in ("proyecto", "proyecto_previsto") else None
@@ -140,8 +210,7 @@ def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
     if b.ambito in ("proyecto", "proyecto_previsto") and not proyecto:
         return {}       # un proyecto previsto sin vincular no tiene real todavía
     desde = b.periodo_desde
-    hasta_y, hasta_m = b.periodo_hasta.year, b.periodo_hasta.month
-    hasta = date(hasta_y + (hasta_m == 12), 1 if hasta_m == 12 else hasta_m + 1, 1)
+    hasta = _primer_dia_tras(b.periodo_hasta)
     real: dict[str, dict[str, float]] = {}
 
     # Revisión 2026-11: cada importe en la moneda del presupuesto, con el tipo de su fecha
@@ -163,57 +232,18 @@ def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
         real[mes][tipo] = real[mes].get(tipo, 0.0) + float(importe)
 
     # Personal: imputaciones.
-    # M1 (auditoría 22-11-2026): solo imputaciones activas; tarifa y moneda de
-    # las personas que imputaron, en UNA consulta (antes la tabla de personas
-    # entera, dos veces); y sin el `hasattr(User, "currency")` que, si la columna
-    # cambiaba de nombre, dejaba de convertir en silencio.
-    q = db.query(Imputation).filter(Imputation.date >= desde, Imputation.date < hasta,
-                                    Imputation.is_active.is_(True))
-    q = q.filter(Imputation.project_id == proyecto) if proyecto else q.filter(Imputation.user_id.in_(usuarios or [""]))
-    imputaciones = q.all()
-    uids = {i.user_id for i in imputaciones if i.user_id}
-    personas = ({uid: (tarifa, cur) for uid, tarifa, cur in db.query(User.id, User.hourly_rate, User.currency)
-                 .filter(User.id.in_(uids)).all()} if uids else {})
-    tarifas = {uid: v[0] for uid, v in personas.items()}
-    moneda_de = {uid: v[1] for uid, v in personas.items()}
+    imputaciones, tarifas, moneda_de = _imputaciones_del_ambito(db, desde, hasta, proyecto, usuarios)
     tipos_validos = set(tipos(db, b.organization_id))
-    tipo_personal = "personal" if "personal" in tipos_validos else None
-    if tipo_personal:
-        for i in imputaciones:
-            coste = (float(i.cost_amount) if i.cost_amount is not None
-                     else float(i.hours or 0) * float(i.hourly_rate_snapshot or tarifas.get(i.user_id) or 0))
-            sumar(i.date, tipo_personal, convertir(coste, moneda_de.get(i.user_id), i.date))
+    if "personal" in tipos_validos:
+        _sumar_personal(imputaciones, tarifas, moneda_de, "personal", sumar, convertir)
     # El resto: gastos por su categoría.
-    mapa = {}
-    for par in _csv(db, "BUDGET_EXPENSE_TYPE_MAP", b.organization_id):
-        if ":" in par:
-            k, v = par.split(":", 1)
-            mapa[k.strip()] = v.strip()
-    gq = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.expense_date >= desde, Expense.expense_date < hasta)
-    if proyecto:
-        from sqlalchemy import or_
-
-        from app.models.expenses import ExpenseAllocation
-        por_reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id == proyecto)
-        gastos = importe_por_proyecto(db, gq.filter(or_(Expense.project_id == proyecto,
-                                                        Expense.id.in_(por_reparto))).all(), proyecto)
-    else:
-        gastos = [(g, float(g.amount)) for g in gq.filter(Expense.user_id.in_(usuarios or [""])).all()]
-    for g, importe in gastos:
+    mapa = _mapa_de_categorias(db, b.organization_id)
+    for g, importe in _gastos_del_ambito(db, desde, hasta, proyecto, usuarios):
         cat = str(getattr(g.category, "value", g.category))
         tipo = mapa.get(cat) if mapa.get(cat) in tipos_validos else ("otros" if "otros" in tipos_validos else cat)
         sumar(g.expense_date, tipo, convertir(importe, g.currency, g.expense_date))
-    # Subcontrata: el coste de sus horas en el proyecto, en el tipo de la categoría «subcontract».
     if proyecto:
-        from app.models.enterprise import Subcontractor, SubcontractorTimeLog
-        from app.services.presupuestos_seguir import tipo_de_gasto
-        tipo_sub = tipo_de_gasto(db, b.organization_id, "subcontract")
-        for log, cur in db.query(SubcontractorTimeLog, Subcontractor.currency).join(
-                Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
-                SubcontractorTimeLog.project_id == proyecto, SubcontractorTimeLog.is_active.isnot(False),
-                SubcontractorTimeLog.cost_amount.isnot(None),
-                SubcontractorTimeLog.log_date >= desde, SubcontractorTimeLog.log_date < hasta).all():
-            sumar(log.log_date, tipo_sub, convertir(log.cost_amount, cur, log.log_date))
+        _sumar_subcontrata(db, b, proyecto, desde, hasta, sumar, convertir)
     # Pedidos facturados: real en el mes de su factura. Y un mes cerrado vale lo que se congeló.
     from app.services.presupuestos_seguir import cierres, real_de_pedidos
     for mes, por_tipo in real_de_pedidos(db, b).items():
@@ -230,8 +260,7 @@ def _real_ingresos(db: Session, b: Budget) -> dict[str, float]:
     from app.models.billing_reports import Invoice, InvoiceStatus
     if b.ambito not in ("proyecto", "proyecto_previsto") or not b.project_id or not b.periodo_desde:
         return {}
-    hasta_y, hasta_m = b.periodo_hasta.year, b.periodo_hasta.month
-    hasta = date(hasta_y + (hasta_m == 12), 1 if hasta_m == 12 else hasta_m + 1, 1)
+    hasta = _primer_dia_tras(b.periodo_hasta)
     salida: dict[str, float] = {}
     for f in db.query(Invoice).filter(Invoice.project_id == b.project_id,
                                       Invoice.status.in_([InvoiceStatus.sent, InvoiceStatus.paid, InvoiceStatus.overdue]),
@@ -518,15 +547,9 @@ _CAMPOS_DE_LINEA = ("tipo", "descripcion", "user_id", "perfil", "horas", "coste_
                     "dedicacion_pct", "pais", "salario_anual", "justificacion")
 
 
-def _preparar_linea(db: Session, b: Budget, l: BudgetLine, datos: dict) -> None:
-    from app.models.user import User
-    for k in _CAMPOS_DE_LINEA:
-        if k in datos:
-            setattr(l, k, datos[k] if datos[k] != "" else None)
-    if "fecha_alta" in datos:
-        l.fecha_alta = date.fromisoformat(str(datos["fecha_alta"])[:10]) if datos["fecha_alta"] else None
-    l.sentido = l.sentido or "gasto"
-    l.naturaleza = l.naturaleza or "opex"
+def _validar_linea(db: Session, b: Budget, l: BudgetLine) -> None:
+    """Gasto o ingreso, de un tipo de su sentido, opex o capex (capex con vida en
+    meses) y con descripción."""
     if l.sentido not in ("gasto", "ingreso"):
         raise error(400, "partida_gasto_o_ingreso")
     validos = prep.tipos_de_ingreso(db, b.organization_id) if l.sentido == "ingreso" else tipos(db, b.organization_id)
@@ -539,13 +562,31 @@ def _preparar_linea(db: Session, b: Budget, l: BudgetLine, datos: dict) -> None:
         raise error(400, "partida_capex_sin_vida")
     if not (l.descripcion or "").strip():
         raise error(400, "partida_sin_descripcion")
+
+
+def _comprobar_reparto(l: BudgetLine, datos: dict, meses: Optional[dict]) -> None:
+    """Un reparto mensual tecleado junto con el importe debe sumar ese importe (±0,01)."""
+    if not meses:
+        return
+    suma = round(sum(float(v) for v in meses.values()), 2)
+    if l.importe is not None and abs(suma - float(l.importe)) > 0.01 and "importe" in datos:
+        raise error(400, "reparto_mensual_no_cuadra", suma=suma, importe=l.importe)
+
+
+def _preparar_linea(db: Session, b: Budget, l: BudgetLine, datos: dict) -> None:
+    from app.models.user import User
+    for k in _CAMPOS_DE_LINEA:
+        if k in datos:
+            setattr(l, k, datos[k] if datos[k] != "" else None)
+    if "fecha_alta" in datos:
+        l.fecha_alta = date.fromisoformat(str(datos["fecha_alta"])[:10]) if datos["fecha_alta"] else None
+    l.sentido = l.sentido or "gasto"
+    l.naturaleza = l.naturaleza or "opex"
+    _validar_linea(db, b, l)
     if l.horas is not None and l.coste_hora is None and l.user_id:
         l.coste_hora = db.query(User.hourly_rate).filter(User.id == l.user_id).scalar()
     meses = datos.get("meses")
-    if meses:
-        suma = round(sum(float(v) for v in meses.values()), 2)
-        if l.importe is not None and abs(suma - float(l.importe)) > 0.01 and "importe" in datos:
-            raise error(400, "reparto_mensual_no_cuadra", suma=suma, importe=l.importe)
+    _comprobar_reparto(l, datos, meses)
     prep.calcular(db, b, l, meses or None)
 
 

@@ -152,6 +152,72 @@ def cargas_del_pais(db: Session, org, pais: Optional[str]) -> float:
 
 # ── Cálculo de una partida ────────────────────────────────────────────────────
 
+def _meses_por_unidades(b: Budget, l: BudgetLine, rango: list[str]) -> dict[str, float]:
+    """Unidades × precio, una vez o cada mes, trimestre o año desde el primer mes, con inflación."""
+    paso = {"unica": None, "mensual": 1, "trimestral": 3, "anual": 12}[l.recurrencia or "unica"]
+    cuando = [rango[0]] if paso is None else rango[::paso]
+    return {m: round(float(l.unidades) * float(l.precio_unitario) * _factor_inflacion(b, m), 2) for m in cuando}
+
+
+def _meses_por_persona(db: Session, l: BudgetLine, rango: list[str], ded: float) -> dict[str, float]:
+    """Coste mensual de la persona (su perfil de costes de cada mes) × dedicación."""
+    meses: dict[str, float] = {}
+    for m in rango:
+        coste = coste_mensual_de_persona(db, l.user_id, m)
+        if coste is None:
+            raise error(400, "persona_sin_estructura_de_coste", fecha=m)
+        meses[m] = round(coste * ded, 2)
+    return meses
+
+
+def _meses_por_salario(db: Session, b: Budget, l: BudgetLine, rango: list[str], ded: float) -> dict[str, float]:
+    """Vacante: salario anual con las cargas de su país / 12 × dedicación, desde su alta, con inflación."""
+    cargas = cargas_del_pais(db, b.organization_id, l.pais)
+    alta = f"{l.fecha_alta.year}-{l.fecha_alta.month:02d}" if l.fecha_alta else rango[0]
+    mensual = float(l.salario_anual) * (1 + cargas) / 12 * ded
+    return {m: round(mensual * _factor_inflacion(b, m), 2) for m in rango if m >= alta}
+
+
+def _meses_por_horas(b: Budget, l: BudgetLine, rango: list[str]) -> dict[str, float]:
+    """Horas × coste/hora repartido por igual, con inflación."""
+    if l.coste_hora is None:
+        raise error(400, "horas_sin_coste")
+    base = _repartir(round(float(l.horas) * float(l.coste_hora), 2), rango)
+    return {m: round(v * _factor_inflacion(b, m), 2) for m, v in base.items()}
+
+
+def _meses_tecleados(rango: list[str], meses_tecleados: dict) -> dict[str, float]:
+    """El reparto tecleado mes a mes (todos dentro del rango; sin los ceros)."""
+    fuera = set(meses_tecleados) - set(rango)
+    if fuera:
+        raise error(400, "meses_fuera_de_periodo", meses=', '.join(sorted(fuera)))
+    return {k: round(float(v), 2) for k, v in meses_tecleados.items() if float(v)}
+
+
+def _meses_por_importe(b: Budget, l: BudgetLine, rango: list[str]) -> dict[str, float]:
+    """Importe (cero o positivo) repartido por igual, con inflación."""
+    if l.importe is None or float(l.importe) < 0:
+        raise error(400, "importe_negativo", detail="El importe tiene que ser cero o positivo")
+    base = _repartir(float(l.importe), rango)
+    return {m: round(v * _factor_inflacion(b, m), 2) for m, v in base.items()}
+
+
+def _meses_segun_modo(db: Session, b: Budget, l: BudgetLine, rango: list[str], ded: float,
+                      meses_tecleados: Optional[dict]) -> dict[str, float]:
+    """El reparto mensual según el modo de la partida (el primero que aplique, ver cabecera)."""
+    if l.unidades is not None and l.precio_unitario is not None:
+        return _meses_por_unidades(b, l, rango)
+    if l.user_id and l.dedicacion_pct is not None and l.horas is None:
+        return _meses_por_persona(db, l, rango, ded)
+    if l.salario_anual is not None:
+        return _meses_por_salario(db, b, l, rango, ded)
+    if l.horas is not None:
+        return _meses_por_horas(b, l, rango)
+    if meses_tecleados:
+        return _meses_tecleados(rango, meses_tecleados)
+    return _meses_por_importe(b, l, rango)
+
+
 def calcular(db: Session, b: Budget, l: BudgetLine, meses_tecleados: Optional[dict] = None) -> None:
     """Rellena `l.meses` e `l.importe` según el modo de la partida (ver cabecera)."""
     rango = rango_de_la_partida(b, l)
@@ -162,42 +228,7 @@ def calcular(db: Session, b: Budget, l: BudgetLine, meses_tecleados: Optional[di
     ded = (float(l.dedicacion_pct) / 100) if l.dedicacion_pct is not None else 1.0
     if l.dedicacion_pct is not None and not 0 < float(l.dedicacion_pct) <= 100:
         raise error(400, "dedicacion_fuera_de_rango")
-    meses: dict[str, float] = {}
-
-    if l.unidades is not None and l.precio_unitario is not None:
-        paso = {"unica": None, "mensual": 1, "trimestral": 3, "anual": 12}[l.recurrencia or "unica"]
-        cuando = [rango[0]] if paso is None else rango[::paso]
-        for m in cuando:
-            meses[m] = round(float(l.unidades) * float(l.precio_unitario) * _factor_inflacion(b, m), 2)
-    elif l.user_id and l.dedicacion_pct is not None and l.horas is None:
-        for m in rango:
-            coste = coste_mensual_de_persona(db, l.user_id, m)
-            if coste is None:
-                raise error(400, "persona_sin_estructura_de_coste", fecha=m)
-            meses[m] = round(coste * ded, 2)
-    elif l.salario_anual is not None:
-        cargas = cargas_del_pais(db, b.organization_id, l.pais)
-        alta = f"{l.fecha_alta.year}-{l.fecha_alta.month:02d}" if l.fecha_alta else rango[0]
-        mensual = float(l.salario_anual) * (1 + cargas) / 12 * ded
-        for m in rango:
-            if m >= alta:
-                meses[m] = round(mensual * _factor_inflacion(b, m), 2)
-    elif l.horas is not None:
-        if l.coste_hora is None:
-            raise error(400, "horas_sin_coste")
-        base = _repartir(round(float(l.horas) * float(l.coste_hora), 2), rango)
-        meses = {m: round(v * _factor_inflacion(b, m), 2) for m, v in base.items()}
-    elif meses_tecleados:
-        fuera = set(meses_tecleados) - set(rango)
-        if fuera:
-            raise error(400, "meses_fuera_de_periodo", meses=', '.join(sorted(fuera)))
-        meses = {k: round(float(v), 2) for k, v in meses_tecleados.items() if float(v)}
-    else:
-        if l.importe is None or float(l.importe) < 0:
-            raise error(400, "importe_negativo", detail="El importe tiene que ser cero o positivo")
-        base = _repartir(float(l.importe), rango)
-        meses = {m: round(v * _factor_inflacion(b, m), 2) for m, v in base.items()}
-
+    meses = _meses_segun_modo(db, b, l, rango, ded, meses_tecleados)
     l.meses = json.dumps({k: v for k, v in meses.items() if v})
     l.importe = round(sum(meses.values()), 2)
 
@@ -356,6 +387,56 @@ def nueva_partida(db: Session, b: Budget, datos: dict, meses: Optional[dict] = N
     return l
 
 
+def _es_tecleada(l: BudgetLine) -> bool:
+    """La partida se tecleó mes a mes (no tiene unidades, salario, horas ni persona con dedicación)."""
+    return (l.unidades is None and l.salario_anual is None and l.horas is None
+            and not (l.user_id and l.dedicacion_pct))
+
+
+def _copiar_plan(db: Session, destino: Budget, origen: Budget, factor: float, periodo: set) -> None:
+    """Las partidas del origen ajustadas un %: las calculadas se recalculan; las tecleadas
+    mes a mes pasan al mismo mes del año del destino (las que caen fuera, no)."""
+    for l in origen.lines:
+        d = partida_como_dict(l)
+        for k in ("importe", "precio_unitario", "salario_anual", "coste_hora"):
+            if d.get(k) is not None:
+                d[k] = round(float(d[k]) * factor, 2)
+        if _es_tecleada(l):
+            _copiar_tecleada(db, destino, origen, l, d, factor, periodo)
+        else:
+            nueva_partida(db, destino, d)
+
+
+def _copiar_tecleada(db: Session, destino: Budget, origen: Budget, l: BudgetLine, d: dict, factor: float,
+                     periodo: set) -> None:
+    """Sus meses, ajustados, al mismo mes del año del destino (los que caen fuera, no)."""
+    desplaza = destino.periodo_desde.year - origen.periodo_desde.year
+    meses = {f"{int(m[:4]) + desplaza}-{m[5:]}": round(float(v) * factor, 2)
+             for m, v in json.loads(l.meses or "{}").items()}
+    meses = {m: v for m, v in meses.items() if m in periodo}
+    if meses:
+        d["importe"] = round(sum(meses.values()), 2)
+        nueva_partida(db, destino, d, meses)
+
+
+def _copiar_real(db: Session, destino: Budget, origen: Budget, factor: float, periodo: set,
+                 real_mensual: Callable[[Session, Budget], dict[str, dict[str, float]]]) -> None:
+    """Una partida por tipo con lo gastado de verdad en el origen, en el mismo mes del
+    año del destino y ajustado un %."""
+    desplaza = destino.periodo_desde.year - origen.periodo_desde.year
+    por_tipo: dict[str, dict[str, float]] = {}
+    for mes, tipos in real_mensual(db, origen).items():
+        nuevo = f"{int(mes[:4]) + desplaza}-{mes[5:]}"
+        if nuevo not in periodo:
+            continue
+        for t, v in tipos.items():
+            por_tipo.setdefault(t, {})[nuevo] = round(float(v) * factor, 2)
+    for t, meses in por_tipo.items():
+        if sum(meses.values()):
+            nueva_partida(db, destino, {"tipo": t, "descripcion": f"{t} (real de {origen.year})",
+                                        "importe": round(sum(meses.values()), 2)}, meses)
+
+
 def copiar_de_otro(db: Session, destino: Budget, origen: Budget, base: str, ajuste_pct: float,
                    real_mensual: Callable[[Session, Budget], dict[str, dict[str, float]]]) -> None:
     """Partidas a partir de otro presupuesto (p. ej. el del año anterior).
@@ -368,34 +449,9 @@ def copiar_de_otro(db: Session, destino: Budget, origen: Budget, base: str, ajus
     factor = 1 + float(ajuste_pct or 0) / 100
     periodo = set(meses_de(destino))
     if base == "plan":
-        for l in origen.lines:
-            d = partida_como_dict(l)
-            for k in ("importe", "precio_unitario", "salario_anual", "coste_hora"):
-                if d.get(k) is not None:
-                    d[k] = round(float(d[k]) * factor, 2)
-            if l.unidades is None and l.salario_anual is None and l.horas is None and not (l.user_id and l.dedicacion_pct):
-                desplaza = destino.periodo_desde.year - origen.periodo_desde.year
-                meses = {f"{int(m[:4]) + desplaza}-{m[5:]}": round(float(v) * factor, 2)
-                         for m, v in json.loads(l.meses or "{}").items()}
-                meses = {m: v for m, v in meses.items() if m in periodo}
-                if meses:
-                    d["importe"] = round(sum(meses.values()), 2)
-                    nueva_partida(db, destino, d, meses)
-                continue
-            nueva_partida(db, destino, d)
+        _copiar_plan(db, destino, origen, factor, periodo)
     elif base == "real":
-        desplaza = destino.periodo_desde.year - origen.periodo_desde.year
-        por_tipo: dict[str, dict[str, float]] = {}
-        for mes, tipos in real_mensual(db, origen).items():
-            nuevo = f"{int(mes[:4]) + desplaza}-{mes[5:]}"
-            if nuevo not in periodo:
-                continue
-            for t, v in tipos.items():
-                por_tipo.setdefault(t, {})[nuevo] = round(float(v) * factor, 2)
-        for t, meses in por_tipo.items():
-            if sum(meses.values()):
-                nueva_partida(db, destino, {"tipo": t, "descripcion": f"{t} (real de {origen.year})",
-                                            "importe": round(sum(meses.values()), 2)}, meses)
+        _copiar_real(db, destino, origen, factor, periodo, real_mensual)
     else:
         raise error(400, "base_plan_o_real", detail="base es «plan» o «real»")
 

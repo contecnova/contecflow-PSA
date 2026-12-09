@@ -356,13 +356,66 @@ def seguimiento(db: Session, b: Budget) -> dict:
                                                                     BudgetTransfer.estado == "pendiente").count()}
 
 
+def _detalle_de_imputaciones(db: Session, desde: date, hasta: date, proyecto: Optional[str],
+                             usuarios: Optional[list], nombres: dict, tarifas: dict) -> list[dict]:
+    """Las imputaciones del mes (del proyecto o de las personas del ámbito) con su coste."""
+    from app.models.imputation import Imputation
+    q = db.query(Imputation).filter(Imputation.date >= desde, Imputation.date < hasta)
+    q = q.filter(Imputation.project_id == proyecto) if proyecto else q.filter(Imputation.user_id.in_(usuarios or [""]))
+    salida = []
+    for i in q.order_by(Imputation.date).all():
+        coste = (float(i.cost_amount) if i.cost_amount is not None
+                 else float(i.hours or 0) * float(i.hourly_rate_snapshot or tarifas.get(i.user_id) or 0))
+        salida.append({"origen": "imputacion", "id": i.id, "fecha": i.date.isoformat(), "tipo": "personal",
+                       "quien": nombres.get(i.user_id), "concepto": i.description or "", "horas": i.hours,
+                       "importe": round(coste, 2), "project_id": i.project_id})
+    return salida
+
+
+def _detalle_de_gastos(db: Session, b: Budget, gastos: list, tipo: Optional[str], nombres: dict) -> list[dict]:
+    """Los gastos con coste del mes, del tipo pedido (o todos)."""
+    salida = []
+    for g, importe in gastos:
+        t = tipo_de_gasto(db, b.organization_id, str(getattr(g.category, "value", g.category)))
+        if tipo in (None, t):
+            salida.append({"origen": "gasto", "id": g.id, "fecha": g.expense_date.isoformat(), "tipo": t,
+                           "quien": nombres.get(g.user_id), "concepto": g.description or "", "importe": round(importe, 2)})
+    return salida
+
+
+def _detalle_de_subcontrata(db: Session, b: Budget, proyecto: str, desde: date, hasta: date,
+                            tipo: Optional[str]) -> list[dict]:
+    """Los partes de subcontrata con coste del proyecto en el mes (si se pide su tipo o todos)."""
+    from app.models.enterprise import Subcontractor, SubcontractorTimeLog
+    tipo_sub = tipo_de_gasto(db, b.organization_id, "subcontract")
+    if tipo not in (None, tipo_sub):
+        return []
+    return [{"origen": "subcontrata", "id": log.id, "fecha": log.log_date.isoformat(), "tipo": tipo_sub,
+             "quien": nombre, "concepto": log.description or "", "horas": log.hours,
+             "importe": round(float(log.cost_amount), 2)}
+            for log, nombre in db.query(SubcontractorTimeLog, Subcontractor.name).join(
+                Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
+                SubcontractorTimeLog.project_id == proyecto, SubcontractorTimeLog.is_active.isnot(False),
+                SubcontractorTimeLog.cost_amount.isnot(None),
+                SubcontractorTimeLog.log_date >= desde, SubcontractorTimeLog.log_date < hasta).all()]
+
+
+def _detalle_de_pedidos(db: Session, b: Budget, desde: date, hasta: date, tipo: Optional[str]) -> list[dict]:
+    """Los pedidos facturados en el mes, del tipo pedido (o todos)."""
+    salida = []
+    for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b), BudgetCommitment.estado == PEDIDO_FACTURADO,
+                                               BudgetCommitment.fecha_factura >= desde, BudgetCommitment.fecha_factura < hasta).all():
+        if tipo in (None, c.tipo):
+            salida.append({"origen": "pedido", "id": c.id, "fecha": c.fecha_factura.isoformat(), "tipo": c.tipo,
+                           "quien": c.proveedor, "concepto": f"{c.referencia or ''} {c.descripcion}".strip(),
+                           "importe": float(c.importe_facturado if c.importe_facturado is not None else c.importe)})
+    return salida
+
+
 def detalle_del_real(db: Session, b: Budget, mes: str, tipo: Optional[str] = None) -> list[dict]:
     """Lo que compone el real de un mes (y tipo): imputaciones, gastos, pedidos facturados."""
-    from app.models.expenses import Expense
-    from app.models.imputation import Imputation
     from app.models.user import User
-    from app.services.budgets_service import _usuarios_del_ambito
-    from app.services.gastos_avanzados import COSTE, importe_por_proyecto
+    from app.services.budgets_service import _gastos_del_ambito, _usuarios_del_ambito
     y, m = _anio_mes(mes)
     desde, hasta = date(y, m, 1), date(y + (m == 12), 1 if m == 12 else m + 1, 1)
     proyecto = b.project_id if b.ambito in ("proyecto", "proyecto_previsto") else None
@@ -371,46 +424,11 @@ def detalle_del_real(db: Session, b: Budget, mes: str, tipo: Optional[str] = Non
     tarifas = dict(db.query(User.id, User.hourly_rate).all())
     salida: list[dict] = []
     if tipo in (None, "personal"):
-        q = db.query(Imputation).filter(Imputation.date >= desde, Imputation.date < hasta)
-        q = q.filter(Imputation.project_id == proyecto) if proyecto else q.filter(Imputation.user_id.in_(usuarios or [""]))
-        for i in q.order_by(Imputation.date).all():
-            coste = (float(i.cost_amount) if i.cost_amount is not None
-                     else float(i.hours or 0) * float(i.hourly_rate_snapshot or tarifas.get(i.user_id) or 0))
-            salida.append({"origen": "imputacion", "id": i.id, "fecha": i.date.isoformat(), "tipo": "personal",
-                           "quien": nombres.get(i.user_id), "concepto": i.description or "", "horas": i.hours,
-                           "importe": round(coste, 2), "project_id": i.project_id})
-    gq = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.expense_date >= desde, Expense.expense_date < hasta)
+        salida += _detalle_de_imputaciones(db, desde, hasta, proyecto, usuarios, nombres, tarifas)
+    salida += _detalle_de_gastos(db, b, _gastos_del_ambito(db, desde, hasta, proyecto, usuarios), tipo, nombres)
     if proyecto:
-        from sqlalchemy import or_
-
-        from app.models.expenses import ExpenseAllocation
-        reparto = db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id == proyecto)
-        gastos = importe_por_proyecto(db, gq.filter(or_(Expense.project_id == proyecto, Expense.id.in_(reparto))).all(), proyecto)
-    else:
-        gastos = [(g, float(g.amount)) for g in gq.filter(Expense.user_id.in_(usuarios or [""])).all()]
-    for g, importe in gastos:
-        t = tipo_de_gasto(db, b.organization_id, str(getattr(g.category, "value", g.category)))
-        if tipo in (None, t):
-            salida.append({"origen": "gasto", "id": g.id, "fecha": g.expense_date.isoformat(), "tipo": t,
-                           "quien": nombres.get(g.user_id), "concepto": g.description or "", "importe": round(importe, 2)})
-    if proyecto:
-        from app.models.enterprise import Subcontractor, SubcontractorTimeLog
-        tipo_sub = tipo_de_gasto(db, b.organization_id, "subcontract")
-        if tipo in (None, tipo_sub):
-            for log, nombre in db.query(SubcontractorTimeLog, Subcontractor.name).join(
-                    Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
-                    SubcontractorTimeLog.project_id == proyecto, SubcontractorTimeLog.is_active.isnot(False),
-                    SubcontractorTimeLog.cost_amount.isnot(None),
-                    SubcontractorTimeLog.log_date >= desde, SubcontractorTimeLog.log_date < hasta).all():
-                salida.append({"origen": "subcontrata", "id": log.id, "fecha": log.log_date.isoformat(), "tipo": tipo_sub,
-                               "quien": nombre, "concepto": log.description or "", "horas": log.hours,
-                               "importe": round(float(log.cost_amount), 2)})
-    for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b), BudgetCommitment.estado == PEDIDO_FACTURADO,
-                                               BudgetCommitment.fecha_factura >= desde, BudgetCommitment.fecha_factura < hasta).all():
-        if tipo in (None, c.tipo):
-            salida.append({"origen": "pedido", "id": c.id, "fecha": c.fecha_factura.isoformat(), "tipo": c.tipo,
-                           "quien": c.proveedor, "concepto": f"{c.referencia or ''} {c.descripcion}".strip(),
-                           "importe": float(c.importe_facturado if c.importe_facturado is not None else c.importe)})
+        salida += _detalle_de_subcontrata(db, b, proyecto, desde, hasta, tipo)
+    salida += _detalle_de_pedidos(db, b, desde, hasta, tipo)
     return salida
 
 
