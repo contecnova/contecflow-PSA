@@ -214,6 +214,11 @@ cuenta de servicio pide solo `compute.readonly` (antes, el alcance por defecto d
 existente (`cmdb.administrar`); el error devuelve la clase, no el texto remoto. Sin datos nuevos (BPM igual). Pruebas:
 `tests/test_cmdb_gcp_2026_12_09.py`.
 
+**Descubrimiento de Azure con doble fiel (PENDIENTE 47, 09-12-2026, agente W2, sin migración).** La credencial es la
+de la empresa (principal de servicio cifrado en la conexión); la del servidor solo con el permiso explícito de siempre.
+Cliente y credencial se cierran al acabar. Prueba de conexión con la ruta existente (`cmdb.administrar`); el error
+devuelve la clase, no el texto de Entra ID. Sin datos nuevos (BPM igual). Pruebas: `tests/test_cmdb_azure_2026_12_09.py`.
+
 **Capacidades, privilegios y SoD (PENDIENTE 59, 09-12-2026, sin migración).** Revisión medida de toda la API
 (`scripts/revision_de_privilegios.py`, vigilante `tests/test_revision_de_privilegios_2026_12_09.py`): 3 168 pares;
 129 escrituras sin capacidad, todas con control de objeto; 55 lecturas sensibles abiertas (23 huecos); 70

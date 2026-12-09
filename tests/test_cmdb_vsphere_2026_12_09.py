@@ -37,5 +37,5 @@ def test_prueba_de_conexion_de_vsphere_enrutada(monkeypatch):
     monkeypatch.setattr(vs, "probar", lambda conf: vistos.append(conf) or {"ok": True})
     r = discovery.probar_proveedor(SimpleNamespace(provider_type="vsphere", config_json='{"host": "vc"}'))
     assert r == {"ok": True} and vistos == [{"host": "vc"}]
-    r = discovery.probar_proveedor(SimpleNamespace(provider_type="azure", config_json="{}"))
+    r = discovery.probar_proveedor(SimpleNamespace(provider_type="aws", config_json="{}"))
     assert r == {"ok": False, "code": "cmdb_discovery_sin_prueba"}

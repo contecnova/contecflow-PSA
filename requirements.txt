@@ -202,3 +202,6 @@ kubernetes==36.0.3
 pyvmomi==9.1.2.0
 # PENDIENTE 47 (09-12-2026, W2): descubrimiento de GCP de la CMDB (probado con doble HTTP fiel). Se importa al usarlo.
 google-cloud-compute==1.59.0
+# PENDIENTE 47 (09-12-2026, W2): descubrimiento de Azure de la CMDB (probado con doble HTTPS fiel). Se importa al usarlo.
+azure-identity==1.27.1
+azure-mgmt-compute==39.1.0

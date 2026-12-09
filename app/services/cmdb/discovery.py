@@ -337,75 +337,19 @@ def discover_vsphere(provider_config: dict[str, Any]) -> list[dict[str, Any]]:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def discover_azure(provider_config: dict[str, Any]) -> list[dict[str, Any]]:
-    """Descubre VMs y recursos de Azure Resource Manager."""
-    subscription_id = provider_config.get("subscription_id", "")
-    resource_group = provider_config.get("resource_group")
-    tenant_id = provider_config.get("tenant_id")
-    client_id_sp = provider_config.get("client_id")
-    client_secret = provider_config.get("client_secret")
-
-    discovered: list[dict] = []
-
+    """Descubre VMs de Azure Resource Manager: `descubrimiento_azure` (PENDIENTE 47, con doble HTTPS fiel)."""
     try:
-        from azure.identity import ClientSecretCredential, DefaultAzureCredential
-        from azure.mgmt.compute import ComputeManagementClient
+        from app.services.cmdb import descubrimiento_azure
+        from azure.identity import ClientSecretCredential  # noqa: F401
+        from azure.mgmt.compute import ComputeManagementClient  # noqa: F401
     except ImportError as exc:
         raise ImportError(
             "Azure discovery requiere: pip install azure-mgmt-compute azure-identity"
         ) from exc
 
+    discovered: list[dict] = []
     try:
-        if tenant_id and client_id_sp and client_secret:
-            credential = ClientSecretCredential(
-                tenant_id=tenant_id,
-                client_id=client_id_sp,
-                client_secret=client_secret,
-            )
-        else:
-            _exigir_credenciales_explicitas("Azure", "tenant_id / client_id / client_secret")
-            credential = DefaultAzureCredential()
-
-        compute_client = ComputeManagementClient(credential, subscription_id)
-
-        vm_iter = (
-            compute_client.virtual_machines.list_by_resource_group(resource_group)
-            if resource_group
-            else compute_client.virtual_machines.list_all()
-        )
-        for vm in vm_iter:
-            vm_id = vm.id or vm.name
-            power_state = "unknown"
-            try:
-                instance_view = compute_client.virtual_machines.instance_view(
-                    vm.id.split("/")[4], vm.name,
-                )
-                for status in (instance_view.statuses or []):
-                    if status.code and status.code.startswith("PowerState/"):
-                        power_state = status.code.replace("PowerState/", "")
-                        break
-            except Exception:
-                logger.debug("discover_azure: fallo best-effort ignorado", exc_info=True)
-
-            discovered.append({
-                "external_id": vm_id,
-                "name": vm.name,
-                "ci_type": "virtual_machine",
-                "status": "active" if power_state == "running" else "maintenance",
-                "environment": (vm.tags or {}).get("Environment", "production"),
-                "ip_address": "",
-                "hostname": vm.name,
-                "version": vm.storage_profile.image_reference.sku if vm.storage_profile and vm.storage_profile.image_reference else "",
-                "description": f"Azure VM — {vm.location} — {power_state}",
-                "attributes": json.dumps({
-                    "location": vm.location,
-                    "vm_size": vm.hardware_profile.vm_size if vm.hardware_profile else "",
-                    "os_type": str(vm.storage_profile.os_disk.os_type) if vm.storage_profile and vm.storage_profile.os_disk else "",
-                    "power_state": power_state,
-                    "resource_group": vm.id.split("/")[4] if vm.id else "",
-                }),
-                "discovery_provider": PROVIDER_AZURE,
-                "last_discovered_at": utcnow().isoformat(),
-            })
+        discovered = descubrimiento_azure.descubrir(provider_config, PROVIDER_AZURE, utcnow().isoformat())
     except Exception as exc:
         logger.warning("discover_azure: excepcion ignorada", exc_info=True)
         _anotar_error("Azure", exc)
@@ -779,8 +723,8 @@ def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
     Kubernetes: versión del clúster y permiso de listar (probado contra k3s). vSphere: sesión,
     versión y permiso de leer el inventario (probado contra vcsim). Las conexiones de escaneo
     (`sw_*`): la prueba de `escaneos` (SSH probado contra OpenSSH).
-    GCP: token de la cuenta de servicio y listar 1 instancia (doble fiel).
-    El resto (AWS, Azure, SNMP) aún no tiene prueba propia: lo dice el
+    GCP: token de la cuenta de servicio y listar 1 instancia; Azure: token del principal y la primera
+    página de VM (los dos con doble fiel). El resto (AWS, SNMP) aún no tiene prueba propia: lo dice el
     código `cmdb_discovery_sin_prueba` y su barrido real se ve en el job.
     Nunca devuelve el texto del error remoto: solo su clase o el estado HTTP.
     """
@@ -807,6 +751,11 @@ def _probar_vsphere(conf: dict[str, Any]) -> dict[str, Any]:
     return descubrimiento_vsphere.probar(conf)
 
 
+def _probar_azure(conf: dict[str, Any]) -> dict[str, Any]:
+    from app.services.cmdb import descubrimiento_azure
+    return descubrimiento_azure.probar(conf)
+
+
 def _probar_gcp(conf: dict[str, Any]) -> dict[str, Any]:
     from app.services.cmdb import descubrimiento_gcp
     return descubrimiento_gcp.probar(conf)
@@ -816,7 +765,8 @@ def _probar_gcp(conf: dict[str, Any]) -> dict[str, Any]:
 #: Se resuelven al llamar (así los tests pueden sustituir `probar_kubernetes`).
 _PRUEBAS = {PROVIDER_K8S: (lambda conf: probar_kubernetes(conf), "kubernetes"),
             PROVIDER_VSPHERE: (lambda conf: _probar_vsphere(conf), "pyvmomi"),
-            PROVIDER_GCP: (lambda conf: _probar_gcp(conf), "google-cloud-compute")}
+            PROVIDER_GCP: (lambda conf: _probar_gcp(conf), "google-cloud-compute"),
+            PROVIDER_AZURE: (lambda conf: _probar_azure(conf), "azure-mgmt-compute")}
 
 
 def run_discovery_for_provider(db: Session, provider: CMDBDiscoveryProvider,

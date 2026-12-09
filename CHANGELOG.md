@@ -360,6 +360,13 @@ código listo para meter la credencial. Tabla medida en
   `CONECTOR_REINTENTOS` y `CONECTOR_ESPERA_MAXIMA_SEGUNDOS`; las páginas son de `CONECTOR_TAM_PAGINA`; la credencial
   pide solo el alcance de lectura (`compute.readonly`); hay prueba de conexión (una instancia); `api_endpoint`
   opcional para un endpoint privado. `google-cloud-compute` entra en `requirements.txt`.
+- **Descubrimiento de Azure probado con el SDK real contra un doble HTTPS fiel** (agente W2; no hay emulador de
+  Azure Resource Manager). El estado de encendido ya no cuesta una llamada por máquina: con la suscripción entera se
+  pide una vez `statusOnly=true` (con un grupo de recursos se sigue pidiendo por máquina, porque esa lista no lo
+  admite). Reintentos de 429/5xx con `Retry-After` con los ajustes comunes; cliente y credencial se cierran siempre;
+  un id raro ya no rompe el inventario. Prueba de conexión nueva. `authority` y `resource_manager_url` opcionales para
+  nubes soberanas o Azure Stack (una autoridad propia va sin el descubrimiento de instancia de MSAL).
+  `azure-identity` y `azure-mgmt-compute` entran en `requirements.txt`.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 
