@@ -179,6 +179,19 @@ código listo para meter la credencial. Tabla medida en
   `POST /sd/cmdb/discovery/providers/{id}/test` (`cmdb.administrar`), que prueba la conexión sin guardar nada:
   Kubernetes y las conexiones de escaneo. Para los demás tipos responde `cmdb_discovery_sin_prueba`. `kubernetes`
   pasa a `requirements.txt`.
+- **Reintentos comunes ante los límites de los proveedores** (`app/core/reintentos_http.py`). Se reintenta ante
+  429, 502, 503, 504 y fallos de red, respetando `Retry-After` en segundos o como fecha. Se usan los ajustes que ya
+  existían, `CONECTOR_REINTENTOS` y `CONECTOR_ESPERA_MAXIMA_SEGUNDOS`. Lo usan NVD, OSV, EPSS, KEV, GitHub
+  Advisories, BCE y OpenExchangeRates.
+- **NVD.** Hay una pausa entre peticiones que respeta el límite público: `NVD_PAUSA_SIN_CLAVE_SEGUNDOS`, de 6 s, y
+  `NVD_PAUSA_CON_CLAVE_SEGUNDOS`, de 0,6 s. `max_queries` corta ya toda la sincronización; antes seguía con el
+  siguiente producto.
+- **OSV.** Sigue el `next_page_token` de cada paquete; antes solo leía la primera página.
+- **Tipos de cambio.** Las URL del BCE (`TIPOS_BCE_URL`) y de OpenExchangeRates (`OPEN_EXCHANGE_RATES_URL`) salen de
+  ajustes. Un error de OpenExchangeRates da ahora el código del proveedor (`invalid_app_id`,
+  `not_allowed_on_this_plan`…) y no el texto de la excepción. La fecha del tipo es la del `timestamp` de la respuesta
+  (antes era la de hoy).
+- **Pruebas contra las APIs públicas** (`pytest -m red_publica`): BCE, NVD, OSV, EPSS y KEV. Sin internet se saltan.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

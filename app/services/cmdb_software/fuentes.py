@@ -34,16 +34,20 @@ _ECOSISTEMA_GHSA = {"npm": "npm", "pypi": "pip", "composer": "composer", "maven"
 def _get(url: str, params: Optional[dict] = None, headers: Optional[dict] = None, timeout: float = 20):
     # SSRF: URL de ajustes de empresa (osv/nvd/...) o fija del proveedor; `peticion` valida URL, redirecciones
     # e IP conectada. Con cabeceras (p. ej. apiKey de NVD) no se siguen redirecciones.
+    # PENDIENTE 47: 429/503 con `Retry-After` se reintentan (`app/core/reintentos_http.py`).
     from app.core.outbound_url import peticion
-    r = peticion("GET", url, field="url", params=params, headers=headers, timeout=timeout,
-                 follow_redirects=not headers)
+    from app.core.reintentos_http import con_reintentos
+    r = con_reintentos(lambda: peticion("GET", url, field="url", params=params, headers=headers, timeout=timeout,
+                                        follow_redirects=not headers), que=url)
     r.raise_for_status()
     return r.json()
 
 
 def _post(url: str, json_: dict, headers: Optional[dict] = None, timeout: float = 20):
     from app.core.outbound_url import peticion  # SSRF: ver `_get`
-    r = peticion("POST", url, field="url", json=json_, headers=headers, timeout=timeout)
+    from app.core.reintentos_http import con_reintentos
+    r = con_reintentos(lambda: peticion("POST", url, field="url", json=json_, headers=headers, timeout=timeout),
+                       que=url)
     r.raise_for_status()
     return r.json()
 
@@ -100,10 +104,24 @@ def sincronizar_osv(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> No
         resp = _post(f"{base}/v1/querybatch", {"queries": [{"package": {"purl": p}} for p in lote]},
                      timeout=conf["timeout_seconds"])
         r.queries += 1
-        for res in resp.get("results") or []:
-            for v in res.get("vulns") or []:
-                if v.get("id"):
-                    ids_vistos.add(v["id"])
+        pendientes = []
+        for purl, res in zip(lote, resp.get("results") or []):
+            ids_vistos.update(v["id"] for v in res.get("vulns") or [] if v.get("id"))
+            if res.get("next_page_token"):
+                pendientes.append((purl, res["next_page_token"]))
+        # PENDIENTE 47: un paquete con muchas vulnerabilidades trae `next_page_token` en su
+        # resultado (API de OSV, querybatch); antes se quedaba en la primera página.
+        while pendientes and r.queries < conf["max_queries"]:
+            resp = _post(f"{base}/v1/querybatch", {"queries": [{"package": {"purl": p}, "page_token": t}
+                                                               for p, t in pendientes]},
+                         timeout=conf["timeout_seconds"])
+            r.queries += 1
+            siguientes = []
+            for (purl, _), res in zip(pendientes, resp.get("results") or []):
+                ids_vistos.update(v["id"] for v in res.get("vulns") or [] if v.get("id"))
+                if res.get("next_page_token"):
+                    siguientes.append((purl, res["next_page_token"]))
+            pendientes = siguientes
     detalle = []
     for vid in sorted(ids_vistos)[: conf["max_queries"]]:
         d = _get(f"{base}/v1/vulns/{vid}", timeout=conf["timeout_seconds"])
@@ -119,18 +137,27 @@ def sincronizar_nvd(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> No
     url = conf["nvd_url_effective"]
     clave = ajustes.secreto(db, org, "nvd_api_key")
     cabeceras = {"apiKey": clave} if clave else None
+    from app.core.config import settings
+    from app.core.reintentos_http import dormir
+    # PENDIENTE 47: NVD limita a 5 peticiones cada 30 s sin clave y 50 con clave; sin pausa
+    # la sexta petición daba 403/429. Y `max_queries` corta también el bucle de productos.
+    pausa = float(settings.NVD_PAUSA_CON_CLAVE_SEGUNDOS if clave else settings.NVD_PAUSA_SIN_CLAVE_SEGUNDOS)
     detalle = []
     for vendor, product in cpes_del_catalogo(db, org)[: conf["max_queries"]]:
         inicio = 0
-        while True:
+        while r.queries < conf["max_queries"]:
+            if r.queries:
+                dormir(pausa)
             resp = _get(url, params={"virtualMatchString": f"cpe:2.3:a:{vendor}:{product}", "startIndex": inicio,
                                      "resultsPerPage": 2000}, headers=cabeceras, timeout=conf["timeout_seconds"])
             r.queries += 1
             items = resp.get("vulnerabilities") or []
             detalle.extend(avisos.desde_nvd(x) for x in items)
             inicio += len(items)
-            if not items or inicio >= int(resp.get("totalResults") or 0) or r.queries >= conf["max_queries"]:
+            if not items or inicio >= int(resp.get("totalResults") or 0):
                 break
+        if r.queries >= conf["max_queries"]:
+            break
     res = avisos.guardar_avisos(db, org, detalle, "nvd")
     r.vulnerabilities += res["created"] + res["updated"]
 

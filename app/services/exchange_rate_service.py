@@ -12,7 +12,7 @@ Returns EUR-based rates for ~30 major currencies, updated each business day ~16:
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Optional
 from contextlib import contextmanager
 
@@ -32,7 +32,7 @@ from app.models.bookings import ExchangeRate
 
 logger = logging.getLogger(__name__)
 
-ECB_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+# PENDIENTE 47: la dirección del BCE sale de `TIPOS_BCE_URL` (antes fija aquí).
 ECB_NS  = "http://www.ecb.int/vocabulary/2002-08-01/eurofxref"
 
 # Auditoría 22-11-2026: `ECB_CURRENCIES` (sin uso; incluía HRK, retirada) eliminada:
@@ -78,8 +78,10 @@ def sync_ecb_rates(db: Session, force: bool = False) -> dict:
     """
     try:
         from app.services.settings_service import outbound_http_timeout
+        from app.core.config import settings
+        from app.core.reintentos_http import con_reintentos
         with httpx.Client(timeout=outbound_http_timeout(db, default=15.0)) as client:
-            resp = client.get(ECB_URL)
+            resp = con_reintentos(lambda: client.get(settings.TIPOS_BCE_URL), que="BCE")
             resp.raise_for_status()
     except Exception as exc:
         logger.error("ECB rate fetch failed: %s", exc)
@@ -181,19 +183,35 @@ def sync_openexchangerates(db: Session, app_id: str,
     """
     # M5 (auditoría 22-11-2026): el App ID va en la cabecera `Authorization: Token …`
     # (admitida por la API de OpenExchangeRates), no en la URL que registra httpx.
-    url = f"https://openexchangerates.org/api/latest.json?base={base}"
+    # PENDIENTE 47: base configurable (`OPEN_EXCHANGE_RATES_URL`), reintentos ante 429, el
+    # código de error del proveedor (`invalid_app_id`, `not_allowed_on_this_plan`: una base
+    # distinta de USD en el plan gratuito…) en vez del texto de la excepción, y la fecha del
+    # `timestamp` de la respuesta (antes, la de hoy aunque el dato fuera de ayer).
+    from app.core.config import settings
+    from app.core.reintentos_http import con_reintentos
+    url = f"{settings.OPEN_EXCHANGE_RATES_URL.rstrip('/')}/latest.json"
     try:
         from app.services.settings_service import outbound_http_timeout
         with httpx.Client(timeout=outbound_http_timeout(db, default=15.0)) as client:
-            resp = client.get(url, headers={"Authorization": f"Token {app_id}"})
-            resp.raise_for_status()
-            data = resp.json()
-    except Exception as exc:
-        logger.error("OpenExchangeRates fetch failed: %s", exc)
-        return {"ok": False, "error": str(exc), "source": "openexchangerates"}
+            resp = con_reintentos(lambda: client.get(url, params={"base": base},
+                                                     headers={"Authorization": f"Token {app_id}"}),
+                                  que="OpenExchangeRates")
+    except httpx.HTTPError as exc:
+        logger.error("OpenExchangeRates fetch failed: %s", type(exc).__name__)
+        return {"ok": False, "error": type(exc).__name__, "source": "openexchangerates"}
+    if resp.status_code != 200:
+        try:
+            codigo = (resp.json() or {}).get("message")
+        except ValueError:
+            codigo = None
+        return {"ok": False, "error": str(codigo or f"HTTP {resp.status_code}")[:100], "status": resp.status_code,
+                "source": "openexchangerates"}
+    data = resp.json()
 
     rates_dict: dict = data.get("rates", {})
-    rate_date = timeutil.today()
+    marca = data.get("timestamp")
+    rate_date = (datetime.fromtimestamp(int(marca), tz=timezone.utc).date()
+                 if isinstance(marca, (int, float)) else timeutil.today())
     upserted = 0
 
     with _escritura_de_tipos_publicos(db):

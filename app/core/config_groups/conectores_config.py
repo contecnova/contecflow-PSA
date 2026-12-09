@@ -21,6 +21,14 @@ class ConectoresSettingsMixin:
     # Páginas que se leen como mucho por entidad y sincronización, y tamaño de página pedido.
     CONECTOR_MAX_PAGINAS: int = Field(default=50, env="CONECTOR_MAX_PAGINAS")
     CONECTOR_TAM_PAGINA: int = Field(default=100, env="CONECTOR_TAM_PAGINA")
+    # PENDIENTE 47: pausa entre peticiones a NVD. Su límite público es 5 peticiones cada 30 s sin
+    # clave y 50 con clave (https://nvd.nist.gov/developers/start-here); por eso 6 s y 0,6 s.
+    NVD_PAUSA_SIN_CLAVE_SEGUNDOS: float = Field(default=6.0, env="NVD_PAUSA_SIN_CLAVE_SEGUNDOS")
+    NVD_PAUSA_CON_CLAVE_SEGUNDOS: float = Field(default=0.6, env="NVD_PAUSA_CON_CLAVE_SEGUNDOS")
+    # PENDIENTE 47: direcciones de los tipos de cambio (antes fijas en el código). Públicas por defecto.
+    TIPOS_BCE_URL: str = Field(default="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
+                               env="TIPOS_BCE_URL")
+    OPEN_EXCHANGE_RATES_URL: str = Field(default="https://openexchangerates.org/api", env="OPEN_EXCHANGE_RATES_URL")
     # Ventana de fechas de ausencias y eventos de calendario (días hacia atrás y hacia delante).
     CONECTOR_DIAS_ATRAS: int = Field(default=90, env="CONECTOR_DIAS_ATRAS")
     CONECTOR_DIAS_ADELANTE: int = Field(default=180, env="CONECTOR_DIAS_ADELANTE")

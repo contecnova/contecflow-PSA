@@ -276,7 +276,7 @@ def _test_open_exchange_rates(cfg: dict, db: Session) -> dict:
     try:
         with cliente_httpx(timeout=outbound_http_timeout(db, default=10.0)) as c:
             # M5: el App ID en la cabecera, no en la URL.
-            r = c.get("https://openexchangerates.org/api/latest.json", params={"symbols": "EUR"},
+            r = c.get(f"{settings.OPEN_EXCHANGE_RATES_URL.rstrip('/')}/latest.json", params={"symbols": "EUR"},
                       headers={"Authorization": f"Token {app_id}"})
         if r.status_code == 200:
             j = r.json()
