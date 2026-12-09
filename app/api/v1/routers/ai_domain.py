@@ -1,14 +1,15 @@
 """
 AI domain — all artificial intelligence and machine-learning stack modules.
 """
-from fastapi import APIRouter
+from app.api.v1.routers._agregado import RouterAgregado
 
 from app.api.v1.endpoints import (
     ai_chat, ai_modules, ai_providers, semantic_engine,
     ai_governance, ai_suggestions, traduccion, reuniones,
 )
 
-router = APIRouter()
+# PENDIENTE 55: agregador sin construir rutas (la app incluye cada router de endpoint una sola vez; ver _agregado).
+router = RouterAgregado()
 
 # D-08 (DUPLICADOS.md, 30-11-2026): un prefijo por router. Los de verdad son los
 # montajes SIN prefijo de abajo (`/ai/...`, `/contracts-ai`, `/voice/...`,

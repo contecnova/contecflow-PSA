@@ -43,6 +43,6 @@ def _assert_unique_operation_paths(app: FastAPI, version_label: str):
 
 def test_no_duplicate_routes_v1():
     app = FastAPI()
-    app.include_router(v1_router.api_router, prefix="/api/v1")
+    v1_router.api_router.incluir_en(app, prefix="/api/v1")
     _assert_no_duplicate_pairs(app, "API v1")
     _assert_unique_operation_paths(app, "API v1")

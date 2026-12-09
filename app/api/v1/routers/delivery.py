@@ -2,7 +2,7 @@
 Delivery domain — project delivery tools, resource management, documents,
 reporting, and finance modules.
 """
-from fastapi import APIRouter
+from app.api.v1.routers._agregado import RouterAgregado
 
 from app.api.v1.endpoints import (
     billing_reports, bookings, cab, custom_fields, epics,
@@ -30,7 +30,8 @@ from app.api.v1.endpoints import baselines, approval_builder
 # Proyectos — planificador, nivelación, valor ganado y vistas guardadas (rev. 173).
 from app.api.v1.endpoints import cartera_intake, planificacion
 
-router = APIRouter()
+# PENDIENTE 55: agregador sin construir rutas (la app incluye cada router de endpoint una sola vez; ver _agregado).
+router = RouterAgregado()
 
 # ── Domain modules ─────────────────────────────────────────────────────────────
 router.include_router(billing_reports.router,  prefix="/billing-reports",  tags=["Billing & Reports"])

@@ -4,7 +4,7 @@ Core domain — authentication, users, and primary workflow modules.
 This covers the day-to-day operational surface used by every role:
 auth, users, projects, tasks, time, capacity, contracts, risks, etc.
 """
-from fastapi import APIRouter
+from app.api.v1.routers._agregado import RouterAgregado
 
 from app.api.v1.endpoints import (
     auth, users, projects, tasks, imputations, dashboard,
@@ -25,7 +25,8 @@ from app.api.v1.endpoints import collaboration_portal
 from app.api.v1.endpoints import periodo as periodo_ep
 from app.api.v1.endpoints import almacen as almacen_ep  # PENDIENTE 52
 
-router = APIRouter()
+# PENDIENTE 55: agregador sin construir rutas (la app incluye cada router de endpoint una sola vez; ver _agregado).
+router = RouterAgregado()
 
 router.include_router(auth.router,            prefix="/auth",            tags=["Auth"])
 router.include_router(users.router,           prefix="/users",           tags=["Usuarios"])

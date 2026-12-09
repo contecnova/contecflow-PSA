@@ -1045,11 +1045,8 @@ _ROUTER_GUARDS = [
     Depends(auditar_escrituras),
 ]
 
-app.include_router(
-    api_router,
-    prefix=settings.API_V1_STR,
-    dependencies=_ROUTER_GUARDS,
-)
+# PENDIENTE 55 (rendimiento): cada router de endpoint se incluye una sola vez (app/api/v1/routers/_agregado.py).
+api_router.incluir_en(app, prefix=settings.API_V1_STR, dependencies=_ROUTER_GUARDS)
 
 # ── Prometheus metrics (opt-in via METRICS_ENABLED) ────────────────────────
 # Registers RED HTTP metrics + exposes /metrics. Must run after routers are

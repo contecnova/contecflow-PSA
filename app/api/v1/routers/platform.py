@@ -5,7 +5,7 @@ Covers: external system connectors (Jira, Salesforce, Slack, M365 sync),
 identity/access management (SCIM, ABAC, governance), GRC, public-facing
 surfaces (public forms, developer portal), and branding/customisation.
 """
-from fastapi import APIRouter
+from app.api.v1.routers._agregado import RouterAgregado
 
 from app.api.v1.endpoints import (
     integrations, integrations_hub,
@@ -25,7 +25,8 @@ from app.api.v1.endpoints import seguridad_de_cuentas
 from app.api.v1.endpoints import acceso_de_superadmin
 from app.api.v1.endpoints import actualizaciones
 
-router = APIRouter()
+# PENDIENTE 55: agregador sin construir rutas (la app incluye cada router de endpoint una sola vez; ver _agregado).
+router = RouterAgregado()
 
 # ── External integrations ──────────────────────────────────────────────────────
 router.include_router(integrations.router,         prefix="/integrations",          tags=["Integrations"])
