@@ -188,7 +188,7 @@ export function extractErr(e: unknown, fallbackPasado?: string): string {
   // (app/main.py, ExceptionHandlerMiddleware): se muestra para poder encontrar la traza en el registro.
   const resp = (e as { response?: { status?: number; data?: { detail?: unknown; request_id?: unknown } } } | null | undefined)?.response
   if (resp?.status === 500 && typeof resp.data?.request_id === 'string' && resp.data.request_id) {
-    return traducirSinHook('errors.interno_con_referencia').replace('{ref}', resp.data.request_id.slice(0, 8))
+    return traducirSinHook('errors.interno_con_referencia').replace('{ref}', resp.data.request_id.slice(0, 8)) // sin-ids-ok: referencia del registro que pide soporte (usuario, de1ddc9)
   }
   const d = resp?.data?.detail
   if (!d) return fallback
