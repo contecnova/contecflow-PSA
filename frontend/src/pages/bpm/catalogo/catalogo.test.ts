@@ -3,7 +3,7 @@ import { ESTRUCTURA_CATALOGO } from './estructura'
 import es from './textos/es'
 import en from './textos/en'
 import zh from './textos/zh'
-import { es as dic } from '../../../i18n/appTranslations.mjs'
+import dic from '../../../i18n/langs/es.mjs'
 import { construirCatalogo } from './index'
 describe('catalogo', () => {
   it('claves', () => {

@@ -1,9 +1,10 @@
 """Datos de volumen reproducibles y medida de rutas (PENDIENTE 60, casos 6 y 10 de `docs/propuestas/RENDIMIENTO.md`).
 
-Dos órdenes, contra la base de `DATABASE_URL` (PostgreSQL o SQLite; nunca con `ENVIRONMENT=production`):
+Tres órdenes, contra la base de `DATABASE_URL` (PostgreSQL o SQLite; nunca con `ENVIRONMENT=production`):
 
     python scripts/datos_de_volumen.py sembrar [--empresas 3] [--escala 1.0] [--semilla 60]
     python scripts/datos_de_volumen.py medir [--repeticiones 3] [--explicar] [--salida informe.json]
+    python scripts/datos_de_volumen.py barrido [--repeticiones 5] [--salida barrido.json]   (PENDIENTE 55)
 
 `sembrar` crea `--empresas` empresas con volúmenes distintos (la primera a `--escala`, cada siguiente a la mitad,
 para comprobar que lo de una no se cuela en otra): personas, proyectos con fases y tareas, imputaciones y
@@ -396,6 +397,73 @@ def medir(args) -> int:
     return 0
 
 
+#: Rutas que el barrido no llama: flujos largos, de red o que descargan ficheros (no son pantallas).
+SIN_BARRER = ("/api/v1/ws", "/api/v1/auth/sso", "/api/v1/auth/saml", "/api/v1/auth/oauth", "/api/v1/events",
+              "/api/v1/stream", "/api/v1/sse")
+
+
+def _rutas_get(app) -> list[str]:
+    salida = set()
+    for r in app.routes:
+        ruta = getattr(r, "path", "")
+        if "GET" not in (getattr(r, "methods", None) or set()) or "{" in ruta or not ruta.startswith("/api/"):
+            continue
+        if any(ruta.startswith(p) for p in SIN_BARRER) or "stream" in ruta or "export" in ruta:
+            continue
+        salida.add(ruta)
+    return sorted(salida)
+
+
+def _percentil(valores: list[float], p: float) -> float:
+    orden = sorted(valores)
+    return orden[min(len(orden) - 1, int(round(p / 100 * (len(orden) - 1))))]
+
+
+def barrido(args) -> int:
+    """PENDIENTE 55 (rendimiento): TODAS las rutas GET sin parámetros, como administrador de la primera empresa de
+    volumen: consultas, objetos cargados, p50/p95 (ms) y bytes. Ordenado por consultas; `--salida` guarda el JSON."""
+    _comprobar_entorno()
+    os.environ.setdefault("TESTING", "1")
+    from fastapi.testclient import TestClient
+    from app.db.session import engine
+    from app.main import app
+    contador = Contador(engine)
+    cliente = TestClient(app)
+    r = cliente.post("/api/v1/auth/login", json={"username": f"{PREFIJO}-1-u0", "password": CLAVE_ADMIN})
+    if r.status_code != 200:
+        print(f"[ERROR] no se pudo entrar ({r.status_code}): {r.text[:200]}")
+        return 1
+    cabeceras = {"Authorization": f"Bearer {r.cookies.get('access_token')}"}
+    filas = []
+    for ruta in _rutas_get(app):
+        if args.solo and args.solo not in ruta:
+            continue
+        cliente.get(ruta, headers=cabeceras)  # calentar cachés (ajustes, permisos)
+        tiempos, consultas, objetos, resp = [], 0, 0, None
+        for _ in range(args.repeticiones):
+            contador.empezar()
+            t0 = time.perf_counter()
+            resp = cliente.get(ruta, headers=cabeceras)
+            tiempos.append((time.perf_counter() - t0) * 1000)
+            contador.parar()
+            consultas, objetos = max(consultas, contador.consultas), max(objetos, contador.objetos)
+        filas.append({"ruta": ruta, "estado": resp.status_code, "consultas": consultas, "objetos": objetos,
+                      "p50": round(statistics.median(tiempos), 1), "p95": round(_percentil(tiempos, 95), 1),
+                      "bytes": len(resp.content)})
+    filas.sort(key=lambda f: (-f["consultas"], -f["p95"]))
+    for f in filas[: args.mostrar]:
+        print(f"{f['consultas']:5} c | {f['objetos']:6} o | p50 {f['p50']:8.1f} | p95 {f['p95']:8.1f} ms | "
+              f"{f['bytes']:8} B | {f['estado']} | {f['ruta']}")
+    tot = [f["p50"] for f in filas]
+    print(f"[OK] {len(filas)} rutas · consultas totales {sum(f['consultas'] for f in filas)} · "
+          f"p50 de rutas {statistics.median(tot):.1f} ms · p95 de rutas {_percentil(tot, 95):.1f} ms · "
+          f">100 consultas: {sum(1 for f in filas if f['consultas'] > 100)} · 5xx: "
+          f"{sum(1 for f in filas if f['estado'] >= 500)}")
+    if args.salida:
+        Path(args.salida).write_text(json.dumps(filas, ensure_ascii=False, indent=1), encoding="utf-8")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = p.add_subparsers(dest="orden", required=True)
@@ -409,8 +477,13 @@ def main(argv=None) -> int:
     m.add_argument("--solo", default="")
     m.add_argument("--salida", default="")
     m.add_argument("--volcado", default="", help="carpeta donde guardar cada respuesta sin campos volátiles")
+    b = sub.add_parser("barrido")
+    b.add_argument("--repeticiones", type=int, default=5)
+    b.add_argument("--solo", default="")
+    b.add_argument("--mostrar", type=int, default=40)
+    b.add_argument("--salida", default="")
     args = p.parse_args(argv)
-    return sembrar(args) if args.orden == "sembrar" else medir(args)
+    return {"sembrar": sembrar, "medir": medir, "barrido": barrido}[args.orden](args)
 
 
 if __name__ == "__main__":

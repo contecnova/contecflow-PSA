@@ -1,10 +1,10 @@
 // Seccion de idiomas y textos del portal en Ajustes. 23-11-2026: troceado de SettingsAdvancedSections sin cambio de comportamiento.
 import type { CSSProperties, ChangeEvent } from 'react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { APP_LANGUAGES, AVAILABLE_LANGUAGES, loadLanguage, getAllKeys, es } from '../../i18n/appTranslations.ts'
+import { APP_LANGUAGES, AVAILABLE_LANGUAGES, loadLanguage, getAllKeys, cargarCastellano, type DiccionarioDeIdioma } from '../../i18n/appTranslations.ts'
 import { PORTAL_TRANSLATIONS, PORTAL_LANGUAGES, getPortalKeys } from '../../i18n/portalTranslations'
 import { downloadBlob, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -78,7 +78,14 @@ export function IdiomasSection() {
   const [portalSearch, setPortalSearch] = useState('')
   const [hasUnsaved, setHasUnsaved] = useState(false)
 
-  const allKeys: ClaveDeTraduccion[] = getAllKeys(es)
+  // PENDIENTE 55: el castellano (fuente de las claves) ya no va en el chunk inicial; se carga al abrir el editor.
+  const [castellano, setCastellano] = useState<DiccionarioDeIdioma>({})
+  useEffect(() => {
+    let cancelled = false
+    cargarCastellano().then((d) => { if (!cancelled) setCastellano(d) })
+    return () => { cancelled = true }
+  }, [])
+  const allKeys: ClaveDeTraduccion[] = useMemo(() => getAllKeys(castellano), [castellano])
   const modules = ['all', ...new Set(allKeys.map(k => k.module))]
 
   useEffect(() => {

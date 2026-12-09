@@ -8,16 +8,21 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 // ingles. Este modulo virtual lleva SOLO esas entradas inglesas (unos pocos kB),
 // calculadas en cada build a partir de los dos diccionarios: no hay fichero
 // generado que se pueda quedar desfasado.
-const RESPALDO_ID = 'virtual:i18n-respaldo-en'
-function respaldoInglesDelCastellano() {
+// PENDIENTE 55 (rendimiento, 09-12-2026): el castellano tampoco va ya en el chunk
+// inicial (1,4 MB de fuente que un usuario en ingles o chino descargaba sin usar).
+// El modulo simetrico `virtual:i18n-respaldo-es` lleva solo las entradas
+// castellanas que el ingles no resuelve: el ultimo respaldo sin descargar el
+// castellano entero.
+const RESPALDOS = { 'virtual:i18n-respaldo-en': ['en', 'es'], 'virtual:i18n-respaldo-es': ['es', 'en'] }
+function respaldosDeIdioma() {
   const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'src', 'i18n', 'langs') + path.sep
   const usable = (v, clave) => typeof v === 'string' && v.trim() !== '' && v !== clave
   const esObjeto = (v) => v != null && typeof v === 'object' && !Array.isArray(v)
-  // Hojas de `en` cuyo equivalente en `es` no resolveria (falta, vacio o igual a la clave).
-  function faltantes(en, es) {
+  // Hojas de `origen` cuyo equivalente en `destino` no resolveria (falta, vacio o igual a la clave).
+  function faltantes(origen, destino) {
     const out = {}
-    for (const [k, v] of Object.entries(en)) {
-      const e = esObjeto(es) ? es[k] : undefined
+    for (const [k, v] of Object.entries(origen)) {
+      const e = esObjeto(destino) ? destino[k] : undefined
       if (esObjeto(v)) {
         const sub = faltantes(v, e)
         if (Object.keys(sub).length) out[k] = sub
@@ -28,17 +33,18 @@ function respaldoInglesDelCastellano() {
     return out
   }
   return {
-    name: 'i18n-respaldo-en',
-    resolveId: (id) => (id === RESPALDO_ID ? '\0' + RESPALDO_ID : undefined),
+    name: 'i18n-respaldos',
+    resolveId: (id) => (id in RESPALDOS ? '\0' + id : undefined),
     async load(id) {
-      if (id !== '\0' + RESPALDO_ID) return undefined
+      const virtual = id.startsWith('\0') ? id.slice(1) : ''
+      if (!(virtual in RESPALDOS)) return undefined
       const cargar = async (lang) => {
         const fichero = dir + lang + '.mjs'
         this.addWatchFile(fichero)
         return (await import(pathToFileURL(fichero).href + '?t=' + Date.now())).default
       }
-      const [es, en] = await Promise.all([cargar('es'), cargar('en')])
-      return 'export default ' + JSON.stringify(faltantes(en, es))
+      const [origen, destino] = await Promise.all(RESPALDOS[virtual].map(cargar))
+      return 'export default ' + JSON.stringify(faltantes(origen, destino))
     },
   }
 }
@@ -55,7 +61,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       react(),
-      respaldoInglesDelCastellano(),
+      respaldosDeIdioma(),
     ],
     server: {
       port: Number(process.env.VITE_PORT) || 3000,

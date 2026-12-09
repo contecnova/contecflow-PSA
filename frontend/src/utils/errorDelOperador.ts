@@ -15,8 +15,10 @@ export function textoDeErrorDelOperador(e: unknown): string | null {
   const data = (e as { response?: { data?: { code?: unknown; params?: unknown } } } | null | undefined)?.response?.data
   const codigo = data?.code
   if (typeof codigo !== 'string' || !/^[a-z0-9_]+$/.test(codigo)) return null
-  // Solo los códigos del catálogo del operador (el castellano siempre está cargado).
-  const catalogo = APP_TRANSLATIONS.es?.err_srv as Record<string, unknown> | undefined
+  // Solo los códigos del catálogo del operador. PENDIENTE 55: el castellano ya no está siempre cargado; el catálogo
+  // es el del primer idioma cargado (los códigos están en los tres: tests/test_i18n_codigos_del_backend.py).
+  const cargado = APP_TRANSLATIONS.es ?? APP_TRANSLATIONS.en ?? APP_TRANSLATIONS.zh
+  const catalogo = cargado?.err_srv as Record<string, unknown> | undefined
   if (!catalogo || typeof catalogo[codigo] !== 'string') return null
   const texto = traducirSinHook(`err_srv.${codigo}`)
   const params = data?.params && typeof data.params === 'object' ? data.params as Record<string, unknown> : {}

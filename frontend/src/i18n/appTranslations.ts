@@ -26,9 +26,11 @@
 // hacer; declararlo en cada sitio que los usa sería repetir la misma suposición
 // en N sitios y que se desincronicen.
 //
-// Auditoría 2026-11 (#24a): además es el **cargador**. Solo el castellano va en
-// el chunk inicial; inglés y chino se piden con import() la primera vez que se
-// usan y quedan registrados en `APP_TRANSLATIONS`. Para que el castellano siga
+// Auditoría 2026-11 (#24a): además es el **cargador**. Inglés y chino se piden
+// con import() la primera vez que se usan y quedan registrados en
+// `APP_TRANSLATIONS`; desde el PENDIENTE 55 (09-12-2026) también el castellano,
+// y su lugar de último respaldo lo ocupa `virtual:i18n-respaldo-es` (solo las
+// entradas que el inglés no resuelve) mientras no se ha cargado entero. Para que el castellano siga
 // resolviendo sus claves sin traducir con el inglés —como antes— sin descargar
 // el inglés entero, se usa `virtual:i18n-respaldo-en` (ver vite.config.js).
 // Ojo: Vite resuelve `./appTranslations` sin extensión al .mjs; quien quiera
@@ -37,10 +39,10 @@ import {
   APP_LANGUAGES,
   AVAILABLE_LANGUAGES,
   CARGADORES_DE_IDIOMA,
-  es as _es,
   getAllKeys as _getAllKeys,
 } from './appTranslations.mjs'
 import RESPALDO_EN from 'virtual:i18n-respaldo-en'
+import RESPALDO_ES from 'virtual:i18n-respaldo-es'
 import { deepMergeTranslations } from './translationRuntime.mjs'
 
 /** Un módulo de traducción: claves a texto, con anidamiento arbitrario. */
@@ -49,13 +51,12 @@ export type ModuloDeTraduccion = Record<string, unknown>
 /** El diccionario completo de un idioma: nombre de módulo → módulo. */
 export type DiccionarioDeIdioma = Record<string, ModuloDeTraduccion>
 
-export const es = _es as DiccionarioDeIdioma
-
 /**
  * Diccionarios crudos ya cargados: código de idioma → diccionario. Empieza
- * solo con el castellano y crece con cada idioma que se carga.
+ * vacío (PENDIENTE 55: ni el castellano va en el chunk inicial) y crece con
+ * cada idioma que se carga.
  */
-export const APP_TRANSLATIONS: Record<string, DiccionarioDeIdioma> = { es }
+export const APP_TRANSLATIONS: Record<string, DiccionarioDeIdioma> = {}
 
 const CODIGOS: readonly string[] = APP_LANGUAGES.map((l) => l.code)
 const cargadores = CARGADORES_DE_IDIOMA as Record<string, () => Promise<{ default: unknown }>>
@@ -96,8 +97,16 @@ export function respaldoIngles(): DiccionarioDeIdioma {
 }
 
 /**
- * Diccionario de un idioma ya mezclado con el respaldo inglés, sin esperar:
- * `undefined` si aún no se ha cargado. El castellano está siempre.
+ * Último respaldo, el castellano: el diccionario entero si ya se cargó; si no,
+ * solo las entradas que el inglés no resuelve (PENDIENTE 55).
+ */
+export function respaldoCastellano(): DiccionarioDeIdioma {
+  return APP_TRANSLATIONS.es ?? (RESPALDO_ES as DiccionarioDeIdioma)
+}
+
+/**
+ * Diccionario de un idioma ya mezclado con sus respaldos, sin esperar:
+ * `undefined` si aún no se ha cargado.
  */
 export function diccionarioCargado(code: string): DiccionarioDeIdioma | undefined {
   const lang = idiomaSoportado(code)
@@ -124,16 +133,37 @@ async function registrar(lang: string): Promise<void> {
 
 /**
  * Carga (si hace falta) el idioma y su respaldo inglés y devuelve el
- * diccionario mezclado. Si la descarga falla, castellano.
+ * diccionario mezclado. Si la descarga falla, lo que ya haya cargado y, como
+ * último recurso, los dos respaldos (PENDIENTE 55: el castellano ya no está
+ * siempre).
  */
 export async function loadLanguage(code: string): Promise<DiccionarioDeIdioma> {
   const lang = idiomaSoportado(code)
   try {
-    await Promise.all(lang === 'es' ? [] : [registrar(lang), registrar('en')])
-    return diccionarioCargado(lang) ?? (diccionarioCargado('es') as DiccionarioDeIdioma)
+    await Promise.all(lang === 'es' ? [registrar('es')] : [registrar(lang), registrar('en')])
+    return diccionarioCargado(lang) ?? respaldoMinimo()
   } catch {
-    return diccionarioCargado('es') as DiccionarioDeIdioma
+    return diccionarioCargado(lang) ?? diccionarioCargado('es') ?? diccionarioCargado('en') ?? respaldoMinimo()
   }
+}
+
+/** Sin red para el diccionario: los respaldos que van en el chunk inicial (unas pocas claves). */
+function respaldoMinimo(): DiccionarioDeIdioma {
+  return deepMergeTranslations(RESPALDO_ES, RESPALDO_EN) as DiccionarioDeIdioma
+}
+
+/**
+ * El castellano crudo (sin mezclar), cargándolo si hace falta: lo necesita el
+ * editor de traducciones, que lista sus claves (PENDIENTE 55). Sin red, el
+ * respaldo castellano (las claves que el inglés no tiene).
+ */
+export async function cargarCastellano(): Promise<DiccionarioDeIdioma> {
+  try {
+    await registrar('es')
+  } catch {
+    return respaldoCastellano()
+  }
+  return APP_TRANSLATIONS.es
 }
 
 /** Igual, resolviendo antes el idioma del navegador. */
@@ -141,7 +171,7 @@ export function loadAutoLanguage(): Promise<DiccionarioDeIdioma> {
   return loadLanguage(idiomaDelNavegador())
 }
 
-/** Claves planas de un diccionario (por defecto, el castellano). */
-export const getAllKeys = _getAllKeys as (obj?: DiccionarioDeIdioma) => Array<{ module: string; key: string; full_key: string; base_es: string }>
+/** Claves planas de un diccionario. */
+export const getAllKeys = _getAllKeys as (obj: DiccionarioDeIdioma) => Array<{ module: string; key: string; full_key: string; base_es: string }>
 
 export { APP_LANGUAGES, AVAILABLE_LANGUAGES }

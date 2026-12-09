@@ -8,7 +8,7 @@
  *   t('tasks.new_task', 'es')    → fuerza español independientemente
  */
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from 'react'
-import { APP_LANGUAGES, APP_TRANSLATIONS, diccionarioCargado, idiomaDelNavegador, loadLanguage, respaldoIngles } from './appTranslations.ts'
+import { APP_LANGUAGES, APP_TRANSLATIONS, diccionarioCargado, idiomaDelNavegador, loadLanguage, respaldoCastellano, respaldoIngles } from './appTranslations.ts'
 import { resolveTranslation, getByPath } from './translationRuntime.mjs'
 
 // TODO type: translations come from .mjs runtime with deep dynamic shape; keep loose
@@ -69,9 +69,10 @@ function mergeCustom(base: Translations, custom: TranslationModule | null | unde
 }
 
 /**
- * Diccionario del idioma si ya está cargado (el castellano lo está siempre: va
- * en el chunk inicial). En tests no se espera a ninguna descarga —dispararía
- * avisos de act(...)— y se usa el castellano mientras tanto.
+ * Diccionario del idioma si ya está cargado. En tests no se espera a ninguna
+ * descarga —dispararía avisos de act(...)— y se usa el castellano mientras
+ * tanto (vitest.setup.ts lo precarga; PENDIENTE 55: en la aplicación ya no va
+ * en el chunk inicial).
  */
 function diccionarioInmediato(lang: string, inTest: boolean): Translations | undefined {
   return diccionarioCargado(lang) ?? (inTest ? diccionarioCargado('es') : undefined)
@@ -122,7 +123,7 @@ export function AppLangProvider({ children }: { children?: ReactNode }) {
       getByPath(translations, moduleName, keyPath),
       getByPath(baseTranslations, moduleName, keyPath),
       getByPath(respaldoIngles(), moduleName, keyPath),
-      getByPath(APP_TRANSLATIONS.es, moduleName, keyPath),
+      getByPath(respaldoCastellano(), moduleName, keyPath),
     ]
 
     for (const value of candidates) {
@@ -229,7 +230,7 @@ export function AppLangProvider({ children }: { children?: ReactNode }) {
       runtimeTranslations: translations,
       baseTranslations,
       englishTranslations: respaldoIngles(),
-      spanishTranslations: APP_TRANSLATIONS.es,
+      spanishTranslations: respaldoCastellano(),
     })
 
     // Apply interpolation: replace {varName} placeholders

@@ -1,4 +1,4 @@
-import { APP_TRANSLATIONS, respaldoIngles } from './appTranslations.ts'
+import { APP_TRANSLATIONS, respaldoCastellano, respaldoIngles } from './appTranslations.ts'
 import { resolveTranslation } from './translationRuntime.mjs'
 import { idiomaActivo } from '../utils/helpers'
 
@@ -35,8 +35,8 @@ export function traducirSinHook(claveCompleta: string): string {
     keyPath: resto,
     runtimeTranslations: {},
     // Solo lo ya cargado: un boundary no espera descargas (#24a).
-    baseTranslations: APP_TRANSLATIONS[lang] ?? APP_TRANSLATIONS.es,
+    baseTranslations: APP_TRANSLATIONS[lang] ?? respaldoCastellano(),
     englishTranslations: respaldoIngles(),
-    spanishTranslations: APP_TRANSLATIONS.es,
+    spanishTranslations: respaldoCastellano(),
   })
 }

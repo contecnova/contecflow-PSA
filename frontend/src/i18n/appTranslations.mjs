@@ -1,8 +1,9 @@
 
 /**
- * Devuelve todas las claves planas con su módulo: [{module, key, base_es}]
+ * Devuelve todas las claves planas de un diccionario con su módulo: [{module, key, base_es}]
+ * (PENDIENTE 55: el castellano ya no está siempre cargado; quien llama pasa el diccionario).
  */
-export function getAllKeys(obj = es) {
+export function getAllKeys(obj) {
 	const result = [];
 	// 16-11-2026: los módulos pueden anidar textos (`almint.criterio.todos`); la
 	// clave es la ruta dentro del módulo y solo se listan hojas de texto.
@@ -49,20 +50,19 @@ export const APP_LANGUAGES = [
 // soportados— pero se mantiene la indirección para no romper a sus llamadores.
 export const AVAILABLE_LANGUAGES = APP_LANGUAGES.filter(l => l.enabled !== false);
 
-// ── Carga de idiomas (auditoría 2026-11, #24a) ────────────────────────────────
+// ── Carga de idiomas (auditoría 2026-11, #24a; PENDIENTE 55) ──────────────────
 // Antes se importaban los tres diccionarios de forma estática (~1 MB de fuente)
-// y acababan los tres en el chunk inicial aunque el usuario solo usa uno. Ahora
-// solo el castellano —idioma por defecto y último respaldo— va en el chunk
-// inicial; inglés y chino se piden con import() cuando hacen falta. El registro
-// de lo ya cargado, la mezcla con el respaldo y la carga viven en
-// appTranslations.ts (solo navegador). Los scripts de Node que necesitan los
-// tres idiomas a la vez importan ./todosLosIdiomas.mjs.
-import es from './langs/es.mjs';
+// y acababan los tres en el chunk inicial aunque el usuario solo usa uno. Desde
+// el PENDIENTE 55 (09-12-2026) ninguno va en el chunk inicial: el castellano
+// también se pide con import() (1,4 MB de fuente que un usuario en inglés o
+// chino descargaba sin usarlo nunca). El registro de lo ya cargado, la mezcla
+// con los respaldos y la carga viven en appTranslations.ts (solo navegador).
+// Los scripts de Node y los tests que necesitan los tres idiomas a la vez
+// importan ./todosLosIdiomas.mjs.
 
-export { es };
-
-/** Cargadores de los idiomas que no van en el chunk inicial. */
+/** Cargadores de los idiomas (ninguno va en el chunk inicial). */
 export const CARGADORES_DE_IDIOMA = {
+	es: () => import('./langs/es.mjs'),
 	en: () => import('./langs/en.mjs'),
 	zh: () => import('./langs/zh.mjs'),
 };

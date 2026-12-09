@@ -5,6 +5,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
 
+## 09-12-2026 — PENDIENTE 55 [A1]: rendimiento a fondo
+
+Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](docs/auditoria/55_RENDIMIENTO.md).
+
+- **Frontend: ningún diccionario en el chunk inicial.** El castellano (1,4 MB de fuente) iba siempre en el chunk de
+  entrada, también a quien usa la interfaz en inglés o chino (el idioma por defecto es el inglés). Ahora se pide con
+  `import()` como los otros dos; el último respaldo castellano, mientras no se carga, es `virtual:i18n-respaldo-es`
+  (solo lo que el inglés no resuelve). Chunk de entrada: **1.927,65 kB (604,45 kB gzip) → 644,98 kB (197,03 kB gzip)**.
+- `scripts/datos_de_volumen.py barrido`: todas las rutas GET como administrador de una empresa de volumen, con
+  consultas, objetos cargados, p50/p95 y bytes (la tabla antes/después del informe sale de aquí).
+
 ## 09-12-2026 — PENDIENTE 55 [A4]: testing y usabilidad
 
 - Tests: retirados los 2 tests con skip permanente (`test_tickets_ia_por_tenant.py`, relleno de la migración 093 que la
