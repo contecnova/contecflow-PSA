@@ -1111,6 +1111,8 @@ export const biAnomalyApi = {
 export const biGdprApi = {
   recordConsent:       (data: unknown): Promise<AxiosResponse<ConsentimientoBi>> => api.post('/bi/gdpr/consent', data),
   listConsents:        (): Promise<AxiosResponse<ConsentimientoBi[]>> => api.get('/bi/gdpr/consents'),
+  // PENDIENTE 7b: las finalidades las da el servidor (analítica e IA las aplica; el resto se documentan).
+  listPurposes:        (): Promise<AxiosResponse<string[]>> => api.get('/bi/gdpr/purposes'),
   getConsentHistory:   (userId: PathId): Promise<AxiosResponse<HistorialDeConsentimientoBi>> => api.get(`/bi/gdpr/consent/${userId}/history`),
   createDsr:           (data: unknown): Promise<AxiosResponse<SolicitudDsr>> => api.post('/bi/gdpr/dsr', data),
   listDsr:             (params?: QueryParams): Promise<AxiosResponse<SolicitudDsr[]>> => api.get('/bi/gdpr/dsr', { params }),

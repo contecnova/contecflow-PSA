@@ -15,7 +15,8 @@ from app.core import timeutil
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 
-router = APIRouter()
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 _get_weeks = capacity_service.get_weeks
 

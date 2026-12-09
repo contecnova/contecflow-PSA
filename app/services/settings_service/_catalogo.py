@@ -148,6 +148,9 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("COMPLIANCE_GDPR_MAX_DAYS", "int", "GDPR request deadline (DSR) and the compliance-report check"),
         ("COMPLIANCE_GDPR_EXPORT_TTL_DAYS", "int", "GDPR access/portability copy — days it is kept (encrypted) after completion"),
         # 01-12-2026 (migración 260, docs/seguridad/ip_de_accesos_externos.md).
+        # PENDIENTE 7b (09-12-2026): consentimiento expreso por finalidad (app/services/rgpd_tratamiento.py).
+        ("RGPD_CONSENT_REQUIRED_ANALYTICS", "bool", "GDPR — people analytics only for those who gave consent (otherwise only those who withdrew it are left out)"),
+        ("RGPD_CONSENT_REQUIRED_AI", "bool", "GDPR — AI on a person's data only if they gave consent (otherwise only those who withdrew it are left out)"),
         ("EXTERNAL_ACCESS_IP_RETENTION_DAYS", "int", "External auditors by link — days the IP of each query is kept (30-3650; the audit log keeps what and when)"),
         ("COMPLIANCE_MFA_MIN_COVERAGE_PCT", "float", "Compliance report — minimum % of active users with a second factor"),
         ("COMPLIANCE_MIN_PASSWORD_LENGTH", "int", "Compliance report — minimum password length the policy must require"),

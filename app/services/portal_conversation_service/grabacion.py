@@ -257,6 +257,19 @@ def _avisar(db: Session, llamada: Llamada) -> None:
 
 # ── Operador ─────────────────────────────────────────────────────────────────
 
+def _exigir_clientes_sin_limitacion(db: Session, llamada: Llamada, usuario=None) -> None:
+    """PENDIENTE 7b: un cliente con el tratamiento limitado no se graba (aunque hubiera consentido antes)."""
+    from app.models.client_portal import ClientUser
+    from app.services import rgpd_tratamiento as rt
+    if rt.exclusion(db, llamada.organization_id, rt.GRABACION).vacia:
+        return
+    correos = [c for (c,) in db.query(ClientUser.email).filter(ClientUser.id.in_(llamada.clientes),
+                                                               ClientUser.organization_id == llamada.organization_id)]
+    if any(rt.bloqueado(db, llamada.organization_id, rt.GRABACION, "grabacion/llamada-con-cliente", usuario, email=c)
+           for c in correos):
+        raise error(409, "rgpd_grabacion_limitada")
+
+
 def proponer(db: Session, usuario, llamada: Llamada, transcribir: bool = False) -> dict:
     """El operador propone grabar: nace una ronda con una fila pendiente por cliente. Idempotente."""
     aj = _ajustes.leer(db, llamada.organization_id)
@@ -268,6 +281,7 @@ def proponer(db: Session, usuario, llamada: Llamada, transcribir: bool = False) 
         raise error(409, "portal_llamada_terminada")
     if not llamada.clientes:
         raise error(422, "portal_llamada_sin_cliente")
+    _exigir_clientes_sin_limitacion(db, llamada, usuario)
     ronda, filas = _ronda_actual(db, llamada)
     if _abierta(filas):
         return estado(db, llamada)
@@ -444,6 +458,7 @@ def exigir_consentimiento(db: Session, canal: str, call_id: str, organization_id
         raise error(409, "portal_grabacion_sin_consentimiento")
     if transcripcion and filas[0].purpose != "recording_transcript":
         raise error(409, "portal_grabacion_sin_consentimiento")
+    _exigir_clientes_sin_limitacion(db, llamada)
     return next((f.recording_id for f in filas if f.recording_id), "") or ""
 
 

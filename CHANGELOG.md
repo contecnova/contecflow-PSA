@@ -295,6 +295,25 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   (si falta, `TenantIsolationError`) y `INSERT … SELECT` en una tabla de empresa no se admite (0 usos en `app/`).
 - GRC: sin cambios de permisos ni de datos personales; refuerza el aislamiento (ISO 27001 A.8.3, RGPD art. 32).
 
+## RGPD: el consentimiento y la limitación se aplican en los tratamientos (PENDIENTE 7b, 09-12-2026; sin migración)
+
+- **Antes:** el consentimiento de BI y la limitación del tratamiento (art. 18) se registraban, pero ni la analítica, ni
+  la IA, ni la grabación los consultaban.
+- **Ahora:** un solo punto de decisión (`app/services/rgpd_tratamiento.py`).
+  - Quien tiene una limitación vigente queda fuera de la analítica, la IA y la grabación. Quien retira el
+    consentimiento queda fuera de esa finalidad.
+  - Ajustes nuevos por empresa `RGPD_CONSENT_REQUIRED_ANALYTICS` / `RGPD_CONSENT_REQUIRED_AI` (por defecto no) para
+    exigir consentimiento expreso.
+  - El motor analítico excluye la ficha y anonimiza la referencia. Las pantallas de BI de siempre quitan las filas de
+    la persona (`RutaConRgpd`).
+  - La IA no recibe sus datos: contexto, herramientas, clasificador, tickets, portal y reuniones.
+  - Un participante limitado cuenta como un «no» a grabar.
+  - Ruta nueva `GET /api/v1/bi/gdpr/purposes`: la pantalla de consentimientos ya no tiene la lista fija.
+  - Códigos nuevos `rgpd_proposito_no_valido`, `rgpd_ia_excluida` y `rgpd_grabacion_limitada` (es/en/zh). Aviso del
+    portal `ia_rgpd_excluida` en 8 idiomas.
+- GRC: cada exclusión queda en la cadena de auditoría (`RGPD_TRATAMIENTO_EXCLUIDO`), con cuántas y dónde, nunca quiénes.
+  Detalle en [docs/seguridad/rgpd_tratamiento.md](docs/seguridad/rgpd_tratamiento.md).
+
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 
 - **Antes:** 91 parejas método+ruta `deprecated` seguían respondiendo «una versión» (D-08, D-11, Auditorías F6), más el

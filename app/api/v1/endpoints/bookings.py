@@ -30,7 +30,9 @@ from app.services import bookings_service as svc
 from app.services import capacity_planning_service
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 
-router = APIRouter()
+from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
+
+router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 
 
 # ── Capacity: Conflicts & Gantt Leveling (v238) ─────────────────────────────
@@ -77,6 +79,7 @@ def list_bookings(
 
 
 @router.get("/heatmap")
+@analitica_de_personas
 def bookings_heatmap(weeks: Optional[int] = Query(None, ge=1, le=52, description="Compatibilidad: próximas N semanas (12). `desde`/`hasta` mandan."),
                      p: Periodo = Depends(periodo(dias_por_defecto=12 * 7, granularidades=(SEMANA,),
                                                   sentido="futuro")),

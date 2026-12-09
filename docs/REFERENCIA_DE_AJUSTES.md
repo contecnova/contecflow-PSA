@@ -558,6 +558,8 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `COMPLIANCE_STALE_ACCOUNT_DAYS` | `90` | Informe de cumplimiento — se señala una cuenta activa sin inicio de sesión durante más de estos días |
 | `COMPLIANCE_GDPR_MAX_DAYS` | `30` | Plazo de las solicitudes RGPD (DSR) y comprobación del informe de cumplimiento |
 | `COMPLIANCE_GDPR_EXPORT_TTL_DAYS` | `30` | Copia de acceso/portabilidad RGPD — días que se conserva (cifrada) tras completarse |
+| `RGPD_CONSENT_REQUIRED_ANALYTICS` | `false` | RGPD — analítica de personas solo con su consentimiento expreso (si no, solo queda fuera quien lo retira o tiene el tratamiento limitado; PENDIENTE 7b) |
+| `RGPD_CONSENT_REQUIRED_AI` | `false` | RGPD — IA sobre datos de una persona solo con su consentimiento expreso (si no, solo queda fuera quien lo retira o tiene el tratamiento limitado; PENDIENTE 7b) |
 | `EXTERNAL_ACCESS_IP_RETENTION_DAYS` | `365` | Auditores externos por enlace — días que se guarda la IP de cada consulta (30-3650; fuera de la cadena de auditoría, migración 260; ver [seguridad/ip_de_accesos_externos.md](seguridad/ip_de_accesos_externos.md)) |
 | `COMPLIANCE_MFA_MIN_COVERAGE_PCT` | `100.0` | Informe de cumplimiento — % mínimo de usuarios activos con segundo factor |
 | `COMPLIANCE_MIN_PASSWORD_LENGTH` | `12` | Informe de cumplimiento — longitud mínima de contraseña que debe exigir la política |
@@ -1297,6 +1299,8 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 gru
 | audit | AUDIT_EXPORT_MAX_ROWS | int | 100000 | Registro de auditoría — máximo de filas de la exportación firmada (las más recientes) | en vivo |
 | audit | COMPLIANCE_GDPR_MAX_DAYS | int | 30 | Plazo de las solicitudes RGPD (DSR) y comprobación del informe de cumplimiento | en vivo (`bi_gdpr_service`, `informe_de_cumplimiento`) |
 | audit | COMPLIANCE_GDPR_EXPORT_TTL_DAYS | int | 30 | Copia de acceso/portabilidad RGPD — días que se conserva (cifrada) tras completarse; después la ejecución diaria de retención la borra | en vivo (`cab_service/gdpr`) |
+| audit | RGPD_CONSENT_REQUIRED_ANALYTICS | bool | false | RGPD — analítica de personas solo con consentimiento expreso |
+| audit | RGPD_CONSENT_REQUIRED_AI | bool | false | RGPD — IA sobre datos de una persona solo con consentimiento expreso |
 | audit | EXTERNAL_ACCESS_IP_RETENTION_DAYS | int | 365 | Auditores externos por enlace — días que se guarda la IP de cada consulta (30-3650); después la pasada diaria de retención la borra salvo bloqueo legal (tipo `ip_de_accesos_externos`) | en vivo (`ip_de_accesos_externos`, por empresa) |
 | audit | COMPLIANCE_MFA_MIN_COVERAGE_PCT | float | 100.0 | Informe de cumplimiento — % mínimo de usuarios activos con segundo factor | en vivo |
 | audit | COMPLIANCE_MIN_PASSWORD_LENGTH | int | 12 | Informe de cumplimiento — longitud mínima de contraseña que debe exigir la política | en vivo |

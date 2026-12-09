@@ -157,6 +157,30 @@ Responde SOLO con JSON:
 }"""
 
 
+class _ExcluidaPorRgpd(Exception):
+    """Algún participante está fuera del tratamiento con IA: la transcripción no va al modelo."""
+
+
+def _hay_participantes_fuera_de_la_ia(db: Session, payload, current_user) -> bool:
+    """PENDIENTE 7b: con una transcripción plana no se pueden quitar las palabras de una persona; si alguno de los
+    participantes indicados (correo o nombre de alguien de la empresa) está fuera de la finalidad IA, no se analiza."""
+    from app.services import rgpd_tratamiento as rt
+    org = getattr(current_user, "organization_id", None)
+    ex = rt.exclusion(db, org, rt.IA)
+    if ex.vacia:
+        return False
+    nombres = {str(x).strip().lower() for x in (payload.participants or []) if str(x).strip()}
+    if not nombres:
+        return False
+    from app.models.user import User
+    fuera = {(n or "").strip().lower() for (n,) in db.query(User.full_name).filter(
+        User.organization_id == org, User.id.in_(rt.ids_excluidos(db, org, rt.IA)))} | set(ex.correos)
+    if nombres & fuera:
+        rt.registrar_exclusion(db, org, rt.IA, "ia/reunion-heredada", len(nombres & fuera), current_user)
+        return True
+    return False
+
+
 def process_meeting(db: Session, payload, current_user) -> dict:
     """Analiza la transcripción de una reunión y extrae decisiones y acciones."""
     t0 = time.time()
@@ -166,6 +190,8 @@ def process_meeting(db: Session, payload, current_user) -> dict:
     sistema = _SISTEMA_DE_REUNION + " " + instruccion_de_idioma_para(db, user_id=getattr(current_user, "id", None))
 
     try:
+        if _hay_participantes_fuera_de_la_ia(db, payload, current_user):
+            raise _ExcluidaPorRgpd()
         texto = map_reduce_analysis(
             payload.transcript,
             map_system=sistema, map_user_prefix=_PREFIJO_DE_MAPEO,
@@ -177,6 +203,10 @@ def process_meeting(db: Session, payload, current_user) -> dict:
         if data:
             _guardar_analisis(db, meeting, data, current_user)
         meeting.status = "lista"
+    except _ExcluidaPorRgpd:
+        from app.services.textos_de_salida import texto_para
+        meeting.summary = texto_para(db, "rgpd.ia_excluida", user_id=current_user.id)
+        meeting.status = "error"
     except Exception as e:
         _log.exception(
             "Meeting assistant processing failed for meeting=%s",

@@ -186,6 +186,11 @@ class Settings(
     # 01-12-2026 (migración 260): días que se guarda la IP de cada consulta de un externo por enlace
     # (auditor externo); fuera de la cadena de auditoría (docs/seguridad/ip_de_accesos_externos.md). 30-3650.
     EXTERNAL_ACCESS_IP_RETENTION_DAYS: int = Field(default=365, env="EXTERNAL_ACCESS_IP_RETENTION_DAYS")
+    # PENDIENTE 7b (09-12-2026, app/services/rgpd_tratamiento.py): base legal de cada finalidad por empresa. Sin
+    # exigirlo (por defecto: contrato o interés legítimo) solo queda fuera quien retira el consentimiento o tiene el
+    # tratamiento limitado; exigiéndolo, también quien no lo ha dado.
+    RGPD_CONSENT_REQUIRED_ANALYTICS: bool = Field(default=False, env="RGPD_CONSENT_REQUIRED_ANALYTICS")
+    RGPD_CONSENT_REQUIRED_AI: bool = Field(default=False, env="RGPD_CONSENT_REQUIRED_AI")
     COMPLIANCE_MFA_MIN_COVERAGE_PCT: float = Field(default=100.0, env="COMPLIANCE_MFA_MIN_COVERAGE_PCT")
     # Auditoría 22-11-2026 (01 B7): NO es una segunda política de contraseñas. La
     # política es `MIN_PASSWORD_LENGTH` (por empresa en Ajustes); esto es el umbral

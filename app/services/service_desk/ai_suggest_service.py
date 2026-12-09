@@ -64,6 +64,11 @@ def build_ai_ticket_suggestion(db: Session, ticket_id: str, payload: Optional[di
     # contenido de un ticket que no puede abrir.
     from app.services.service_desk.scoping import get_scoped_ticket_or_404
     ticket = get_scoped_ticket_or_404(db, current_user, ticket_id)
+    # PENDIENTE 7b: el solicitante tiene limitado (o no consintió) el tratamiento con IA.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/sugerencia-ticket", current_user):
+        from app.core.codigos_de_error import error
+        raise error(422, "rgpd_ia_excluida")
 
     req = payload or {}
     user_content = (req.get("content") or "").strip()

@@ -33,7 +33,8 @@ from app.services.bi_o365_service import (
 )
 from app.core.codigos_de_error import error_http, desde_valor
 
-router = APIRouter(prefix="/bi/o365", tags=["BI Office 365"])
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(prefix="/bi/o365", tags=["BI Office 365"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 
 class O365ConfigUpdate(BaseModel):

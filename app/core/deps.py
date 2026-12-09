@@ -119,6 +119,10 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
         from app.db.session import exigir_organizacion_activa
         exigir_organizacion_activa(db, db.info["organization_id"])
 
+    # PENDIENTE 7b: la empresa de la petición, para el filtro RGPD de las respuestas de analítica
+    # (`app/api/v1/ruta_rgpd.py`), que corre cuando la sesión de la petición ya no se usa.
+    request.state.organizacion = db.info.get("organization_id")
+
     # Externos (migracion 178; ya con el contexto de empresa puesto): sin acceso o con el acceso caducado, el token
     # que tuviera deja de valer en el acto (el trabajo diario revoca sesiones).
     if user.role == UserRole.subcontractor and not user.is_superadmin:

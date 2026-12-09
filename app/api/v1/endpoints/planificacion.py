@@ -30,7 +30,9 @@ from app.services.planificador import nivelacion
 from app.services.planificador.servicio import aplicar_plan, calcular_plan, proyecto_visible
 from app.core.codigos_de_error import error
 
-router = APIRouter()
+from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
+
+router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 
 
 # ── Camino crítico ───────────────────────────────────────────────────────────
@@ -71,6 +73,7 @@ def apply_leveling(project_id: str, payload: AplicarNivelacion, db: Session = De
 # ── Carga por persona ────────────────────────────────────────────────────────
 
 @router.get("/workload", summary="Carga por persona y semana desde las tareas (calendario de cada persona)")
+@analitica_de_personas
 def get_workload(project_id: Optional[str] = None, desde: Optional[date] = Query(None, alias="from"),
                  weeks: Optional[int] = Query(None, ge=1, le=26),
                  db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("proyectos.usar"))):

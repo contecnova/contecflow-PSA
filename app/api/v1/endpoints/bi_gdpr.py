@@ -83,15 +83,24 @@ def record_consent(
     org_id = getattr(current_user, "organization_id", None)
     consented = body.consented if body.consented is not None else bool(body.granted)
     ip = ip_del_cliente(request)
-    return APIResponse.ok(data=svc.record_consent(
-        db,
-        user_id=body.user_id,
-        consented=consented,
-        org_id=org_id,
-        purpose=body.purpose or "analytics",
-        channel=body.channel or "web",
-        ip_address=ip,
-    ))
+    try:
+        return APIResponse.ok(data=svc.record_consent(
+            db,
+            user_id=body.user_id,
+            consented=consented,
+            org_id=org_id,
+            purpose=body.purpose or "analytics",
+            channel=body.channel or "web",
+            ip_address=ip,
+        ))
+    except ValueError as exc:   # PENDIENTE 7b: finalidad fuera del catálogo → 422 con su código
+        raise desde_valor(422, exc)
+
+
+@router.get("/bi/gdpr/purposes", summary="Finalidades por las que se registra un consentimiento")
+def consent_purposes(current_user: User = Depends(requiere_capacidad("bi.administrar"))):
+    """PENDIENTE 7b: la lista sale del servidor (la pantalla no la repite)."""
+    return APIListResponse.ok(items=list(svc.propositos_de_consentimiento()))
 
 
 @router.get("/bi/gdpr/consent/{user_id}", summary="Obtener estado de consentimiento de un usuario")

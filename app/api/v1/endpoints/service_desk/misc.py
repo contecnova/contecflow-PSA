@@ -67,7 +67,9 @@ from app.services.service_desk.status_page_service import (
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 
-router = APIRouter()
+from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
+
+router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 logger = logging.getLogger(__name__)
 
 
@@ -178,6 +180,7 @@ def remove_group_member(group_id: str, user_id: str, db: Session = Depends(get_d
     return APIResponse.ok(data={"ok": True})
 
 @router.get("/groups/{group_id}/workload", summary="Distribución de carga de tickets por agente en el grupo")
+@analitica_de_personas
 def get_group_workload(group_id: str, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("sd.gestionar"))):
     return APIResponse.ok(data=get_group_workload_payload(db, group_id))
 

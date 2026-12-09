@@ -26,12 +26,16 @@ def capacidades(db, usuario) -> set:
 
 
 def alcance_de(db, usuario, caps: set) -> Alcance:
+    # PENDIENTE 7b: las personas con el tratamiento limitado o sin consentimiento para la analítica, fuera.
+    from app.services import rgpd_tratamiento
+    excluidos = rgpd_tratamiento.ids_excluidos(db, usuario.organization_id, rgpd_tratamiento.ANALITICA)
     if getattr(usuario, "is_superadmin", False) or any(c in caps for c in CAPACIDADES_DE_EMPRESA):
-        return Alcance(total=True)
+        return Alcance(total=True, excluidos=excluidos)
     from app.models.project import Project, ProjectMember
     org = usuario.organization_id
     propios = {p for (p,) in db.query(Project.id).filter(Project.organization_id == org, Project.pm_id == usuario.id)}
     miembro = {p for (p,) in db.query(ProjectMember.project_id).filter(
         ProjectMember.organization_id == org, ProjectMember.user_id == usuario.id,
         or_(ProjectMember.is_active.is_(True), ProjectMember.is_active.is_(None)))}
-    return Alcance(total=False, proyectos=tuple(sorted(propios | miembro)), usuario_id=usuario.id)
+    return Alcance(total=False, proyectos=tuple(sorted(propios | miembro)), usuario_id=usuario.id,
+                   excluidos=excluidos)

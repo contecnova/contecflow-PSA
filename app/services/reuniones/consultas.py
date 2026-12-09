@@ -110,6 +110,36 @@ def consentimiento_completo(reunion) -> bool:
     return all(p.consent is not None for p in reunion.participantes)
 
 
+def participantes_fuera(db: Session, reunion, finalidad) -> set:
+    """Ids de los participantes fuera de `finalidad` (limitación del tratamiento o consentimiento retirado,
+    `rgpd_tratamiento`; PENDIENTE 7b). Sus palabras no se graban (GRABACION) ni van a la IA (IA)."""
+    from app.services import rgpd_tratamiento as rt
+    ex = rt.exclusion(db, reunion.organization_id, finalidad)
+    if ex.vacia:
+        return set()
+    return {p.id for p in reunion.participantes
+            if (p.user_id or p.email) and ex.fuera(user_id=p.user_id, email=p.email)}
+
+
+def participante_fuera(db: Session, reunion, p, finalidad) -> bool:
+    """Si el participante `p` está fuera de `finalidad` (PENDIENTE 7b)."""
+    from app.services import rgpd_tratamiento as rt
+    if p is None or not (p.user_id or p.email):
+        return False
+    return not rt.puede_tratar(db, reunion.organization_id, finalidad, user_id=p.user_id, email=p.email)
+
+
+def segmentos_para_ia(db: Session, reunion, actor=None) -> tuple[list, bool]:
+    """(segmentos que pueden ir a la IA, si se quitó alguno). Deja en la auditoría cuántas personas se excluyeron."""
+    from app.services import rgpd_tratamiento as rt
+    fuera = participantes_fuera(db, reunion, rt.IA)
+    if not fuera:
+        return list(reunion.segmentos), False
+    usuarios = {p.user_id for p in reunion.participantes if p.id in fuera and p.user_id}
+    rt.registrar_exclusion(db, reunion.organization_id, rt.IA, "ia/reunion", len(fuera), actor)
+    return [s for s in reunion.segmentos if s.participant_id not in fuera and s.user_id not in usuarios], True
+
+
 def resumen(db: Session, usuario, m) -> dict:
     from app.models.clients import Client
     cliente = db.get(Client, m.client_id) if m.client_id else None

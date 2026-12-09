@@ -205,7 +205,7 @@ class RgpdLimitacion(Base):
     """Limitación del tratamiento (art. 18 RGPD) de un interesado, mientras esté vigente (migración 263).
 
     Los datos se conservan, pero no se tratan salvo para conservarlos o para reclamaciones: la analítica (BI)
-    y la IA los excluyen (`cab_service.gdpr.esta_limitado`). Se levanta con fecha y quién (art. 18.3: se avisa
+    y la IA los excluyen, y no se graban ni transcriben (`app/services/rgpd_tratamiento.py`, PENDIENTE 7b). Se levanta con fecha y quién (art. 18.3: se avisa
     al interesado antes de levantarla).
     """
     __tablename__ = "rgpd_limitaciones"

@@ -159,6 +159,10 @@ def transcribir_si_graba(db: Session, usuario, call_id: str, audio: bytes, nombr
     yo = next((p for p in reunion.participantes if p.user_id == usuario.id), None)
     if yo is not None and yo.consent is False:
         return None
+    # PENDIENTE 7b: con el tratamiento limitado, su voz no se graba (como un «no»).
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado(db, reunion.organization_id, rt.GRABACION, "grabacion/llamada", usuario, user_id=usuario.id):
+        return None
     from app.services.reuniones.transcripcion import transcribir
     try:
         return (transcribir(db, reunion.organization_id, audio, nombre, mime).text or "").strip()
@@ -178,6 +182,9 @@ def registrar_fragmento(db: Session, usuario, call_id: str, texto: str, audio: O
         or _añadir_miembro(db, reunion, user_id=usuario.id)
     if p is not None and p.consent is False:
         return False   # dijo que no: ni texto ni audio
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado(db, reunion.organization_id, rt.GRABACION, "grabacion/llamada", usuario, user_id=usuario.id):
+        return False   # PENDIENTE 7b: tratamiento limitado, como un «no»
     db.flush()
     desde = reunion.notice_confirmed_at or reunion.meeting_date or _ahora()
     if desde.tzinfo is None:

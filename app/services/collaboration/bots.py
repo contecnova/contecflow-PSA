@@ -564,6 +564,18 @@ def texto_de_sistema(clave: str, org_id=None, **params) -> str:
         s.close()
 
 
+def _texto_para_resumir(db, organization_id: str, transcripcion, texto: str) -> str:
+    """El texto que va a la IA, sin los trozos de quien está fuera del tratamiento con IA (PENDIENTE 7b)."""
+    from app.services import rgpd_tratamiento as rt
+    fuera = set(rt.ids_excluidos(db, organization_id, rt.IA))
+    trozos = list(getattr(transcripcion, "segments_json", None) or [])
+    if not fuera or not trozos:
+        return texto
+    quedan = [t for t in trozos if str((t or {}).get("speaker")) not in fuera]
+    rt.registrar_exclusion(db, organization_id, rt.IA, "ia/resumen-llamada", len(trozos) - len(quedan), unidad="trozos")
+    return "\n".join(str((t or {}).get("text") or "") for t in quedan)
+
+
 def summarize_call(call_id: str, organization_id: str) -> None:
     """Generate transcript summary + actions and post into the call conversation.
 
@@ -583,6 +595,7 @@ def summarize_call(call_id: str, organization_id: str) -> None:
             return
         existing = db.query(CollaborationTranscript).filter(CollaborationTranscript.call_id == call.id).first()
         text = existing.text if existing and existing.text else texto_de_sistema("bot.reunion_fechas", organization_id, iniciada=call.started_at, finalizada=call.ended_at)
+        text = _texto_para_resumir(db, organization_id, existing, text)
         summary, actions = summarize_text(text, db=db, organization_id=organization_id)
         if existing:
             existing.summary = summary

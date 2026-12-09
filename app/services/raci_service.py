@@ -502,7 +502,9 @@ def get_burnout_risk(department: "Optional[str]", min_risk_level: "Optional[str]
     q = db.query(_User).filter(_User.is_active == True, _User.status == UserStatus.active)
     if department:
         q = q.filter(_User.department == department)
-    users = q.all()
+    # PENDIENTE 7b: sin las personas fuera de la analítica (antes de contar niveles).
+    from app.services import rgpd_tratamiento as rt
+    users = rt.quitar_personas(db, None, rt.ANALITICA, q.all(), "raci/burnout-risk")
     results = [compute_user_burnout_risk(u, db, today) for u in users]
     if min_risk_level:
         order = [BurnoutRiskLevel.green.value, BurnoutRiskLevel.yellow.value,
@@ -530,7 +532,10 @@ def compute_and_save_burnout_snapshots(db: Session) -> dict:
     import json as _json
     today = timeutil.today()
     week_start = today - timedelta(days=today.weekday())
-    users = db.query(_User).filter(_User.is_active == True, _User.status == UserStatus.active).all()
+    from app.services import rgpd_tratamiento as rt
+    users = rt.quitar_personas(db, None, rt.ANALITICA,
+                               db.query(_User).filter(_User.is_active == True, _User.status == UserStatus.active).all(),
+                               "raci/burnout-risk/compute")
     saved_count = 0
     for user in users:
         risk_data = compute_user_burnout_risk(user, db, today)

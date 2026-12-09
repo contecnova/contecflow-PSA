@@ -370,6 +370,24 @@ def en_idioma(salida: dict, ticket, idioma: Optional[str]) -> dict:
 #: Textos que el servidor devuelve como respuesta (no como error) al cliente
 #: del portal, en los 8 idiomas. `aviso(codigo, idioma)`.
 AVISOS: dict[str, dict[str, str]] = {
+    # PENDIENTE 7b: el cliente tiene limitado (o no consintió) el tratamiento de sus datos con IA.
+    "ia_rgpd_excluida": {
+        "es": "El asistente no está disponible para ti porque tienes limitado el tratamiento de tus datos. "
+              "Escribe al equipo desde Soporte.",
+        "en": "The assistant is not available to you because you have restricted the processing of your data. "
+              "Write to the team from Support.",
+        "fr": "L'assistant n'est pas disponible pour vous, car vous avez limité le traitement de vos données. "
+              "Écrivez à l'équipe depuis Support.",
+        "de": "Der Assistent steht Ihnen nicht zur Verfügung, da Sie die Verarbeitung Ihrer Daten eingeschränkt "
+              "haben. Schreiben Sie dem Team über den Support.",
+        "it": "L'assistente non è disponibile per te perché hai limitato il trattamento dei tuoi dati. "
+              "Scrivi al team da Supporto.",
+        "pt": "O assistente não está disponível para si porque limitou o tratamento dos seus dados. "
+              "Escreva à equipa a partir do Suporte.",
+        "pl": "Asystent nie jest dla Ciebie dostępny, ponieważ ograniczyłeś przetwarzanie swoich danych. "
+              "Napisz do zespołu w zakładce Wsparcie.",
+        "zh": "由于您已限制对您数据的处理，助手无法为您提供服务。请通过“支持”联系团队。",
+    },
     # El chat de IA del portal cuando la empresa agoto su tope diario de IA.
     "ia_limite_de_uso": {
         "es": "El asistente ha alcanzado su límite de uso de hoy. Vuelve a intentarlo mañana "

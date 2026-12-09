@@ -385,6 +385,10 @@ def _afinar_con_claude(ticket, categoria: str, prioridad: str, razonamiento: str
     """
     if db is None:
         return categoria, prioridad, 60, razonamiento
+    # PENDIENTE 7b: con el solicitante fuera del tratamiento con IA, se queda el triaje por reglas.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/triaje"):
+        return categoria, prioridad, 60, razonamiento
 
     try:
         # 18-11-2026: el razonamiento lo leen los operadores: idioma de la empresa.

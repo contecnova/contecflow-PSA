@@ -80,12 +80,26 @@ def detectar_idioma(texto: str) -> Optional[str]:
         return None
 
 
-def texto_para_analizar(reunion) -> str:
+def texto_para_analizar(reunion, db: Optional[Session] = None, actor=None) -> str:
+    """El texto que va a la IA. Con `db`, sin las palabras de quien está fuera del tratamiento con IA (PENDIENTE 7b);
+    si la reunión solo tiene transcripción plana y hay alguien fuera, nada (no se pueden separar sus palabras)."""
     from app.services.reuniones.transcripcion import a_texto
-    segmentos = [s for s in reunion.segmentos if (s.text or "").strip() and s.text != TACHADO]
+    quitados = False
+    todos = list(reunion.segmentos)
+    if db is not None:
+        from app.services.reuniones.consultas import segmentos_para_ia
+        todos, quitados = segmentos_para_ia(db, reunion, actor)
+    segmentos = [s for s in todos if (s.text or "").strip() and s.text != TACHADO]
     if segmentos:
         return a_texto(segmentos)
-    return reunion.transcript or ""
+    return "" if quitados else (reunion.transcript or "")
+
+
+def codigo_sin_texto(db: Session, reunion) -> str:
+    """Por qué no hay texto que analizar: alguien fuera del tratamiento con IA, o sin transcripción."""
+    from app.services import rgpd_tratamiento as rt
+    from app.services.reuniones.consultas import participantes_fuera
+    return "rgpd_ia_excluida" if participantes_fuera(db, reunion, rt.IA) else "reuniones_sin_transcripcion"
 
 
 def analizar(db: Session, reunion, actor=None) -> None:
@@ -98,9 +112,9 @@ def analizar(db: Session, reunion, actor=None) -> None:
     if reunion.consent_required and not consentimiento_completo(reunion):
         cambiar_estado(db, reunion, "esperando_consentimiento", actor)
         return
-    texto = texto_para_analizar(reunion)
+    texto = texto_para_analizar(reunion, db, actor)
     if not texto.strip():
-        cambiar_estado(db, reunion, "error", actor, error_code="reuniones_sin_transcripcion")
+        cambiar_estado(db, reunion, "error", actor, error_code=codigo_sin_texto(db, reunion))
         return
     cambiar_estado(db, reunion, "procesando", actor)
     if not reunion.original_language:

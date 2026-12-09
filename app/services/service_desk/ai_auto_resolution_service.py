@@ -616,6 +616,14 @@ def analyze_ticket_for_resolution(
     if not ticket.description:
         result["recommendation"] = "Ticket sin descripción, no se puede analizar"
         return result
+    # PENDIENTE 7b: el solicitante tiene limitado (o no consintió) el tratamiento con IA.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/auto-resolucion", current_user):
+        from app.services.textos_de_salida import texto_para
+        result["recommendation"] = texto_para(db, "rgpd.ia_excluida", user_id=getattr(current_user, "id", None),
+                                              org_id=getattr(ticket, "organization_id", None))
+        result["rgpd_excluido"] = True
+        return result
 
     try:
         # ── Step 1: Search KB for similar articles ──────────────────────────

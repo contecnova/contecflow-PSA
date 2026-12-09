@@ -535,6 +535,8 @@ def _limitar(db: Session, req, user, email, org) -> dict:
                                  motivo=req.notes)
         db.add(vigente)
         db.flush()
+        from app.services.rgpd_tratamiento import olvidar
+        olvidar(db)   # PENDIENTE 7b: desde ya, fuera de los tratamientos
     return {"restriction": "active", "since": str(vigente.desde or datetime.now(timezone.utc))[:19]}
 
 
@@ -591,6 +593,8 @@ def levantar_limitacion(db: Session, limitacion_id: str, motivo: str, current_us
     fila.levantada_at = datetime.now(timezone.utc)
     fila.levantada_por = current_user.id
     fila.motivo_levantamiento = motivo
+    from app.services.rgpd_tratamiento import olvidar
+    olvidar(db)
     audit_log(db, current_user, "GDPR_RESTRICTION_LIFTED", "users", fila.subject_user_id or "unknown", "",
               new_values={"reason": motivo})
     db.commit()

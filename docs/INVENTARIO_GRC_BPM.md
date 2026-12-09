@@ -133,8 +133,7 @@ Cada alta avisa a los administradores de la empresa (`notify_role`).
 **Un solo registro y limitación (PENDIENTE 7, 04-12-2026).** Las solicitudes de BI (`/bi/gdpr/dsr`, por `subject_ref`)
 van a `gdpr_requests` (la migración 263 traslada las de `app_settings` `bi.gdpr.dsr` y borra la clave); el informe de
 cumplimiento ya no las cuenta aparte. Tipo nuevo `restriction` (art. 18): al procesarse crea una fila vigente en
-`rgpd_limitaciones` hasta que se levanta con motivo y quién (`/cab/gdpr/restrictions`). Hueco conocido, apuntado como
-PENDIENTE 7b: ningún tratamiento consulta aún el consentimiento ni la limitación (solo el consentimiento de BI la refleja).
+`rgpd_limitaciones` hasta que se levanta con motivo y quién (`/cab/gdpr/restrictions`).
 Pruebas: `tests/test_rgpd_registro_unico_y_limitacion_2026_12_04.py`.
 
 **Auditorías en campo (PENDIENTE 37, 09-12-2026; docs/AUDITORIAS.md §17.6).** Fotos anotadas (difuminar caras:
@@ -145,6 +144,16 @@ bloqueo legal `auditoria_copias_sin_conexion`). Cadena: ámbitos y QR (solo la h
 sitio, in situ (manual o «sistema»), `SYNC_OFFLINE`/`CONFLICT_OFFLINE` de fuera. Privilegios: +6 rutas con guarda
 (`auditorias.administrar` ámbitos y QR, `auditorias.gestionar` in situ, `proveedores.portal` copias), +2 del portal
 de clientes con su sesión, +2 anónimas del enlace (alcance del acceso). BPM: `supplier_audit` y `audit_execution`.
+
+**Consentimiento y limitación aplicados (PENDIENTE 7b, 09-12-2026).** La analítica, la IA y la grabación consultan un
+solo punto (`app/services/rgpd_tratamiento.py`):
+
+- la limitación vigente saca a la persona de todo;
+- retirar el consentimiento la saca de esa finalidad;
+- con `RGPD_CONSENT_REQUIRED_*`, solo cuenta quien consintió.
+
+Cada exclusión deja `RGPD_TRATAMIENTO_EXCLUIDO` en la cadena (cuántas y dónde, sin quiénes). Detalle y lista de sitios
+en [docs/seguridad/rgpd_tratamiento.md](seguridad/rgpd_tratamiento.md). Pruebas: `tests/test_rgpd_tratamiento_7b.py`.
 
 Límite conocido (decisión, no olvido): el texto libre escrito por la persona (comentarios, mensajes) se conserva
 seudonimizado con la ficha; se tachan solo las copias exactas de su correo y su nombre. Es lo que ya hacía la

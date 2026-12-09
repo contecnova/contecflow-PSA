@@ -18,7 +18,8 @@ from app.services.metrics import METRICS_REGISTRY as MODULAR_METRICS_REGISTRY
 from app.services import analytics_service as _svc
 from app.core.codigos_de_error import error_http
 
-router = APIRouter()
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 logger = logging.getLogger(__name__)
 

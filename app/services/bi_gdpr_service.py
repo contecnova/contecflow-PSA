@@ -77,6 +77,18 @@ def _set_setting(db: Session, key: str, org_id: Optional[str], value: Any, commi
 
 # ── Consent management ────────────────────────────────────────────────────────
 
+def propositos_de_consentimiento() -> tuple[str, ...]:
+    """Las finalidades por las que se registra un consentimiento (PENDIENTE 7b): las que aplica el punto de decisión
+    (`rgpd_tratamiento`: analítica e IA) y las que solo se documentan (marketing, perfilado, investigación)."""
+    from app.services.rgpd_tratamiento import FINALIDADES
+    return tuple(dict.fromkeys([f.proposito for f in FINALIDADES.values() if f.proposito]
+                               + list(PROPOSITOS_DOCUMENTADOS)))
+
+
+#: Finalidades sin tratamiento propio en contecflow: el consentimiento se registra para demostrarlo (art. 7.1).
+PROPOSITOS_DOCUMENTADOS = ("marketing", "profiling", "research")
+
+
 def record_consent(
     db: Session,
     *,
@@ -88,6 +100,8 @@ def record_consent(
     ip_address: Optional[str] = None,
 ) -> dict:
     """Record or revoke BI analytics consent for a user. Appends to audit history."""
+    if purpose not in propositos_de_consentimiento():
+        raise ErrorConCodigo("rgpd_proposito_no_valido", proposito=purpose)
     now = _iso_now()
     entry = {
         "user_id": user_id,
@@ -117,6 +131,8 @@ def record_consent(
     # basta para la prueba y no identifica el equipo.
     history[user_id] = user_hist
     _set_setting(db, _KEY_CONSENT_HISTORY, org_id, history)
+    from app.services.rgpd_tratamiento import olvidar
+    olvidar(db)   # PENDIENTE 7b: la decisión de tratamiento se recalcula con este consentimiento
 
     return entry
 

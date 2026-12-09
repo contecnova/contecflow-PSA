@@ -280,6 +280,10 @@ def _seccion_equipo(ctx: _Alcance):
     q_team = _filter_by_org(q_team, User, org_id)
     if user and not can_see_people_data:
         q_team = q_team.filter(User.id == user.id)
+    # PENDIENTE 7b: las personas fuera del tratamiento con IA no entran en el contexto del modelo.
+    from app.services import rgpd_tratamiento as rt
+    q_team = rt.acotar_consulta(q_team, db, org_id, rt.IA, User.id, "ia/contexto-equipo", user,
+                                propio=getattr(user, "id", None))
     team_members = q_team.limit(50).all()
 
     # Forward-looking team context (next month) for strategic planning.

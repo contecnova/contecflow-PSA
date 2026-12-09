@@ -663,7 +663,11 @@ def datos_de_la_metrica(report, db, org_id, idioma: Optional[str] = None) -> tup
                               project_ids=None, user_id=None, client_id=filtros.get("client_id"),
                               group_by=filtros.get("group_by"), organization_id=org_id)
     filas = resultado[0] if isinstance(resultado, tuple) else resultado
-    filas = list(filas or [])
+    # PENDIENTE 7b: sin las filas de personas fuera de la analítica (como la respuesta de /analytics/query).
+    from app.services import rgpd_tratamiento as rt
+    filas = rt.quitar_personas(db, org_id, rt.ANALITICA, filas or [], "informe-pdf/" + (report.metric or ""),
+                               id_de=lambda f: f.get("user_id") or f.get("usuario_id") if isinstance(f, dict) else None,
+                               unidad="filas")
     valores = [f.get("value") for f in filas if isinstance(f.get("value"), (int, float))]
     resumen = {texto("pdf.periodo", idioma): f"{d_from} — {d_to}", texto("pdf.filas", idioma): len(filas)}
     if valores:

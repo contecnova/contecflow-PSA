@@ -69,6 +69,10 @@ class VistaPermitida:
     columnas_denegadas: dict = field(default_factory=dict)
     #: (columna, valores) que acotan las filas a quien pregunta; None = toda la empresa.
     alcance: Optional[tuple[str, tuple[str, ...]]] = None
+    #: RGPD (PENDIENTE 7b): (columna de persona, ids fuera de la finalidad, excluir la fila). La fila se excluye si la
+    #: entidad ES la persona (su columna de persona es su `id`); si no, la referencia a la persona sale vacía y la
+    #: cifra de negocio se mantiene (`app/services/rgpd_tratamiento.py`).
+    rgpd: Optional[tuple[str, tuple[str, ...], bool]] = None
 
 
 @dataclass(frozen=True)
@@ -98,11 +102,48 @@ class Alcance:
     total: bool = True
     proyectos: tuple[str, ...] = ()
     usuario_id: Optional[str] = None
+    #: Personas fuera de la analítica (limitación art. 18 o consentimiento retirado; `rgpd_tratamiento`).
+    excluidos: tuple[str, ...] = ()
 
     def como_dict(self) -> dict:
+        rgpd = {"personas_excluidas": len(self.excluidos)} if self.excluidos else {}
         if self.total:
-            return {"tipo": "empresa"}
-        return {"tipo": "propio", "proyectos": len(self.proyectos), "usuario": self.usuario_id}
+            return {"tipo": "empresa", **rgpd}
+        return {"tipo": "propio", "proyectos": len(self.proyectos), "usuario": self.usuario_id, **rgpd}
+
+
+def _rgpd_de(entidad, alcance: "Alcance") -> Optional[tuple[str, tuple[str, ...], bool]]:
+    """RGPD (PENDIENTE 7b) de una vista: (columna de persona, ids fuera, excluir la fila) o None."""
+    if not alcance.excluidos or not entidad.columna_usuario:
+        return None
+    return (entidad.columna_usuario, tuple(alcance.excluidos), entidad.columna_usuario.lower() == "id")
+
+
+def _columnas_con_rgpd(permitida: "VistaPermitida"):
+    """Columnas de la subconsulta y condición para EXCLUIR la fila (None si la fila se queda).
+
+    Si la vista es la persona, la fila sale fuera; si solo la referencia, esa columna sale vacía (NULL) y la cifra
+    de negocio se mantiene.
+    """
+    from sqlglot import exp
+    columnas = [exp.column(c) for c in permitida.columnas_visibles]
+    if permitida.rgpd is None:
+        return columnas, None
+    col_rgpd, ids_rgpd, excluir_fila = permitida.rgpd
+    fuera = exp.column(col_rgpd).isin(*[exp.Literal.string(str(v)) for v in ids_rgpd])
+    if excluir_fila:
+        return columnas, fuera
+    return [exp.alias_(exp.Case(ifs=[exp.If(this=fuera.copy(), true=exp.Null())], default=exp.column(c)), c)
+            if c.lower() == col_rgpd.lower() else exp.column(c)
+            for c in permitida.columnas_visibles], None
+
+
+def _sin_las_filas_fuera(interior, fuera):
+    """La subconsulta sin las filas de las personas fuera (tal cual si `fuera` es None)."""
+    if fuera is None:
+        return interior
+    from sqlglot import exp
+    return interior.where(exp.Not(this=exp.Paren(this=fuera)))
 
 
 def contexto_de(esquema: Esquema, org_id: str, capacidades: set, alcance: Alcance, filas_max: int) -> ContextoPolitica:
@@ -132,7 +173,7 @@ def contexto_de(esquema: Esquema, org_id: str, capacidades: set, alcance: Alcanc
             else:
                 fuera[e.vista.lower()] = e.clave
                 continue
-        vistas[e.vista.lower()] = VistaPermitida(e.clave, tuple(visibles), denegadas, acota)
+        vistas[e.vista.lower()] = VistaPermitida(e.clave, tuple(visibles), denegadas, acota, _rgpd_de(e, alcance))
     return ContextoPolitica(org_id, vistas, max(1, int(filas_max)), fuera)
 
 
@@ -283,7 +324,7 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
     # Reescritura: cada referencia a una vista, envuelta con el filtro de empresa y alcance.
     for t, vista in referencias:
         permitida = contexto.vistas[vista]
-        columnas = [exp.column(c) for c in permitida.columnas_visibles]
+        columnas, fuera_rgpd = _columnas_con_rgpd(permitida)
         if "organization_id" not in {c.lower() for c in permitida.columnas_visibles}:
             columnas.append(exp.column("organization_id"))
         interior = exp.select(*columnas).from_(exp.to_table(vista)).where(
@@ -294,6 +335,7 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
                 interior = interior.where(exp.column(col_alcance).isin(*[exp.Literal.string(str(v)) for v in valores]))
             else:
                 interior = interior.where(exp.EQ(this=exp.Literal.number(1), expression=exp.Literal.number(0)))
+        interior = _sin_las_filas_fuera(interior, fuera_rgpd)
         alias = str(t.alias_or_name)
         t.replace(exp.Subquery(this=interior, alias=exp.TableAlias(this=exp.to_identifier(alias))))
 

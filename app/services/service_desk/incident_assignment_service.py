@@ -332,7 +332,10 @@ def get_assignment_stats(db: Session, *, org_id: Optional[str]) -> dict:
             TicketStatus.resolved, TicketStatus.closed, TicketStatus.cancelled,
         ]
 
-        miembros = _agentes_del_service_desk(db, org_id)
+        # PENDIENTE 7b: sin las personas fuera de la analítica (carga por agente del panel).
+        from app.services import rgpd_tratamiento as rt
+        miembros = rt.quitar_personas(db, org_id, rt.ANALITICA, _agentes_del_service_desk(db, org_id),
+                                      "sd/assignment-stats", id_de=lambda m: m.user_id)
         if miembros:
             carga = _carga_por_agente(db, org_id, estados_cerrados)
             agent_loads = _agregar_agentes(miembros, carga)

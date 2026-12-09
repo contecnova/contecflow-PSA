@@ -222,4 +222,8 @@ def buscar_persona(db: Session, user, nombre: str):
     from app.services import politica_de_visibilidad
     from app.services.user_service import scope_users_query
     q = scope_users_query(db.query(User), user).filter(User.full_name.ilike(f"%{nombre}%"))
-    return politica_de_visibilidad.acotar_personas(q, db, user).first()
+    from app.services import rgpd_tratamiento as rt
+    q = politica_de_visibilidad.acotar_personas(q, db, user)
+    # PENDIENTE 7b: una persona fuera del tratamiento con IA no se encuentra desde el agente.
+    return rt.acotar_consulta(q, db, getattr(user, "organization_id", None), rt.IA, User.id, "ia/buscar-persona", user,
+                              propio=getattr(user, "id", None)).first()

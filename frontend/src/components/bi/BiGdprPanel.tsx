@@ -215,6 +215,11 @@ function ConsentTab() {
     queryKey: ['bi-gdpr-consents'],
     queryFn:  () => biGdprApi.listConsents().then(r => r.data),
   })
+  const { data: propositos = [] } = useQuery({
+    queryKey: ['bi-gdpr-purposes'],
+    queryFn:  () => biGdprApi.listPurposes().then(r => r.data),
+    staleTime: Infinity,
+  })
 
   const { data: historyData } = useQuery({
     queryKey: ['bi-gdpr-consent-history', histUserId],
@@ -244,7 +249,7 @@ function ConsentTab() {
             <Input type="email" aria-label={t('bigdpr.correo_sin_cuenta')} placeholder={t('bigdpr.correo_sin_cuenta')} value={form.correo} onChange={e => setForm(f => ({ ...f, correo: e.target.value }))} />
           )}
           <Select suelto value={form.purpose} onChange={e => setForm(f => ({ ...f, purpose: e.target.value }))} className="bi-gdpr-panel-e31" placeholder={false}>
-            {['analytics', 'marketing', 'profiling', 'research'].map(p => <option key={p} value={p}>{etiquetaCodigo(t, 'bigdpr.finalidad', p)}</option>)}
+            {propositos.map(p => <option key={p} value={p}>{etiquetaCodigo(t, 'bigdpr.finalidad', p)}</option>)}
           </Select>
           <Select suelto value={form.channel} onChange={e => setForm(f => ({ ...f, channel: e.target.value }))} className="bi-gdpr-panel-e31" placeholder={false}>
             {['web', 'email', 'api', 'mobile'].map(c => <option key={c} value={c}>{etiquetaCodigo(t, 'bigdpr.canal', c)}</option>)}

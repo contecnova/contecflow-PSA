@@ -911,6 +911,12 @@ class SemanticAssigner(ServiceBase):
         """Nivel 4: usa el LLM configurado para desempatar."""
         try:
             from app.services.ai_provider_service import call_ai
+            # PENDIENTE 7b: los perfiles de personas fuera del tratamiento con IA no se envían al modelo.
+            from app.services import rgpd_tratamiento as rt
+            profiles = rt.quitar_personas(self.db, self._empresa(), rt.IA, profiles, "ia/clasificador-candidatos",
+                                          getattr(self, "current_user", None), id_de=lambda p: p.user_id)
+            if not profiles:
+                return None
             profile_descs = "\n".join(
                 f"- user_id={p.user_id}: {p.profile_text[:200]}"
                 for p in profiles if p.profile_text

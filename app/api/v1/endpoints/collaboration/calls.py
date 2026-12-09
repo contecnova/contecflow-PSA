@@ -111,6 +111,12 @@ def transcribe_chunk(
     # lo permite y han consentido grabar y transcribir (docs/portal/CHAT_DEL_PORTAL.md §11).
     from app.services.collaboration import portal_chat
     portal_chat.exigir_grabacion_consentida(db, call_id, transcripcion=True)
+    # PENDIENTE 7b: con el tratamiento limitado, su voz no se transcribe ni se guarda.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado(db, getattr(current_user, "organization_id", None), rt.GRABACION, "grabacion/transcripcion-llamada",
+                    current_user, user_id=current_user.id):
+        confirmar(db)
+        return {"text": ""}
     # Auditoria 2026-11: `def` (threadpool). La transcripcion es un POST de
     # hasta 30 s o un subproceso de whisper: en `async def` paraba el bucle.
     datos = read_upload_within_limit_sync(audio, 25 * 1024 * 1024)

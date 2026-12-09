@@ -24,7 +24,8 @@ from app.services.textos_de_salida import texto
 
 
 # Unificar todos los endpoints bajo un solo router
-router = APIRouter(prefix="/analytics", tags=["analytics"])
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(prefix="/analytics", tags=["analytics"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 logger = logging.getLogger(__name__)
 
 # ENDPOINTS BI/Analytics: Adhoc, Drilldown, Cross-filter
@@ -575,6 +576,10 @@ def export_resources_csv(
 ):
     """Export resource utilization data to CSV."""
     snapshots = analytics_service.get_all_resource_snapshots(db)
+    # PENDIENTE 7b: sin las personas fuera de la analítica (limitación o consentimiento retirado).
+    from app.services import rgpd_tratamiento as rt
+    snapshots = rt.quitar_personas(db, current_user.organization_id, rt.ANALITICA, snapshots, "exports/resources-csv",
+                                   current_user, id_de=lambda s: s.user_id, unidad="filas")
     # F5 del motor analítico (29-11-2026): por el exportador único (antes un `csv.writer` propio).
     # 01-12-2026 (barrido de cabeceras técnicas): en el idioma de quien descarga (antes, inglés fijo).
     from app.services.textos_de_salida import texto

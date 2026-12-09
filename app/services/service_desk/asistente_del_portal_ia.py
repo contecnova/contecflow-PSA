@@ -96,6 +96,10 @@ Data:
 def _llamar_ia(db: Session, cliente, mensajes: list, sistema: str, max_tokens: int) -> Optional[str]:
     """Una llamada gobernada al LLM (ruta por funcion, tope de gasto, guardarrailes). None si no hay."""
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
+    # PENDIENTE 7b: con el tratamiento con IA limitado (o sin consentimiento), el asistente sigue sin modelo.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado(db, cliente.organization_id, rt.IA, "ia/asistente-del-portal", email=getattr(cliente, "email", None)):
+        return None
     try:
         texto = call_ai(db, mensajes, system=sistema, module=MODULO, max_tokens=max_tokens,
                         organization_id=cliente.organization_id)

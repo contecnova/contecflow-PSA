@@ -22,7 +22,8 @@ from app.services.resource_analytics import (
 )
 from pydantic import BaseModel
 
-router = APIRouter(tags=["resources"])
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(tags=["resources"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 logger = logging.getLogger(__name__)
 
 

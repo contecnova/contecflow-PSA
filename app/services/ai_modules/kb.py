@@ -79,6 +79,11 @@ def generate_kb_from_ticket(db: Session, ticket_id: str, current_user) -> dict:
     content = ""
     tags: list = []
     category = ticket.ticket_type or "General"
+    # PENDIENTE 7b: el solicitante tiene limitado (o no consintió) el tratamiento con IA.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado_ticket(db, ticket, rt.IA, "ia/kb-desde-ticket", current_user):
+        from app.core.codigos_de_error import error
+        raise error(422, "rgpd_ia_excluida")
 
     try:
         prompt = f"""Crea un artículo de base de conocimiento profesional basado en este ticket de soporte resuelto.

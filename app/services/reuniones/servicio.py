@@ -16,7 +16,9 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import ErrorConCodigo, error
 from app.services.reuniones import config as cfg_mod
 from app.services.reuniones.analisis import TACHADO, analizar
-from app.services.reuniones.consultas import bloqueo_legal, consentimiento_completo, es_gestor, puede_escuchar
+from app.services import rgpd_tratamiento as rt
+from app.services.reuniones.consultas import (bloqueo_legal, consentimiento_completo, es_gestor, participante_fuera,
+                                             puede_escuchar)
 from app.services.reuniones.eventos import auditar, cambiar_estado, evento
 from app.services.textos_de_salida import texto_para
 
@@ -129,7 +131,8 @@ def añadir_segmentos(db: Session, reunion, segmentos: list[dict], *, offset_ms:
         if not texto:
             continue
         p = _participante_de_hablante(db, reunion, s.get("speaker"), s.get("email"))
-        if p is not None and p.consent is False:
+        # PENDIENTE 7b: quien tiene limitado el tratamiento cuenta como «no» a la grabación.
+        if p is not None and (p.consent is False or participante_fuera(db, reunion, p, rt.GRABACION)):
             texto = TACHADO
         inicio, fin = s.get("start_ms"), s.get("end_ms")
         reunion.segmentos.append(AIMeetingSegment(
@@ -563,12 +566,12 @@ def generar_acta(db: Session, usuario, reunion) -> dict:
 def preguntar(db: Session, usuario, reunion, pregunta: str) -> dict:
     from app.services.ai_modules._base import call_ai_unified
     from app.services.formato_regional import instruccion_de_idioma_para
-    from app.services.reuniones.analisis import texto_para_analizar
+    from app.services.reuniones.analisis import codigo_sin_texto, texto_para_analizar
     if reunion.consent_required and not consentimiento_completo(reunion):
         raise error(409, "reuniones_sin_consentimiento")
-    texto = texto_para_analizar(reunion)
+    texto = texto_para_analizar(reunion, db, usuario)
     if not texto.strip():
-        raise error(422, "reuniones_sin_transcripcion")
+        raise error(422, codigo_sin_texto(db, reunion))
     sistema = ("Respondes preguntas sobre UNA reunión usando solo su transcripción y su resumen. Si la "
                "respuesta no está, dilo. Cita la marca de tiempo [mm:ss] cuando ayude. "
                + instruccion_de_idioma_para(db, user_id=usuario.id))

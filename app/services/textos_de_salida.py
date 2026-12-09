@@ -245,6 +245,10 @@ TEXTOS: dict[str, dict[str, str]] = {
     "pdf.periodo": {"es": "Periodo", "en": "Period", "zh": "期间"},
     "pdf.filas": {"es": "Filas", "en": "Rows", "zh": "行数"},
     "pdf.total": {"es": "Total", "en": "Total", "zh": "合计"},
+    # PENDIENTE 7b: la persona de la que trata el contenido tiene limitado (o no consintió) ese tratamiento.
+    "rgpd.ia_excluida": {"es": "No se usa la IA: la persona afectada tiene limitado este tratamiento de sus datos.",
+                         "en": "AI not used: the person concerned has restricted this processing of their data.",
+                         "zh": "未使用人工智能：相关人员已限制对其数据的此项处理。"},
     "pdf.exportacion": {"es": "Exportación: {tipo}", "en": "Export: {tipo}", "zh": "导出：{tipo}"},
 
     "informe.tipo.executive_summary": {"es": "Resumen Ejecutivo", "en": "Executive summary", "zh": "执行摘要"},

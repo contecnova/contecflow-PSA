@@ -1397,3 +1397,18 @@ Límite medido (no cambiado): `tasks.status` es una enumeración cerrada (tipo `
 `TaskStatus` en los esquemas), así que una tarea solo puede estar en los siete estados del sistema; un estado propio del
 catálogo aparece como columna del tablero, pero mover una tarea a él lo rechaza la API (422). Decidir si los estados
 propios deben poder asignarse (cambiar la columna a texto con migración) es del usuario; anotado en la fila 35 de PENDIENTE como hallazgo aparte.
+
+## 21. RGPD: personas fuera de la analítica (PENDIENTE 7b, 09-12-2026)
+
+`alcance_de` añade a `Alcance.excluidos` los ids de las personas fuera de la finalidad `analitica`
+(`rgpd_tratamiento.ids_excluidos`): una limitación vigente, un consentimiento `analytics` retirado o, con
+`RGPD_CONSENT_REQUIRED_ANALYTICS`, no haber consentido.
+
+`contexto_de` lo pone en cada vista con `columna_usuario` (`entidades.yaml`), y `aplicar` reescribe:
+
+- en la vista de personas (`columna_usuario: id`), `NOT (id IN (...))`: la ficha no sale;
+- en el resto, `CASE WHEN col IN (...) THEN NULL ELSE col END AS col`: la fila cuenta en los totales, pero no se puede
+  atribuir.
+
+`como_dict` informa `personas_excluidas` (cuántas, sin quiénes). Las pantallas de BI de siempre usan `RutaConRgpd`.
+Detalle en [docs/seguridad/rgpd_tratamiento.md](seguridad/rgpd_tratamiento.md).

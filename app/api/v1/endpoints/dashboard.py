@@ -17,7 +17,8 @@ from app.services.dashboard_service import (
     get_team_productivity,
 )
 
-router = APIRouter()
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 #: Periodo libre (16-11-2026): imputaciones por día de calendario (sin hora),
 #: totales (sin serie). `date_from`/`date_to` (inclusivos) siguen valiendo.

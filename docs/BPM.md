@@ -261,6 +261,9 @@ sesión quedaba sin filtro de empresa).
   personal de lo que inició y, en cualquier instancia, los valores que son su
   correo, nombre, usuario o id; quién inició o completó queda en NULL al borrar
   la persona.
+- **Limitación del tratamiento** (proceso `gdpr_request`, tipo `restriction`): desde el PENDIENTE 7b (09-12-2026),
+  la limitación que crea el proceso se aplica de verdad. La persona queda fuera de la analítica, la IA y la grabación
+  hasta que se levanta ([docs/seguridad/rgpd_tratamiento.md](seguridad/rgpd_tratamiento.md)).
 - **Segregación de funciones**: con `BPMN_SEGREGACION_DE_FUNCIONES` activo,
   quien creó o publicó la versión que corre no completa decisiones, tareas de
   aprobación ni aprobaciones `bpmn_step` en sus instancias (403, auditado). El

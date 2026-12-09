@@ -112,6 +112,32 @@ def client_portal_chat_authenticated(db: Session, client_user, message: str, ses
     comprobar_modulo(db, getattr(client_user, "organization_id", None), "portal_ai")
     return _client_portal_chat_for_user(db, client_user, message, session_id)
 
+
+def _respuesta_de_la_ia(db: Session, client_user, session, message: str, messages: list, system: str,
+                        project_data: dict) -> str:
+    """La respuesta del modelo al cliente (o el aviso de tope, o la respuesta de demostración si falla)."""
+    try:
+        response_text = call_ai_unified(
+            db, messages, system=system,
+            module="client_portal", max_tokens=settings.AI_MEDIUM_ANSWER_MAX_TOKENS,
+            # Auditoría 22-11-2026 (A8): con la empresa del cliente, para que se apliquen
+            # los guardarraíles y políticas de IA de esa empresa (antes sin usuario ni
+            # empresa: el portal quedaba fuera de la gobernanza).
+            organization_id=getattr(client_user, "organization_id", None)
+        )
+    except Exception as exc:
+        from app.services.ai_provider_service import PresupuestoDeIAAgotado
+        if isinstance(exc, PresupuestoDeIAAgotado):
+            # Revisión 2026-11: el tope diario de la empresa; se dice, no se inventa.
+            # 16-11-2026: en el idioma de la ficha del cliente (8 idiomas del portal).
+            from app.services.traduccion.textos_del_sistema import aviso
+            response_text = aviso("ia_limite_de_uso", getattr(client_user, "language", None))
+        else:
+            _log.exception("Client portal chat AI call failed for session=%s", getattr(session, "id", None))
+            response_text = client_demo_response(message, project_data, getattr(client_user, "language", None))
+    return response_text
+
+
 def _client_portal_chat_for_user(db: Session, client_user, message: str, session_id: str | None) -> dict:
     session = None
     if session_id:
@@ -142,25 +168,14 @@ def _client_portal_chat_for_user(db: Session, client_user, message: str, session
     kb = contexto_kb(db, message, solo_publico=True, origen="portal_chat")
     system += kb["prompt"]
 
-    try:
-        response_text = call_ai_unified(
-            db, messages, system=system,
-            module="client_portal", max_tokens=settings.AI_MEDIUM_ANSWER_MAX_TOKENS,
-            # Auditoría 22-11-2026 (A8): con la empresa del cliente, para que se apliquen
-            # los guardarraíles y políticas de IA de esa empresa (antes sin usuario ni
-            # empresa: el portal quedaba fuera de la gobernanza).
-            organization_id=getattr(client_user, "organization_id", None)
-        )
-    except Exception as exc:
-        from app.services.ai_provider_service import PresupuestoDeIAAgotado
-        if isinstance(exc, PresupuestoDeIAAgotado):
-            # Revisión 2026-11: el tope diario de la empresa; se dice, no se inventa.
-            # 16-11-2026: en el idioma de la ficha del cliente (8 idiomas del portal).
-            from app.services.traduccion.textos_del_sistema import aviso
-            response_text = aviso("ia_limite_de_uso", getattr(client_user, "language", None))
-        else:
-            _log.exception("Client portal chat AI call failed for session=%s", getattr(session, "id", None))
-            response_text = client_demo_response(message, project_data, getattr(client_user, "language", None))
+    # PENDIENTE 7b: el cliente con el tratamiento con IA limitado (o sin consentimiento) no pasa por el modelo.
+    from app.services import rgpd_tratamiento as rt
+    if rt.bloqueado(db, getattr(client_user, "organization_id", None), rt.IA, "ia/portal-chat",
+                    email=getattr(client_user, "email", None)):
+        from app.services.traduccion.textos_del_sistema import aviso
+        response_text = aviso("ia_rgpd_excluida", getattr(client_user, "language", None))
+    else:
+        response_text = _respuesta_de_la_ia(db, client_user, session, message, messages, system, project_data)
 
     respuesta = AIClientChatMessage(session_id=session.id, role="assistant", content=response_text)
     db.add(respuesta)

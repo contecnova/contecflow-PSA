@@ -40,7 +40,11 @@ def traducir_reunion(db: Session, reunion, idioma: Optional[str], usuario=None) 
 
     decisiones, riesgos, preguntas = _json(reunion.decisions), _json(reunion.risks_mentioned), _json(reunion.open_questions)
     textos: list[str] = [reunion.summary or ""] + decisiones + riesgos + preguntas
-    textos += [a.description for a in reunion.actions] + [s.text for s in reunion.segmentos]
+    # PENDIENTE 7b: las palabras de quien está fuera del tratamiento con IA no van al traductor (salen vacías).
+    from app.services.reuniones.consultas import segmentos_para_ia
+    validos = {s.id for s in segmentos_para_ia(db, reunion, usuario)[0]}
+    textos += [a.description for a in reunion.actions] + [s.text if s.id in validos else ""
+                                                          for s in reunion.segmentos]
     from app.services.traduccion.servicio import DESACTIVADA, NO_DISPONIBLE, traducir
     resultados = traducir(db, reunion.organization_id, textos, destino, canal="meetings",
                           origen=reunion.original_language, user_id=getattr(usuario, "id", None))

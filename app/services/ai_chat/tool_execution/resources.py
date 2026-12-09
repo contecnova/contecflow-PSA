@@ -19,7 +19,11 @@ def _personas(db, user):
     `politica_de_visibilidad` (segunda auditoría 2026-11)."""
     from app.services import politica_de_visibilidad
     from app.services.user_service import scope_users_query
-    return politica_de_visibilidad.acotar_personas(scope_users_query(db.query(User), user), db, user)
+    from app.services import rgpd_tratamiento as rt
+    q = politica_de_visibilidad.acotar_personas(scope_users_query(db.query(User), user), db, user)
+    # PENDIENTE 7b: las personas fuera del tratamiento con IA no llegan a las herramientas del agente.
+    return rt.acotar_consulta(q, db, getattr(user, "organization_id", None), rt.IA, User.id, "ia/herramientas-personas",
+                              user, propio=getattr(user, "id", None))
 
 
 def _ids_de_personas(db, user):

@@ -44,7 +44,8 @@ from app.core import timeutil
 from app.core.periodo import SEMANA, Periodo, periodo
 from app.core.codigos_de_error import error_http
 
-router = APIRouter(tags=["resource-forecast"])
+from app.api.v1.ruta_rgpd import RutaConRgpd
+router = APIRouter(tags=["resource-forecast"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
