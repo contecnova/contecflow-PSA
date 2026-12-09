@@ -66,7 +66,7 @@ import re
 import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 from xml.etree.ElementTree import ParseError
 
 from defusedxml import DefusedXmlException
@@ -317,63 +317,81 @@ def leer_formulario(texto: Optional[str]) -> Optional[list]:
     return campos
 
 
-def leer(xml: str) -> Grafo:
-    """El grafo ejecutable del diagrama, lo que impide ejecutarlo y los avisos."""
-    try:
-        raiz = _xml_seguro(xml)
-    except (ParseError, DefusedXmlException, ValueError, TypeError) as exc:
-        # XML mal formado, los rechazos de defusedxml (DTD, entidades) y lo que no
-        # es texto XML: el problema vuelve a la pantalla con su codigo.
-        return Grafo({}, {}, None, [Problema("invalid_xml", f"XML no valido: {exc}", extra=str(exc)[:200])])
-    procesos = [p for p in raiz.iter(f"{_NS}process")]
-    con_inicio = [p for p in procesos if p.find(f"{_NS}startEvent") is not None]
+def _proceso_con_inicio(raiz) -> tuple[Any, Optional[Problema]]:
+    """El único proceso (piscina) con evento de inicio, o el problema que lo impide."""
+    con_inicio = [p for p in raiz.iter(f"{_NS}process") if p.find(f"{_NS}startEvent") is not None]
     if not con_inicio:
-        return Grafo({}, {}, None, [Problema("no_start", "El diagrama no tiene evento de inicio")])
+        return None, Problema("no_start", "El diagrama no tiene evento de inicio")
     if len(con_inicio) > 1:
-        return Grafo({}, {}, None, [Problema("multiple_pools",
-                                             "Hay varios procesos (piscinas) con inicio: no se soporta")])
-    proceso = con_inicio[0]
-    mensajes = {m.get("id"): (m.get("name") or m.get("id")) for m in raiz.iter(f"{_NS}message")}
-    errores = {e.get("id"): (e.get("errorCode") or e.get("name") or e.get("id")) for e in raiz.iter(f"{_NS}error")}
+        return None, Problema("multiple_pools", "Hay varios procesos (piscinas) con inicio: no se soporta")
+    return con_inicio[0], None
 
+
+def _calles(proceso) -> dict:
+    """id de elemento → nombre de su calle (lane)."""
     calles = {}
     for calle in proceso.iter(f"{_NS}lane"):
         for ref in calle.findall(f"{_NS}flowNodeRef"):
             if ref.text and calle.get("name"):
                 calles[ref.text.strip()] = calle.get("name").strip()
+    return calles
 
-    nodos, flujos, problemas, avisos = {}, {}, [], []
 
-    def ambito(contenedor, padre: Optional[str]) -> None:
+def _definiciones(el) -> list:
+    return [_local(d.tag) for d in el if _local(d.tag).endswith("EventDefinition")]
+
+
+@dataclass
+class _Lectura:
+    """Lo que se va reuniendo al recorrer el XML de un proceso."""
+    calles: dict
+    mensajes: dict
+    errores: dict
+    nodos: dict = field(default_factory=dict)
+    flujos: dict = field(default_factory=dict)
+    problemas: list = field(default_factory=list)
+    avisos: list = field(default_factory=list)
+
+    def flujo(self, el) -> None:
+        cond = el.find(f"{_NS}conditionExpression")
+        self.flujos[el.get("id")] = Flujo(el.get("id"), el.get("sourceRef"), el.get("targetRef"),
+                                          (cond.text or "").strip() if cond is not None and cond.text else None,
+                                          el.get("name"))
+
+    def nodo(self, el, tipo: str, padre: Optional[str]) -> Nodo:
+        defs = _definiciones(el)
+        calle = self.calles.get(el.get("id")) or (self.nodos[padre].calle if padre and padre in self.nodos else None)
+        n = Nodo(el.get("id"), tipo, el.get("name"), defecto=el.get("default"), calle=calle,
+                 rol=rol_de_calle(calle), definiciones=defs, padre=padre, ext=_extensiones(el))
+        self.nodos[n.id] = n
+        _comprobar(el, n, defs, self.mensajes, self.errores, self.problemas, self.avisos)
+        return n
+
+    def ambito(self, contenedor, padre: Optional[str]) -> None:
         for hijo in contenedor:
             tipo = _local(hijo.tag)
             if tipo in _IGNORADOS:
                 continue
             if tipo == "sequenceFlow":
-                cond = hijo.find(f"{_NS}conditionExpression")
-                flujos[hijo.get("id")] = Flujo(hijo.get("id"), hijo.get("sourceRef"), hijo.get("targetRef"),
-                                              (cond.text or "").strip() if cond is not None and cond.text else None,
-                                              hijo.get("name"))
+                self.flujo(hijo)
                 continue
-            defs = [_local(d.tag) for d in hijo if _local(d.tag).endswith("EventDefinition")]
-            calle = calles.get(hijo.get("id")) or (nodos[padre].calle if padre and padre in nodos else None)
-            n = Nodo(hijo.get("id"), tipo, hijo.get("name"), defecto=hijo.get("default"), calle=calle,
-                     rol=rol_de_calle(calle), definiciones=defs, padre=padre, ext=_extensiones(hijo))
-            nodos[n.id] = n
-            _comprobar(hijo, n, defs, mensajes, errores, problemas, avisos)
+            n = self.nodo(hijo, tipo, padre)
             if tipo == "subProcess" and n.tipo in _SOPORTADOS:
-                ambito(hijo, n.id)
-                internos = [c for c in hijo if _local(c.tag) == "startEvent"]
-                simples = [c for c in internos if not [d for d in c if _local(d.tag).endswith("EventDefinition")]]
-                if len(simples) != 1 or len(internos) != 1:
-                    problemas.append(Problema("subprocess_without_start",
-                                              f"el subproceso «{_etiqueta(n)}» necesita un único inicio simple",
-                                              _etiqueta(n)))
-                else:
-                    n.inicio_interno = simples[0].get("id")
+                self.ambito(hijo, n.id)
+                self.inicio_de_subproceso(hijo, n)
 
-    ambito(proceso, None)
+    def inicio_de_subproceso(self, el, n: Nodo) -> None:
+        internos = [c for c in el if _local(c.tag) == "startEvent"]
+        simples = [c for c in internos if not _definiciones(c)]
+        if len(simples) != 1 or len(internos) != 1:
+            self.problemas.append(Problema("subprocess_without_start",
+                                           f"el subproceso «{_etiqueta(n)}» necesita un único inicio simple",
+                                           _etiqueta(n)))
+        else:
+            n.inicio_interno = simples[0].get("id")
 
+
+def _enlazar_flujos(nodos: dict, flujos: dict, problemas: list) -> None:
     for f in flujos.values():
         if f.origen not in nodos or f.destino not in nodos:
             # Antes: KeyError (500) al llegar la ficha a un destino inexistente.
@@ -385,153 +403,277 @@ def leer(xml: str) -> Grafo:
             problemas.append(Problema("bad_condition",
                                       f"condición que no se puede evaluar en el flujo «{f.id}»: {f.condicion}",
                                       f.nombre or f.id, f.condicion[:200]))
+
+
+def _pegar_borde(n: Nodo, nodos: dict, problemas: list) -> None:
+    host = nodos.get(n.adjunto or "")
+    if host is None or host.tipo not in ACTIVIDADES:
+        problemas.append(Problema("boundary_without_host",
+                                  f"el evento de borde «{_etiqueta(n)}» no va pegado a una actividad",
+                                  _etiqueta(n)))
+        return
+    host.bordes.append(n.id)
+    n.padre = host.padre
+
+
+def _tipar_compuerta(n: Nodo, flujos: dict, avisos: list) -> None:
+    """Una compuerta con varias salidas sin condiciones es una decisión manual; con condiciones, avisa
+    de las salidas que nunca se toman."""
+    n.decision = not any(flujos[f].condicion for f in n.salidas)
+    if n.decision:
+        return
+    for f in [flujos[f] for f in n.salidas if not flujos[f].condicion and f != n.defecto]:
+        avisos.append(Problema("flow_never_taken",
+                               f"la salida «{f.nombre or f.id}» de «{_etiqueta(n)}» no tiene condición "
+                               "ni es la de por defecto: nunca se toma", f.nombre or f.id))
+
+
+def _revisar_nodos(nodos: dict, flujos: dict, problemas: list, avisos: list) -> None:
     for n in nodos.values():
         if n.tipo == "boundaryEvent":
-            host = nodos.get(n.adjunto or "")
-            if host is None or host.tipo not in ACTIVIDADES:
-                problemas.append(Problema("boundary_without_host",
-                                          f"el evento de borde «{_etiqueta(n)}» no va pegado a una actividad",
-                                          _etiqueta(n)))
-            else:
-                host.bordes.append(n.id)
-                n.padre = host.padre
+            _pegar_borde(n, nodos, problemas)
         if n.tipo in ("exclusiveGateway", "inclusiveGateway") and len(n.salidas) > 1:
-            n.decision = not any(flujos[f].condicion for f in n.salidas)
-            if not n.decision:
-                sin = [flujos[f] for f in n.salidas if not flujos[f].condicion and f != n.defecto]
-                for f in sin:
-                    avisos.append(Problema("flow_never_taken",
-                                           f"la salida «{f.nombre or f.id}» de «{_etiqueta(n)}» no tiene condición "
-                                           "ni es la de por defecto: nunca se toma", f.nombre or f.id))
+            _tipar_compuerta(n, flujos, avisos)
         if n.defecto and n.defecto not in n.salidas:
             problemas.append(Problema("bad_default", f"la salida por defecto de «{_etiqueta(n)}» no sale de él",
                                       _etiqueta(n)))
 
+
+def _elegir_inicio(nodos: dict, avisos: list) -> Optional[str]:
+    """El inicio del proceso: el simple si lo hay; si tiene definición, se avisa."""
     inicios = [n for n in nodos.values() if n.tipo == "startEvent" and n.padre is None]
+    if not inicios:
+        return None
     simples = [n for n in inicios if not n.definiciones]
-    inicio = (simples or inicios)[0].id if inicios else None
-    if inicio and nodos[inicio].definiciones:
+    inicio = (simples or inicios)[0]
+    if inicio.id and inicio.definiciones:
         avisos.append(Problema("start_with_definition",
                                "el inicio tiene definición (mensaje o temporizador): se arranca a mano o por la API",
-                               _etiqueta(nodos[inicio]), ", ".join(nodos[inicio].definiciones)))
+                               _etiqueta(inicio), ", ".join(inicio.definiciones)))
+    return inicio.id
+
+
+def _avisar_inalcanzables(g: Grafo) -> None:
+    alcanzables, pila = {g.inicio}, [g.inicio]
+    while pila:
+        for s in g.sucesores(pila.pop()):
+            if s in g.nodos and s not in alcanzables:
+                alcanzables.add(s)
+                pila.append(s)
+    for n in g.nodos.values():
+        if n.id not in alcanzables and n.tipo != "startEvent":
+            g.avisos.append(Problema("unreachable", f"«{_etiqueta(n)}» no se alcanza desde el inicio",
+                                     _etiqueta(n)))
+
+
+def leer(xml: str) -> Grafo:
+    """El grafo ejecutable del diagrama, lo que impide ejecutarlo y los avisos."""
+    try:
+        raiz = _xml_seguro(xml)
+    except (ParseError, DefusedXmlException, ValueError, TypeError) as exc:
+        # XML mal formado, los rechazos de defusedxml (DTD, entidades) y lo que no
+        # es texto XML: el problema vuelve a la pantalla con su codigo.
+        return Grafo({}, {}, None, [Problema("invalid_xml", f"XML no valido: {exc}", extra=str(exc)[:200])])
+    proceso, problema = _proceso_con_inicio(raiz)
+    if problema is not None:
+        return Grafo({}, {}, None, [problema])
+    lectura = _Lectura(
+        calles=_calles(proceso),
+        mensajes={m.get("id"): (m.get("name") or m.get("id")) for m in raiz.iter(f"{_NS}message")},
+        errores={e.get("id"): (e.get("errorCode") or e.get("name") or e.get("id")) for e in raiz.iter(f"{_NS}error")},
+    )
+    lectura.ambito(proceso, None)
+    nodos, flujos, problemas, avisos = lectura.nodos, lectura.flujos, lectura.problemas, lectura.avisos
+    _enlazar_flujos(nodos, flujos, problemas)
+    _revisar_nodos(nodos, flujos, problemas, avisos)
+    inicio = _elegir_inicio(nodos, avisos)
     for n in nodos.values():
         if n.tipo != "endEvent" and not n.salidas and n.tipo in _SOPORTADOS:
             problemas.append(Problema("no_outgoing", f"«{_etiqueta(n)}» no tiene salida", _etiqueta(n)))
     g = Grafo(nodos, flujos, inicio, problemas, avisos)
     if inicio and not problemas:
-        alcanzables, pila = {inicio}, [inicio]
-        while pila:
-            for s in g.sucesores(pila.pop()):
-                if s in nodos and s not in alcanzables:
-                    alcanzables.add(s)
-                    pila.append(s)
-        for n in nodos.values():
-            if n.id not in alcanzables and n.tipo != "startEvent":
-                avisos.append(Problema("unreachable", f"«{_etiqueta(n)}» no se alcanza desde el inicio",
-                                       _etiqueta(n)))
+        _avisar_inalcanzables(g)
     return g
+
+
+@dataclass
+class _Revision:
+    """Lo que necesitan las comprobaciones de un elemento: el XML, su nodo y dónde anotar."""
+    el: Any
+    n: Nodo
+    defs: list
+    mensajes: dict
+    errores: dict
+    problemas: list
+
+    @property
+    def etq(self) -> str:
+        return _etiqueta(self.n)
+
+    def mal(self, code, texto, extra=None) -> None:
+        self.problemas.append(Problema(code, texto, self.etq, extra))
+
+
+def _soportado(r: _Revision) -> bool:
+    """¿Sabe el motor ejecutar este elemento? Si no, deja el problema y no hay más que mirar."""
+    tipo, etq, el = r.n.tipo, r.etq, r.el
+    if tipo not in _SOPORTADOS:
+        r.mal("unsupported_element", f"{tipo} «{etq}»", tipo)
+        return False
+    if tipo == "subProcess" and el.get("triggeredByEvent") == "true":
+        r.mal("unsupported_element", f"subproceso de evento «{etq}»", "eventSubProcess")
+        return False
+    if any(_local(c.tag) in ("multiInstanceLoopCharacteristics", "standardLoopCharacteristics") for c in el):
+        r.mal("unsupported_element", f"actividad múltiple o en bucle «{etq}»", "loop")
+    if "compensateEventDefinition" in r.defs or el.get("isForCompensation") == "true":
+        r.mal("unsupported_element", f"compensación «{etq}»", "compensation")
+        return False
+    return True
+
+
+def _temporizador(r: _Revision) -> Optional[tuple]:
+    timer = r.el.find(f"{_NS}timerEventDefinition")
+    dur, fecha = timer.find(f"{_NS}timeDuration"), timer.find(f"{_NS}timeDate")
+    if timer.find(f"{_NS}timeCycle") is not None:
+        r.mal("invalid_timer", f"temporizador cíclico «{r.etq}»: no se soporta")
+        return None
+    if dur is not None and dur.text and _duracion(dur.text.strip()) is not None:
+        return ("duration", dur.text.strip())
+    if fecha is not None and fecha.text and _fecha(fecha.text.strip()) is not None:
+        return ("date", fecha.text.strip())
+    r.mal("invalid_timer", f"temporizador sin duración ni fecha válidas «{r.etq}»")
+    return None
+
+
+def _mensaje(r: _Revision) -> Optional[str]:
+    d = r.el.find(f"{_NS}messageEventDefinition")
+    ref = d.get("messageRef") if d is not None else r.el.get("messageRef")
+    nombre = r.mensajes.get(ref) if ref else None
+    if not nombre:
+        r.mal("message_without_name", f"«{r.etq}» espera un mensaje sin nombre (messageRef)")
+    return nombre
+
+
+def _error_referido(r: _Revision, defecto: Optional[str]) -> Optional[str]:
+    d = r.el.find(f"{_NS}errorEventDefinition")
+    return r.errores.get(d.get("errorRef")) if d.get("errorRef") else defecto
+
+
+def _espera_temporizador_o_mensaje(r: _Revision) -> bool:
+    """Un evento que espera un temporizador o un mensaje; False si no es ninguno de los dos."""
+    if r.defs == ["timerEventDefinition"]:
+        r.n.temporizador = _temporizador(r)
+    elif r.defs == ["messageEventDefinition"]:
+        r.n.mensaje = _mensaje(r)
+    else:
+        return False
+    return True
+
+
+def _comprobar_fin(r: _Revision) -> None:
+    defs = r.defs
+    r.n.terminar = "terminateEventDefinition" in defs
+    if "errorEventDefinition" in defs:
+        r.n.error_code = _error_referido(r, "error")
+    otras = [d for d in defs if d not in ("terminateEventDefinition", "errorEventDefinition")]
+    if otras or len(defs) > 1:
+        r.mal("end_with_definition", f"endEvent con {', '.join(defs)} «{r.etq}»", ", ".join(otras or defs))
+
+
+def _comprobar_captura(r: _Revision) -> None:
+    if not _espera_temporizador_o_mensaje(r):
+        r.mal("catch_without_timer", f"intermediateCatchEvent sin temporizador ni mensaje «{r.etq}»")
+
+
+def _comprobar_lanzamiento(r: _Revision) -> None:
+    if r.defs:
+        r.mal("throw_with_definition", f"intermediateThrowEvent con {', '.join(r.defs)} «{r.etq}»",
+              ", ".join(r.defs))
+
+
+def _comprobar_recepcion(r: _Revision) -> None:
+    r.n.mensaje = _mensaje(r)
+
+
+def _comprobar_borde(r: _Revision) -> None:
+    n = r.n
+    n.adjunto = r.el.get("attachedToRef")
+    n.interrumpe = r.el.get("cancelActivity", "true") != "false"
+    if _espera_temporizador_o_mensaje(r):
+        return
+    if r.defs == ["errorEventDefinition"]:
+        n.error_code = _error_referido(r, None)
+        n.interrumpe = True
+        return
+    r.mal("boundary_unsupported", f"evento de borde «{r.etq}» con {', '.join(r.defs) or 'ninguna definición'}",
+          ", ".join(r.defs))
+
+
+def _comprobar_llamada(r: _Revision) -> None:
+    r.n.llamado = (r.el.get("calledElement") or "").strip() or None
+    if not r.n.llamado:
+        r.mal("call_without_target", f"la llamada «{r.etq}» no dice a qué proceso (calledElement)")
+
+
+#: Lo propio de cada tipo de elemento; el resto de tipos no tiene comprobación propia.
+_COMPROBAR_POR_TIPO = {
+    "endEvent": _comprobar_fin,
+    "intermediateCatchEvent": _comprobar_captura,
+    "intermediateThrowEvent": _comprobar_lanzamiento,
+    "receiveTask": _comprobar_recepcion,
+    "boundaryEvent": _comprobar_borde,
+    "callActivity": _comprobar_llamada,
+}
+
+
+def _es_objeto_json(texto: str) -> bool:
+    try:
+        return isinstance(json.loads(texto), dict)
+    except ValueError:
+        return False
+
+
+def _reintentos_validos(texto: str) -> bool:
+    try:
+        return 0 <= int(texto) <= 20
+    except ValueError:
+        return False
+
+
+def _comprobar_accion(r: _Revision) -> None:
+    from app.services.bpmn_acciones import ACCIONES
+    ext, etq = r.n.ext, r.etq
+    if ext["action"].strip() not in ACCIONES:
+        r.mal("unknown_action", f"acción desconocida «{ext['action']}» en «{etq}»", ext["action"][:60])
+    if ext.get("actionConfig") and not _es_objeto_json(ext["actionConfig"]):
+        r.mal("bad_action_config", f"actionConfig de «{etq}» no es un objeto JSON")
+
+
+def _comprobar_extensiones(r: _Revision) -> None:
+    """Los atributos de extensión: acción automática, formulario, plazo y reintentos."""
+    n, ext, etq = r.n, r.n.ext, r.etq
+    if n.tipo in AUTOMATICOS and ext.get("action"):
+        _comprobar_accion(r)
+    if ext.get("formFields"):
+        try:
+            n.formulario = leer_formulario(ext["formFields"])
+        except (ValueError, TypeError):
+            r.mal("bad_form", f"formulario no válido en «{etq}»")
+    if ext.get("dueIn") and _duracion(ext["dueIn"].strip()) is None:
+        r.mal("invalid_due", f"plazo (dueIn) no válido en «{etq}»: {ext['dueIn']}", ext["dueIn"][:40])
+    if ext.get("retries") and not _reintentos_validos(ext["retries"]):
+        r.mal("bad_retries", f"reintentos no válidos en «{etq}» (0-20)")
 
 
 def _comprobar(el, n: Nodo, defs: list, mensajes: dict, errores: dict, problemas: list, avisos: list) -> None:
     """Lo que el motor sabe hacer con este elemento, o el problema que lo impide."""
-    tipo, etq = n.tipo, _etiqueta(n)
-
-    def mal(code, texto, extra=None):
-        problemas.append(Problema(code, texto, etq, extra))
-
-    if tipo not in _SOPORTADOS:
-        mal("unsupported_element", f"{tipo} «{etq}»", tipo)
+    r = _Revision(el, n, defs, mensajes, errores, problemas)
+    if not _soportado(r):
         return
-    if tipo == "subProcess" and el.get("triggeredByEvent") == "true":
-        mal("unsupported_element", f"subproceso de evento «{etq}»", "eventSubProcess")
-        return
-    if any(_local(c.tag) in ("multiInstanceLoopCharacteristics", "standardLoopCharacteristics") for c in el):
-        mal("unsupported_element", f"actividad múltiple o en bucle «{etq}»", "loop")
-    if "compensateEventDefinition" in defs or el.get("isForCompensation") == "true":
-        mal("unsupported_element", f"compensación «{etq}»", "compensation")
-        return
-
-    def temporizador() -> Optional[tuple]:
-        timer = el.find(f"{_NS}timerEventDefinition")
-        dur, fecha = timer.find(f"{_NS}timeDuration"), timer.find(f"{_NS}timeDate")
-        if timer.find(f"{_NS}timeCycle") is not None:
-            mal("invalid_timer", f"temporizador cíclico «{etq}»: no se soporta")
-            return None
-        if dur is not None and dur.text and _duracion(dur.text.strip()) is not None:
-            return ("duration", dur.text.strip())
-        if fecha is not None and fecha.text and _fecha(fecha.text.strip()) is not None:
-            return ("date", fecha.text.strip())
-        mal("invalid_timer", f"temporizador sin duración ni fecha válidas «{etq}»")
-        return None
-
-    def mensaje() -> Optional[str]:
-        d = el.find(f"{_NS}messageEventDefinition")
-        ref = d.get("messageRef") if d is not None else el.get("messageRef")
-        nombre = mensajes.get(ref) if ref else None
-        if not nombre:
-            mal("message_without_name", f"«{etq}» espera un mensaje sin nombre (messageRef)")
-        return nombre
-
-    if tipo == "endEvent":
-        n.terminar = "terminateEventDefinition" in defs
-        if "errorEventDefinition" in defs:
-            d = el.find(f"{_NS}errorEventDefinition")
-            n.error_code = errores.get(d.get("errorRef")) if d.get("errorRef") else "error"
-        otras = [d for d in defs if d not in ("terminateEventDefinition", "errorEventDefinition")]
-        if otras or len(defs) > 1:
-            mal("end_with_definition", f"endEvent con {', '.join(defs)} «{etq}»", ", ".join(otras or defs))
-    elif tipo == "intermediateCatchEvent":
-        if defs == ["timerEventDefinition"]:
-            n.temporizador = temporizador()
-        elif defs == ["messageEventDefinition"]:
-            n.mensaje = mensaje()
-        else:
-            mal("catch_without_timer", f"intermediateCatchEvent sin temporizador ni mensaje «{etq}»")
-    elif tipo == "intermediateThrowEvent" and defs:
-        mal("throw_with_definition", f"intermediateThrowEvent con {', '.join(defs)} «{etq}»", ", ".join(defs))
-    elif tipo == "receiveTask":
-        n.mensaje = mensaje()
-    elif tipo == "boundaryEvent":
-        n.adjunto = el.get("attachedToRef")
-        n.interrumpe = el.get("cancelActivity", "true") != "false"
-        if defs == ["timerEventDefinition"]:
-            n.temporizador = temporizador()
-        elif defs == ["messageEventDefinition"]:
-            n.mensaje = mensaje()
-        elif defs == ["errorEventDefinition"]:
-            d = el.find(f"{_NS}errorEventDefinition")
-            n.error_code = errores.get(d.get("errorRef")) if d.get("errorRef") else None
-            n.interrumpe = True
-        else:
-            mal("boundary_unsupported", f"evento de borde «{etq}» con {', '.join(defs) or 'ninguna definición'}",
-                ", ".join(defs))
-    elif tipo == "callActivity":
-        n.llamado = (el.get("calledElement") or "").strip() or None
-        if not n.llamado:
-            mal("call_without_target", f"la llamada «{etq}» no dice a qué proceso (calledElement)")
-    if tipo in AUTOMATICOS and n.ext.get("action"):
-        from app.services.bpmn_acciones import ACCIONES
-        if n.ext["action"].strip() not in ACCIONES:
-            mal("unknown_action", f"acción desconocida «{n.ext['action']}» en «{etq}»", n.ext["action"][:60])
-        if n.ext.get("actionConfig"):
-            try:
-                if not isinstance(json.loads(n.ext["actionConfig"]), dict):
-                    raise ValueError
-            except ValueError:
-                mal("bad_action_config", f"actionConfig de «{etq}» no es un objeto JSON")
-    if n.ext.get("formFields"):
-        try:
-            n.formulario = leer_formulario(n.ext["formFields"])
-        except (ValueError, TypeError):
-            mal("bad_form", f"formulario no válido en «{etq}»")
-    if n.ext.get("dueIn") and _duracion(n.ext["dueIn"].strip()) is None:
-        mal("invalid_due", f"plazo (dueIn) no válido en «{etq}»: {n.ext['dueIn']}", n.ext["dueIn"][:40])
-    if n.ext.get("retries"):
-        try:
-            if not 0 <= int(n.ext["retries"]) <= 20:
-                raise ValueError
-        except ValueError:
-            mal("bad_retries", f"reintentos no válidos en «{etq}» (0-20)")
+    propio = _COMPROBAR_POR_TIPO.get(n.tipo)
+    if propio is not None:
+        propio(r)
+    _comprobar_extensiones(r)
 
 
 def validar(xml: str) -> dict:
@@ -611,44 +753,66 @@ def esquema(proc_o_texto) -> list:
         return []
 
 
-def _tipar(nombre: str, valor, tipo: str, opciones: Optional[list] = None):
-    """`valor` convertido a `tipo`, o 422 `bpm_variable_tipo_no_valido`."""
-    def mal():
-        return error(422, "bpm_variable_tipo_no_valido", nombre=nombre, tipo=tipo)
+# Cada conversor devuelve el valor ya tipado o lanza ValueError/TypeError (→ 422).
+def _a_texto(valor, opciones):
+    if isinstance(valor, (dict, list)):
+        raise ValueError
+    return str(valor)[:5000]
 
-    if valor is None:
-        return None
+
+def _a_numero(valor, opciones):
+    if isinstance(valor, bool):
+        raise ValueError
+    return float(valor)
+
+
+def _a_entero(valor, opciones):
+    if isinstance(valor, bool) or float(valor) != int(float(valor)):
+        raise ValueError
+    return int(float(valor))
+
+
+_VERDADEROS = ("true", "1", "yes", "si", "sí")
+_FALSOS = ("false", "0", "no")
+
+
+def _a_booleano(valor, opciones):
+    if isinstance(valor, bool):
+        return valor
+    t = str(valor).strip().lower()
+    if t in _VERDADEROS:
+        return True
+    if t in _FALSOS:
+        return False
+    raise ValueError
+
+
+def _a_fecha(valor, opciones):
+    return date.fromisoformat(str(valor)[:10]).isoformat()
+
+
+def _a_opcion(valor, opciones):
+    if opciones and str(valor) not in opciones:
+        raise ValueError
+    return str(valor)
+
+
+_CONVERSORES = {
+    "string": _a_texto, "text": _a_texto, "user": _a_texto,
+    "number": _a_numero, "integer": _a_entero, "boolean": _a_booleano,
+    "date": _a_fecha, "enum": _a_opcion,
+}
+
+
+def _tipar(nombre: str, valor, tipo: str, opciones: Optional[list] = None):
+    """`valor` convertido a `tipo`, o 422 `bpm_variable_tipo_no_valido`. Un tipo desconocido no convierte."""
+    conversor = _CONVERSORES.get(tipo)
+    if valor is None or conversor is None:
+        return valor
     try:
-        if tipo in ("string", "text", "user"):
-            if isinstance(valor, (dict, list)):
-                raise mal()
-            return str(valor)[:5000]
-        if tipo == "number":
-            if isinstance(valor, bool):
-                raise mal()
-            return float(valor)
-        if tipo == "integer":
-            if isinstance(valor, bool) or float(valor) != int(float(valor)):
-                raise mal()
-            return int(float(valor))
-        if tipo == "boolean":
-            if isinstance(valor, bool):
-                return valor
-            t = str(valor).strip().lower()
-            if t in ("true", "1", "yes", "si", "sí"):
-                return True
-            if t in ("false", "0", "no"):
-                return False
-            raise mal()
-        if tipo == "date":
-            return date.fromisoformat(str(valor)[:10]).isoformat()
-        if tipo == "enum":
-            if opciones and str(valor) not in opciones:
-                raise mal()
-            return str(valor)
+        return conversor(valor, opciones)
     except (TypeError, ValueError):
-        raise mal()
-    return valor
+        raise error(422, "bpm_variable_tipo_no_valido", nombre=nombre, tipo=tipo)
 
 
 def tipar_variables(campos: list, variables: dict, *, exigir: bool = False, solo_declaradas: bool = False) -> dict:
@@ -778,12 +942,9 @@ def _valor_de(expr: Optional[str], inst: BPMNInstance, variables: dict):
     return variables.get(nombre)
 
 
-def _asignar(r: _Resolutor, inst: BPMNInstance, n: Nodo, variables: dict) -> dict:
-    """Columnas de asignacion y plazo de un paso humano."""
-    out: dict = {"candidate_role": n.rol}
+def _candidatos_del_paso(r: _Resolutor, inst: BPMNInstance, n: Nodo, variables: dict) -> list[str]:
+    """Tokens `user:`/grupo de los candidatos: usuarios, grupos y, sin rol, la calle como grupo."""
     tokens: list[str] = []
-    if n.ext.get("assignee"):
-        out["assignee_user_id"] = r.usuario(_valor_de(n.ext["assignee"], inst, variables))
     for t in (n.ext.get("candidateUsers") or "").split(","):
         uid = r.usuario(_valor_de(t, inst, variables)) if t.strip() else None
         if uid:
@@ -796,14 +957,29 @@ def _asignar(r: _Resolutor, inst: BPMNInstance, n: Nodo, variables: dict) -> dic
         tok = r.grupo(n.calle)   # calle con el nombre de un grupo de aprobacion o una cola
         if tok:
             tokens.append(tok)
+    return tokens
+
+
+def _plazo_del_paso(inst: BPMNInstance, n: Nodo, variables: dict) -> Optional[datetime]:
+    """`dueIn` (duración) manda; si no, `dueDate` (fecha, admite `${var}`)."""
+    if n.ext.get("dueIn") and _duracion(n.ext["dueIn"].strip()):
+        return _ahora() + _duracion(n.ext["dueIn"].strip())
+    if n.ext.get("dueDate"):
+        return _fecha(str(_valor_de(n.ext["dueDate"], inst, variables) or ""))
+    return None
+
+
+def _asignar(r: _Resolutor, inst: BPMNInstance, n: Nodo, variables: dict) -> dict:
+    """Columnas de asignacion y plazo de un paso humano."""
+    out: dict = {"candidate_role": n.rol}
+    if n.ext.get("assignee"):
+        out["assignee_user_id"] = r.usuario(_valor_de(n.ext["assignee"], inst, variables))
+    tokens = _candidatos_del_paso(r, inst, n, variables)
     if tokens:
         out["candidate_groups"] = ",".join(dict.fromkeys(tokens))[:1000]
-    if n.ext.get("dueIn") and _duracion(n.ext["dueIn"].strip()):
-        out["sla_due_at"] = _ahora() + _duracion(n.ext["dueIn"].strip())
-    elif n.ext.get("dueDate"):
-        f = _fecha(str(_valor_de(n.ext["dueDate"], inst, variables) or ""))
-        if f:
-            out["sla_due_at"] = f
+    plazo = _plazo_del_paso(inst, n, variables)
+    if plazo:
+        out["sla_due_at"] = plazo
     return out
 
 
@@ -935,6 +1111,21 @@ def _fallar(inst: BPMNInstance, codigo: str, motivo: str, **params) -> None:
     inst.ended_at = _ahora()
 
 
+#: Método de `_Corrida` que trata la llegada de una ficha a cada tipo de elemento; los demás, `_entrar_y_seguir`.
+_ENTRADA_POR_TIPO = {
+    **{t: "_entrar_tarea" for t in HUMANOS},
+    **{t: "_entrar_automatico" for t in AUTOMATICOS},
+    "receiveTask": "_entrar_espera_de_mensaje",
+    "intermediateCatchEvent": "_entrar_captura",
+    "endEvent": "_entrar_fin",
+    "exclusiveGateway": "_entrar_compuerta",
+    "inclusiveGateway": "_entrar_compuerta",
+    "parallelGateway": "_entrar_paralela",
+    "subProcess": "_entrar_subproceso",
+    "callActivity": "_entrar_llamada",
+}
+
+
 class _Corrida:
     """Una pasada del motor sobre una instancia: la cola de fichas y lo que hace falta para moverlas."""
 
@@ -1007,59 +1198,83 @@ class _Corrida:
 
     # -- elementos --
     def entrar(self, n: Nodo, flujo: Optional[str]) -> None:
-        db, inst = self.db, self.inst
-        variables = _variables(inst)
-        if n.tipo in HUMANOS or (n.tipo in AUTOMATICOS and not n.accion):
-            extra = {"result": json.dumps({"automatic": False, "tipo": n.tipo})} if n.tipo in AUTOMATICOS else {}
-            if n.es_aprobacion:
-                extra = {"result": json.dumps({**_json(extra.get("result")), "approval": True})}
-            asignacion = _asignar(self.resolutor, inst, n, variables)
-            p = _paso(db, inst, n, "active", wait_kind=ESPERA_TAREA, **asignacion, **extra)
-            if asignacion.get("assignee_user_id"):
-                self.avisos.append((asignacion["assignee_user_id"], p))
-            self.crear_bordes(n)
-        elif n.tipo in AUTOMATICOS:
-            _paso(db, inst, n, "active", wait_kind=ESPERA_TRABAJO, due_at=_ahora(), candidate_role=n.rol,
-                  result=json.dumps({"automatic": True, "action": n.accion}))
-            self.crear_bordes(n)
-        elif n.tipo == "receiveTask" or (n.tipo == "intermediateCatchEvent" and n.mensaje):
-            _paso(db, inst, n, "active", wait_kind=ESPERA_MENSAJE, result=json.dumps({"message": n.mensaje}))
-            self.crear_bordes(n)
-        elif n.tipo == "intermediateCatchEvent":
-            clase, texto = n.temporizador
-            vence = _ahora() + _duracion(texto) if clase == "duration" else _fecha(texto)
-            _paso(db, inst, n, "active", due_at=vence, wait_kind=ESPERA_TEMPORIZADOR)
-        elif n.tipo == "endEvent":
-            _paso(db, inst, n, "completed", **({"result": json.dumps({"error": n.error_code})} if n.error_code else {}))
-            if n.error_code:
-                self.lanzar_error(n.padre, n.error_code, desde=n.id)
-            elif n.terminar:
-                if n.padre is None:
-                    self.cancelar_ambito(None)
-                    inst.status = "completed"
-                    inst.ended_at = _ahora()
-                else:
-                    self.cancelar_ambito(n.padre)
-        elif n.tipo in ("exclusiveGateway", "inclusiveGateway"):
-            if n.tipo == "inclusiveGateway" and len(n.entradas) > 1:
-                self.llegar_a_union(n, flujo)
-                return
-            self.repartir(n)
-        elif n.tipo == "parallelGateway" and len(n.entradas) > 1:
+        """Una ficha llega a `n`: lo que hace depende del tipo de elemento (`_ENTRADA_POR_TIPO`)."""
+        variables = _variables(self.inst)
+        metodo = _ENTRADA_POR_TIPO.get(n.tipo, "_entrar_y_seguir")
+        getattr(self, metodo)(n, flujo, variables)
+
+    def _entrar_tarea(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        """Paso humano (o automático sin acción): queda esperando a una persona."""
+        extra = {"result": json.dumps({"automatic": False, "tipo": n.tipo})} if n.tipo in AUTOMATICOS else {}
+        if n.es_aprobacion:
+            extra = {"result": json.dumps({**_json(extra.get("result")), "approval": True})}
+        asignacion = _asignar(self.resolutor, self.inst, n, variables)
+        p = _paso(self.db, self.inst, n, "active", wait_kind=ESPERA_TAREA, **asignacion, **extra)
+        if asignacion.get("assignee_user_id"):
+            self.avisos.append((asignacion["assignee_user_id"], p))
+        self.crear_bordes(n)
+
+    def _entrar_automatico(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        if not n.accion:
+            self._entrar_tarea(n, flujo, variables)
+            return
+        _paso(self.db, self.inst, n, "active", wait_kind=ESPERA_TRABAJO, due_at=_ahora(), candidate_role=n.rol,
+              result=json.dumps({"automatic": True, "action": n.accion}))
+        self.crear_bordes(n)
+
+    def _entrar_espera_de_mensaje(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        _paso(self.db, self.inst, n, "active", wait_kind=ESPERA_MENSAJE, result=json.dumps({"message": n.mensaje}))
+        self.crear_bordes(n)
+
+    def _entrar_captura(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        """Evento intermedio: espera un mensaje o un temporizador."""
+        if n.mensaje:
+            self._entrar_espera_de_mensaje(n, flujo, variables)
+            return
+        clase, texto = n.temporizador
+        vence = _ahora() + _duracion(texto) if clase == "duration" else _fecha(texto)
+        _paso(self.db, self.inst, n, "active", due_at=vence, wait_kind=ESPERA_TEMPORIZADOR)
+
+    def _entrar_fin(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        """Fin: con error lo lanza; de terminación cancela su ámbito (el proceso entero si no tiene padre)."""
+        _paso(self.db, self.inst, n, "completed", **({"result": json.dumps({"error": n.error_code})} if n.error_code else {}))
+        if n.error_code:
+            self.lanzar_error(n.padre, n.error_code, desde=n.id)
+            return
+        if not n.terminar:
+            return
+        self.cancelar_ambito(n.padre)
+        if n.padre is None:
+            self.inst.status = "completed"
+            self.inst.ended_at = _ahora()
+
+    def _entrar_compuerta(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        if n.tipo == "inclusiveGateway" and len(n.entradas) > 1:
             self.llegar_a_union(n, flujo)
-        elif n.tipo == "subProcess":
-            _paso(db, inst, n, "active", wait_kind=ESPERA_SUBPROCESO)
-            self.crear_bordes(n)
-            self.pendientes.append((n.inicio_interno, None))
-        elif n.tipo == "callActivity":
-            p = _paso(db, inst, n, "active", wait_kind=ESPERA_LLAMADA)
-            self.crear_bordes(n)
-            db.flush()
-            self.llamar(n, p, variables)
-        else:
-            # startEvent, parallelGateway de reparto, throw sin definicion
-            _paso(db, inst, n, "completed")
-            self.salir(n)
+            return
+        self.repartir(n)
+
+    def _entrar_paralela(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        if len(n.entradas) > 1:
+            self.llegar_a_union(n, flujo)
+            return
+        self._entrar_y_seguir(n, flujo, variables)
+
+    def _entrar_subproceso(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        _paso(self.db, self.inst, n, "active", wait_kind=ESPERA_SUBPROCESO)
+        self.crear_bordes(n)
+        self.pendientes.append((n.inicio_interno, None))
+
+    def _entrar_llamada(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        p = _paso(self.db, self.inst, n, "active", wait_kind=ESPERA_LLAMADA)
+        self.crear_bordes(n)
+        self.db.flush()
+        self.llamar(n, p, variables)
+
+    def _entrar_y_seguir(self, n: Nodo, flujo: Optional[str], variables: dict) -> None:
+        """startEvent, parallelGateway de reparto, throw sin definicion: se cumple y sigue."""
+        _paso(self.db, self.inst, n, "completed")
+        self.salir(n)
 
     def repartir(self, n: Nodo) -> None:
         """Salida de una compuerta exclusiva o inclusiva (o union inclusiva ya completa)."""
@@ -1344,9 +1559,8 @@ def exigir_segregacion(db: Session, inst: BPMNInstance, paso: BPMNInstanceStep, 
         raise error(403, "bpm_segregacion_de_funciones")
 
 
-def completar(db: Session, inst: BPMNInstance, paso_id: str, user, variables: Optional[dict] = None,
-              flow_id: Optional[str] = None, flow_ids: Optional[list] = None,
-              error_code: Optional[str] = None) -> BPMNInstance:
+def _paso_a_completar(db: Session, inst: BPMNInstance, paso_id: str, user) -> BPMNInstanceStep:
+    """El paso pendiente que `user` puede completar, o el error que lo impide (404/409/403/segregación)."""
     paso = db.query(BPMNInstanceStep).filter(BPMNInstanceStep.id == paso_id,
                                              BPMNInstanceStep.instance_id == inst.id).first()
     if paso is None:
@@ -1361,6 +1575,42 @@ def completar(db: Session, inst: BPMNInstance, paso_id: str, user, variables: Op
         # lanzó la ejecución no la aprueba), también si se decide desde la bandeja del BPM.
         from app.services.flujos_comunes import en_bpmn
         en_bpmn.antes_de_completar(db, inst, paso, user)
+    return paso
+
+
+def _completar_con_error(db: Session, inst: BPMNInstance, paso: BPMNInstanceStep, n: Nodo, g: Grafo,
+                         corrida: "_Corrida", user, variables: dict, error_code: str) -> BPMNInstance:
+    """Quien confirma una tarea puede decir que fallo: lo captura su borde de error."""
+    if not any(b.error_code in (None, error_code) for b in g.bordes_de(n.id, "errorEventDefinition")):
+        raise error(422, "bpm_error_sin_captura", codigo=error_code)
+    variables = tipar_variables(esquema(_proceso_de(db, inst)), variables)
+    if variables:
+        inst.variables = json.dumps({**_variables(inst), **variables})
+    _anotar(paso, user, {**variables, "error_code": error_code})
+    corrida.lanzar_error(n.padre, error_code, desde=n.id)
+    corrida.avanzar([])
+    _auditar(db, user, "UPDATE", inst, None, {"step": paso.element_id, "error_code": error_code})
+    db.commit()
+    ejecutar_trabajos(db, instancia_id=inst.id)
+    return inst
+
+
+def _salidas_elegidas(paso: BPMNInstanceStep, n: Nodo, flow_id: Optional[str],
+                      flow_ids: Optional[list]) -> Optional[list]:
+    """En una decisión manual, las salidas elegidas (sin repetir); None en otro paso. 422 si no valen."""
+    if paso.wait_kind != ESPERA_DECISION:
+        return None
+    multiple = bool(_json(paso.result).get("multiple"))
+    elegidas = [f for f in (flow_ids or ([flow_id] if flow_id else [])) if f]
+    if not elegidas or any(f not in n.salidas for f in elegidas) or (len(elegidas) > 1 and not multiple):
+        raise error(422, "bpm_elige_salida")
+    return list(dict.fromkeys(elegidas))
+
+
+def completar(db: Session, inst: BPMNInstance, paso_id: str, user, variables: Optional[dict] = None,
+              flow_id: Optional[str] = None, flow_ids: Optional[list] = None,
+              error_code: Optional[str] = None) -> BPMNInstance:
+    paso = _paso_a_completar(db, inst, paso_id, user)
     variables = validar_variables(db, inst.organization_id, variables)
     g = _grafo(db, inst)
     n = g.nodos.get(paso.element_id)
@@ -1368,41 +1618,22 @@ def completar(db: Session, inst: BPMNInstance, paso_id: str, user, variables: Op
         raise error(409, "bpm_paso_fuera_de_diagrama")
     corrida = _Corrida(db, inst, g)
     if error_code:
-        # Quien confirma una tarea puede decir que fallo: lo captura su borde de error.
-        if not any(b.error_code in (None, error_code) for b in g.bordes_de(n.id, "errorEventDefinition")):
-            raise error(422, "bpm_error_sin_captura", codigo=error_code)
-        variables = tipar_variables(esquema(_proceso_de(db, inst)), variables)
-        if variables:
-            inst.variables = json.dumps({**_variables(inst), **variables})
-        _anotar(paso, user, {**variables, "error_code": error_code})
-        corrida.lanzar_error(n.padre, error_code, desde=n.id)
-        corrida.avanzar([])
-        _auditar(db, user, "UPDATE", inst, None, {"step": paso.element_id, "error_code": error_code})
-        db.commit()
-        ejecutar_trabajos(db, instancia_id=inst.id)
-        return inst
-    if paso.wait_kind == ESPERA_DECISION:
-        multiple = bool(_json(paso.result).get("multiple"))
-        elegidas = [f for f in (flow_ids or ([flow_id] if flow_id else [])) if f]
-        if not elegidas or any(f not in n.salidas for f in elegidas) or (len(elegidas) > 1 and not multiple):
-            raise error(422, "bpm_elige_salida")
-        salidas = list(dict.fromkeys(elegidas))
-    else:
-        salidas = None
+        return _completar_con_error(db, inst, paso, n, g, corrida, user, variables, error_code)
+    salidas = _salidas_elegidas(paso, n, flow_id, flow_ids)
     if n.formulario:
         variables = tipar_variables(n.formulario, variables, exigir=True, solo_declaradas=True)
     variables = tipar_variables(esquema(_proceso_de(db, inst)), variables)
     if variables:
         inst.variables = json.dumps({**_variables(inst), **variables})
-    _anotar(paso, user, {**variables, **({"flow_ids": salidas} if salidas else {})})
+    con_salidas = {"flow_ids": salidas} if salidas else {}
+    _anotar(paso, user, {**variables, **con_salidas})
     corrida.cancelar_bordes(n.id)
     if paso.wait_kind == ESPERA_DECISION:
         corrida.salir(n, salidas)
     else:
         corrida.salir(n)
     corrida.avanzar([])
-    _auditar(db, user, "COMPLETE", inst, None, {"step": paso.element_id, "step_id": paso.id,
-                                                **({"flow_ids": salidas} if salidas else {})})
+    _auditar(db, user, "COMPLETE", inst, None, {"step": paso.element_id, "step_id": paso.id, **con_salidas})
     db.commit()
     ejecutar_trabajos(db, instancia_id=inst.id)
     return inst
@@ -1517,6 +1748,35 @@ def reintentar(db: Session, inst: BPMNInstance, paso_id: str, actor) -> BPMNInst
     return inst
 
 
+def _entregar_mensaje(db: Session, paso: BPMNInstanceStep, mensaje: str, user, variables: dict,
+                     grafos: "_Grafos") -> Optional[BPMNInstance]:
+    """Entrega `mensaje` al paso que lo espera; la instancia que lo recibió, o None si ya no aplica."""
+    if _json(paso.result).get("message") != mensaje or paso.status != "active":
+        return None
+    inst = db.query(BPMNInstance).filter(BPMNInstance.id == paso.instance_id).with_for_update().first()
+    if inst is None or inst.status != "running":
+        return None
+    g = grafos.de(inst)
+    n = g.nodos.get(paso.element_id)
+    if n is None:
+        return None
+    variables_t = tipar_variables(esquema(_proceso_de(db, inst)), variables)
+    if variables_t:
+        inst.variables = json.dumps({**_variables(inst), **variables_t})
+    corrida = _Corrida(db, inst, g)
+    _anotar(paso, user, {**variables_t, "message": mensaje})
+    if n.tipo == "boundaryEvent":
+        host = g.nodos[n.adjunto]
+        if n.interrumpe:
+            corrida.interrumpir(host)
+    else:
+        corrida.cancelar_bordes(n.id)
+    corrida.salir(n)
+    corrida.avanzar([])
+    _auditar(db, user, "MESSAGE", inst, None, {"message": mensaje, "step": paso.element_id})
+    return inst
+
+
 def correlacionar(db: Session, mensaje: str, user, *, instancia_id: Optional[str] = None,
                   business_key: Optional[str] = None, variables: Optional[dict] = None) -> list[str]:
     """Entrega un mensaje a las instancias que lo esperan (por instancia o por clave de negocio).
@@ -1537,33 +1797,11 @@ def correlacionar(db: Session, mensaje: str, user, *, instancia_id: Optional[str
     recibidas = []
     grafos = _Grafos(db)
     for paso in q.order_by(BPMNInstanceStep.created_at).all():
-        if _json(paso.result).get("message") != mensaje or paso.status != "active":
-            continue
-        inst = db.query(BPMNInstance).filter(BPMNInstance.id == paso.instance_id).with_for_update().first()
-        if inst is None or inst.status != "running":
-            continue
-        g = grafos.de(inst)
-        n = g.nodos.get(paso.element_id)
-        if n is None:
-            continue
-        variables_t = tipar_variables(esquema(_proceso_de(db, inst)), variables)
-        if variables_t:
-            inst.variables = json.dumps({**_variables(inst), **variables_t})
-        corrida = _Corrida(db, inst, g)
-        _anotar(paso, user, {**variables_t, "message": mensaje})
-        if n.tipo == "boundaryEvent":
-            host = g.nodos[n.adjunto]
-            if n.interrumpe:
-                corrida.interrumpir(host)
-            corrida.salir(n)
-        else:
-            corrida.cancelar_bordes(n.id)
-            corrida.salir(n)
-        corrida.avanzar([])
-        _auditar(db, user, "MESSAGE", inst, None, {"message": mensaje, "step": paso.element_id})
-        recibidas.append(inst.id)
-        db.commit()
-        ejecutar_trabajos(db, instancia_id=inst.id)
+        inst = _entregar_mensaje(db, paso, mensaje, user, variables, grafos)
+        if inst is not None:
+            recibidas.append(inst.id)
+            db.commit()
+            ejecutar_trabajos(db, instancia_id=inst.id)
     if not recibidas:
         raise error(404, "bpm_mensaje_sin_receptor", mensaje=mensaje)
     return recibidas
@@ -1871,6 +2109,121 @@ def escalar_plazos(db: Session) -> int:
 
 # ── Simulacion ──────────────────────────────────────────────────────────────
 
+class _Simulacion:
+    """El recorrido en memoria de `simular`: la cola de fichas, las uniones que esperan y la salida."""
+
+    def __init__(self, g: Grafo, salida: dict, variables: dict, decisiones: dict, max_pasos: int):
+        self.g, self.salida, self.variables, self.decisiones = g, salida, variables, decisiones
+        self.max_pasos = max_pasos
+        self.cola: list[tuple[str, Optional[str]]] = [(g.inicio, None)]
+        self.uniones: dict[str, set] = {}
+        self.pasos = 0
+
+    def anotar(self, n: Nodo) -> None:
+        self.salida["path"].append({"element_id": n.id, "name": n.nombre, "type": n.tipo})
+
+    def salir(self, n: Nodo, flujos=None) -> None:
+        for f in (n.salidas if flujos is None else flujos):
+            self.cola.append((self.g.flujos[f].destino, f))
+
+    def _pedidas(self, n: Nodo) -> list:
+        """Decisión manual (o forzada en `decisiones`): lo pedido que sale de `n`, o el defecto o la primera."""
+        pedido = self.decisiones.get(n.id)
+        elegidas = [f for f in (pedido if isinstance(pedido, list) else [pedido]) if f in n.salidas]
+        return elegidas or [n.defecto or n.salidas[0]]
+
+    def _por_condicion(self, n: Nodo) -> list:
+        flujos = self.g.flujos
+        elegidas = [f for f in n.salidas if f != n.defecto and flujos[f].condicion
+                    and cumple(flujos[f].condicion, self.variables)]
+        return elegidas or ([n.defecto] if n.defecto else [])
+
+    def elegir(self, n: Nodo) -> None:
+        if len(n.salidas) <= 1:
+            self.salir(n)
+            return
+        elegidas = self._pedidas(n) if n.decision or n.id in self.decisiones else self._por_condicion(n)
+        if n.tipo == "exclusiveGateway":
+            elegidas = elegidas[:1]
+        if not elegidas:
+            self.salida["error"] = "no_route"
+            return
+        self.salir(n, elegidas)
+
+    def vivo_dentro(self, ambito: str) -> bool:
+        g = self.g
+        return any(g.dentro(c, ambito) for c, _ in self.cola) or any(g.dentro(u, ambito) for u in self.uniones)
+
+    def llegar_a_union(self, n: Nodo, flujo: Optional[str]) -> None:
+        self.uniones.setdefault(n.id, set()).add(flujo)
+        if n.tipo == "parallelGateway" and set(n.entradas) <= self.uniones[n.id]:
+            self.uniones.pop(n.id)
+            self.anotar(n)
+            self.salir(n)
+        elif n.tipo == "inclusiveGateway" and not any(c == n.id or self.g.alcanza(c, n.id) for c, _ in self.cola):
+            self.uniones.pop(n.id)
+            self.anotar(n)
+            self.elegir(n)
+
+    def terminar_ambito(self, ambito: str) -> None:
+        self.cola[:] = [(c, f) for c, f in self.cola if not self.g.dentro(c, ambito)]
+        for u in [u for u in self.uniones if self.g.dentro(u, ambito)]:
+            self.uniones.pop(u)
+
+    def fin(self, n: Nodo) -> None:
+        if n.error_code:
+            self.salida["error"] = f"bpmn_error:{n.error_code}"
+        elif n.terminar and n.padre is None:
+            self.cola.clear()
+            self.uniones.clear()
+        elif n.terminar:
+            self.terminar_ambito(n.padre)
+        if n.padre and self.salida["error"] is None and not self.vivo_dentro(n.padre):
+            self.salir(self.g.nodos[n.padre])
+
+    def visitar(self, n: Nodo) -> None:
+        """Un elemento al que llega la ficha (no una unión)."""
+        self.anotar(n)
+        if n.tipo == "endEvent":
+            self.fin(n)
+        elif n.tipo == "subProcess":
+            self.cola.append((n.inicio_interno, None))
+        elif n.tipo in ("exclusiveGateway", "inclusiveGateway"):
+            self.elegir(n)
+        else:
+            if n.tipo in AUTOMATICOS and n.accion:
+                self.salida["actions"].append({"element_id": n.id, "action": n.accion})
+            self.salir(n)
+
+    def vaciar_cola(self) -> None:
+        while self.cola and self.salida["error"] is None:
+            self.pasos += 1
+            if self.pasos > self.max_pasos:
+                self.salida["error"] = "loop_limit"
+                break
+            nid, flujo = self.cola.pop(0)
+            n = self.g.nodos[nid]
+            if n.tipo in ("parallelGateway", "inclusiveGateway") and len(n.entradas) > 1:
+                self.llegar_a_union(n, flujo)
+            else:
+                self.visitar(n)
+
+    def correr(self) -> None:
+        while True:
+            self.vaciar_cola()
+            # Una union inclusiva espera mientras quede algo que pueda llegar; al vaciarse la cola, pasa.
+            inclusivas = [u for u in self.uniones if self.g.nodos[u].tipo == "inclusiveGateway"]
+            if not inclusivas or self.salida["error"] is not None:
+                break
+            self.anotar(self.g.nodos[inclusivas[0]])
+            self.uniones.pop(inclusivas[0])
+            self.elegir(self.g.nodos[inclusivas[0]])
+
+    def atascos(self) -> list:
+        return [{"element_id": uid, "name": self.g.nodos[uid].nombre, "arrived": len(llegados),
+                 "expected": len(self.g.nodos[uid].entradas)} for uid, llegados in self.uniones.items()]
+
+
 def simular(xml: str, variables: Optional[dict] = None, decisiones: Optional[dict] = None,
             max_pasos: int = 500) -> dict:
     """Recorre el diagrama en memoria, sin tocar la base: para probar antes de publicar.
@@ -1887,94 +2240,9 @@ def simular(xml: str, variables: Optional[dict] = None, decisiones: Optional[dic
               "path": [], "completed": False, "stuck": [], "actions": [], "error": None}
     if g.problemas:
         return salida
-    variables = dict(variables or {})
-    decisiones = decisiones or {}
-    cola: list[tuple[str, Optional[str]]] = [(g.inicio, None)]
-    uniones: dict[str, set] = {}
-    pasos = 0
-
-    def anotar(n: Nodo) -> None:
-        salida["path"].append({"element_id": n.id, "name": n.nombre, "type": n.tipo})
-
-    def salir(n: Nodo, flujos=None) -> None:
-        for f in (n.salidas if flujos is None else flujos):
-            cola.append((g.flujos[f].destino, f))
-
-    def elegir(n: Nodo) -> None:
-        if len(n.salidas) <= 1:
-            salir(n)
-            return
-        if n.decision or n.id in decisiones:
-            pedido = decisiones.get(n.id)
-            elegidas = [f for f in (pedido if isinstance(pedido, list) else [pedido]) if f in n.salidas]
-            elegidas = elegidas or [n.defecto or n.salidas[0]]
-        else:
-            elegidas = [f for f in n.salidas if f != n.defecto and g.flujos[f].condicion
-                        and cumple(g.flujos[f].condicion, variables)]
-            elegidas = elegidas or ([n.defecto] if n.defecto else [])
-        if n.tipo == "exclusiveGateway":
-            elegidas = elegidas[:1]
-        if not elegidas:
-            salida["error"] = "no_route"
-            return
-        salir(n, elegidas)
-
-    def vivo_dentro(ambito: str) -> bool:
-        return any(g.dentro(c, ambito) for c, _ in cola) or any(g.dentro(u, ambito) for u in uniones)
-
-    while True:
-        while cola and salida["error"] is None:
-            pasos += 1
-            if pasos > max_pasos:
-                salida["error"] = "loop_limit"
-                break
-            nid, flujo = cola.pop(0)
-            n = g.nodos[nid]
-            if n.tipo in ("parallelGateway", "inclusiveGateway") and len(n.entradas) > 1:
-                uniones.setdefault(n.id, set()).add(flujo)
-                if n.tipo == "parallelGateway" and set(n.entradas) <= uniones[n.id]:
-                    uniones.pop(n.id)
-                    anotar(n)
-                    salir(n)
-                elif n.tipo == "inclusiveGateway" and not any(c == n.id or g.alcanza(c, n.id) for c, _ in cola):
-                    uniones.pop(n.id)
-                    anotar(n)
-                    elegir(n)
-                continue
-            anotar(n)
-            if n.tipo == "endEvent":
-                if n.error_code:
-                    salida["error"] = f"bpmn_error:{n.error_code}"
-                elif n.terminar and n.padre is None:
-                    cola.clear()
-                    uniones.clear()
-                elif n.terminar:
-                    cola[:] = [(c, f) for c, f in cola if not g.dentro(c, n.padre)]
-                    for u in [u for u in uniones if g.dentro(u, n.padre)]:
-                        uniones.pop(u)
-                if n.padre and salida["error"] is None and not vivo_dentro(n.padre):
-                    salir(g.nodos[n.padre])
-                continue
-            if n.tipo == "subProcess":
-                cola.append((n.inicio_interno, None))
-                continue
-            if n.tipo in ("exclusiveGateway", "inclusiveGateway"):
-                elegir(n)
-                continue
-            if n.tipo in AUTOMATICOS and n.accion:
-                salida["actions"].append({"element_id": n.id, "action": n.accion})
-            salir(n)
-        # Una union inclusiva espera mientras quede algo que pueda llegar; al vaciarse la cola, pasa.
-        inclusivas = [u for u in uniones if g.nodos[u].tipo == "inclusiveGateway"]
-        if not inclusivas or salida["error"] is not None:
-            break
-        anotar(g.nodos[inclusivas[0]])
-        uniones.pop(inclusivas[0])
-        elegir(g.nodos[inclusivas[0]])
-    for uid, llegados in uniones.items():
-        u = g.nodos[uid]
-        salida["stuck"].append({"element_id": uid, "name": u.nombre, "arrived": len(llegados),
-                                "expected": len(u.entradas)})
+    sim = _Simulacion(g, salida, dict(variables or {}), decisiones or {}, max_pasos)
+    sim.correr()
+    salida["stuck"].extend(sim.atascos())
     salida["completed"] = not salida["stuck"] and salida["error"] is None
     return salida
 

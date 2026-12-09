@@ -172,14 +172,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/bpm/flujos/grafo.py", "_capas"): 13,
     ("app/services/bpm/flujos/grafo.py", "a_bpmn"): 25,
     ("app/services/bpm/flujos/registro.py", "sincronizar_origen"): 11,
-    ("app/services/bpmn_engine.py", "_asignar"): 12,
-    ("app/services/bpmn_engine.py", "_comprobar"): 37,
-    ("app/services/bpmn_engine.py", "_tipar"): 17,
-    ("app/services/bpmn_engine.py", "completar"): 14,
-    ("app/services/bpmn_engine.py", "correlacionar"): 11,
-    ("app/services/bpmn_engine.py", "entrar"): 16,
-    ("app/services/bpmn_engine.py", "leer"): 32,
-    ("app/services/bpmn_engine.py", "simular"): 28,
     ("app/services/bpmn_gobierno.py", "suprimir"): 12,
     ("app/services/budgets_service.py", "_preparar_linea"): 12,
     ("app/services/budgets_service.py", "_real_mensual"): 15,
@@ -414,5 +406,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 1531  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 1443  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 42
