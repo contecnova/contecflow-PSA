@@ -184,6 +184,14 @@ la propia empresa (`stt/hub_stt.py`). RGPD: en reuniones sin STT externo permiti
 lo confidencial sigue sin salir a vectores externos (D6). Gasto: los vectores de un proveedor de IA quedan en
 `ai_usage_logs` (módulo `vectores`) y suman al tope diario. Vigilante: `tests/test_ia_agnostica_vigilante.py`.
 
+**Capacidades, privilegios y SoD (PENDIENTE 59, 09-12-2026, sin migración).** Revisión medida de toda la API
+(`scripts/revision_de_privilegios.py`, vigilante `tests/test_revision_de_privilegios_2026_12_09.py`): 3 168 pares;
+129 escrituras sin capacidad, todas con control de objeto; 55 lecturas sensibles abiertas (23 huecos); 70
+aprobaciones, 40 con «quien pide no aprueba» y 7 huecos de SoD. Privilegios: sin cambios; los 30 huecos quedan como
+decisión pendiente (cambian quién ve o aprueba), con su recomendación en `docs/seguridad/guardas_por_capacidad.md`.
+RGPD: dos de los huecos son datos de personas (IP y anomalías de acceso del SOC, rendimiento por agente) y uno es
+el trámite de la propia solicitud RGPD. BPM: sin cambios de flujo.
+
 **Caminos de `TenantSession.execute` (PENDIENTE 58, 09-12-2026, sin migración).** Aislamiento: 16 caminos (14 que
 alcanzaban otra empresa sin RLS debajo y 2 sin contexto que no cerraban: lecturas Core en alias/JOIN/subconsulta/EXISTS/UNION, INSERT y UPDATE
 masivos fuera de la empresa, recarga de un objeto fabricado, sesión de otra fábrica) cerrados y con un

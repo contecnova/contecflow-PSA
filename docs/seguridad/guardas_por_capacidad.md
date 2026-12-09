@@ -234,3 +234,45 @@ Barridos (recuentos comentados en cada test):
 | `tarifas.gestionar` | admin, pm, team_lead, hr | 9 |
 | `traduccion.administrar` | admin | 5 |
 | `traduccion.usar` | admin, pm, team_lead, hr, employee | 13 |
+
+## Revisión del 09-12-2026: capacidades, privilegios y SoD de toda la API (PENDIENTE 59)
+
+Medido con `scripts/revision_de_privilegios.py`, que importa la aplicación y recorre cada par (método, ruta) de `/api/`
+con su grafo de dependencias resuelto por FastAPI (las del router incluidas). Vigilante:
+`tests/test_revision_de_privilegios_2026_12_09.py`: todo lo que el script encuentra tiene que estar en
+`scripts/privilegios_clasificados.py` con su motivo (comprobado leyendo el cuerpo o el servicio de cada ruta), y no
+puede sobrar ninguna entrada.
+
+**Medida (09-12-2026).** 3 168 pares (v1 y v2): 2 352 por capacidad, 15 de superadmin, 129 del portal, 81 anónimas
+declaradas (`sesion_de_sistema`), 561 solo con sesión y 30 sin dependencia de identidad (anónimas con credencial
+propia). Por clave única (sin el prefijo de versión):
+
+| Revisión | Resultado |
+|---|---|
+| Escrituras (POST/PUT/PATCH/DELETE) | 1 882 pares; 1 612 con capacidad |
+| Escrituras sin capacidad | 129 claves, todas con control de objeto o credencial propia: lo propio (ausencias, gastos, imputaciones, cuenta, MFA, mensajes), alcance (ticket, tarea, conversación, proyecto con `puede_gestionar`), evaluador, o anónimas con credencial (SCIM, OAuth, cierre de sesión del portal, voto de la KB, registro de errores). Ninguna sin control |
+| Lecturas de tema sensible con audiencia que incluye empleado o subcontratado (o solo sesión) | 55; 32 justificadas (lo propio, metadatos, control en el cuerpo) y **23 huecos** |
+| Aprobaciones (último segmento: aprobar, rechazar, decidir, revisar, firmar, aceptar, confirmar, certificar) | 70; 40 alcanzan la regla «quien pide no aprueba» (`exigir_que_no_sea_suyo`, `exigir_segregacion` o la comparación en línea); 23 sin solicitante interno (decide un tercero, la IA o el sistema, o firma la propia persona) y **7 huecos** |
+
+**Huecos medidos: decisión pendiente** (cambian quién puede ver o aprobar algo; no están en `docs/DECISIONES.md`, así
+que no se aplican; cada uno con su recomendación en `scripts/privilegios_clasificados.py`):
+
+| Hueco | Hoy | Recomendado |
+|---|---|---|
+| SOC (`/security-observability/soc/*`, 12 lecturas): incidentes, detecciones, anomalías de acceso, IP | cualquier sesión, sin pantalla que lo lea; sus escrituras ya piden `soc.administrar` | `soc.administrar` |
+| Políticas y atributos ABAC (`/abac/policies`, `/abac/policies/{id}`, `/abac/attribute-definitions`) | cualquier sesión, sin pantalla | `gobierno.administrar` |
+| Tarifas (`/rate-cards`, `/rate-cards/{id}`, `/rate-cards/effective`) | cualquier sesión; la pantalla es de Ajustes (`tarifas.config`) | `tarifas.gestionar` |
+| Hitos de rentabilidad (`/profitability/{id}/milestones`) | cualquier sesión; las pantallas piden `finanzas.gestionar` | `finanzas.gestionar` |
+| Rendimiento por agente (`/sd/metrics/agent-performance`) | cualquiera del service desk (el widget lo puede poner cualquiera) | `sd.gestionar` |
+| Sesiones de voz (`/sd/voice/sessions`, detalle) | cualquier sesión; sus acciones piden `sd.administrar` | `sd.administrar` |
+| Histórico 360 de una persona (`/performance/users/{id}/360-history`) | cualquier PM o jefe de equipo | `_can_view_subject`, como el resto del módulo |
+| Aceptar la discrepancia de una factura de ALM | quien la registró puede aceptarla | `exigir_que_no_sea_suyo` |
+| Aprobar una línea base de software (catálogo e instancia) | quien la crea la aprueba (las excepciones ya lo impiden) | `exigir_que_no_sea_suyo` con `created_by` |
+| Aceptar o rechazar un entregable | no se guarda quién lo entregó | guardar `delivered_by` y aplicar la regla |
+| Aprobar el análisis de causa de un problema | lo aprueba su responsable (`owner_user_id`) | `exigir_que_no_sea_suyo` |
+| Rechazar una solicitud RGPD | el administrador puede rechazar la suya | que la tramite otra persona |
+
+Al decidir uno, se corrige la ruta en origen, sale de `privilegios_clasificados.py` y el vigilante lo comprueba.
+
+Comprobaciones mixtas «propietario o rol» en el cuerpo (18 en `app/api`, p. ej. competencias y certificaciones
+propias o RRHH/admin): siguen como control de objeto, tal como se decidió el 23-11-2026 (arriba).

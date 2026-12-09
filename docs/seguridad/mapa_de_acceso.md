@@ -16,6 +16,7 @@ API FastAPI síncrona (SQLAlchemy ORM, `def` en el threadpool) con multiempresa 
    - por **permisos por proyecto** (`app/core/permisos_de_proyecto.py`);
    - **ABAC** en modo fail-open: dependencia global del router (`abac_dependency.py`) más 260 llamadas `enforce_abac(...)` en los endpoints;
    - **matriz GRC** de denegación aditiva (`grc_enforce.py`), que también es dependencia global.
+   - **revisión medida** de guardas, lecturas sensibles y SoD de todas las rutas (PENDIENTE 59): `scripts/revision_de_privilegios.py` y su vigilante `tests/test_revision_de_privilegios_2026_12_09.py`; resultado y decisiones pendientes en [guardas_por_capacidad.md](guardas_por_capacidad.md) §«Revisión del 09-12-2026».
 5. **Transversales** (`app/main.py`):
    - CSRF por Origin/Referer, con doble envío opcional;
    - CORS con lista y CORS abierto solo para `/forms/public/`;

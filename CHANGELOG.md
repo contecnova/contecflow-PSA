@@ -159,6 +159,20 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   [docs/CLIENTES_INTERNOS.md §4](docs/CLIENTES_INTERNOS.md).
 - Tests: `tests/test_rotulos_y_asientos_2026_12_09.py` (con dos vigilantes: handler de métrica sin `en_idioma` y estado
   de tarea rotulado sin catálogo).
+## Capacidades, privilegios y SoD: revisión medida de toda la API (PENDIENTE 59, 09-12-2026; sin migración)
+
+- **Nuevo:** `scripts/revision_de_privilegios.py` recorre los 3 168 pares (método, ruta) con su grafo de dependencias y
+  clasifica guardas, escrituras sin capacidad, lecturas sensibles con audiencia amplia y aprobaciones sin «quien pide
+  no aprueba». Vigilante `tests/test_revision_de_privilegios_2026_12_09.py`: nada sin motivo en
+  `scripts/privilegios_clasificados.py`.
+- **Medido:** 129 escrituras sin capacidad, todas con control de objeto o credencial propia; 55 lecturas sensibles
+  abiertas (32 justificadas, 23 huecos); 70 aprobaciones (40 con la regla, 23 sin solicitante interno, 7 huecos).
+- **Sin cambios de permisos:** los 30 huecos (SOC, ABAC, tarifas, hitos de rentabilidad, rendimiento por agente,
+  sesiones de voz, histórico 360; SoD en facturas de ALM, líneas base de software, entregables, análisis de causa y
+  RGPD) cambian quién ve o aprueba algo y quedan como **decisión pendiente** con su recomendación:
+  [docs/seguridad/guardas_por_capacidad.md](docs/seguridad/guardas_por_capacidad.md) §«Revisión del 09-12-2026».
+- GRC: refuerza la revisión de accesos (ISO 27001 A.5.15, A.5.18, A.8.2; SoD A.5.3). Sin datos personales nuevos.
+
 ## Aislamiento entre empresas: todos los caminos de `execute` (PENDIENTE 58, 09-12-2026; sin migración)
 
 - **Antes:** medido en SQLite con un test por camino, 16 caminos de `TenantSession.execute` fallaban (14 alcanzaban otra empresa y 2 no cerraban sin contexto):
