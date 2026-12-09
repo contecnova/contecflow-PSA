@@ -10,6 +10,7 @@ update|status|check|backup|restore`); el modo sin contenedores para programar es
     python scripts/docker_stack.py comprobar                    # controles previos (setup check)
     python scripts/docker_stack.py arrancar [demo|clean|preguntar]
     python scripts/docker_stack.py actualizar                   # setup update
+    python scripts/docker_stack.py reconstruir                  # reinicio tras una actualización (PENDIENTE 53)
     python scripts/docker_stack.py parar
     python scripts/docker_stack.py estado
     python scripts/docker_stack.py limpiar     # docker-clean: borra solo los volúmenes regenerables
@@ -813,6 +814,11 @@ def main(argv: list) -> int:
         comprobar()
     elif orden == "actualizar":
         actualizar()
+    elif orden == "reconstruir":
+        # PENDIENTE 53: reinicio tras instalar una versión desde Configuración (app/services/actualizaciones/
+        # ejecutor.py). Sin traer código ni copia (ya la hizo el ejecutor): reconstruye las imágenes con el código
+        # instalado y levanta el stack (el servicio migrate aplica scripts/migrar.py antes que la API).
+        arrancar("", reconstruir=True, controles=False)
     elif orden == "parar":
         parar()
     elif orden == "limpiar":

@@ -1,0 +1,84 @@
+"""Ajustes del sistema de actualizaciones: una sola lista de valores por defecto. Solo biblioteca estándar.
+
+La aplicación los lee de `settings` (mixin `app/core/config_groups/actualizaciones_config.py`, que toma de aquí
+los valores por defecto) y `scripts/actualizar.py`, que corre en el anfitrión sin la aplicación, del entorno y del
+`.env` de la instalación con `desde_entorno`. Documentados en `.env.example` y docs/DESPLIEGUE.md.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+from typing import Mapping
+
+DEFECTOS: dict[str, object] = {
+    # Origen de las versiones publicadas: API de GitHub Releases del repositorio o carpeta con versiones/<v>/.
+    "ACTUALIZACIONES_ORIGEN": "https://api.github.com/repos/contecnova/contecflow-psa/releases",
+    "ACTUALIZACIONES_TOKEN": "",
+    "ACTUALIZACIONES_PREPUBLICACIONES": False,
+    # Carpeta de trabajo (órdenes, descargas, copias previas, diario y versión instalada). Relativa a la raíz.
+    "ACTUALIZACIONES_DIR": "backups/actualizaciones",
+    # Firmantes permitidos de la instalación (ancla de confianza local; formato allowed_signers).
+    "ACTUALIZACIONES_FIRMANTES": "versiones/firmantes_permitidos",
+    # docker (por defecto, = producción) o local (setup dev / instalación sin Docker).
+    "ACTUALIZACIONES_MODO": "docker",
+    # anfitrion: lo aplica `setup actualizar` / `scripts/actualizar.py vigilar` en el servidor;
+    # proceso: la API lanza el ejecutor en segundo plano al aprobar (solo instalaciones locales).
+    "ACTUALIZACIONES_EJECUTOR": "anfitrion",
+    "ACTUALIZACIONES_CMD_MIGRAR": "",
+    "ACTUALIZACIONES_CMD_REINICIO": "",
+    "ACTUALIZACIONES_URL_SALUD": "",
+    "ACTUALIZACIONES_SALUD_INTENTOS": 30,
+    "ACTUALIZACIONES_SALUD_ESPERA_S": 10,
+    "ACTUALIZACIONES_TIMEOUT_S": 60,
+    "ACTUALIZACIONES_PASO_TIMEOUT_S": 3600,
+    "ACTUALIZACIONES_MAX_MB": 2048,
+    "ACTUALIZACIONES_CONSULTA_CADA_S": 21600,
+    "ACTUALIZACIONES_EXIGIR_CAB": False,
+    "ACTUALIZACIONES_COPIAS_CONSERVAR": 3,
+    "ACTUALIZACIONES_CONSERVAR": ".env,.git,backups,uploads,.venv,venv,frontend/node_modules,logs",
+    "ACTUALIZACIONES_VIGILAR_CADA_S": 60,
+}
+
+
+def _leer_env(ruta: Path) -> dict[str, str]:
+    valores: dict[str, str] = {}
+    try:
+        lineas = ruta.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return valores
+    for linea in lineas:
+        linea = linea.strip()
+        if not linea or linea.startswith("#") or "=" not in linea:
+            continue
+        clave, valor = linea.split("=", 1)
+        valores[clave.strip()] = valor.strip().strip('"').strip("'")
+    return valores
+
+
+def desde_entorno(raiz: Path) -> dict[str, object]:
+    """Ajustes para el ejecutor del anfitrión: entorno, después `.env` de la instalación, después los de fábrica.
+    Incluye `SECRET_KEY` (firma de las órdenes), `BACKEND_URL` y `VERSION`."""
+    env = _leer_env(Path(raiz) / ".env")
+    salida: dict[str, object] = {}
+    for clave in [*DEFECTOS, "SECRET_KEY", "BACKEND_URL", "VERSION"]:
+        bruto = os.environ.get(clave) or env.get(clave)
+        defecto = DEFECTOS.get(clave, "")
+        if bruto is None or bruto == "":
+            salida[clave] = defecto
+        elif isinstance(defecto, bool):
+            salida[clave] = bruto.strip().lower() in ("1", "true", "yes", "si", "sí", "on")
+        elif isinstance(defecto, int):
+            salida[clave] = int(bruto)
+        else:
+            salida[clave] = bruto
+    return salida
+
+
+def de_settings(settings) -> dict[str, object]:
+    """Los mismos ajustes leídos de la configuración de la aplicación."""
+    return {clave: getattr(settings, clave, DEFECTOS.get(clave, ""))
+            for clave in [*DEFECTOS, "SECRET_KEY", "BACKEND_URL", "VERSION"]}
+
+
+def entero(ajustes: Mapping, clave: str) -> int:
+    return int(ajustes.get(clave) or DEFECTOS[clave])
