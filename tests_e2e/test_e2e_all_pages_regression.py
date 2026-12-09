@@ -1,8 +1,11 @@
-"""Regresion E2E amplia de paginas autenticadas.
+"""Regresión E2E amplia de páginas autenticadas.
 
-Objetivo:
-- Recorrer rutas declaradas en App.jsx (sin rutas dinamicas con parametros)
-- Detectar errores de render, errores JS y respuestas 5xx en API
+Recorre todas las rutas estáticas declaradas en `frontend/src/App.tsx` (sin parámetros) y, en
+cada una, comprueba que pinta el contenedor principal y que el navegador no registra errores de
+consola, excepciones ni respuestas 4xx/5xx de la propia aplicación (`conftest.Vigilante`).
+
+09-12-2026 (PENDIENTE 48): leía `App.jsx`, que ya no existe (el frontend es TypeScript): el test
+no recorría nada. Ahora lee `App.tsx` y vigila también las 4xx.
 """
 
 from __future__ import annotations
@@ -10,98 +13,38 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from conftest import BASE_URL
+from conftest import abrir
 
+_APP_FILE = Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.tsx"
+_ROUTE_RE = re.compile(r'<Route\s+path="(?P<path>/[^"]*)"')
 
-_APP_FILE = Path(__file__).resolve().parents[1] / "frontend" / "src" / "App.jsx"
-_ROUTE_RE = re.compile(r'<Route\s+path="(?P<path>/[^\"]*)"')
-
-_SKIP_ROUTES = {
-    "/login",
-    "/reset-password",
-    "/portal",
-    "/403",
-    "/*",
-    "/",
-}
+# Sin sesión de operador o que redirigen: las cubren test_e2e_auth y test_e2e_public_protected_regression.
+_SKIP_ROUTES = {"/login", "/reset-password", "/portal", "/portal/reset-password", "/403", "/", "/approvals/decide"}
 
 
 def _all_static_routes() -> list[str]:
     content = _APP_FILE.read_text(encoding="utf-8")
-    seen: set[str] = set()
     routes: list[str] = []
-
     for m in _ROUTE_RE.finditer(content):
         path = m.group("path")
-        if not path or path in _SKIP_ROUTES:
+        if path in _SKIP_ROUTES or ":" in path or path in routes:
             continue
-        if ":" in path:
-            continue
-        if path in seen:
-            continue
-        seen.add(path)
         routes.append(path)
-
     return routes
 
 
-def _is_benign_console_error(msg: str) -> bool:
-    lowered = msg.lower()
-    return (
-        "favicon" in lowered
-        or "resizeobserver loop" in lowered
-        or "unsupported icon style" in lowered
-    )
+def test_hay_rutas_que_recorrer():
+    """Si el patrón deja de casar con App.tsx, el recorrido quedaría vacío sin avisar."""
+    assert len(_all_static_routes()) > 50
 
 
-def test_all_static_pages_regression(page):
-    routes = _all_static_routes()
+def test_all_static_pages_regression(page, vigilante):
     failures: list[str] = []
-
-    for route in routes:
-        js_errors: list[str] = []
-        page_errors: list[str] = []
-        api_5xx: list[str] = []
-
-        def on_console(message):
-            if message.type == "error":
-                txt = message.text or ""
-                if not _is_benign_console_error(txt):
-                    js_errors.append(txt)
-
-        def on_page_error(exc):
-            page_errors.append(str(exc))
-
-        def on_response(res):
-            url = res.url or ""
-            if "/api/v1/" in url and res.status >= 500:
-                api_5xx.append(f"{res.status} {url}")
-
-        page.on("console", on_console)
-        page.on("pageerror", on_page_error)
-        page.on("response", on_response)
-
-        page.goto(f"{BASE_URL}{route}")
-        page.wait_for_load_state("domcontentloaded")
-        page.wait_for_timeout(1000)
-
+    for route in _all_static_routes():
+        abrir(page, route, vigilante, espera_ms=800)
         body_text = page.locator("body").inner_text().strip()
         has_main = page.locator("main, #main-content").count() > 0
-
         if not body_text or not has_main:
-            failures.append(f"{route}: vista vacia o sin contenedor principal")
-
-        if page_errors:
-            failures.append(f"{route}: pageerror -> {' | '.join(page_errors[:3])}")
-
-        if js_errors:
-            failures.append(f"{route}: console.error -> {' | '.join(js_errors[:3])}")
-
-        if api_5xx:
-            failures.append(f"{route}: api 5xx -> {' | '.join(api_5xx[:3])}")
-
-        page.remove_listener("console", on_console)
-        page.remove_listener("pageerror", on_page_error)
-        page.remove_listener("response", on_response)
-
+            failures.append(f"{route}: vista vacía o sin contenedor principal")
+    vigilante.comprobar()
     assert not failures, "\n" + "\n".join(failures)

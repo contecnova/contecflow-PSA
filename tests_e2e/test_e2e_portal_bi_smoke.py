@@ -1,19 +1,9 @@
 """Smoke E2E: portal multi-proyecto + BI click-to-filter."""
 import uuid
-import sys
-from pathlib import Path
-from sqlalchemy import or_
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-if str(REPO_ROOT) not in sys.path:
-    sys.path.insert(0, str(REPO_ROOT))
-
 from conftest import BASE_URL, ADMIN_PASS, E2E_ORG, E2E_MOTIVO, _elegir_empresa_si_superadmin
-from app.db.session import SessionLocal
-from app.models.user import User, UserRole, UserStatus
-from app.core.security import get_password_hash
 
 
 PROJECT_PAYLOAD_BASE = {
@@ -43,32 +33,12 @@ def _create_project(api, token: str, suffix: str) -> str:
 
 
 def _ensure_admin_user() -> None:
+    """09-12-2026 (PENDIENTE 48): antes creaba o reescribía el admin (y su contraseña) directamente en la base, lo que
+    exigía la base al alcance del navegador de pruebas (no lo está con `setup demo` en Docker) y tocaba datos sin
+    rastro en la cadena de auditoría. El admin lo deja el setup con la contraseña del `.env`
+    (scripts/sincronizar_contrasenas_demo.py): aquí solo se exige que esté configurada."""
     if not ADMIN_PASS:
         pytest.skip("ADMIN_PASS env var not configured for E2E smoke")
-    db = SessionLocal()
-    try:
-        admin = db.query(User).filter(or_(User.username == "admin", User.email == "admin@contecflow.com")).first()
-        if admin:
-            admin.username = "admin"
-            admin.email = "admin@contecflow.com"
-            admin.is_active = True
-            admin.status = UserStatus.active
-            admin.role = UserRole.admin
-            admin.hashed_password = get_password_hash(ADMIN_PASS)
-        else:
-            admin = User(
-                username="admin",
-                email="admin@contecflow.com",
-                full_name="Admin Smoke",
-                role=UserRole.admin,
-                status=UserStatus.active,
-                is_active=True,
-                hashed_password=get_password_hash(ADMIN_PASS),
-            )
-            db.add(admin)
-        db.commit()
-    finally:
-        db.close()
 
 
 def _login_backoffice(page):
@@ -76,15 +46,15 @@ def _login_backoffice(page):
     page.wait_for_load_state("domcontentloaded")
 
     user_input = page.locator(
-        '#login-user, input[name="username"], input[autocomplete="username"], '
-        'input[type="text"], input[type="email"]'
+        # 09-12-2026 (PENDIENTE 48): ids actuales del login. Nada de `input[type="text"]`: el primero del
+        # formulario es el campo trampa anti-bots (oculto) y rellenarlo hace que el servidor rechace la entrada.
+        '#login_username, input[autocomplete="username"]'
     ).first
     pass_input = page.locator(
-        '#login-pass, input[name="password"], input[autocomplete="current-password"], input[type="password"]'
+        '#login_password, input[autocomplete="current-password"]'
     ).first
 
-    if user_input.count() == 0 or pass_input.count() == 0:
-        pytest.skip("Login UI no disponible en entorno E2E actual")
+    user_input.wait_for(state="visible", timeout=15000)
 
     user_input.fill('admin')
     pass_input.fill(ADMIN_PASS)

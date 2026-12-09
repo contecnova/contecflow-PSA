@@ -9,21 +9,26 @@ Uso:
 Variables de entorno (todas obligatorias para que los E2E corran):
     BASE_URL       URL del frontend (default: http://localhost:3000)
     ADMIN_USER     Usuario admin (default: admin)
-    ADMIN_PASS     Contraseña admin — sin default, se exige por env var
+    ADMIN_PASS     Contraseña admin (si falta, SUPERADMIN_PASSWORD; `admin` es el superadmin)
     HEADLESS       Modo headless (default: true)
     E2E_ORG        Empresa que elige el superadmin tras entrar (id o slug; default: la primera
                    activa). 30-11-2026 (docs/seguridad/multitenant.md §7): el superadmin solo ve
                    datos de una empresa elegida, con motivo; sin ella, cada pantalla da 409.
     E2E_MOTIVO     Motivo de esa elección (queda en la auditoría de la empresa)
 """
+import functools
+import json
 import os
+import subprocess
+from pathlib import Path
 import pytest
 from playwright.sync_api import Page
 
 BASE_URL   = os.getenv("BASE_URL",   "http://localhost:3000")
 ADMIN_USER = os.getenv("ADMIN_USER", "admin")
 # Sin fallback hardcoded — si no se setea, los tests E2E se skipean.
-ADMIN_PASS = os.getenv("ADMIN_PASS") or os.getenv("DEFAULT_USER_PASSWORD")
+# 09-12-2026 (PENDIENTE 48): `admin` es el superadmin y entra con SUPERADMIN_PASSWORD, no con la contraseña demo.
+ADMIN_PASS = os.getenv("ADMIN_PASS") or os.getenv("SUPERADMIN_PASSWORD")
 E2E_ORG    = os.getenv("E2E_ORG") or None
 E2E_MOTIVO = os.getenv("E2E_MOTIVO", "Pruebas E2E automáticas")
 
@@ -72,18 +77,24 @@ def _try_login(page: Page) -> bool:
     page.wait_for_load_state("domcontentloaded")
 
     user_input = page.locator(
-        '#login-user, input[name="username"], input[autocomplete="username"], '
-        'input[type="text"], input[type="email"]'
+        # 09-12-2026 (PENDIENTE 48): ids actuales del login. Nada de `input[type="text"]`: el primero del
+        # formulario es el campo trampa anti-bots (oculto) y rellenarlo hace que el servidor rechace la entrada.
+        '#login_username, input[autocomplete="username"]'
     ).first
     pass_input = page.locator(
-        '#login-pass, input[name="password"], input[autocomplete="current-password"], input[type="password"]'
+        '#login_password, input[autocomplete="current-password"]'
     ).first
     submit_btn = page.locator(
         'button[type="submit"], button:has-text("Iniciar"), button:has-text("Login"), '
         'button:has-text("Entrar"), button:has-text("Sign in")'
     ).first
 
-    if user_input.count() == 0 or pass_input.count() == 0:
+    try:
+        # La pantalla la pinta React después de `domcontentloaded`: `count()` no espera y daba 0.
+        user_input.wait_for(state="visible", timeout=15000)
+    except Exception:  # noqa: BLE001 - sin formulario de login: lo informa quien llama
+        return False
+    if pass_input.count() == 0:
         return False
 
     user_input.fill(ADMIN_USER)
@@ -94,7 +105,10 @@ def _try_login(page: Page) -> bool:
     else:
         pass_input.press("Enter")
 
-    page.wait_for_timeout(900)
+    try:
+        page.wait_for_url(lambda url: "/login" not in url, timeout=10000)
+    except Exception:  # noqa: BLE001 - se informa abajo: sigue en /login
+        pass
     return "/login" not in page.url
 
 
@@ -143,3 +157,157 @@ def anon_page(browser):
     page = context.new_page()
     yield page
     context.close()
+
+
+# ── Vigilante del navegador (09-12-2026, PENDIENTE 48) ───────────────────────
+# Recoge, en cada pantalla recorrida, los errores de consola, las excepciones de la página y las
+# respuestas 4xx/5xx de la propia aplicación (mismo origen que BASE_URL). Las extensiones del
+# navegador no cuentan (chrome-extension://). Ruido conocido y sin efecto: favicon y el aviso
+# «ResizeObserver loop» de Chromium.
+_RUIDO_DE_CONSOLA = ("favicon", "resizeobserver loop", "chrome-extension://")
+# «Failed to load resource» repite en consola una respuesta que ya se anota con su URL abajo.
+_ECO_DE_RESPUESTA = "failed to load resource: the server responded with a status of"
+
+
+class Vigilante:
+    """Engancha una página y acumula problemas por pantalla (`pantalla(ruta)` cambia la etiqueta)."""
+
+    def __init__(self, page: Page):
+        self.page = page
+        self.ruta = "(inicio)"
+        self.problemas: list[str] = []
+        page.on("console", self._consola)
+        page.on("pageerror", self._excepcion)
+        page.on("response", self._respuesta)
+
+    def pantalla(self, ruta: str) -> None:
+        self.ruta = ruta
+
+    def _consola(self, msg) -> None:
+        if msg.type != "error":
+            return
+        texto = (msg.text or "").strip()
+        bajo = texto.lower()
+        if any(r in bajo for r in _RUIDO_DE_CONSOLA) or _ECO_DE_RESPUESTA in bajo:
+            return
+        self.problemas.append(f"{self.ruta}: consola -> {texto[:300]}")
+
+    def _excepcion(self, exc) -> None:
+        self.problemas.append(f"{self.ruta}: excepción -> {str(exc)[:300]}")
+
+    def _respuesta(self, res) -> None:
+        url = res.url or ""
+        if res.status >= 400 and url.startswith(BASE_URL):
+            self.problemas.append(f"{self.ruta}: {res.status} {res.request.method} {url[len(BASE_URL):][:200]}")
+
+    def comprobar(self) -> None:
+        assert not self.problemas, "Problemas en el navegador:\n" + "\n".join(self.problemas)
+
+
+@pytest.fixture
+def vigilante(page):
+    """Vigilante enganchado a la página autenticada del test (ver `Vigilante`)."""
+    return Vigilante(page)
+
+
+def abrir(page: Page, ruta: str, vigilante: "Vigilante | None" = None, espera_ms: int = 1200) -> None:
+    """Navega a `ruta`, espera a que la pantalla pinte y la etiqueta en el vigilante."""
+    if vigilante is not None:
+        vigilante.pantalla(ruta)
+    page.goto(f"{BASE_URL}{ruta}")
+    page.wait_for_load_state("domcontentloaded")
+    try:
+        page.wait_for_load_state("networkidle", timeout=8000)
+    except Exception:  # noqa: BLE001 - pantallas con sondeo continuo no llegan a «networkidle»
+        pass
+    page.wait_for_timeout(espera_ms)
+
+
+# La API con la sesión del navegador (09-12-2026, PENDIENTE 48): desde el 2026-11 el login ya no devuelve
+# `access_token` (sesión en cookies httpOnly + CSRF de doble envío); los tests que preparaban datos con
+# `Authorization: Bearer` daban 401. Se llama desde la propia página, como hace el cliente.
+_JS_API = """async ({metodo, ruta, cuerpo}) => {
+  const csrf = (document.cookie.match(/(?:^|; )csrf_token=([^;]*)/) || [])[1];
+  const cab = {'Content-Type': 'application/json', ...(csrf ? {'X-CSRF-Token': decodeURIComponent(csrf)} : {})};
+  const r = await fetch('/api/v1' + ruta, {method: metodo, credentials: 'include', headers: cab,
+                                          body: cuerpo === null ? undefined : JSON.stringify(cuerpo)});
+  let datos = null;
+  try { datos = await r.json(); } catch (e) { datos = null; }
+  return {status: r.status, datos};
+}"""
+
+
+def api(page: Page, metodo: str, ruta: str, cuerpo=None) -> dict:
+    """`{status, datos}` de una llamada a `/api/v1<ruta>` con la sesión de `page` (debe estar en BASE_URL)."""
+    return page.evaluate(_JS_API, {"metodo": metodo, "ruta": ruta, "cuerpo": cuerpo})
+
+
+# Textos de la interfaz desde los diccionarios del frontend (09-12-2026, PENDIENTE 48): los tests de los módulos
+# nuevos comprueban títulos en es/en/zh sin copiar los textos al test (nada fijo: si cambia la traducción, cambia
+# aquí solo). Se leen una vez con Node (el mismo que construye el frontend).
+_DICCIONARIOS = Path(__file__).resolve().parents[1] / "frontend" / "src" / "i18n" / "langs"
+_JS_VOLCAR = """const salida = {};
+for (const l of ['es', 'en', 'zh']) salida[l] = (await import(process.argv[1] + '/' + l + '.mjs')).default;
+process.stdout.write(JSON.stringify(salida));"""
+
+
+@functools.lru_cache(maxsize=1)
+def _diccionarios() -> dict:
+    r = subprocess.run(["node", "--input-type=module", "-e", _JS_VOLCAR, str(_DICCIONARIOS)],
+                       capture_output=True, text=True, timeout=120, check=True)
+    return json.loads(r.stdout)
+
+
+def texto(clave: str, idioma: str = "es") -> str:
+    """Texto de `clave` («modulo.clave») en `idioma`, tal como lo pinta la interfaz."""
+    valor = _diccionarios()[idioma]
+    for parte in clave.split("."):
+        valor = valor[parte]
+    assert isinstance(valor, str), f"{clave} no es un texto en {idioma}"
+    return valor
+
+
+# ── Perfil: idioma y tema (09-12-2026, PENDIENTE 48) ─────────────────────────
+# El panel se abre con el botón de la barra superior cuyo `title` es el nombre completo de quien entró
+# (Layout.tsx); dentro, pestañas `[role=tab][data-tab-id=profile|appearance|language|security|notifications]`.
+IDIOMAS = {"es": "Español", "en": "English", "zh": "中文"}   # frontend/src/i18n/appTranslations.mjs
+
+
+def abrir_perfil(page: Page, pestaña: str | None = None):
+    """Abre el panel de perfil (y la pestaña pedida). Devuelve el panel (`role=dialog`)."""
+    yo = api(page, "GET", "/auth/me")["datos"] or {}
+    nombre = (yo.get("data") or yo).get("full_name")
+    assert nombre, f"/auth/me sin nombre: {yo}"
+    page.locator(f'button[title="{nombre}"]').first.click()
+    panel = page.locator('[role=dialog]').filter(has=page.locator('[role=tab][data-tab-id=language]')).first
+    panel.wait_for(state="visible", timeout=10000)
+    if pestaña:
+        panel.locator(f'[role=tab][data-tab-id={pestaña}]').click()
+    return panel
+
+
+def idioma_actual(page: Page) -> str:
+    return page.evaluate("document.documentElement.lang") or "es"
+
+
+def cambiar_idioma(page: Page, idioma: str) -> None:
+    """Cambia el idioma desde el panel de perfil (lo guarda en el servidor, como el usuario)."""
+    actual = idioma_actual(page)
+    if actual == idioma:
+        return
+    panel = abrir_perfil(page, "language")
+    panel.get_by_role("button", name=IDIOMAS[idioma]).click()
+    panel.get_by_role("button", name=texto("userprofilepanel.guardar_idioma", actual)).click()
+    page.wait_for_function("l => document.documentElement.lang === l", arg=idioma, timeout=10000)
+    page.keyboard.press("Escape")
+
+
+def cambiar_tema(page: Page, tema: str, guardar: bool = False) -> None:
+    """Elige el tema `tema` (id: light, dark, freight…) en Apariencia; se aplica al momento en `html[data-theme]`."""
+    panel = abrir_perfil(page, "appearance")
+    panel.get_by_role("button", name=texto(f"userprofilepanel.tema_{tema}", idioma_actual(page))).first.click()
+    page.wait_for_function("t => document.documentElement.getAttribute('data-theme') === t", arg=tema, timeout=5000)
+    if guardar:
+        panel.get_by_role("button", name=texto("userprofilepanel.guardar_apariencia", idioma_actual(page))).click()
+        page.wait_for_timeout(500)
+    page.keyboard.press("Escape")

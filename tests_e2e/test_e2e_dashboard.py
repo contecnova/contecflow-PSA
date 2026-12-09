@@ -5,7 +5,7 @@ from conftest import BASE_URL
 
 def test_dashboard_carga(page):
     """El dashboard principal carga sin errores."""
-    page.goto(f"{BASE_URL}/dashboard")
+    page.goto(f"{BASE_URL}/work-dashboard")
     page.wait_for_load_state("networkidle")
     # No debe haber error 500 ni pantalla en blanco
     assert "500" not in page.title()
@@ -14,7 +14,7 @@ def test_dashboard_carga(page):
 
 def test_dashboard_muestra_kpis(page):
     """El dashboard muestra al menos un KPI o card de resumen."""
-    page.goto(f"{BASE_URL}/dashboard")
+    page.goto(f"{BASE_URL}/work-dashboard")
     page.wait_for_load_state("networkidle")
     page.wait_for_timeout(1500)
     # KPIs, cards, o algún número visible
@@ -60,7 +60,7 @@ def test_executive_redirige_a_bi(page):
 
 def test_sidebar_navegacion_completa(page):
     """Los links del sidebar llevan a páginas válidas."""
-    page.goto(f"{BASE_URL}/dashboard")
+    page.goto(f"{BASE_URL}/work-dashboard")
     page.wait_for_load_state("networkidle")
 
     nav_links = ["/projects", "/tasks", "/service-desk"]
