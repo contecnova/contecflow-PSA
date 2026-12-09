@@ -30,17 +30,6 @@ export type ResumenDeEnviosBi = {
   errored: number
   by_frequency: Record<string, number>
 }
-
-// ── Query Builder (bi_query_builder_service) ─────────────────────────────────
-
-export type CampoDeDatasetBi = { name: string; key: string; label: string; type: TipoDeColumnaBi }
-export type DatasetBi = { name: string; label: string; fields: CampoDeDatasetBi[] }
-
-/** _normalize_filters. */
-export type FiltroDeConsultaBi = { field: string; column: string; operator: string; value: unknown }
-/** _normalize_aggregations. */
-export type AgregacionDeConsultaBi = { field: string; func: string; alias: string }
-
 // ── Alertas inteligentes (bi_smart_alerts) ────────────────────────────────────
 
 export type SeveridadBi = 'info' | 'warning' | 'critical'

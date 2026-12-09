@@ -34,26 +34,6 @@ export function valoresDeCampos(d: Definicion, respuestas: Respuestas): Record<s
   }
   return salida
 }
-
-/** `{id del campo: valor}` → respuestas del motor (para pintar lo ya guardado o evaluar la visibilidad). */
-export function respuestasDeCampos(d: Definicion, valores: Record<string, unknown>): Respuestas {
-  const salida: Respuestas = {}
-  for (const p of preguntasDe(d)) {
-    const extra = extraDe(p)
-    const id = typeof extra.id === 'string' ? extra.id : p.clave
-    if (!(id in valores)) continue
-    let v = valores[id]
-    const valoresMapa = extra.valores as Record<string, unknown> | undefined
-    if (valoresMapa) {
-      const clave = Object.keys(valoresMapa).find(k => valoresMapa[k] === v)
-      if (clave) v = clave
-    }
-    if (typeof v === 'boolean' && p.tipo === 'si_no_na') v = v ? 'si' : 'no'
-    salida[p.clave] = { valor: v }
-  }
-  return salida
-}
-
 // ── Evaluaciones de desempeño: preguntas del ciclo y `answers` ⇄ definición y respuestas del motor ──
 
 export interface PreguntaDeDesempeno {
@@ -111,7 +91,6 @@ export function answersDeDesempeno(preguntas: PreguntaDeDesempeno[], respuestas:
   }
   return salida
 }
-
 
 // ── Actas de ALM (cierre de F7, docs/AUDITORIAS.md §16.8): respuestas del ejecutor común ⇄ checklist ──
 

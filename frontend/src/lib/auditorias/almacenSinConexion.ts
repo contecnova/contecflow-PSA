@@ -446,8 +446,6 @@ export function establecerAmbitoAuditorias(userId: string | null | undefined, or
 
 // Las funciones de siempre, sobre la copia de la sesión (pantallas de dentro, `useOfflineSync`, tests de F4).
 export const disponible = () => almacenDeSesion.disponible()
-export const idDelDispositivo = () => almacenDeSesion.idDelDispositivo()
-export const descripcionDelDispositivo = () => almacenDeSesion.descripcionDelDispositivo()
 export const guardarPaquete = (p: PaqueteAud) => almacenDeSesion.guardarPaquete(p)
 export const leerPaquete = (id: string) => almacenDeSesion.leerPaquete(id)
 export const leerTrabajo = (id: string) => almacenDeSesion.leerTrabajo(id)

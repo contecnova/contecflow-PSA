@@ -5,8 +5,6 @@ import { pipelineApi } from '../services/api'
 import type { Oportunidad, OportunidadConvertida } from '../services/api/tipos-personas'
 
 const STALE = 2 * 60 * 1000
-
-export type Opportunity = Oportunidad
 /** Cuerpo de alta o edicion (`OpportunityIn` / `OpportunityUpdate` en app/schemas/pipeline.py). */
 export type OpportunityPayload = Record<string, unknown>
 

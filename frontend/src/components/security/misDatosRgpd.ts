@@ -28,6 +28,3 @@ export const TONO_DE_ESTADO_RGPD: Record<string, StatusBadgeKind> = {
 /** La rectificación necesita decir qué se corrige (mismo mínimo que el servidor). */
 export const LARGO_MINIMO_RECTIFICACION = 5
 export const LARGO_MAXIMO_NOTAS = 2000
-
-/** Una solicitud abierta cuenta como tal hasta que se completa o se rechaza. */
-export const estaAbierta = (estado: string) => estado === 'pending' || estado === 'processing'

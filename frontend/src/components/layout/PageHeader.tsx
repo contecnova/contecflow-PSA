@@ -1,5 +1,4 @@
 import type { CSSProperties, ReactNode } from 'react'
-// TODO type: ToastContext still JS — useToast() returns an untyped shape with `.error(msg: string)`.
 import { useToast } from '../../context/ToastContext'
 import { downloadBlob } from '../../utils/helpers'
 import { FileSpreadsheet } from 'lucide-react'
@@ -164,8 +163,7 @@ interface AutoListExportButtonProps {
 }
 
 function AutoListExportButton({ exportTargetSelector, exportFilePrefix }: AutoListExportButtonProps) {
-  // TODO type: ToastContext still JS — `.error` signature inferred.
-  const toast = useToast() as { error: (msg: string) => void }
+  const toast = useToast()
   const t = useTextoUi()
   return (
     // Paso 4 (24-11-2026): botón secundario del kit, del tamaño de la cabecera (antes un Pulsable con clase propia).

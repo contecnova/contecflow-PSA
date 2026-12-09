@@ -5,9 +5,6 @@ import type { DesgloseDeMargen, FiltroDeMargen, MargenMensualOlap } from '../ser
 import { analyticsApi } from '../services/api'
 
 const STALE = 2 * 60 * 1000
-
-export type AnalyticsParams = Record<string, unknown>
-
 /** Evolución del margen OLAP. `periodo` (de `usePeriodo({ granularidades: SIN_HORA })`) manda sobre `months`. */
 export function useOlapMarginEvolution(months: number | string | undefined, periodo?: ParamsPeriodoApi, filtro?: FiltroDeMargen): UseQueryResult<MargenMensualOlap[]> {
   return useQuery({

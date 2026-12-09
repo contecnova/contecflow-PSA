@@ -99,11 +99,6 @@ export type CambioDeCampo = { target: { value: string } }
 export type DatosValidos<S> = S extends ZodType<infer T> ? T : never
 
 export type Traductor = ReturnType<typeof useAppT>
-
-// ── Piezas compartidas (estilos en ALMPage.css) ───────────────────────────────
-/** Clase de un campo de formulario: rojo si la validación lo marcó. */
-export const claseCampo = (error?: string) => (error ? 'alm-input is-invalid' : 'alm-input')
-
 /** Etiqueta traducida de un catálogo; un valor que el catálogo no conoce se enseña tal cual. */
 export const etiquetaDe = (t: Traductor, prefijo: string, catalogo: Record<string, unknown>, clave: string) =>
   (clave in catalogo ? t(`alm.${prefijo}_${clave}`) : clave)

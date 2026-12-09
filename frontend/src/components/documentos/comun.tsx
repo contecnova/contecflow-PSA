@@ -28,11 +28,6 @@ export function useCarpetas() {
 export function useTipos(incluirInactivos = false) {
   return useQuery({ queryKey: CLAVES_DOCUMENTOS.tipos(incluirInactivos), queryFn: () => documentosApi.tipos(incluirInactivos), staleTime: STALE_DEFAULT_MS })
 }
-
-export function useClasificaciones() {
-  return useQuery({ queryKey: CLAVES_DOCUMENTOS.clasificaciones, queryFn: documentosApi.clasificaciones, staleTime: STALE_DEFAULT_MS })
-}
-
 /** El texto en el idioma activo de un objeto {es, en, zh} (cae a es y a la clave). */
 export function textoEnIdioma(textos: Partial<Textos3> | null | undefined, lang: string, defecto = ''): string {
   const t = textos || {}

@@ -15,19 +15,6 @@
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 
 type Traducir = (clave: string, ...resto: never[]) => string
-
-/** «código · nombre» con lo que haya; '' si no hay nada. */
-export function codigoYNombre(codigo?: string | number | null, nombre?: string | null): string {
-  return [codigo, nombre].filter(x => x !== null && x !== undefined && String(x).trim() !== '').join(' · ')
-}
-
-/** La etiqueta legible o el respaldo traducido (`legible.<respaldo>`); nunca el id. */
-export function legibleO(t: Traducir, etiqueta: string | null | undefined, respaldo:
-  'sin_nombre' | 'persona_no_disponible' | 'proyecto_no_disponible' | 'tarea_no_disponible'
-  | 'ticket_no_disponible' | 'elemento_no_disponible' | 'paso_sin_nombre' = 'elemento_no_disponible'): string {
-  return etiqueta && etiqueta.trim() ? etiqueta : (t as unknown as (c: string) => string)(`legible.${respaldo}`)
-}
-
 /** El tipo de registro traducido («message» → «Mensaje»). */
 export function etiquetaDeTipo(t: Traducir, tipo?: string | null): string {
   if (!tipo) return '—'

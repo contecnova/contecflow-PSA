@@ -27,7 +27,7 @@ import VinculoTeamsSection from '../security/VinculoTeamsSection'
 import MisDatosRgpdSection from '../security/MisDatosRgpdSection'
 import { AVAILABLE_LANGUAGES } from '../../i18n/appTranslations'
 import { applyAccent as applyAccentToDom } from '../../utils/appearance'
-import { localeActivo } from '../../utils/helpers'
+import { extractErr, localeActivo } from '../../utils/helpers'
 import { ACENTO_POR_DEFECTO, PALETA_DE_ACENTO } from '../../constants/theme'
 import './UserProfilePanel.css'
 
@@ -116,8 +116,7 @@ export default function UserProfilePanel({ onClose }: Props) {
       // Guardado sin cerrar el panel: ya no hay cambios que avisar (kit, 23-11-2026).
       cambiosGuardados()
     },
-    // TODO type: backend error envelope — needs shared type
-    onError: (e: { response?: { data?: { detail?: string } } }) => { if (!campos.recoger(e)) toast.error(e?.response?.data?.detail || traducir('userprofilepanel.error_guardar')) },
+    onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, traducir('userprofilepanel.error_guardar'))) },
   })
 
   // ── Apariencia ──────────────────────────────────────────────────────────────
@@ -157,8 +156,7 @@ export default function UserProfilePanel({ onClose }: Props) {
     mutationFn: (data: { current_password: string; new_password: string }) => authApi.changePassword(data),
     onMutate: () => camposPw.limpiar(),
     onSuccess: () => { toast.success(traducir('userprofilepanel.contrasena_actualizada')); setPwForm({ current:'', new:'', confirm:'' }); cambiosGuardados() },
-    // TODO type: backend error envelope — needs shared type
-    onError: (e: { response?: { data?: { detail?: string } } }) => { if (!camposPw.recoger(e)) toast.error(e?.response?.data?.detail || traducir('userprofilepanel.error_contrasena')) },
+    onError: (e: unknown) => { if (!camposPw.recoger(e)) toast.error(extractErr(e, traducir('userprofilepanel.error_contrasena'))) },
   })
 
   // Cinco pestañas en 380 px: columnas iguales con el icono encima, para que

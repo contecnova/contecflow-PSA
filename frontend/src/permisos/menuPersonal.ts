@@ -29,9 +29,6 @@ export interface PreferenciaDeMenu {
   /** Orden de las pestañas por categoría. */
   orden_pestanas: Record<string, string[]>
 }
-
-export const MENU_DE_FABRICA: PreferenciaDeMenu = { version: VERSION_DEL_MENU, orden: [], ocultas: {}, orden_pestanas: {} }
-
 type ItemBase = { to?: string; divider?: boolean }
 type GrupoBase<I extends ItemBase = ItemBase> = { id?: string; items: I[] }
 

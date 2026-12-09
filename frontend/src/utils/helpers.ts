@@ -138,19 +138,6 @@ export const fmtPct = (n: Maybe<number>): string => `${fmtNumber(n ?? 0, 1)}%`
 export function loadColor(pct: number, umbrales: Umbrales = UMBRALES_POR_DEFECTO): string {
   return `var(--${tonoDe('carga', pct, umbrales) ?? 'success'})`
 }
-
-export type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
-
-export function riskColor(risk: Maybe<string>): string {
-  const map: Record<RiskLevel, string> = {
-    low: 'var(--success)',
-    medium: 'var(--warning)',
-    high: 'var(--danger)',
-    critical: 'var(--danger)',
-  }
-  return (risk && (risk in map) ? map[risk as RiskLevel] : undefined) ?? 'var(--text-3)'
-}
-
 export function statusColor(status: Maybe<string>): string {
   const map: Record<string, string> = {
     active: 'var(--accent)', planning: 'var(--text-3)', paused: 'var(--warning)',
@@ -180,8 +167,6 @@ export function downloadBlob(blob: Blob, filename: string): void {
 // catálogo de la empresa (`hooks/useCatalogo`).
 
 // ── Normaliza errores de API (Pydantic 422 devuelve array de objetos) ──────────
-// TODO type: shape inferred from axios + FastAPI Pydantic; refine to AxiosError<ApiError>
-// once axios is migrated in a later batch.
 interface PydanticIssue {
   loc?: unknown
   msg?: unknown

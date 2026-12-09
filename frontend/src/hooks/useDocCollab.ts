@@ -5,7 +5,6 @@
  */
 import { useEffect, useRef, useState, useCallback } from 'react'
 import * as Y from 'yjs'
-// TODO type: services/api still JS.
 import api, { apiWsUrl } from '../services/api'
 
 type Block = unknown

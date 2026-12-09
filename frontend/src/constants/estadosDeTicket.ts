@@ -14,9 +14,6 @@ export const ESTADO_TICKET = {
   cerrado: 'closed',
   cancelado: 'cancelled',
 } as const
-
-export type EstadoTicket = typeof ESTADO_TICKET[keyof typeof ESTADO_TICKET]
-
 /** Resuelto o cerrado: el trabajo está hecho (lecciones, cierre de SLA). */
 export const ESTADOS_TICKET_RESUELTOS: readonly string[] = [ESTADO_TICKET.resuelto, ESTADO_TICKET.cerrado]
 /** Terminados: ya no admiten acciones de trabajo (empezar, cerrar…). */

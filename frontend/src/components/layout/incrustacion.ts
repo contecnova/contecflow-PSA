@@ -28,10 +28,6 @@ export interface DatosDeIncrustacion {
 
 /** `null` = página normal; un objeto = página incrustada en otra (Configuración o pestaña). */
 export const PaginaIncrustada = createContext<DatosDeIncrustacion | null>(null)
-
-/** Nombre anterior (18-11-2026): el contexto nació para Configuración. */
-export const IncrustadaEnAjustes = PaginaIncrustada
-
 /** Datos de la incrustación, o `null` si la página se pinta sola. */
 export function usePaginaIncrustada(): DatosDeIncrustacion | null {
   return useContext(PaginaIncrustada)

@@ -5,6 +5,7 @@
 import { useAppLang } from '../i18n/AppLangContext'
 import { type CSSProperties, useState, useEffect, useRef, useCallback } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { queryKeys } from '../constants/queryKeys'
 import { alertsApi } from '../services/api'
 import type { Alerta } from '../services/api/tipos-documentos'
 import { Button, Pulsable, Spinner, EmptyState, KpiCard, Tabs } from '../components/ui'
@@ -213,7 +214,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
   })
 
   const { data: alertsRaw = [], isLoading: alertsLoading } = useQuery({
-    queryKey: ['alerts-count'],
+    queryKey: queryKeys.alerts.count(),
     queryFn: () => alertsApi.list({ resolved: false }).then(r => r.data),
     refetchInterval: POLL_DEFAULT_MS,
     enabled: puede('alertas.ver'),

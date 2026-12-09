@@ -110,12 +110,6 @@ export function mesDe(iso: string, desplazamiento = 0): { desde: string; hasta: 
   const fin = new Date(ini.getFullYear(), ini.getMonth() + 1, 0)
   return { desde: isoDe(ini), hasta: isoDe(fin) }
 }
-export function diaDeLaSemana(iso: string): number {
-  const [y, m, d] = iso.split('-').map(Number)
-  const w = new Date(y, m - 1, d).getDay()
-  return w === 0 ? 7 : w
-}
-
 /** El color de partida de un tipo o turno nuevo: el acento del tema (el
  * selector de color necesita #rrggbb; si el tema no lo da así, el de datos). */
 export function colorPorDefecto(): string {

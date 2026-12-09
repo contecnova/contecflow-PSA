@@ -30,8 +30,7 @@ import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { STALE_DEFAULT_MS, STALE_REFERENCE_DATA_MS } from '../../constants/timings'
 
 // ── Shared entity shapes ─────────────────────────────────────────────────────
-// TODO type: real domain models live in services/api (still JS). Until that
-// migrates, mirror only the fields these selects actually read.
+// Solo los campos que leen estos selectores (cada página pasa su propio tipo de dominio).
 export interface BaseEntity {
   id: string
   name?: string

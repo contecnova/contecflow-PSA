@@ -109,12 +109,6 @@ export function etiquetaDeTema(t: (k: string) => string, tema?: string | null): 
   const codigo = tema || 'general'
   return TOPIC_OPTIONS.includes(codigo) ? t(`governedconversations.tema_${codigo}`) : codigo
 }
-
-export const SOURCE_KEY: Record<string, string> = {
-  native: 'governedconversations.origen_gobernada',
-  legacy_client_message: 'governedconversations.origen_anterior',
-}
-
 export const GRC_LABEL: Record<string, GrcLabel> = {
   allowed: { text: 'governedconversations.grc_allowed', color: 'var(--success)' },
   pending_review: { text: 'governedconversations.grc_pending_review', color: 'var(--warning)' },

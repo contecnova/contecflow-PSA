@@ -101,22 +101,6 @@ export interface ClientProject {
   name?: string
   code?: string
 }
-
-/** Conversación de `/portal/collaboration/conversations`. */
-export interface CollabConversation {
-  id: string
-  title?: string
-}
-
-/** Mensaje de `/portal/collaboration/conversations/{id}/messages`. */
-export interface CollabMessage {
-  id: string
-  body: string
-  author_name?: string | null
-  client_user_id?: string | number | null
-  sent_at: string
-}
-
 /** Factura de `list_client_invoices` (facturas.py). */
 export interface ClientInvoice {
   id: string

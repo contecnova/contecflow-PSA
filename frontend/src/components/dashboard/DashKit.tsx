@@ -6,15 +6,11 @@
  * (components/ui); el periodo de DashPageShell va bajo la cabecera (SelectorDePeriodo)
  * y "últimos N días" se traduce (es/en/zh, módulo `dashkit`).
  */
-import { ArrowRight, BarChart3 } from 'lucide-react'
-import type { LucideIcon } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import React, { type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { COLOR } from '../../constants/theme'
-import PageShell from '../layout/PageShell'
-import PageHeader from '../layout/PageHeader'
-import { EmptyState, KpiCard as UiKpiCard, SelectorDePeriodo } from '../ui'
-import type { ResultadoPeriodo } from '../../hooks/usePeriodo'
+import { KpiCard as UiKpiCard } from '../ui'
 import { useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA } from '../../hooks/useCifraDelCatalogo'
 import type { CifraDelCatalogo, PeticionDeCifra } from '../../hooks/useCifraDelCatalogo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -23,26 +19,6 @@ import './DashKit.css'
 import { medidasDeEsqueleto } from '../../utils/estilos'
 
 export { COLOR }
-
-interface KpiIconProps {
-  /** Un icono de lucide-react. Auditoria 2026-11 (#39): con
-   *  ComponentType<{size?: number}> los iconos de lucide (size: string | number)
-   *  no encajaban y cada pantalla los forzaba con `as unknown as`. */
-  icon: LucideIcon
-  size?: number
-}
-
-/* ── KpiIcon — wrapper para usar iconos Lucide en KpiCard ───────────────────
- * Sustituye el patrón de pasar emojis (icon="✅") por un icono de la librería.
- * Mantiene la altura y centrado consistentes con el resto de la card.
- */
-export function KpiIcon({ icon: Icon, size = 14 }: KpiIconProps) {
-  return (
-    <span className="dashkit-row-1">
-      <Icon size={size} strokeWidth={2.2} />
-    </span>
-  )
-}
 
 /* ── KPI card ──────────────────────────────────────────────────────────────
  * 16-11-2026: delega en el KpiCard del kit (components/ui): misma tarjeta que
@@ -263,48 +239,6 @@ export function SectionCard({ title, children, badge }: { title: string; childre
   )
 }
 
-/* ── Page shell (header + period selector) ───────────────────────────────────
-   Wrapper sobre <PageShell> + <PageHeader> para los Dashboards.
-   Periodo libre (16-11-2026): el selector propio 7/30/90 días (`days`,
-   `setDays`, `periods`) se sustituye por el común: se pasa `periodo.selector`
-   de `usePeriodo(...)` y va bajo la cabecera, como filtro. */
-interface DashPageShellProps {
-  icon?: React.ReactNode
-  title: string
-  subtitle?: string
-  /** `usePeriodo(...).selector`; sin él no hay selector de periodo. */
-  periodo?: ResultadoPeriodo['selector']
-  /** Informe sin serie temporal: oculta la agrupación del selector. */
-  sinGranularidad?: boolean
-  children?: React.ReactNode
-}
-
-export function DashPageShell({
-  icon,
-  title,
-  subtitle,
-  periodo,
-  sinGranularidad = false,
-  children,
-}: DashPageShellProps) {
-  return (
-    <PageShell>
-      <PageHeader
-        icon={icon}
-        title={title}
-        subtitle={subtitle}
-        showListExport={false}
-      />
-      {periodo && (
-        <div className="dashkit-periodo">
-          <SelectorDePeriodo {...periodo} sinGranularidad={sinGranularidad} />
-        </div>
-      )}
-      {children}
-    </PageShell>
-  )
-}
-
 /* ── Skeleton loaders ──────────────────────────────────────────────────────── */
 const skeletonPulse = `
   @keyframes skeletonPulse {
@@ -341,21 +275,6 @@ export function GaugeCardSkeleton() {
     </div>
   )
 }
-
-/* ── Empty state ───────────────────────────────────────────────────────────
- * 16-11-2026: delega en el EmptyState del kit, con icono lucide y textos
- * traducidos (antes 📊 y "Sin datos" fijo en castellano). */
-export function DashEmpty({ icon, title, description }: { icon?: React.ReactNode; title?: string; description?: React.ReactNode }) {
-  const t = useAppT()
-  return (
-    <EmptyState
-      icon={icon && typeof icon !== 'string' ? icon : <BarChart3 />}
-      title={title ?? t('dashkit.sin_datos')}
-      description={description}
-    />
-  )
-}
-
 /* ── helpers ───────────────────────────────────────────────────────────────── */
 export function dateRange(days: number): { date_from: string; date_to: string } {
   const d_to = new Date().toISOString().slice(0, 10)

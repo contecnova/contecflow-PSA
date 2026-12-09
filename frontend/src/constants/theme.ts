@@ -1,40 +1,9 @@
-/**
- * theme.ts — Design tokens centralizados de Contecflow
- *
- * REGLA: Nunca uses colores hex directamente en componentes.
- * - En CSS/JSX inline: usa var(--accent), var(--surface-2), etc.
- * - En Recharts/SVG: COLOR.* (son var(--x)) o CHART_COLORS para series.
- * - En Canvas, donde var() no se resuelve: getCSSVar('--x').
- *
- * Las CSS vars están definidas en src/index.css
- */
-
-
-// ── Helper: leer CSS var en runtime (para Recharts donde CSS vars no aplican) ──
-/**
- * getAccent() — Lee --accent del DOM en tiempo real.
- * Úsalo en componentes que se re-renderizan cuando cambia el tema.
- * Ejemplo en Recharts: stroke={getAccent()}
- */
-export function getAccent(): string {
-  if (typeof window === 'undefined') return '#4f8ef7'
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue('--accent').trim() || '#4f8ef7'
-}
-
-export function getCSSVar(varName: string, fallback: string = ''): string {
-  if (typeof window === 'undefined') return fallback
-  return getComputedStyle(document.documentElement)
-    .getPropertyValue(varName).trim() || fallback
-}
 
 // ── Colores del sistema ────────────────────────────────────────────────────────
 // Cada valor es la variable CSS, no una copia de su valor: así sigue al tema
 // activo y al acento del perfil. Sirve en style={{}} y en fill/stroke de SVG.
 // En canvas, o donde var() no se resuelva, getCSSVar('--x').
 // Para opacidad, alpha(COLOR.x, '20'): pegar '20' a un var() da CSS inválido.
-import { tonoDe, UMBRALES_POR_DEFECTO } from '../utils/umbrales'
-import type { Umbrales } from '../utils/umbrales'
 
 export const COLOR = {
   // Superficies (de más oscuro a más claro)
@@ -88,9 +57,6 @@ export function alpha(color: string | null | undefined, hexAlpha: string): strin
   const pct = Math.round((parseInt(hexAlpha, 16) / 255) * 100)
   return `color-mix(in srgb, ${color} ${pct}%, transparent)`
 }
-
-export type ColorToken = keyof typeof COLOR
-
 /**
  * Color inicial de los selectores de color de datos (tipos de incidencia,
  * flujos, roles, tipos de tiempo). Es un DATO que se guarda en la API, no un
@@ -166,21 +132,3 @@ export const CHART = {
   sky:     '#38bdf8',
   teal:    '#2dd4bf',
 } as const
-
-export type ChartColorName = keyof typeof CHART
-
-// Auditoria 2026-11 (#45): TASK_STATUS, TASK_PRIORITY, PROJECT_STATUS,
-// TICKET_PRIORITY, TICKET_STATUS, RISK_LEVEL, SPACE, RADIUS, FONT y CARD_STYLE
-// se exportaban y nadie los importaba (los estados viven en cada pantalla y las
-// medidas en los tokens de index.css). Se retiran.
-
-// ── Helper: color semántico de un valor numérico ──────────────────────────────
-// 19-11-2026: los cortes son los de `utils/umbrales` (una definición por
-// métrica; los de la empresa con `useUmbrales()`), no unos propios.
-export function budgetColor(pct: number, umbrales: Umbrales = UMBRALES_POR_DEFECTO): string {
-  return `var(--${tonoDe('presupuesto', pct, umbrales) ?? 'success'})`
-}
-
-export function marginColor(pct: number, umbrales: Umbrales = UMBRALES_POR_DEFECTO): string {
-  return `var(--${tonoDe('margen', pct, umbrales) ?? 'success'})`
-}

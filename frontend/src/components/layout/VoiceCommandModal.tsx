@@ -24,6 +24,7 @@ import { Mic, Square } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { Modal, Pulsable } from '../ui'
 import { etiquetaDeCodigo } from '../../lib/legible'
+import { extractErr } from '../../utils/helpers'
 import './VoiceCommandModal.css'
 
 
@@ -169,9 +170,8 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
     onSuccess: (data) => {
       setTranscribeResult(data)
     },
-    // TODO type: backend error envelope — needs shared type
-    onError: (e: { response?: { data?: { detail?: string } }; message?: string }) => {
-      const msg = e?.response?.data?.detail || e?.message || traducir('voicecommand.error_transcripcion')
+    onError: (e: unknown) => {
+      const msg = extractErr(e, traducir('voicecommand.error_transcripcion'))
       setError(msg)
     },
   })
@@ -189,9 +189,8 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
       toast.success(data?.action || traducir('voicecommand.accion_ejecutada'))
       onClose()
     },
-    // TODO type: backend error envelope — needs shared type
-    onError: (e: { response?: { data?: { detail?: string } }; message?: string }) => {
-      const msg = e?.response?.data?.detail || e?.message || traducir('voicecommand.error_ejecutar')
+    onError: (e: unknown) => {
+      const msg = extractErr(e, traducir('voicecommand.error_ejecutar'))
       toast.error(msg)
     },
   })

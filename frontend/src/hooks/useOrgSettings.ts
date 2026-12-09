@@ -6,7 +6,6 @@
  * loading or if the endpoint is temporarily unavailable.
  */
 import { useQuery } from '@tanstack/react-query'
-// TODO type: api service is still JS; treat default export as untyped axios instance.
 import api from '../services/api'
 import { STALE_5_MIN_MS } from '../constants/timings'
 import { browserTimezone } from '../constants/timezones'

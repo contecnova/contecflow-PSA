@@ -1,3 +1,4 @@
+import { queryKeys } from '../../constants/queryKeys'
 /**
  * services/api/avisos.ts — avisos de la persona (`/enterprise/notifications`)
  * y alertas del sistema (`/alerts`): lo que cuenta «Sin leer» en la bandeja.
@@ -27,7 +28,7 @@ export interface AvisoDelServidor {
 }
 
 /** Clave de las alertas sin resolver (la misma que usan bandeja y pestaña). */
-export const CLAVE_ALERTAS = ['alerts-count'] as const
+export const CLAVE_ALERTAS = queryKeys.alerts.count()
 
 function estado(e: unknown): number | undefined {
   return (e as { response?: { status?: number } })?.response?.status

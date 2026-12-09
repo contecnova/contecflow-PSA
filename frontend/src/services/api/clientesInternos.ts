@@ -14,9 +14,6 @@
 import type { AxiosResponse } from 'axios'
 import api, { unwrapList } from './_core'
 import type { Tono } from '../../utils/umbrales'
-
-// ── Enumeraciones ────────────────────────────────────────────────────────────
-export type TipoDeCliente = 'externo' | 'interno'
 export type SubtipoInterno = 'departamento' | 'unidad_negocio' | 'filial' | 'centro_coste'
 export type ModoFinanciero = 'showback' | 'chargeback' | 'intercompania'
 export type MetodoDeCoste = 'horas_coste' | 'tarifa_interna' | 'precio_cerrado' | 'catalogo'
@@ -32,25 +29,6 @@ export type EstadoDeAdopcion = 'pendiente' | 'en_curso' | 'hecho'
 export type TipoDeBeneficio = 'ahorro' | 'ingreso' | 'riesgo' | 'intangible'
 export type CriterioDeReparto = 'usuarios' | 'tickets' | 'licencias' | 'software' | 'fijo'
 export type AvisoInterno = 'interno_sin_responsable' | 'interno_sin_presupuesto' | 'interno_sin_tarifa' | 'interno_sin_cuenta_erp' | 'interno_sin_estructura' | 'interno_sin_cuenta_ti' | string
-
-// ── Campos internos de la ficha del cliente (`/clients`) ─────────────────────
-export interface CamposDeClienteInterno {
-  kind?: TipoDeCliente
-  internal_type?: SubtipoInterno | null
-  department_id?: string | null
-  area_id?: string | null
-  cost_center_id?: string | null
-  group_organization_id?: string | null
-  business_owner_id?: string | null
-  business_owner_name?: string | null
-  finance_mode?: ModoFinanciero | null
-  cost_method?: MetodoDeCoste | null
-  internal_rate_table_id?: string | null
-  transfer_markup_pct?: number | null
-  erp_account?: string | null
-  members_count?: number | null
-}
-
 /** `GET /internal-clients/options`: datos reales para los selectores de la ficha. */
 export interface OpcionesInternas {
   departments: { id: string; name: string }[]

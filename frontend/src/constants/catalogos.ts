@@ -27,13 +27,6 @@ export const ESTADOS_DE_TAREA = ['backlog', 'todo', 'in_progress', 'in_review', 
 
 /** Columnas por defecto del tablero (semilla `DEFAULT_TASK_STATUSES` del backend). */
 export const COLUMNAS_DE_TABLERO = ['todo', 'in_progress', 'blocked', 'in_review', 'done']
-
-/** Prioridades (tareas, tickets, riesgos), de mayor a menor. */
-export const PRIORIDADES = ['critical', 'high', 'medium', 'low'] as const
-
-/** Estados de proyecto del backend (`ProjectStatus`). */
-export const ESTADOS_DE_PROYECTO = ['planning', 'active', 'on_hold', 'paused', 'completed', 'closed', 'cancelled', 'archived'] as const
-
 /** Ciclo de un ticket ITSM (`TicketStatus` de app/models/service_desk/_enums.py). */
 export const ESTADOS_DE_TICKET = ['new', 'assigned', 'in_progress', 'pending_client', 'pending_third', 'resolved', 'closed', 'cancelled']
 

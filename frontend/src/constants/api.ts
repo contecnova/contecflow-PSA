@@ -5,7 +5,6 @@
  * o, si no puede pasar por él, `apiUrl`/`apiWsUrl` de `services/api/urls`.
  */
 
-// TODO type: business_config.json/constants.json have no schema — values inferred as `any`
 import constants from './constants.json'
 import businessConfig from './business_config.json'
 

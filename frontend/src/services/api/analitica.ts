@@ -613,7 +613,6 @@ export const PERIODOS_DE_INFORME = ['sin_periodo', 'mes_en_curso', 'ultimos_3_me
 export type PeriodoDeInforme = typeof PERIODOS_DE_INFORME[number]
 export const CATEGORIAS_DE_INFORME = ['direccion', 'finanzas', 'comercial', 'entrega', 'operaciones', 'recursos', 'personas',
   'service_desk', 'panel', 'otros'] as const
-export type CategoriaDeInforme = typeof CATEGORIAS_DE_INFORME[number]
 export const ORIGENES_DE_INFORME = ['sistema', 'empresa', 'propio', 'compartido'] as const
 export type OrigenDeInforme = typeof ORIGENES_DE_INFORME[number]
 export const FORMATOS_DE_INFORME = ['csv', 'xlsx', 'pdf'] as const

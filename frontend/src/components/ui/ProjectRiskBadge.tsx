@@ -10,7 +10,6 @@
  */
 import { type CSSProperties, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-// TODO type: services/api still JS.
 import { predictionsApi } from '../../services/api'
 import { useTextoUi } from './useTextoUi'
 import { alpha } from '../../constants/theme'

@@ -85,9 +85,6 @@ export const TYPE_BY_ID = Object.fromEntries(REVIEW_TYPES.map(t => [t.id, t]))
 export const isRatingKind = (k: string) => k === 'rating_5' || k === 'rating_10' || k === 'scale_likert'
 
 export const ratingMax = (q: Question) => q.scale_max ?? (q.kind === 'rating_10' ? 10 : 5)
-
-export const ratingMin = (q: Question) => q.scale_min ?? 1
-
 // ── ScoreBar ────────────────────────────────────────────────────────────────
 export function ScoreBar({ value, max = 5 }: { value: number | null | undefined; max?: number }) {
   const pct = value ? (value / max) * 100 : 0

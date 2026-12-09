@@ -4,7 +4,6 @@
  */
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useCallback, useRef } from 'react'
-// TODO type: services/api still JS.
 import api from '../services/api'
 import { useAuth } from '../context/AuthContext'
 import { applyAccent, applyDensity } from '../utils/appearance'

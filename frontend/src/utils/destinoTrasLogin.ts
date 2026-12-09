@@ -31,13 +31,3 @@ export function tomarDestinoTrasLogin(): string | null {
     return null
   }
 }
-
-/** Consulta el destino sin borrarlo. */
-export function verDestinoTrasLogin(): string | null {
-  try {
-    const ruta = sessionStorage.getItem(CLAVE)
-    return esRutaInterna(ruta) ? ruta : null
-  } catch {
-    return null
-  }
-}

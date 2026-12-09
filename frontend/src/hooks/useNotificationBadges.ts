@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-// TODO type: services/api still JS.
-import api, { alertsApi, mentionsApi } from '../services/api'
+import api, { mentionsApi } from '../services/api'
 import { avisosApi } from '../services/api/avisos'
-// TODO type: AuthContext still JSX/JS — useAuth typing inferred as any.
 import { useAuth } from '../context/AuthContext'
 import type { Mencion } from '../services/api/tipos-personas'
 import { queryKeys } from '../constants/queryKeys'
@@ -26,9 +24,8 @@ export default function useNotificationBadges(): NotificationBadges {
   const canQueryProtected = !loading && !!user
 
   const { data: alerts } = useQuery({
-    // TODO #82: migrate to queryKeys — alerts count badge has a dedicated key not in factory
-    queryKey: ['alerts-count'],
-    queryFn: () => alertsApi.list({ resolved: false }).then(r => r.data),
+    queryKey: queryKeys.alerts.count(),
+    queryFn: () => avisosApi.alertas(),
     refetchInterval: POLL_DEFAULT_MS,
     staleTime: STALE_SHORT_MS,
     enabled: puede('alertas.ver'),
@@ -54,8 +51,7 @@ export default function useNotificationBadges(): NotificationBadges {
   })
 
   const { data: mentions = [] } = useQuery<Mencion[]>({
-    // TODO #82: migrate to queryKeys — mentions not yet defined in factory
-    queryKey: ['mentions-unread'],
+    queryKey: queryKeys.mentions.unread(),
     queryFn: () =>
       mentionsApi.mentions(true).then((r) => r.data).catch(() => [] as Mencion[]),
     refetchInterval: POLL_DEFAULT_MS,

@@ -8,21 +8,14 @@
 // ── Debounce / throttle ──────────────────────────────────────────────────
 export const SEARCH_DEBOUNCE_MS = 300
 export const INPUT_DEBOUNCE_MS = 150
-export const SCROLL_THROTTLE_MS = 50
-
 // ── Toasts / notifications ──────────────────────────────────────────────
 export const TOAST_DEFAULT_MS = 3000
-export const TOAST_ERROR_MS = 5000
-export const TOAST_SUCCESS_MS = 2000
-
-// ── Modal / overlay ─────────────────────────────────────────────────────
-export const MODAL_TRANSITION_MS = 120
 export const DROPDOWN_DELAY_MS = 150
 
 // ── Polling intervals ───────────────────────────────────────────────────
 export const NOTIFICATIONS_POLL_MS = 30_000  // 30s
-export const PRESENCE_POLL_MS = 60_000       // 1 min
-export const HEALTH_CHECK_POLL_MS = 60_000   // 1 min
+export const PRESENCE_POLL_MS = 60_000
+   // 1 min
 
 // Escalones genéricos de refetchInterval / setInterval de sondeo
 export const POLL_JOB_STATUS_MS = 1_500      // estado de un trabajo/agente en cola hasta que termina
@@ -33,7 +26,6 @@ export const POLL_LIVE_MS = 15_000
 export const POLL_ACTIVE_CHAT_MS = 20_000    // mensajes de la conversación abierta en el panel
 export const POLL_FREQUENT_MS = 30_000
 export const POLL_DEFAULT_MS = 60_000
-export const POLL_RELAXED_MS = 2 * 60_000
 export const POLL_SLOW_MS = 5 * 60_000
 export const CLOCK_TICK_MS = 1_000           // relojes / cronómetros / cuentas atrás de 1s
 
@@ -74,7 +66,6 @@ export const UI_FEEDBACK_LONG_MS = 3_000
 export const SUCCESS_MESSAGE_MS = 5_000
 export const SUCCESS_MESSAGE_LONG_MS = 6_000
 export const REDIRECT_AFTER_SUCCESS_MS = 1_400
-export const OBJECT_URL_REVOKE_DELAY_MS = 1_000
 export const NOTIFICATION_BEEP_MS = 120
 
 // ── Debounces específicos ───────────────────────────────────────────────
@@ -90,20 +81,14 @@ export const TYPING_SWEEP_PANEL_MS = 1_500    // barrido en el panel lateral de 
 // ── Retry / backoff ─────────────────────────────────────────────────────
 export const RETRY_INITIAL_DELAY_MS = 1000
 export const RETRY_MAX_DELAY_MS = 30_000
-export const RETRY_BACKOFF_FACTOR = 2
-
 // ── WebSocket ───────────────────────────────────────────────────────────
 export const WS_RECONNECT_INITIAL_MS = 1000
 export const WS_RECONNECT_MAX_MS = 30_000
 export const WS_HEARTBEAT_MS = 25_000
 export const WS_RECONNECT_DELAY_MS = 5_000    // reconexión fija (sin backoff)
 export const WS_STREAM_RECONNECT_MS = 2_000   // reconexión del stream en vivo de la plataforma de datos
-export const WS_PING_INTERVAL_MS = 30_000     // ping de la página de notificaciones
-
-// ── Animations ──────────────────────────────────────────────────────────
-export const ANIMATION_FAST_MS = 120
+export const WS_PING_INTERVAL_MS = 30_000
 export const ANIMATION_NORMAL_MS = 200
-export const ANIMATION_SLOW_MS = 350
 export const PROGRESS_BAR_DONE_MS = 600
 export const PROGRESS_BAR_RESET_MS = 950
 export const FIT_VIEW_DELAY_MS = 100          // esperar al render antes de encuadrar el lienzo

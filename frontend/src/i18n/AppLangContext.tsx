@@ -11,7 +11,7 @@ import { createContext, useContext, useState, useCallback, useEffect, ReactNode 
 import { APP_LANGUAGES, APP_TRANSLATIONS, diccionarioCargado, idiomaDelNavegador, loadLanguage, respaldoCastellano, respaldoIngles } from './appTranslations.ts'
 import { resolveTranslation, getByPath } from './translationRuntime.mjs'
 
-// TODO type: translations come from .mjs runtime with deep dynamic shape; keep loose
+// Las traducciones vienen de los .mjs con forma anidada y dinámica.
 type TranslationModule = Record<string, unknown>
 type Translations = Record<string, TranslationModule>
 type LanguageCustomTranslations = Record<string, TranslationModule>

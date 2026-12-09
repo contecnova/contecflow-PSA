@@ -16,6 +16,7 @@ import { fmtRelative, fmtNumber, extractErr } from '../utils/helpers'
 import { useAuth } from '../context/AuthContext'
 import { useAppT } from '../i18n/AppLangContext'
 import { POLL_FREQUENT_MS } from '../constants/timings'
+import { queryKeys } from '../constants/queryKeys'
 import './AlertsPage.css'
 
 type Alert = Alerta
@@ -75,13 +76,13 @@ export default function AlertsPage(): JSX.Element {
 
   const { mutate: resolve } = useMutation({
     mutationFn: (id: PathId) => alertsApi.resolve(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['alerts-page'] }); qc.invalidateQueries({ queryKey: ['alerts-count'] }) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['alerts-page'] }); qc.invalidateQueries({ queryKey: queryKeys.alerts.count() }) },
     onError: e => toast.error(extractErr(e, t('alerts.generic_error'))),
   })
 
   const { mutate: markRead } = useMutation({
     mutationFn: (id: PathId) => alertsApi.read(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['alerts-page'] }); qc.invalidateQueries({ queryKey: ['alerts-count'] }) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['alerts-page'] }); qc.invalidateQueries({ queryKey: queryKeys.alerts.count() }) },
     onError: e => toast.error(extractErr(e, t('alerts.generic_error'))),
   })
 

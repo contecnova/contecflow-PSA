@@ -18,9 +18,3 @@ export type { Capacidad } from './capacidades'
 export function usePermiso(capacidad: Capacidad): boolean {
   return useAuth().puede(capacidad)
 }
-
-/** La función `puede` del usuario actual, para varias preguntas a la vez. */
-export function usePuede(): { puede: (capacidad: Capacidad) => boolean } {
-  const { puede } = useAuth()
-  return { puede }
-}

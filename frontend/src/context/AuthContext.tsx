@@ -169,7 +169,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
     // Restore session by validating the httpOnly cookie via /auth/me.
     // No token is read from localStorage — cookies are sent automatically.
-    // TODO type: services/api still JS, response shape inferred from User
     // Auditoría 22-11-2026 (H1 del 05): el acceso dura 15 min y el refresco 30 días.
     // `/auth/me` no pasa por el refresco del interceptor: ante un 401 se intenta
     // refrescar una vez y repetir antes de dar la sesión por perdida.
@@ -212,7 +211,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   // Fetch idle timeout settings whenever a user session is active
   useEffect(() => {
     if (!user) return
-    // TODO type: services/api still JS — settings is array of {key,value}
     api.get('/settings/general').then((res: { data: Array<{ key: string; value: string }> }) => {
       const settings = res.data || []
       const find = (k: string): string | undefined => settings.find(s => s.key === k)?.value
@@ -263,7 +261,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [])
 
   const login = useCallback(async (username: string, password: string): Promise<User> => {
-    // TODO type: services/api still JS — response shape from /auth/login
     const { data } = await api.post('/auth/login', { username, password }) as { data: { user: User } }
     // Tokens are now stored in httpOnly cookies set by the server.
     // We only keep the user profile in React state (never in localStorage).

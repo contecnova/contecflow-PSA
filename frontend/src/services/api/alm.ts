@@ -15,7 +15,6 @@ import type { Definicion } from '../../lib/formularios/evaluar'
 export type TipoDeTitular = 'user' | 'project' | 'department' | 'client' | 'asset'
 export type ModoDeAsignacion = 'assignment' | 'loan' | 'pool'
 export type EstadoDeAsignacion = 'pending' | 'active' | 'ended' | 'rejected' | 'cancelled'
-export type Metrica = 'named_user' | 'device' | 'concurrent' | 'volume' | 'site'
 export type Condicion = 'new' | 'good' | 'fair' | 'poor'
 
 /** `alm_asignaciones.serializar`. */
@@ -215,8 +214,6 @@ export interface PeriodoSinFactura {
   contract_id: string; contract_title: string; vendor_name: string | null; period_from: string; period_to: string
   expected_amount: number | null; currency: string | null; billing_cycle: string
 }
-
-export type Paginada<T> = { items: T[]; total: number }
 type RespuestaLista<T> = { data: T[]; meta?: MetaDeLista; headers?: Record<string, string> }
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)
 const P = <T,>(p: Promise<unknown>) => p.then(r => {

@@ -37,7 +37,6 @@ const LAYER_KEYS = ['capa_aplicacion', 'capa_infraestructura', 'capa_red', 'capa
 export default function Cmdb3dGraph({ className = '' }: { className?: string }) {
   const t = useAppT()
   const svgRef = useRef<SVGSVGElement | null>(null)
-  // TODO type: d3.Simulation generics — keep loose to avoid widening every callsite
   const simulationRef = useRef<d3.Simulation<CiNode, CiEdge> | null>(null)
   const [blastCiId, setBlastCiId] = useState<string>('')
   const [blastResult, setBlastResult] = useState<SdRadioDeImpacto | null>(null)

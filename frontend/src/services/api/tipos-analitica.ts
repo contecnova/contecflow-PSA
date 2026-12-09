@@ -616,63 +616,6 @@ export type ComandoDeVoz = {
 
 /** POST /voice/transcribe: el comando en modo prueba con la transcripción. */
 export type ComandoDeVozTranscrito = ComandoDeVoz & { whisper_transcript: string }
-
-/** ai_modules/meetings.list_meetings (GET /meetings). */
-export type ReunionResumen = {
-  id: string
-  title: string
-  project_id: string | null
-  platform: string
-  duration_min: number | null
-  status: string
-  actions_count: number
-  created_actions: number
-  meeting_date: string | null
-  created_at: string
-}
-
-/** ai_modules/meetings.get_meeting (GET /meetings/{id}): sin fechas. */
-export type Reunion = {
-  id: string
-  title: string
-  project_id: string | null
-  platform: string
-  duration_min: number | null
-  summary: string | null
-  decisions: string[]
-  risks: string[]
-  participants: string[]
-  status: string
-  actions: Array<{
-    id: string
-    description: string
-    assignee_name: string | null
-    assignee_id: string | null
-    due_date_text: string | null
-    is_created: boolean
-    task_id: string | null
-  }>
-}
-
-/** ai_modules/meetings.process_meeting (POST /meetings/process). */
-export type ReunionProcesada = {
-  meeting_id: string
-  title: string
-  summary: string | null
-  decisions: string[]
-  risks: string[]
-  actions: Array<{ id: string; description: string; assignee_name: string | null; due_date_text: string | null }>
-  status: string
-  latency_ms: number
-}
-
-/** ai_modules/meetings.create_tasks_from_meeting. */
-export type TareasDeReunionCreadas = {
-  ok: boolean
-  tasks_created: number
-  tasks: Array<{ action_id: string; task_id: string; title: string }>
-}
-
 /** Sugerencia del modelo (task_id traducido al UUID real). */
 /** Motivo de una propuesta del motor de auto-planificación (19-11-2026, `planificador/sin_fecha.py`). */
 export type MotivoDePlanificacion = {

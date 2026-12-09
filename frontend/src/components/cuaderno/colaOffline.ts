@@ -106,13 +106,6 @@ export async function pendientes(): Promise<Pendiente[]> {
   if (!b) return []
   try { return await b.pendientes.toArray() } catch { return [] }
 }
-
-export async function hayPendiente(pageId: string): Promise<boolean> {
-  const b = bd()
-  if (!b) return false
-  try { return !!(await b.pendientes.get(pageId)) } catch { return false }
-}
-
 function esErrorDeRed(e: unknown): boolean {
   const r = (e as { response?: unknown; code?: string })
   return !r?.response || r?.code === 'ERR_NETWORK'

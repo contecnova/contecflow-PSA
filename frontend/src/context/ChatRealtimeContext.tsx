@@ -17,7 +17,6 @@ import { useLocation } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './AuthContext'
 import { useToast } from './ToastContext'
-// TODO type: services/collaborationApi still JS — types inferred at the call site
 import { collabApi } from '../services/collaborationApi'
 import { wsApi, apiWsUrl } from '../services/api'
 import { POLL_DEFAULT_MS, WS_HEARTBEAT_MS, WS_RECONNECT_INITIAL_MS, WS_RECONNECT_MAX_MS } from '../constants/timings'
@@ -117,7 +116,6 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
   const refresh = useCallback(async (): Promise<void> => {
     if (!user?.id) return
     try {
-      // TODO type: collabApi still JS — returns notification array
       const list: unknown[] = await collabApi.listNotifications(true)
       setUnread((list || []).length)
     } catch { /* noop */ }
@@ -202,7 +200,6 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     function handleEvent(ev: WSEvent): void {
       if (!ev?.type) return
       if (ev.type === 'message.created' && ev.conversation_id) {
-        // TODO type: @tanstack/react-query v5 invalidateQueries signature
         qc.invalidateQueries({ queryKey: ['collab-messages', ev.conversation_id] })
         qc.invalidateQueries({ queryKey: ['collab-conversations'] })
         notifyNewMessage(ev)
@@ -304,7 +301,6 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
       collabApi.markAllRead()
         .catch(() => {})
         .finally(() => {
-          // TODO type: @tanstack/react-query v5 invalidateQueries signature
           qc.invalidateQueries({ queryKey: ['collab-notifications'] })
           refresh()
         })

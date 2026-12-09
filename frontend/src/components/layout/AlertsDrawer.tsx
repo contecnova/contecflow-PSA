@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { Drawer, Pulsable, IconButton, EnlaceBoton } from '../ui'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
+import { queryKeys } from '../../constants/queryKeys'
 import './AlertsDrawer.css'
 import type { CSSProperties } from 'react'
 
@@ -51,7 +52,7 @@ export default function AlertsDrawer({ onClose }: Props) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['alerts-drawer'] })
       qc.invalidateQueries({ queryKey: ['alerts-page'] })
-      qc.invalidateQueries({ queryKey: ['alerts-count'] })
+      qc.invalidateQueries({ queryKey: queryKeys.alerts.count() })
     },
   })
 
@@ -59,7 +60,7 @@ export default function AlertsDrawer({ onClose }: Props) {
     mutationFn: (id: AlertItem['id']) => alertsApi.read(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['alerts-drawer'] })
-      qc.invalidateQueries({ queryKey: ['alerts-count'] })
+      qc.invalidateQueries({ queryKey: queryKeys.alerts.count() })
     },
   })
 

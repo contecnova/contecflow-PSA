@@ -26,9 +26,6 @@ export const FULL_LIST_SIZE = MAX_PAGE_SIZE
 export const SCHEDULE_TASKS_LIST_SIZE = 300
 /** Listas secundarias de cuadros de mando (OKRs, formaciones, ausencias). */
 export const DASHBOARD_LIST_SIZE = 100
-/** Documentos en la vista de documentos. */
-export const DOCUMENTS_LIST_LIMIT = 200
-
 // ── Calendario ──────────────────────────────────────────────────────────
 export const CALENDAR_TASKS_LIMIT = 100
 export const CALENDAR_SPRINTS_LIMIT = 20
@@ -58,9 +55,6 @@ export const MENTION_SUGGESTIONS_COMPACT_LIMIT = 8
 export const SEARCH_RESULTS_PER_ENTITY = 8
 /** Candidatos al vincular un ticket por número/búsqueda. */
 export const TICKET_LINK_SEARCH_LIMIT = 5
-
-// ── Consultas / informes / lotes ────────────────────────────────────────
-export const VISUAL_QUERY_ROW_LIMIT = 100
 export const INVOICES_BATCH_SIZE = 500
 export const ACCOUNTING_PUSH_BATCH_SIZE = 100
 /** Opciones de contexto (clientes/servicios/CIs) en formularios dinámicos. */

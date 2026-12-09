@@ -50,6 +50,14 @@ export const queryKeys = {
   alerts: {
     all: (): QueryKey => ['alerts'] as const,
     list: (filters?: QueryFilters): QueryKey => ['alerts', 'list', filters || {}] as const,
+    /** Alertas sin resolver (campana, bandeja, pestaña y contadores): una sola clave. */
+    count: (): QueryKey => ['alerts-count'] as const,
+  },
+
+  // ── Menciones ────────────────────────────────────────────────────────
+  mentions: {
+    all: (): QueryKey => ['mentions-unread'] as const,
+    unread: (): QueryKey => ['mentions-unread'] as const,
   },
 
   // ── Deliverables ─────────────────────────────────────────────────────
@@ -90,13 +98,3 @@ export const queryKeys = {
 } as const
 
 export type QueryKeysFactory = typeof queryKeys
-export type QueryKeysGroup = keyof QueryKeysFactory
-
-interface InvalidateCapable {
-  invalidateQueries: (args: { queryKey: QueryKey }) => unknown
-}
-
-// Opcional: helper para invalidaciones con queryClient
-export const invalidateAll = (queryClient: InvalidateCapable, group: QueryKeysGroup) => {
-  return queryClient.invalidateQueries({ queryKey: queryKeys[group].all() })
-}

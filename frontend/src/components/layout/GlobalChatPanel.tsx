@@ -17,7 +17,6 @@ const LS_LAST_CONV_KEY = 'chat_global_last_conversation'
 const LS_SOUND_KEY = 'chat_global_sound_enabled'
 
 
-// TODO type: chat conversation payload — needs shared type from collabApi
 interface Conversation {
   id: string
   title?: string

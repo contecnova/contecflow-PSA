@@ -69,12 +69,6 @@ export function siguienteClave(prefijo: string, existentes: string[]): number {
   while (existentes.includes(`${prefijo}_${n}`)) n += 1
   return n
 }
-
-/** Destinos válidos de `on_approve`/`on_reject`/`return_targets` además de las fases. */
-export function destinosDeSalida(fases: FaseDeFlujo[], extra: string[]): string[] {
-  return [...extra, ...fases.map(f => f.key)]
-}
-
 /** Quita de la definición las referencias a una fase borrada o renombrada. */
 export function renombrarFase(def: DefinicionDeFlujo, de: string, a: string | null): DefinicionDeFlujo {
   const cambia = (v: string) => (v === de ? (a ?? '') : v)

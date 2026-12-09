@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-// TODO type: layout/* still JS.
 import PageHeader from '../layout/PageHeader'
 import PageShell from '../layout/PageShell'
 

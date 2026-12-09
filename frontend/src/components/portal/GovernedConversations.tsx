@@ -7,7 +7,7 @@ import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { useAuth } from '../../context/AuthContext'
 import { extractErr } from '../../utils/helpers'
-import { CLIENT_API, S as PORTAL_STYLES, useClientAuth, useErrorDelPortal } from '../../pages/portal-client/portalClientContext'
+import { CLIENT_API, useClientAuth, useErrorDelPortal } from '../../pages/portal-client/portalClientContext'
 import { Button, Modal, Select, Cargando, EmptyState, SelectorDeContexto } from '../ui'
 import { MessagesSquare, Phone, PhoneIncoming, PhoneOff, Plus, Video } from 'lucide-react'
 import { POLL_ACTIVE_CHAT_MS, POLL_FAST_MS, POLL_FREQUENT_MS, WS_HEARTBEAT_MS } from '../../constants/timings'
@@ -646,5 +646,3 @@ export function ClientGovernedConversationInbox(props: Partial<GovernedConversat
     />
   )
 }
-
-export const PortalCardStyles = PORTAL_STYLES
