@@ -8,9 +8,11 @@ from app.db.base import Base
 
 
 from app.models.service_desk._enums import SLAStatus, SupportLevel, TicketImpact, TicketLinkType, TicketPriority, TicketStatus, TicketType, TicketUrgency
+from app.models.fichas import Ficha
 
 class Ticket(Base):
     __tablename__ = "sd_tickets"
+    __ficha__ = Ficha("ticket", "sd.gestionar", ruta="/service-desk?ticket={id}")  # PENDIENTE 40: ficha enlazable a documentos
     # El numero es unico dentro de la organizacion: cada cliente tiene su
     # INC-0001. Unico en toda la base, la segunda organizacion chocaba con la
     # primera en cuanto coincidian numeros.

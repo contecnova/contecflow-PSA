@@ -123,6 +123,20 @@ def coste_estimado(proveedor: str, modelo, tokens_in: int, tokens_out: int) -> f
     return tokens_in / 1_000_000 * m["cost_in"] + tokens_out / 1_000_000 * m["cost_out"]
 
 
+def coste_de_vectores(proveedor: str, modelo, tokens: int) -> float:
+    """Coste (USD) de una llamada de vectores (PENDIENTE 40, 09-12-2026).
+
+    Los modelos de vectores no están en la lista de chat del proveedor (saldrían en los selectores de chat): su precio
+    va en la sección `_vectores` del catálogo (`{proveedor: [{"id", "cost_in"}]}`, $/M tokens de entrada). Si no está
+    ahí, se prueba la lista general del proveedor; sin precio en ninguna, 0 (los tokens quedan registrados igual).
+    """
+    from app.services.ai_provider_service.catalogo import PRECIOS_DE_VECTORES
+    m = next((m for m in PRECIOS_DE_VECTORES.get(proveedor) or [] if m.get("id") == modelo), None)
+    if m is None:
+        return coste_estimado(proveedor, modelo, tokens, 0)
+    return tokens / 1_000_000 * float(m.get("cost_in") or 0)
+
+
 def turno_de_agente(db: Session, usuario, *, module: str = "nexusagent", **pedido):
     """Un turno del agente con herramientas, GOBERNADO como `call_ai`.
 

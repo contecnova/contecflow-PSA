@@ -124,6 +124,9 @@ def modelo_por_defecto(tipo) -> str:
 # ── Modelos retirados por proveedor ───────────────────────────────────────────
 # 19-11-2026: salen del mismo catálogo (`_retirados` de app/core/ai_models.json o
 # del de AI_MODELS_CATALOG_PATH): retirar un modelo ya no exige tocar código.
+#: PENDIENTE 40 (09-12-2026): precios de los modelos de vectores (`_vectores` del catálogo), aparte de los de chat.
+PRECIOS_DE_VECTORES: dict = {p: list(v or []) for p, v in (_MODELOS.get("_vectores") or {}).items()}
+
 _DEPRECATED_MODELS: dict = {p: set(v or []) for p, v in (_MODELOS.get("_retirados") or {}).items()}
 
 

@@ -5,6 +5,7 @@ from sqlalchemy.sql import func
 import enum
 import uuid
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 
 # ── Pipeline Stage Configuration ──────────────────────────────────────────────
@@ -68,6 +69,7 @@ def etapa_de(valor) -> str:
 
 class Opportunity(Base):
     __tablename__ = "opportunities"
+    __ficha__ = Ficha("opportunity", "comercial.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     # Unico por organizacion (revision multitenant 2026-11): antes era global y
     # una segunda empresa no podia repetir el codigo/nombre de otra.
     __table_args__ = (Index("uq_opportunities_org_code", "organization_id", "code", unique=True),)
@@ -175,6 +177,7 @@ class ContractType(str, enum.Enum):
 
 class Contract(Base):
     __tablename__ = "contracts"
+    __ficha__ = Ficha("contract", "contratos.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     # Unico por organizacion (revision multitenant 2026-11): antes era global y
     # una segunda empresa no podia repetir el codigo/nombre de otra.
     __table_args__ = (Index("uq_contracts_org_code", "organization_id", "code", unique=True),)
@@ -224,6 +227,7 @@ class Contract(Base):
 
 class WorkOrder(Base):
     __tablename__ = "work_orders"
+    __ficha__ = Ficha("work_order", "contratos.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     # Unico por organizacion (revision multitenant 2026-11): antes era global y
     # una segunda empresa no podia repetir el codigo/nombre de otra.
     __table_args__ = (Index("uq_work_orders_org_code", "organization_id", "code", unique=True),)
@@ -277,6 +281,7 @@ class RiskStatus(str, enum.Enum):
 
 class Risk(Base):
     __tablename__ = "risks"
+    __ficha__ = Ficha("risk", "proyectos.responsables")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

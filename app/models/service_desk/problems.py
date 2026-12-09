@@ -8,9 +8,11 @@ from app.db.base import Base
 
 
 from app.models.service_desk._enums import MajorIncidentStatus, ProblemStatus, TicketPriority
+from app.models.fichas import Ficha
 
 class Problem(Base):
     __tablename__ = "sd_problems"
+    __ficha__ = Ficha("problem", "sd.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (UniqueConstraint("organization_id", "number", name="uq_sd_problems_org_number"),)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
@@ -175,6 +177,7 @@ class IncidentToProblem(Base):
 class MajorIncident(Base):
     """War-room para incidentes P1/P2. Agrupa tickets, coordina respuesta."""
     __tablename__ = "sd_major_incidents"
+    __ficha__ = Ficha("major_incident", "sd.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (UniqueConstraint("organization_id", "number", name="uq_sd_major_incidents_org_number"),)
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

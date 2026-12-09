@@ -46,6 +46,7 @@ from sqlalchemy import (
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 #: Familias de tipo de auditoría (lo único fijo; los tipos son filas por empresa).
 FAMILIAS = (
@@ -232,6 +233,7 @@ class AudAmbito(Base):
 class AudPrograma(Base):
     """Programa anual de auditorías (ISO 19011). Opcional."""
     __tablename__ = "aud_programas"
+    __ficha__ = Ficha("programa_de_auditoria", "auditorias.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (Index("uq_aud_programas_org_codigo", "organization_id", "codigo", unique=True),)
 
     id = Column(String(36), primary_key=True, default=_id)
@@ -254,6 +256,7 @@ class AudPrograma(Base):
 class AudPlan(Base):
     """Regla de planificación (RRULE) que el planificador de F3 expande en auditorías."""
     __tablename__ = "aud_planes"
+    __ficha__ = Ficha("plan_de_auditoria", "auditorias.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (
         Index("uq_aud_planes_org_codigo", "organization_id", "codigo", unique=True),
         # NO ACTION explícito (igual que la 225, sin cambio de esquema): un tipo en uso no se borra, y al
@@ -294,6 +297,7 @@ class AudPlan(Base):
 
 class AudAuditoria(Base):
     __tablename__ = "aud_auditorias"
+    __ficha__ = Ficha("auditoria", "auditorias.gestionar", ruta="/auditorias/{id}")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (
         Index("uq_aud_auditorias_org_codigo", "organization_id", "codigo", unique=True),
         Index("ix_aud_auditorias_org_fecha", "organization_id", "fecha_prevista"),
@@ -421,6 +425,7 @@ class AudEvidencia(Base):
 
 class AudHallazgo(Base):
     __tablename__ = "aud_hallazgos"
+    __ficha__ = Ficha("hallazgo", "auditorias.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (Index("uq_aud_hallazgos_org_codigo", "organization_id", "codigo", unique=True),)
 
     id = Column(String(36), primary_key=True, default=_id)

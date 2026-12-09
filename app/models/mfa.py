@@ -23,6 +23,7 @@ import uuid
 from app.db.base import Base
 from app.models.money import Money, Rate
 from app.core.config import settings
+from app.models.fichas import Ficha
 
 
 # ── Multi-tenancy ─────────────────────────────────────────────────────────────
@@ -211,6 +212,7 @@ class Budget(Base):
     reprevisión es una fila nueva con `version` + 1 y el mismo `origen_id`.
     """
     __tablename__ = "budgets"
+    __ficha__ = Ficha("budget", "presupuestos.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

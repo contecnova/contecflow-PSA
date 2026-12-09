@@ -28,11 +28,15 @@ export type MotivoDeAcceso =
 
 export type DecisionDeAcceso = { nivel: NivelDeAcceso | null; motivo: MotivoDeAcceso }
 
-/** Entidades con las que se enlaza un documento (`schemas/documentos.py::Enlace`). */
-export const ENTIDADES_ENLAZABLES = [
-  'project', 'client', 'ticket', 'task', 'milestone', 'contract', 'lesson', 'expense', 'budget', 'kb_article',
-] as const
-export type EntidadEnlazable = typeof ENTIDADES_ENLAZABLES[number]
+/** Clave de una ficha enlazable con un documento. PENDIENTE 40 (09-12-2026): ya no es una lista fija; las declara
+ *  cada modelo del servidor y las da `GET /documents/fichas-enlazables` (solo las que puedo buscar). */
+export type EntidadEnlazable = string
+/** Una clase de ficha que puedo buscar para enlazar, con la ruta de su pantalla (`{id}`) si la tiene. */
+export type FichaEnlazable = { entidad: EntidadEnlazable; ruta: string | null }
+/** Una ficha encontrada en el selector: su id (no se enseña) y su etiqueta «código · nombre». */
+export type FichaEncontrada = { id: string; etiqueta: string | null }
+/** Un documento favorito mío (PENDIENTE 40). */
+export type DocumentoFavorito = { id: string; title: string; marcado_en: string | null }
 
 /** Tipos de campo de metadatos que el servidor sabe validar (§4). */
 export const TIPOS_DE_CAMPO = ['texto', 'texto_largo', 'numero', 'fecha', 'booleano', 'lista', 'persona', 'url'] as const
@@ -234,7 +238,7 @@ export type Transcripcion = {
   version_id: string | null
 }
 
-export type EnlaceDeDocumento = { id: string; entidad: EntidadEnlazable; entidad_id: string; nombre?: string | null; created_at?: string | null }
+export type EnlaceDeDocumento = { id: string; entidad: EntidadEnlazable; entidad_id: string; nombre?: string | null; ruta?: string | null; created_at?: string | null }
 
 /** Entrada de `/enterprise/audit-log` (`empresa.administrar`). */
 export type EntradaDeAuditoria = {
@@ -362,6 +366,9 @@ export const CLAVES_DOCUMENTOS = {
   ficha: (id: string) => ['documentos', 'ficha', id] as const,
   acceso: (id: string) => ['documentos', 'acceso', id] as const,
   enlaces: (id: string) => ['documentos', 'enlaces', id] as const,
+  favoritos: ['documentos', 'favoritos'] as const,
+  fichasEnlazables: ['documentos', 'fichas-enlazables'] as const,
+  buscarFichas: (entidad: string, q: string) => ['documentos', 'fichas-enlazables', entidad, q] as const,
   permisosDoc: (id: string) => ['documentos', 'permisos-doc', id] as const,
   historial: (id: string) => ['documentos', 'historial', id] as const,
   carpetas: ['documentos', 'carpetas'] as const,
@@ -461,6 +468,14 @@ export const documentosApi = {
   enlazar: (id: PathId, entidad: EntidadEnlazable, entidadId: string) =>
     api.post<EnlaceDeDocumento>(`${D}/${id}/enlaces`, { entidad, entidad_id: entidadId }).then(r => r.data),
   desenlazar: (id: PathId, enlace: PathId) => api.delete(`${D}/${id}/enlaces/${enlace}`).then(r => r.data),
+  // PENDIENTE 40: fichas enlazables (las que puedo buscar) y su búsqueda por código o nombre.
+  fichasEnlazables: () => api.get<Lista<FichaEnlazable>>(`${D}/fichas-enlazables`).then(r => r.data.items),
+  buscarFichas: (entidad: string, q: string) =>
+    api.get<Lista<FichaEncontrada>>(`${D}/fichas-enlazables/${encodeURIComponent(entidad)}`, { params: { q } }).then(r => r.data.items),
+  // PENDIENTE 40: favoritos.
+  favoritos: () => api.get<Lista<DocumentoFavorito>>(`${D}/favoritos`).then(r => r.data.items),
+  marcarFavorito: (id: PathId) => api.put(`${D}/${id}/favorito`).then(r => r.data),
+  quitarFavorito: (id: PathId) => api.delete(`${D}/${id}/favorito`).then(r => r.data),
   enviarVersion: (id: PathId, version: PathId) => api.post(`${D}/${id}/versiones/${version}/enviar`).then(r => r.data),
   decidirVersion: (id: PathId, version: PathId, decision: 'approved' | 'rejected', nota?: string) =>
     api.post(`${D}/${id}/versiones/${version}/decidir`, { decision, nota: nota || undefined }).then(r => r.data),

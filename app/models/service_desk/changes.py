@@ -8,10 +8,12 @@ from app.db.base import Base
 
 
 from app.models.service_desk._enums import ChangeRisk, ChangeStatus, ChangeType, TicketPriority
+from app.models.fichas import Ficha
 
 class ITSMChangeRequest(Base):
     """Change Management ITIL completo — separado del ChangeRequest de proyectos."""
     __tablename__ = "sd_change_requests"
+    __ficha__ = Ficha("itsm_change", "sd.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     # Unico por organizacion (revision multitenant 2026-11): antes era global y
     # una segunda empresa no podia repetir el codigo/nombre de otra.
     __table_args__ = (Index("uq_sd_change_requests_org_number", "organization_id", "number", unique=True),)

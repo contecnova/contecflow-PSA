@@ -25,7 +25,8 @@ from app.schemas.documentos import (
     RestaurarIn, TipoCambiar, TipoCrear,
 )
 from app.services.documentos import (
-    carpetas as _carpetas, concesiones as _concesiones, enlaces as _enlaces, papelera as _papelera,
+    carpetas as _carpetas, concesiones as _concesiones, enlaces as _enlaces, favoritos as _favoritos,
+    fichas as _fichas, papelera as _papelera,
     servicio as _servicio, tipos as _tipos, trabajos as _trabajos, versiones as _versiones,
 )
 
@@ -39,6 +40,27 @@ def clasificaciones(db: Session = Depends(get_db), current_user: User = Depends(
     org = empresa_de(db, current_user)
     return APIResponse.ok(data={"niveles": list(CLASIFICACIONES), "por_defecto": clasificacion_por_defecto(db, org),
                                 "tope_ia_externa": tope_ia_externa(db, org)})
+
+
+# ── Favoritos y fichas enlazables (PENDIENTE 40, 09-12-2026) ─────────────────
+
+@router.get("/favoritos", summary="Mis documentos favoritos (los que aún puedo leer)")
+def mis_favoritos(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    items = _favoritos.mios(db, current_user)
+    return APIResponse.ok(data={"items": items, "total": len(items)})
+
+
+@router.get("/fichas-enlazables", summary="Clases de ficha que puedo buscar para enlazar un documento")
+def fichas_enlazables(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    items = _fichas.disponibles(db, current_user)
+    return APIResponse.ok(data={"items": items, "total": len(items)})
+
+
+@router.get("/fichas-enlazables/{entidad}", summary="Buscar fichas de una clase por código o nombre")
+def buscar_fichas(entidad: str, q: str = Query("", max_length=100), limite: int = Query(20, ge=1, le=50),
+                  db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    items = _fichas.buscar(db, current_user, entidad, q, limite)
+    return APIResponse.ok(data={"items": items, "total": len(items)})
 
 
 # ── Carpetas ─────────────────────────────────────────────────────────────────
@@ -336,6 +358,22 @@ def metadatos(doc_id: str, payload: Metadatos, db: Session = Depends(get_db),
     enforce_abac(db, current_user, "document", doc_id, action="update")
     doc = _servicio.obtener(db, doc_id, current_user)
     return APIResponse.ok(data=_servicio.tipo_y_metadatos(db, current_user, doc, payload.model_dump(exclude_unset=True)))
+
+
+@router.put("/{doc_id}/favorito", summary="Marcar el documento como favorito")
+def marcar_favorito(doc_id: str, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    from app.services.documents_service import check_document_access
+    doc = _servicio.obtener(db, doc_id, current_user)
+    check_document_access(doc, current_user)
+    return APIResponse.ok(data=_favoritos.marcar(db, current_user, doc))
+
+
+@router.delete("/{doc_id}/favorito", summary="Quitar el documento de favoritos")
+def quitar_favorito(doc_id: str, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    doc = _servicio.obtener(db, doc_id, current_user)
+    return APIResponse.ok(data=_favoritos.quitar(db, current_user, doc))
 
 
 @router.get("/{doc_id}/enlaces", summary="Fichas enlazadas con el documento")

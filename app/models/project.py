@@ -6,6 +6,7 @@ import uuid
 from app.db.base import Base
 from app.models.money import Money, Rate
 from app.core.config import settings
+from app.models.fichas import Ficha
 
 
 
@@ -44,6 +45,7 @@ class Project(Base):
     tareas, miembros, imputaciones y presupuesto. Soporta multi-tenancy
     por organización y diferentes modos de facturación."""
     __tablename__ = "projects"
+    __ficha__ = Ficha("project", "proyectos.responsables", ruta="/projects/{id}")  # PENDIENTE 40: ficha enlazable a documentos
     # Unico por organizacion (revision multitenant 2026-11): antes era global y
     # una segunda empresa no podia repetir el codigo/nombre de otra.
     __table_args__ = (Index("uq_projects_org_code", "organization_id", "code", unique=True),)

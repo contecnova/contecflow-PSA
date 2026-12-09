@@ -278,6 +278,18 @@ y las muestras de una auditoría (`certificaciones.auditar`; bloqueada si está 
 o áreas); retención y bloqueo legal, los de la auditoría. BPM: sin cambio de proceso (`cert_audit_capa` ya tenía el
 paso «muestras»).
 
+## 7.1 Gestor documental (PENDIENTE 40, 09-12-2026)
+
+- **Auditoría:** marcar y quitar favoritos (`FAVORITE`/`UNFAVORITE`) y enlazar fichas de cualquier clase (`LINK`/
+  `UNLINK`, como antes) en la cadena HMAC. El uso de vectores con proveedor queda en `AIUsageLog` (módulo `vectores`).
+- **Privilegios:** el selector de fichas exige la capacidad que declara cada ficha (de alcance de empresa); marcar
+  favorito exige poder leer el documento; enlazar exige editar el documento y que la ficha sea de su empresa.
+- **RGPD:** `documentos_favoritos` (persona, documento) entra en la copia genérica por `user_id`; la supresión
+  seudonimiza a la persona; cascada con documento, persona y empresa. Sin retención propia (preferencia que vive lo
+  que el documento).
+- **Gasto de IA:** los vectores cuentan para el tope diario `AI_DAILY_BUDGET_USD`.
+- **BPM:** sin proceso nuevo (preferencia personal y utilidad de enlace; el ciclo del documento sigue en su proceso).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

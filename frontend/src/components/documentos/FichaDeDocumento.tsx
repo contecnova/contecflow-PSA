@@ -44,6 +44,7 @@ import {
 import { ModalMover } from './DialogosDeCarpeta'
 import { PestanaAcceso, PestanaCiclo, PestanaEnlaces, PestanaHistorial, PestanaMetadatos } from './PestanasDeFicha'
 import PestanaVersiones from './PestanaVersiones'
+import { BotonFavorito } from './FavoritosDeDocumentos'
 import PreguntarALosDocumentos from './PreguntarALosDocumentos'
 
 /** Sitio citado: página y párrafo (texto) o segundo (vídeo y audio transcritos, F5). */
@@ -195,6 +196,7 @@ export default function FichaDeDocumento({ documentoId, cita, onClose, onAbrirOt
           <>
             <div className="doc-ficha__acciones">
               {botonDescargar}
+              <BotonFavorito documentoId={doc.id} />
               {!reserva && puedeEditar && (
                 <Button variant="secondary" icon={<Lock />} onClick={() => reservar.mutate('reservar')} loading={reservar.isPending}
                   title={t('documentos.reservar_ayuda')}>{t('documentos.reservar')}</Button>

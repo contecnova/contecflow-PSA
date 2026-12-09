@@ -19,10 +19,12 @@ from sqlalchemy import Column, Date, DateTime, ForeignKey, Index, String, Text
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 
 class Leccion(Base):
     __tablename__ = "lecciones"
+    __ficha__ = Ficha("lesson", "proyectos.responsables")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)

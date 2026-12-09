@@ -12,8 +12,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarCheck, FileClock, History, Link2, Plus, RefreshCcw, ShieldCheck, Sparkles, Trash2 } from 'lucide-react'
 import {
-  AccionesDeFila, Aviso, Button, Card, Cargando, ClientSelect, EmptyState, EnlaceBoton, Etiqueta, IconButton, Input, ProjectSelect, Section,
-  Select, StatusBadge, Tabla, Textarea,
+  AccionesDeFila, Aviso, Buscador, Button, Card, Cargando, EmptyState, EnlaceBoton, Etiqueta, IconButton, Input,
+  Section, Select, SelectRico, StatusBadge, Tabla, Textarea,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -21,7 +21,7 @@ import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
 import {
-  CLASIFICACIONES, CLAVES_DOCUMENTOS, conocimientoApi, documentosApi, ENTIDADES_ENLAZABLES,
+  CLASIFICACIONES, CLAVES_DOCUMENTOS, conocimientoApi, documentosApi,
   type Carpeta, type Clasificacion, type Concesion, type ConcesionIn, type DocumentoGestor, type EnlaceDeDocumento,
   type EntidadEnlazable, type EntradaDeAuditoria, type MiAcceso,
 } from '../../services/api/documentosGestor'
@@ -265,22 +265,28 @@ function ConcesionesHeredadas({ carpeta }: { carpeta: Carpeta }) {
 
 // ── Enlaces ──────────────────────────────────────────────────────────────────
 
-/** Ruta de la ficha enlazada (si la pantalla la abre por identificador). */
-function rutaDeFicha(e: EnlaceDeDocumento): string | null {
-  if (e.entidad === 'project') return `/projects/${e.entidad_id}`
-  return null
-}
-
+/** PENDIENTE 40 (09-12-2026): las clases de ficha salen del servidor (cada modelo declara la suya y solo llegan las
+ *  que puedo buscar); se elige la ficha por código o nombre, nunca escribiendo su identificador, y el enlace abre su
+ *  pantalla cuando el servidor da su ruta. */
 export function PestanaEnlaces({ documentoId, puedeEditar }: { documentoId: string; puedeEditar: boolean }) {
   const { t } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
   const { data = [], isLoading } = useQuery({ queryKey: CLAVES_DOCUMENTOS.enlaces(documentoId), queryFn: () => documentosApi.enlaces(documentoId) })
-  const [entidad, setEntidad] = useState<EntidadEnlazable>('project')
+  const { data: clases = [] } = useQuery({ queryKey: CLAVES_DOCUMENTOS.fichasEnlazables, queryFn: documentosApi.fichasEnlazables,
+    enabled: puedeEditar })
+  const [entidad, setEntidad] = useState<EntidadEnlazable>('')
+  const [busqueda, setBusqueda] = useState('')
   const [entidadId, setEntidadId] = useState('')
+  const clase = entidad || clases[0]?.entidad || ''
+  const { data: encontradas = [], isFetching } = useQuery({
+    queryKey: CLAVES_DOCUMENTOS.buscarFichas(clase, busqueda),
+    queryFn: () => documentosApi.buscarFichas(clase, busqueda),
+    enabled: puedeEditar && !!clase,
+  })
   const refrescar = () => { void qc.invalidateQueries({ queryKey: CLAVES_DOCUMENTOS.enlaces(documentoId) }); void qc.invalidateQueries({ queryKey: ['documentos', 'lista'] }) }
   const enlazar = useMutation({
-    mutationFn: () => documentosApi.enlazar(documentoId, entidad, entidadId.trim()),
+    mutationFn: () => documentosApi.enlazar(documentoId, clase, entidadId),
     onSuccess: () => { setEntidadId(''); refrescar(); toast.success(t('documentos.enlazado')) },
     onError: e => toast.error(extractErr(e)),
   })
@@ -299,9 +305,9 @@ export function PestanaEnlaces({ documentoId, puedeEditar }: { documentoId: stri
         vacio={{ icono: <Link2 />, titulo: t('documentos.sin_enlaces') }}
         columnas={[
           { key: 'entidad', label: t('documentos.ficha'), cabeceraDeFila: true, render: (_v, e) => t(`documentos.entidad_${e.entidad}`) },
-          { key: 'nombre', label: t('documentos.identificador'), render: (_v, e) => {
-            const ruta = rutaDeFicha(e)
-            return ruta ? <EnlaceBoton to={ruta} variant="ghost">{e.nombre || t('legible.elemento_no_disponible')}</EnlaceBoton> : (e.nombre || t('legible.elemento_no_disponible'))
+          { key: 'nombre', label: t('documentos.nombre_de_la_ficha'), render: (_v, e) => {
+            const texto = e.nombre || t('legible.elemento_no_disponible')
+            return e.ruta ? <EnlaceBoton to={e.ruta} variant="ghost">{texto}</EnlaceBoton> : texto
           } },
           ...(puedeEditar ? [{
             key: 'acciones', label: <span className="u-sr-only">{t('documentos.acciones')}</span>, sortable: false,
@@ -313,22 +319,22 @@ export function PestanaEnlaces({ documentoId, puedeEditar }: { documentoId: stri
           }] : []),
         ]}
       />
-      {puedeEditar && (
+      {puedeEditar && clases.length > 0 && (
         <Card tamano="compacto">
           <div className="u-stack-8">
             <h3 className="doc-subtitulo">{t('documentos.nuevo_enlace')}</h3>
             <div className="doc-rejilla-2">
-              <Select label={t('documentos.ficha')} value={entidad} placeholder={false}
-                onChange={e => { setEntidad(e.target.value as EntidadEnlazable); setEntidadId('') }}
-                options={ENTIDADES_ENLAZABLES.map(x => ({ value: x, label: t(`documentos.entidad_${x}`) }))} />
-              {entidad === 'project' && <ProjectSelect label={t('documentos.entidad_project')} value={entidadId} onChange={id => setEntidadId(id)} />}
-              {entidad === 'client' && <ClientSelect label={t('documentos.entidad_client')} value={entidadId} onChange={id => setEntidadId(id)} />}
-              {entidad !== 'project' && entidad !== 'client' && (
-                <Input label={t('documentos.identificador')} hint={t('documentos.identificador_ayuda')} value={entidadId} onChange={e => setEntidadId(e.target.value)} />
-              )}
+              <SelectRico label={t('documentos.ficha')} valor={clase}
+                onChange={v => { setEntidad(v); setBusqueda(''); setEntidadId('') }}
+                opciones={clases.map(x => ({ valor: x.entidad, etiqueta: t(`documentos.entidad_${x.entidad}`) }))} />
+              <Buscador label={t('documentos.buscar_ficha')} value={busqueda} retardo={300}
+                onChange={v => { setBusqueda(v); setEntidadId('') }} />
             </div>
+            <SelectRico label={t('documentos.elegir_ficha')} valor={entidadId} onChange={setEntidadId}
+              placeholder={isFetching ? t('documentos.buscando') : (encontradas.length ? t('documentos.elegir_ficha') : t('documentos.sin_fichas'))}
+              opciones={encontradas.map(f => ({ valor: f.id, etiqueta: f.etiqueta || t('legible.elemento_no_disponible') }))} />
             <div>
-              <Button icon={<Link2 />} onClick={() => enlazar.mutate()} disabled={!entidadId.trim()} loading={enlazar.isPending}>{t('documentos.enlazar')}</Button>
+              <Button icon={<Link2 />} onClick={() => enlazar.mutate()} disabled={!entidadId} loading={enlazar.isPending}>{t('documentos.enlazar')}</Button>
             </div>
           </div>
         </Card>

@@ -10,6 +10,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 from app.db.base import Base
 from app.core.config import settings
+from app.models.fichas import Ficha
 
 
 class ClientStatus(str, enum.Enum):
@@ -35,6 +36,7 @@ class ClientIndustry(str, enum.Enum):
 class Client(Base):
     """Empresa/organización cliente: entidad central que agrupa proyectos y contactos."""
     __tablename__ = "clients"
+    __ficha__ = Ficha("client", "clientes.gestionar", ruta="/clients?client={id}")  # PENDIENTE 40: ficha enlazable a documentos
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

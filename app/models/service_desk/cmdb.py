@@ -8,9 +8,11 @@ from app.db.base import Base
 
 
 from app.models.service_desk._enums import CIRelationType, CIStatus, CIType
+from app.models.fichas import Ficha
 
 class ConfigurationItem(Base):
     __tablename__ = "sd_configuration_items"
+    __ficha__ = Ficha("ci", "cmdb.ver")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

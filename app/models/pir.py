@@ -36,6 +36,7 @@ from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Index
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 
 def _id() -> str:
@@ -44,6 +45,7 @@ def _id() -> str:
 
 class PirRevision(Base):
     __tablename__ = "pir_revisiones"
+    __ficha__ = Ficha("pir", "pir.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=_id)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)

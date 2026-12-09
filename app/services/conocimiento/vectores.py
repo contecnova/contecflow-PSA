@@ -26,7 +26,8 @@ asignación (`semantic_classifier._encode_single`). Ahora todos pasan por aquí:
   catálogo con la capacidad `embeddings`, por su familia de API: los compatibles con OpenAI (`/embeddings`:
   OpenAI, Azure, Mistral, Together, Fireworks, DeepInfra, SiliconFlow, NVIDIA, Qwen, Cohere, Novita, LM Studio,
   vLLM, cualquier compatible), Gemini (su `/openai/embeddings`) y Ollama (`/api/embed`). Cada llamada deja su
-  uso y coste en `AIUsageLog` (módulo `vectores`). Si falla, se cae al local. **D6**: un texto
+  uso y coste en `AIUsageLog` (módulo `vectores`, coste del catálogo `ai_models.json`) y cuenta para el tope diario
+  de gasto en IA de la empresa (`AI_DAILY_BUDGET_USD`, PENDIENTE 40): gastado, no se llama. Si falla, se cae al local. **D6**: un texto
   con clasificación por encima del tope (`CONOCIMIENTO_MAX_CLASIF_EXTERNA`) nunca va a un
   proveedor de vectores externo: se usa el local o se queda sin vector (solo texto completo).
 
@@ -216,15 +217,27 @@ def _registrar_uso(db, org, proveedor, modelo: str, tokens: int, ms: int, error:
         return
     try:
         from app.models.ai_providers import AIUsageLog
-        from app.services.ai_provider_service.gasto import coste_estimado
+        from app.services.ai_provider_service.gasto import coste_de_vectores
         tipo = str(getattr(proveedor.provider, "value", proveedor.provider))
         with db.begin_nested():
             db.add(AIUsageLog(organization_id=org, provider_id=proveedor.id, user_id=None, module="vectores",
                               model=modelo[:100], tokens_in=tokens, tokens_out=0,
-                              cost_usd=coste_estimado(tipo, modelo, tokens, 0), latency_ms=ms,
+                              cost_usd=coste_de_vectores(tipo, modelo, tokens), latency_ms=ms,
                               success=error is None, error_msg=error))
     except Exception:  # noqa: BLE001
         logger.warning("vectores: uso de IA no registrado", exc_info=True)
+
+
+def _presupuesto_agotado(db, org) -> bool:
+    """PENDIENTE 40 (09-12-2026): los vectores cuentan para el tope diario de gasto en IA de la empresa
+    (`AI_DAILY_BUDGET_USD`) igual que `call_ai`: si está gastado, no se llama al proveedor (se cae al local)."""
+    from app.services.ai_provider_service.gasto import PresupuestoDeIAAgotado, _exigir_presupuesto
+    try:
+        _exigir_presupuesto(db, org)
+    except PresupuestoDeIAAgotado:
+        logger.info("vectores: tope diario de IA gastado en la empresa; se usa el modelo local")
+        return True
+    return False
 
 
 def _codificar_con_ia(db, org, textos: list[str], clasificacion: Optional[str]
@@ -239,6 +252,8 @@ def _codificar_con_ia(db, org, textos: list[str], clasificacion: Optional[str]
         if clasificacion in CLASIFICACIONES and por_encima(clasificacion, tope_ia_externa(db, org)):
             return None, None   # D6: no sale a un proveedor externo
     tipo = str(getattr(proveedor.provider, "value", proveedor.provider))
+    if _presupuesto_agotado(db, org):
+        return None, None   # PENDIENTE 40: con el tope diario gastado no se llama; se usa el local
     import time
     inicio = time.monotonic()
     try:

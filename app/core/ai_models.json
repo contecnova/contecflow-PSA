@@ -380,6 +380,7 @@
     "openai_compatible": [],
     "stt_local": []
   },
+  "_vectores": {},
   "_proveedores": {
     "anthropic": {
       "name": "Anthropic (Claude)",

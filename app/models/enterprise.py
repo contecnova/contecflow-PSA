@@ -23,6 +23,7 @@ from app.db.base import Base
 from app.models.money import Money, Rate
 from app.models._secreto_de_conexion import SecretoDeConexion
 from app.core.config import settings
+from app.models.fichas import Ficha
 
 
 # ── Audit Log ─────────────────────────────────────────────────────────────────
@@ -287,6 +288,7 @@ class Subcontractor(Base):
     `supplier_risk_assessments`) apuntan aquí. Ver docs/PROVEEDORES_Y_EXTERNALIZACION.md.
     """
     __tablename__ = "subcontractors"
+    __ficha__ = Ficha("subcontractor", "proveedores.ver")  # PENDIENTE 40: ficha enlazable a documentos
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

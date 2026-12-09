@@ -17,20 +17,8 @@ from typing import Optional
 from app.core.codigos_de_error import error
 from app.services.documentos.comun import RECURSO, auditar
 
-#: Entidades que se pueden enlazar: entidad -> (módulo, clase). Se comprueba que la ficha existe
-#: en la empresa (la sesión filtra por empresa).
-ENTIDADES = {
-    "project": ("app.models.project", "Project"),
-    "client": ("app.models.clients", "Client"),
-    "milestone": ("app.models.financial", "ProjectMilestone"),
-    "task": ("app.models.task", "Task"),
-    "ticket": ("app.models.service_desk.tickets", "Ticket"),
-    "contract": ("app.models.pipeline", "Contract"),
-    "lesson": ("app.models.lecciones", "Leccion"),
-    "expense": ("app.models.expenses", "Expense"),
-    "budget": ("app.models.mfa", "Budget"),
-    "kb_article": ("app.models.service_desk.knowledge", "KBArticle"),
-}
+#: PENDIENTE 40 (09-12-2026): ya no hay lista fija de entidades enlazables aquí. Cada modelo declara su ficha
+#: (`__ficha__ = Ficha(...)`, `app/models/fichas.py`) y `documentos/fichas.registro()` las descubre.
 
 #: Nombres antiguos (las FK retiradas en F4) -> entidad del enlace.
 FK_A_ENTIDAD = {"project_id": "project", "client_id": "client", "milestone_id": "milestone",
@@ -51,14 +39,8 @@ def de_la_ficha(entidad: str, entidad_id: str):
 
 
 def _modelo(entidad: str):
-    import importlib
-    if entidad not in ENTIDADES:
-        raise error(422, "documentos_entidad_no_valida", entidad=entidad, validas=sorted(ENTIDADES))
-    modulo, clase = ENTIDADES[entidad]
-    try:
-        return getattr(importlib.import_module(modulo), clase)
-    except (ImportError, AttributeError):
-        raise error(422, "documentos_entidad_no_valida", entidad=entidad, validas=sorted(ENTIDADES))
+    from app.services.documentos.fichas import entrada
+    return entrada(entidad).modelo
 
 
 #: Nombre de la entidad en los errores (`no_encontrado`, `que=`), ya traducido en la interfaz.
@@ -67,10 +49,13 @@ QUE = {"project": "proyecto", "client": "cliente", "milestone": "hito", "task": 
        "kb_article": "articulo"}
 
 
-def validar_ficha(db, entidad: str, entidad_id: str) -> None:
+def validar_ficha(db, entidad: str, entidad_id: str, org: Optional[str] = None) -> None:
     M = _modelo(entidad)
-    if db.query(M.id).filter(M.id == entidad_id).first() is None:
-        raise error(404, "no_encontrado", que=QUE.get(entidad, entidad))
+    q = db.query(M.id).filter(M.id == entidad_id)
+    if org:
+        q = q.filter(M.organization_id == org)
+    if q.first() is None:
+        raise error(404, "no_encontrado", que=QUE.get(entidad, "ficha"))
 
 
 def asegurar(db, doc, entidad: str, entidad_id: str, usuario=None):
@@ -79,8 +64,7 @@ def asegurar(db, doc, entidad: str, entidad_id: str, usuario=None):
     El enlace es SIEMPRE de la empresa del documento (si aún no la tiene, se guarda antes para que
     la sesión la selle) y entra en `doc.enlaces`, así que se lee al momento (`ficha_de`)."""
     from app.models.documents import DocumentoEnlace
-    if entidad not in ENTIDADES:
-        raise error(422, "documentos_entidad_no_valida", entidad=entidad, validas=sorted(ENTIDADES))
+    _modelo(entidad)   # 422 si no es una ficha declarada
     entidad_id = str(entidad_id)
     for e in list(doc.enlaces or []):
         if e.entidad == entidad and e.entidad_id == entidad_id:
@@ -122,15 +106,25 @@ def fichas_de(doc) -> dict:
 
 
 def listar(db, doc) -> list[dict]:
+    """Los enlaces con la etiqueta «código · nombre» de la ficha (nunca su id a la vista) y la ruta de su pantalla."""
     from app.models.documents import DocumentoEnlace
+    from app.services.documentos import fichas
+    filas = db.query(DocumentoEnlace).filter(DocumentoEnlace.organization_id == doc.organization_id,
+                                             DocumentoEnlace.documento_id == doc.id).all()
+    por_clase: dict = {}
+    for e in filas:
+        por_clase.setdefault(e.entidad, []).append(e.entidad_id)
+    nombres = {clase: fichas.etiquetas(db, doc.organization_id, clase, ids) for clase, ids in por_clase.items()}
     return [{"id": e.id, "entidad": e.entidad, "entidad_id": e.entidad_id, "rol": e.rol,
+             "nombre": nombres.get(e.entidad, {}).get(e.entidad_id),
+             "ruta": fichas.ruta(e.entidad, e.entidad_id) if nombres.get(e.entidad, {}).get(e.entidad_id) else None,
              "created_at": e.created_at.isoformat() if e.created_at else None}
-            for e in db.query(DocumentoEnlace).filter(DocumentoEnlace.documento_id == doc.id)]
+            for e in filas]
 
 
 def enlazar(db, usuario, doc, entidad: str, entidad_id: str) -> dict:
     from app.models.documents import DocumentoEnlace
-    validar_ficha(db, entidad, entidad_id)
+    validar_ficha(db, entidad, entidad_id, doc.organization_id)
     if db.query(DocumentoEnlace.id).filter(DocumentoEnlace.documento_id == doc.id, DocumentoEnlace.entidad == entidad,
                                            DocumentoEnlace.entidad_id == entidad_id).first() is not None:
         raise error(409, "documento_enlace_ya_existe")

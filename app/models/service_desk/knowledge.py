@@ -8,9 +8,11 @@ from app.db.base import Base
 
 
 from app.models.service_desk._enums import KBStatus
+from app.models.fichas import Ficha
 
 class KBArticle(Base):
     __tablename__ = "sd_kb_articles"
+    __ficha__ = Ficha("kb_article", "sd.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (UniqueConstraint("organization_id", "number", name="uq_sd_kb_articles_org_number"),)
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

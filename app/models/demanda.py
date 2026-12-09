@@ -20,6 +20,7 @@ import uuid
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text, event, func
 
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 
 def _uuid() -> str:
@@ -65,6 +66,7 @@ class DemandFlow(Base):
 
 class DemandRequest(Base):
     __tablename__ = "demand_requests"
+    __ficha__ = Ficha("demand_request", "demanda.gestionar", ruta="/demand?request={id}")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=_uuid)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)

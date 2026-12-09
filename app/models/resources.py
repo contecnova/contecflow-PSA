@@ -6,6 +6,7 @@ import uuid
 from app.db.base import Base
 from app.models.avisos import Aviso
 from app.models.money import Money
+from app.models.fichas import Ficha
 
 
 # ── Skills & Competencies ─────────────────────────────────────────────────────
@@ -165,6 +166,7 @@ class ChangeRequestImpact(str, enum.Enum):
 class ChangeRequest(Base):
     """Scope change requests with approval workflow."""
     __tablename__ = "change_requests"
+    __ficha__ = Ficha("change_request", "proyectos.responsables")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
@@ -221,6 +223,7 @@ class DeliverableStatus(str, enum.Enum):
 class Deliverable(Base):
     """Formal project deliverables with client acceptance."""
     __tablename__ = "deliverables"
+    __ficha__ = Ficha("deliverable", "proyectos.responsables")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

@@ -15,6 +15,7 @@ from app.db.texto_cifrado import TextoCifrado
 
 # junction table: many-to-many ClientUser ↔ Project
 from sqlalchemy import Table
+from app.models.fichas import Ficha
 client_user_projects = Table(
     "client_user_projects",
     Base.metadata,
@@ -135,6 +136,7 @@ class FeatureRequestPriority(str, enum.Enum):
 class FeatureRequest(Base):
     """Client-submitted feature/change requests."""
     __tablename__ = "feature_requests"
+    __ficha__ = Ficha("feature_request", "clientes.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
@@ -187,6 +189,7 @@ class UATStatus(str, enum.Enum):
 class UATSession(Base):
     """UAT test sessions linked to deliverables."""
     __tablename__ = "uat_sessions"
+    __ficha__ = Ficha("uat_session", "clientes.gestionar")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

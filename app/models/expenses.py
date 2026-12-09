@@ -9,6 +9,7 @@ import enum
 import uuid
 from app.db.base import Base
 from app.core.config import settings
+from app.models.fichas import Ficha
 
 
 class ExpenseCategory(str, enum.Enum):
@@ -33,6 +34,7 @@ class ExpenseStatus(str, enum.Enum):
 class Expense(Base):
     """Gasto del usuario imputado a un proyecto, con flujo de aprobación y reembolso."""
     __tablename__ = "expenses"
+    __ficha__ = Ficha("expense", "gastos.responsables")  # PENDIENTE 40: ficha enlazable a documentos
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

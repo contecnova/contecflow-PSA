@@ -81,7 +81,7 @@ class Metadatos(BaseModel):
 
 
 class Enlace(BaseModel):
-    entidad: str = Field(..., description="project, client, milestone, task, ticket, contract, lesson, expense, budget, kb_article")
+    entidad: str = Field(..., max_length=30, description="Clave de una ficha declarada (`GET /documents/fichas-enlazables`)")
     entidad_id: str
 
 

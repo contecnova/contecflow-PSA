@@ -362,6 +362,24 @@ class DocumentoPermisoCarpeta(Base):
         return f"<DocumentoPermisoCarpeta carpeta={self.carpeta_id!r}>"
 
 
+class DocumentoFavorito(Base):
+    """Documento marcado como favorito por una persona (PENDIENTE 40, 09-12-2026; migración 275).
+
+    Preferencia personal: solo la ve su dueño; se borra en cascada con el documento, con la persona y con la empresa;
+    entra en la copia RGPD genérica por `user_id`. Marcar y quitar quedan en la cadena de auditoría."""
+    __tablename__ = "documentos_favoritos"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    documento_id = Column(String(36), ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("organization_id", "user_id", "documento_id", name="uq_documentos_favoritos"),
+    )
+
+
 class DocumentoEnlace(Base):
     """Enlace de un documento con una ficha (D13): ticket, proyecto, cliente, hito, tarea,
     contrato, artículo, lección, gasto, presupuesto. Las 5 FK de `documents` se copian aquí y

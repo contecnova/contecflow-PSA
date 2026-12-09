@@ -4,6 +4,7 @@ from sqlalchemy.sql import func
 import enum
 import uuid
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 
 class TaskStatus(str, enum.Enum):
@@ -32,6 +33,7 @@ class TaskPriority(str, enum.Enum):
 class Task(Base):
     """Tarea de proyecto: unidad básica de trabajo asignable y trackeable."""
     __tablename__ = "tasks"
+    __ficha__ = Ficha("task", "proyectos.responsables", ruta="/tasks?task={id}")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

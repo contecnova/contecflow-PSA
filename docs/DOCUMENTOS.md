@@ -179,9 +179,34 @@ Desde F4 es la única unión: las lecturas por ficha (`/by-project`, `/by-task`,
 `/by-milestone`, el permiso implícito del proyecto y los adjuntos del ticket) van por esta tabla
 (`enlaces.de_la_ficha`). §26.4.
 
-`GET/POST /documents/{id}/enlaces`, `DELETE /documents/{id}/enlaces/{enlace}`. Entidades: `project`, `client`,
-`milestone`, `task`, `ticket`, `contract`, `lesson`, `expense`, `budget`, `kb_article` (se comprueba que la ficha
-existe en la empresa). Editar el documento para enlazar.
+`GET/POST /documents/{id}/enlaces`, `DELETE /documents/{id}/enlaces/{enlace}`. Editar el documento para enlazar; se
+comprueba que la ficha existe **en la empresa del documento**. La lista de enlaces trae `nombre` («código · nombre»,
+nunca el id) y `ruta` (la pantalla de la ficha, si la declara).
+
+**Fichas enlazables genéricas (PENDIENTE 40, 09-12-2026).** Ya no hay lista fija en el gestor: cada modelo declara
+`__ficha__ = Ficha(clave, capacidad, ruta=…)` (`app/models/fichas.py`) y `services/documentos/fichas.registro()` las
+descubre. Medido: 31 tablas con empresa, código y nombre; 28 son ficha y 3 no; con las 4 de siempre que no tienen
+código (cliente, hito, gasto, presupuesto) son **32 clases** (antes 10): las 10 de siempre —`project`, `client`,
+`milestone`, `task`, `ticket`, `contract`, `lesson`, `expense`, `budget`, `kb_article`— y `opportunity`, `risk`,
+`work_order`, `change_request`, `deliverable`, `demand_request`, `itsm_change`, `ci`, `problem`, `major_incident`,
+`supplier_contract`, `subcontractor`, `sprint`, `auditoria`, `hallazgo`, `programa_de_auditoria`,
+`plan_de_auditoria`, `programa_de_certificacion`, `incidente_de_certificacion`, `pir`, `uat_session`,
+`feature_request`. Las 3 que no son ficha tienen su motivo (plantillas de correo, ámbitos de auditoría y centros de
+coste: configuración).
+El vigilante `tests/test_fichas_enlazables_2026_12.py` obliga a decidir para cada modelo nuevo con empresa, código y
+nombre. `GET /documents/fichas-enlazables` da las clases que puedo buscar y `GET /documents/fichas-enlazables/{clave}?q=`
+busca por código o nombre en mi empresa (máx. 50) con la **capacidad de esa ficha** (de alcance de empresa:
+responsables; sin ella, 403 `capacidad_requerida`). La pantalla (pestaña Enlaces de la ficha) elige la clase y la
+ficha por código o nombre; ya no se escribe ningún identificador.
+
+### 9.1 Favoritos (PENDIENTE 40, 09-12-2026; migración 275)
+
+`PUT` / `DELETE /documents/{id}/favorito` (`documentos.ver` y poder leer el documento; idempotente) y
+`GET /documents/favoritos` (los míos que aún puedo leer y fuera de la papelera). Tabla `documentos_favoritos`
+(empresa, documento, persona), única por (empresa, persona, documento), en cascada con el documento, la persona y la
+empresa. Auditoría `FAVORITE` / `UNFAVORITE` en la cadena. RGPD: entra en la copia genérica por `user_id`; la
+supresión seudonimiza a la persona y sus favoritos quedan unidos al seudónimo. Pantalla: botón «Añadir a favoritos»
+en la ficha y pestaña «Favoritos» en /documents.
 
 ## 10. API
 
@@ -263,7 +288,7 @@ Probada en la prueba general del 01-12-2026: `test_EL_HALLAZGO_la_migracion_pone
 - **F3** (pantallas): hecha el 30-11-2026 (§25); la marca de agua, en §26.7 y §27.3, y lo de §25.7, en F4–F5.
 - **F4** (fusión): hecha el 30-11-2026 (§26).
 - **F5** (portal, medios y cierre): hecha el 30-11-2026 (§27).
-- **Abierto**: favoritos (no entran en F1). `documentos.ver` en las rutas de siempre: cerrado el 06-12-2026 (§10).
+- Favoritos: hechos el 09-12-2026 (§9.1). `documentos.ver` en las rutas de siempre: cerrado el 06-12-2026 (§10).
 
 ---
 
@@ -436,6 +461,15 @@ escritura con guarda en `tests/test_guardas_deniegan.py`.
 
 ## 22. Vectores: el servicio único (D5) y pgvector (D3)
 
+- **Uso y coste (PENDIENTE 40, 09-12-2026):** cada llamada a un proveedor de vectores (`ia`) deja su fila en
+  `AIUsageLog` (módulo `vectores`: proveedor, modelo, tokens, coste, latencia, éxito o error; un fallo al registrar no
+  corta el indexado) y cuenta para el tope diario de gasto en IA de la empresa (`AI_DAILY_BUDGET_USD`, como `call_ai`):
+  con el tope gastado no se llama y se usa el modelo local (o solo texto completo). El precio sale del catálogo: sección
+  `_vectores` de `app/core/ai_models.json` (`{proveedor: [{"id", "cost_in"}]}`, $/M tokens; los modelos de vectores no
+  van en la lista de chat para no salir en sus selectores); sin precio, coste 0 con los tokens registrados. **La sección
+  está vacía**: los precios oficiales no se pudieron comprobar desde la sesión del 09-12-2026 (sin acceso a las webs de
+  los proveedores) y no se inventan; cada instalación los pone en su catálogo (`AI_MODELS_CATALOG_PATH`). El modelo
+  local no tiene coste y no se registra.
 - `conocimiento/vectores.py` es **el único** sitio que llama a `encode` (`codificar_con`) y carga el modelo de
   frases (`modelo_local`, sobre el cargador del motor de asignación). Los 6 sitios que lo hacían por su cuenta pasan
   por él: `kb_sugerencias` (vector del artículo y consulta), `kb_calidad._vector`, `lecciones._vector`,
@@ -568,8 +602,8 @@ nuevos (los de §11 se ejercen desde la ficha).
 ### 25.6 Limitaciones conocidas
 
 - ~~Papelera solo de documentos~~: resuelto en F4 (`GET /documents/papelera/carpetas` y restaurar con destino, §26.5).
-- Enlaces: se elige la ficha para proyecto y cliente; el resto (ticket, tarea, contrato…) se enlaza por
-  identificador. Solo el proyecto abre su ficha desde el enlace.
+- ~~Enlaces por identificador~~: resuelto el 09-12-2026 (PENDIENTE 40, §9): todas las fichas se eligen por código o
+  nombre; abren su pantalla las que declaran ruta (proyecto, cliente, tarea, ticket, solicitud de demanda, auditoría).
 - El filtro «Vinculado con» del explorador cubre proyecto y cliente; los documentos de un ticket o tarea están en su
   ficha.
 - ~~Valoración sin ruta~~: resuelto en F4 (`POST /conocimiento/preguntas/{id}/valorar`, §26.5).

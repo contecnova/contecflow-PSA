@@ -46,6 +46,7 @@ from app.db.base import Base
 from app.models.auditorias import (
     ORIGEN_CERTIFICACION, AudAcceso, AudAccion, AudAuditoria, AudHallazgo,
 )
+from app.models.fichas import Ficha
 
 
 def _id() -> str:
@@ -150,6 +151,7 @@ class CertConfiguracion(Base):
 
 class CertPrograma(Base):
     __tablename__ = "cert_programas"
+    __ficha__ = Ficha("programa_de_certificacion", "certificaciones.ver")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (Index("uq_cert_programas_org_codigo", "organization_id", "codigo", unique=True),)
 
     id = Column(String(36), primary_key=True, default=_id)
@@ -379,6 +381,7 @@ class CertCertificado(Base):
 class CertIncidente(Base):
     """Incidente notificable NIS2 (art. 23), enlazado a un ticket del Service Desk."""
     __tablename__ = "cert_incidentes"
+    __ficha__ = Ficha("incidente_de_certificacion", "certificaciones.ver")  # PENDIENTE 40: ficha enlazable a documentos
     __table_args__ = (Index("uq_cert_incidentes_org_codigo", "organization_id", "codigo", unique=True),)
 
     id = Column(String(36), primary_key=True, default=_id)

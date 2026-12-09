@@ -5,6 +5,7 @@ from sqlalchemy.sql import func
 import enum
 import uuid
 from app.db.base import Base
+from app.models.fichas import Ficha
 
 
 class TimesheetStatus(str, enum.Enum):
@@ -75,6 +76,7 @@ class CapacityPlan(Base):
 class ProjectMilestone(Base):
     """Project milestones linked to billing — SOW → Completion → Approval → Invoice flow."""
     __tablename__ = "project_milestones"
+    __ficha__ = Ficha("milestone", "proyectos.responsables")  # PENDIENTE 40: ficha enlazable a documentos
 
     id         = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

@@ -18,6 +18,7 @@ from sqlalchemy.sql import func
 
 from app.db.base import Base
 from app.models.money import Money, Rate
+from app.models.fichas import Ficha
 
 
 def _id() -> str:
@@ -27,6 +28,7 @@ def _id() -> str:
 class SupplierContract(Base):
     """Contrato con un proveedor (o plantilla, `is_template`)."""
     __tablename__ = "supplier_contracts"
+    __ficha__ = Ficha("supplier_contract", "proveedores.ver")  # PENDIENTE 40: ficha enlazable a documentos
 
     id = Column(String(36), primary_key=True, default=_id)
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
