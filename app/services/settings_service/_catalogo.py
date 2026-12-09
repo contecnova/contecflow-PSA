@@ -592,6 +592,20 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
     ],
     # Índice de conocimiento F2 del gestor documental (30-11-2026, docs/DOCUMENTOS.md §23): vectores
     # (D5), troceado, búsqueda híbrida, abstención, límites y gasto de las preguntas con cita.
+    # PENDIENTE 54 (09-12-2026, migraciones 288-289): certificar contecflow — elevación temporal (JIT),
+    # clasificación en exportaciones, cierre de periodos y zonas de la CMDB. Por empresa; se editan aquí.
+    "certificacion": [
+        ("PAM_ELEVACION_ACTIVA", "bool", "Temporary elevation (JIT) — people can request capabilities for a limited time"),
+        ("PAM_MINUTOS_POR_DEFECTO", "int", "Temporary elevation — default duration (minutes)"),
+        ("PAM_MINUTOS_MAX", "int", "Temporary elevation — maximum duration (minutes)"),
+        ("PAM_SOLICITUD_CADUCA_HORAS", "int", "Temporary elevation — hours a request waits for a decision before it expires"),
+        ("PAM_CAPACIDADES_ELEVABLES", "str", "Temporary elevation — capabilities that can be requested (CSV; empty: every company capability the person lacks)"),
+        ("PAM_MOTIVO_MIN_CARACTERES", "int", "Temporary elevation — minimum length of the reason"),
+        ("CLASIFICACION_MAX_EXPORTACION", "str", "Information classification — highest level (publico, interno, confidencial, restringido) that is exported; above it, rows are left out"),
+        ("CIERRE_FACTURAS_CAMPOS_LIBRES", "str", "Period close — invoice fields that can still change in a closed period (CSV; payment)"),
+        ("CIERRE_REAPERTURA_CADUCA_HORAS", "int", "Period close — hours a reopening request waits for a decision before it expires"),
+        ("CMDB_ZONA_SL_OBJETIVO_POR_DEFECTO", "int", "CMDB zones — target security level (SL-T 1-4) of each foundational requirement of a new zone"),
+    ],
     "conocimiento": [
         ("CONOCIMIENTO_VECTORES_PROVEEDOR", "str", "Document index — vectors: local (built-in sentence model) or ia (the AI provider's embeddings endpoint)"),
         ("CONOCIMIENTO_VECTORES_PROVEEDOR_ID", "str", "Document index — AI provider id for vectors (empty: the company's default provider)"),

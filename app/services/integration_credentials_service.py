@@ -507,6 +507,12 @@ def list_providers() -> list[dict[str, Any]]:
 
 # ── Write ────────────────────────────────────────────────────────────────────
 
+def _cifrar(db: Session, org_id: Optional[str], value: str) -> str:
+    """PENDIENTE 54: con la clave de la empresa (sobre del KMS) si la tiene; si no, `encrypt_value`."""
+    from app.services.cifrado import cifrar_secreto
+    return cifrar_secreto(db, org_id, value)
+
+
 def _upsert_credential(
     db: Session,
     provider: str,
@@ -552,7 +558,7 @@ def _upsert_credential(
             updated_by=updated_by,
         )
         if is_secret:
-            row.value_encrypted = encrypt_value(value)
+            row.value_encrypted = _cifrar(db, org_id, value)
         else:
             row.value = value
         if org_id is None:
@@ -572,7 +578,7 @@ def _upsert_credential(
             db.flush()   # M93: confirma `set_credential` con su auditoría
             return None
         if is_secret:
-            row.value_encrypted = encrypt_value(value)
+            row.value_encrypted = _cifrar(db, org_id, value)
             row.value = None
         else:
             row.value = value
@@ -795,7 +801,7 @@ def guardar_secreto_de_conexion(db: Session, *, proveedor: str, conexion_id: str
         db.delete(fila)
         nuevo = None
     else:
-        nuevo = encrypt_value(str(valor))
+        nuevo = _cifrar(db, organization_id, str(valor))
         if fila is None:
             fila = IntegrationCredential(provider=proveedor, key=clave, conexion_id=conexion_id,
                                          organization_id=organization_id, is_secret=True, updated_by=actor_id)
@@ -1003,7 +1009,7 @@ def guardar_secreto_interno(db: Session, *, proveedor: str, clave: str, valor: O
         db.delete(fila)
         nuevo = None
     else:
-        nuevo = encrypt_value(str(valor))
+        nuevo = _cifrar(db, org_id, str(valor))
         if fila is None:
             fila = IntegrationCredential(provider=proveedor, key=clave, organization_id=org_id, is_secret=True)
             db.add(fila)

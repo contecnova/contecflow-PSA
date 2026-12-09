@@ -526,6 +526,9 @@ from app.services.textos_de_salida_contenidos import TEXTOS_CONTENIDOS as _TEXTO
 
 TEXTOS.update(_TEXTOS_ETIQ)
 TEXTOS.update(_TEXTOS_CONT)
+# PENDIENTE 54 (09-12-2026): elevación temporal, cierre de periodos y clasificación en exportaciones.
+from app.services.textos_de_salida_certificar import TEXTOS_CERTIFICAR as _TEXTOS_CERTIFICAR  # noqa: E402
+TEXTOS.update(_TEXTOS_CERTIFICAR)
 
 # 30-11-2026 (F5b del motor analítico, docs/MOTOR_ANALITICO.md §17.4): rótulos del Excel y del PowerPoint de
 # paneles de BI (`/bi/export/*`, `exportar_panel`), en el idioma de quien descarga.

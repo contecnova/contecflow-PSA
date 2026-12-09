@@ -92,6 +92,8 @@ export const CAPACIDADES = [
   'documentos.ver', 'documentos.gestionar', 'documentos.administrar',
   // Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §19): preguntar con cita (internos).
   'conocimiento.preguntar',
+  // Certificar contecflow (PENDIENTE 54): elevación temporal (pedir, aprobar con SoD) y cifrado en reposo con KMS.
+  'pam.pedir', 'pam.aprobar', 'cifrado.administrar',
 ] as const
 
 export type Capacidad = typeof CAPACIDADES[number]

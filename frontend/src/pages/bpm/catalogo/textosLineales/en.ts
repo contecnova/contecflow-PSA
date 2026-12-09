@@ -963,6 +963,62 @@ const textos: TextosLineales = {
       "Restart and health check",
       "Completed or automatic rollback; every step in the audit chain"
     ]
+  },
+  "pam_elevacion": {
+    "name": "Temporary privilege elevation (JIT)",
+    "description": "Nobody holds extra privileges permanently. A person requests specific capabilities their role does not grant, with a reason and minutes; another person allowed to approve approves or rejects it (the requester cannot approve). The window expires on its own and every read or change made with the elevation is recorded in the audit chain with its code.",
+    "steps": [
+      "Request with capabilities, reason and minutes",
+      "Notice to those who can approve",
+      "Approval by another person (SoD) or rejection",
+      "Active window: every use is recorded in the audit chain",
+      "End: automatic expiry, ended by the requester or revoked"
+    ]
+  },
+  "information_classification": {
+    "name": "Information classification and prototypes",
+    "description": "The company defines its levels on top of the four D6 ones (public, internal, confidential, restricted), with name, colour, whether they are exported and whether they are prototype levels. Projects, tickets and documents carry their level with a visible mark; exports leave out whatever is above the maximum and external AI does not receive whatever is above the ceiling; every read of prototype data is recorded.",
+    "steps": [
+      "Company level catalogue on top of D6",
+      "Level on the project, ticket or document",
+      "Visible mark on screen and in exports",
+      "Export: whatever is above the maximum is left out",
+      "External AI: above the ceiling, local AI only",
+      "Prototype: every read recorded in the audit log"
+    ]
+  },
+  "encryption_key_rotation": {
+    "name": "Encryption keys and rotation (KMS)",
+    "description": "The company sets up its data key wrapped by its KMS (local, AWS, Azure or Google Cloud). Rotating creates a new version and retires the previous one (it still decrypts its own data); then the secrets are re-encrypted, each version is checked with its KMS and a signed report is issued that the auditor verifies without access to the system.",
+    "steps": [
+      "Key set up with its KMS",
+      "Rotation: new version and the previous one retired",
+      "Secrets re-encrypted with the active one",
+      "Each version checked with its KMS",
+      "Signed report for the auditor"
+    ]
+  },
+  "period_close": {
+    "name": "Period close",
+    "description": "A manager closes a month per scope (time entries, expenses, invoices, revenue). From then on nothing in that month is created, changed or deleted, wherever the change comes from (only an invoice payment). To correct, a reopening is requested with a reason; another person approves it (the requester cannot approve) and everything is recorded in the audit chain.",
+    "steps": [
+      "Month closed per scope",
+      "Lock: nothing is created, changed or deleted in the period",
+      "Reopening request with a reason",
+      "Approval by another person (SoD) or rejection",
+      "Reopening with a trail and a new close"
+    ]
+  },
+  "cmdb_zones_conduits": {
+    "name": "Zones and conduits (IEC 62443-3-2)",
+    "description": "The network is split into zones with their target security level per foundational requirement (SL-T) and the achieved one (SL-A); each CMDB item belongs to a zone and conduits link zones with their protocols and encryption. The gap between target and achieved drives the measures and is the evidence for IEC 62443.",
+    "steps": [
+      "Zones with target SL per foundational requirement",
+      "CMDB items assigned to their zone",
+      "Conduits between zones with protocols and encryption",
+      "Achieved SL and gap per zone and conduit",
+      "Review and evidence for IEC 62443-3-2"
+    ]
   }
 }
 

@@ -427,7 +427,7 @@ def _secretos_a_recifrar() -> tuple[_SecretoARecifrar, ...]:
     )
 
 
-_PREFIJOS_CIFRADOS = ("v2:", "kmsv1:")
+_PREFIJOS_CIFRADOS = ("v2:", "kmsv1:", "env1:")  # env1: sobre por empresa (PENDIENTE 54)
 
 
 def _todas_las_empresas(db, consulta) -> list:
@@ -470,6 +470,18 @@ def _recifrar_campo(fila, campo: str, nombre_modelo: str) -> bool:
     valor = getattr(fila, campo, None)
     if not valor:
         return False
+    if str(valor).startswith("env1:"):
+        # PENDIENTE 54: un sobre no depende de SECRET_KEY; se pasa a la clave activa de SU empresa (si cambió).
+        from app.services.cifrado.sobres import recifrar_texto
+        try:
+            nuevo = recifrar_texto(str(valor))
+        except Exception:  # noqa: BLE001 — KMS caído: se deja intacto y se avisa, como abajo
+            logger.warning("Rotación: %s.%s del registro %s (sobre) no se puede recifrar; se deja intacto.",
+                           nombre_modelo, campo, getattr(fila, "id", "?"))
+            return False
+        if nuevo:
+            setattr(fila, campo, nuevo)
+        return bool(nuevo)
 
     plano = decrypt_value(valor)
     if plano:

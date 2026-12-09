@@ -59,6 +59,9 @@ class Project(Base):
     code = Column(String(20), nullable=False, index=True)  # e.g. PRJ-001
     name = Column(String(255), nullable=False)
     description = Column(Text)
+    # PENDIENTE 54 (migración 288): nivel del catálogo de clasificación de la empresa (`niveles_de_clasificacion`;
+    # vacío: el de la empresa por defecto). Decide la marca, la exportación y la IA externa.
+    clasificacion = Column(String(20), nullable=True)
 
     # Classification
     project_type = Column(String(50), nullable=False, index=True)  # clave de `custom_project_types` (19-11-2026)

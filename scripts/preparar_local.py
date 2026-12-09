@@ -106,6 +106,11 @@ def preparar_env() -> int:
     import llavero_de_auditoria
     if llavero_de_auditoria.asegurar(env.leer, env.poner):
         info("AUDIT_CHAIN_KEYS generado en .env (llavero de la cadena de auditoría; conserva la clave anterior)")
+    # PENDIENTE 54 (09-12-2026): clave maestra del KMS «local» (docs/seguridad/cifrado_en_reposo.md). Solo si falta:
+    # una que ya existe NUNCA se cambia (dejaría ilegible lo cifrado con las claves de las empresas).
+    if _marcador(_leer_crudo(env, "KMS_LOCAL_MASTER_KEY")):
+        env.poner("KMS_LOCAL_MASTER_KEY", base64.b64encode(os.urandom(32)).decode())
+        info("KMS_LOCAL_MASTER_KEY generado en .env (clave maestra del KMS local; guárdala con las copias)")
     for clave in ("CLIENT_PORTAL_SECRET", "WEBHOOK_SECRET"):
         if _marcador(_leer_crudo(env, clave)):
             env.poner(clave, secrets.token_hex(32))

@@ -462,6 +462,17 @@ CAPACIDADES: dict[str, Capacidad] = {
     # ── Índice de conocimiento F2 (30-11-2026, migración 224, docs/DOCUMENTOS.md §19) ─
     # Preguntar a los documentos con cita (pantalla, Nexus y MCP). Buscar va con `documentos.ver`;
     # lo que cada uno ve en la respuesta lo decide su nivel heredado (F1), en SQL antes de ordenar.
+    # ── Certificar contecflow (PENDIENTE 54, 09-12-2026, migraciones 288-289) ─────────────────────────────
+    # Elevación temporal (JIT, docs/seguridad/elevacion_temporal.md): pedir (internos) y aprobar (admin; quien
+    # pide no aprueba, y `pam.*` nunca se eleva). Clasificación (docs/seguridad/clasificacion_de_la_informacion.md):
+    # catálogo (admin) y asignar nivel a proyectos y tickets (responsables). Claves de cifrado y KMS (admin).
+    # Cierre de periodos (docs/CIERRE_DE_PERIODOS.md): cerrar y pedir reapertura (responsables de finanzas) y
+    # aprobar la reapertura (admin, SoD). Zonas y conductos de la CMDB (docs/CMDB_ZONAS_Y_CONDUCTOS.md).
+    "pam.pedir": _c(INTERNOS, "Elevación temporal: pedir capacidades por un tiempo con motivo",
+                    sonda=_get("/api/v1/pam/elevaciones", True)),
+    "pam.aprobar": _c(ADMIN, "Elevación temporal: aprobar, rechazar y revocar elevaciones de otros (SoD)"),
+    "cifrado.administrar": _c(ADMIN, "Cifrado en reposo: claves de la empresa, KMS, rotación e informe",
+                              sonda=_get("/api/v1/cifrado/claves", True)),
     "conocimiento.preguntar": _c(INTERNOS, "Documentos: preguntar a los documentos que puedo leer (respuesta con cita)",
                                  sonda=_get("/api/v1/conocimiento/preguntas", True)),
 }
@@ -490,10 +501,23 @@ def capacidades_de(db, user) -> list[str]:
 
 
 def tiene(db, user, capacidad: str) -> bool:
-    """¿Tiene `user` la capacidad? (desconocida → KeyError, para no escribirla mal)."""
+    """¿Tiene `user` la capacidad? (desconocida → KeyError, para no escribirla mal).
+
+    PENDIENTE 54: también si la tiene por una elevación temporal activa (`app/services/pam.py`); la guarda de la
+    ruta (`RequiereCapacidad`) es la que deja el rastro de cada uso."""
     if capacidad not in CAPACIDADES:
         raise KeyError(capacidad)
-    return capacidad in capacidades_de(db, user)
+    if capacidad in capacidades_de(db, user):
+        return True
+    from app.services.pam import elevacion_para
+    return elevacion_para(db, user, capacidad) is not None
+
+
+def capacidades_efectivas(db, user) -> list[str]:
+    """Las de su rol y las elevadas ahora (PENDIENTE 54), para la pantalla (`/auth/me`)."""
+    propias = capacidades_de(db, user)
+    from app.services.pam import capacidades_elevadas
+    return sorted(set(propias) | set(capacidades_elevadas(db, user)))
 
 
 def roles_publicos() -> list[dict]:

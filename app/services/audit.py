@@ -48,6 +48,10 @@ def audit_log(
         # «Entrar como» (revision multitenant 2026-11b): la accion figura a nombre
         # del usuario suplantado, y aqui queda quien la hizo de verdad.
         metadata = {**(metadata or {}), "impersonated_by": suplantador}
+    elevacion = (getattr(db, "info", None) or {}).get("elevacion")
+    if elevacion:
+        # PENDIENTE 54: lo hecho con una elevación temporal lleva su código (docs/seguridad/elevacion_temporal.md).
+        metadata = {**(metadata or {}), "elevation": elevacion}
     entry = AuditLog(
         organization_id=organization_id,
         user_id=user.id if user else user_id,

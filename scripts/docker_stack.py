@@ -231,6 +231,11 @@ def asegurar_env() -> Env:
     if llavero_de_auditoria.asegurar(env.leer, env.poner):
         info("AUDIT_CHAIN_KEYS generado en .env (llavero de la cadena de auditoría; conserva la clave anterior)")
 
+    # PENDIENTE 54: clave maestra del KMS «local»; solo si falta (nunca se cambia una existente).
+    if not env.leer("KMS_LOCAL_MASTER_KEY"):
+        env.poner("KMS_LOCAL_MASTER_KEY", base64.b64encode(os.urandom(32)).decode())
+        info("KMS_LOCAL_MASTER_KEY generado en .env (clave maestra del KMS local)")
+
     for clave in ("POSTGRES_USER", "POSTGRES_DB", "MINIO_ROOT_USER"):
         if not env.leer(clave):
             env.poner(clave, "contecflow")

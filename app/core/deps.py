@@ -286,12 +286,19 @@ class RequiereCapacidad:
     def __repr__(self) -> str:
         return f"requiere_capacidad({self.capacidad!r})"
 
-    def __call__(self, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> User:
+    def __call__(self, request: Request = None, current_user: User = Depends(get_current_user),
+                 db: Session = Depends(get_db)) -> User:
         if getattr(current_user, "is_superadmin", False):
             return current_user
         from app.core import capacidades as _capacidades
-        if not _capacidades.tiene(db, current_user, self.capacidad):
+        if self.capacidad in _capacidades.capacidades_de(db, current_user):
+            return current_user
+        # PENDIENTE 54: con una elevación temporal activa pasa, y queda el rastro (lecturas incluidas).
+        from app.services import pam
+        elevacion = pam.elevacion_para(db, current_user, self.capacidad)
+        if elevacion is None:
             raise error_http(status.HTTP_403_FORBIDDEN, "capacidad_requerida", capacidad=self.capacidad)
+        pam.registrar_uso(db, request, current_user, elevacion, self.capacidad)
         return current_user
 
 

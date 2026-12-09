@@ -117,9 +117,9 @@ cobertura:
     nota: Política de contraseñas y caducidad por empresa; secretos con fuerza mínima en producción.
     evidencia: [docs/seguridad/politicas_de_cuenta.md, app/core/config.py]
   accesos-privilegiados:
-    estado: parcial
-    nota: Capacidades mínimas por rol y registro de cada acción del superadmin (29-11-2026); falta la elevación temporal (JIT).
-    evidencia: [app/core/capacidades.py, app/services/accion_superadmin.py]
+    estado: implementado
+    nota: Capacidades mínimas por rol, registro de cada acción del superadmin y, desde el 09-12-2026, elevación temporal (JIT) con motivo, aprobación de otra persona, caducidad y registro de cada uso (lecturas incluidas).
+    evidencia: [app/core/capacidades.py, app/services/accion_superadmin.py, app/services/pam.py, docs/seguridad/elevacion_temporal.md]
   utilidades-privilegiadas:
     estado: implementado
     nota: Las peticiones que modifican del superadmin quedan en la auditoría aunque el servicio no las audite.
@@ -229,12 +229,12 @@ cobertura:
     nota: Copias y despliegue reproducible; falta la prueba de recuperación ante desastres registrada.
     evidencia: [docs/DESPLIEGUE.md]
   uso-criptografia:
-    estado: parcial
-    nota: Secretos cifrados y rotación de clave; TLS en el proxy. Falta el cifrado en reposo demostrable de base y ficheros.
-    evidencia: [app/core/encryption.py, scripts/rotar_secret_key.py]
+    estado: implementado
+    nota: Cifrado de sobres por empresa con KMS conectable (local, AWS, Azure, GCP) para secretos y ficheros locales, SSE en S3, rotación y recifrado, e informe firmado verificable (09-12-2026). La base de datos se cifra en el volumen o servicio y se declara como evidencia. Prueba con un KMS real pendiente del usuario.
+    evidencia: [app/services/cifrado/sobres.py, app/services/cifrado/servicio.py, docs/seguridad/cifrado_en_reposo.md, app/core/encryption.py]
   proteccion-claves-firma:
     estado: parcial
-    nota: Firmantes permitidos de versiones (SSH) y claves de la cadena derivadas de SECRET_KEY; sin KMS/HSM.
+    nota: Firmantes permitidos de versiones (SSH) y claves de la cadena derivadas de SECRET_KEY. Las claves de datos de cada empresa van envueltas por su KMS (09-12-2026); la clave de firma de la cadena y de los informes sigue sin KMS/HSM.
     evidencia: [versiones/firmantes_permitidos, app/db/cadena_auditoria.py]
   borrado-informacion:
     estado: cubierto
@@ -324,13 +324,14 @@ carencias:
   descripcion: Cada petición que modifica del superadmin queda en la auditoría (SUPERADMIN_ACTION), aunque falle.
 - clave: pam-elevacion-temporal
   titulo: Acceso privilegiado con elevación temporal (JIT)
-  estado: pendiente
+  estado: implementada
   tamano: grande
   controles: [accesos-privilegiados, utilidades-privilegiadas]
   descripcion: >-
     Que nadie tenga privilegios de administración permanentes: solicitud con motivo, aprobación de otra
     persona, ventana de tiempo, caducidad automática y registro de lo hecho durante la elevación (incluidas
-    las lecturas). Afecta a capacidades, sesiones y auditoría; necesita modelo y migración propios.
+    las lecturas). Implementada el 09-12-2026 (PENDIENTE 54, migración 288): app/services/pam.py y
+    docs/seguridad/elevacion_temporal.md.
 - clave: nis2-incidentes
   titulo: Flujo de incidentes NIS2 con plazos y notificación
   estado: cubierta
@@ -347,13 +348,15 @@ carencias:
     acceso y de compartición por nivel (ABAC) y registro de accesos a lo clasificado como prototipo (TISAX).
 - clave: cifrado-claves
   titulo: Gestión de claves y cifrado en reposo demostrable
-  estado: pendiente
+  estado: implementada
   tamano: grande
   controles: [uso-criptografia, proteccion-claves-firma]
   descripcion: >-
     Hoy se cifran los secretos guardados y hay rotación de SECRET_KEY. Falta: cifrado en reposo de la base y
     del almacenamiento S3 con evidencia (configuración verificable y medida automática), claves en KMS/HSM
-    con rotación registrada e inventario de claves (para qué, quién, caducidad).
+    con rotación registrada e inventario de claves (para qué, quién, caducidad). Implementada el 09-12-2026
+    (PENDIENTE 54, migración 288): sobres por empresa con KMS conectable, informe firmado; la prueba con un KMS
+    real la hace el usuario (docs/seguridad/cifrado_en_reposo.md).
 - clave: siem
   titulo: Exportación de registros a un SIEM
   estado: implementada

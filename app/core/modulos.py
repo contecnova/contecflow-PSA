@@ -135,9 +135,9 @@ def con_rutas_cerradas(db: Session, user):
     19-11-2026: también las capacidades efectivas (`app.core.capacidades`), que
     la pantalla usa para rutas, menú, pestañas y botones.
     """
-    from app.core.capacidades import capacidades_de
+    from app.core.capacidades import capacidades_efectivas
     user.blocked_routes = rutas_cerradas(db, user)
-    user.capacidades = capacidades_de(db, user)
+    user.capacidades = capacidades_efectivas(db, user)   # PENDIENTE 54: con las elevadas ahora
     # 23-11-2026: cambio de contraseña obligatorio, caducidad y MFA pendiente
     # (docs/seguridad/politicas_de_cuenta.md); la pantalla lo pide o avisa.
     try:

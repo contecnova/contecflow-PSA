@@ -9,7 +9,7 @@ from __future__ import annotations
 from sqlalchemy import Text
 from sqlalchemy.types import TypeDecorator
 
-_PREFIJOS = ("v2:", "kmsv1:")
+_PREFIJOS = ("v2:", "kmsv1:", "env1:")  # env1: sobre por empresa (PENDIENTE 54)
 
 
 class TextoCifrado(TypeDecorator):

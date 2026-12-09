@@ -964,6 +964,62 @@ const textos: TextosLineales = {
       "Reinicio y comprobación de salud",
       "Completada o vuelta atrás automática; cada paso en la cadena de auditoría"
     ]
+  },
+  "pam_elevacion": {
+    "name": "Elevación temporal de privilegios (JIT)",
+    "description": "Nadie tiene privilegios de más de forma permanente. Una persona pide capacidades concretas que su rol no le da, con motivo y minutos; otra persona con permiso de aprobar la aprueba o la rechaza (quien pide no aprueba). La ventana caduca sola y cada lectura o cambio hecho con la elevación queda en la cadena de auditoría con su código.",
+    "steps": [
+      "Petición con capacidades, motivo y minutos",
+      "Aviso a quien puede aprobar",
+      "Aprobación por otra persona (SoD) o rechazo",
+      "Ventana activa: cada uso queda en la cadena de auditoría",
+      "Fin: caducidad automática, terminada por quien la pidió o revocada"
+    ]
+  },
+  "information_classification": {
+    "name": "Clasificación de la información y prototipos",
+    "description": "La empresa define sus niveles sobre los cuatro de D6 (público, interno, confidencial, restringido), con nombre, color, si se exportan y si son de prototipo. Proyectos, tickets y documentos llevan su nivel con marca visible; las exportaciones dejan fuera lo que pasa del máximo y la IA externa no recibe lo que pasa del tope; cada lectura de lo marcado como prototipo queda registrada.",
+    "steps": [
+      "Catálogo de niveles de la empresa sobre D6",
+      "Nivel en el proyecto, el ticket o el documento",
+      "Marca visible en pantalla y en las exportaciones",
+      "Exportación: fuera lo que pasa del máximo",
+      "IA externa: por encima del tope, solo IA local",
+      "Prototipo: cada lectura registrada en la auditoría"
+    ]
+  },
+  "encryption_key_rotation": {
+    "name": "Claves de cifrado y rotación (KMS)",
+    "description": "La empresa da de alta su clave de datos envuelta por su KMS (local, AWS, Azure o Google Cloud). Rotar crea una versión nueva y deja la anterior retirada (sigue descifrando lo suyo); después se recifran los secretos, se comprueba cada versión con su KMS y se emite un informe firmado que el auditor verifica sin acceso al sistema.",
+    "steps": [
+      "Alta de la clave con su KMS",
+      "Rotación: versión nueva y la anterior retirada",
+      "Recifrado de los secretos con la activa",
+      "Comprobación de cada versión con su KMS",
+      "Informe firmado para el auditor"
+    ]
+  },
+  "period_close": {
+    "name": "Cierre de periodos",
+    "description": "Un responsable cierra un mes por ámbito (imputaciones, gastos, facturas, ingresos). Desde ese momento nada de ese mes se crea, cambia ni borra, venga de donde venga (solo el cobro de una factura). Para corregir se pide la reapertura con motivo; la aprueba otra persona (quien la pide no aprueba) y todo queda en la cadena de auditoría.",
+    "steps": [
+      "Cierre del mes por ámbito",
+      "Bloqueo: nada se crea, cambia ni borra en el periodo",
+      "Petición de reapertura con motivo",
+      "Aprobación por otra persona (SoD) o rechazo",
+      "Reapertura con rastro y nuevo cierre"
+    ]
+  },
+  "cmdb_zones_conduits": {
+    "name": "Zonas y conductos (IEC 62443-3-2)",
+    "description": "La red se divide en zonas con su nivel de seguridad objetivo por requisito fundamental (SL-T) y el alcanzado (SL-A); cada elemento de la CMDB pertenece a una zona y los conductos unen zonas con sus protocolos y su cifrado. La brecha entre objetivo y alcanzado guía las medidas y es la evidencia para IEC 62443.",
+    "steps": [
+      "Zonas con SL objetivo por requisito fundamental",
+      "Elementos de la CMDB asignados a su zona",
+      "Conductos entre zonas con protocolos y cifrado",
+      "SL alcanzado y brecha por zona y conducto",
+      "Revisión y evidencia para IEC 62443-3-2"
+    ]
   }
 }
 

@@ -6,6 +6,13 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Cifrado con la clave de la empresa: guarda la clave maestra (09-12-2026, PENDIENTE 54; migración 288).** Desde
+  que una empresa da de alta su clave en Configuración › Seguridad › Cifrado en reposo, sus secretos nuevos y los
+  ficheros que suba al almacén local se cifran con ella. Si se pierde la clave maestra (`KMS_LOCAL_MASTER_KEY` del
+  `.env`, o el acceso a la clave del KMS de la nube) o se baja la migración 288, **eso deja de poder leerse**. Copia la
+  clave maestra local junto a las copias de seguridad y no la cambies sin pasar la anterior a
+  `KMS_LOCAL_MASTER_KEY_PREVIOUS`. Sin clave de empresa todo sigue como antes.
+
 - **Índice nuevo en `audit_logs` y estadísticas de auditoría contadas en SQL (09-12-2026, PENDIENTE 60; migración
   287).** La migración crea `ix_audit_logs_org_resource_created` (empresa, recurso, fecha); en una tabla de auditoría
   grande tarda lo que tarde PostgreSQL en indexarla, con la tabla bloqueada para escrituras durante ese tiempo
@@ -91,6 +98,28 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   instalación de **una sola empresa** (o si ese tenant es el del propio operador), el operador ponga
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
+
+## Certificar contecflow: elevación temporal, clasificación, cifrado con KMS, cierre de periodos, zonas y conductos (PENDIENTE 54, 09-12-2026; migraciones 288-289)
+
+- **Elevación temporal de privilegios (JIT)** ([docs/seguridad/elevacion_temporal.md](docs/seguridad/elevacion_temporal.md)):
+  Configuración › Seguridad › Elevación temporal. Se piden capacidades concretas que el rol no da, con motivo y minutos;
+  aprueba otra persona con `pam.aprobar` (quien pide no aprueba; `pam.*` y las de plataforma nunca se elevan); la
+  ventana caduca sola (tarea `pam-caducar` cada 5 min, y fuera de la ventana nunca cuenta) y **cada petición atendida
+  con una capacidad elevada, lecturas incluidas, deja `ELEVATED_ACCESS`** en la cadena de auditoría con el código de la
+  elevación; lo que se audite en esa petición lleva `elevation` en sus metadatos. `/auth/me` devuelve las capacidades
+  del rol más las elevadas. API `/api/v1/pam/elevaciones` (códigos `ELV-0001`). Ajustes `PAM_*` (grupo `certificacion`).
+- **Cifrado en reposo con KMS por empresa** ([docs/seguridad/cifrado_en_reposo.md](docs/seguridad/cifrado_en_reposo.md)):
+  Configuración › Seguridad › Cifrado en reposo. Clave de datos por empresa envuelta por su KMS (`local` con
+  `KMS_LOCAL_MASTER_KEY` del `.env` —setup la genera si falta—, AWS KMS, Azure Key Vault o Google Cloud KMS; se
+  conectan otros con `proveedores.registrar`). Los secretos de integraciones de la empresa se guardan en sobre
+  (`env1:`) y los ficheros del almacén local con cabecera `CFENV1` (AES-256-GCM, empresa y versión como dato
+  asociado); en S3 manda el cifrado del servidor de PENDIENTE 52 (`AWS_S3_SSE` o el de la empresa). Rotación (la versión anterior queda retirada y
+  sigue descifrando), recifrado de secretos, comprobación con el KMS e **informe firmado Ed25519** verificable sin
+  acceso al sistema. Probado con un KMS doble; **la prueba con un KMS real la hace el usuario**.
+- Migración **288** (cuelga de 287): `pam_elevaciones`, `niveles_de_clasificacion`, `claves_de_cifrado` (empresa NOT
+  NULL, RLS) y `clasificacion` en `projects` y `sd_tickets`; ida y vuelta probada en SQLite.
+- BPM: procesos `pam_elevacion`, `information_classification`, `encryption_key_rotation`, `period_close` y
+  `cmdb_zones_conduits` (es/en/zh).
 
 ## Integraciones probadas sin credenciales: emuladores en Docker y dobles fieles (PENDIENTE 47, 09-12-2026; sin migración)
 

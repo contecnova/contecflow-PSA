@@ -492,6 +492,25 @@ Detalle: [propuestas/RENDIMIENTO.md](propuestas/RENDIMIENTO.md) («Resultado del
 - **Privilegios:** sin rutas nuevas ni cambios de guardas.
 - **BPM:** sin procesos nuevos (no cambia ningún flujo).
 
+## 7.6 Certificar contecflow (PENDIENTE 54, 09-12-2026; migraciones 288-289)
+
+Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
+
+- **Elevación temporal (JIT):** auditoría `REQUEST`, `APPROVE`/`REJECT`, `CANCEL`/`REVOKE`, `EXPIRE` y
+  `ELEVATED_ACCESS` (cada petición atendida con una capacidad elevada, lecturas incluidas, en sesión aparte que se
+  confirma aunque la petición falle) en `pam_elevaciones`; `elevation` en los metadatos de todo lo auditado durante la
+  petición. **SoD:** quien pide no aprueba; `pam.aprobar` por rol, nunca elevable; la recertificación mira solo el rol.
+  **Privilegios:** `pam.pedir` (internos), `pam.aprobar` (admin). **RGPD:** persona, motivo y quién decide (dato
+  laboral, art. 6.1.f); filas en cascada con la persona; la evidencia es la cadena.
+- **Cifrado en reposo:** auditoría `CREATE`, `ROTATE`, `REENCRYPT`, `VERIFY` y `GENERATE` en `claves_de_cifrado` (nunca
+  la clave de datos, su sobre ni la clave maestra; referencia enmascarada). **Privilegios:** `cifrado.administrar`
+  (admin). **RGPD:** sin datos personales nuevos; borrar las claves es borrado criptográfico (aviso en el CHANGELOG).
+  Informe firmado Ed25519 como evidencia de ISO 27001 A.8.24, TISAX 5.1.1 e IEC 62443-4-2 CR 4.1/4.3.
+- **Multitenant:** tablas con empresa NOT NULL y RLS; sobres atados a empresa y versión (un criptograma de otra
+  empresa no se abre). `audit_tenant_isolation.py --strict`: 0 nuevas.
+- **BPM:** procesos `pam_elevacion`, `information_classification`, `encryption_key_rotation`, `period_close` y
+  `cmdb_zones_conduits` (es/en/zh).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

@@ -27,6 +27,7 @@ from app.core.config_groups import (
     AnaliticaSettingsMixin,
     ConectoresSettingsMixin,
     ActualizacionesSettingsMixin,
+    CertificacionSettingsMixin,
 )
 
 
@@ -52,6 +53,7 @@ class Settings(
     AnaliticaSettingsMixin,
     ConectoresSettingsMixin,
     ActualizacionesSettingsMixin,
+    CertificacionSettingsMixin,
     BaseSettings,
 ):
     """

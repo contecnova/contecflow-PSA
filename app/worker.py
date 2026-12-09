@@ -441,6 +441,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.auditorias_escalar",
         "schedule": crontab(minute=25),
     },
+    # PENDIENTE 54 (09-12-2026, docs/seguridad/elevacion_temporal.md): marca caducadas las elevaciones temporales
+    # pasadas de su ventana o sin decidir a tiempo (fuera de la ventana nunca cuentan: esto deja el rastro EXPIRE).
+    "pam-caducar": {
+        "task": "app.worker.pam_caducar",
+        "schedule": crontab(minute="*/5"),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -1231,6 +1237,13 @@ def documentos_transcribir():
         return {"documentos": transcribir_pendientes(db, org),
                 "llamadas_del_portal": grabacion_en_servidor.transcribir_pendientes(db, org)}
     return _por_organizacion("documentos_transcribir", _las_dos)
+
+
+@celery_app.task(name="app.worker.pam_caducar")
+def pam_caducar():
+    """PENDIENTE 54: elevaciones temporales caducadas (ventana pasada o sin decidir a tiempo), con su rastro."""
+    from app.services.pam import caducar
+    return _por_organizacion("pam_caducar", caducar)
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

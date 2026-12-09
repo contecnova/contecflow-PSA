@@ -79,8 +79,10 @@ class LocalFileStorage:
         if not full_path.is_relative_to(raiz):   # 29-11-2026: nunca fuera de uploads/
             raise PermissionError("Access denied: path outside upload root")
         full_path.parent.mkdir(parents=True, exist_ok=True)
+        # PENDIENTE 54 (docs/seguridad/cifrado_en_reposo.md §4): con la clave de la empresa si la tiene.
+        from app.services.cifrado.sobres import cifrar_bytes
         with open(full_path, "xb") as destino:   # 29-11-2026: nunca pisa un fichero existente
-            destino.write(file_content)
+            destino.write(cifrar_bytes(organization_id, file_content))
         logger.info(f"File saved locally: {full_path}")
         return relative_key, len(file_content)
 
@@ -104,7 +106,8 @@ class LocalFileStorage:
             raise PermissionError("Access denied: path outside upload root")
         if not path.exists():
             raise FileNotFoundError(f"File not found: {file_key}")
-        return path.read_bytes()
+        from app.services.cifrado.sobres import descifrar_bytes   # PENDIENTE 54: lo cifrado sale en claro
+        return descifrar_bytes(path.read_bytes())
 
     def delete_file(self, file_key: str) -> bool:
         path = _LOCAL_UPLOAD_ROOT / file_key
@@ -125,7 +128,9 @@ class LocalFileStorage:
         if not ruta.is_relative_to(raiz):
             raise PermissionError("Access denied: path outside upload root")
         ruta.parent.mkdir(parents=True, exist_ok=True)
-        ruta.write_bytes(contenido)
+        # PENDIENTE 54: lo que llega de otro destino se guarda cifrado con la clave de la empresa de la clave.
+        from app.services.cifrado.sobres import cifrar_bytes
+        ruta.write_bytes(cifrar_bytes(empresa_de_la_clave(file_key), contenido))
         return len(contenido)
 
 

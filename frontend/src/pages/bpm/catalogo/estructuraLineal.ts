@@ -88,4 +88,9 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'workflow_common_core', category: 'admin', pasos: 6 },  // 30-11-2026: D-01, núcleo común de los flujos (FLUJOS_EN_BPM paso 2)
   { id: 'portal_user_access', category: 'admin', pasos: 6 },  // 06-12-2026: PENDIENTE 22, invitación al portal sin contraseña por correo
   { id: 'platform_update', category: 'admin', pasos: 8 },  // 09-12-2026: PENDIENTE 53, actualización de la plataforma (N-1, SoD, vuelta atrás)
+  { id: 'pam_elevacion', category: 'admin', pasos: 5 },  // 09-12-2026: PENDIENTE 54
+  { id: 'information_classification', category: 'admin', pasos: 6 },  // 09-12-2026: PENDIENTE 54
+  { id: 'encryption_key_rotation', category: 'admin', pasos: 5 },  // 09-12-2026: PENDIENTE 54
+  { id: 'period_close', category: 'finanzas', pasos: 5 },  // 09-12-2026: PENDIENTE 54
+  { id: 'cmdb_zones_conduits', category: 'servicedesk', pasos: 5 },  // 09-12-2026: PENDIENTE 54
 ]

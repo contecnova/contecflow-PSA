@@ -1,0 +1,199 @@
+"""PENDIENTE 54 (09-12-2026): certificar contecflow — elevación temporal (JIT), clasificación, cifrado en reposo con
+KMS (con un KMS doble: la prueba con un KMS real es del usuario), cierre de periodos común y zonas y conductos.
+
+Docs: docs/seguridad/elevacion_temporal.md, docs/seguridad/clasificacion_de_la_informacion.md,
+docs/seguridad/cifrado_en_reposo.md, docs/CIERRE_DE_PERIODOS.md, docs/CMDB_ZONAS_Y_CONDUCTOS.md.
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+from app.core.errores import ErrorDeDominio
+from app.models.enterprise import AuditLog
+from app.models.user import User
+from tests.conftest import auth
+
+
+@pytest.fixture(autouse=True)
+def _sesiones_aparte_en_la_base_de_los_tests(monkeypatch):
+    """El registro de uso de la elevación y el cifrado abren su propia sesión (`SessionLocal()`): en los tests, la
+    de los tests (como tests/test_certificar_contecflow_2026_11.py)."""
+    from tests.conftest import TestSession
+    monkeypatch.setattr("app.db.session.SessionLocal", TestSession)
+
+
+def _usuario(db, nombre: str) -> User:
+    return db.query(User).filter(User.username == nombre).first()
+
+
+# ── 1. Elevación temporal (JIT) ───────────────────────────────────────────────
+
+def test_jit_pedir_aprobar_usar_y_rastro(client, db, dev_token, admin_token):
+    # Sin elevación, el empleado no ve las claves de cifrado.
+    assert client.get("/api/v1/cifrado/claves", headers=auth(dev_token)).status_code == 403
+    estado = client.get("/api/v1/pam/elevaciones", headers=auth(dev_token)).json()["data"]
+    capacidades = [e["capacidad"] for e in estado["elevables"]]
+    assert "cifrado.administrar" in capacidades and all(e["descripcion"] for e in estado["elevables"])
+    assert not any(c.startswith("pam.") for c in capacidades)
+    assert estado["puede_aprobar"] is False
+
+    r = client.post("/api/v1/pam/elevaciones", headers=auth(dev_token),
+                    json={"capacidades": ["cifrado.administrar"], "motivo": "Revisar la incidencia mayor", "minutos": 30})
+    assert r.status_code == 200, r.text
+    codigo = r.json()["data"]["codigo"]
+    assert codigo.startswith("ELV-") and r.json()["data"]["estado"] == "pendiente"
+    # Pendiente aún no da nada; y no se piden dos a la vez.
+    assert client.get("/api/v1/cifrado/claves", headers=auth(dev_token)).status_code == 403
+    r = client.post("/api/v1/pam/elevaciones", headers=auth(dev_token),
+                    json={"capacidades": ["cifrado.administrar"], "motivo": "Otra petición distinta"})
+    assert r.status_code == 409 and r.json()["code"] == "pam_ya_pendiente"
+    # El solicitante no puede aprobar (no tiene pam.aprobar) — y el aprobador sí.
+    assert client.post(f"/api/v1/pam/elevaciones/{codigo}/aprobar", headers=auth(dev_token), json={}).status_code == 403
+    r = client.post(f"/api/v1/pam/elevaciones/{codigo}/aprobar", headers=auth(admin_token), json={"comentario": "ok"})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["estado"] == "activa"
+
+    # Con la elevación activa entra; la lectura queda en la cadena con el código.
+    assert client.get("/api/v1/cifrado/claves", headers=auth(dev_token)).status_code == 200
+    me = client.get("/api/v1/auth/me", headers=auth(dev_token)).json()
+    assert "cifrado.administrar" in (me.get("capacidades") or me.get("data", {}).get("capacidades", []))
+    db.expire_all()
+    usos = db.query(AuditLog).filter(AuditLog.action == "ELEVATED_ACCESS").all()
+    assert usos and json.loads(usos[-1].metadata_)["elevation"] == codigo
+    assert json.loads(usos[-1].metadata_)["ruta"] == "/api/v1/cifrado/claves"
+    acciones = {a for (a,) in db.query(AuditLog.action).filter(AuditLog.resource == "pam_elevaciones")}
+    assert {"REQUEST", "APPROVE", "ELEVATED_ACCESS"} <= acciones
+
+    # La da por acabada: ya no entra.
+    r = client.post(f"/api/v1/pam/elevaciones/{codigo}/terminar", headers=auth(dev_token), json={})
+    assert r.status_code == 200 and r.json()["data"]["estado"] == "caducada"
+    assert client.get("/api/v1/cifrado/claves", headers=auth(dev_token)).status_code == 403
+
+
+def test_jit_sod_y_caducidad_automatica(db):
+    from app.models.pam import ElevacionDePrivilegios as E
+    from app.services import pam
+    admin = _usuario(db, "admin")
+    dev = _usuario(db, "dev_test")
+    ahora = datetime.now(timezone.utc)
+    propia = E(organization_id=admin.organization_id, codigo="ELV-0901", user_id=admin.id,
+               capacidades=["cifrado.administrar"], motivo="propia", minutos=10, estado="pendiente",
+               solicitud_caduca_el=ahora + timedelta(hours=1))
+    vieja = E(organization_id=dev.organization_id, codigo="ELV-0902", user_id=dev.id, capacidades=["cifrado.administrar"],
+              motivo="vieja", minutos=10, estado="activa", solicitud_caduca_el=ahora,
+              empieza_el=ahora - timedelta(minutes=20), caduca_el=ahora - timedelta(minutes=10))
+    db.add_all([propia, vieja])
+    db.commit()
+    with pytest.raises(ErrorDeDominio) as exc:
+        pam.decidir(db, admin, "ELV-0901", True, None)
+    assert exc.value.code == "pam_sod_misma_persona"
+    # Fuera de la ventana no cuenta aunque siga «activa», y la tarea la marca caducada con rastro.
+    assert pam.elevacion_para(db, dev, "cifrado.administrar") is None
+    pam.caducar(db, dev.organization_id)   # (decidir ya la pasó: caducar se llama al empezar)
+    assert pam.caducar(db, dev.organization_id) == 0
+    db.refresh(vieja)
+    assert vieja.estado == "caducada"
+    assert db.query(AuditLog).filter(AuditLog.action == "EXPIRE", AuditLog.resource_name == "ELV-0902").count() == 1
+
+
+def test_jit_no_se_eleva_a_plataforma_ni_a_pam(client, dev_token):
+    for capacidad in ("plataforma.empresas", "pam.aprobar"):
+        r = client.post("/api/v1/pam/elevaciones", headers=auth(dev_token),
+                        json={"capacidades": [capacidad], "motivo": "Intento de saltarse la SoD"})
+        assert r.status_code == 422 and r.json()["code"] == "pam_capacidad_no_elevable"
+
+
+# ── 3. Cifrado en reposo con un KMS doble ─────────────────────────────────────
+
+class KMSDoble:
+    """Envuelve con XOR y una marca; cuenta las llamadas (el KMS de la nube no guarda la DEK)."""
+    llamadas = {"envolver": 0, "desenvolver": 0}
+
+    def __init__(self, referencia):
+        self.referencia = referencia or "doble"
+
+    def envolver(self, dek: bytes) -> bytes:
+        KMSDoble.llamadas["envolver"] += 1
+        return b"DOBLE" + bytes(b ^ 0x5A for b in dek)
+
+    def desenvolver(self, sobre: bytes) -> bytes:
+        KMSDoble.llamadas["desenvolver"] += 1
+        assert sobre.startswith(b"DOBLE")
+        return bytes(b ^ 0x5A for b in sobre[5:])
+
+
+@pytest.fixture
+def kms_doble():
+    from app.services.cifrado import proveedores, sobres
+    proveedores.registrar("doble", KMSDoble)
+    sobres.olvidar()
+    yield KMSDoble
+    proveedores._FABRICAS.pop("doble", None)
+    sobres.olvidar()
+
+
+def test_cifrado_alta_rotacion_secretos_ficheros_e_informe(client, db, admin_token, kms_doble, monkeypatch, tmp_path):
+    from app.db import cadena_auditoria
+    from app.services.cifrado import cifrar_secreto, sobres
+    from app.core.encryption import decrypt_value
+    admin = _usuario(db, "admin")
+    org = admin.organization_id
+    r = client.post("/api/v1/cifrado/claves", headers=auth(admin_token),
+                    json={"proveedor": "doble", "referencia": "arn:aws:kms:eu-west-1:123456789012:key/abc-def"})
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["version"] == 1 and r.json()["data"]["referencia"].startswith("…")
+    # Secreto: sobre de la empresa; decrypt_value lo abre; otra empresa no.
+    valor = cifrar_secreto(db, org, "token-muy-secreto")
+    assert valor.startswith("env1:") and "token-muy-secreto" not in valor
+    assert decrypt_value(valor) == "token-muy-secreto"
+    ajeno = valor.replace(f"env1:{org}:", "env1:otra-empresa-0000-0000-0000-000000000000:")
+    with pytest.raises(ErrorDeDominio) as exc:
+        sobres.descifrar_texto(ajeno)
+    assert exc.value.code in ("kms_sobre_no_valido", "kms_clave_no_encontrada")
+    # Ficheros del almacén local: se guardan cifrados y salen en claro.
+    from app.services import s3_service
+    monkeypatch.setattr(s3_service, "_LOCAL_UPLOAD_ROOT", tmp_path)
+    almacen = s3_service.LocalFileStorage()
+    clave, _ = almacen.upload_file(b"%PDF-1.4 prototipo", "a.pdf", "doc-1", 1, organization_id=org)
+    assert (tmp_path / clave).read_bytes().startswith(sobres.CABECERA_FICHERO)
+    assert almacen.get_file_bytes(clave) == b"%PDF-1.4 prototipo"
+    # Rotación: v2 activa, v1 retirada pero sigue abriendo lo suyo; recifrar pasa el secreto a v2.
+    r = client.post("/api/v1/cifrado/claves", headers=auth(admin_token), json={"proveedor": "doble"})
+    assert r.json()["data"]["version"] == 2
+    assert decrypt_value(valor) == "token-muy-secreto"
+    assert sobres.recifrar_texto(valor, db).startswith(f"env1:{org}:2:")
+    assert almacen.get_file_bytes(clave) == b"%PDF-1.4 prototipo"
+    estado = client.get("/api/v1/cifrado/claves", headers=auth(admin_token)).json()["data"]
+    assert [c["estado"] for c in estado["claves"]] == ["activa", "retirada"]
+    assert all("dek" not in json.dumps(c) for c in estado["claves"])
+    # Informe firmado y verificable sin acceso.
+    doc = client.post("/api/v1/cifrado/informe", headers=auth(admin_token)).json()["data"]
+    assert doc["version_activa"] == 2 and all(c["ok"] for c in doc["comprobacion"])
+    assert cadena_auditoria.comprobar_firma(doc)
+    doc["version_activa"] = 9
+    assert not cadena_auditoria.comprobar_firma(doc)
+    acciones = {a for (a,) in db.query(AuditLog.action).filter(AuditLog.resource == "claves_de_cifrado")}
+    assert {"CREATE", "ROTATE", "VERIFY", "GENERATE"} <= acciones
+
+
+def test_kms_local_con_clave_de_env(db, monkeypatch):
+    from app.core.config import settings
+    from app.services.cifrado import proveedores
+    monkeypatch.setattr(settings, "KMS_LOCAL_MASTER_KEY", base64.b64encode(os.urandom(32)).decode())
+    kms = proveedores.proveedor("local", None)
+    dek = os.urandom(32)
+    sobre = kms.envolver(dek)
+    assert sobre != dek and kms.desenvolver(sobre) == dek
+    anterior = settings.KMS_LOCAL_MASTER_KEY
+    monkeypatch.setattr(settings, "KMS_LOCAL_MASTER_KEY", base64.b64encode(os.urandom(32)).decode())
+    monkeypatch.setattr(settings, "KMS_LOCAL_MASTER_KEY_PREVIOUS", anterior)
+    assert proveedores.proveedor("local", None).desenvolver(sobre) == dek
+    monkeypatch.setattr(settings, "KMS_LOCAL_MASTER_KEY", "")
+    with pytest.raises(ErrorDeDominio) as exc:
+        proveedores.proveedor("local", None)
+    assert exc.value.code == "kms_local_sin_clave"

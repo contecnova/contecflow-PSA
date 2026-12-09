@@ -57,9 +57,11 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "cab": ("cab_review", "change_management"),
     "capacity": ("resource_forecast",),
     "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident"),
+    "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "changes": ("scope_change",),
     "clients": ("churn_prediction",),
-    "cmdb": ("change_impact_analysis", "software_vulnerability_management", "software_license_compliance"),
+    "cmdb": ("change_impact_analysis", "software_vulnerability_management", "software_license_compliance",
+             "cmdb_zones_conduits"),                       # PENDIENTE 54: zonas y conductos
     "collaboration": ("legal_hold_ediscovery",),
     "conocimiento": ("portal_knowledge_question", "document_media_transcription", "document_image_analysis"),
     "contracts": ("contract_management",),
@@ -69,7 +71,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "demand": ("flujo:demanda",),
     "developer": ("integration_connection",),
     "documents": ("document_approval", "document_periodic_review", "document_retention_disposition",
-                  "esign_workflow"),
+                  "esign_workflow", "information_classification"),  # PENDIENTE 54: D6 y catálogo
     "email": ("multichannel_intake",),
     "enterprise": ("governance_compliance",),
     "epic-dependencies": ("epic_management", "sprint_planning"),
@@ -106,6 +108,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "overtime": ("overtime_request",),
     "performance": ("performance_review", "review_360", "development_plan"),
     "pipeline": ("sales_process",),
+    "pam": ("pam_elevacion",),                         # PENDIENTE 54: elevación temporal
     "pir": ("post_implementation_review", "form_ai_answers"),
     "planning": ("project_lifecycle", "resource_forecast"),
     "plataforma": ("superadmin_company_access", "platform_update"),  # PENDIENTE 53: actualizaciones
@@ -124,7 +127,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "resource-forecast": ("resource_forecast",),
     "resources": ("resource_forecast",),
     "revenue-forecast": ("revenue_forecast",),
-    "revenue-recognition": ("revenue_recognition",),
+    "revenue-recognition": ("revenue_recognition", "period_close"),  # PENDIENTE 54: cierre común
     "risk-scores": ("risk_management",),
     "risks": ("risk_management",),
     "salesforce-sync": ("integration_connection",),
@@ -203,8 +206,9 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "cambios": ("scope_change",),
     "cartera": ("portfolio_review",),
     "certificaciones": ("cert_program", "cert_audit_capa", "nis2_incident"),
+    "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clientes": ("churn_prediction", "portal_conversation"),
-    "cmdb": ("change_impact_analysis",),
+    "cmdb": ("change_impact_analysis", "cmdb_zones_conduits"),  # PENDIENTE 54
     "colaboracion": ("legal_hold_ediscovery",),
     "comercial": ("sales_process",),
     "competencias": ("training_plan",),
@@ -212,13 +216,14 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "contratos": ("contract_management",),
     "datos": ("data_governance_review",),
     "demanda": ("flujo:demanda",),
-    "documentos": ("document_approval", "document_periodic_review", "document_retention_disposition"),
+    "documentos": ("document_approval", "document_periodic_review", "document_retention_disposition",
+                   "information_classification"),  # PENDIENTE 54
     "empresa": ("subcontractor_onboarding", "integration_connection"),
     "equipo": ("resource_forecast",),
     "evaluaciones": ("performance_review", "review_360"),
     "externos": ("subcontractor_onboarding",),
     "facturacion": ("invoice_workflow", "milestone_billing"),
-    "finanzas": ("invoice_workflow", "revenue_recognition", "revenue_forecast"),
+    "finanzas": ("invoice_workflow", "revenue_recognition", "revenue_forecast", "period_close"),  # PENDIENTE 54
     "firma": ("esign_workflow",),
     "formacion": ("training_plan",),
     "gastos": ("expense_approval",),
@@ -233,6 +238,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "partes": ("timesheet_approval",),
     "personas": ("user_onboarding", "user_offboarding"),
     "pir": ("post_implementation_review", "form_ai_answers"),
+    "pam": ("pam_elevacion",),                         # PENDIENTE 54
     "plataforma": ("tenant_lifecycle", "superadmin_company_access", "platform_update"),
     "portal": ("public_form_intake",),
     "presupuestos": ("budget_management",),

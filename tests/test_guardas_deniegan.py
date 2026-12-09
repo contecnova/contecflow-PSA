@@ -307,7 +307,9 @@ RUTAS = _rutas_guardadas()
 # /supplier-portal/autoevaluaciones/{auditoria_id}/sin-conexion/copias y …/copias/{copia_id}/ficheros. Las del portal de
 # clientes van con su sesión y las del enlace sin sujeto (exentas en test_guardas_de_rol); las demás nuevas son GET.
 # 1544 + 1 (39) + 2 (40) + 6 (37) = 1553.
-RUTAS_ESPERADAS = 1565
+RUTAS_ESPERADAS = 1573
+# 09-12-2026 (PENDIENTE 54, elevación temporal y cifrado; MEDIDO con RUTAS): +8 = con pam.aprobar POST /pam/elevaciones/{codigo}/aprobar y /rechazar; con pam.pedir POST /pam/elevaciones y /pam/elevaciones/{codigo}/terminar; con cifrado.administrar POST /cifrado/claves, /cifrado/claves/comprobar, /cifrado/claves/recifrar y /cifrado/informe (los GET de sonda no cuentan). Antes 1565.
+# Anterior: 1565
 # 09-12-2026 (PENDIENTE 52; MEDIDO con RUTAS): +4 = con org.administrar PUT /settings/almacen, POST /settings/almacen/probar,
 # POST /settings/almacen/migraciones y POST /settings/almacen/migraciones/{codigo}/reanudar (almacenamiento S3 por
 # empresa, docs/ALMACENAMIENTO.md; el GET no cuenta). Antes 1561.

@@ -629,9 +629,9 @@ def get_capacidades(current_user: User = Depends(get_current_user), db: Session 
     las mismas que llegan en `/auth/me`; el catálogo sirve para explicar el
     permiso en la pantalla de roles.
     """
-    from app.core.capacidades import CAPACIDADES, capacidades_de
+    from app.core.capacidades import CAPACIDADES, capacidades_efectivas
     return {
-        "capacidades": capacidades_de(db, current_user),
+        "capacidades": capacidades_efectivas(db, current_user),  # PENDIENTE 54: con las elevadas
         "catalogo": [{"id": n, "roles": list(c.roles), "descripcion": c.descripcion, "modulo": c.modulo}
                      for n, c in sorted(CAPACIDADES.items())],
     }

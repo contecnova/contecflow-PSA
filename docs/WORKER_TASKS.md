@@ -2,7 +2,7 @@
 
 Referencia de las tareas de fondo. Fuente de verdad: `app/worker.py`
 (`celery_app`, `beat_schedule` y las tareas `@celery_app.task`). Revisado contra
-el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; **medido de nuevo el 01-12-2026 importando `app.worker`: 71 entradas y 81 tareas, todas en esta página**; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`; 30-11-2026: +2 y +2 con `auditorias-planificar` y `auditorias-escalar`, Auditorías F3); si algo de aquí no coincide con `app/worker.py`, manda
+el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; **medido de nuevo el 09-12-2026 importando `app.worker`: 73 entradas y 82 tareas** (PENDIENTE 54: +1 y +1 con `pam-caducar`); **el 01-12-2026: 71 entradas y 81 tareas, todas en esta página**; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`; 30-11-2026: +2 y +2 con `auditorias-planificar` y `auditorias-escalar`, Auditorías F3); si algo de aquí no coincide con `app/worker.py`, manda
 el código.
 
 ## Cómo se ejecutan
@@ -141,6 +141,7 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `documentos-transcribir` | `documentos_transcribir` | cada 5 min | organización | F5 del gestor documental: transcribe los vídeos y audios pendientes (o sin proveedor, por si ya lo hay) con el STT propio; lo confidencial solo en local (docs/DOCUMENTOS.md §27.2). Cola `documentos`; sin Redis, ejecutor propio «documentos» de APScheduler. También va a la cola `documentos`: `documentos-*` y `conocimiento-*` |
 | `auditorias-planificar` | `auditorias_planificar` | diaria 06:15 | organización | Auditorías F3 (migración 231, docs/AUDITORIAS.md §12.6): genera las auditorías de los planes activos (programa aprobado o en curso) hasta su antelación, con la recurrencia RRULE, la asignación (fija, rotación, aleatoria, por carga; sin ausentes ni el auditado si el tipo exige independencia) y, en LPA, las preguntas del banco; idempotente por la clave de ocurrencia (único por empresa, dos planificadores no duplican); después, el aviso previo al auditor (una vez). Interruptor `aud_configuracion.planificador_activo` |
 | `auditorias-escalar` | `auditorias_escalar` | cada hora :25 | organización | Auditorías F3: reglas de escalado de la empresa (`aud_reglas_escalado`: auditoría vencida, acción vencida, NC mayor, nota roja, tras N horas) → aviso por el sistema común, registro en `aud_escalados` (una vez por regla y objeto), proceso BPM si la empresa lo tiene publicado; resuelve lo que ya no cumple. Interruptor `aud_configuracion.escalado_activo` |
+| `pam-caducar` | `pam_caducar` | cada 5 min | organización | PENDIENTE 54 (docs/seguridad/elevacion_temporal.md): marca `caducada` las elevaciones temporales activas pasadas de su ventana y las peticiones sin decidir a tiempo, con `EXPIRE` en la cadena de auditoría (fuera de la ventana nunca cuentan, aunque esta tarea no haya pasado). Ajuste `PAM_SOLICITUD_CADUCA_HORAS` |
 
 ## Límites y reintentos
 

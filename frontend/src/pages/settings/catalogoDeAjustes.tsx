@@ -198,6 +198,10 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   // Migración 212 (docs/CERTIFICACIONES.md): avisos, caducidad de evidencias, acceso de auditores, NIS2 y CAPA.
   { id: 'certificaciones', grupo: 'seguridad', capacidad: 'certificaciones.administrar', envolver: true, componente: pagina(() => import('../../components/certificaciones/ConfigCertificaciones')) },
   // 19-11-2026: también los meses de retención propuestos (CHAT_RETENTION_PROPOSED_MONTHS, grupo audit).
+  // PENDIENTE 54 (docs/seguridad/elevacion_temporal.md, docs/seguridad/cifrado_en_reposo.md): elevación temporal
+  // (pedir; aprobar con SoD) y claves de cifrado de la empresa con su KMS, rotación e informe firmado.
+  { id: 'elevaciones', grupo: 'seguridad', capacidad: 'pam.pedir', envolver: true, componente: pagina(() => import('../settings-sections/ElevacionesSection')) },
+  { id: 'cifrado', grupo: 'seguridad', capacidad: 'cifrado.administrar', envolver: true, componente: pagina(() => import('../settings-sections/CifradoSection')) },
   { id: 'chat-admin', grupo: 'seguridad', capacidad: ADMIN, componente: pagina(() => import('../ChatAdminPage')) },
 
   // Portal de clientes

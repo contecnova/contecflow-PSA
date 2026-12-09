@@ -350,3 +350,7 @@ _adjuntos_de_modulo.registrar()
 _flujos_en_bpm.registrar()
 _formularios_congelados.registrar()
 _secretos_de_conexiones.registrar()
+# PENDIENTE 54 (09-12-2026, migración 288): elevación temporal (JIT), catálogo de clasificación y claves de cifrado.
+from app.models.pam import ElevacionDePrivilegios  # noqa: F401,E402
+from app.models.clasificacion import NivelDeClasificacion  # noqa: F401,E402
+from app.models.claves_de_cifrado import ClaveDeCifrado  # noqa: F401,E402

@@ -118,6 +118,10 @@ def decrypt_value(ciphertext: str) -> Optional[str]:
     if not ciphertext:
         return None
     try:
+        if ciphertext.startswith("env1:"):
+            # PENDIENTE 54: sobre con la clave de datos de la empresa (docs/seguridad/cifrado_en_reposo.md).
+            from app.services.cifrado.sobres import descifrar_texto
+            return descifrar_texto(ciphertext)
         if ciphertext.startswith("kmsv1:"):
             blob_b64 = ciphertext[6:]
             blob = base64.urlsafe_b64decode(blob_b64.encode())

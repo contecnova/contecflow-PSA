@@ -25,6 +25,9 @@ class Ticket(Base):
     ticket_type = Column(Enum(TicketType), nullable=False, index=True)
     title = Column(String(500), nullable=False)
     description = Column(Text, nullable=False)
+    # PENDIENTE 54 (migración 288): nivel del catálogo de clasificación de la empresa (`niveles_de_clasificacion`;
+    # vacío: el de la empresa por defecto). Decide la marca, la exportación y la IA externa.
+    clasificacion = Column(String(20), nullable=True)
 
     status = Column(Enum(TicketStatus), default=TicketStatus.new, nullable=False, index=True)
     priority = Column(Enum(TicketPriority), default=TicketPriority.p3_medium, nullable=False, index=True)

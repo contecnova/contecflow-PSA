@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **864 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **881 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -970,10 +970,32 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 | `ACTUALIZACIONES_CONSERVAR` | `'.env,.git,backups,uploads,.venv,venv,frontend/node_modules,logs'` | Rutas que la instalación de una versión nunca toca (separadas por comas). |
 | `ACTUALIZACIONES_VIGILAR_CADA_S` | `60` | Segundos entre comprobaciones de `scripts/actualizar.py vigilar`. |
 
+**Certificar contecflow (`app/core/config_groups/certificacion_config.py`, PENDIENTE 54) — 17 variables**
+
+| Nombre | Defecto | Significado |
+|---|---|---|
+| `PAM_ELEVACION_ACTIVA` | `True` | Elevación temporal de privilegios (JIT) disponible en la empresa. |
+| `PAM_MINUTOS_POR_DEFECTO` | `60` | Minutos que dura una elevación si la petición no indica otros. |
+| `PAM_MINUTOS_MAX` | `240` | Máximo de minutos de una elevación. |
+| `PAM_SOLICITUD_CADUCA_HORAS` | `24` | Horas que espera una petición sin decidir antes de caducar. |
+| `PAM_CAPACIDADES_ELEVABLES` | `''` | Capacidades que se pueden pedir (CSV del catálogo); vacío: todas las de empresa que la persona no tiene. |
+| `PAM_MOTIVO_MIN_CARACTERES` | `10` | Longitud mínima del motivo de una elevación. |
+| `CLASIFICACION_MAX_EXPORTACION` | `'confidencial'` | Nivel D6 más alto que sale en una exportación; por encima, las filas no se exportan. |
+| `KMS_LOCAL_MASTER_KEY` | `''` | Clave maestra del proveedor KMS «local» (32 bytes en base64). Secreto: solo en .env. |
+| `KMS_LOCAL_MASTER_KEY_PREVIOUS` | `''` | Claves maestras locales anteriores (CSV), para desenvolver tras rotarla. |
+| `KMS_AZURE_ALGORITMO` | `'RSA-OAEP-256'` | Algoritmo de envoltura de Azure Key Vault. |
+| `KMS_CACHE_SEGUNDOS` | `300` | Segundos que una clave de datos desenvuelta se guarda en memoria. |
+| `CIFRADO_FICHEROS_LOCALES` | `True` | Cifrar con la clave de la empresa los ficheros del almacén local (si la empresa tiene clave). |
+| `CIFRADO_INFORME_MAX_FICHEROS` | `500` | Ficheros que el informe de cifrado comprueba como muestra. |
+| `CIFRADO_BD_EVIDENCIA` | `''` | Evidencia declarada del cifrado en reposo de la base de datos (p. ej. «RDS con KMS arn:...»). |
+| `CIERRE_FACTURAS_CAMPOS_LIBRES` | `'status,paid_date,updated_at'` | Campos de una factura de periodo cerrado que sí se pueden cambiar (cobro). |
+| `CIERRE_REAPERTURA_CADUCA_HORAS` | `72` | Horas que espera una petición de reapertura sin decidir antes de caducar. |
+| `CMDB_ZONA_SL_OBJETIVO_POR_DEFECTO` | `2` | Nivel de seguridad objetivo (SL-T, 1-4) de cada requisito fundamental de una zona nueva. |
+
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 grupos, 528 claves** (medido el 09-12-2026; PENDIENTE 51: +5 del grupo `portal_chat`; +2 de otros cambios del mismo día que ya tenían fila; antes 521; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 grupos, 538 claves** (medido el 09-12-2026; PENDIENTE 54: +1 grupo `certificacion` con 10 claves; antes 35 grupos y 528 claves; PENDIENTE 51: +5 del grupo `portal_chat`; +2 de otros cambios del mismo día que ya tenían fila; antes 521; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.
@@ -1510,6 +1532,16 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **35 gru
 | tokens | DOC_COLLAB_HISTORY_MAX | int | 200 | Documentos coeditados — instantáneas que se guardan en el historial (0 = sin límite) | en vivo |
 | tokens | AI_CONTRACT_MAX_PAGES | int | 200 | Análisis de contratos con IA — máximo de páginas del PDF que se leen (0 = sin límite) | en vivo |
 | tokens | QB_MINOR_VERSION | int | 65 | QuickBooks — versión menor de la API cuando la integración no fija una | en vivo |
+| certificacion | PAM_ELEVACION_ACTIVA | bool | true | Elevación temporal de privilegios (JIT) disponible en la empresa. | en vivo (`app/services/pam.py`) |
+| certificacion | PAM_MINUTOS_POR_DEFECTO | int | 60 | Minutos que dura una elevación si la petición no indica otros. | en vivo (`app/services/pam.py`) |
+| certificacion | PAM_MINUTOS_MAX | int | 240 | Máximo de minutos de una elevación. | en vivo (`app/services/pam.py`) |
+| certificacion | PAM_SOLICITUD_CADUCA_HORAS | int | 24 | Horas que espera una petición sin decidir antes de caducar. | en vivo (`app/services/pam.py`) |
+| certificacion | PAM_CAPACIDADES_ELEVABLES | str | vacío | Capacidades que se pueden pedir (CSV del catálogo); vacío: todas las de empresa que la persona no tiene. | en vivo (`app/services/pam.py`) |
+| certificacion | PAM_MOTIVO_MIN_CARACTERES | int | 10 | Longitud mínima del motivo de una elevación. | en vivo (`app/services/pam.py`) |
+| certificacion | CLASIFICACION_MAX_EXPORTACION | str | confidencial | Nivel D6 más alto que sale en una exportación; por encima, las filas no se exportan. | en vivo (`app/services/clasificacion.py`) |
+| certificacion | CIERRE_FACTURAS_CAMPOS_LIBRES | str | status,paid_date,updated_at | Campos de una factura de periodo cerrado que sí se pueden cambiar (cobro). | en vivo (`app/services/cierre_de_periodos.py`) |
+| certificacion | CIERRE_REAPERTURA_CADUCA_HORAS | int | 72 | Horas que espera una petición de reapertura sin decidir antes de caducar. | en vivo (`app/services/cierre_de_periodos.py`) |
+| certificacion | CMDB_ZONA_SL_OBJETIVO_POR_DEFECTO | int | 2 | Nivel de seguridad objetivo (SL-T, 1-4) de cada requisito fundamental de una zona nueva. | en vivo (`app/services/cmdb_zonas.py`) |
 
 ## 4. Variables leídas fuera de `Settings`
 

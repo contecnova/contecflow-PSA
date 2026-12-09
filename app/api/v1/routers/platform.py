@@ -50,6 +50,10 @@ router.include_router(seguridad_de_cuentas.router, prefix="/security",          
 router.include_router(acceso_de_superadmin.router, prefix="/plataforma",       tags=["Plataforma"])
 # PENDIENTE 53: actualizaciones de la instalación (solo superadmin de plataforma).
 router.include_router(actualizaciones.router,      prefix="/plataforma",       tags=["Plataforma"])
+# PENDIENTE 54 (09-12-2026): elevación temporal (JIT) y cifrado en reposo con KMS por empresa.
+from app.api.v1.endpoints import pam as _pam, cifrado as _cifrado  # noqa: E402
+router.include_router(_pam.router,                 prefix="/pam",              tags=["Elevación temporal"])
+router.include_router(_cifrado.router,             prefix="/cifrado",          tags=["Cifrado en reposo"])
 
 # ── Public-facing & developer surfaces ────────────────────────────────────────
 router.include_router(public_forms.router,                                          tags=["Public Forms"])

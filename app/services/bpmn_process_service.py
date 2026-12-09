@@ -407,6 +407,31 @@ PROCESS_CATALOGUE: list[dict] = [
      "name": "Actualización de la plataforma",
      "description": "La versión es de la instalación y solo la decide el superadministrador de plataforma. Se consultan las versiones publicadas (auditado); se propone una permitida por la política N-1 (nunca se salta una versión mayor) con motivo y, si se exige, referencia del CAB; la aprueba otra persona (quien propone no aprueba). Lo demás es automático: orden firmada, descarga con firma y huella verificadas, copia previa de la base y los ficheros, instalación, migraciones, reinicio y comprobación de salud; si algo falla, vuelve atrás sola. Cada paso queda en la cadena de auditoría de la plataforma.",
      "steps": ["Consulta de las versiones publicadas (auditada)", "Propuesta de una versión permitida por N-1 con motivo (y CAB si se exige)", "Aprobación por otra persona (SoD) o rechazo", "Orden firmada, descarga y verificación de firma y huella", "Copia previa de la base y los ficheros", "Instalación y migraciones (scripts/migrar.py)", "Reinicio y comprobación de salud", "Completada o vuelta atrás automática; cada paso en la cadena de auditoría"]},
+    # PENDIENTE 54 (09-12-2026): elevación temporal de privilegios (JIT), docs/seguridad/elevacion_temporal.md.
+    {"key": "pam_elevacion", "category": "admin", "icon": "🔐",
+     "name": "Elevación temporal de privilegios (JIT)",
+     "description": "Nadie tiene privilegios de más de forma permanente. Una persona pide capacidades concretas que su rol no le da, con motivo y minutos; otra persona con permiso de aprobar la aprueba o la rechaza (quien pide no aprueba). La ventana caduca sola y cada lectura o cambio hecho con la elevación queda en la cadena de auditoría con su código.",
+     "steps": ["Petición con capacidades, motivo y minutos", "Aviso a quien puede aprobar", "Aprobación por otra persona (SoD) o rechazo", "Ventana activa: cada uso queda en la cadena de auditoría", "Fin: caducidad automática, terminada por quien la pidió o revocada"]},
+    # PENDIENTE 54 (09-12-2026): clasificación de la información y prototipos, docs/seguridad/clasificacion_de_la_informacion.md.
+    {"key": "information_classification", "category": "admin", "icon": "🏷️",
+     "name": "Clasificación de la información y prototipos",
+     "description": "La empresa define sus niveles sobre los cuatro de D6 (público, interno, confidencial, restringido), con nombre, color, si se exportan y si son de prototipo. Proyectos, tickets y documentos llevan su nivel con marca visible; las exportaciones dejan fuera lo que pasa del máximo y la IA externa no recibe lo que pasa del tope; cada lectura de lo marcado como prototipo queda registrada.",
+     "steps": ["Catálogo de niveles de la empresa sobre D6", "Nivel en el proyecto, el ticket o el documento", "Marca visible en pantalla y en las exportaciones", "Exportación: fuera lo que pasa del máximo", "IA externa: por encima del tope, solo IA local", "Prototipo: cada lectura registrada en la auditoría"]},
+    # PENDIENTE 54 (09-12-2026): cifrado en reposo con KMS por empresa, docs/seguridad/cifrado_en_reposo.md.
+    {"key": "encryption_key_rotation", "category": "admin", "icon": "🔑",
+     "name": "Claves de cifrado y rotación (KMS)",
+     "description": "La empresa da de alta su clave de datos envuelta por su KMS (local, AWS, Azure o Google Cloud). Rotar crea una versión nueva y deja la anterior retirada (sigue descifrando lo suyo); después se recifran los secretos, se comprueba cada versión con su KMS y se emite un informe firmado que el auditor verifica sin acceso al sistema.",
+     "steps": ["Alta de la clave con su KMS", "Rotación: versión nueva y la anterior retirada", "Recifrado de los secretos con la activa", "Comprobación de cada versión con su KMS", "Informe firmado para el auditor"]},
+    # PENDIENTE 54 (09-12-2026): cierre de periodos común, docs/CIERRE_DE_PERIODOS.md.
+    {"key": "period_close", "category": "finanzas", "icon": "🔒",
+     "name": "Cierre de periodos",
+     "description": "Un responsable cierra un mes por ámbito (imputaciones, gastos, facturas, ingresos). Desde ese momento nada de ese mes se crea, cambia ni borra, venga de donde venga (solo el cobro de una factura). Para corregir se pide la reapertura con motivo; la aprueba otra persona (quien la pide no aprueba) y todo queda en la cadena de auditoría.",
+     "steps": ["Cierre del mes por ámbito", "Bloqueo: nada se crea, cambia ni borra en el periodo", "Petición de reapertura con motivo", "Aprobación por otra persona (SoD) o rechazo", "Reapertura con rastro y nuevo cierre"]},
+    # PENDIENTE 54 (09-12-2026): zonas y conductos de la CMDB (IEC 62443-3-2), docs/CMDB_ZONAS_Y_CONDUCTOS.md.
+    {"key": "cmdb_zones_conduits", "category": "servicedesk", "icon": "🧱",
+     "name": "Zonas y conductos (IEC 62443-3-2)",
+     "description": "La red se divide en zonas con su nivel de seguridad objetivo por requisito fundamental (SL-T) y el alcanzado (SL-A); cada elemento de la CMDB pertenece a una zona y los conductos unen zonas con sus protocolos y su cifrado. La brecha entre objetivo y alcanzado guía las medidas y es la evidencia para IEC 62443.",
+     "steps": ["Zonas con SL objetivo por requisito fundamental", "Elementos de la CMDB asignados a su zona", "Conductos entre zonas con protocolos y cifrado", "SL alcanzado y brecha por zona y conducto", "Revisión y evidencia para IEC 62443-3-2"]},
     {"key": "portal_knowledge_question", "category": "admin", "icon": "💬",
      "name": "Pregunta del cliente a la documentación",
      "description": "Un cliente pregunta en el portal sobre lo que ya tiene publicado (base de conocimiento pública, wiki del portal y documentos del portal de sus proyectos). Los permisos se aplican antes de buscar; la respuesta lleva citas y, si no hay información o el cliente la marca como no útil, la pregunta pasa a los huecos de la base de conocimiento para que alguien la responda y la publique.",
