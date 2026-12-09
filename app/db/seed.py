@@ -15,7 +15,6 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(
 from datetime import date, timedelta, datetime, timezone  # noqa: F401  re-export
 import bcrypt  # noqa: F401  re-export
 
-from app.db.session import SessionLocal
 from app.db.session import engine  # noqa: F401  re-export
 from app.db.base import Base  # noqa: F401  re-export
 from app.core.config import settings  # noqa: F401  re-export

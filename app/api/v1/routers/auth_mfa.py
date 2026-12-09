@@ -1,7 +1,7 @@
 """
 Auth MFA Router — Two-factor authentication: TOTP setup/verify and WebAuthn (passkeys).
 """
-from fastapi import APIRouter, Depends, HTTPException, Response, Body, Request
+from fastapi import APIRouter, Depends, Response, Body, Request
 from sqlalchemy.orm import Session
 from datetime import datetime, timezone
 from typing import Optional

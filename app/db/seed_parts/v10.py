@@ -5,7 +5,6 @@ from app.core.config import settings
 
 def seed_v10():
     """Seed demo data for v10 modules: Sprints, Expenses, Automations."""
-    from app.db.session import SessionLocal
     import json
     from app.models.user import User
     from app.models.project import Project, ProjectStatus as PS

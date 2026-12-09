@@ -636,7 +636,6 @@ def _es_aprobador(db: Session, usuario, dominio, entidad_id) -> bool:
 # ── Opciones para los selectores de la pantalla ──────────────────────────────
 
 def opciones(db: Session, usuario) -> dict:
-    from app.core.config import settings
     from app.models.billing_reports import ApprovalGroup
     from app.models.bookings import ExchangeRate
     from app.models.user import User, UserRole

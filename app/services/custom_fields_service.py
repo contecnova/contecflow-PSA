@@ -21,7 +21,6 @@ from app.models.enterprise import ProjectPermissionLevel
 from app.models.project import Project
 from app.models.task import Task
 from app.models.user import User
-from app.core.errores import ErrorDeDominio
 from app.models.user import UserRole
 from app.core.codigos_de_error import error
 from app.services.textos_guardados import pintar_campo as _pintar

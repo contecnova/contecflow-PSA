@@ -36,7 +36,6 @@ from app.services.base import ServiceBase
 import logging
 from app.core import timeutil
 from app.core.asignacion import es_asignable
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
 from app.services.textos_de_salida import texto

@@ -5,7 +5,6 @@ from app.core.config import settings
 
 def seed_service_desk():
     """Seed Service Desk with realistic demo data."""
-    from app.db.session import SessionLocal
     from app.models.service_desk import (
         ServiceCategory, ServiceItem, SLAPolicy,
         ConfigurationItem, CIType, CIStatus,

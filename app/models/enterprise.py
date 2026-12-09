@@ -15,7 +15,7 @@ from sqlalchemy import (
     Boolean, Integer, Enum, Date, BigInteger, Index, JSON
 )
 from sqlalchemy import event as _sa_event
-from sqlalchemy.orm import Session as _SesionBase, relationship, validates
+from sqlalchemy.orm import Session as _SesionBase, relationship
 from sqlalchemy.sql import func
 import enum
 import uuid

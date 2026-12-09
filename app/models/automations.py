@@ -2,7 +2,7 @@
 Automation engine — no-code rule builder for Contecflow.
 Rules: IF trigger(conditions) THEN action(params)
 """
-from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Boolean, Integer, Enum, Index
+from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Boolean, Integer, Index
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum

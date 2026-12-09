@@ -23,7 +23,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.config import settings as _env_settings
-from app.core.encryption import decrypt_value, encrypt_value
+from app.core.encryption import decrypt_value
 from app.models.settings import IntegrationCredential
 from app.core.codigos_de_error import ErrorConCodigo
 

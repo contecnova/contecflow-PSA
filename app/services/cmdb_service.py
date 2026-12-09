@@ -3,7 +3,7 @@ CMDB Service — Business logic extracted from cmdb.py router.
 Covers: wiki tags, internal comments, CMDB CRUD + changelog,
 agent dashboard, wiki export, kanban, sprint planning, SLA calendars.
 """
-from datetime import date, timedelta
+from datetime import date
 from typing import Optional, List
 import json
 import logging
@@ -21,7 +21,6 @@ from app.models.cmdb import (
     SLACalendar, V21SLAHoliday,
 )
 from app.models.sprints import SprintTask
-from app.core import timeutil
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
 

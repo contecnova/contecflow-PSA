@@ -484,7 +484,6 @@ def registro_de_sincronizacion(db: Session, config: _JiraConfig, *,
 
 def crear_configuracion(db: Session, user, datos: dict) -> _JiraConfig:
     """Guarda una configuracion de Jira nueva para la organizacion del usuario."""
-    from app.core.encryption import encrypt_value
     from app.core.outbound_url import validate_outbound_url
 
     datos = dict(datos)

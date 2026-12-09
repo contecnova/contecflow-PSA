@@ -51,7 +51,7 @@ def con_reintentos(enviar: Callable[[], httpx.Response], *, reintentos: Optional
     for intento in range(n + 1):
         try:
             r = enviar()
-        except (httpx.TransportError,) as exc:
+        except httpx.TransportError as exc:
             if intento >= n:
                 raise
             espera = espera_de(None, intento, tope)

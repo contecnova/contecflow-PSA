@@ -194,7 +194,7 @@ async def _consume_portal_ws_ticket(ticket: str) -> Optional[str]:
 
 # Shared async Redis client (initialised lazily on first use, reused thereafter)
 _redis_client = None
-_redis_client_lock = asyncio.Lock() if False else None   # replaced at runtime by actual lock
+_redis_client_lock = None   # se crea en el primer uso, dentro del bucle de eventos
 
 
 async def _get_redis():

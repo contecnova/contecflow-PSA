@@ -132,7 +132,7 @@ def _normalizar(v: Any) -> Any:
     if isinstance(v, datetime) and v.tzinfo is not None:
         return v.astimezone(timezone.utc).replace(tzinfo=None)
     if hasattr(v, "value") and not isinstance(v, (str, bytes, int, float, bool)):
-        return getattr(v, "value")
+        return v.value
     return v
 
 

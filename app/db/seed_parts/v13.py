@@ -6,9 +6,8 @@ from app.core.config import settings
 
 def seed_v13():
     """Seed v13 demo data: task dependencies, bookings, exchange rates, SLA schedules, API keys."""
-    from app.db.session import SessionLocal
     import json
-    from datetime import date, timedelta, time
+    from datetime import date, timedelta
     from app.models.user import User
     from app.models.project import Project
     from app.models.task import Task

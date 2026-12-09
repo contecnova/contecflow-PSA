@@ -108,7 +108,7 @@ class Project(Base):
     version = Column(Integer, default=1, nullable=False)
 
     # Relationships
-    organization    = relationship("Organization", foreign_keys=[organization_id])  # TODO #56: inverse en Organization (mfa.py)
+    organization    = relationship("Organization", foreign_keys=[organization_id])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
     project_manager = relationship("User", back_populates="managed_projects", foreign_keys=[pm_id])
     client          = relationship("Client", back_populates="projects", foreign_keys=[client_id])
     # audit #56-57: phases iterado SIEMPRE en serializers (advanced_config_service, billing_reports_service)
@@ -197,5 +197,5 @@ class ProjectMember(Base):
 
     # Relationships
     project = relationship("Project", back_populates="members")
-    user    = relationship("User")  # TODO #56: inverse en User (user.py)
+    user    = relationship("User")  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 

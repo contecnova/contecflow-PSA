@@ -16,7 +16,6 @@ Churn prediction:
 from __future__ import annotations
 
 import math
-import random
 from typing import Any
 
 from app.core.escalas import nivel_de_abandono

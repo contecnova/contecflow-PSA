@@ -14,9 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.services.settings_service import por_empresa as _pe
 from app.models.financial import ProjectMilestone
 from app.models.imputation import Imputation
-from app.models.bookings import ExchangeRate
 from app.models.project import Project, ProjectStatus
-from app.models.task import TaskStatus
 from app.models.user import User
 from app.core.codigos_de_error import ErrorConCodigo
 
@@ -227,8 +225,6 @@ def _bandera_de_riesgo(cpi: Optional[float], margen_al_cierre: float, db=None, o
 def calc_project_profitability(
     project: Project,
     db: Session,
-    imputation_totals: Optional[dict] = None,
-    billed_milestones_total: Optional[float] = None,
     desde=None,
     hasta=None,
     cifras: Optional[dict] = None,

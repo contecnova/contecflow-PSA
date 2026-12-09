@@ -77,7 +77,7 @@ class Imputation(Base):
     user = relationship("User", back_populates="imputations", foreign_keys=[user_id])
     task = relationship("Task", back_populates="imputations")
     project = relationship("Project", back_populates="imputations")
-    approver = relationship("User", foreign_keys=[approved_by])  # TODO #56: inverse en User
+    approver = relationship("User", foreign_keys=[approved_by])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 
     def __repr__(self):
         return f"<Imputation user={self.user_id} task={self.task_id} date={self.date} hours={self.hours}>"
@@ -107,10 +107,10 @@ class TimerSession(Base):
     imputation_id = Column(String(36), ForeignKey("imputations.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Relationships
-    user = relationship("User", foreign_keys=[user_id])  # TODO #56: inverse en User
-    task = relationship("Task", foreign_keys=[task_id])  # TODO #56: inverse en Task (task.py)
-    project = relationship("Project", foreign_keys=[project_id])  # TODO #56: inverse en Project (project.py)
-    imputation = relationship("Imputation", foreign_keys=[imputation_id])  # TODO #56: opcional 1:1 inverse
+    user = relationship("User", foreign_keys=[user_id])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
+    task = relationship("Task", foreign_keys=[task_id])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
+    project = relationship("Project", foreign_keys=[project_id])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
+    imputation = relationship("Imputation", foreign_keys=[imputation_id])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 
     # Migración 201 (23-11-2026, M31): un solo cronómetro abierto por persona.
     # El bloqueo de `start_timer_session` solo vale en Postgres; el índice lo
@@ -144,7 +144,7 @@ class ImputationAlert(Aviso):
     dismissed_at = synonym("reconocida_en")  # When user dismisses/snoozes
 
     # Relationships
-    user = relationship("User", foreign_keys="Aviso.user_id")  # TODO #56: inverse en User
+    user = relationship("User", foreign_keys="Aviso.user_id")  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 
     def __init__(self, **kw):
         kw.setdefault("alert_type", "missing_hours")

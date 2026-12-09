@@ -1,4 +1,4 @@
-from fastapi import APIRouter, status, Depends, Body, HTTPException
+from fastapi import APIRouter, status, Depends, Body
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_current_org_id, get_db

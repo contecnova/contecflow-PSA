@@ -17,7 +17,6 @@ from app.models.imputation import Imputation
 from app.models.project import Project
 from app.models.task import Task
 from app.core import timeutil
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

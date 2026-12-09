@@ -9,7 +9,6 @@ Exports:
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from app.core.errores import ErrorDeDominio
 
 
 from app.models.task import TaskStatus

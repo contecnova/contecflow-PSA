@@ -37,7 +37,6 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.models.mfa import Budget, BudgetClose, BudgetCommitment, BudgetLine, BudgetTransfer, BudgetVarianceNote
 from app.services.audit import audit_log
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto, texto_para
 
@@ -473,8 +472,7 @@ def presupuestos_que_cubren(db: Session, *, fecha: date, project_id: Optional[st
 
 
 def comprobar_disponible(db: Session, org, *, tipo_por_presupuesto, importe: float, fecha: date,
-                         project_id: Optional[str] = None, user_id: Optional[str] = None,
-                         excluir_pedido: Optional[str] = None) -> list[str]:
+                         project_id: Optional[str] = None, user_id: Optional[str] = None) -> list[str]:
     """Avisos de los presupuestos que se pasarían; 409 si `BUDGET_CONTROL_POLICY = bloquear`."""
     politica = _aj(db, "BUDGET_CONTROL_POLICY", org).strip().lower()
     if politica in ("", "ninguno", "no"):

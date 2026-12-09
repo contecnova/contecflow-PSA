@@ -22,7 +22,6 @@ import urllib.request
 from app.core.outbound_url import abrir, validate_outbound_url
 from typing import Optional
 from app.services.settings_service import outbound_http_timeout
-from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 

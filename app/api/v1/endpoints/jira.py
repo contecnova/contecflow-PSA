@@ -20,14 +20,12 @@ Endpoints:
 """
 from __future__ import annotations
 
-import datetime
 import json
 from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
-from app.core.timeutil import utcnow
 import logging
 from typing import Optional, List
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request
+from fastapi import APIRouter, Depends, Query, Header, Request
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
@@ -37,7 +35,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.core.paginacion import paginar_y_exponer
 from app.services import jira_service
-from app.services.jira_service import JIRA_STATUS_MAP, JIRA_PRIORITY_MAP
+from app.services.jira_service import JIRA_PRIORITY_MAP
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
 

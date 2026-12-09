@@ -10,7 +10,6 @@ from app.models.project import Project
 from app.models.service_desk import ConfigurationItem, KBArticle, Problem, SLAPolicy, Ticket
 from app.models.user import User, UserRole
 import logging
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 logger = logging.getLogger(__name__)

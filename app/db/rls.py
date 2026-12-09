@@ -28,7 +28,6 @@ sin empresa no filtra datos de nadie, y hay registros globales legítimos.
 from __future__ import annotations
 
 import logging
-from typing import Optional
 
 from sqlalchemy import text
 

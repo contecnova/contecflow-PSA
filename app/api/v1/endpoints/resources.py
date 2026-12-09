@@ -144,7 +144,6 @@ def get_availability_matrix(
 def get_load_scoring(
     min_load_pct: float = Query(0, ge=0),
     max_load_pct: float = Query(200, le=500),
-    exclude_contractors: bool = False,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("recursos.gestionar")),
 ):

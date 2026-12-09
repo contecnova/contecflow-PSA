@@ -14,7 +14,6 @@ Endpoints:
 from fastapi import APIRouter, Depends, Body, Query
 from sqlalchemy.orm import Session
 import logging
-import json
 
 from app.services.settings_service import por_empresa as _pe
 from app.db.session import get_db

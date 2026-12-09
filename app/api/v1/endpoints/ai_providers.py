@@ -199,9 +199,9 @@ def _http_del_error_de_proveedor(mensaje: str) -> HTTPException:
     devolver 500 haría pensar que el fallo es nuestro.
     """
     minusculas = mensaje.lower()
-    for marcas, codigo, texto, clave in _ERRORES_DE_PROVEEDOR:
+    for marcas, codigo, rotulo, clave in _ERRORES_DE_PROVEEDOR:
         if any(marca in minusculas for marca in marcas):
-            return error_http(codigo, clave, detail=f"{texto}: {mensaje[:300]}")
+            return error_http(codigo, clave, detail=f"{rotulo}: {mensaje[:300]}")
     return error_http(502, "ia_proveedor_error", detail=f"El proveedor devolvió un error: {mensaje[:300]}")
 
 

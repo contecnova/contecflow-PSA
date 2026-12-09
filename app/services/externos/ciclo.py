@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import re
 import secrets
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session

@@ -85,7 +85,6 @@ def notify_slack(
     current_user: User = Depends(requiere_capacidad("integraciones.responsables")),
 ):
     from app.services.integrations import send_slack_message, get_active_integration
-    import json
     cfg = get_active_integration(db, payload.get("integration_id"))
     if not cfg: raise error_http(404, "no_encontrado", detail="Integración no encontrada", que="integracion")
     cfg_dict     = config_de_conexion(db, cfg)

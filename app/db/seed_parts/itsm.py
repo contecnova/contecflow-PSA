@@ -3,7 +3,6 @@ from datetime import datetime, timezone, timedelta
 
 def seed_itsm_v2():
     """Seed datos demo para módulos ITSM v2: Routing, Templates, Changes, Major Incidents, KEDB."""
-    from app.db.session import SessionLocal
     from app.db.base import Base
     from app.db.session import engine as _engine
     from app.models.service_desk import (

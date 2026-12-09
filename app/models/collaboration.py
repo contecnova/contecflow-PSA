@@ -829,7 +829,7 @@ __all__ = [
     "CollaborationNotification", "CollaborationPresenceState",
     "CollaborationIntegration", "CollaborationBotApp",
     "CollaborationModerationCase", "CollaborationRetentionPolicy",
-    "CollaborationLegalHold", "CollaborationAuditEvent",
+    "CollaborationLegalHold",
     "CollaborationPinnedMessage", "CollaborationSavedMessage",
     "CollaborationDraft", "CollaborationNotificationRule",
     "CollaborationBotExecution", "CollaborationSlashCommandLog",

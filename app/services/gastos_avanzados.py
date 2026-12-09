@@ -27,13 +27,11 @@ from typing import Optional
 
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.expenses import Expense, ExpenseAllocation, ExpenseStatus
 from app.services.documentos import adjuntos as _adjuntos
 from app.services.documentos.adjuntos import Campo, Vista
-from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
 
 _CATEGORIAS_DE_SERIE = ("travel", "accommodation", "meals", "software", "hardware", "training",

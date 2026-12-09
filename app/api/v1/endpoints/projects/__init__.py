@@ -1,5 +1,5 @@
 from app.db.buscar_texto import contiene
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 from typing import Optional
 

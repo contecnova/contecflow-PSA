@@ -12,7 +12,7 @@ tiene pantalla. Lo que no se trajo, y por que:
 """
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Optional
 from uuid import uuid4
 

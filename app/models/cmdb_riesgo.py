@@ -17,7 +17,7 @@ Columnas nuevas en tablas de la rev. 190 (en `app/models/cmdb_software.py`):
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import synonym
 from sqlalchemy.sql import func
 

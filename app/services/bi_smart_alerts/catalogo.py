@@ -10,7 +10,6 @@ Docs: docs/MOTOR_ANALITICO.md §14. Cada métrica de alerta es la métrica de se
 """
 from __future__ import annotations
 from app.db.buscar_texto import empieza_por
-import logging
 
 from typing import Optional
 

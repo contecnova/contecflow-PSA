@@ -15,7 +15,6 @@ from datetime import timedelta
 
 def seed_alm() -> None:
     from app.core import timeutil
-    from app.db.session import SessionLocal
     from app.models.alm import ALMAsset, ALMContract, ALMLicense
     from app.models.enterprise import Subcontractor
     from app.services.enterprise_service.subcontratas import next_sub_code

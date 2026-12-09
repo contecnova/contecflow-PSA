@@ -3,7 +3,6 @@ from app.core.config import settings
 
 def seed_v12():
     """Seed v12 demo data: project templates, workflows, sample invoices."""
-    from app.db.session import SessionLocal
     import json
     from datetime import date, timedelta
     from app.models.user import User

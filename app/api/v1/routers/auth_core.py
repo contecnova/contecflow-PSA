@@ -2,7 +2,7 @@
 Auth Core Router — Login, logout, refresh, password reset, get_me.
 Core authentication flows separated from MFA/SSO/Sessions for maintainability.
 """
-from fastapi import APIRouter, Depends, HTTPException, Response, status, Body, Request
+from fastapi import APIRouter, Depends, Response, status, Body, Request
 from sqlalchemy.orm import Session
 from typing import Optional
 
@@ -49,9 +49,6 @@ from app.services.auth_service import (
     password_reset_bucket as _password_reset_bucket,
     register_password_reset_request as _register_password_reset_request,
     read_ephemeral_token as _read_ephemeral_token,
-    issue_password_reset_token as _issue_password_reset_token,
-    consume_password_reset_token as _consume_password_reset_token,
-    send_password_reset_email as _send_password_reset_email,
 )
 from app.api.cookies_de_sesion import current_refresh_jti as _current_refresh_jti, set_auth_cookies as _set_auth_cookies
 from app.core.network import extract_client_ip as _client_ip

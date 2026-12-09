@@ -117,9 +117,9 @@ class Document(Base):
     caduca_en = Column(Date, nullable=True, index=True)
 
     # Relationships
-    creator = relationship("User", foreign_keys=[created_by], primaryjoin="Document.created_by == User.id")  # TODO #56
-    updater = relationship("User", foreign_keys=[updated_by], primaryjoin="Document.updated_by == User.id")  # TODO #56
-    approver = relationship("User", foreign_keys=[approved_by], primaryjoin="Document.approved_by == User.id")  # TODO #56
+    creator = relationship("User", foreign_keys=[created_by], primaryjoin="Document.created_by == User.id")  # unidireccional: nadie navega la inversa (PENDIENTE 55)
+    updater = relationship("User", foreign_keys=[updated_by], primaryjoin="Document.updated_by == User.id")  # unidireccional: nadie navega la inversa (PENDIENTE 55)
+    approver = relationship("User", foreign_keys=[approved_by], primaryjoin="Document.approved_by == User.id")  # unidireccional: nadie navega la inversa (PENDIENTE 55)
     checkout_user = relationship("User", foreign_keys=[checked_out_by], primaryjoin="Document.checked_out_by == User.id")
     # audit #56-57: versions/permissions/tags iterados SIEMPRE en _serialize_doc (documents_service.py)
     # → selectin colapsa N×3 queries en 3 IN-loads al listar documentos.
@@ -192,7 +192,7 @@ class DocumentVersion(Base):
 
     # Relationships
     document = relationship("Document", back_populates="versions")
-    uploader = relationship("User", foreign_keys=[created_by])  # TODO #56: inverse en User
+    uploader = relationship("User", foreign_keys=[created_by])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 
     def __repr__(self) -> str:
         return f"<DocumentVersion id={self.id!r} version_num={self.version_num!r}>"
@@ -233,8 +233,8 @@ class DocumentPermission(Base):
 
     # Relationships
     document = relationship("Document", back_populates="permissions", foreign_keys=[document_id])
-    user = relationship("User", foreign_keys=[user_id])  # TODO #56: inverse en User
-    grantor = relationship("User", foreign_keys=[granted_by])  # TODO #56: inverse en User
+    user = relationship("User", foreign_keys=[user_id])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
+    grantor = relationship("User", foreign_keys=[granted_by])  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 
     __table_args__ = (
         Index('ix_doc_perm_document_user', 'document_id', 'user_id'),

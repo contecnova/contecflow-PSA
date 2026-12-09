@@ -58,7 +58,7 @@ def test_jira_config_requires_admin(client, dev_token, db):
 
 def test_jira_status_mapping():
     """JIRA_STATUS_MAP maps all known Jira statuses to NexusPM statuses."""
-    from app.api.v1.endpoints.jira import JIRA_STATUS_MAP
+    from app.services.jira_service import JIRA_STATUS_MAP
     required_keys = {"to do", "open", "backlog", "in progress", "done", "closed"}
     for key in required_keys:
         assert key in JIRA_STATUS_MAP, f"Missing Jira status key: {key!r}"

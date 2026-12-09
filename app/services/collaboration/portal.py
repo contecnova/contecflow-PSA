@@ -49,7 +49,6 @@ from app.models.collaboration import (
     CollaborationGroupConversation,
     CollaborationMessage,
     CollaborationNotification,
-    CollaborationReaction,
     CollaborationRead,
 )
 from app.services.collaboration._permissions import is_client_conversation_participant
@@ -225,38 +224,10 @@ def toggle_reaction(db: Session, client: ClientUser, message_id: str, emoji: str
     """Pone o quita la reacción del cliente a un mensaje.
 
     24-11-2026: con validación del emoji, auditoría y aviso en vivo
-    (`portal_chat.reaccionar`); lo de abajo queda sin uso.
+    (`portal_chat.reaccionar`). PENDIENTE 55 [A3]: fuera el código inalcanzable de detrás.
     """
     from app.services.collaboration import portal_chat
     return portal_chat.reaccionar(db, client, message_id, emoji)
-    msg = (
-        db.query(CollaborationMessage)
-        .filter(CollaborationMessage.id == message_id)
-        .first()
-    )
-    if not msg:
-        raise error(404, "mensaje_no_encontrado")
-    if not is_client_conversation_participant(db, client, msg.conversation_id):
-        raise error(403, "sin_acceso")
-
-    existente = (
-        db.query(CollaborationReaction)
-        .filter(
-            CollaborationReaction.message_id == message_id,
-            CollaborationReaction.client_user_id == client.id,
-            CollaborationReaction.emoji == emoji,
-        )
-        .first()
-    )
-    if existente:
-        db.delete(existente)
-    else:
-        db.add(CollaborationReaction(
-            organization_id=msg.organization_id, message_id=message_id,
-            client_user_id=client.id, emoji=emoji,
-        ))
-    db.commit()
-    return {"toggled": True, "added": existente is None}
 
 
 def mark_read(

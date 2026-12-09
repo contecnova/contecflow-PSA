@@ -3,7 +3,6 @@ from app.core.config import settings
 
 def seed_enterprise():
     """Seed enterprise demo data: webhooks, SSO config, subcontractors, revenue forecast."""
-    from app.db.session import SessionLocal
     import json
     import secrets
     from datetime import date, timedelta

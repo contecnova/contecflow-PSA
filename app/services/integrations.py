@@ -35,13 +35,11 @@ from app.services.settings_service import outbound_http_timeout
 
 logger = logging.getLogger(__name__)
 from app.models.cab import IntegrationConfig
-from app.models.imputation import Imputation
 from app.models.project import Project
-from app.models.service_desk import Ticket, TicketType, TicketStatus, TicketPriority, SupportLevel
 from app.models.task import Task
 from app.models.task import TaskStatus, TaskPriority
 from app.models.user import User
-from sqlalchemy import func, cast, Integer
+from sqlalchemy import func
 from app.services.textos_de_salida import texto
 
 

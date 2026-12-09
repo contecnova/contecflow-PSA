@@ -20,7 +20,7 @@ import hashlib as _hashlib
 import base64 as _b64
 from urllib.parse import urlparse
 
-from app.db.session import get_db, sesion_de_sistema
+from app.db.session import sesion_de_sistema
 from app.core.config import settings
 from app.core.encryption import decrypt_value
 from app.services.session_security import register_or_rotate_user_session

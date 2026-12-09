@@ -377,7 +377,6 @@ def get_document_analytics(
 @router.get("/resources/forecast-advanced", response_model=APIListResponse[ResourceForecast], summary="Advanced resource forecast")
 def get_advanced_forecast(
     weeks_ahead: int = Query(12, ge=1, le=52),
-    include_risk_assessment: bool = True,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("analitica.responsables")),
 ):

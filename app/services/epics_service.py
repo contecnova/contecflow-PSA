@@ -24,7 +24,7 @@ from app.models.epics import WikiTemplate as _WT
 from app.models.project import Project
 from app.models.task import Task
 from app.models.service_desk import Ticket
-from datetime import date, timedelta
+from datetime import date
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 from sqlalchemy.orm import joinedload as _jl

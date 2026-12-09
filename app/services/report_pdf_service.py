@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import io
 import logging
-from datetime import datetime
 from typing import Any, Dict, List, Optional
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.formato_regional import IDIOMA_DE_RESPALDO

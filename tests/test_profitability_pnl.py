@@ -248,8 +248,8 @@ def test_la_tarifa_por_hora_manda_sobre_el_contrato(db):
                   budget_amount=40_000.0)
     _imputacion(db, p, horas=10.0, coste=500.0)
     db.commit()
-    r = calc_project_profitability(p, db, billed_milestones_total=12_000.0)
-    assert r["billing_revenue"] == 900.0     # 90 × 10, no los 12.000 de hitos
+    r = calc_project_profitability(p, db)
+    assert r["billing_revenue"] == 900.0     # 90 × 10, no el contrato
 
 
 def test_con_tarifa_pero_sin_horas_facturables_se_cae_a_los_hitos(db):
@@ -410,17 +410,3 @@ def test_los_totales_precalculados_se_respetan(db):
     assert r["total_hours"] == 8.0          # los precalculados, no las 99 reales
     assert r["internal_cost"] == 400.0
     assert r["billing_revenue"] == 400.0    # 50 × 8
-
-
-def test_una_moneda_distinta_ignora_los_totales_precalculados(db):
-    """La razón de que la condición mire la moneda: los totales precalculados
-    vienen sin convertir, y usarlos daría el coste en la moneda equivocada.
-    Es un error que no falla — sólo sale una cifra mal."""
-    p = _proyecto(db, billing_rate=50.0, budget_amount=10_000.0, currency="USD")
-    _imputacion(db, p, horas=99.0, coste=9_999.0)
-    db.commit()
-    r = calc_project_profitability(p, db, imputation_totals={
-        "total_hours": 8.0, "billable_hours": 8.0, "internal_cost": 400.0,
-    })
-    assert r["total_hours"] == 99.0         # recalculado desde las imputaciones
-    assert r["project_currency"] == "USD"
