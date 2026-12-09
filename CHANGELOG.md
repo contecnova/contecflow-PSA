@@ -247,6 +247,7 @@ código listo para meter la credencial. Tabla medida en
   plataforma, como hasta ahora.
 - **Microsoft Graph.** Respeta el 429 con `Retry-After`. El calendario y las tareas de Planner se leen ya enteros,
   siguiendo `@odata.nextLink`; antes llegaban solo los 50 primeros eventos y la primera página de tareas.
+- **Jira.** El cliente reintenta el 429 de Jira Cloud respetando `Retry-After`; antes fallaba al primero.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

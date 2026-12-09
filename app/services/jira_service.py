@@ -741,12 +741,15 @@ def llamar_a_jira_crudo(cfg: dict, method: str, path: str, *, json: Optional[dic
                          timeout: float = 15):
     """Peticion a la API de Jira de `cfg` (claves `jira_*`) por `cliente_jira`.
 
-    Lanza los errores de httpx tal cual (el worker los quiere para reintentar);
-    los endpoints usan `llamar_a_jira`.
+    Lanza los errores de httpx tal cual; los endpoints usan `llamar_a_jira`.
+    PENDIENTE 47: Jira Cloud limita por coste y responde 429 con `Retry-After`
+    (developer.atlassian.com, «Rate limiting»); se reintenta aquí (`app/core/reintentos_http.py`).
+    Antes el docstring decía que reintentaba Celery, y la tarea no tenía reintentos.
     """
+    from app.core.reintentos_http import con_reintentos
     with cliente_jira(cfg.get("jira_url"), cfg.get("jira_email"), cfg.get("jira_api_token"),
                       timeout=timeout) as cliente:
-        resp = cliente.request(method, path, json=json)
+        resp = con_reintentos(lambda: cliente.request(method, path, json=json), que="Jira")
         resp.raise_for_status()
         return resp.json() if resp.content else {}
 
@@ -869,7 +872,8 @@ def sincronizar_organizacion(db: Session, org_id: str, *, minutos: int = 65) -> 
     """Trae las incidencias recientes del Jira de `org_id` a SUS tareas.
 
     Auditoria 2026-11 (#14): cada organizacion con su configuracion, y la
-    busqueda acotada a ella. Los errores HTTP se propagan (Celery reintenta).
+    busqueda acotada a ella. Los errores HTTP se propagan (el 429 ya se reintenta en
+    `llamar_a_jira_crudo`; la tarea periódica lo vuelve a intentar en su siguiente pasada).
 
     Solo actualiza tareas ya enlazadas: una tarea necesita proyecto (columna
     obligatoria) y el worker no sabe en cual ponerla. Las incidencias nuevas se
