@@ -634,13 +634,29 @@ Inventario medido y lo que se arregló: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_B
   formulario y ámbito, por dentro). `audit_execution`: el paso de respuestas recoge la foto revisada (caras
   difuminadas), el vídeo comprimido en el dispositivo, el QR del ámbito leído en el sitio y el trabajo sin conexión
   también para quien la hace desde fuera. Backend y es/en/zh; mismo número de pasos.
-- **Pendiente de decisión del usuario (09-12-2026, PENDIENTE 38)**: procesos BPMN de **plantilla global**
-  (`bpmn_processes.organization_id` NULL, permitido en `app/db/empresa_obligatoria.py`; `_filtro_de_claves_visibles`
-  los enseña a todas las empresas) frente a `bpmn_process_versions.organization_id` NOT NULL: una global no puede tener
-  versión, y `seed_catalogue(organization_id=None)` fallaría al crearla. Medido: la sincronización al arrancar va siempre por empresa; solo
-  `POST /bpmn-processes/seed` con un usuario sin empresa intentaría crear globales, y fallaría al crear su versión. Opciones: (a) retirar las plantillas globales (la columna
-  pasa a NOT NULL y se quita el filtro de globales) o (b) permitir versiones sin empresa para las globales (con su
-  aislamiento y cadena propia). No se cambia nada hasta que el usuario decida.
+- **Procesos siempre de una empresa: retiradas las plantillas globales (09-12-2026, PENDIENTE 38; migración 280;
+  decisión del usuario en [DECISIONES.md](DECISIONES.md) §2, opción a).** Antes `bpmn_processes.organization_id` admitía
+  NULL (plantilla global, exceptuada en `app/db/empresa_obligatoria.py`; `_filtro_de_claves_visibles` y
+  `list_processes` las enseñaban a todas las empresas), pero `bpmn_process_versions.organization_id` es NOT NULL: una
+  global no podía tener versión y `POST /bpmn-processes/seed` con un usuario sin empresa fallaba a medias al crear la
+  primera. Ahora:
+  - `bpmn_processes.organization_id` es NOT NULL (modelo y migración 280), sale de `TABLAS_SIN_EMPRESA_PERMITIDA` y se
+    retira el índice parcial `uq_bpmn_processes_key_global`; la clave es única por empresa (`uq_bpmn_processes_org_key`).
+  - `_filtro_de_claves_visibles` y `list_processes` solo miran las filas de la empresa (sin `organization_id.is_(None)`
+    ni la deduplicación «propia frente a global»).
+  - `seed_catalogue` y `create_process` (y por ellos `duplicate_process`, el alta y los flujos) exigen empresa con
+    `exigir_empresa`: sin ella, **400 `bpm_proceso_sin_empresa`** (es/en/zh en `err_srv`) antes de tocar la base.
+  - La migración 280 copia cada fila global a cada empresa que no tenía esa clave (con sus versiones, o una versión 1
+    con diagrama mínimo si no tenía), lleva a la copia las instancias y flujos de esa empresa que colgaban de la
+    global, deja rastro `CREATE bpmn_process` en la cadena HMAC de cada empresa (`encadenar_existentes`) y borra las
+    globales. Sin empresas no borra nada (para con `MigracionParada`). Deshacer: la columna vuelve a admitir NULL y se
+    recrea el índice parcial; las copias se quedan (datos válidos, con rastro).
+  - Vigilante y pruebas: `tests/test_procesos_bpm_siempre_de_una_empresa.py` (modelo NOT NULL, fuera de las
+    excepciones, sin índice global, el servicio no lee NULL, siembra y alta sin empresa con el código, siembra con
+    empresa sin filas NULL, textos es/en/zh, migración ida y vuelta e idempotente, y que sin empresas no borra).
+  - GRC: auditoría (la siembra sigue con `auditar_y_confirmar`; las copias de la migración, en la cadena); RGPD sin
+    impacto (catálogo de procesos, sin datos personales; las `variables` de instancias no se tocan); privilegios sin
+    cambios (`bpm.gestionar`).
 
 ## 14. Núcleo común de los motores de flujo (30-11-2026, paso 2; D-01)
 

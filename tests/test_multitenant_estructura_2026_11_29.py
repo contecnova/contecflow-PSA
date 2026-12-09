@@ -35,7 +35,6 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "db/migrate_to_pg.py": "migración SQLite→Postgres de un despliegue entero (script de operador)",
     "db/seed_parts/service_desk.py": "siembra de demostración: fija `created_at` de un ticket por id",
     "main.py": "`SELECT 1` de salud de la base",
-    "models/bpmn_process.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/marketplace.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/revenue.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",

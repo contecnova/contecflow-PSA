@@ -56,7 +56,6 @@ TABLAS_SIN_EMPRESA_PERMITIDA: dict[str, str] = {
     "alert_configs": "Umbrales de alertas por defecto (respaldo de `alert_service`).",
     "sla_calendars": "Calendario laboral de respaldo del SLA (`sla_service.calendario_sla`).",
     "country_employer_costs": "Presets de coste empleador por país que trae el producto (`cost_service`).",
-    "bpmn_processes": "Procesos BPMN de plantilla, visibles para todas las empresas (`bpmn_process_service`).",
     "cmdb_discovery_providers": "Plantillas de proveedor de descubrimiento de la CMDB (`cmdb.discovery`).",
     # ── Sucesos del sistema ───────────────────────────────────────────────────
     "audit_logs": "Sucesos sin empresa (arranque, siembra, acceso con usuario desconocido) y, desde D-15 "

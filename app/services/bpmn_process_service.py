@@ -582,17 +582,20 @@ BPMN_TARGET_NAMESPACE = "http://contecflow/bpmn"
 def _filtro_de_claves_visibles(organization_id):
     """Las filas cuya clave ocupa el espacio de nombres de esa organizacion.
 
-    Una organizacion ve sus procesos y los globales del catalogo
-    (`organization_id` NULL, como en `list_processes`). Las dos cosas comparten
-    espacio de claves: una fila propia con la clave de una global es la
-    **personalizacion** de esa global, y no puede haber dos.
+    PENDIENTE 38 (09-12-2026, decision del usuario en docs/DECISIONES.md): ya no
+    hay procesos globales del catalogo (`organization_id` NULL); todo proceso es
+    de una empresa y cada empresa tiene su espacio de claves. La migracion 280
+    copio las antiguas plantillas globales a cada empresa y las borro.
     """
     from app.models.bpmn_process import BPMNProcess
 
-    if organization_id is None:
-        return BPMNProcess.organization_id.is_(None)
-    return ((BPMNProcess.organization_id == organization_id)
-            | BPMNProcess.organization_id.is_(None))
+    return BPMNProcess.organization_id == organization_id
+
+
+def exigir_empresa(organization_id) -> None:
+    """Todo proceso BPM pertenece a una empresa (PENDIENTE 38): sin empresa, error con codigo."""
+    if not organization_id:
+        raise error(400, "bpm_proceso_sin_empresa")
 
 
 def clave_unica(db, clave: str, organization_id) -> str:
@@ -602,11 +605,8 @@ def clave_unica(db, clave: str, organization_id) -> str:
     clave es **por organizacion**, no global, asi que dos clientes pueden tener
     cada uno un proceso `aprobacion`.
 
-    Segunda auditoria 2026-11: solo se miraban las filas de la organizacion,
-    no las globales del catalogo que esa organizacion tambien ve. Crear un
-    proceso propio con la clave de uno global daba dos procesos con la misma
-    clave en el listado. Ahora la regla es la de `_filtro_de_claves_visibles`;
-    personalizar un proceso del catalogo va por `seed_catalogue`.
+    PENDIENTE 38: sin procesos globales, la regla es la de
+    `_filtro_de_claves_visibles` (solo las filas de la organizacion).
     """
     from app.models.bpmn_process import BPMNProcess
 
@@ -883,15 +883,7 @@ def list_processes(db: Session, organization_id: Optional[str] = None,
         q = q.filter(BPMNProcess.category == category)
     if not include_inactive:
         q = q.filter(BPMNProcess.is_active.is_(True))
-    filas = q.order_by(BPMNProcess.category, BPMNProcess.name).all()
-    if organization_id is None:
-        return filas
-    # Segunda auditoria 2026-11: la copia de la organizacion (p. ej. la que
-    # crea `seed_catalogue`) personaliza la global de la misma clave; se
-    # devuelve una sola, la propia.
-    claves_propias = {p.key for p in filas if p.organization_id == organization_id}
-    return [p for p in filas
-            if p.organization_id is not None or p.key not in claves_propias]
+    return q.order_by(BPMNProcess.category, BPMNProcess.name).all()
 
 
 def get_process(db: Session, process_id: str) -> Optional[BPMNProcess]:
@@ -928,6 +920,7 @@ def create_process(db: Session, *, name: str, category: str, key: str,
                    created_by_user_id: Optional[str] = None,
                    is_seeded: bool = False, source_kind: str = "custom",
                    source_ref: Optional[str] = None) -> BPMNProcess:
+    exigir_empresa(organization_id)
     if bpmn_xml:
         validar_xml(db, organization_id, bpmn_xml)
     proc = BPMNProcess(
@@ -1166,7 +1159,10 @@ def seed_catalogue(db: Session, organization_id: Optional[str] = None,
     - When `force=False`, existing seeded processes are left alone.
     - When `force=True`, the BPMN XML of each seeded process is regenerated
       (creating a new version). User-customised processes are never touched.
+    PENDIENTE 38: sin empresa no se siembra nada (error con codigo antes de
+    tocar la base, en vez de fallar a medias al crear la version).
     """
+    exigir_empresa(organization_id)
     created = 0
     updated = 0
     skipped = 0

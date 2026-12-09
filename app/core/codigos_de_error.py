@@ -554,6 +554,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "bpm_paso_no_pendiente": "Ese paso no está pendiente de completar",
     "bpm_proceso_archivado": "El proceso está archivado: no se pueden iniciar instancias",
     "bpm_proceso_de_flujo_solo_lectura": "Este proceso viene de un flujo de otro editor ({origen}): se edita y se ejecuta allí, y el BPM se pone al día solo",
+    "bpm_proceso_sin_empresa": "Todo proceso BPM pertenece a una empresa: entra con un usuario de una empresa para crear o sembrar procesos",
     "bpm_segregacion_de_funciones": "Segregación de funciones: quien diseñó o publicó esta versión del proceso no puede aprobar en ella",
     "bpm_sin_diagrama": "El proceso no tiene ningún diagrama guardado",
     "bpm_sin_procesos": "El diagrama no contiene ningún proceso",

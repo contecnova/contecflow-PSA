@@ -41,9 +41,12 @@ def test_clave_duplicada_en_carrera_da_409(db):
     from app.core.errores import ErrorDeDominio
     from app.services import bpmn_process_service as svc
 
-    svc.create_process(db, name="A", category="x", key="carrera_k", organization_id=None)
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-carrera")   # PENDIENTE 38: todo proceso es de una empresa
+    db.commit()
+    svc.create_process(db, name="A", category="x", key="carrera_k", organization_id="org-carrera")
     with pytest.raises(ErrorDeDominio) as e:
-        svc.create_process(db, name="B", category="x", key="carrera_k", organization_id=None)
+        svc.create_process(db, name="B", category="x", key="carrera_k", organization_id="org-carrera")
     assert e.value.status_code == 409
     # la sesion sigue usable tras el rollback
     assert db.query(BPMNProcess).count() >= 0

@@ -47,6 +47,7 @@ hacer está en [`docs/auditoria/PENDIENTE.md`](auditoria/PENDIENTE.md). Las deci
 | 01-12-2026 | docling descartado: mismo texto que pypdf (+2,6 %), 71 tablas, pero 32 s por página (~580×), pico de 2,5 GB y roto con los pines; sigue la opción `CONOCIMIENTO_DOCLING`. | Medido con 21 PDF públicos (96 páginas); ver `docs/DOCUMENTOS.md` §27.5.1. |
 | 01-12-2026 | La IA puede proponer respuestas de cuestionarios en PIR y auditorías (desde incidente, cronología o evidencias ya subidas), siempre revisadas y confirmadas por una persona; nunca en evaluaciones de desempeño, actas ni formularios públicos. Función propia en el Hub de IA, con su gobernanza (clasificación; solo IA local por encima del tope). | Ahorra trabajo sin decidir por nadie; ver `docs/AUDITORIAS.md` §16.8.6. |
 | 02-12-2026 | «Del ticket al PR»: host Docker dedicado para los agentes en producción (decisión del usuario); prueba real de punta a punta más adelante. | Aislar el código del cliente. |
+| 09-12-2026 | BPM: se retiran las plantillas globales (opción a de PENDIENTE 38). Todo proceso BPM pertenece a una empresa; no existen procesos sin empresa (`bpmn_processes.organization_id` NOT NULL, migración 280). | `bpmn_process_versions` ya exigía `organization_id` NOT NULL (una global no podía tener versión) y coherencia multitenant: todo dato con empresa y RLS. |
 
 ## 3. Certificaciones (24-11-2026)
 

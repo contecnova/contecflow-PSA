@@ -195,6 +195,11 @@
       "en": "A process with key “{clave}” already exists. Retry the operation.",
       "zh": "已存在键为“{clave}”的流程。请重试。"
     },
+    "bpm_proceso_sin_empresa": {
+      "es": "Todo proceso BPM pertenece a una empresa: entra con un usuario de una empresa para crear o sembrar procesos",
+      "en": "Every BPM process belongs to a company: sign in with a company user to create or seed processes",
+      "zh": "每个 BPM 流程都属于一个公司：请使用公司用户登录以创建或初始化流程"
+    },
     "bpm_diagrama_demasiado_grande": {
       "es": "El diagrama ocupa {bytes} bytes; el máximo es {max}",
       "en": "The diagram takes up {bytes} bytes; the maximum is {max}",

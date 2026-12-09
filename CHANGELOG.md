@@ -6,6 +6,13 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Plantillas BPM globales retiradas: todo proceso es de una empresa (09-12-2026, PENDIENTE 38; migración 280).**
+  `bpmn_processes.organization_id` pasa a NOT NULL. La migración copia cada proceso sin empresa a cada empresa que no
+  tenga ya esa clave (con sus versiones e instancias, y rastro en la cadena de auditoría) y después lo borra; si la
+  base tiene procesos sin empresa y **ninguna empresa**, la migración se para sin borrar nada (crear una empresa y
+  volver a migrar). `POST /api/v1/bpmn-processes/seed` (y crear o duplicar un proceso) con un usuario sin empresa
+  responde ahora **400 `bpm_proceso_sin_empresa`** (antes fallaba a medias al crear la versión).
+
 - **Conectores sin código fuera del marketplace, Salesforce solo de entrada y `GET /labels` retirado (09-12-2026,
   PENDIENTE 42; migración 277).** Salen del catálogo `sap_s4`, `netsuite`, `workday`, `bamboohr`, `greenhouse`,
   `azure_devops` y `google_workspace`: no tenían código (cinco iban marcados como certificados). La migración los
@@ -86,8 +93,9 @@ cada ruta queda con su tope de consultas en `tests/test_rendimiento_punto_41.py`
   retiran del catálogo (13 duplicadas y 5 sin funcionalidad detrás). Un proceso que una empresa hubiera guardado con
   una clave retirada sigue en su BPM como proceso propio. Diagramas propios 62 → 44; catálogo sembrado 108 → 119.
   Detalle en docs/BPM.md §13.
-- **Pendiente de decisión:** las plantillas BPM globales (sin empresa) frente a las versiones, que exigen empresa
-  (docs/BPM.md §13).
+- **Plantillas globales retiradas (decisión del usuario, migración 280):** todo proceso BPM pertenece a una empresa;
+  las filas sin empresa se copian a cada empresa y se borran, y sembrar sin empresa da `bpm_proceso_sin_empresa`
+  (ver «Avisos al actualizar» y docs/BPM.md §13).
 
 ## Gestor documental: coste de los vectores, favoritos y fichas de enlace genéricas (PENDIENTE 40, 09-12-2026; migración 275)
 

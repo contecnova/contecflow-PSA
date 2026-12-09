@@ -56,8 +56,12 @@ siembran con pasos reales (`release_mgmt`, `status_page_comms`, `event_mgmt`, `a
 `cmdb_management`, `feature_request`, `deliverable_management`, `resource_allocation`, `development_plan`,
 `devops_release`, `epic_management`; módulos `sd`, `portal`, `deliverables`, `bookings`, `performance`, `git`, `epics`,
 `epic-dependencies`) y 18 se retiran (13 duplicadas de procesos sembrados y 5 que dibujaban lo que no existe). Detalle y
-pruebas en docs/BPM.md §13. Sin GRC nuevo: no hay datos, rutas ni permisos nuevos (solo catálogo). Queda la decisión de
-las plantillas globales frente a `bpmn_process_versions` NOT NULL (BPM.md §13).
+pruebas en docs/BPM.md §13. Sin GRC nuevo: no hay datos, rutas ni permisos nuevos (solo catálogo). **Cierre (decisión
+del usuario, opción a; migración 280):** se retiran las plantillas globales; `bpmn_processes.organization_id` NOT NULL,
+fuera de `TABLAS_SIN_EMPRESA_PERMITIDA`, las globales copiadas a cada empresa con rastro en la cadena HMAC y borradas;
+sembrar sin empresa da `bpm_proceso_sin_empresa`. Auditoría: siembra auditada y copias en la cadena; RGPD sin impacto
+(sin datos personales); privilegios sin cambios (`bpm.gestionar`). Vigilante
+`tests/test_procesos_bpm_siempre_de_una_empresa.py`.
 
 ### 2.2 Procesos corregidos (no reflejaban el código)
 

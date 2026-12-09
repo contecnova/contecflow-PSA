@@ -260,22 +260,22 @@ def test_carteras_paginadas(client, admin_token, db):
 
 
 # 24 ── BPMN: una clave propia no duplica la global; la copia propia la personaliza
-def test_bpmn_clave_unica_contra_el_catalogo_global(db):
+def test_bpmn_clave_unica_por_empresa_sin_catalogo_global(db):
+    """PENDIENTE 38 (09-12-2026): ya no hay procesos globales; la clave es única por empresa."""
+    import pytest
+    from app.core.errores import ErrorDeDominio
     from app.services import bpmn_process_service as svc
     from app.db.session import sin_filtro_de_tenant
     from tests.conftest import fila_global
     from app.models.bpmn_process import BPMNProcess
-    # 24-11-2026 (migración 208, empresa obligatoria): `bpmn_processes` admite la fila
-    # global (plantilla común, exceptuada), pero `bpmn_process_versions` ya exige empresa,
-    # así que `create_process(organization_id=None)` (que crea la versión 1) se corta con
-    # `fila_sin_empresa`. La fila global de catálogo se pone directamente, sin versión: lo
-    # que se comprueba aquí es la clave única frente a ella.
-    with fila_global(db):
+    with pytest.raises(ErrorDeDominio), fila_global(db):     # una fila global ya no se puede guardar
         db.add(BPMNProcess(name="Global", category="x", key="incidencias", organization_id=None,
                            latest_version=0))
         db.commit()
-    assert svc.clave_unica(db, "incidencias", "1") == "incidencias_2"
+    db.rollback()
     svc.create_process(db, name="Propia", category="x", key="incidencias", organization_id="1")
+    assert svc.clave_unica(db, "incidencias", "1") == "incidencias_2"
+    assert svc.clave_unica(db, "incidencias", "2") == "incidencias"      # otra empresa, su propio espacio
     with sin_filtro_de_tenant(db):
         nombres = [p.name for p in svc.list_processes(db, organization_id="1") if p.key == "incidencias"]
     assert nombres == ["Propia"]

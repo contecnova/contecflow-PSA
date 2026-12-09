@@ -96,8 +96,6 @@ GLOBALES_A_PROPOSITO = {
     ("internal_client_roles", ("client_id", "user_id", "role")): "un rol por cliente interno y persona; " + _DEL_PADRE,
     ("sw_product_licenses", ("product_id", "license_id")): "un vínculo por producto y licencia; " + _DEL_PADRE,
     ("sw_versions", ("product_id", "version")): "una versión por producto; " + _DEL_PADRE,
-    ("bpmn_processes", ("key",)): "índice PARCIAL (`organization_id IS NULL`): solo el catálogo global; "
-                                  "las empresas usan uq_bpmn_processes_org_key (organization_id, key)",
     # 23-11-2026 (rev. 199): huella del token del dispositivo de confianza (credencial).
     ("trusted_devices", ("token_hash",)): _IDENTIDAD,
     # 23-11-2026 (rev. 201, M31): índice PARCIAL (`ended_at IS NULL`): un solo cronómetro

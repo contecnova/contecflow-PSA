@@ -8765,6 +8765,7 @@ const en = {
     bpm_paso_no_pendiente: "That step is not pending completion",
     bpm_proceso_archivado: "The process is archived: instances cannot be started",
     bpm_proceso_de_flujo_solo_lectura: "This process comes from a flow in another editor ({origen}): it is edited and run there, and the BPM updates itself",
+    bpm_proceso_sin_empresa: "Every BPM process belongs to a company: sign in with a company user to create or seed processes",
     bpm_segregacion_de_funciones: "Segregation of duties: whoever designed or published this process version cannot approve in it",
     bpm_sin_diagrama: "The process has no saved diagram",
     bpm_sin_procesos: "The diagram contains no process",

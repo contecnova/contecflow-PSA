@@ -8762,6 +8762,7 @@ const zh = {
     bpm_paso_no_pendiente: "该步骤不在待完成状态",
     bpm_proceso_archivado: "流程已归档：无法启动实例",
     bpm_proceso_de_flujo_solo_lectura: "此流程来自其他编辑器中的流程（{origen}）：请在那里编辑和执行，BPM 会自动同步",
+    bpm_proceso_sin_empresa: "每个 BPM 流程都属于一个公司：请使用公司用户登录以创建或初始化流程",
     bpm_segregacion_de_funciones: "职责分离：设计或发布此流程版本的人不能在其中审批",
     bpm_sin_diagrama: "该流程没有已保存的图",
     bpm_sin_procesos: "该图不包含任何流程",
