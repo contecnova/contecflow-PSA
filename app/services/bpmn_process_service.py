@@ -512,6 +512,64 @@ PROCESS_CATALOGUE: list[dict] = [
      "name": "Núcleo común de los flujos",
      "description": "Todos los motores de flujo (BPMN, aprobaciones, reglas y flujos de automatización, diseñador del Service Desk y demanda) comparten un reloj que despierta cada minuto lo que vence, un lenguaje de condiciones con traza, la segregación de funciones y el quórum al decidir, un catálogo de acciones y un registro de ejecuciones con su duración. Los flujos de automatización y el diseñador del Service Desk se traducen al guardar a un proceso BPMN y se ejecutan en el motor BPMN común; su motor viejo se retira cuando no le queda nada en curso.",
      "steps": ["Latido del reloj común (cada minuto)", "Despertar lo vencido de cada motor (plazo de reloj o laborable)", "Evaluar condiciones con el lenguaje común (con traza)", "Decidir el paso: segregación de funciones y quórum comunes", "Ejecutar la acción del catálogo común (automatización y diseñador, en el motor BPMN)", "Registrar la ejecución con su duración"]},
+    # 09-12-2026 (PENDIENTE 38, docs/BPM.md §13): 11 de las 29 plantillas de diagrama propio del catálogo del
+    # frontend que el backend no sembraba describen flujos que la herramienta SÍ hace. Se siembran con los pasos
+    # de sus estados y funciones reales (las otras 18 se retiraron: duplicadas o sin código detrás).
+    # `change_calendar_service.guardar_version`: una versión solo se libera sin cambios pendientes.
+    {"key": "release_mgmt", "category": "servicedesk", "icon": "📦",
+     "name": "Gestión de Versiones",
+     "description": "Versión que agrupa cambios ITSM que salen juntos, con fecha prevista y responsable, visible en el calendario de cambios. Solo se marca liberada cuando todos sus cambios están implantados, cerrados o cancelados; si no, sigue en curso o se cancela. Quitar una versión deja sus cambios sin versión.",
+     "steps": ["Versión planificada (fecha prevista y responsable)", "Asignar cambios a la versión", "En curso", "Liberada (solo con todos sus cambios implantados, cerrados o cancelados)", "Cancelada o quitada (sus cambios quedan sin versión)"]},
+    # `status_page_service`: el impacto marca el componente; resolver lo devuelve a operativo.
+    {"key": "status_page_comms", "category": "servicedesk", "icon": "📢",
+     "name": "Comunicación en la Página de Estado",
+     "description": "Incidente público de un componente de la página de estado de la empresa: al publicarlo, su impacto marca el estado del componente; cada actualización (investigando, identificado, en observación, resuelto) queda con su mensaje en la cronología pública, y al resolverlo el componente vuelve a operativo.",
+     "steps": ["Publicar el incidente en un componente (su impacto marca el estado del componente)", "Investigando", "Identificado", "En observación", "Resuelto: el componente vuelve a operativo"]},
+    # `service_desk/monitoring_ingest.procesar`: distinto de `alert_correlation` (agrupa tickets ya abiertos).
+    {"key": "event_mgmt", "category": "servicedesk", "icon": "📡",
+     "name": "Gestión de Eventos de Monitorización",
+     "description": "Alertas de los sistemas de monitorización que entran con el token de la empresa: una alerta nueva abre una incidencia con la prioridad que la empresa asigna a su gravedad, enlazada al CI si su código o nombre casa; mientras sigue abierta, sus repeticiones solo suman; al recuperarse se anota en la incidencia y, si la empresa lo permite y ninguna persona la ha tocado, se resuelve sola. La correlación de alertas, en cambio, agrupa tickets ya abiertos.",
+     "steps": ["Alerta recibida con el token de la empresa", "Si ya está abierta, solo suma repeticiones", "Alerta nueva: incidencia con la prioridad de su gravedad, enlazada al CI", "Al recuperarse: nota en la incidencia", "Resolución automática si la empresa la permite y ninguna persona la ha tocado"]},
+    # `service_desk/autonomous_agent_service`: agente de playbooks, distinto de `auto_resolution` (IA y KB).
+    {"key": "autonomous_resolution", "category": "servicedesk", "icon": "🤖",
+     "name": "Resolución Autónoma de Tickets",
+     "description": "Agente autónomo de la empresa (si lo enciende en su configuración): en un barrido periódico revisa una sola vez cada ticket nuevo o asignado. Nunca actúa en un P1 ni en un posible incidente de seguridad. Calcula la confianza (puntuación de IA más el playbook que encaja) frente a los umbrales de la empresa: en modo sugerir deja la propuesta para que un agente la aplique o la descarte; en modo ejecutar, con confianza alta resuelve con el playbook y con confianza media comenta sus pasos; con confianza baja el ticket queda para una persona. Todo queda en su registro.",
+     "steps": ["Barrido de tickets nuevos o asignados (una sola vez por ticket)", "Nunca un P1 ni un posible incidente de seguridad", "Confianza: puntuación de IA y playbook que encaja, frente a los umbrales de la empresa", "Modo sugerir: propuesta que un agente aplica o descarta", "Modo ejecutar: confianza alta resuelve con el playbook; media comenta sus pasos", "Confianza baja: lo atiende una persona"]},
+    # `client_portal_service/peticiones`: la aprobación del cliente crea la petición de cambio ENVIADA.
+    {"key": "feature_request", "category": "crm", "icon": "💡",
+     "name": "Solicitud de Funcionalidad del Cliente",
+     "description": "Petición de mejora de un cliente en el portal, siempre sobre un proyecto suyo: el equipo la revisa y la presupuesta con su explicación (mientras está nueva o en revisión, el cliente puede editarla o retirarla); el cliente con permiso de aprobar decide: aprobarla crea la petición de cambio del proyecto enviada a aprobación interna y rechazarla la cierra. El equipo inicia el desarrollo con la aprobación interna decidida y la da por hecha. Cada decisión queda auditada con su actor.",
+     "steps": ["Solicitud del cliente en el portal (sobre un proyecto suyo)", "Revisión del equipo (el cliente puede editarla o retirarla)", "Presupuesto con su explicación", "Decisión del cliente: aprobar crea la petición de cambio; rechazar la cierra", "En desarrollo (tras la aprobación interna de la petición de cambio)", "Hecha: la petición de cambio queda implantada"]},
+    # `deliverable_service` y `endpoints/deliverables.py`: aceptar o rechazar solo lo entregado.
+    {"key": "deliverable_management", "category": "proyectos", "icon": "📬",
+     "name": "Gestión de Entregables",
+     "description": "Entregable formal de un proyecto con su código y fecha prevista: se planifica, se trabaja, se revisa y se marca entregado (con su fecha y documento). Solo un entregable entregado se acepta o se rechaza con motivo, por un responsable del proyecto; si pasa la fecha prevista sin entregar, se ve vencido. Las pruebas de aceptación con el cliente son el proceso de UAT y la facturación por hito, el suyo.",
+     "steps": ["Planificado (código y fecha prevista)", "En curso", "En revisión", "Entregado (fecha y documento)", "Aceptado, o rechazado con motivo (solo si está entregado)"]},
+    # `bookings_service/reservas.comprobar_capacidad` y `create_booking_record`.
+    {"key": "resource_allocation", "category": "rrhh", "icon": "📅",
+     "name": "Asignación de Recursos a Proyecto",
+     "description": "Reserva de una persona para un proyecto (fechas y horas al día): no se repite la misma persona en el mismo proyecto con fechas que se solapan; un externo no se reserva fuera de su contrato ni por encima de sus horas contratadas restantes; una reserva firme no pasa de la capacidad de ninguna de sus semanas (según su horario, ausencias aprobadas y festivos) y una tentativa se ve en el mapa de calor sin bloquear.",
+     "steps": ["Reservar a una persona en un proyecto (fechas y horas al día)", "Sin repetir persona y proyecto en fechas que se solapan", "Externos: dentro de su contrato y de sus horas restantes", "Firme: sin pasar la capacidad de ninguna semana (horario, ausencias y festivos)", "Tentativa: se ve en el mapa de calor y no bloquea", "Reserva registrada"]},
+    # `dev_plan_service`: el plan se completa solo al hacer todos sus objetivos.
+    {"key": "development_plan", "category": "rrhh", "icon": "🌱",
+     "name": "Plan de Desarrollo Individual",
+     "description": "Plan de desarrollo de una persona, libre o derivado de un 360° o de un ciclo de evaluación, con sus objetivos (fecha y avance): nace en borrador, se activa y cada objetivo se sigue (pendiente, en curso, bloqueado, hecho o cancelado); cuando todos sus objetivos están hechos el plan queda completado; si no, se puede archivar. Solo lo ven y lo editan la persona, su responsable, RR. HH. y administración.",
+     "steps": ["Plan en borrador (libre o desde un 360° o un ciclo de evaluación)", "Objetivos con fecha y avance", "Activar el plan", "Seguir cada objetivo (pendiente, en curso, bloqueado, hecho o cancelado)", "Completado al hacer todos sus objetivos, o archivado"]},
+    # `services/cmdb/models.py` (reconcile_cis, aprobar_linea_base, deduplicate_candidates, auto_merge_duplicates).
+    {"key": "cmdb_management", "category": "servicedesk", "icon": "🗄️",
+     "name": "Gestión de la CMDB: Descubrimiento y Reconciliación",
+     "description": "Los CI entran a mano o por descubrimiento (nube, Kubernetes, vSphere, SNMP o agente local, con la cadencia de cada proveedor): la reconciliación crea lo nuevo con su código, actualiza lo que cambia (queda en el historial del CI y, si cambian sus atributos, marca la deriva de configuración) y retira lo que su proveedor ya no devuelve (el aviso de un agente local no retira a los demás). La deriva se resuelve aprobando la línea base; los duplicados probables se revisan con su confianza y se retiran, nunca entre empresas.",
+     "steps": ["CI a mano o por descubrimiento (nube, Kubernetes, vSphere, SNMP o agente local)", "Reconciliar: crear lo nuevo con su código y actualizar lo que cambia (historial del CI)", "Retirar lo que su proveedor ya no devuelve", "Deriva de configuración frente a la línea base", "Aprobar la línea base (limpia la deriva)", "Duplicados probables: revisar y retirar (nunca entre empresas)"]},
+    # `git_service` (handle_github_pr, handle_gitlab_mr, despliegues): la revisión y la fusión son del repositorio.
+    {"key": "devops_release", "category": "proyectos", "icon": "🔀",
+     "name": "Integración y Despliegue (Git)",
+     "description": "Pull requests y despliegues de GitHub o GitLab llegan por webhook firmado y se enlazan a la tarea de la empresa cuyo código aparece en la rama o el título: la pull request se sigue en borrador, abierta, fusionada o cerrada; al fusionarla, la tarea enlazada pasa a hecha si su flujo lo permite; cada despliegue guarda su entorno y su estado (pendiente, en curso, éxito, fallo o cancelado) enlazado a la tarea. La revisión y la fusión se hacen en el repositorio, no en contecflow.",
+     "steps": ["Pull request o merge request por webhook firmado (GitHub o GitLab)", "Enlazar a la tarea cuyo código aparece en la rama o el título", "Seguir su estado: borrador, abierta, fusionada o cerrada", "Al fusionar: la tarea enlazada pasa a hecha si su flujo lo permite", "Despliegue: entorno y estado (pendiente, en curso, éxito, fallo o cancelado) enlazado a la tarea"]},
+    # `epics_service`: épicas del roadmap; el estado lo pone el equipo.
+    {"key": "epic_management", "category": "proyectos", "icon": "🗺️",
+     "name": "Gestión de Épicas",
+     "description": "Épica del roadmap de un proyecto, con prioridad y fechas: agrupa tareas del proyecto y puede depender de otras épicas (nunca de sí misma); su avance en el roadmap son sus tareas hechas sobre el total. Su estado (abierta, en curso, hecha o cancelada) lo pone el equipo; solo se puede quitar sin tareas ni dependencias.",
+     "steps": ["Crear la épica en el proyecto (prioridad y fechas)", "Agrupar tareas del proyecto", "Dependencias con otras épicas (nunca de sí misma)", "Avance en el roadmap: tareas hechas sobre el total", "Abierta, en curso, hecha o cancelada (solo se quita sin tareas ni dependencias)"]},
 ]
 
 

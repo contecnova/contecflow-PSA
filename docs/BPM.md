@@ -603,10 +603,37 @@ Inventario medido y lo que se arregló: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_B
   Vigilantes nuevos en `tests/test_bpm_catalogo_traducible.py`: los pasos en castellano de cada diagrama propio
   sembrado son los de la semilla, y ningún paso ni nombre sembrado lleva identificadores técnicos. Los procesos sin
   editar de cada empresa se ponen al día solos al arrancar (`sincronizar_catalogo_sembrado`).
-- **Pendiente medido (01-12-2026)**: el catálogo del frontend tiene además 29 plantillas de diagrama propio que el
-  backend no siembra (`proj_creation`, `invoicing`, `esignature_process`, `uat_process`, `kb_lifecycle`,
-  `release_mgmt`…; algunas duplican procesos sembrados con otra clave). Son plantillas para copiar, no procesos de la
-  empresa; revisarlas contra el código o retirarlas es trabajo de la cola (no se hizo en este cierre).
+- **Las 29 plantillas del frontend que el backend no sembraba (09-12-2026, PENDIENTE 38).** Medido: ninguna de las
+  29 claves la usaba ningún módulo ni código fuera del catálogo, pero `BPMPage` las enseñaba a todas las empresas como
+  procesos y se podían «iniciar». Decisión por medida, una a una (pasos de los estados y funciones reales):
+  - **Sembradas (11)**, con su diagrama, pasos es/en/zh y módulo en `PROCESOS_DE_MODULO`: `release_mgmt` (sd;
+    liberar solo sin cambios pendientes, `change_calendar_service.py`), `status_page_comms` (sd, `status_page_service.py`),
+    `event_mgmt` (sd, `monitoring_ingest.py`; `alert_correlation` agrupa tickets ya abiertos), `autonomous_resolution`
+    (sd, agente de playbooks `autonomous_agent_service.py`, distinto de `auto_resolution`), `cmdb_management` (sd,
+    descubrimiento y reconciliación `cmdb/models.py`), `feature_request` (portal, `client_portal_service/peticiones.py`),
+    `deliverable_management` (deliverables), `resource_allocation` (bookings, `bookings_service/reservas.py`),
+    `development_plan` (performance, `dev_plan_service.py`), `devops_release` (git, `git_service.py`) y
+    `epic_management` (epics y epic-dependencies, `epics_service.py`). SLA numéricos que no salían del código, quitados.
+  - **Retiradas por duplicadas (13)**: `uat_process` (= `uat_acceptance`), `invoicing` (= `invoice_workflow`),
+    `kb_lifecycle` (= `kb_authoring`), `esignature_process` (= `esign_workflow`), `task_lifecycle` (= `task_workflow`),
+    `governed_conversation` (= `portal_conversation`), `capacity_forecast` (= `resource_forecast`), `proj_creation`
+    (= `portfolio_review` + `project_lifecycle`), `project_closure` (= `project_lifecycle` + PIR + `lessons_learned`),
+    `work_order` (paso de `contract_management`), `access_request` (plantilla `acceso_permisos` de la demanda),
+    `sla_breach` (= `sla_monitoring` + `escalation_routing`), `training_request` (= `training_plan`).
+  - **Retiradas por no existir lo que dibujaban (5)**: `sprint_review` (demo y aceptación del cliente inventadas; el
+    cierre es `sprint_planning` y la retro, `lessons_learned`), `nps_survey` (no hay envío ni seguimiento de
+    detractores), `scenario_planning` (`scenarios` está en `SIN_PROCESO`), `claim_management` y `client_onboarding`.
+  - Recuentos: diagramas propios del frontend 62 → 44 (todos sembrados); `PROCESS_CATALOGUE` 108 → 119; lineales 75.
+    Vigilante nuevo en `tests/test_bpm_catalogo_traducible.py`: `test_ningun_diagrama_propio_queda_sin_sembrar`. Un
+    registro que una empresa hubiera guardado con una clave retirada no se pierde: `BPMPage` lo enseña como proceso
+    propio. Los 11 sembrados entran en cada empresa al arrancar (`sincronizar_catalogo_sembrado`).
+- **Pendiente de decisión del usuario (09-12-2026, PENDIENTE 38)**: procesos BPMN de **plantilla global**
+  (`bpmn_processes.organization_id` NULL, permitido en `app/db/empresa_obligatoria.py`; `_filtro_de_claves_visibles`
+  los enseña a todas las empresas) frente a `bpmn_process_versions.organization_id` NOT NULL: una global no puede tener
+  versión, y `seed_catalogue(organization_id=None)` fallaría al crearla. Medido: la sincronización al arrancar va siempre por empresa; solo
+  `POST /bpmn-processes/seed` con un usuario sin empresa intentaría crear globales, y fallaría al crear su versión. Opciones: (a) retirar las plantillas globales (la columna
+  pasa a NOT NULL y se quita el filtro de globales) o (b) permitir versiones sin empresa para las globales (con su
+  aislamiento y cadena propia). No se cambia nada hasta que el usuario decida.
 
 ## 14. Núcleo común de los motores de flujo (30-11-2026, paso 2; D-01)
 

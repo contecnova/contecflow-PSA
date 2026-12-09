@@ -8,14 +8,14 @@ const t = (k: string, p?: Record<string, unknown>) => `${k}:${p?.n ?? ''}`
 describe('construirCatalogo', () => {
   it('formatea el SLA numérico con la clave del idioma y deja el textual tal cual', () => {
     const lista = construirCatalogo(en, t)
-    expect(lista.find(p => p.id === 'proj_creation')?.sla).toBe('bpm.sla_dias_habiles:3')
+    expect(lista.find(p => p.id === 'scope_change')?.sla).toBe('bpm.sla_dias_habiles:5')
     expect(lista.find(p => p.id === 'sprint_planning')?.sla).toBe('bpm.sla_dia_habil:1')
-    expect(lista.find(p => p.id === 'task_lifecycle')?.sla).toBe('Per estimate')
+    expect(lista.find(p => p.id === 'epic_management')?.sla).toBe('Continuous')
   })
 
   it('pone el texto de cada idioma en el XML del diagrama, etiquetas de flujo incluidas', () => {
-    const xmlEn = construirCatalogo(en, t).find(p => p.id === 'proj_creation')!.bpmn
-    const xmlZh = construirCatalogo(zh, t).find(p => p.id === 'proj_creation')!.bpmn
+    const xmlEn = construirCatalogo(en, t).find(p => p.id === 'scope_change')!.bpmn
+    const xmlZh = construirCatalogo(zh, t).find(p => p.id === 'scope_change')!.bpmn
     expect(xmlEn).toContain('name="Approved?"')
     expect(xmlEn).toContain('name="Yes"')
     expect(xmlZh).toContain('name="是否批准？"')

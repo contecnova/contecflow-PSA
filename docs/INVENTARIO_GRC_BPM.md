@@ -51,6 +51,14 @@ Lineales nuevos (es/en/zh en `textosLineales/`): `access_review_campaign`, `secu
 `post_implementation_review`. Lineales: 58 → 70. Los procesos sembrados sin editar de las empresas se ponen al día
 solos al arrancar (`sincronizar_catalogo_sembrado`); los nuevos entran al sembrar.
 
+**09-12-2026 (PENDIENTE 38):** de las 29 plantillas de diagrama propio del frontend que el backend no sembraba, 11 se
+siembran con pasos reales (`release_mgmt`, `status_page_comms`, `event_mgmt`, `autonomous_resolution`,
+`cmdb_management`, `feature_request`, `deliverable_management`, `resource_allocation`, `development_plan`,
+`devops_release`, `epic_management`; módulos `sd`, `portal`, `deliverables`, `bookings`, `performance`, `git`, `epics`,
+`epic-dependencies`) y 18 se retiran (13 duplicadas de procesos sembrados y 5 que dibujaban lo que no existe). Detalle y
+pruebas en docs/BPM.md §13. Sin GRC nuevo: no hay datos, rutas ni permisos nuevos (solo catálogo). Queda la decisión de
+las plantillas globales frente a `bpmn_process_versions` NOT NULL (BPM.md §13).
+
 ### 2.2 Procesos corregidos (no reflejaban el código)
 
 | Proceso | Antes | Ahora (lo que hace el código) |

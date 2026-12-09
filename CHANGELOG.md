@@ -28,6 +28,19 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `M365_PLATFORM_CREDENTIALS_ENABLED=true` en el `.env`. `GET /api/v1/m365/status` dice qué credencial se usa
   (`credential_source`: `empresa` o `plataforma`). Detalle: [docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md).
 
+## BPM: las 29 plantillas del frontend sin sembrar, resueltas (PENDIENTE 38, 09-12-2026)
+
+- **Antes:** el catálogo del BPM enseñaba a todas las empresas 29 diagramas que el backend no sembraba (sin pasos
+  reales ni módulo); varios repetían procesos sembrados con otra clave y otros dibujaban pasos que no existen.
+- **Ahora:** 11 se siembran con los pasos reales de su servicio y su módulo (gestión de releases, página de estado,
+  eventos de monitorización, resolución autónoma, CMDB, peticiones de funcionalidad del portal, entregables, asignación
+  de recursos, plan de desarrollo, integración Git y épicas) y aparecen solos en cada empresa al arrancar; 18 se
+  retiran del catálogo (13 duplicadas y 5 sin funcionalidad detrás). Un proceso que una empresa hubiera guardado con
+  una clave retirada sigue en su BPM como proceso propio. Diagramas propios 62 → 44; catálogo sembrado 108 → 119.
+  Detalle en docs/BPM.md §13.
+- **Pendiente de decisión:** las plantillas BPM globales (sin empresa) frente a las versiones, que exigen empresa
+  (docs/BPM.md §13).
+
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 
 - **Antes:** 91 parejas método+ruta `deprecated` seguían respondiendo «una versión» (D-08, D-11, Auditorías F6), más el

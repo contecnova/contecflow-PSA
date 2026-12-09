@@ -117,7 +117,17 @@ def test_los_diagramas_propios_sembrados_llevan_los_pasos_de_la_semilla():
     distintos = {e["key"]: (e["steps"], propios.get(e["key"])) for e in PROCESS_CATALOGUE
                  if e["key"] in propios and propios[e["key"]] != e["steps"]}
     assert distintos == {}
-    assert sum(1 for e in PROCESS_CATALOGUE if e["key"] in propios) == 33  # 32 alineados el 01-12-2026 + ticket_to_pr
+    # 09-12-2026 (PENDIENTE 38): + 11 que solo tenían diagrama en el frontend y describen flujos reales.
+    assert sum(1 for e in PROCESS_CATALOGUE if e["key"] in propios) == 44  # 32 alineados el 01-12-2026 + ticket_to_pr + 11
+
+
+def test_ningun_diagrama_propio_queda_sin_sembrar():
+    """09-12-2026 (PENDIENTE 38, docs/BPM.md §13): el catálogo del frontend tenía 29 plantillas de diagrama propio
+    que el backend no sembraba; `BPMPage` las enseñaba a todas las empresas como procesos y se podían iniciar.
+    11 describían flujos reales y se sembraron con sus pasos; 18 se retiraron (duplicadas de otro proceso sembrado
+    o sin código detrás). Desde ahora todo diagrama propio es un proceso sembrado."""
+    assert _ids_estructura() - {e["key"] for e in PROCESS_CATALOGUE} == set()
+    assert len(_ids_estructura()) == 44
 
 
 def test_ningun_paso_sembrado_ensena_nombres_tecnicos():
