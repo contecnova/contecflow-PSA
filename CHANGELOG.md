@@ -6,6 +6,11 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## ⚠ Avisos al actualizar (cortes de servicio intencionados)
 
+- **Enlaces firmados del chat: los emitidos antes de actualizar dejan de valer (09-12-2026, PENDIENTE 48).** Pasan a
+  ser autocontenidos; un enlace de descarga abierto antes del reinicio da «Token inválido o caducado» y basta con volver
+  a abrir el mensaje. Cambiar `SECRET_KEY` invalida también los enlaces vigentes (duran una hora). El ajuste
+  `COLLAB_SIGNED_MAX_ENTRIES` desaparece: si está en el `.env`, se ignora.
+
 - **Reabrir un periodo ya no es inmediato y un mes cerrado no se toca (09-12-2026, PENDIENTE 54; migración 289).**
   «Reabrir» en Reconocimiento de ingresos (`DELETE /revenue-recognition/period-closes/{año}/{mes}`) ya no reabre:
   **pide la reapertura** y devuelve su código; la aprueba otra persona con `cierre.aprobar` en Configuración › Cierre de
@@ -129,6 +134,11 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **La siembra anunciaba una contraseña de `admin` que no entraba.** `admin` es el superadmin y entra con
   `SUPERADMIN_PASSWORD` (la siembra la re-afirma); el resumen decía `admin / <DEFAULT_USER_PASSWORD>` (401). Ahora remite
   a `SUPERADMIN_PASSWORD`. Igual en `scripts/smoke_check.py` y en `tests_e2e/conftest.py` (respaldo de `ADMIN_PASS`).
+- **Adjuntos del chat con varios workers: 404 en ~3 de cada 4 descargas.** Los enlaces firmados de colaboración
+  (`/collaboration/files/by-token/…`) guardaban el token en memoria del proceso; Docker arranca la API con
+  `--workers 4` y el worker que atendía la descarga no lo conocía. Ahora el token es autocontenido (Fernet: cifrado y
+  autenticado con una clave derivada de `SECRET_KEY`, con clave, modo y caducidad): vale en cualquier worker o réplica y
+  no revela la ruta interna. Se retiran la caché en memoria, su purga diaria y el ajuste `COLLAB_SIGNED_MAX_ENTRIES`.
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
 

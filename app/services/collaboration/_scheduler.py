@@ -103,41 +103,21 @@ async def _entregar(db, msg, meta, now) -> None:
 _loop_task: asyncio.Task | None = None
 
 
-_DAILY_TASKS_INTERVAL = 24 * 60 * 60  # 24h
-_last_daily_run: float = 0.0
-
-
-def _maybe_run_daily_tasks() -> None:
-    """Tareas de este proceso a baja frecuencia (1/día):
-        - Purga de signed-URL tokens expirados (caché en memoria de la réplica).
-    """
-    global _last_daily_run
-    import time
-    now = time.time()
-    if now - _last_daily_run < _DAILY_TASKS_INTERVAL:
-        return
-    _last_daily_run = now
-    try:
-        from app.services.collaboration._storage import _purge_expired_signed_tokens
-        _purge_expired_signed_tokens()
-    except Exception as exc:
-        logger.warning("signed-token purge failed: %s", exc)
-    # D-24 (30-11-2026): la purga de suscripciones push (base de datos) es ya una
-    # tarea del planificador común (`colaboracion-purgar-suscripciones-push`).
+# 09-12-2026 (PENDIENTE 48): la purga diaria de la caché en memoria de enlaces firmados desapareció con ella (los
+# enlaces son autocontenidos, `_storage.signed_url`).
 
 
 # D-24 (DUPLICADOS.md, 30-11-2026): `_tick_workflow_engine` (despertar los flujos
 # del diseñador del SD) salió de aquí: lo hace el planificador común
 # (beat `sd-flujos-esperas`, o el integrado sin Redis). En la API solo queda lo
 # que es del PROCESO: publicar los mensajes programados en el bus de tiempo real
-# de esta réplica y purgar su caché en memoria de URLs firmadas.
+# de esta réplica.
 
 
 async def _run_forever(interval: int):
     while True:
         try:
             await _tick()
-            _maybe_run_daily_tasks()
         except Exception as exc:
             logger.warning("scheduler tick error: %s", exc)
         await asyncio.sleep(interval)

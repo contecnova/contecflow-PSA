@@ -62,7 +62,6 @@ class ProcesoSettingsMixin:
 
     # ── Collaboration backends ───────────────────────────────────────────────
     UPLOADS_DIR: str = Field(default="uploads", description="Collaboration uploads root (distinct from UPLOAD_DIR).")
-    COLLAB_SIGNED_MAX_ENTRIES: int = Field(default=20000, description="Max in-memory signed download tokens.")
     COLLAB_STORAGE_BACKEND: str = Field(default="local", description="local | s3 | minio.")
     COLLAB_S3_BUCKET: Optional[str] = Field(default=None, description="Collaboration S3 bucket.")
     COLLAB_S3_PREFIX: str = Field(default="collaboration/", description="Collaboration S3 key prefix.")

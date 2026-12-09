@@ -477,20 +477,22 @@ def test_mention_suggestions_excludes_self(client, admin_token):
     assert not me_in_list
 
 
-def test_signed_url_token_cleanup(db):
-    """Defensa contra memory leak: tokens caducados se purgan al firmar nuevos."""
+def test_enlace_firmado_vale_en_cualquier_worker_y_caduca(db, monkeypatch):
+    """09-12-2026 (PENDIENTE 48): el token era un handle en un diccionario en memoria; con `--workers 4` la descarga
+    daba 404 si la atendía otro worker. Ahora es autocontenido: lo valida cualquier proceso, sin estado compartido."""
     import time
-    from app.services.collaboration._storage import (
-        _SIGNED, _purge_expired_signed_tokens, storage,
-    )
-    _SIGNED.clear()
-    # Forzar uno expirado y uno fresco
-    storage.signed_url("a/b", ttl_seconds=3600)
-    _SIGNED["expired-token"] = {"key": "x", "mode": "download", "expires_at": time.time() - 60}
-    assert "expired-token" in _SIGNED
-    n = _purge_expired_signed_tokens()
-    assert n == 1
-    assert "expired-token" not in _SIGNED
+    from app.services.collaboration import _storage
+    url = _storage.storage.signed_url("org/conv/foto.png", ttl_seconds=60)
+    token = url.rsplit("/", 1)[1]
+    assert "foto.png" not in token and "org/conv" not in token          # la ruta interna no viaja en claro
+    assert not hasattr(_storage, "_SIGNED")                             # sin almacén en memoria del proceso
+    rec = _storage.FileStorage.resolve_token(token)
+    assert rec["key"] == "org/conv/foto.png" and rec["mode"] == "download"
+    assert _storage.FileStorage.resolve_token(token[:-2] + ("AA" if token[-2:] != "AA" else "BB")) is None
+    assert _storage.FileStorage.resolve_token("no-es-un-token") is None
+    ahora = time.time()
+    monkeypatch.setattr(_storage.time, "time", lambda: ahora + 120)       # pasada la caducidad
+    assert _storage.FileStorage.resolve_token(token) is None
 
 
 def test_push_subscription_purge(db):

@@ -14,9 +14,9 @@ All callers use:
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import os
-import secrets
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -39,27 +39,20 @@ class StoredFile:
     sha256: Optional[str] = None
 
 
-# In-memory signed URL token store (TTL based). For prod con varios workers
-# usar Redis / KMS. El token es el handle opaco de descarga.
-_SIGNED: dict[str, dict] = {}
-_SIGNED_MAX_ENTRIES = int(settings.COLLAB_SIGNED_MAX_ENTRIES)
+# 09-12-2026 (PENDIENTE 48): enlaces firmados AUTOCONTENIDOS. Antes el token era un handle opaco guardado en un
+# diccionario en memoria del proceso; con varios workers (Docker arranca la API con `--workers 4`) el token emitido
+# por un worker no existía en los otros y la descarga daba 404 en ~3 de cada 4 peticiones (imágenes del chat; visto
+# con los E2E). Ahora el token es un Fernet (cifrado y autenticado) con la clave del fichero, el modo y la caducidad:
+# lo valida cualquier worker o réplica sin estado compartido, no revela la ruta interna y no hay nada que purgar.
+_CONTEXTO_DE_FIRMA = b"contecflow:colaboracion:enlace-firmado:v1"
 
 
-def _purge_expired_signed_tokens() -> int:
-    """Elimina tokens expirados in-place. Idempotente y barata.
-    Si el dict supera el techo configurado, recorta los más viejos.
-    Devuelve cuántos se eliminaron."""
-    now = time.time()
-    to_drop = [k for k, v in _SIGNED.items() if v.get("expires_at", 0) < now]
-    for k in to_drop:
-        _SIGNED.pop(k, None)
-    # Hard cap defensivo: si seguimos por encima del máximo, drop
-    # los más antiguos por expires_at ascendente.
-    if len(_SIGNED) > _SIGNED_MAX_ENTRIES:
-        oldest = sorted(_SIGNED.items(), key=lambda kv: kv[1].get("expires_at", 0))
-        for k, _ in oldest[: len(_SIGNED) - _SIGNED_MAX_ENTRIES]:
-            _SIGNED.pop(k, None)
-    return len(to_drop)
+def _fernet():
+    import base64
+    import hashlib
+    from cryptography.fernet import Fernet
+    clave = hashlib.sha256(_CONTEXTO_DE_FIRMA + b"\0" + settings.SECRET_KEY.encode("utf-8")).digest()
+    return Fernet(base64.urlsafe_b64encode(clave))
 
 
 class FileStorage:
@@ -142,25 +135,21 @@ class FileStorage:
 
     # ── Signed URLs ──────────────────────────────────────────────────────────
     def signed_url(self, key: str, *, ttl_seconds: int = 3600, mode: str = "download") -> str:
-        # Lazy purge en cada nueva firma (evita memory leak sin scheduler)
-        _purge_expired_signed_tokens()
-        token = secrets.token_urlsafe(24)
-        _SIGNED[token] = {
-            "key": key,
-            "mode": mode,
-            "expires_at": time.time() + ttl_seconds,
-        }
+        carga = json.dumps({"k": key, "m": mode, "e": int(time.time()) + int(ttl_seconds)}, separators=(",", ":"))
+        token = _fernet().encrypt(carga.encode("utf-8")).decode("ascii")
         return f"/api/v1/collaboration/files/by-token/{token}"
 
     @staticmethod
     def resolve_token(token: str) -> Optional[dict]:
-        rec = _SIGNED.get(token)
-        if not rec:
+        """`{key, mode, expires_at}` si el token es auténtico y no ha caducado; si no, None."""
+        from cryptography.fernet import InvalidToken
+        try:
+            datos = json.loads(_fernet().decrypt(token.encode("ascii")))
+        except (InvalidToken, ValueError, UnicodeError):
             return None
-        if rec["expires_at"] < time.time():
-            _SIGNED.pop(token, None)
+        if not isinstance(datos, dict) or int(datos.get("e", 0)) < time.time():
             return None
-        return rec
+        return {"key": datos.get("k"), "mode": datos.get("m"), "expires_at": datos.get("e")}
 
 
 def _build_storage() -> FileStorage:

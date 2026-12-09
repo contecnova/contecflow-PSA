@@ -80,7 +80,7 @@ def test_tampoco_se_importa_environ_o_getenv_suelto():
     ("CSRF_DOUBLE_SUBMIT", False), ("DISABLE_CSRF_MIDDLEWARE", False), ("ENABLE_SUPERADMIN_BYPASS", False),
     ("TENANT_AUTO_FILTER_GLOBAL", True), ("TENANT_AUTO_STAMP_ON_INSERT", True),
     ("REDIS_RECONNECT_BACKOFF_SECONDS", 30.0), ("PREDICTIVE_STATS_MAX_TICKETS", 200),
-    ("CHANGE_BATCH_SCORE_MAX", 100), ("UPLOADS_DIR", "uploads"), ("COLLAB_SIGNED_MAX_ENTRIES", 20000),
+    ("CHANGE_BATCH_SCORE_MAX", 100), ("UPLOADS_DIR", "uploads"),
     ("COLLAB_STORAGE_BACKEND", "local"), ("COLLAB_SEARCH_BACKEND", "auto"), ("COLLAB_BUS_BACKEND", "memory"),
     ("NATS_URL", "nats://localhost:4222"), ("OPENSEARCH_URL", "http://localhost:9200"),
     ("LIVEKIT_URL", "wss://livekit.local"), ("CLAMAV_PORT", 3310), ("CLAMAV_TIMEOUT", 30.0),

@@ -802,7 +802,6 @@ Hasta la segunda auditoría de 2026-11 (hallazgo 16) estas variables se leían c
 | `SEED_EMAIL_TEMPLATES_PATH` | `'seed_email_templates.json'` | Siembra — JSON de plantillas de correo. |
 | `SEED_API_KEY_DEMO` | `'nxpm_demo_integration_key_1234'` | Siembra — clave de API de demo (se guarda con hash al insertar). |
 | `UPLOADS_DIR` | `'uploads'` | Raíz de las subidas de colaboración (distinta de UPLOAD_DIR). |
-| `COLLAB_SIGNED_MAX_ENTRIES` | `20000` | Máximo de tokens de descarga firmados en memoria. |
 | `COLLAB_STORAGE_BACKEND` | `'local'` | local | s3 | minio. |
 | `COLLAB_S3_BUCKET` | `None` | Bucket S3 de colaboración. |
 | `COLLAB_S3_PREFIX` | `'collaboration/'` | Prefijo de claves S3 de colaboración. |

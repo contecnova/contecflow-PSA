@@ -488,7 +488,6 @@ RETENCIONES: dict[str, str] = {
     "app/services/collaboration/tus.py::purgar_caducadas": "trozos temporales de subidas sin terminar (no son registros)",
     "app/services/collaboration/_push.py::purge_stale_subscriptions":
         "suscripciones push caducadas: credencial técnica del navegador",
-    "app/services/collaboration/_storage.py::_purge_expired_signed_tokens": "enlaces firmados caducados (técnico)",
     "app/services/traduccion/cache.py::purgar":
         "caché de traducciones: copia derivada; el texto original vive en su tipo, con su retención y bloqueo",
     "app/worker.py::colaboracion_purgar_suscripciones_push":
