@@ -1,0 +1,9 @@
+/* Aviso de versión nueva de la plataforma (PENDIENTE 53). Solo tokens de index.css. */
+.aviso-actualizacion {
+  margin: var(--space-2) var(--space-4) 0;
+}
+.aviso-actualizacion__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

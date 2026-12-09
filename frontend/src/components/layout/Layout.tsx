@@ -15,6 +15,7 @@ import VoiceCommandModal from './VoiceCommandModal'
 import UserProfilePanel from './UserProfilePanel'
 import AlertsDrawer from './AlertsDrawer'
 import CampanaDeAvisos from './CampanaDeAvisos'
+import AvisoDeActualizacion from './AvisoDeActualizacion'
 import useAvisosEnVivo, { type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
 import Breadcrumbs from './Breadcrumbs'
 import { ATAJOS_IR, crearSecuenciaIr, esCampoDeTexto } from './atajosDeTeclado'
@@ -989,6 +990,8 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
           onNotebookToggle={() => setNotebookOpen(o => !o)}
           notebookOpen={notebookOpen}
         />
+        {/* PENDIENTE 53: versión nueva u obligatoria (solo quien puede actualizar la plataforma). */}
+        {user && <AvisoDeActualizacion />}
         {children}
       </main>
 

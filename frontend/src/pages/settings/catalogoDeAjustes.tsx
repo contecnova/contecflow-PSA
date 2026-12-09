@@ -212,6 +212,9 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   { id: 'runtime-flags', grupo: 'sistema', capacidad: ADMIN, componente: seccionDe('RuntimeFlagsSection') },
   { id: 'log-level', grupo: 'sistema', capacidad: ADMIN, componente: seccionDe('LogLevelSection') },
   { id: 'system-state', grupo: 'sistema', capacidad: ADMIN, componente: seccionDe('SystemStateSection') },
+  // 09-12-2026 (PENDIENTE 53, docs/DESPLIEGUE.md): actualizaciones de la instalación — versiones publicadas, N-1,
+  // propuesta y aprobación con SoD, pasos del ejecutor e historial. Solo superadmin de plataforma.
+  { id: 'actualizaciones', grupo: 'sistema', capacidad: 'plataforma.actualizaciones', envolver: true, componente: pagina(() => import('../settings-sections/ActualizacionesSection')) },
 ]
 
 /**
