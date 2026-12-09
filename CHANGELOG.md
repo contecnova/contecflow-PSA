@@ -253,6 +253,10 @@ código listo para meter la credencial. Tabla medida en
   en Qualys y `GET /session` en Tenable. Antes Qualys fallaba con más de 1000 equipos y Tenable lanzaba una
   exportación real. Las APIs de vulnerabilidades de terceros (Qualys, Tenable, Defender, Trend y Rapid7) reintentan el
   429 y el 503, y en Qualys también el 409 de concurrencia.
+- **Whisper local.** Con `whisper-cli` de whisper.cpp se le pasan ahora sus propias opciones; antes recibía las del
+  CLI de Python y fallaba. El tiempo máximo es el ajuste `WHISPER_LOCAL_TIMEOUT_SEGUNDOS` (antes, 300 s fijos). Un
+  servidor Whisper con la API de OpenAI se usa con el proveedor `openai` y `OPENAI_API_URL`; está en
+  `tests/docker`, perfil `stt`.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 

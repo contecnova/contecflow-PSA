@@ -21,7 +21,8 @@ from app.services.stt.whisper_local_stt import WhisperLocalSTTProvider
 
 def test_known_providers_list():
     names = set(list_known_providers())
-    assert names == {"openai", "azure", "google", "whisper_local"}
+    # PENDIENTE 47: el registro incluye «ia» (STT por el centro de IA de la empresa) desde PENDIENTE 8.
+    assert names == {"ia", "openai", "azure", "google", "whisper_local"}
 
 
 def test_get_stt_provider_unknown_raises_value_error():

@@ -120,6 +120,7 @@ class ProcesoSettingsMixin:
     WHISPER_LOCAL_BIN: str = Field(default="", description="STT provider binary (wins over WHISPER_BIN).")
     WHISPER_LOCAL_MODEL: str = Field(default="", description="STT provider model (wins over WHISPER_MODEL).")
     WHISPER_LOCAL_LANGUAGE: str = Field(default="es", description="STT provider default language.")
+    WHISPER_LOCAL_TIMEOUT_SEGUNDOS: int = Field(default=300, description="STT local: tiempo máximo por audio (PENDIENTE 47; antes fijo).")
 
     # ── Geo-IP of sign-ins (hallazgo 30) ─────────────────────────────────────
     # Auditoría 22-11-2026 (01 M6, RGPD): apagado por defecto. Encenderlo manda la
