@@ -420,9 +420,15 @@ def _ssh(host: str, conf: dict):
                 logger.warning("_ssh: excepcion ignorada", exc_info=True)
                 continue
     nombre, _, puerto = host.partition(":")
-    cliente.connect(nombre, port=int(puerto or conf.get("port") or 22), username=conf.get("username"),
-                    password=conf.get("password") or None, pkey=pkey, timeout=float(conf.get("timeout") or 20),
-                    allow_agent=False, look_for_keys=False)
+    try:
+        cliente.connect(nombre, port=int(puerto or conf.get("port") or 22), username=conf.get("username"),
+                        password=conf.get("password") or None, pkey=pkey, timeout=float(conf.get("timeout") or 20),
+                        allow_agent=False, look_for_keys=False)
+    except BaseException:
+        # PENDIENTE 47 (probado con OpenSSH): una clave de equipo rechazada o una contraseña
+        # mala dejaban el transporte abierto (su hilo) hasta el recolector de basura.
+        cliente.close()
+        raise
     limite = float(conf.get("timeout") or 20)
 
     def ejecutar(orden: str) -> tuple[int, str]:

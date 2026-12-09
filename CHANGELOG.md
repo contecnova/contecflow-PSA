@@ -135,6 +135,8 @@ código listo para meter la credencial. Tabla medida en
 - **Buzón IMAP del service desk.** Probado contra GreenMail. Si la carpeta configurada no existe, la lectura y la
   prueba de conexión fallan en el `SELECT` con «IMAP select». Antes se seguía adelante y el error salía después, sin
   decir por qué.
+- **Escaneo por SSH.** Probado contra OpenSSH en Docker: inventario, `known_hosts`, clave de equipo rechazada y
+  contraseña mala. Si la conexión falla, se cierra el cliente (antes su hilo quedaba vivo).
 
 ## Rendimiento con volumen real: relaciones que cargaban de más y lecturas de auditoría (PENDIENTE 60, 09-12-2026; migración 287)
 
