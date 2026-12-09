@@ -231,15 +231,8 @@ def _tablas_de_select(exp, select) -> list:
     return salida
 
 
-def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
-            escritura: Optional[str] = None) -> SqlSeguro:
-    """Valida y reescribe `sql`. Lanza 422/403 con el motivo si algo no se admite."""
-    import sqlglot
-    from sqlglot import exp
-    from app.services.analitica.ajustes import empresa_valida
-
-    escritura = escritura or lectura
-    org = empresa_valida(contexto.org_id)
+def _texto_admitido(sql: str) -> str:
+    """El SQL sin espacios ni `;` finales; rechaza el vacío, el demasiado largo y el que trae comentarios."""
     crudo = (sql or "").strip().rstrip(";").strip()
     if not crudo:
         raise _rechazo(texto("sql.rechazo.vacia"), "analitica_sql_no_valido", motivo=texto("sql.rechazo.vacia"))
@@ -247,6 +240,11 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
         raise _rechazo(texto("sql.rechazo.larga", n=_MAX_LONGITUD))
     if _COMENTARIO.search(crudo):
         raise _rechazo(texto("sql.rechazo.comentarios"))
+    return crudo
+
+
+def _sentencia_de_lectura(sqlglot, exp, crudo: str, lectura: str):
+    """El árbol de la ÚNICA sentencia, que tiene que ser un SELECT o una unión/intersección/diferencia de SELECT."""
     try:
         arboles = [a for a in sqlglot.parse(crudo, read=lectura) if a is not None]
     except Exception as exc:  # noqa: BLE001  sin árbol no se ejecuta nada
@@ -258,6 +256,20 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
     operaciones = tuple(t for t in (getattr(exp, n, None) for n in ("Union", "Intersect", "Except")) if t)
     if not isinstance(raiz, (exp.Select, *operaciones)):
         raise _rechazo(texto("sql.rechazo.solo_lectura", tipo=type(raiz).__name__))
+    return raiz
+
+
+def _comprobar_funcion(exp, nodo) -> None:
+    """Funciones: fuera las de la lista de denegación por prefijo y las no tipadas que no estén en la lista blanca."""
+    nombre = _nombre_de_funcion(exp, nodo)
+    if nombre.startswith(_PREFIJOS_DENEGADOS):
+        raise _rechazo(texto("sql.rechazo.funcion", funcion=nombre))
+    if isinstance(nodo, exp.Anonymous) and nombre not in _ANONIMAS_PERMITIDAS:
+        raise _rechazo(texto("sql.rechazo.funcion", funcion=nombre))
+
+
+def _comprobar_nodos(exp, raiz) -> None:
+    """Recorre TODO el árbol: operaciones denegadas, comentarios y funciones, por ese orden en cada nodo."""
     denegados = _tipos_denegados(exp)
     for nodo in raiz.walk():
         nodo = nodo[0] if isinstance(nodo, tuple) else nodo
@@ -266,89 +278,134 @@ def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
         if getattr(nodo, "comments", None):
             raise _rechazo(texto("sql.rechazo.comentarios"))
         if isinstance(nodo, exp.Func):
-            nombre = _nombre_de_funcion(exp, nodo)
-            if nombre.startswith(_PREFIJOS_DENEGADOS):
-                raise _rechazo(texto("sql.rechazo.funcion", funcion=nombre))
-            if isinstance(nodo, exp.Anonymous) and nombre not in _ANONIMAS_PERMITIDAS:
-                raise _rechazo(texto("sql.rechazo.funcion", funcion=nombre))
+            _comprobar_funcion(exp, nodo)
 
+
+def _ctes_admitidas(exp, raiz, contexto: ContextoPolitica) -> set:
+    """Nombres de las CTE de la consulta; ninguna puede llamarse como una vista (taparía su filtro)."""
     ctes = {str(c.alias_or_name).lower() for c in raiz.find_all(exp.CTE)}
     for c in ctes:
         if c in contexto.vistas or c in contexto.fuera_de_alcance or c.startswith("ana_v_"):
             raise _rechazo(texto("sql.rechazo.cte", nombre=c))
+    return ctes
 
-    referencias = []   # (tabla, vista)
+
+def _vista_de_tabla(exp, t, contexto: ContextoPolitica, ctes: set) -> Optional[str]:
+    """La vista permitida a la que apunta la tabla `t`; None si es una CTE de la consulta. Rechaza lo demás."""
+    if not isinstance(t.this, exp.Identifier):
+        raise _rechazo(texto("sql.rechazo.solo_vistas"))
+    if t.args.get("db") is not None or t.args.get("catalog") is not None:
+        raise _rechazo(texto("sql.rechazo.esquemas"))
+    nombre = str(t.name).lower()
+    if nombre in ctes:
+        return None
+    if nombre in contexto.fuera_de_alcance:
+        raise _rechazo("", "analitica_fuera_de_alcance", entidad=contexto.fuera_de_alcance[nombre])
+    if nombre not in contexto.vistas:
+        raise _rechazo("", "analitica_vista_no_permitida", vista=nombre)
+    return nombre
+
+
+def _referencias_a_vistas(exp, raiz, contexto: ContextoPolitica, ctes: set) -> list:
+    """[(tabla, vista)] de cada referencia a una vista permitida; al menos una."""
+    referencias = []
     for t in list(raiz.find_all(exp.Table)):
-        if not isinstance(t.this, exp.Identifier):
-            raise _rechazo(texto("sql.rechazo.solo_vistas"))
-        if t.args.get("db") is not None or t.args.get("catalog") is not None:
-            raise _rechazo(texto("sql.rechazo.esquemas"))
-        nombre = str(t.name).lower()
-        if nombre in ctes:
-            continue
-        if nombre in contexto.fuera_de_alcance:
-            raise _rechazo("", "analitica_fuera_de_alcance", entidad=contexto.fuera_de_alcance[nombre])
-        if nombre not in contexto.vistas:
-            raise _rechazo("", "analitica_vista_no_permitida", vista=nombre)
-        referencias.append((t, nombre))
+        nombre = _vista_de_tabla(exp, t, contexto, ctes)
+        if nombre is not None:
+            referencias.append((t, nombre))
     if not referencias:
         raise _rechazo(texto("sql.rechazo.sin_vistas"))
+    return referencias
 
+
+def _comprobar_columna_calificada(permitida: VistaPermitida, nombre: str) -> None:
+    if nombre in permitida.columnas_denegadas:
+        raise _rechazo("", "analitica_columna_no_permitida", columna=nombre, entidad=permitida.entidad)
+    if nombre not in {c.lower() for c in permitida.columnas_visibles} and nombre != "organization_id":
+        raise _rechazo(texto("sql.rechazo.columna", entidad=permitida.entidad, columna=nombre))
+
+
+def _comprobar_columna_sin_calificar(exp, col, nombre: str, contexto: ContextoPolitica, alias_a_vista: dict) -> None:
+    """Sin calificador: se rechaza si alguna vista del SELECT la deniega y ninguna la deja ver."""
+    select = _select_que_contiene(exp, col)
+    en_ambito = [alias_a_vista.get(str(t.alias_or_name).lower()) for t in
+                 (_tablas_de_select(exp, select) if select is not None else [])]
+    en_ambito = [contexto.vistas[v] for v in en_ambito if v]
+    if not en_ambito:
+        return
+    visible = any(nombre in {c.lower() for c in p.columnas_visibles} for p in en_ambito)
+    denegada = next((p for p in en_ambito if nombre in p.columnas_denegadas), None)
+    if denegada is not None and not visible:
+        raise _rechazo("", "analitica_columna_no_permitida", columna=nombre, entidad=denegada.entidad)
+
+
+def _comprobar_columnas(exp, raiz, contexto: ContextoPolitica, referencias: list) -> None:
     alias_a_vista = {str(t.alias_or_name).lower(): v for t, v in referencias}
     for col in raiz.find_all(exp.Column):
         nombre = str(col.name or "").lower()
         if not nombre or isinstance(col.this, exp.Star):
             continue
         calificador = str(col.table or "").lower()
-        if calificador:
-            vista = alias_a_vista.get(calificador)
-            if vista is None:
-                continue   # columna de una CTE o subconsulta: se valida dentro de ella
-            permitida = contexto.vistas[vista]
-            if nombre in permitida.columnas_denegadas:
-                raise _rechazo("", "analitica_columna_no_permitida", columna=nombre, entidad=permitida.entidad)
-            if nombre not in {c.lower() for c in permitida.columnas_visibles} and nombre != "organization_id":
-                raise _rechazo(texto("sql.rechazo.columna", entidad=permitida.entidad, columna=nombre))
+        if not calificador:
+            _comprobar_columna_sin_calificar(exp, col, nombre, contexto, alias_a_vista)
             continue
-        select = _select_que_contiene(exp, col)
-        en_ambito = [alias_a_vista.get(str(t.alias_or_name).lower()) for t in
-                     (_tablas_de_select(exp, select) if select is not None else [])]
-        en_ambito = [contexto.vistas[v] for v in en_ambito if v]
-        if not en_ambito:
-            continue
-        visible = any(nombre in {c.lower() for c in p.columnas_visibles} for p in en_ambito)
-        denegada = next((p for p in en_ambito if nombre in p.columnas_denegadas), None)
-        if denegada is not None and not visible:
-            raise _rechazo("", "analitica_columna_no_permitida", columna=nombre, entidad=denegada.entidad)
+        vista = alias_a_vista.get(calificador)
+        if vista is None:
+            continue   # columna de una CTE o subconsulta: se valida dentro de ella
+        _comprobar_columna_calificada(contexto.vistas[vista], nombre)
+
+
+def _subconsulta_segura(exp, permitida: VistaPermitida, vista: str, org: str):
+    """`SELECT <visibles> FROM vista WHERE organization_id = '<empresa>' [AND alcance] [sin personas fuera]`."""
+    columnas, fuera_rgpd = _columnas_con_rgpd(permitida)
+    if "organization_id" not in {c.lower() for c in permitida.columnas_visibles}:
+        columnas.append(exp.column("organization_id"))
+    interior = exp.select(*columnas).from_(exp.to_table(vista)).where(
+        exp.column("organization_id").eq(exp.Literal.string(org)))
+    if permitida.alcance is not None:
+        col_alcance, valores = permitida.alcance
+        if valores:
+            interior = interior.where(exp.column(col_alcance).isin(*[exp.Literal.string(str(v)) for v in valores]))
+        else:
+            interior = interior.where(exp.EQ(this=exp.Literal.number(1), expression=exp.Literal.number(0)))
+    return _sin_las_filas_fuera(interior, fuera_rgpd)
+
+
+def _forzar_limite(exp, raiz, filas_max: int):
+    """(raíz, límite): el LIMIT literal de la consulta si cabe en `filas_max`; si no, `filas_max`."""
+    limite = filas_max
+    if not isinstance(raiz, exp.Select):
+        envuelta = exp.select("*").from_(exp.Subquery(this=raiz, alias=exp.TableAlias(this=exp.to_identifier("_r"))))
+        return envuelta.limit(limite), limite
+    actual = _limite_literal(exp, raiz.args.get("limit"))
+    if actual is not None and 0 <= actual <= limite:
+        return raiz, actual
+    return raiz.limit(limite), limite
+
+
+def aplicar(sql: str, contexto: ContextoPolitica, *, lectura: str = "postgres",
+            escritura: Optional[str] = None) -> SqlSeguro:
+    """Valida y reescribe `sql`. Lanza 422/403 con el motivo si algo no se admite."""
+    import sqlglot
+    from sqlglot import exp
+    from app.services.analitica.ajustes import empresa_valida
+
+    escritura = escritura or lectura
+    org = empresa_valida(contexto.org_id)
+    crudo = _texto_admitido(sql)
+    raiz = _sentencia_de_lectura(sqlglot, exp, crudo, lectura)
+    _comprobar_nodos(exp, raiz)
+    ctes = _ctes_admitidas(exp, raiz, contexto)
+    referencias = _referencias_a_vistas(exp, raiz, contexto, ctes)
+    _comprobar_columnas(exp, raiz, contexto, referencias)
 
     # Reescritura: cada referencia a una vista, envuelta con el filtro de empresa y alcance.
     for t, vista in referencias:
-        permitida = contexto.vistas[vista]
-        columnas, fuera_rgpd = _columnas_con_rgpd(permitida)
-        if "organization_id" not in {c.lower() for c in permitida.columnas_visibles}:
-            columnas.append(exp.column("organization_id"))
-        interior = exp.select(*columnas).from_(exp.to_table(vista)).where(
-            exp.column("organization_id").eq(exp.Literal.string(org)))
-        if permitida.alcance is not None:
-            col_alcance, valores = permitida.alcance
-            if valores:
-                interior = interior.where(exp.column(col_alcance).isin(*[exp.Literal.string(str(v)) for v in valores]))
-            else:
-                interior = interior.where(exp.EQ(this=exp.Literal.number(1), expression=exp.Literal.number(0)))
-        interior = _sin_las_filas_fuera(interior, fuera_rgpd)
+        interior = _subconsulta_segura(exp, contexto.vistas[vista], vista, org)
         alias = str(t.alias_or_name)
         t.replace(exp.Subquery(this=interior, alias=exp.TableAlias(this=exp.to_identifier(alias))))
 
-    limite = contexto.filas_max
-    if isinstance(raiz, exp.Select):
-        actual = _limite_literal(exp, raiz.args.get("limit"))
-        if actual is not None and 0 <= actual <= limite:
-            limite = actual
-        else:
-            raiz = raiz.limit(limite)
-    else:
-        raiz = exp.select("*").from_(exp.Subquery(this=raiz, alias=exp.TableAlias(this=exp.to_identifier("_r")))) \
-            .limit(limite)
+    raiz, limite = _forzar_limite(exp, raiz, contexto.filas_max)
     vistas = sorted({v for _, v in referencias})
     return SqlSeguro(sql=raiz.sql(dialect=escritura), vistas=vistas,
                      entidades=sorted({contexto.vistas[v].entidad for v in vistas}), limite=limite)

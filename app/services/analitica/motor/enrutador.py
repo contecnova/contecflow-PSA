@@ -75,6 +75,53 @@ def _fecha(v: Optional[str]) -> Optional[date]:
         return None
 
 
+def _sin_almacen(entidades: list[EstadoEntidad], umbrales: Umbrales, almacen_abrible: bool,
+                 preferencia: str) -> Optional[tuple[str, dict]]:
+    """(motivo, detalle) por el que el almacén no puede servir la consulta (reglas 1 y 2); None si puede."""
+    if preferencia == "postgres":
+        return "preferencia", {}
+    if not umbrales.activo:
+        return "almacen_desactivado", {}
+    if not almacen_abrible:
+        return "almacen_no_disponible", {}
+    if not entidades:
+        return "sin_entidades", {}
+    no_cargadas = [e.clave for e in entidades if e.estado != "ok" or e.cargado_en is None]
+    if no_cargadas:
+        return "almacen_incompleto", {"entidades": no_cargadas}
+    return None
+
+
+def _al_dia(cargado: datetime, completa: Optional[datetime], fin: Optional[date], umbrales: Umbrales,
+            frescura_max_min: Optional[int], ahora: datetime) -> tuple[Optional[datetime], Optional[tuple[str, dict]]]:
+    """Regla 3: (hasta cuándo está al día, None) o (None, (motivo, detalle)) si está desfasado para lo pedido."""
+    # Hasta dónde cubre lo histórico sin depender de las cargas incrementales.
+    corte_historico = cargado.date() - timedelta(days=umbrales.solape_dias)
+    reciente = fin is None or fin > corte_historico
+    if reciente:
+        tolerancia = timedelta(minutes=frescura_max_min if frescura_max_min is not None
+                               else umbrales.frescura_reciente_min)
+        if ahora - cargado > tolerancia:
+            return None, ("almacen_desfasado", {"antiguedad_min": round((ahora - cargado).total_seconds() / 60),
+                                                "tolerancia_min": round(tolerancia.total_seconds() / 60)})
+        return cargado, None
+    if completa is None or ahora - completa > timedelta(hours=umbrales.frescura_historico_horas):
+        return None, ("almacen_desfasado_historico", {})
+    return completa, None
+
+
+def _por_peso(entidades: list[EstadoEntidad], inicio: Optional[date], fin: Optional[date], umbrales: Umbrales,
+              frescura: datetime, directo) -> Decision:
+    """Regla 4: al almacén solo lo pesado (volumen o ventana larga); lo demás, en directo."""
+    filas = sum(int(e.filas or 0) for e in entidades)
+    dias = (fin - inicio).days if (inicio and fin) else None
+    if filas >= umbrales.umbral_filas:
+        return Decision("duckdb", "volumen", frescura, {"filas": filas})
+    if dias is not None and dias >= umbrales.umbral_dias and filas > 0:
+        return Decision("duckdb", "ventana_larga", frescura, {"dias": dias})
+    return directo("consulta_ligera", filas=filas)
+
+
 def decidir(*, entidades: list[EstadoEntidad], ventana: Optional[tuple[Optional[str], Optional[str]]],
             umbrales: Umbrales, almacen_abrible: bool, motor_principal: str = "postgres",
             frescura_max_min: Optional[int] = None, preferencia: str = "auto",
@@ -85,45 +132,20 @@ def decidir(*, entidades: list[EstadoEntidad], ventana: Optional[tuple[Optional[
     def directo(motivo: str, **detalle) -> Decision:
         return Decision(motor_principal, motivo, ahora, detalle)
 
-    if preferencia == "postgres":
-        return directo("preferencia")
-    if not umbrales.activo:
-        return directo("almacen_desactivado")
-    if not almacen_abrible:
-        return directo("almacen_no_disponible")
-    if not entidades:
-        return directo("sin_entidades")
-    no_cargadas = [e.clave for e in entidades if e.estado != "ok" or e.cargado_en is None]
-    if no_cargadas:
-        return directo("almacen_incompleto", entidades=no_cargadas)
+    sin_almacen = _sin_almacen(entidades, umbrales, almacen_abrible, preferencia)
+    if sin_almacen is not None:
+        return directo(sin_almacen[0], **sin_almacen[1])
 
     cargado = min(_zona(e.cargado_en) for e in entidades)
     completa = min((_zona(e.completa_en) for e in entidades if e.completa_en), default=None)
     inicio, fin = _fecha(ventana[0]) if ventana else None, _fecha(ventana[1]) if ventana else None
-    # Hasta dónde cubre lo histórico sin depender de las cargas incrementales.
-    corte_historico = cargado.date() - timedelta(days=umbrales.solape_dias)
-    reciente = fin is None or fin > corte_historico
-    if reciente:
-        tolerancia = timedelta(minutes=frescura_max_min if frescura_max_min is not None
-                               else umbrales.frescura_reciente_min)
-        if ahora - cargado > tolerancia:
-            return directo("almacen_desfasado", antiguedad_min=round((ahora - cargado).total_seconds() / 60),
-                           tolerancia_min=round(tolerancia.total_seconds() / 60))
-        frescura = cargado
-    else:
-        if completa is None or ahora - completa > timedelta(hours=umbrales.frescura_historico_horas):
-            return directo("almacen_desfasado_historico")
-        frescura = completa
+    frescura, desfase = _al_dia(cargado, completa, fin, umbrales, frescura_max_min, ahora)
+    if desfase is not None:
+        return directo(desfase[0], **desfase[1])
 
     if preferencia == "duckdb":
         return Decision("duckdb", "preferencia", frescura)
-    filas = sum(int(e.filas or 0) for e in entidades)
-    dias = (fin - inicio).days if (inicio and fin) else None
-    if filas >= umbrales.umbral_filas:
-        return Decision("duckdb", "volumen", frescura, {"filas": filas})
-    if dias is not None and dias >= umbrales.umbral_dias and filas > 0:
-        return Decision("duckdb", "ventana_larga", frescura, {"dias": dias})
-    return directo("consulta_ligera", filas=filas)
+    return _por_peso(entidades, inicio, fin, umbrales, frescura, directo)
 
 
 # ── Con la base: lee el estado y decide ──────────────────────────────────────

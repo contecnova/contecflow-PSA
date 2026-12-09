@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import logging
 import re
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -140,91 +141,128 @@ def _edad_min(frescura: Optional[str]) -> Optional[float]:
     return max(0.0, (datetime.now(timezone.utc) - momento).total_seconds() / 60)
 
 
+@dataclass
+class _Caso:
+    """Lo que se mira de una respuesta: qué pide la pregunta y cómo se ha contestado."""
+    pide: set
+    es_metrica: bool
+    arbol: Any            # árbol del SQL del modelo (None si es una métrica)
+    fechas: set
+    consulta: dict
+    tiempo: dict          # la ventana temporal de la consulta
+    dims: list            # dimensiones de la consulta, sin entidad y en minúsculas
+    columnas: list
+    filas: list
+
+
+def _gobernada(caso: _Caso, metrica: Optional[dict]) -> dict:
+    if not caso.es_metrica:
+        return _c("gobernada", "atencion", origen="sql_del_modelo")
+    estado = (metrica or {}).get("estado")
+    return _c("gobernada", "ok" if estado == "certificada" else "atencion", metrica=(metrica or {}).get("clave"),
+              version=(metrica or {}).get("version"))
+
+
+def _ventana_temporal(caso: _Caso) -> Optional[dict]:
+    if "ventana_temporal" not in caso.pide:
+        return None
+    if caso.es_metrica:
+        ok = bool(caso.tiempo.get("start") or caso.tiempo.get("end")) or any(
+            (f.get("column") or "").lower() in caso.fechas for f in caso.consulta.get("filters") or [])
+    else:
+        ok = _sql_filtra_por(caso.arbol, caso.fechas)
+    return _c("ventana_temporal", "ok" if ok else "fallo")
+
+
+def _serie_temporal(caso: _Caso) -> Optional[dict]:
+    if "serie_temporal" not in caso.pide:
+        return None
+    if caso.es_metrica:
+        ok = bool(caso.tiempo.get("granularity")) or bool(set(caso.dims) & caso.fechas)
+    else:
+        ok = _sql_agrupa_por_fecha(caso.arbol, caso.fechas)
+    estado = "ok" if ok else "fallo"
+    if ok and len(caso.filas) <= 1:
+        estado = "atencion"
+    return _c("serie_temporal", estado, puntos=len(caso.filas))
+
+
+def _desglose(caso: _Caso) -> Optional[dict]:
+    pide = caso.pide
+    if "desglose" not in pide or "cambio" in pide or "serie_temporal" in pide:
+        return None
+    columnas, filas = caso.columnas, caso.filas
+    hay_categoria = len(columnas) >= 2 and any(
+        not all(_es_numero(f[i]) for f in filas if f[i] is not None) for i in range(len(columnas)) if filas)
+    ok = bool(caso.dims) if caso.es_metrica else (len(columnas) >= 2 and (hay_categoria or not filas))
+    return _c("desglose", "ok" if ok else "fallo", columnas=len(columnas))
+
+
+def _ranking(caso: _Caso) -> Optional[dict]:
+    if "ranking" not in caso.pide:
+        return None
+    if caso.es_metrica:
+        ok = bool(caso.consulta.get("order_by")) or bool(caso.dims)
+    else:
+        from sqlglot import exp
+        ok = _sql_tiene(caso.arbol, exp.Order) and _sql_tiene(caso.arbol, exp.Limit)
+    return _c("ranking", "ok" if ok else "fallo")
+
+
+def _escalar(caso: _Caso) -> Optional[dict]:
+    if "escalar" not in caso.pide or caso.pide & {"desglose", "serie_temporal", "ranking"}:
+        return None
+    return _c("escalar", "ok" if len(caso.filas) <= 1 else "atencion", filas=len(caso.filas))
+
+
+def _solo_en_sql(caso: _Caso) -> list[dict]:
+    """Porcentaje, media, distintos (solo se pueden mirar en el SQL del modelo)."""
+    salida = []
+    for nombre in ("porcentaje", "media", "distintos"):
+        if nombre not in caso.pide:
+            continue
+        if caso.es_metrica:
+            salida.append(_c(nombre, "sin_evaluar"))
+            continue
+        from sqlglot import exp
+        tipos = {"porcentaje": (exp.Div,), "media": (exp.Avg, exp.Div), "distintos": (exp.Distinct,)}[nombre]
+        salida.append(_c(nombre, "ok" if _sql_tiene(caso.arbol, *tipos) else "atencion"))
+    return salida
+
+
+def _frescura(decision: Optional[dict], frescura_reciente_min: int) -> dict:
+    decision = decision or {}
+    if decision.get("en_directo", True):
+        return _c("frescura", "ok", motor=decision.get("motor"))
+    edad = _edad_min(decision.get("frescura"))
+    estado = "atencion" if edad is None or edad > frescura_reciente_min else "ok"
+    return _c("frescura", estado, motor=decision.get("motor"), minutos=None if edad is None else int(edad))
+
+
+#: Comprobaciones de intención, en el orden en que salen (cada una, None si no aplica).
+_DE_INTENCION = (_ventana_temporal, _serie_temporal, _desglose, _ranking, _escalar)
+
+
 def verificar(pregunta: str, *, accion: str, consulta: Optional[dict], sql_modelo: Optional[str],
               columnas: list, filas: list, truncado: bool, decision: Optional[dict], metrica: Optional[dict],
               esquema=None, frescura_reciente_min: int = 60) -> list[dict]:
     pide = intenciones(pregunta)
-    checks: list[dict] = []
     es_metrica = accion in ("metrica", "explicar")
     arbol = None if es_metrica else _arbol(sql_modelo)
     fechas = _columnas_de_fecha(esquema)
     consulta = consulta or {}
-    tiempo = consulta.get("time") or {}
-    dims = [str(d).split(".")[-1].lower() for d in consulta.get("dimensions") or []]
-
-    # Gobernada
-    if es_metrica:
-        estado = (metrica or {}).get("estado")
-        checks.append(_c("gobernada", "ok" if estado == "certificada" else "atencion", metrica=(metrica or {}).get("clave"),
-                         version=(metrica or {}).get("version")))
-    else:
-        checks.append(_c("gobernada", "atencion", origen="sql_del_modelo"))
-
-    # Ventana temporal
-    if "ventana_temporal" in pide:
-        if es_metrica:
-            ok = bool(tiempo.get("start") or tiempo.get("end")) or any(
-                (f.get("column") or "").lower() in fechas for f in consulta.get("filters") or [])
-        else:
-            ok = _sql_filtra_por(arbol, fechas)
-        checks.append(_c("ventana_temporal", "ok" if ok else "fallo"))
-
-    # Serie temporal
-    if "serie_temporal" in pide:
-        if es_metrica:
-            ok = bool(tiempo.get("granularity")) or bool(set(dims) & fechas)
-        else:
-            ok = _sql_agrupa_por_fecha(arbol, fechas)
-        estado = "ok" if ok else "fallo"
-        if ok and len(filas) <= 1:
-            estado = "atencion"
-        checks.append(_c("serie_temporal", estado, puntos=len(filas)))
-
-    # Desglose
-    if "desglose" in pide and "cambio" not in pide and "serie_temporal" not in pide:
-        hay_categoria = len(columnas) >= 2 and any(
-            not all(_es_numero(f[i]) for f in filas if f[i] is not None) for i in range(len(columnas)) if filas)
-        ok = bool(dims) if es_metrica else (len(columnas) >= 2 and (hay_categoria or not filas))
-        checks.append(_c("desglose", "ok" if ok else "fallo", columnas=len(columnas)))
-
-    # Ranking
-    if "ranking" in pide:
-        if es_metrica:
-            ok = bool(consulta.get("order_by")) or bool(dims)
-        else:
-            from sqlglot import exp
-            ok = _sql_tiene(arbol, exp.Order) and _sql_tiene(arbol, exp.Limit)
-        checks.append(_c("ranking", "ok" if ok else "fallo"))
-
-    # Escalar
-    if "escalar" in pide and not pide & {"desglose", "serie_temporal", "ranking"}:
-        checks.append(_c("escalar", "ok" if len(filas) <= 1 else "atencion", filas=len(filas)))
-
-    # Porcentaje, media, distintos (solo se pueden mirar en el SQL del modelo)
-    for nombre in ("porcentaje", "media", "distintos"):
-        if nombre not in pide:
-            continue
-        if es_metrica:
-            checks.append(_c(nombre, "sin_evaluar"))
-            continue
-        from sqlglot import exp
-        tipos = {"porcentaje": (exp.Div,), "media": (exp.Avg, exp.Div), "distintos": (exp.Distinct,)}[nombre]
-        checks.append(_c(nombre, "ok" if _sql_tiene(arbol, *tipos) else "atencion"))
-
+    caso = _Caso(pide=pide, es_metrica=es_metrica, arbol=arbol, fechas=fechas, consulta=consulta,
+                 tiempo=consulta.get("time") or {},
+                 dims=[str(d).split(".")[-1].lower() for d in consulta.get("dimensions") or []],
+                 columnas=columnas, filas=filas)
+    checks = [_gobernada(caso, metrica)]
+    checks += [c for c in (comprobar(caso) for comprobar in _DE_INTENCION) if c is not None]
+    checks += _solo_en_sql(caso)
     # Vacío y truncado
     checks.append(_c("vacio", "atencion" if not filas else "ok", filas=len(filas)))
     if truncado:
         checks.append(_c("truncado", "atencion", filas=len(filas)))
-
-    # Frescura
-    decision = decision or {}
-    if decision.get("en_directo", True):
-        checks.append(_c("frescura", "ok", motor=decision.get("motor")))
-    else:
-        edad = _edad_min(decision.get("frescura"))
-        estado = "atencion" if edad is None or edad > frescura_reciente_min else "ok"
-        checks.append(_c("frescura", estado, motor=decision.get("motor"),
-                         minutos=None if edad is None else int(edad)))
+    checks.append(_frescura(decision, frescura_reciente_min))
     return checks
 
 

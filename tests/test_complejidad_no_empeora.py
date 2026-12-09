@@ -106,21 +106,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/alm_uso/no_controlado.py", "registrar_de_lectura"): 14,
     ("app/services/alm_uso/proveedores/microsoft.py", "_informes"): 11,
     ("app/services/alm_uso/proveedores/okta.py", "leer"): 17,
-    ("app/services/analitica/catalogo/repositorio.py", "editar_columna"): 16,
-    ("app/services/analitica/catalogo/semilla.py", "_sincronizar_entidades"): 12,
-    ("app/services/analitica/informes.py", "guardar"): 11,
-    ("app/services/analitica/informes.py", "validar_bloques"): 12,
-    ("app/services/analitica/metricas/compilador.py", "compilar"): 42,
-    ("app/services/analitica/metricas/gobierno.py", "_validar_campos"): 22,
-    ("app/services/analitica/motor/enrutador.py", "decidir"): 13,
-    ("app/services/analitica/pregunta/contexto.py", "texto_del_esquema"): 13,
-    ("app/services/analitica/pregunta/flujo.py", "_ejecutar"): 12,
-    ("app/services/analitica/pregunta/flujo.py", "eventos"): 25,
-    ("app/services/analitica/pregunta/verificacion.py", "verificar"): 16,
-    ("app/services/analitica/salida/exportar.py", "_xlsx_panel"): 12,
-    ("app/services/analitica/salida/graficos.py", "encaja"): 16,
-    ("app/services/analitica/salida/legible.py", "_presentar"): 21,
-    ("app/services/analitica/sql/politica.py", "aplicar"): 36,
     ("app/services/approval_engine/_base.py", "aprobadores_del_paso"): 12,
     ("app/services/approval_engine/diagrama.py", "validar"): 26,
     ("app/services/approval_engine/fuentes.py", "aplicar"): 24,
@@ -339,5 +324,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 1123  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
-MAXIMO_REGISTRADO = 42
+EXCESO_REGISTRADO = 994  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+MAXIMO_REGISTRADO = 40

@@ -60,6 +60,46 @@ def _valores(columnas: list, filas: list, nombre: str) -> list:
     return [f[i] for f in filas if i < len(f)]
 
 
+def _encaja_mapa(columnas: list, filas: list) -> bool:
+    """Mapa de puntos: `lat` y `lon` dentro de su rango."""
+    if not {"lat", "lon"} <= set(columnas) or not filas:
+        return False
+    lat = [_numero(v) for v in _valores(columnas, filas, "lat")]
+    lon = [_numero(v) for v in _valores(columnas, filas, "lon")]
+    return all(v is not None and abs(v) <= 90 for v in lat) and all(v is not None and abs(v) <= 180 for v in lon)
+
+
+def _ejes_numericos(x: Optional[str], y: list, columnas: list, perfil: dict) -> bool:
+    """El eje X y las series existen y las series son numéricas."""
+    if not x or x not in columnas or not y or any(c not in columnas for c in y):
+        return False
+    return all(perfil.get(c) == "numero" for c in y)
+
+
+def _encaja_reparto(tipo: str, y: list, columnas: list, filas: list) -> bool:
+    """Tarta/embudo: una serie, valores no negativos; la tarta como mucho 12 porciones; el embudo no crece."""
+    if len(y) != 1:
+        return False
+    valores = [_numero(v) for v in _valores(columnas, filas, y[0])]
+    if any(v is None or v < 0 for v in valores):
+        return False
+    if tipo == "pie_chart" and len(filas) > MAX_PORCIONES:
+        return False
+    return not (tipo == "funnel_chart" and any(a < b for a, b in zip(valores, valores[1:])))
+
+
+def _encaja_cartesiano(tipo: str, x: str, y: list, z: Optional[str], columnas: list, filas: list,
+                       perfil: dict) -> bool:
+    if tipo == "heatmap":
+        return bool(z and z in columnas and perfil.get(z) != "numero" and len(y) == 1
+                    and len(filas) <= MAX_CELDAS_CALOR)
+    if tipo == "scatter_chart":
+        return perfil.get(x) == "numero"
+    if tipo == "timeseries_line":
+        return perfil.get(x) == "fecha"
+    return tipo in CARTESIANOS
+
+
 def encaja(tipo: str, x: Optional[str], y: list, columnas: list, filas: list, z: Optional[str] = None) -> bool:
     """¿Los datos encajan con el tipo? (la comprobación que hace valer la lista blanca)."""
     if tipo not in GRAFICOS:
@@ -70,34 +110,12 @@ def encaja(tipo: str, x: Optional[str], y: list, columnas: list, filas: list, z:
     if tipo == "kpi_card":
         return len(filas) == 1 and (not y or all(c in columnas for c in y))
     if tipo == "map_points":
-        if not {"lat", "lon"} <= set(columnas) or not filas:
-            return False
-        lat = [_numero(v) for v in _valores(columnas, filas, "lat")]
-        lon = [_numero(v) for v in _valores(columnas, filas, "lon")]
-        return all(v is not None and abs(v) <= 90 for v in lat) and all(v is not None and abs(v) <= 180 for v in lon)
-    if not x or x not in columnas or not y or any(c not in columnas for c in y):
-        return False
-    if any(perfil.get(c) != "numero" for c in y):
+        return _encaja_mapa(columnas, filas)
+    if not _ejes_numericos(x, y, columnas, perfil):
         return False
     if tipo in DE_REPARTO:
-        if len(y) != 1:
-            return False
-        valores = [_numero(v) for v in _valores(columnas, filas, y[0])]
-        if any(v is None or v < 0 for v in valores):
-            return False
-        if tipo == "pie_chart" and len(filas) > MAX_PORCIONES:
-            return False
-        if tipo == "funnel_chart" and any(a < b for a, b in zip(valores, valores[1:])):
-            return False
-        return True
-    if tipo == "heatmap":
-        return bool(z and z in columnas and perfil.get(z) != "numero" and len(y) == 1
-                    and len(filas) <= MAX_CELDAS_CALOR)
-    if tipo == "scatter_chart":
-        return perfil.get(x) == "numero"
-    if tipo == "timeseries_line":
-        return perfil.get(x) == "fecha"
-    return tipo in CARTESIANOS
+        return _encaja_reparto(tipo, y, columnas, filas)
+    return _encaja_cartesiano(tipo, x, y, z, columnas, filas, perfil)
 
 
 def por_forma(columnas: list, filas: list) -> dict:

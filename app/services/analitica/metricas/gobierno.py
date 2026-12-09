@@ -106,55 +106,94 @@ def existe_metrica(db: Session, org: Optional[str], clave: str) -> bool:
         AnaliticaMetrica.organization_id == org, AnaliticaMetrica.clave == clave).first() is not None
 
 
-def _validar_campos(db: Session, org: str, datos: dict, tipo: str) -> dict:
+_OMITIR = object()   # el campo no se guarda (p. ej. `entidad_base` de una calculada)
+
+
+def _no_valido(campo: str):
+    return _error(422, "analitica_campo_no_valido", campo=campo)
+
+
+def _v_entidad_base(db: Session, org: str, valor, tipo: str, campo: str):
+    if tipo != "declarativa":
+        return _OMITIR
     from app.services.analitica.catalogo.repositorio import esquema_de
-    limpio: dict[str, Any] = {}
+    if esquema_de(db, org).entidad(valor or "") is None:
+        raise _no_valido(campo)
+    return valor
+
+
+def _v_expresion(db: Session, org: str, valor, tipo: str, campo: str):
+    expr = (valor or "").strip()
+    if tipo == "declarativa" and not expr:
+        raise _no_valido(campo)
+    if len(expr) > 4000 or ";" in expr:
+        raise _no_valido(campo)
+    return expr or None
+
+
+def _v_dimensiones(db: Session, org: str, valor, tipo: str, campo: str):
+    dims = valor or []
+    if not isinstance(dims, list) or not all(isinstance(d, str) and len(d) <= 160 for d in dims) or len(dims) > 30:
+        raise _no_valido(campo)
+    return volcar(dims)
+
+
+def _v_filtros_defecto(db: Session, org: str, valor, tipo: str, campo: str):
+    filtros = valor or {}
+    if not isinstance(filtros, dict) or not all(isinstance(v, (str, int, float, bool)) for v in filtros.values()):
+        raise _no_valido(campo)
+    return volcar(filtros)
+
+
+def _v_de_lista(admitidos: tuple):
+    """Validador de un campo que solo admite vacío o un valor de `admitidos`."""
+    def validar(db: Session, org: str, valor, tipo: str, campo: str):
+        if valor not in (None, "", *admitidos):
+            raise _no_valido(campo)
+        return valor or None
+    return validar
+
+
+def _v_handler(db: Session, org: str, valor, tipo: str, campo: str):
+    from app.services.analitica.metricas.calculadas import existe
+    if tipo == "calculada" and not existe(valor):
+        raise _no_valido(campo)
+    return valor if tipo == "calculada" else None
+
+
+def _v_i18n(db: Session, org: str, valor, tipo: str, campo: str):
+    if valor is not None and not isinstance(valor, dict):
+        raise _no_valido(campo)
+    return volcar({k: str(v)[:2000] for k, v in (valor or {}).items() if k in ("es", "en", "zh")})
+
+
+def _v_categoria(db: Session, org: str, valor, tipo: str, campo: str):
+    return (valor or None) and str(valor)[:60]
+
+
+def _v_propietario(db: Session, org: str, valor, tipo: str, campo: str):
+    return valor or None
+
+
+#: Campos editables de una métrica, en el orden en que se validan, y su validador.
+_VALIDADORES = (
+    ("entidad_base", _v_entidad_base), ("expresion", _v_expresion), ("dimensiones", _v_dimensiones),
+    ("filtros_defecto", _v_filtros_defecto), ("grano", _v_de_lista(GRANOS)),
+    ("grafico_defecto", _v_de_lista(GRAFICOS)), ("handler", _v_handler), ("etiqueta_i18n", _v_i18n),
+    ("descripcion_i18n", _v_i18n), ("categoria", _v_categoria), ("propietario_id", _v_propietario),
+)
+
+
+def _validar_campos(db: Session, org: str, datos: dict, tipo: str) -> dict:
     if tipo not in ("declarativa", "calculada"):
-        raise _error(422, "analitica_campo_no_valido", campo="tipo")
-    if "entidad_base" in datos and tipo == "declarativa":
-        if esquema_de(db, org).entidad(datos["entidad_base"] or "") is None:
-            raise _error(422, "analitica_campo_no_valido", campo="entidad_base")
-        limpio["entidad_base"] = datos["entidad_base"]
-    if "expresion" in datos:
-        expr = (datos["expresion"] or "").strip()
-        if tipo == "declarativa" and not expr:
-            raise _error(422, "analitica_campo_no_valido", campo="expresion")
-        if len(expr) > 4000 or ";" in expr:
-            raise _error(422, "analitica_campo_no_valido", campo="expresion")
-        limpio["expresion"] = expr or None
-    if "dimensiones" in datos:
-        dims = datos["dimensiones"] or []
-        if not isinstance(dims, list) or not all(isinstance(d, str) and len(d) <= 160 for d in dims) or len(dims) > 30:
-            raise _error(422, "analitica_campo_no_valido", campo="dimensiones")
-        limpio["dimensiones"] = volcar(dims)
-    if "filtros_defecto" in datos:
-        filtros = datos["filtros_defecto"] or {}
-        if not isinstance(filtros, dict) or not all(isinstance(v, (str, int, float, bool)) for v in filtros.values()):
-            raise _error(422, "analitica_campo_no_valido", campo="filtros_defecto")
-        limpio["filtros_defecto"] = volcar(filtros)
-    if "grano" in datos:
-        if datos["grano"] not in (None, "", *GRANOS):
-            raise _error(422, "analitica_campo_no_valido", campo="grano")
-        limpio["grano"] = datos["grano"] or None
-    if "grafico_defecto" in datos:
-        if datos["grafico_defecto"] not in (None, "", *GRAFICOS):
-            raise _error(422, "analitica_campo_no_valido", campo="grafico_defecto")
-        limpio["grafico_defecto"] = datos["grafico_defecto"] or None
-    if "handler" in datos:
-        from app.services.analitica.metricas.calculadas import existe
-        if tipo == "calculada" and not existe(datos["handler"]):
-            raise _error(422, "analitica_campo_no_valido", campo="handler")
-        limpio["handler"] = datos["handler"] if tipo == "calculada" else None
-    for campo in ("etiqueta_i18n", "descripcion_i18n"):
-        if campo in datos:
-            valor = datos[campo]
-            if valor is not None and not isinstance(valor, dict):
-                raise _error(422, "analitica_campo_no_valido", campo=campo)
-            limpio[campo] = volcar({k: str(v)[:2000] for k, v in (valor or {}).items() if k in ("es", "en", "zh")})
-    if "categoria" in datos:
-        limpio["categoria"] = (datos["categoria"] or None) and str(datos["categoria"])[:60]
-    if "propietario_id" in datos:
-        limpio["propietario_id"] = datos["propietario_id"] or None
+        raise _no_valido("tipo")
+    limpio: dict[str, Any] = {}
+    for campo, validar in _VALIDADORES:
+        if campo not in datos:
+            continue
+        valor = validar(db, org, datos[campo], tipo, campo)
+        if valor is not _OMITIR:
+            limpio[campo] = valor
     return limpio
 
 

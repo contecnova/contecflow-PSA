@@ -51,6 +51,38 @@ def _metricas_certificadas(db: Session, org: str) -> list:
             .order_by(AnaliticaMetrica.clave).all())
 
 
+def _linea_de_columna(c, idioma: str) -> str:
+    """Una columna visible: nombre y tipo, etiqueta, unidad, códigos (`value_map`) y sinónimos."""
+    partes = [f"- {c.columna} ({c.tipo})"]
+    etiqueta = texto(c.etiqueta_i18n, idioma)
+    if etiqueta and etiqueta.lower() != c.columna.lower():
+        partes.append(f"«{etiqueta}»")
+    if c.unidad:
+        partes.append(f"unidad {c.unidad}")
+    mapa = cargar(c.value_map, {}) or {}
+    if mapa:
+        partes.append("códigos " + volcar(dict(list(mapa.items())[:15])))
+    sinonimos = cargar(c.sinonimos, []) or []
+    if sinonimos:
+        partes.append("también «" + "», «".join(map(str, sinonimos[:8])) + "»")
+    return " ".join(partes)
+
+
+def _lineas_de_vista(vista: str, permitida, e, columnas: dict, idioma: str) -> list[str]:
+    """Cabecera, descripción y columnas visibles de una vista."""
+    cab = f"### {vista} — {texto(e.etiqueta_i18n, idioma) or e.clave}"
+    if e.columna_fecha:
+        cab += f" (fecha principal: {e.columna_fecha})"
+    lineas = [cab]
+    descripcion = texto(e.descripcion_i18n, idioma)
+    if descripcion:
+        lineas.append(descripcion)
+    for nombre in permitida.columnas_visibles:
+        c = columnas.get(e.id, {}).get(nombre.lower())
+        lineas.append(f"- {nombre}" if c is None else _linea_de_columna(c, idioma))
+    return lineas
+
+
 def texto_del_esquema(db: Session, org: str, politica, idioma: str) -> str:
     from app.models.analitica import AnaliticaColumna, AnaliticaEntidad
     entidades = {e.clave: e for e in db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org)}
@@ -61,33 +93,8 @@ def texto_del_esquema(db: Session, org: str, politica, idioma: str) -> str:
     for vista in sorted(politica.vistas):
         permitida = politica.vistas[vista]
         e = entidades.get(permitida.entidad)
-        if e is None:
-            continue
-        cab = f"### {vista} — {texto(e.etiqueta_i18n, idioma) or e.clave}"
-        if e.columna_fecha:
-            cab += f" (fecha principal: {e.columna_fecha})"
-        lineas.append(cab)
-        descripcion = texto(e.descripcion_i18n, idioma)
-        if descripcion:
-            lineas.append(descripcion)
-        for nombre in permitida.columnas_visibles:
-            c = columnas.get(e.id, {}).get(nombre.lower())
-            if c is None:
-                lineas.append(f"- {nombre}")
-                continue
-            partes = [f"- {c.columna} ({c.tipo})"]
-            etiqueta = texto(c.etiqueta_i18n, idioma)
-            if etiqueta and etiqueta.lower() != c.columna.lower():
-                partes.append(f"«{etiqueta}»")
-            if c.unidad:
-                partes.append(f"unidad {c.unidad}")
-            mapa = cargar(c.value_map, {}) or {}
-            if mapa:
-                partes.append("códigos " + volcar(dict(list(mapa.items())[:15])))
-            sinonimos = cargar(c.sinonimos, []) or []
-            if sinonimos:
-                partes.append("también «" + "», «".join(map(str, sinonimos[:8])) + "»")
-            lineas.append(" ".join(partes))
+        if e is not None:
+            lineas += _lineas_de_vista(vista, permitida, e, columnas, idioma)
     if len(lineas) == 1:
         return ""
     return "\n".join(lineas)

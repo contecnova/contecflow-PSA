@@ -143,32 +143,44 @@ def editar_entidad(db: Session, usuario, org: str, clave: str, datos: dict) -> d
     return serializar_entidad(e)
 
 
-def editar_columna(db: Session, usuario, org: str, clave: str, columna: str, datos: dict, capacidades: set) -> dict:
+def _exigir_certificar(capacidades: set) -> None:
+    """Rebajar la protección de una columna pide `analitica.certificar`."""
+    if "analitica.certificar" not in capacidades:
+        from app.core.codigos_de_error import error
+        raise error(403, "capacidad_requerida", capacidad="analitica.certificar")
+
+
+def _editar_sensibilidad(c: AnaliticaColumna, datos: dict, capacidades: set) -> None:
+    if "sensibilidad" not in datos or datos["sensibilidad"] is None:
+        return
+    nueva = str(datos["sensibilidad"])
+    if nueva not in _RANGO:
+        raise _invalido("sensibilidad")
+    if _RANGO[nueva] < _RANGO.get(c.sensibilidad, 1):
+        _exigir_certificar(capacidades)
+    c.sensibilidad = nueva
+
+
+def _editar_capacidad(c: AnaliticaColumna, datos: dict, capacidades: set) -> None:
     from app.core.capacidades import CAPACIDADES
-    e = _entidad(db, org, clave)
-    c = db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org, AnaliticaColumna.entidad_id == e.id,
-                                          AnaliticaColumna.columna == columna).first()
-    if c is None:
-        raise _no_encontrado(f"{clave}.{columna}")
-    campos = ("etiqueta_i18n", "descripcion_i18n", "value_map", "unidad", "sinonimos", "sensibilidad",
-              "capacidad_requerida", "visible")
-    antes = {k: getattr(c, k) for k in campos}
-    if "sensibilidad" in datos and datos["sensibilidad"] is not None:
-        nueva = str(datos["sensibilidad"])
-        if nueva not in _RANGO:
-            raise _invalido("sensibilidad")
-        if _RANGO[nueva] < _RANGO.get(c.sensibilidad, 1) and "analitica.certificar" not in capacidades:
-            from app.core.codigos_de_error import error
-            raise error(403, "capacidad_requerida", capacidad="analitica.certificar")
-        c.sensibilidad = nueva
-    if "capacidad_requerida" in datos:
-        nueva = datos["capacidad_requerida"] or None
-        if nueva is not None and nueva not in CAPACIDADES:
-            raise _invalido("capacidad_requerida")
-        if c.capacidad_requerida and nueva != c.capacidad_requerida and "analitica.certificar" not in capacidades:
-            from app.core.codigos_de_error import error
-            raise error(403, "capacidad_requerida", capacidad="analitica.certificar")
-        c.capacidad_requerida = nueva
+    if "capacidad_requerida" not in datos:
+        return
+    nueva = datos["capacidad_requerida"] or None
+    if nueva is not None and nueva not in CAPACIDADES:
+        raise _invalido("capacidad_requerida")
+    if c.capacidad_requerida and nueva != c.capacidad_requerida:
+        _exigir_certificar(capacidades)
+    c.capacidad_requerida = nueva
+
+
+def _sinonimos(lista: Any) -> Optional[str]:
+    if lista is not None and (not isinstance(lista, list) or not all(isinstance(s, str) for s in lista)):
+        raise _invalido("sinonimos")
+    return volcar([s[:100] for s in lista][:50] if lista else None)
+
+
+def _editar_descripcion(c: AnaliticaColumna, datos: dict) -> None:
+    """Textos, códigos, sinónimos, unidad y visibilidad (lo que no rebaja la protección)."""
     if "etiqueta_i18n" in datos:
         c.etiqueta_i18n = _i18n(datos["etiqueta_i18n"], "etiqueta_i18n")
     if "descripcion_i18n" in datos:
@@ -178,14 +190,25 @@ def editar_columna(db: Session, usuario, org: str, clave: str, columna: str, dat
             raise _invalido("value_map")
         c.value_map = volcar(datos["value_map"])
     if "sinonimos" in datos:
-        lista = datos["sinonimos"]
-        if lista is not None and (not isinstance(lista, list) or not all(isinstance(s, str) for s in lista)):
-            raise _invalido("sinonimos")
-        c.sinonimos = volcar([s[:100] for s in lista][:50] if lista else None)
+        c.sinonimos = _sinonimos(datos["sinonimos"])
     if "unidad" in datos:
         c.unidad = (datos["unidad"] or None) and str(datos["unidad"])[:30]
     if "visible" in datos and datos["visible"] is not None:
         c.visible = bool(datos["visible"])
+
+
+def editar_columna(db: Session, usuario, org: str, clave: str, columna: str, datos: dict, capacidades: set) -> dict:
+    e = _entidad(db, org, clave)
+    c = db.query(AnaliticaColumna).filter(AnaliticaColumna.organization_id == org, AnaliticaColumna.entidad_id == e.id,
+                                          AnaliticaColumna.columna == columna).first()
+    if c is None:
+        raise _no_encontrado(f"{clave}.{columna}")
+    campos = ("etiqueta_i18n", "descripcion_i18n", "value_map", "unidad", "sinonimos", "sensibilidad",
+              "capacidad_requerida", "visible")
+    antes = {k: getattr(c, k) for k in campos}
+    _editar_sensibilidad(c, datos, capacidades)
+    _editar_capacidad(c, datos, capacidades)
+    _editar_descripcion(c, datos)
     c.origen = "empresa"
     _auditar(db, usuario, "analitica_columnas", c.id, f"{clave}.{columna}", antes, {k: getattr(c, k) for k in campos})
     db.commit()

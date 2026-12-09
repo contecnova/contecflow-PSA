@@ -242,23 +242,17 @@ def _valor_de_serie(serie: SerieDePanel, i: int) -> Any:
     return _valor_para_hoja(serie.valores[i]) if i < len(serie.valores) else None
 
 
-def _xlsx_panel(panel: Panel) -> bytes:
-    try:
-        from openpyxl import Workbook
-        from openpyxl.chart import BarChart, LineChart, Reference
-        from openpyxl.styles import Font, PatternFill
-        from openpyxl.utils import get_column_letter
-        from openpyxl.worksheet.table import Table, TableStyleInfo
-    except ImportError as exc:
-        raise error(500, "dependencia_no_instalada", detail=f"openpyxl no instalado: {exc}",
-                    paquete="openpyxl") from exc
+def _cabecera_xlsx(hoja, fila: int) -> None:
+    from openpyxl.styles import Font, PatternFill
+    for celda in hoja[fila]:
+        celda.fill = PatternFill(start_color="1565C0", end_color="1565C0", fill_type="solid")
+        celda.font = Font(color="FFFFFF", bold=True)
 
-    def _cabecera(hoja, fila: int) -> None:
-        for celda in hoja[fila]:
-            celda.fill = PatternFill(start_color="1565C0", end_color="1565C0", fill_type="solid")
-            celda.font = Font(color="FFFFFF", bold=True)
 
-    libro = Workbook()
+def _hoja_de_resumen_xlsx(libro, panel: Panel) -> None:
+    """Título, subtítulo y la tabla de indicadores."""
+    from openpyxl.styles import Font
+    from openpyxl.worksheet.table import Table, TableStyleInfo
     resumen = libro.active
     resumen.title = _nombre_de_hoja(panel.hoja_de_resumen)
     resumen["A1"] = neutralizar_formula(panel.titulo)
@@ -267,7 +261,7 @@ def _xlsx_panel(panel: Panel) -> bytes:
     resumen["A2"].font = Font(italic=True, size=10)
     resumen.append([])
     resumen.append(fila_segura([panel.titulo_indicadores, panel.rotulo_valor]))
-    _cabecera(resumen, 4)
+    _cabecera_xlsx(resumen, 4)
     for etiqueta, valor in panel.indicadores:
         resumen.append(fila_segura([etiqueta, _valor_para_hoja(valor)]))
     if panel.indicadores:
@@ -277,43 +271,74 @@ def _xlsx_panel(panel: Panel) -> bytes:
     resumen.column_dimensions["A"].width = 35
     resumen.column_dimensions["B"].width = 20
 
+
+def _totales_xlsx(datos, panel: Panel, n: int) -> None:
+    """Totales como FÓRMULAS (propias, no texto del usuario): quien edite una fila ve el total actualizarse.
+    Los porcentajes se promedian: sumarlos no significa nada."""
+    from openpyxl.styles import Font
+    from openpyxl.utils import get_column_letter
+    total = n + 2
+    datos.cell(row=total, column=1, value=neutralizar_formula(panel.rotulo_total)).font = Font(bold=True)
+    for j, serie in enumerate(panel.series, start=2):
+        col = get_column_letter(j)
+        funcion = "AVERAGE" if serie.agregado == "media" else "SUM"
+        datos[f"{col}{total}"] = f"={funcion}({col}2:{col}{n + 1})"
+
+
+def _grafico_xlsx(serie: SerieDePanel):
+    from openpyxl.chart import BarChart, LineChart
+    if serie.grafico == "linea":
+        return LineChart()
+    grafico = BarChart()
+    grafico.type = "bar" if serie.grafico == "barras_h" else "col"
+    return grafico
+
+
+def _graficos_xlsx(datos, panel: Panel, n: int) -> None:
+    """Un gráfico por serie, a la derecha de la tabla."""
+    from openpyxl.chart import Reference
+    from openpyxl.utils import get_column_letter
+    categorias = Reference(datos, min_col=1, min_row=2, max_row=n + 1)
+    columna_de_graficos = get_column_letter(len(panel.series) + 3)
+    for k, serie in enumerate(panel.series):
+        grafico = _grafico_xlsx(serie)
+        grafico.title = serie.titulo or serie.nombre
+        grafico.x_axis.title = panel.categoria
+        grafico.add_data(Reference(datos, min_col=k + 2, min_row=1, max_row=n + 1), titles_from_data=True)
+        grafico.set_categories(categorias)
+        datos.add_chart(grafico, f"{columna_de_graficos}{2 + 18 * k}")
+
+
+def _hoja_de_datos_xlsx(libro, panel: Panel) -> None:
+    """Las series por categoría, con fila de totales, tabla y gráficos."""
+    from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.table import Table, TableStyleInfo
     datos = libro.create_sheet(_nombre_de_hoja(panel.hoja_de_datos))
     datos.append(fila_segura([panel.categoria, *[s.nombre for s in panel.series]]))
-    _cabecera(datos, 1)
+    _cabecera_xlsx(datos, 1)
     n = len(panel.categorias)
     for i, categoria in enumerate(panel.categorias):
         datos.append(fila_segura([categoria, *[_valor_de_serie(s, i) for s in panel.series]]))
     ultima = get_column_letter(len(panel.series) + 1)
     if n and panel.series:
-        # Totales como FÓRMULAS (propias, no texto del usuario): quien edite una fila ve el
-        # total actualizarse. Los porcentajes se promedian: sumarlos no significa nada.
-        total = n + 2
-        datos.cell(row=total, column=1, value=neutralizar_formula(panel.rotulo_total)).font = Font(bold=True)
-        for j, serie in enumerate(panel.series, start=2):
-            col = get_column_letter(j)
-            funcion = "AVERAGE" if serie.agregado == "media" else "SUM"
-            datos[f"{col}{total}"] = f"={funcion}({col}2:{col}{n + 1})"
-
+        _totales_xlsx(datos, panel, n)
         tabla = Table(displayName="TablaDatos", ref=f"A1:{ultima}{n + 1}")
         tabla.tableStyleInfo = TableStyleInfo(name="TableStyleMedium2", showRowStripes=True)
         datos.add_table(tabla)
-
-        categorias = Reference(datos, min_col=1, min_row=2, max_row=n + 1)
-        columna_de_graficos = get_column_letter(len(panel.series) + 3)
-        for k, serie in enumerate(panel.series):
-            if serie.grafico == "linea":
-                grafico = LineChart()
-            else:
-                grafico = BarChart()
-                grafico.type = "bar" if serie.grafico == "barras_h" else "col"
-            grafico.title = serie.titulo or serie.nombre
-            grafico.x_axis.title = panel.categoria
-            grafico.add_data(Reference(datos, min_col=k + 2, min_row=1, max_row=n + 1), titles_from_data=True)
-            grafico.set_categories(categorias)
-            datos.add_chart(grafico, f"{columna_de_graficos}{2 + 18 * k}")
+        _graficos_xlsx(datos, panel, n)
     for j in range(1, len(panel.series) + 2):
         datos.column_dimensions[get_column_letter(j)].width = 18
 
+
+def _xlsx_panel(panel: Panel) -> bytes:
+    try:
+        from openpyxl import Workbook
+    except ImportError as exc:
+        raise error(500, "dependencia_no_instalada", detail=f"openpyxl no instalado: {exc}",
+                    paquete="openpyxl") from exc
+    libro = Workbook()
+    _hoja_de_resumen_xlsx(libro, panel)
+    _hoja_de_datos_xlsx(libro, panel)
     buffer = io.BytesIO()
     libro.save(buffer)
     return buffer.getvalue()

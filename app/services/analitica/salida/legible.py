@@ -403,8 +403,7 @@ def _legibles_contiguas(cat: Catalogo, columnas: list, i: int, destino, base: Op
 def _seudonimo_si_vacia(cat: Catalogo, pres: Presentacion, i: int, propias: list[int], destino,
                         base: Optional[str]) -> None:
     """Fila con id pero sin etiqueta (la persona no ve esa fila): «Persona 1», nunca vacío ni el id."""
-    par = cat.columna_por_nombre(pres.columnas[i], base)
-    quien = ((cat.columnas.get(par) or {}).get("etiqueta") if par and par[1] != "id" else None)         or cat.etiqueta_de_destino(destino.clave, base)
+    quien = _quien(cat, pres.columnas[i], destino, base)
     seudonimos: dict[str, str] = {}
     for f in pres.filas:
         v = f[i] if i < len(f) else None
@@ -436,77 +435,108 @@ def presentar(db, ctx, cat: Catalogo, columnas: list, filas: list, *, base: Opti
     return pres
 
 
+def _quien(cat: Catalogo, col: str, destino, base: Optional[str]) -> str:
+    """Cómo se llama lo que identifica el id de `col` («Responsable», «Proyecto»…), para etiqueta y seudónimo."""
+    par = cat.columna_por_nombre(col, base)
+    return ((cat.columnas.get(par) or {}).get("etiqueta") if par and par[1] != "id" else None) \
+        or cat.etiqueta_de_destino(destino.clave, base)
+
+
+def _etiqueta_ya_viene(cat: Catalogo, pres: Presentacion, i: int, destino, base: Optional[str]) -> bool:
+    """¿Ya viene la etiqueta de este id? El compilador la pone JUSTO DETRÁS del id (§18.7): si llega vacía
+    (fuera del alcance de quien pregunta), seudónimo por id; después el id sobra."""
+    propias = _legibles_contiguas(cat, pres.columnas, i, destino, base)
+    if propias:
+        _seudonimo_si_vacia(cat, pres, i, propias, destino, base)
+        return True
+    mismas = {(destino.clave, x.lower()) for x in destino.legibles}
+    otro_id = any(j != i and destino_de_columna(cat, otra, base)[1] is destino
+                  for j, otra in enumerate(pres.columnas))
+    ya = any(cat.columna_por_nombre(otra, base) in mismas for j, otra in enumerate(pres.columnas) if j != i)
+    return ya and not otro_id
+
+
+def _sustituir_ids(db, ctx, cat: Catalogo, pres: Presentacion, i: int, destino, valores: list,
+                   base: Optional[str]) -> None:
+    """Cada id de la columna `i` por su etiqueta (código · nombre) o, si no se puede leer, por un seudónimo."""
+    col = pres.columnas[i]
+    ids = [str(v) for v in valores if v is not None and v != ""]
+    etiquetas, _ = _resolver(db, ctx, destino, ids)
+    quien = _quien(cat, col, destino, base)
+    seudonimos: dict[str, str] = {}
+    for f in pres.filas:
+        v = f[i] if i < len(f) else None
+        if v is None or v == "":
+            continue
+        clave = str(v)
+        if clave in etiquetas:
+            f[i] = etiquetas[clave]
+        elif not _ID_SEGURO.match(clave):
+            continue   # ya es una etiqueta («PRJ-0001 · Portal», «Persona 1»): no es un id
+        else:
+            seudonimos.setdefault(clave, f"{quien} {len(seudonimos) + 1}")
+            f[i] = seudonimos[clave]
+        pres.ids[clave] = f[i]
+    if seudonimos:
+        pres.avisos.append(t(cat.idioma, "aviso_seudonimo"))
+    pres.etiquetas[col] = quien
+
+
+def _sobra_o_se_etiqueta(db, ctx, cat: Catalogo, pres: Presentacion, i: int, base: Optional[str]) -> bool:
+    """Trata la columna `i` si es un id: True si hay que esconderla; si no, sus ids quedan sustituidos."""
+    col = pres.columnas[i]
+    valores = [f[i] if i < len(f) else None for f in pres.filas]
+    tecnica, destino = destino_de_columna(cat, col, base)
+    if not tecnica and not _parece_uuid(valores):
+        return False
+    if destino is None:
+        # SQL libre: `i.proyecto_id AS proyecto` (valores UUID con el nombre de una entidad).
+        destino = _entidad_por_nombre(cat, col)
+    if destino is not None and _etiqueta_ya_viene(cat, pres, i, destino, base):
+        return True
+    if destino is None or not destino.legibles:
+        if valores:
+            pres.avisos.append(t(cat.idioma, "aviso_oculta"))
+        return True
+    _sustituir_ids(db, ctx, cat, pres, i, destino, valores, base)
+    return False
+
+
+def _esconder(pres: Presentacion, esconder: list[int]) -> None:
+    if not esconder:
+        return
+    pres.ocultas = [c for i, c in enumerate(pres.columnas) if i in esconder]
+    pres.columnas = [c for i, c in enumerate(pres.columnas) if i not in esconder]
+    pres.filas = [[v for i, v in enumerate(f) if i not in esconder] for f in pres.filas]
+
+
+def _traducir_codigos(pres: Presentacion, i: int, mapa: dict) -> None:
+    for f in pres.filas:
+        if i < len(f) and isinstance(f[i], str) and f[i] in mapa:
+            f[i] = mapa[f[i]]
+
+
+def _etiquetar_columna(cat: Catalogo, pres: Presentacion, i: int, col: str, base: Optional[str]) -> None:
+    """Etiqueta, códigos con su etiqueta, unidad y total de la columna `i`."""
+    par = cat.columna_por_nombre(col, base)
+    mapa = (cat.columnas.get(par) or {}).get("value_map") if par else None
+    if mapa and col not in pres.etiquetas:
+        _traducir_codigos(pres, i, mapa)
+    pres.etiquetas.setdefault(col, etiqueta_de_columna(cat, col, base))
+    unidad = _unidad(cat, col, base)
+    if unidad:
+        pres.unidades[col] = unidad
+    valores = [f[i] if i < len(f) else None for f in pres.filas]
+    if len(pres.filas) > 1 and _es_sumable(cat, col, base, valores):
+        pres.totales[col] = round(sum(v for v in valores if v is not None), 4)
+
+
 def _presentar(db, ctx, cat: Catalogo, pres: Presentacion, base: Optional[str]) -> None:
-    idioma = cat.idioma
-    esconder: list[int] = []
-    for i, col in enumerate(pres.columnas):
-        valores = [f[i] if i < len(f) else None for f in pres.filas]
-        tecnica, destino = destino_de_columna(cat, col, base)
-        if not tecnica and not _parece_uuid(valores):
-            continue
-        if destino is None:
-            # SQL libre: `i.proyecto_id AS proyecto` (valores UUID con el nombre de una entidad).
-            destino = _entidad_por_nombre(cat, col)
-        # ¿Ya viene la etiqueta de este id? El compilador la pone JUSTO DETRÁS del id (§18.7): si llega vacía
-        # (fuera del alcance de quien pregunta), seudónimo por id; después el id sobra.
-        if destino is not None:
-            propias = _legibles_contiguas(cat, pres.columnas, i, destino, base)
-            if propias:
-                _seudonimo_si_vacia(cat, pres, i, propias, destino, base)
-                esconder.append(i)
-                continue
-            mismas = {(destino.clave, x.lower()) for x in destino.legibles}
-            otro_id = any(j != i and destino_de_columna(cat, otra, base)[1] is destino
-                          for j, otra in enumerate(pres.columnas))
-            ya = any(cat.columna_por_nombre(otra, base) in mismas for j, otra in enumerate(pres.columnas) if j != i)
-            if ya and not otro_id:
-                esconder.append(i)
-                continue
-        if destino is None or not destino.legibles:
-            esconder.append(i)
-            if valores:
-                pres.avisos.append(t(idioma, "aviso_oculta"))
-            continue
-        ids = [str(v) for v in valores if v is not None and v != ""]
-        etiquetas, _ = _resolver(db, ctx, destino, ids)
-        par = cat.columna_por_nombre(col, base)
-        quien = ((cat.columnas.get(par) or {}).get("etiqueta") if par and par[1] != "id" else None)             or cat.etiqueta_de_destino(destino.clave, base)
-        seudonimos: dict[str, str] = {}
-        for f in pres.filas:
-            v = f[i] if i < len(f) else None
-            if v is None or v == "":
-                continue
-            clave = str(v)
-            if clave in etiquetas:
-                f[i] = etiquetas[clave]
-            elif not _ID_SEGURO.match(clave):
-                continue   # ya es una etiqueta («PRJ-0001 · Portal», «Persona 1»): no es un id
-            else:
-                seudonimos.setdefault(clave, f"{quien} {len(seudonimos) + 1}")
-                f[i] = seudonimos[clave]
-            pres.ids[clave] = f[i]
-        if seudonimos:
-            pres.avisos.append(t(idioma, "aviso_seudonimo"))
-        pres.etiquetas[col] = quien
-    if esconder:
-        pres.ocultas = [c for i, c in enumerate(pres.columnas) if i in esconder]
-        pres.columnas = [c for i, c in enumerate(pres.columnas) if i not in esconder]
-        pres.filas = [[v for i, v in enumerate(f) if i not in esconder] for f in pres.filas]
+    esconder = [i for i in range(len(pres.columnas)) if _sobra_o_se_etiqueta(db, ctx, cat, pres, i, base)]
+    _esconder(pres, esconder)
     # Etiquetas, códigos con su etiqueta, unidades y totales.
     for i, col in enumerate(pres.columnas):
-        par = cat.columna_por_nombre(col, base)
-        mapa = (cat.columnas.get(par) or {}).get("value_map") if par else None
-        if mapa and col not in pres.etiquetas:
-            for f in pres.filas:
-                if i < len(f) and isinstance(f[i], str) and f[i] in mapa:
-                    f[i] = mapa[f[i]]
-        pres.etiquetas.setdefault(col, etiqueta_de_columna(cat, col, base))
-        unidad = _unidad(cat, col, base)
-        if unidad:
-            pres.unidades[col] = unidad
-        valores = [f[i] if i < len(f) else None for f in pres.filas]
-        if len(pres.filas) > 1 and _es_sumable(cat, col, base, valores):
-            pres.totales[col] = round(sum(v for v in valores if v is not None), 4)
+        _etiquetar_columna(cat, pres, i, col, base)
     pres.avisos = list(dict.fromkeys(pres.avisos))
 
 

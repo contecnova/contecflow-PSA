@@ -171,45 +171,78 @@ def obtener(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Opt
 
 # ── Validación y guardado ────────────────────────────────────────────────────
 
+def _limite_de(b: dict, i: int) -> int:
+    from app.core.codigos_de_error import error
+    try:
+        return max(0, int(b.get("limite") or 0))
+    except (TypeError, ValueError):
+        raise error(422, "informe_bloque_no_valido", bloque=i, campo="limite")
+
+
+def _validar_bloque(db: Session, org: str, i: int, b: Any) -> dict:
+    """El bloque `i` limpio (o 422/409 con el bloque y el motivo)."""
+    from app.core.codigos_de_error import error
+    from app.services.analitica.ajustes import cargar
+    from app.services.analitica.metricas.gobierno import cargar_metrica
+    if not isinstance(b, dict) or not b.get("metrica"):
+        raise error(422, "informe_bloque_no_valido", bloque=i, campo="metrica")
+    m = cargar_metrica(db, org, str(b["metrica"]))
+    if m.estado == "retirada":
+        raise error(409, "analitica_metrica_retirada", clave=m.clave)
+    dims = [str(d) for d in (b.get("dimensiones") or [])][:10]
+    validas = set(cargar(m.dimensiones, []) or [])
+    fuera = [d for d in dims if d not in validas]
+    if fuera:
+        raise error(422, "analitica_dimension_no_valida", dimension=fuera[0], clave=m.clave)
+    periodo = b.get("periodo") or "sin_periodo"
+    if periodo not in PERIODOS:
+        raise error(422, "informe_bloque_no_valido", bloque=i, campo="periodo")
+    grano = b.get("grano") or None
+    if grano is not None and grano not in GRANOS:
+        raise error(422, "informe_bloque_no_valido", bloque=i, campo="grano")
+    limpio = {"metrica": m.clave, "dimensiones": dims, "periodo": periodo, "limite": _limite_de(b, i)}
+    if grano:
+        limpio["grano"] = grano
+    if b.get("filtros"):
+        limpio["filtros"] = list(b["filtros"])[:20]
+    return limpio
+
+
 def validar_bloques(db: Session, org: str, bloques: list) -> list[dict]:
     """Bloques limpios: métrica del catálogo de la empresa (no retirada), dimensiones de la métrica,
     periodo y grano conocidos. Un error dice qué bloque y por qué (422)."""
     from app.core.codigos_de_error import error
-    from app.services.analitica.ajustes import cargar
-    from app.services.analitica.metricas.gobierno import cargar_metrica
     if not isinstance(bloques, list) or not bloques:
         raise error(422, "informe_sin_bloques")
     if len(bloques) > MAX_BLOQUES:
         raise error(422, "informe_demasiados_bloques", maximo=MAX_BLOQUES)
-    limpios = []
-    for i, b in enumerate(bloques, start=1):
-        if not isinstance(b, dict) or not b.get("metrica"):
-            raise error(422, "informe_bloque_no_valido", bloque=i, campo="metrica")
-        m = cargar_metrica(db, org, str(b["metrica"]))
-        if m.estado == "retirada":
-            raise error(409, "analitica_metrica_retirada", clave=m.clave)
-        dims = [str(d) for d in (b.get("dimensiones") or [])][:10]
-        validas = set(cargar(m.dimensiones, []) or [])
-        fuera = [d for d in dims if d not in validas]
-        if fuera:
-            raise error(422, "analitica_dimension_no_valida", dimension=fuera[0], clave=m.clave)
-        periodo = b.get("periodo") or "sin_periodo"
-        if periodo not in PERIODOS:
-            raise error(422, "informe_bloque_no_valido", bloque=i, campo="periodo")
-        grano = b.get("grano") or None
-        if grano is not None and grano not in GRANOS:
-            raise error(422, "informe_bloque_no_valido", bloque=i, campo="grano")
-        try:
-            limite = max(0, int(b.get("limite") or 0))
-        except (TypeError, ValueError):
-            raise error(422, "informe_bloque_no_valido", bloque=i, campo="limite")
-        limpio = {"metrica": m.clave, "dimensiones": dims, "periodo": periodo, "limite": limite}
-        if grano:
-            limpio["grano"] = grano
-        if b.get("filtros"):
-            limpio["filtros"] = list(b["filtros"])[:20]
-        limpios.append(limpio)
-    return limpios
+    return [_validar_bloque(db, org, i, b) for i, b in enumerate(bloques, start=1)]
+
+
+def _fila_a_guardar(db: Session, usuario, org: str, informe_id: Optional[str], sistema: Optional[dict],
+                    nombre: str):
+    """(fila, valores anteriores o None): la del informe guardado, la personalización de un informe de sistema
+    (o una nueva) o un informe nuevo."""
+    from app.core.codigos_de_error import error
+    from app.models.billing_reports import ReportDefinition
+    if informe_id:
+        fila = _filas(db, org).filter(ReportDefinition.id == informe_id).first()
+        if fila is None or (fila.created_by != getattr(usuario, "id", None) and not fila.is_system):
+            raise error(404, "informe_no_encontrado", clave=informe_id)
+        return fila, {"nombre": fila.name, "definicion": _definicion(fila)}
+    if sistema is not None:
+        fila = _filas(db, org).filter_by(is_system=True, clave=sistema["clave"]).first() or ReportDefinition(
+            organization_id=org, data_source=FUENTE, is_system=True, is_public=True, clave=sistema["clave"],
+            created_by=getattr(usuario, "id", None))
+        anterior = {"nombre": fila.name, "definicion": _definicion(fila)} if fila.id else None
+        db.add(fila)
+        return fila, anterior
+    if not nombre:
+        raise error(422, "informe_bloque_no_valido", bloque=0, campo="nombre")
+    fila = ReportDefinition(organization_id=org, data_source=FUENTE, is_system=False,
+                            created_by=getattr(usuario, "id", None))
+    db.add(fila)
+    return fila, None
 
 
 def guardar(db: Session, usuario, datos: dict, *, informe_id: Optional[str] = None,
@@ -217,7 +250,6 @@ def guardar(db: Session, usuario, datos: dict, *, informe_id: Optional[str] = No
     """Crea o cambia un informe guardado. Con `clave` de un informe de sistema, guarda la
     personalización de la empresa (nombre, gráfico y bloques). Audita el cambio."""
     from app.core.codigos_de_error import error
-    from app.models.billing_reports import ReportDefinition
     from app.services.audit import audit_log
     org = _org(usuario, org_id)
     bloques = validar_bloques(db, org, datos.get("bloques"))
@@ -226,25 +258,7 @@ def guardar(db: Session, usuario, datos: dict, *, informe_id: Optional[str] = No
     if categoria not in CATEGORIAS:
         raise error(422, "informe_bloque_no_valido", bloque=0, campo="categoria")
     sistema = _de_sistema(datos.get("clave") or "") if datos.get("clave") else None
-    anterior = None
-    if informe_id:
-        fila = _filas(db, org).filter(ReportDefinition.id == informe_id).first()
-        if fila is None or (fila.created_by != getattr(usuario, "id", None) and not fila.is_system):
-            raise error(404, "informe_no_encontrado", clave=informe_id)
-        anterior = {"nombre": fila.name, "definicion": _definicion(fila)}
-    elif sistema is not None:
-        fila = _filas(db, org).filter_by(is_system=True, clave=sistema["clave"]).first() or ReportDefinition(
-            organization_id=org, data_source=FUENTE, is_system=True, is_public=True, clave=sistema["clave"],
-            created_by=getattr(usuario, "id", None))
-        if fila.id:
-            anterior = {"nombre": fila.name, "definicion": _definicion(fila)}
-        db.add(fila)
-    else:
-        if not nombre:
-            raise error(422, "informe_bloque_no_valido", bloque=0, campo="nombre")
-        fila = ReportDefinition(organization_id=org, data_source=FUENTE, is_system=False,
-                                created_by=getattr(usuario, "id", None))
-        db.add(fila)
+    fila, anterior = _fila_a_guardar(db, usuario, org, informe_id, sistema, nombre)
     previa = _definicion(fila)
     fila.name = nombre or fila.name or (sistema and _texto(sistema.get("nombre"), "es")) or "Informe"
     fila.description = (str(datos.get("descripcion") or "")[:500]) or fila.description
