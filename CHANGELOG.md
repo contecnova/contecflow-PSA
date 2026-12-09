@@ -18,6 +18,12 @@ Medido antes y después; informe completo en [docs/auditoria/55_RENDIMIENTO.md](
   `load-scoring` y `team-health` 112 → 16; riesgo de agotamiento 376 → 14; mapa de carga `/users/load` 293 → 29;
   `/users` 60 → 12 y `/users/with-rates` 59 → 11. Mismas respuestas byte a byte; ahora no crecen con las personas
   (`tests/test_rendimiento_consultas_2026_12_09.py`).
+- **Login 500 en PostgreSQL por la alerta de IP nueva (migración 304).** Encontrado midiendo en Docker: la alerta de
+  seguridad (`security_alert`) y otros seis tipos de aviso (`alm_onboarding`, `alm_offboarding`, `aviso_seguridad`,
+  `cierre_reapertura`, `info`, `pam_elevacion`) no estaban en el enum `notificationtype`; el INSERT fallaba y dejaba la
+  sesión inservible (el primer login desde una IP nueva respondía 500). En SQLite no se veía. Vigilante:
+  `tests/test_tipos_de_aviso_en_el_enum.py`. **Aviso al actualizar**: la 304 se aplica sola con `setup`; su bajada
+  convierte esos avisos en `system`.
 - `scripts/datos_de_volumen.py barrido`: todas las rutas GET como administrador de una empresa de volumen, con
   consultas, objetos cargados, p50/p95 y bytes (la tabla antes/después del informe sale de aquí).
 

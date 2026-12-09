@@ -91,6 +91,15 @@ class NotificationType(str, enum.Enum):
     mention              = "mention"
     automation           = "automation"
     system               = "system"
+    # Migración 304 (PENDIENTE 55): tipos que el código ya mandaba y PostgreSQL rechazaba (login 500 por la alerta
+    # de IP nueva). Vigilante: tests/test_tipos_de_aviso_en_el_enum.py.
+    security_alert       = "security_alert"
+    alm_onboarding       = "alm_onboarding"
+    alm_offboarding      = "alm_offboarding"
+    aviso_seguridad      = "aviso_seguridad"
+    cierre_reapertura    = "cierre_reapertura"
+    info                 = "info"
+    pam_elevacion        = "pam_elevacion"
 
 
 def _uuid() -> str:
