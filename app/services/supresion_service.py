@@ -106,15 +106,11 @@ def exigir_sin_bloqueo_legal(db: Session, user) -> None:
                     detail="La persona está bajo bloqueo legal y no se puede suprimir: " + ", ".join(casos))
 
 
-def suprimir_persona(db: Session, user) -> dict:
-    """Borra los datos personales de `user`. Devuelve qué se tocó, tabla a tabla. No hace commit.
+def _suprimir_en_modulos(db: Session, user) -> dict:
+    """Supresión propia de cada módulo, ANTES de seudonimizar la ficha (buscan el correo original).
 
-    Bajo bloqueo legal activo lanza 409 sin tocar nada.
+    Devuelve lo que informa cada uno, con las claves del informe de `suprimir_persona`.
     """
-    from app.db.base import Base
-    from app.db.session import sin_filtro_de_tenant
-
-    exigir_sin_bloqueo_legal(db, user)
     # 19-11-2026: en las reuniones también se tacha lo que DIJO (no es una copia
     # exacta de su nombre) y se borra el audio. Antes de seudonimizar el correo,
     # que es lo que identifica su participación.
@@ -158,32 +154,26 @@ def suprimir_persona(db: Session, user) -> dict:
     voz = 0
     for org in sorted(_empresas_de(db, user)):
         voz += suprimir_voz(db, getattr(user, "phone", None), org)
+    return {"reuniones": reuniones, "sesiones_de_voz": voz, "cuadernos": cuadernos,
+            "procesos_bpm": procesos_bpm, "pir": pir, "analitica": analitica,
+            "conocimiento": conocimiento, "auditorias": auditorias, "paneles_bi": paneles}
+
+
+def _valores_a_reescribir(user) -> tuple[dict, set]:
+    """Copias a buscar → su sustituto, y cuáles solo cuentan en columnas de identidad (nombre y usuario)."""
     originales = {}
     if user.email:
         originales[user.email] = _seudonimo(user.email) + "@erased.invalid"
-    #: Valores que solo se buscan en columnas de identidad (nombre y usuario).
     de_identidad = set()
     for v in (user.full_name, user.username):
         if v and len(v.strip()) >= 3 and v not in originales:
             originales[v] = BORRADO
             de_identidad.add(v)
-    empresas = _empresas_de(db, user)
+    return originales, de_identidad
 
-    informe: dict = {"user_id": user.id, "tablas": {}, "credenciales": {}, "almacen": None, "reuniones": reuniones,
-                     "sesiones_de_voz": voz, "cuadernos": cuadernos,
-                     "procesos_bpm": procesos_bpm,
-                     "pir": pir, "analitica": analitica, "conocimiento": conocimiento,
-                     "auditorias": auditorias, "paneles_bi": paneles}
-    # PENDIENTE 25 (06-12-2026): sus copias dentro de los bloques JSON de BI (`app_settings` `bi.*`: uso de
-    # Microsoft 365 por persona, datos de conectores, versiones, envíos), con los mismos seudónimos; antes de
-    # seudonimizar la ficha (se busca el correo original).
-    from app.services import bi_datos_personales
-    informe["bloques_bi"] = bi_datos_personales.suprimir(db, user, empresas, originales)
-    # PENDIENTE 27 (06-12-2026): su nombre en los documentos del expediente de demanda (ahora en `metadatos`).
-    from app.services.demanda import documentos as documentos_de_demanda
-    informe["documentos_de_demanda"] = documentos_de_demanda.suprimir(
-        db, empresas, {v: originales[v] for v in de_identidad})
-    # 1. La ficha.
+
+def _seudonimizar_ficha(db: Session, user, originales: dict) -> None:
+    """1. La ficha: correo y usuario seudónimos, nombre borrado, contacto vacío, sin acceso ni MFA."""
     user.email = originales.get(user.email) or f"{_seudonimo(user.id)}@erased.invalid"
     user.username = f"deleted_{_seudonimo(user.id)}"
     user.full_name = BORRADO
@@ -198,48 +188,52 @@ def suprimir_persona(db: Session, user) -> dict:
     user.mfa_enabled = False
     db.flush()
 
-    with sin_filtro_de_tenant(db):
-        for nombre, tabla in Base.metadata.tables.items():
-            # Revisión GRC 2026-11b: `audit_logs` es la evidencia encadenada
-            # (app/db/cadena_auditoria.py) y `user_name` entra en la huella:
-            # reescribirlo rompía la cadena de la empresa y el informe de
-            # cumplimiento pasaba a «attention». Se conserva, como en la
-            # retención (RGPD art. 17.3.b/e: obligación legal y defensa).
-            if nombre in ("users", "audit_logs"):
-                continue
-            cols = tabla.columns
-            # 3. Credenciales.
-            if "user_id" in cols and _CREDENCIALES.search(nombre):
-                n = db.execute(delete(tabla).where(cols["user_id"] == user.id)).rowcount
-                if n:
-                    informe["credenciales"][nombre] = n
-                continue
-            # 2. Copias exactas de su correo, nombre o usuario, SOLO en filas
-            #    de sus empresas (ámbito obligatorio).
-            textos = [c for c in cols if isinstance(c.type, (String, Text)) and not c.primary_key and not c.foreign_keys]
-            if not textos or not originales or not empresas:
-                continue
-            columna_empresa = next((cols[n] for n in _COLUMNAS_DE_EMPRESA if n in cols), None)
-            if columna_empresa is None:
-                continue   # sin columna de empresa no hay ámbito: no se toca
-            ambito = columna_empresa.in_(sorted(empresas))
-            for c in textos:
-                if c.name in _COLUMNAS_DE_EMPRESA:
-                    continue
-                largo = getattr(c.type, "length", None)
-                for original, nuevo in originales.items():
-                    if original in de_identidad and not _COLUMNAS_DE_IDENTIDAD.search(c.name):
-                        continue
-                    if largo and len(original) > largo:
-                        continue
-                    valor = nuevo if not largo or len(nuevo) <= largo else BORRADO[:largo]
-                    cond = (c == original) & ambito
-                    n = db.execute(update(tabla).where(cond).values({c.name: valor})).rowcount
-                    if n:
-                        informe["tablas"][f"{nombre}.{c.name}"] = informe["tablas"].get(f"{nombre}.{c.name}", 0) + n
-    # 4. Almacén analítico: el DuckDB POR EMPRESA del motor (el compartido se retiró en la F4).
-    # Cada empresa en la que estaba se recarga entera en segundo plano, para que su nombre no
-    # quede en el fichero hasta la próxima carga completa.
+
+def _borrar_credenciales(db: Session, nombre: str, tabla, user, informe: dict) -> None:
+    """3. Credenciales: se borran sus filas de la tabla."""
+    n = db.execute(delete(tabla).where(tabla.columns["user_id"] == user.id)).rowcount
+    if n:
+        informe["credenciales"][nombre] = n
+
+
+def _reescribir_columna(db: Session, nombre: str, tabla, c, ambito, originales: dict, de_identidad: set,
+                        informe: dict) -> None:
+    """Sustituye en la columna `c` (solo filas de `ambito`) cada copia exacta de sus valores originales."""
+    largo = getattr(c.type, "length", None)
+    for original, nuevo in originales.items():
+        if original in de_identidad and not _COLUMNAS_DE_IDENTIDAD.search(c.name):
+            continue
+        if largo and len(original) > largo:
+            continue
+        valor = nuevo if not largo or len(nuevo) <= largo else BORRADO[:largo]
+        cond = (c == original) & ambito
+        n = db.execute(update(tabla).where(cond).values({c.name: valor})).rowcount
+        if n:
+            informe["tablas"][f"{nombre}.{c.name}"] = informe["tablas"].get(f"{nombre}.{c.name}", 0) + n
+
+
+def _reescribir_copias(db: Session, nombre: str, tabla, originales: dict, de_identidad: set, empresas: set,
+                       informe: dict) -> None:
+    """2. Copias exactas de su correo, nombre o usuario, SOLO en filas de sus empresas (ámbito obligatorio)."""
+    cols = tabla.columns
+    textos = [c for c in cols if isinstance(c.type, (String, Text)) and not c.primary_key and not c.foreign_keys]
+    if not textos or not originales or not empresas:
+        return
+    columna_empresa = next((cols[n] for n in _COLUMNAS_DE_EMPRESA if n in cols), None)
+    if columna_empresa is None:
+        return   # sin columna de empresa no hay ámbito: no se toca
+    ambito = columna_empresa.in_(sorted(empresas))
+    for c in textos:
+        if c.name not in _COLUMNAS_DE_EMPRESA:
+            _reescribir_columna(db, nombre, tabla, c, ambito, originales, de_identidad, informe)
+
+
+def _pedir_recarga_del_almacen(user, empresas: set, informe: dict) -> None:
+    """4. Almacén analítico: el DuckDB POR EMPRESA del motor (el compartido se retiró en la F4).
+
+    Cada empresa en la que estaba se recarga entera en segundo plano, para que su nombre no
+    quede en el fichero hasta la próxima carga completa.
+    """
     try:
         from app.core.segundo_plano import encolar
         from app.services.analitica.motor.almacen import cargar_empresa
@@ -250,4 +244,45 @@ def suprimir_persona(db: Session, user) -> dict:
     except Exception as exc:
         informe["almacen"] = f"NO se pudo pedir la recarga ({type(exc).__name__}); sale en la próxima carga completa"
         logger.warning("supresión de %s: no se pudo pedir la recarga del almacén", user.id, exc_info=True)
+
+
+def suprimir_persona(db: Session, user) -> dict:
+    """Borra los datos personales de `user`. Devuelve qué se tocó, tabla a tabla. No hace commit.
+
+    Bajo bloqueo legal activo lanza 409 sin tocar nada.
+    """
+    from app.db.base import Base
+    from app.db.session import sin_filtro_de_tenant
+
+    exigir_sin_bloqueo_legal(db, user)
+    de_modulos = _suprimir_en_modulos(db, user)
+    originales, de_identidad = _valores_a_reescribir(user)
+    empresas = _empresas_de(db, user)
+
+    informe: dict = {"user_id": user.id, "tablas": {}, "credenciales": {}, "almacen": None, **de_modulos}
+    # PENDIENTE 25 (06-12-2026): sus copias dentro de los bloques JSON de BI (`app_settings` `bi.*`: uso de
+    # Microsoft 365 por persona, datos de conectores, versiones, envíos), con los mismos seudónimos; antes de
+    # seudonimizar la ficha (se busca el correo original).
+    from app.services import bi_datos_personales
+    informe["bloques_bi"] = bi_datos_personales.suprimir(db, user, empresas, originales)
+    # PENDIENTE 27 (06-12-2026): su nombre en los documentos del expediente de demanda (ahora en `metadatos`).
+    from app.services.demanda import documentos as documentos_de_demanda
+    informe["documentos_de_demanda"] = documentos_de_demanda.suprimir(
+        db, empresas, {v: originales[v] for v in de_identidad})
+    _seudonimizar_ficha(db, user, originales)
+
+    with sin_filtro_de_tenant(db):
+        for nombre, tabla in Base.metadata.tables.items():
+            # Revisión GRC 2026-11b: `audit_logs` es la evidencia encadenada
+            # (app/db/cadena_auditoria.py) y `user_name` entra en la huella:
+            # reescribirlo rompía la cadena de la empresa y el informe de
+            # cumplimiento pasaba a «attention». Se conserva, como en la
+            # retención (RGPD art. 17.3.b/e: obligación legal y defensa).
+            if nombre in ("users", "audit_logs"):
+                continue
+            if "user_id" in tabla.columns and _CREDENCIALES.search(nombre):
+                _borrar_credenciales(db, nombre, tabla, user, informe)
+            else:
+                _reescribir_copias(db, nombre, tabla, originales, de_identidad, empresas, informe)
+    _pedir_recarga_del_almacen(user, empresas, informe)
     return informe
