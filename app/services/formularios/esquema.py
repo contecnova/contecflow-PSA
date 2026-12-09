@@ -106,16 +106,8 @@ def _mal(motivo: str, donde: str = "") -> Exception:
     return error(422, "frm_contenido_no_valido", motivo=motivo, donde=donde)
 
 
-def _textos(v: Any, donde: str, *, opcional: bool = False) -> Optional[dict]:
-    """`{idioma: texto}` limpio (idiomas `xx` o `xx-YY`, textos recortados; vacíos fuera)."""
-    if v is None and opcional:
-        return None
-    if isinstance(v, str):
-        v = {"es": v}
-    if not isinstance(v, dict):
-        raise _mal("textos", donde)
-    if len(v) > LIMITES["idiomas"]:
-        raise _mal("idiomas", donde)
+def _textos_limpios(v: dict, donde: str) -> dict:
+    """Recorre `{idioma: texto}`: idioma con forma válida, texto acotado y recortado (vacíos y None fuera)."""
     salida = {}
     for idioma, texto in v.items():
         if not isinstance(idioma, str) or not _IDIOMA.match(idioma):
@@ -126,6 +118,20 @@ def _textos(v: Any, donde: str, *, opcional: bool = False) -> Optional[dict]:
             raise _mal("texto", donde)
         if texto.strip():
             salida[idioma] = texto.strip()
+    return salida
+
+
+def _textos(v: Any, donde: str, *, opcional: bool = False) -> Optional[dict]:
+    """`{idioma: texto}` limpio (idiomas `xx` o `xx-YY`, textos recortados; vacíos fuera)."""
+    if v is None and opcional:
+        return None
+    if isinstance(v, str):
+        v = {"es": v}
+    if not isinstance(v, dict):
+        raise _mal("textos", donde)
+    if len(v) > LIMITES["idiomas"]:
+        raise _mal("idiomas", donde)
+    salida = _textos_limpios(v, donde)
     if opcional and not salida:
         return None
     return salida
@@ -176,6 +182,44 @@ def _opciones(v: Any, donde: str) -> Optional[list]:
     return salida
 
 
+def _escala(p: dict, donde: str) -> Optional[dict]:
+    """La escala (`min`, `max`, `paso` numéricos; los ausentes fuera)."""
+    escala = p.get("escala")
+    if escala is None:
+        return None
+    if not isinstance(escala, dict):
+        raise _mal("escala", donde)
+    return {k: _numero(escala.get(k), donde, "escala") for k in ("min", "max", "paso")
+            if escala.get(k) is not None}
+
+
+def _texto_corto_no_valido(valor: Any, largo: int) -> bool:
+    return valor is not None and (not isinstance(valor, str) or len(valor) > largo)
+
+
+def _comprobar_limites(p: dict, donde: str) -> None:
+    """Forma y tamaño de los campos sueltos de una pregunta (niveles, etiquetas, unidad, textos cortos…)."""
+    niveles = p.get("niveles_lpa")
+    if niveles is not None and (not isinstance(niveles, list) or len(niveles) > 20):
+        raise _mal("niveles_lpa", donde)
+    etiquetas = p.get("etiquetas_riesgo")
+    if etiquetas is not None and (not isinstance(etiquetas, list) or len(etiquetas) > LIMITES["etiquetas"]
+                                  or not all(isinstance(e, str) and len(e) <= 60 for e in etiquetas)):
+        raise _mal("etiquetas_riesgo", donde)
+    if _texto_corto_no_valido(p.get("unidad"), 20):
+        raise _mal("unidad", donde)
+    for campo, largo in (("clasificacion_hallazgo", 30), ("control_clave_comun", 80), ("imagen_document_id", 36)):
+        if _texto_corto_no_valido(p.get(campo), largo):
+            raise _mal(campo, donde)
+    muestras = p.get("muestras")
+    if muestras is not None and (not isinstance(muestras, int) or isinstance(muestras, bool)):
+        raise _mal("muestras", donde)
+    extra = p.get("extra")
+    if extra is not None and (not isinstance(extra, dict)
+                              or len(json.dumps(extra, ensure_ascii=False, default=str)) > LIMITES["texto"]):
+        raise _mal("extra", donde)
+
+
 def _pregunta(p: Any, donde: str) -> dict:
     if not isinstance(p, dict):
         raise _mal("pregunta", donde)
@@ -188,33 +232,8 @@ def _pregunta(p: Any, donde: str) -> dict:
     evidencia = p.get("evidencia") or "ninguna"
     if evidencia not in EVIDENCIAS:
         raise _mal("evidencia", donde)
-    escala = p.get("escala")
-    if escala is not None:
-        if not isinstance(escala, dict):
-            raise _mal("escala", donde)
-        escala = {k: _numero(escala.get(k), donde, "escala") for k in ("min", "max", "paso")
-                  if escala.get(k) is not None}
-    niveles = p.get("niveles_lpa")
-    if niveles is not None and (not isinstance(niveles, list) or len(niveles) > 20):
-        raise _mal("niveles_lpa", donde)
-    etiquetas = p.get("etiquetas_riesgo")
-    if etiquetas is not None and (not isinstance(etiquetas, list) or len(etiquetas) > LIMITES["etiquetas"]
-                                  or not all(isinstance(e, str) and len(e) <= 60 for e in etiquetas)):
-        raise _mal("etiquetas_riesgo", donde)
-    unidad = p.get("unidad")
-    if unidad is not None and (not isinstance(unidad, str) or len(unidad) > 20):
-        raise _mal("unidad", donde)
-    for campo, largo in (("clasificacion_hallazgo", 30), ("control_clave_comun", 80), ("imagen_document_id", 36)):
-        valor = p.get(campo)
-        if valor is not None and (not isinstance(valor, str) or len(valor) > largo):
-            raise _mal(campo, donde)
-    muestras = p.get("muestras")
-    if muestras is not None and (not isinstance(muestras, int) or isinstance(muestras, bool)):
-        raise _mal("muestras", donde)
-    extra = p.get("extra")
-    if extra is not None and (not isinstance(extra, dict)
-                              or len(json.dumps(extra, ensure_ascii=False, default=str)) > LIMITES["texto"]):
-        raise _mal("extra", donde)
+    escala = _escala(p, donde)
+    _comprobar_limites(p, donde)
     instruccion = tipo == "instruccion"
     return {
         "clave": clave, "tipo": tipo, "textos": _textos(p.get("textos") or {}, donde),
@@ -222,7 +241,7 @@ def _pregunta(p: Any, donde: str) -> dict:
         "imagen_document_id": p.get("imagen_document_id") or None,
         "opciones": _opciones(p.get("opciones"), donde) if tipo in ("opcion_unica", "opcion_multiple") else None,
         "escala": escala if tipo == "escala" else None,
-        "unidad": unidad or None,
+        "unidad": p.get("unidad") or None,
         "tolerancia_min": _numero(p.get("tolerancia_min"), donde, "tolerancia_min"),
         "tolerancia_max": _numero(p.get("tolerancia_max"), donde, "tolerancia_max"),
         "obligatoria": False if instruccion else p.get("obligatoria") is not False,
@@ -236,10 +255,10 @@ def _pregunta(p: Any, donde: str) -> dict:
         "obligatoria_si": _condicion(p.get("obligatoria_si"), donde),
         "clasificacion_hallazgo": p.get("clasificacion_hallazgo") or None,
         "control_clave_comun": p.get("control_clave_comun") or None,
-        "niveles_lpa": niveles or None,
-        "etiquetas_riesgo": etiquetas or None,
-        "muestras": muestras if tipo == "muestreo" else None,
-        "extra": extra or None,
+        "niveles_lpa": p.get("niveles_lpa") or None,
+        "etiquetas_riesgo": p.get("etiquetas_riesgo") or None,
+        "muestras": p.get("muestras") if tipo == "muestreo" else None,
+        "extra": p.get("extra") or None,
     }
 
 
@@ -287,44 +306,58 @@ def _problema(lista: list, codigo: str, nivel: str = "error", **donde) -> None:
     lista.append({"codigo": codigo, "nivel": nivel, **{k: v for k, v in donde.items() if v is not None}})
 
 
-def _referencias(cond: Any, prof: int, problemas: list, donde: dict) -> set:
-    """Claves a las que apunta una condición; apunta los problemas de forma."""
-    refs: set = set()
-    if cond is None:
-        return refs
-    if prof > LIMITES["profundidad"] or not isinstance(cond, dict):
+def _referencias_combinadas(cond: dict, c: str, prof: int, problemas: list, donde: dict) -> set:
+    """Referencias de `{"all"|"any": [...]}` o `{"not": {...}}` (el combinador debe ir solo)."""
+    if len(cond) != 1:
         _problema(problemas, "condicion_no_valida", **donde)
-        return refs
-    if not cond:
-        return refs
-    combinadores = [c for c in COMBINADORES if c in cond]
-    if combinadores:
-        if len(cond) != 1:
-            _problema(problemas, "condicion_no_valida", **donde)
-            return refs
-        c = combinadores[0]
-        if c == "not":
-            return _referencias(cond["not"], prof + 1, problemas, donde)
-        if not isinstance(cond[c], list) or len(cond[c]) > LIMITES["reglas"]:
-            _problema(problemas, "condicion_no_valida", **donde)
-            return refs
-        for sub in cond[c]:
-            refs |= _referencias(sub, prof + 1, problemas, donde)
-        return refs
+        return set()
+    if c == "not":
+        return _referencias(cond["not"], prof + 1, problemas, donde)
+    if not isinstance(cond[c], list) or len(cond[c]) > LIMITES["reglas"]:
+        _problema(problemas, "condicion_no_valida", **donde)
+        return set()
+    refs: set = set()
+    for sub in cond[c]:
+        refs |= _referencias(sub, prof + 1, problemas, donde)
+    return refs
+
+
+def _valor_de_regla_valido(op: str, x: Any) -> bool:
+    """El valor de la regla tiene la forma que pide su operador."""
+    if op in ("in", "not_in"):
+        return isinstance(x, list)
+    if op in ("gt", "gte", "lt", "lte"):
+        return es_numero(x)
+    if op == "answered":
+        return isinstance(x, bool)
+    return True
+
+
+def _referencias_de_regla(cond: dict, problemas: list, donde: dict) -> set:
+    """`{"field": clave, operador: valor}` con un único operador: apunta a `clave`."""
     ops = [o for o in OPERADORES if o in cond]
     campo = cond.get("field")
     if not isinstance(campo, str) or len(ops) != 1 or set(cond) != {"field", ops[0]}:
         _problema(problemas, "condicion_no_valida", **donde)
-        return refs
-    x = cond[ops[0]]
-    if ops[0] in ("in", "not_in") and not isinstance(x, list):
+        return set()
+    if not _valor_de_regla_valido(ops[0], cond[ops[0]]):
         _problema(problemas, "condicion_no_valida", **donde)
-    elif ops[0] in ("gt", "gte", "lt", "lte") and not es_numero(x):
+    return {campo}
+
+
+def _referencias(cond: Any, prof: int, problemas: list, donde: dict) -> set:
+    """Claves a las que apunta una condición; apunta los problemas de forma."""
+    if cond is None:
+        return set()
+    if prof > LIMITES["profundidad"] or not isinstance(cond, dict):
         _problema(problemas, "condicion_no_valida", **donde)
-    elif ops[0] == "answered" and not isinstance(x, bool):
-        _problema(problemas, "condicion_no_valida", **donde)
-    refs.add(campo)
-    return refs
+        return set()
+    if not cond:
+        return set()
+    combinadores = [c for c in COMBINADORES if c in cond]
+    if combinadores:
+        return _referencias_combinadas(cond, combinadores[0], prof, problemas, donde)
+    return _referencias_de_regla(cond, problemas, donde)
 
 
 def _textos_completos(textos: Any, idiomas: list, problemas: list, campo: str, **donde) -> None:
@@ -332,6 +365,138 @@ def _textos_completos(textos: Any, idiomas: list, problemas: list, campo: str, *
     for idioma in idiomas:
         if not (isinstance(textos.get(idioma), str) and textos[idioma].strip()):
             _problema(problemas, "texto_falta", campo=campo, idioma=idioma, **donde)
+
+
+def _peso_no_valido(peso: Any) -> bool:
+    return peso is not None and (not es_numero(peso) or peso < 0 or peso > LIMITES["peso"])
+
+
+def _indice_de_preguntas(secciones: list) -> tuple[dict, dict]:
+    """(tipo de cada pregunta, sección de cada pregunta), por clave."""
+    tipo_de: dict = {}
+    seccion_de: dict = {}
+    for s in secciones:
+        for p in s.get("preguntas") or []:
+            tipo_de[p.get("clave")] = p.get("tipo")
+            seccion_de[p.get("clave")] = s.get("clave")
+    return tipo_de, seccion_de
+
+
+def _validar_opciones(p: dict, idiomas: list, problemas: list, donde: dict) -> None:
+    opciones = p.get("opciones") or []
+    if len(opciones) < 2:
+        _problema(problemas, "opciones_insuficientes", **donde)
+    vistas: set = set()
+    for o in opciones:
+        if o.get("clave") in vistas:
+            _problema(problemas, "opcion_repetida", opcion=o.get("clave"), **donde)
+        vistas.add(o.get("clave"))
+        _textos_completos(o.get("textos"), idiomas, problemas, "opcion", opcion=o.get("clave"), **donde)
+        if o.get("puntos") is not None and not es_numero(o.get("puntos")):
+            _problema(problemas, "puntos_no_validos", opcion=o.get("clave"), **donde)
+
+
+def _escala_valida(p: dict) -> bool:
+    e = p.get("escala") or {}
+    mn, mx, paso = e.get("min", 1), e.get("max", 5), e.get("paso", 1)
+    return es_numero(mn) and es_numero(mx) and mn < mx and es_numero(paso) and paso > 0
+
+
+def _validar_tolerancias(p: dict, tipo: Any, problemas: list, donde: dict) -> None:
+    tmin, tmax = p.get("tolerancia_min"), p.get("tolerancia_max")
+    if tmin is None and tmax is None:
+        return
+    if tipo not in ("numero", "escala"):
+        _problema(problemas, "tolerancias_sin_numero", "aviso", **donde)
+    if es_numero(tmin) and es_numero(tmax) and tmin > tmax:
+        _problema(problemas, "tolerancias_no_validas", **donde)
+
+
+def _validar_puntuacion(p: dict, tipo: Any, idiomas: list, problemas: list, donde: dict) -> None:
+    """Peso, puntos, opciones, escala y tolerancias de una pregunta."""
+    if _peso_no_valido(p.get("peso")):
+        _problema(problemas, "peso_no_valido", **donde)
+    pm = p.get("puntos_max")
+    if pm is not None and (not es_numero(pm) or pm < 0):
+        _problema(problemas, "puntos_no_validos", **donde)
+    if tipo in ("opcion_unica", "opcion_multiple"):
+        _validar_opciones(p, idiomas, problemas, donde)
+    if tipo == "escala" and not _escala_valida(p):
+        _problema(problemas, "escala_no_valida", **donde)
+    _validar_tolerancias(p, tipo, problemas, donde)
+
+
+def _entero_positivo(n: Any) -> bool:
+    return isinstance(n, int) and not isinstance(n, bool) and n >= 1
+
+
+def _validar_muestreo_y_hallazgo(p: dict, tipo: Any, problemas: list, donde: dict, clasificaciones) -> None:
+    """Muestras, niveles LPA, clasificación del hallazgo y criticidad de una pregunta."""
+    if tipo == "muestreo":
+        n = p.get("muestras")
+        if not (_entero_positivo(n) and n <= LIMITES["muestras"]):
+            _problema(problemas, "muestras_no_validas", **donde)
+    niveles = p.get("niveles_lpa")
+    if niveles is not None and not all(_entero_positivo(n) for n in niveles):
+        _problema(problemas, "niveles_lpa_no_validos", **donde)
+    clasif = p.get("clasificacion_hallazgo")
+    if clasif is not None and clasif not in clasificaciones:
+        _problema(problemas, "clasificacion_no_valida", **donde)
+    if p.get("critica") and tipo not in PUNTUABLES:
+        _problema(problemas, "critica_sin_puntuacion", "aviso", **donde)
+
+
+def _puntuable(p: dict, tipo: Any) -> bool:
+    """Puntúa (un `numero` solo si tiene tolerancias)."""
+    sin_tolerancias = p.get("tolerancia_min") is None and p.get("tolerancia_max") is None
+    return tipo in PUNTUABLES and not (tipo == "numero" and sin_tolerancias)
+
+
+def _validar_condiciones_de_pregunta(p: dict, refs_seccion: set, tipo_de: dict, problemas: list,
+                                     donde: dict) -> set:
+    """Referencias de `visible_si` y `obligatoria_si`; devuelve de qué preguntas depende su visibilidad."""
+    pc = donde["pregunta"]
+    depende: set = set()
+    for campo in ("visible_si", "obligatoria_si"):
+        refs = _referencias(p.get(campo), 0, problemas, {**donde, "campo": campo})
+        for r in refs:
+            if r == pc:
+                _problema(problemas, "condicion_a_si_misma", campo=campo, **donde)
+            elif r not in tipo_de:
+                _problema(problemas, "condicion_referencia_desconocida", campo=campo, referencia=r, **donde)
+            elif tipo_de[r] == "instruccion":
+                _problema(problemas, "condicion_a_instruccion", campo=campo, referencia=r, **donde)
+        if campo == "visible_si":
+            depende = {r for r in refs if r in tipo_de} | {r for r in refs_seccion if r in tipo_de}
+    return depende
+
+
+def _validar_seccion(s: dict, idiomas: list, tipo_de: dict, depende: dict, problemas: list,
+                     clasificaciones) -> int:
+    """Valida una sección y sus preguntas (anota en `depende`); devuelve cuántas preguntas puntúan."""
+    sc = s.get("clave")
+    _textos_completos(s.get("titulos"), idiomas, problemas, "titulos", seccion=sc)
+    if _peso_no_valido(s.get("peso")):
+        _problema(problemas, "peso_no_valido", seccion=sc)
+    refs_seccion = _referencias(s.get("visible_si"), 0, problemas, {"seccion": sc, "campo": "visible_si"})
+    for r in refs_seccion:
+        if r not in tipo_de:
+            _problema(problemas, "condicion_referencia_desconocida", seccion=sc, campo="visible_si", referencia=r)
+        elif tipo_de[r] == "instruccion":
+            _problema(problemas, "condicion_a_instruccion", seccion=sc, campo="visible_si", referencia=r)
+    if not s.get("preguntas"):
+        _problema(problemas, "seccion_sin_preguntas", "aviso", seccion=sc)
+    puntuables = 0
+    for p in s.get("preguntas") or []:
+        pc, tipo = p.get("clave"), p.get("tipo")
+        donde = {"seccion": sc, "pregunta": pc}
+        _textos_completos(p.get("textos"), idiomas, problemas, "textos", **donde)
+        _validar_puntuacion(p, tipo, idiomas, problemas, donde)
+        _validar_muestreo_y_hallazgo(p, tipo, problemas, donde, clasificaciones)
+        if _puntuable(p, tipo):
+            puntuables += 1
+        depende[pc] = _validar_condiciones_de_pregunta(p, refs_seccion, tipo_de, problemas, donde)
+    return puntuables
 
 
 def validar(definicion: dict, idiomas: Optional[list] = None, nombres: Optional[dict] = None) -> list[dict]:
@@ -347,90 +512,13 @@ def validar(definicion: dict, idiomas: Optional[list] = None, nombres: Optional[
     if not secciones:
         _problema(problemas, "sin_secciones")
         return problemas
-    tipo_de: dict = {}
-    seccion_de: dict = {}
-    for s in secciones:
-        for p in s.get("preguntas") or []:
-            tipo_de[p.get("clave")] = p.get("tipo")
-            seccion_de[p.get("clave")] = s.get("clave")
+    tipo_de, seccion_de = _indice_de_preguntas(secciones)
     if not tipo_de:
         _problema(problemas, "sin_preguntas")
     puntuables = 0
     depende: dict = {}            # pregunta -> claves de las que depende su visibilidad
-    refs_seccion: dict = {}
     for s in secciones:
-        sc = s.get("clave")
-        _textos_completos(s.get("titulos"), idiomas, problemas, "titulos", seccion=sc)
-        peso = s.get("peso")
-        if peso is not None and (not es_numero(peso) or peso < 0 or peso > LIMITES["peso"]):
-            _problema(problemas, "peso_no_valido", seccion=sc)
-        refs_seccion[sc] = _referencias(s.get("visible_si"), 0, problemas, {"seccion": sc, "campo": "visible_si"})
-        for r in refs_seccion[sc]:
-            if r not in tipo_de:
-                _problema(problemas, "condicion_referencia_desconocida", seccion=sc, campo="visible_si", referencia=r)
-            elif tipo_de[r] == "instruccion":
-                _problema(problemas, "condicion_a_instruccion", seccion=sc, campo="visible_si", referencia=r)
-        if not s.get("preguntas"):
-            _problema(problemas, "seccion_sin_preguntas", "aviso", seccion=sc)
-        for p in s.get("preguntas") or []:
-            pc, tipo = p.get("clave"), p.get("tipo")
-            donde = {"seccion": sc, "pregunta": pc}
-            _textos_completos(p.get("textos"), idiomas, problemas, "textos", **donde)
-            peso = p.get("peso")
-            if peso is not None and (not es_numero(peso) or peso < 0 or peso > LIMITES["peso"]):
-                _problema(problemas, "peso_no_valido", **donde)
-            pm = p.get("puntos_max")
-            if pm is not None and (not es_numero(pm) or pm < 0):
-                _problema(problemas, "puntos_no_validos", **donde)
-            if tipo in ("opcion_unica", "opcion_multiple"):
-                opciones = p.get("opciones") or []
-                if len(opciones) < 2:
-                    _problema(problemas, "opciones_insuficientes", **donde)
-                vistas: set = set()
-                for o in opciones:
-                    if o.get("clave") in vistas:
-                        _problema(problemas, "opcion_repetida", opcion=o.get("clave"), **donde)
-                    vistas.add(o.get("clave"))
-                    _textos_completos(o.get("textos"), idiomas, problemas, "opcion", opcion=o.get("clave"), **donde)
-                    if o.get("puntos") is not None and not es_numero(o.get("puntos")):
-                        _problema(problemas, "puntos_no_validos", opcion=o.get("clave"), **donde)
-            if tipo == "escala":
-                e = p.get("escala") or {}
-                mn, mx, paso = e.get("min", 1), e.get("max", 5), e.get("paso", 1)
-                if not (es_numero(mn) and es_numero(mx) and mn < mx and es_numero(paso) and paso > 0):
-                    _problema(problemas, "escala_no_valida", **donde)
-            tmin, tmax = p.get("tolerancia_min"), p.get("tolerancia_max")
-            if tmin is not None or tmax is not None:
-                if tipo not in ("numero", "escala"):
-                    _problema(problemas, "tolerancias_sin_numero", "aviso", **donde)
-                if es_numero(tmin) and es_numero(tmax) and tmin > tmax:
-                    _problema(problemas, "tolerancias_no_validas", **donde)
-            if tipo == "muestreo":
-                n = p.get("muestras")
-                if not (isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= LIMITES["muestras"]):
-                    _problema(problemas, "muestras_no_validas", **donde)
-            niveles = p.get("niveles_lpa")
-            if niveles is not None and not all(isinstance(n, int) and not isinstance(n, bool) and n >= 1
-                                               for n in niveles):
-                _problema(problemas, "niveles_lpa_no_validos", **donde)
-            clasif = p.get("clasificacion_hallazgo")
-            if clasif is not None and clasif not in CLASIFICACIONES:
-                _problema(problemas, "clasificacion_no_valida", **donde)
-            if p.get("critica") and tipo not in PUNTUABLES:
-                _problema(problemas, "critica_sin_puntuacion", "aviso", **donde)
-            if tipo in PUNTUABLES and not (tipo == "numero" and tmin is None and tmax is None):
-                puntuables += 1
-            for campo in ("visible_si", "obligatoria_si"):
-                refs = _referencias(p.get(campo), 0, problemas, {**donde, "campo": campo})
-                for r in refs:
-                    if r == pc:
-                        _problema(problemas, "condicion_a_si_misma", campo=campo, **donde)
-                    elif r not in tipo_de:
-                        _problema(problemas, "condicion_referencia_desconocida", campo=campo, referencia=r, **donde)
-                    elif tipo_de[r] == "instruccion":
-                        _problema(problemas, "condicion_a_instruccion", campo=campo, referencia=r, **donde)
-                if campo == "visible_si":
-                    depende[pc] = {r for r in refs if r in tipo_de} | {r for r in refs_seccion[sc] if r in tipo_de}
+        puntuables += _validar_seccion(s, idiomas, tipo_de, depende, problemas, CLASIFICACIONES)
     if tipo_de and puntuables == 0:
         _problema(problemas, "sin_puntuables", "aviso")
     for pc in _en_ciclo(depende):
@@ -461,6 +549,48 @@ def errores(problemas: list[dict]) -> list[dict]:
 
 # ── F1: guardar, copiar y comparar ───────────────────────────────────────────
 
+#: Valor que se guarda cuando el contenido no trae el campo (los demás campos quedan en None).
+_POR_DEFECTO_PREGUNTA = {"peso": 1.0, "obligatoria": True, "permite_na": True, "evidencia_solo_si_falla": True,
+                         "critica": False, "evidencia": "ninguna"}
+
+
+def _poner_seccion(db: Session, version: FrmVersion, secs: dict, orden: int, s: dict) -> FrmSeccion:
+    """Crea o pone al día la fila de la sección `s` (por clave) y la devuelve con su id."""
+    sec = secs.get(s["clave"])
+    if sec is None:
+        sec = FrmSeccion(organization_id=version.organization_id, version_id=version.id, clave=s["clave"])
+        db.add(sec)
+    sec.orden = orden
+    for k in ("titulos", "descripciones", "peso", "visible_si"):
+        setattr(sec, k, s.get(k) if k != "peso" else (s.get("peso") if s.get("peso") is not None else 1.0))
+    db.flush()
+    return sec
+
+
+def _poner_pregunta(db: Session, version: FrmVersion, pregs: dict, sec: FrmSeccion, orden: int, p: dict) -> None:
+    """Crea o pone al día la fila de la pregunta `p` (por clave) dentro de la sección `sec`."""
+    fila = pregs.get(p["clave"])
+    if fila is None:
+        fila = FrmPregunta(organization_id=version.organization_id, version_id=version.id, clave=p["clave"])
+        db.add(fila)
+    fila.seccion_id = sec.id
+    fila.orden = orden
+    for k in CAMPOS_PREGUNTA:
+        if k in ("clave", "orden"):
+            continue
+        valor = p.get(k)
+        if valor is None:
+            valor = _POR_DEFECTO_PREGUNTA.get(k)
+        setattr(fila, k, valor)
+
+
+def _borrar_sobrantes(db: Session, filas: dict, nuevas: set) -> None:
+    for clave, fila in filas.items():
+        if clave not in nuevas:
+            db.delete(fila)
+    db.flush()
+
+
 def guardar(db: Session, version: FrmVersion, datos: dict) -> None:
     """Escribe el contenido normalizado en el BORRADOR `version`, conservando las filas por clave."""
     exigir_editable(version)
@@ -473,45 +603,14 @@ def guardar(db: Session, version: FrmVersion, datos: dict) -> None:
     # Primero se crea y se pone al día (una pregunta puede cambiar de sección) y después se borra lo
     # que ya no está: así el borrado en cascada de una sección no se lleva una pregunta movida.
     for i, s in enumerate(datos.get("secciones") or []):
-        sec = secs.get(s["clave"])
-        if sec is None:
-            sec = FrmSeccion(organization_id=org, version_id=version.id, clave=s["clave"])
-            db.add(sec)
-        sec.orden = i
-        for k in ("titulos", "descripciones", "peso", "visible_si"):
-            setattr(sec, k, s.get(k) if k != "peso" else (s.get("peso") if s.get("peso") is not None else 1.0))
-        db.flush()
+        sec = _poner_seccion(db, version, secs, i, s)
         nuevas_s.add(s["clave"])
         for j, p in enumerate(s.get("preguntas") or []):
-            fila = pregs.get(p["clave"])
-            if fila is None:
-                fila = FrmPregunta(organization_id=org, version_id=version.id, clave=p["clave"])
-                db.add(fila)
-            fila.seccion_id = sec.id
-            fila.orden = j
-            for k in CAMPOS_PREGUNTA:
-                if k in ("clave", "orden"):
-                    continue
-                valor = p.get(k)
-                if k == "peso" and valor is None:
-                    valor = 1.0
-                if k in ("obligatoria", "permite_na", "evidencia_solo_si_falla") and valor is None:
-                    valor = True
-                if k == "critica" and valor is None:
-                    valor = False
-                if k == "evidencia" and valor is None:
-                    valor = "ninguna"
-                setattr(fila, k, valor)
+            _poner_pregunta(db, version, pregs, sec, j, p)
             nuevas_p.add(p["clave"])
     db.flush()
-    for clave, fila in pregs.items():
-        if clave not in nuevas_p:
-            db.delete(fila)
-    db.flush()
-    for clave, sec in secs.items():
-        if clave not in nuevas_s:
-            db.delete(sec)
-    db.flush()
+    _borrar_sobrantes(db, pregs, nuevas_p)
+    _borrar_sobrantes(db, secs, nuevas_s)
 
 
 def copiar(db: Session, origen: FrmVersion, destino: FrmVersion) -> None:

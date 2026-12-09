@@ -61,17 +61,8 @@ def _validar_pregunta(p: dict, donde: str, errores: list) -> bool:
     return ok
 
 
-def validar(datos: dict, nombre: str) -> list[str]:
-    errores: list[str] = []
-    if not _CLAVE.match(str(datos.get("clave") or "")):
-        errores.append(f"{nombre}: clave no válida")
-    if datos.get("uso", "auditoria") not in USOS:
-        errores.append(f"{nombre}: uso no válido")
-    if not _textos_ok(datos.get("nombres")):
-        errores.append(f"{nombre}: nombres sin es/en/zh")
-    secciones = datos.get("secciones") or []
-    if not secciones:
-        errores.append(f"{nombre}: sin secciones")
+def _validar_secciones(secciones: list, nombre: str, errores: list) -> None:
+    """Secciones con clave única y títulos en es/en/zh; preguntas con clave única en toda la plantilla."""
     vistas_s, vistas_p = set(), set()
     for s in secciones:
         if s.get("clave") in vistas_s or not _CLAVE.match(str(s.get("clave") or "")):
@@ -84,11 +75,29 @@ def validar(datos: dict, nombre: str) -> list[str]:
                 errores.append(f"{nombre}: pregunta repetida {p.get('clave')}")
             vistas_p.add(p.get("clave"))
             _validar_pregunta(p, f"{nombre}.{s.get('clave')}", errores)
-    for b in datos.get("bancos") or []:
+
+
+def _validar_bancos(bancos: list, nombre: str, errores: list) -> None:
+    for b in bancos:
         if not _CLAVE.match(str(b.get("clave") or "")) or not _textos_ok(b.get("nombres")):
             errores.append(f"{nombre}: banco sin clave o sin nombres es/en/zh")
         for p in b.get("preguntas") or []:
             _validar_pregunta(p, f"{nombre}.banco.{b.get('clave')}", errores)
+
+
+def validar(datos: dict, nombre: str) -> list[str]:
+    errores: list[str] = []
+    if not _CLAVE.match(str(datos.get("clave") or "")):
+        errores.append(f"{nombre}: clave no válida")
+    if datos.get("uso", "auditoria") not in USOS:
+        errores.append(f"{nombre}: uso no válido")
+    if not _textos_ok(datos.get("nombres")):
+        errores.append(f"{nombre}: nombres sin es/en/zh")
+    secciones = datos.get("secciones") or []
+    if not secciones:
+        errores.append(f"{nombre}: sin secciones")
+    _validar_secciones(secciones, nombre, errores)
+    _validar_bancos(datos.get("bancos") or [], nombre, errores)
     return errores
 
 

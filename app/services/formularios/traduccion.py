@@ -74,10 +74,49 @@ def _escribir(datos: dict, plantilla: FrmPlantilla, hueco: tuple, textos: dict) 
         datos["secciones"][i]["preguntas"][j]["opciones"][k][campo] = dict(textos)
 
 
+def _traducir_por_catalogo(datos: dict, p: FrmPlantilla, huecos: list, idioma: str, sobrescribir: bool,
+                           cuenta: dict) -> list[tuple]:
+    """Rellena desde el catálogo local lo que falta en `idioma`; devuelve los huecos que quedan pendientes."""
+    from app.services.certificaciones import traduccion as catalogo
+    pendientes: list[tuple] = []
+    for h in huecos:
+        textos = dict(_leer(datos, p, h) or {})
+        origen = textos.get(ORIGEN)
+        if not origen or (textos.get(idioma) and not sobrescribir):
+            continue
+        local = catalogo.texto(origen, idioma)
+        if local and local != origen:
+            textos[idioma] = local
+            _escribir(datos, p, h, textos)
+            cuenta["catalogo"] += 1
+        else:
+            pendientes.append(h)
+    return pendientes
+
+
+def _traducir_por_servicio(db: Session, usuario, v: FrmVersion, datos: dict, p: FrmPlantilla, pendientes: list,
+                           idioma: str, cuenta: dict, informe: dict) -> list[tuple]:
+    """Pide al servicio de traducción de la empresa los pendientes; devuelve los que siguen sin traducir."""
+    from app.services.traduccion.servicio import TRADUCIDO, traducir as traducir_servicio
+    fuentes = [(_leer(datos, p, h) or {})[ORIGEN] for h in pendientes]
+    resultados = traducir_servicio(db, v.organization_id, fuentes, idioma, canal=CANAL, origen=ORIGEN,
+                                   user_id=usuario.id)
+    quedan = []
+    for h, r in zip(pendientes, resultados, strict=False):
+        if r.estado == TRADUCIDO and r.texto:
+            textos = dict(_leer(datos, p, h) or {})
+            textos[idioma] = r.texto
+            _escribir(datos, p, h, textos)
+            cuenta["servicio"] += 1
+        else:
+            quedan.append(h)
+            informe["servicio"] = r.motivo or r.estado
+    return quedan
+
+
 def traducir(db: Session, usuario, version_id: str, *, destinos: Optional[list] = None, usar_servicio: bool = False,
              sobrescribir: bool = False) -> dict:
     """Rellena los textos que faltan del borrador. Devuelve cuántos se rellenaron por idioma y fuente."""
-    from app.services.certificaciones import traduccion as catalogo
     v = propio(db, FrmVersion, version_id, usuario, "version")
     esquema.exigir_editable(v)
     p = db.get(FrmPlantilla, v.plantilla_id)
@@ -89,35 +128,9 @@ def traducir(db: Session, usuario, version_id: str, *, destinos: Optional[list] 
     informe: dict = {"idiomas": {}, "servicio": None}
     for idioma in idiomas:
         cuenta = {"catalogo": 0, "servicio": 0, "pendientes": 0}
-        pendientes: list[tuple] = []
-        for h in huecos:
-            textos = dict(_leer(datos, p, h) or {})
-            origen = textos.get(ORIGEN)
-            if not origen or (textos.get(idioma) and not sobrescribir):
-                continue
-            local = catalogo.texto(origen, idioma)
-            if local and local != origen:
-                textos[idioma] = local
-                _escribir(datos, p, h, textos)
-                cuenta["catalogo"] += 1
-            else:
-                pendientes.append(h)
+        pendientes = _traducir_por_catalogo(datos, p, huecos, idioma, sobrescribir, cuenta)
         if pendientes and usar_servicio:
-            from app.services.traduccion.servicio import TRADUCIDO, traducir as traducir_servicio
-            fuentes = [(_leer(datos, p, h) or {})[ORIGEN] for h in pendientes]
-            resultados = traducir_servicio(db, v.organization_id, fuentes, idioma, canal=CANAL, origen=ORIGEN,
-                                           user_id=usuario.id)
-            quedan = []
-            for h, r in zip(pendientes, resultados, strict=False):
-                if r.estado == TRADUCIDO and r.texto:
-                    textos = dict(_leer(datos, p, h) or {})
-                    textos[idioma] = r.texto
-                    _escribir(datos, p, h, textos)
-                    cuenta["servicio"] += 1
-                else:
-                    quedan.append(h)
-                    informe["servicio"] = r.motivo or r.estado
-            pendientes = quedan
+            pendientes = _traducir_por_servicio(db, usuario, v, datos, p, pendientes, idioma, cuenta, informe)
         cuenta["pendientes"] = len(pendientes)
         informe["idiomas"][idioma] = cuenta
     hechos = sum(c["catalogo"] + c["servicio"] for c in informe["idiomas"].values())
