@@ -111,7 +111,9 @@ async def sync_calendar_events(
     start = utcnow().strftime("%Y-%m-%dT%H:%M:%S")
     end   = (utcnow() + timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
     try:
-        data = await _graph_get(
+        # PENDIENTE 47: todas las páginas (`@odata.nextLink`); antes, solo las 50 primeras.
+        data = await m365_service.todas_las_paginas(
+            _graph_get,
             f"/users/{user_upn}/calendarView?startDateTime={start}Z&endDateTime={end}Z&$top=50"
             "&$select=id,subject,start,end,location,webLink,attendees",
             db=db, org_id=org,
@@ -393,7 +395,8 @@ def _titulos_en_el_plan(plan_id: str, db=None, org_id: Optional[str] = None) -> 
     no sincronizar nada porque Graph tuvo un mal momento.
     """
     try:
-        respuesta = _graph_get_sync(f"/planner/plans/{plan_id}/tasks", db=db, org_id=org_id)
+        respuesta = m365_service.todas_las_paginas_sync(_graph_get_sync, f"/planner/plans/{plan_id}/tasks",
+                                                       db=db, org_id=org_id)   # PENDIENTE 47: todas las páginas
         return {t.get("title", "").lower() for t in respuesta.get("value", [])}
     except Exception:
         logger.warning(

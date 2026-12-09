@@ -203,49 +203,107 @@ from app.core.metrics import track_external_call
 from app.services.textos_de_salida import texto
 
 
+# PENDIENTE 47: Graph limita por aplicación y tenant y responde 429 con `Retry-After`
+# (https://learn.microsoft.com/graph/throttling); antes el primer 429 era un error. Y las listas
+# vienen por páginas con `@odata.nextLink`: `todas_las_paginas*` las recorre (mismo origen, tope
+# `CONECTOR_MAX_PAGINAS`); antes solo llegaba la primera.
+
+def _url(path: str) -> str:
+    return path if path.startswith("https://") else f"{GRAPH_BASE}{path}"
+
+
 async def graph_get(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> dict:
+    from app.core.reintentos_http import con_reintentos_async
     token = await get_graph_token(db, org_id)
     with track_external_call("ms_graph"):
         async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as client:
-            resp = await client.get(f"{GRAPH_BASE}{path}", headers={"Authorization": f"Bearer {token}"})
+            resp = await con_reintentos_async(
+                lambda: client.get(_url(path), headers={"Authorization": f"Bearer {token}"}), que="Graph")
         resp.raise_for_status()
         return resp.json()
 
 
+def _siguientes(datos: dict):
+    from app.core.outbound_url import mismo_origen
+    siguiente = datos.get("@odata.nextLink")
+    return siguiente if siguiente and mismo_origen(GRAPH_BASE, siguiente) else None
+
+
+async def todas_las_paginas(obtener, path: str, **kw) -> dict:
+    """Recorre `@odata.nextLink` con `obtener` (`graph_get` o el doble de un test): `{"value": [...]}`.
+
+    Solo enlaces del mismo origen que Graph; tope `CONECTOR_MAX_PAGINAS`.
+    """
+    from app.core.config import settings
+    datos = await obtener(path, **kw)
+    valores = list(datos.get("value", []))
+    for _ in range(int(settings.CONECTOR_MAX_PAGINAS) - 1):
+        siguiente = _siguientes(datos)
+        if not siguiente:
+            break
+        datos = await obtener(siguiente, **kw)
+        valores += datos.get("value", [])
+    return {"value": valores}
+
+
+def todas_las_paginas_sync(obtener, path: str, **kw) -> dict:
+    """`todas_las_paginas` para `graph_get_sync`."""
+    from app.core.config import settings
+    datos = obtener(path, **kw)
+    valores = list(datos.get("value", []))
+    for _ in range(int(settings.CONECTOR_MAX_PAGINAS) - 1):
+        siguiente = _siguientes(datos)
+        if not siguiente:
+            break
+        datos = obtener(siguiente, **kw)
+        valores += datos.get("value", [])
+    return {"value": valores}
+
+
 async def graph_post(path: str, payload: dict, *, db: Optional[Session] = None,
                      org_id: Optional[str] = None) -> dict:
+    from app.core.reintentos_http import con_reintentos_async
     token = await get_graph_token(db, org_id)
     with track_external_call("ms_graph"):
         async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as client:
-            resp = await client.post(f"{GRAPH_BASE}{path}", json=payload, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+            resp = await con_reintentos_async(lambda: client.post(
+                _url(path), json=payload,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}), que="Graph")
         resp.raise_for_status()
         return resp.json()
 
 
 async def graph_delete(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> None:
+    from app.core.reintentos_http import con_reintentos_async
     token = await get_graph_token(db, org_id)
     with track_external_call("ms_graph"):
         async with httpx.AsyncClient(timeout=outbound_http_timeout(default=20)) as client:
-            resp = await client.delete(f"{GRAPH_BASE}{path}", headers={"Authorization": f"Bearer {token}"})
+            resp = await con_reintentos_async(
+                lambda: client.delete(_url(path), headers={"Authorization": f"Bearer {token}"}), que="Graph")
         if resp.status_code not in (200, 204):
             resp.raise_for_status()
 
 
 def graph_get_sync(path: str, *, db: Optional[Session] = None, org_id: Optional[str] = None) -> dict:
+    from app.core.reintentos_http import con_reintentos
     token = get_graph_token_sync(db, org_id)
     with track_external_call("ms_graph"):
         with httpx.Client(timeout=outbound_http_timeout(default=20)) as client:
-            resp = client.get(f"{GRAPH_BASE}{path}", headers={"Authorization": f"Bearer {token}"})
+            resp = con_reintentos(lambda: client.get(_url(path), headers={"Authorization": f"Bearer {token}"}),
+                                  que="Graph")
         resp.raise_for_status()
         return resp.json()
 
 
 def graph_post_sync(path: str, payload: dict, *, db: Optional[Session] = None,
                     org_id: Optional[str] = None) -> dict:
+    from app.core.reintentos_http import con_reintentos
     token = get_graph_token_sync(db, org_id)
     with track_external_call("ms_graph"):
         with httpx.Client(timeout=outbound_http_timeout(default=20)) as client:
-            resp = client.post(f"{GRAPH_BASE}{path}", json=payload, headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+            resp = con_reintentos(lambda: client.post(
+                _url(path), json=payload,
+                headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"}), que="Graph")
         resp.raise_for_status()
         return resp.json()
 
