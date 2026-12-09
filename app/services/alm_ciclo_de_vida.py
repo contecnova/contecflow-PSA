@@ -239,6 +239,47 @@ def acciones_posibles(activo: ALMAsset) -> list[str]:
     return salida
 
 
+def _destino_tras_reparar(vigente) -> str:
+    """Vuelve a su titular (préstamo o uso) si sigue con una asignación activa; si no, al almacén."""
+    if vigente is not None and vigente.status == "active":
+        return "on_loan" if vigente.mode == "loan" else "in_use"
+    return "available"
+
+
+def _cambios_de_baja(vigente, datos: dict) -> dict:
+    """Solo sin titular y con un motivo de `MOTIVOS_DE_BAJA` (por defecto ``other``)."""
+    if vigente is not None:
+        raise ErrorDeDominio(409, "alm_activo_con_titular")
+    razon = datos.get("reason") or "other"
+    if razon not in MOTIVOS_DE_BAJA:
+        raise ErrorDeDominio(422, "alm_motivo_de_baja_invalido")
+    return {"disposal_reason": razon, "disposal_date": timeutil.today()}
+
+
+def _cambios_de_reciclaje(datos: dict) -> dict:
+    """Método de `METODOS_DE_RECICLAJE` y valor obtenido (opcional, numérico)."""
+    metodo = datos.get("method")
+    if metodo not in METODOS_DE_RECICLAJE:
+        raise ErrorDeDominio(422, "alm_metodo_de_reciclaje_invalido")
+    valor = datos.get("value")
+    try:
+        valor = float(valor) if valor not in (None, "") else None
+    except (TypeError, ValueError):
+        raise ErrorDeDominio(422, "alm_importe_invalido")
+    return {"disposal_method": metodo, "disposal_value": valor}
+
+
+def _cerrar_asignacion_de_perdido(db: Session, vigente, actor, motivo: str) -> None:
+    """Perdido o robado: la asignación activa se cierra como ``lost``; la pendiente se cancela."""
+    from app.services import alm_asignaciones as asig
+    if vigente is None:
+        return
+    if vigente.status == "active":
+        asig.liberar(db, vigente.id, actor=actor, motivo=motivo, tipo="lost", commit=False)
+    elif vigente.status == "pending":
+        asig.liberar(db, vigente.id, actor=actor, motivo=motivo, commit=False)
+
+
 def transicion(db: Session, activo_id: str, accion: str, actor, *, motivo: Optional[str] = None,
                datos: Optional[dict] = None) -> ALMAsset:
     """Un paso del ciclo de vida que no es asignar, prestar ni devolver.
@@ -260,28 +301,13 @@ def transicion(db: Session, activo_id: str, accion: str, actor, *, motivo: Optio
     vigente = asig.asignacion_vigente_de_activo(db, activo.id)
     cambios: dict = {}
     if accion == "repair_done":
-        destino = ("on_loan" if vigente.mode == "loan" else "in_use") if vigente is not None and vigente.status == "active"             else "available"
-    if accion == "retired":
-        if vigente is not None:
-            raise ErrorDeDominio(409, "alm_activo_con_titular")
-        razon = datos.get("reason") or "other"
-        if razon not in MOTIVOS_DE_BAJA:
-            raise ErrorDeDominio(422, "alm_motivo_de_baja_invalido")
-        cambios.update(disposal_reason=razon, disposal_date=timeutil.today())
-    if accion == "disposed":
-        metodo = datos.get("method")
-        if metodo not in METODOS_DE_RECICLAJE:
-            raise ErrorDeDominio(422, "alm_metodo_de_reciclaje_invalido")
-        valor = datos.get("value")
-        try:
-            valor = float(valor) if valor not in (None, "") else None
-        except (TypeError, ValueError):
-            raise ErrorDeDominio(422, "alm_importe_invalido")
-        cambios.update(disposal_method=metodo, disposal_value=valor)
-    if accion in ("lost", "stolen") and vigente is not None and vigente.status == "active":
-        asig.liberar(db, vigente.id, actor=actor, motivo=motivo or accion, tipo="lost", commit=False)
-    elif accion in ("lost", "stolen") and vigente is not None and vigente.status == "pending":
-        asig.liberar(db, vigente.id, actor=actor, motivo=motivo or accion, commit=False)
+        destino = _destino_tras_reparar(vigente)
+    elif accion == "retired":
+        cambios = _cambios_de_baja(vigente, datos)
+    elif accion == "disposed":
+        cambios = _cambios_de_reciclaje(datos)
+    elif accion in ("lost", "stolen"):
+        _cerrar_asignacion_de_perdido(db, vigente, actor, motivo or accion)
     cambios["status"] = destino
     aplicar_con_historial(db, activo, cambios, actor_id, nota=accion)
     asig.registrar_evento(db, evento=accion, resource_type="asset", asset_id=activo.id, actor_id=actor_id,

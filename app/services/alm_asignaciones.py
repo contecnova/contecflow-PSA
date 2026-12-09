@@ -50,7 +50,7 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
 from app.models.alm import (
-    COLUMNA_DE_TITULAR, TIPOS_DE_TITULAR, ALMAsignacion, ALMAsset, ALMLicense,
+    COLUMNA_DE_TITULAR, MODOS_DE_ASIGNACION, TIPOS_DE_TITULAR, ALMAsignacion, ALMAsset, ALMLicense,
     ALMPicoConcurrencia, LicenseMetric,
 )
 
@@ -235,23 +235,31 @@ def _limite_de_asientos(lic: ALMLicense) -> Optional[int]:
     return lic.total_seats
 
 
-def _comprobar_licencia(db: Session, lic: ALMLicense, holder_type: str, mode: str, quantity: int,
-                        padre: Optional[ALMAsignacion], holder_id: str) -> None:
-    # M89 (auditoría 22-11-2026): la licencia (y la bolsa) se bloquean hasta el
-    # commit: dos asignaciones a la vez ya no pasan las dos el recuento de
-    # asientos (sobreasignación).
+def _bloquear_licencia(db: Session, lic: ALMLicense, padre: Optional[ALMAsignacion]) -> None:
+    """M89 (auditoría 22-11-2026): la licencia (y la bolsa) se bloquean hasta el
+    commit: dos asignaciones a la vez ya no pasan las dos el recuento de
+    asientos (sobreasignación)."""
     from app.db.session import is_postgres
     if is_postgres():
         db.refresh(lic, with_for_update=True)
         if padre is not None:
             db.refresh(padre, with_for_update=True)
+
+
+def _comprobar_licencia_asignable(lic: ALMLicense, mode: str) -> None:
+    """La licencia está viva, sin vencer, y no se presta (los préstamos son de activos)."""
     if _valor(lic.status) in ("cancelled", "expired"):
         raise ErrorDeDominio(409, "alm_licencia_no_asignable")
     if lic.expiry_date and lic.expiry_date < timeutil.today():
         raise ErrorDeDominio(409, "alm_licencia_vencida")
     if mode == "loan":
         raise ErrorDeDominio(422, "alm_prestamo_solo_activos")
-    metrica = lic.metric or LicenseMetric.named_user.value
+
+
+def _comprobar_bolsa(db: Session, lic: ALMLicense, holder_type: str, mode: str, quantity: int,
+                     padre: Optional[ALMAsignacion]) -> None:
+    """Hija de una bolsa (bolsa válida, titular persona o equipo, asientos libres en la
+    bolsa) o bolsa nueva (titular proyecto, departamento o cliente)."""
     if padre is not None:
         if padre.license_id != lic.id or padre.mode != "pool" or padre.status != "active":
             raise ErrorDeDominio(422, "alm_bolsa_invalida")
@@ -259,20 +267,38 @@ def _comprobar_licencia(db: Session, lic: ALMLicense, holder_type: str, mode: st
             raise ErrorDeDominio(422, "alm_bolsa_solo_personas_o_equipos")
         if usados_en_bolsa(db, padre) + quantity > (padre.quantity or 0):
             raise ErrorDeDominio(409, "alm_bolsa_sin_asientos")
-    elif mode == "pool":
-        if holder_type not in ("project", "department", "client"):
-            raise ErrorDeDominio(422, "alm_bolsa_titular_invalido")
+    elif mode == "pool" and holder_type not in ("project", "department", "client"):
+        raise ErrorDeDominio(422, "alm_bolsa_titular_invalido")
+
+
+def _comprobar_metrica(metrica: str, holder_type: str) -> None:
+    """Nominal: no a equipos; por dispositivo: no a personas."""
     if metrica == LicenseMetric.named_user.value and holder_type == "asset":
         raise ErrorDeDominio(422, "alm_metrica_nominal_sin_equipos")
     if metrica == LicenseMetric.device.value and holder_type == "user":
         raise ErrorDeDominio(422, "alm_metrica_dispositivo_sin_personas")
-    if holder_type in ("user", "asset"):
-        columna = getattr(ALMAsignacion, COLUMNA_DE_TITULAR[holder_type])
-        repetida = db.query(ALMAsignacion.id).filter(
-            ALMAsignacion.license_id == lic.id, columna == holder_id,
-            ALMAsignacion.status.in_(("active", "pending"))).first()
-        if repetida is not None and metrica != LicenseMetric.volume.value:
-            raise ErrorDeDominio(409, "alm_ya_asignada")
+
+
+def _comprobar_no_repetida(db: Session, lic: ALMLicense, metrica: str, holder_type: str, holder_id: str) -> None:
+    """Una persona o equipo no recibe dos veces la misma licencia (salvo por volumen)."""
+    if holder_type not in ("user", "asset"):
+        return
+    columna = getattr(ALMAsignacion, COLUMNA_DE_TITULAR[holder_type])
+    repetida = db.query(ALMAsignacion.id).filter(
+        ALMAsignacion.license_id == lic.id, columna == holder_id,
+        ALMAsignacion.status.in_(("active", "pending"))).first()
+    if repetida is not None and metrica != LicenseMetric.volume.value:
+        raise ErrorDeDominio(409, "alm_ya_asignada")
+
+
+def _comprobar_licencia(db: Session, lic: ALMLicense, holder_type: str, mode: str, quantity: int,
+                        padre: Optional[ALMAsignacion], holder_id: str) -> None:
+    _bloquear_licencia(db, lic, padre)
+    _comprobar_licencia_asignable(lic, mode)
+    metrica = lic.metric or LicenseMetric.named_user.value
+    _comprobar_bolsa(db, lic, holder_type, mode, quantity, padre)
+    _comprobar_metrica(metrica, holder_type)
+    _comprobar_no_repetida(db, lic, metrica, holder_type, holder_id)
     if padre is None:
         limite = _limite_de_asientos(lic)
         if limite is not None and asientos_usados(db, lic) + quantity > limite:
@@ -348,39 +374,20 @@ def asignar(db: Session, *, actor, holder_type: str, holder_id: str,
         raise ErrorDeDominio(422, "alm_recurso_obligatorio")
     holder_type = (holder_type or "").strip()
     _exigir_titular(db, holder_type, holder_id)
-    try:
-        quantity = int(quantity or 1)
-    except (TypeError, ValueError):
-        raise ErrorDeDominio(422, "alm_cantidad_invalida")
-    if quantity < 1:
-        raise ErrorDeDominio(422, "alm_cantidad_invalida")
-    desde = _fecha(valid_from, "valid_from") or timeutil.today()
-    hasta = _fecha(valid_to, "valid_to")
-    if hasta is not None and hasta < desde:
-        raise ErrorDeDominio(422, "alm_fin_antes_de_inicio")
+    quantity = _cantidad(quantity)
+    desde, hasta = _intervalo(valid_from, valid_to)
     _comprobar_cargo(db, charge_project_id, charge_cost_center_id, charge_client_id)
 
     padre = _asignacion(db, parent_id) if parent_id else None
     if license_id:
-        lic = _licencia(db, license_id)
-        if mode is None:
-            mode = "pool" if holder_type in ("project", "department", "client") and padre is None else "assignment"
-        if mode not in ("assignment", "pool", "loan"):
-            raise ErrorDeDominio(422, "alm_modo_invalido")
+        lic, activo, recurso = _licencia(db, license_id), None, "license"
+        mode = _modo_de_licencia(mode, holder_type, padre)
         _comprobar_licencia(db, lic, holder_type, mode, quantity, padre, holder_id)
-        recurso = "license"
-        activo = None
     else:
-        activo = _activo(db, asset_id)
-        mode = mode or "assignment"
-        if mode not in ("assignment", "loan", "pool"):
-            raise ErrorDeDominio(422, "alm_modo_invalido")
-        if padre is not None:
-            raise ErrorDeDominio(422, "alm_bolsa_solo_licencias")
+        lic, activo, recurso = None, _activo(db, asset_id), "asset"
+        mode = _modo_de_activo(mode, padre)
         _comprobar_activo(activo, holder_type, holder_id, mode, desde, hasta)
         quantity = 1
-        recurso = "asset"
-        lic = None
 
     a = ALMAsignacion(
         resource_type=recurso, license_id=license_id or None, asset_id=asset_id or None,
@@ -391,10 +398,7 @@ def asignar(db: Session, *, actor, holder_type: str, holder_id: str,
         charge_client_id=charge_client_id or None, rebillable=rebillable, notes=(notes or None),
     )
     setattr(a, COLUMNA_DE_TITULAR[holder_type], holder_id)
-    if lic is not None:
-        a.organization_id = lic.organization_id
-    elif activo is not None:
-        a.organization_id = activo.organization_id
+    a.organization_id = (lic if lic is not None else activo).organization_id
     db.add(a)
     db.flush()
 
@@ -408,9 +412,55 @@ def asignar(db: Session, *, actor, holder_type: str, holder_id: str,
             db.commit()
             db.refresh(a)
         return a
+    return _pedir_aprobacion(db, a, actor, contexto, acta, reason)
 
-    registrar_evento(db, evento="requested", resource_type=recurso, asignacion=a,
-                     actor_id=getattr(actor, "id", None), motivo=reason, datos={"mode": mode, "quantity": quantity})
+
+def _cantidad(quantity) -> int:
+    """Cantidad entera ≥ 1 (vacía: 1)."""
+    try:
+        quantity = int(quantity or 1)
+    except (TypeError, ValueError):
+        raise ErrorDeDominio(422, "alm_cantidad_invalida")
+    if quantity < 1:
+        raise ErrorDeDominio(422, "alm_cantidad_invalida")
+    return quantity
+
+
+def _intervalo(valid_from, valid_to) -> tuple[date, Optional[date]]:
+    """``(desde, hasta)``: desde hoy si no viene; el fin no puede ser anterior al inicio."""
+    desde = _fecha(valid_from, "valid_from") or timeutil.today()
+    hasta = _fecha(valid_to, "valid_to")
+    if hasta is not None and hasta < desde:
+        raise ErrorDeDominio(422, "alm_fin_antes_de_inicio")
+    return desde, hasta
+
+
+def _modo_de_licencia(mode: Optional[str], holder_type: str, padre: Optional[ALMAsignacion]) -> str:
+    """Sin modo, una licencia a un proyecto, departamento o cliente (sin bolsa padre) es una bolsa."""
+    if mode is None:
+        mode = "pool" if holder_type in ("project", "department", "client") and padre is None else "assignment"
+    if mode not in MODOS_DE_ASIGNACION:
+        raise ErrorDeDominio(422, "alm_modo_invalido")
+    return mode
+
+
+def _modo_de_activo(mode: Optional[str], padre: Optional[ALMAsignacion]) -> str:
+    """Un activo se asigna o se presta (el modo bolsa lo rechaza `_comprobar_activo`) y no cuelga de bolsas."""
+    mode = mode or "assignment"
+    if mode not in MODOS_DE_ASIGNACION:
+        raise ErrorDeDominio(422, "alm_modo_invalido")
+    if padre is not None:
+        raise ErrorDeDominio(422, "alm_bolsa_solo_licencias")
+    return mode
+
+
+def _pedir_aprobacion(db: Session, a: ALMAsignacion, actor, contexto: dict, acta: dict,
+                      reason: Optional[str]) -> ALMAsignacion:
+    """Deja la asignación pendiente y abre la solicitud en el motor; si no queda
+    abierta (el flujo dejó de aplicar o la aprobó sola), la activa ya."""
+    registrar_evento(db, evento="requested", resource_type=a.resource_type, asignacion=a,
+                     actor_id=getattr(actor, "id", None), motivo=reason,
+                     datos={"mode": a.mode, "quantity": a.quantity})
     db.commit()
     from app.services.approval_engine import fuentes
     fuentes.abrir(db, TIPO_DE_APROBACION, a.id, _resumen(db, a), actor.id, contexto=contexto)
@@ -514,6 +564,22 @@ def aplicar_decision(db: Session, asignacion_id: str, aprobado: bool, actor, not
 
 # ── Liberar, revocar, devolver ────────────────────────────────────────────────
 
+def _cancelar_pendiente(db: Session, a: ALMAsignacion, actor_id: Optional[str], motivo: Optional[str],
+                        origen: Optional[str], commit: bool) -> ALMAsignacion:
+    """Una asignación aún sin aprobar no se cierra: se cancela, y con ella su solicitud."""
+    a.status = "cancelled"
+    a.ended_at = timeutil.utcnow()
+    a.ended_by = actor_id
+    a.end_reason = motivo
+    registrar_evento(db, evento="cancelled", resource_type=a.resource_type, asignacion=a,
+                     actor_id=actor_id, motivo=motivo, datos={"origin": origen} if origen else None)
+    from app.services.approval_engine import fuentes
+    fuentes.cerrar(db, TIPO_DE_APROBACION, a.id, "cancelled", motivo or "")
+    if commit:
+        db.commit()
+    return a
+
+
 def liberar(db: Session, asignacion_id: str, *, actor=None, motivo: Optional[str] = None,
             tipo: str = "released", origen: Optional[str] = None, fecha=None, commit: bool = True) -> ALMAsignacion:
     """Cierra una asignación activa (o cancela una pendiente).
@@ -528,24 +594,12 @@ def liberar(db: Session, asignacion_id: str, *, actor=None, motivo: Optional[str
     a = _asignacion(db, asignacion_id)
     actor_id = getattr(actor, "id", None)
     if a.status == "pending":
-        a.status = "cancelled"
-        a.ended_at = timeutil.utcnow()
-        a.ended_by = actor_id
-        a.end_reason = motivo
-        registrar_evento(db, evento="cancelled", resource_type=a.resource_type, asignacion=a,
-                         actor_id=actor_id, motivo=motivo, datos={"origin": origen} if origen else None)
-        from app.services.approval_engine import fuentes
-        fuentes.cerrar(db, TIPO_DE_APROBACION, a.id, "cancelled", motivo or "")
-        if commit:
-            db.commit()
-        return a
+        return _cancelar_pendiente(db, a, actor_id, motivo, origen, commit)
     if a.status != "active":
         raise ErrorDeDominio(409, "alm_asignacion_no_activa")
     if tipo == "revoked" and not (motivo or "").strip():
         raise ErrorDeDominio(422, "alm_motivo_obligatorio")
-    dia = _fecha(fecha, "fecha") or timeutil.today()
-    if dia < a.valid_from:
-        dia = a.valid_from
+    dia = max(_fecha(fecha, "fecha") or timeutil.today(), a.valid_from)
     for hija in list(a.children or []):
         if hija.status in ("active", "pending"):
             liberar(db, hija.id, actor=actor, motivo=motivo, tipo=tipo, origen=origen, fecha=dia, commit=False)

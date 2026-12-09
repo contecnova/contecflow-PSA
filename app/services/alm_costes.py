@@ -205,70 +205,73 @@ def _reparto_de_contratos(contratos: Iterable[ALMContract]) -> tuple[dict, dict]
     return por_licencia, sobrante
 
 
-def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, desde: date, hasta: date,
-                        cuota_anual: float, salida: list, sin_amortizacion: bool = False) -> None:
-    inicio, fin = _ventana_licencia(lic)
+def _amortizacion_de_licencia(db: Session, lic: ALMLicense, sin_amortizacion: bool) -> tuple[float, Optional[date]]:
+    """``(coste diario, último día)`` de amortizar una licencia perpetua, OEM o por
+    volumen con precio y fecha de compra; ``(0.0, None)`` si no se amortiza."""
     meses = lic.amortization_months
     if not meses:
         from app.services.alm_ajustes import ajuste_int
         meses = ajuste_int(db, "ALM_PERPETUAL_AMORTIZATION_MONTHS", lic.organization_id) or 36
-    amort_fin = None
-    amort_diaria = 0.0
     tipo = getattr(lic.type, "value", lic.type)
-    if lic.purchase_price and lic.purchase_date and tipo in ("perpetual", "oem", "volume") and not sin_amortizacion:
-        dias_amort = max(1, round(meses * DIAS_DEL_ANO / 12))
-        amort_diaria = float(lic.purchase_price) / dias_amort
-        amort_fin = lic.purchase_date + timedelta(days=dias_amort - 1)
-    if not cuota_anual and not amort_diaria:
-        return
-    a0 = max(desde, inicio)
-    a1 = min(hasta, fin) if fin else hasta
-    if a1 < a0:
-        return
-    asignaciones = [a for a in (lic.assignments or []) if _cuenta(a)]
-    puntos = [inicio, (fin + UN_DIA) if fin else None, (amort_fin + UN_DIA) if amort_fin else None]
+    if not (lic.purchase_price and lic.purchase_date and tipo in ("perpetual", "oem", "volume")) or sin_amortizacion:
+        return 0.0, None
+    dias_amort = max(1, round(meses * DIAS_DEL_ANO / 12))
+    return float(lic.purchase_price) / dias_amort, lic.purchase_date + timedelta(days=dias_amort - 1)
+
+
+def _puntos_de_asignaciones(asignaciones: list) -> list:
+    """Días en que empieza o deja de contar cada asignación (cortes de tramo)."""
+    puntos: list = []
     for a in asignaciones:
         puntos += [a.valid_from, (_fin_real(a) + UN_DIA) if _fin_real(a) else None]
-    metrica = lic.metric or LicenseMetric.named_user.value
-    con_total = lic.total_seats and metrica not in (LicenseMetric.concurrent.value, LicenseMetric.site.value)
-    moneda = _moneda(lic)
-    acumulado: dict = defaultdict(lambda: [0.0, 0])
-    for t0, t1 in _tramos(a0, a1, puntos):
-        dias = (t1 - t0).days
-        diaria = cuota_anual / DIAS_DEL_ANO + (amort_diaria if amort_fin and t0 <= amort_fin else 0.0)
-        if diaria <= 0:
-            continue
-        coste = diaria * dias
-        primeras = [a for a in asignaciones if a.parent_id is None and _vigente(a, t0)]
-        usados = sum(a.quantity or 0 for a in primeras)
-        asientos = float(lic.total_seats) if con_total else float(max(usados, 1))
-        for a in primeras:
-            parte = coste * (a.quantity or 0) / asientos
-            if a.mode == "pool":
-                hijas = [h for h in asignaciones if h.parent_id == a.id and _vigente(h, t0)]
-                usados_bolsa = 0
-                for h in hijas:
-                    q = min(h.quantity or 0, max(0, (a.quantity or 0) - usados_bolsa))
-                    usados_bolsa += q
-                    if q and a.quantity:
-                        celda = acumulado[("a", h.id)]
-                        celda[0] += parte * q / a.quantity
-                        celda[1] += dias
-                parte = parte * max(0, (a.quantity or 0) - usados_bolsa) / (a.quantity or 1)
-            celda = acumulado[("a", a.id)]
-            celda[0] += parte
-            celda[1] += dias
-        if con_total and usados < asientos:
-            celda = acumulado[("idle", lic.id)]
-            celda[0] += coste * (asientos - usados) / asientos
-            celda[1] += dias
-        elif not con_total and not primeras:
-            # Revisión 16-11-2026: sin asientos contados y sin nadie asignado, la cuota
-            # se paga igual: va entera como «sin usar» a la licencia (su proyecto o centro
-            # de coste). Antes desaparecía: `asientos` era 1 pero no había a quién repartir.
-            celda = acumulado[("idle", lic.id)]
-            celda[0] += coste
-            celda[1] += dias
+    return puntos
+
+
+def _sumar(acumulado: dict, clave, importe: float, dias: int) -> None:
+    """Acumula importe y días en la celda ``[importe, días]`` de la clave."""
+    celda = acumulado[clave]
+    celda[0] += importe
+    celda[1] += dias
+
+
+def _repartir_bolsa(bolsa: ALMAsignacion, asignaciones: list, t0: date, parte: float, dias: int,
+                    acumulado: dict) -> float:
+    """Reparte la parte de una bolsa entre sus hijas vigentes, por asientos y hasta
+    agotarlos; devuelve lo no repartido, que paga el titular de la bolsa."""
+    hijas = [h for h in asignaciones if h.parent_id == bolsa.id and _vigente(h, t0)]
+    usados_bolsa = 0
+    for h in hijas:
+        q = min(h.quantity or 0, max(0, (bolsa.quantity or 0) - usados_bolsa))
+        usados_bolsa += q
+        if q and bolsa.quantity:
+            _sumar(acumulado, ("a", h.id), parte * q / bolsa.quantity, dias)
+    return parte * max(0, (bolsa.quantity or 0) - usados_bolsa) / (bolsa.quantity or 1)
+
+
+def _repartir_tramo_de_licencia(lic: ALMLicense, asignaciones: list, t0: date, dias: int, coste: float,
+                                con_total, acumulado: dict) -> None:
+    """El coste de un tramo: por asientos a las asignaciones de primer nivel (y de las
+    bolsas a sus hijas); lo no asignado, ocioso de la licencia."""
+    primeras = [a for a in asignaciones if a.parent_id is None and _vigente(a, t0)]
+    usados = sum(a.quantity or 0 for a in primeras)
+    asientos = float(lic.total_seats) if con_total else float(max(usados, 1))
+    for a in primeras:
+        parte = coste * (a.quantity or 0) / asientos
+        if a.mode == "pool":
+            parte = _repartir_bolsa(a, asignaciones, t0, parte, dias, acumulado)
+        _sumar(acumulado, ("a", a.id), parte, dias)
+    if con_total and usados < asientos:
+        _sumar(acumulado, ("idle", lic.id), coste * (asientos - usados) / asientos, dias)
+    elif not con_total and not primeras:
+        # Revisión 16-11-2026: sin asientos contados y sin nadie asignado, la cuota
+        # se paga igual: va entera como «sin usar» a la licencia (su proyecto o centro
+        # de coste). Antes desaparecía: `asientos` era 1 pero no había a quién repartir.
+        _sumar(acumulado, ("idle", lic.id), coste, dias)
+
+
+def _emitir_lineas_de_licencia(cache: _Cache, lic: ALMLicense, asignaciones: list, acumulado: dict,
+                               moneda: str, salida: list) -> None:
+    """Una línea por asignación con importe y una de ocioso, si lo hay."""
     por_id = {a.id: a for a in asignaciones}
     for (clase, ident), (importe, dias) in acumulado.items():
         if importe <= 0:
@@ -284,6 +287,32 @@ def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, desde: date
                             amount=importe, days=dias, currency=moneda, assignment_id=a.id,
                             holder_type=a.holder_type, holder_id=a.holder_id, license_id=lic.id,
                             contract_id=lic.contract_id, **cargo_de(cache, a, lic)))
+
+
+def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, desde: date, hasta: date,
+                        cuota_anual: float, salida: list, sin_amortizacion: bool = False) -> None:
+    inicio, fin = _ventana_licencia(lic)
+    amort_diaria, amort_fin = _amortizacion_de_licencia(db, lic, sin_amortizacion)
+    if not cuota_anual and not amort_diaria:
+        return
+    a0 = max(desde, inicio)
+    a1 = min(hasta, fin) if fin else hasta
+    if a1 < a0:
+        return
+    asignaciones = [a for a in (lic.assignments or []) if _cuenta(a)]
+    puntos = [inicio, (fin + UN_DIA) if fin else None, (amort_fin + UN_DIA) if amort_fin else None]
+    puntos += _puntos_de_asignaciones(asignaciones)
+    metrica = lic.metric or LicenseMetric.named_user.value
+    con_total = lic.total_seats and metrica not in (LicenseMetric.concurrent.value, LicenseMetric.site.value)
+    moneda = _moneda(lic)
+    acumulado: dict = defaultdict(lambda: [0.0, 0])
+    for t0, t1 in _tramos(a0, a1, puntos):
+        dias = (t1 - t0).days
+        diaria = cuota_anual / DIAS_DEL_ANO + (amort_diaria if amort_fin and t0 <= amort_fin else 0.0)
+        if diaria <= 0:
+            continue
+        _repartir_tramo_de_licencia(lic, asignaciones, t0, dias, diaria * dias, con_total, acumulado)
+    _emitir_lineas_de_licencia(cache, lic, asignaciones, acumulado, moneda, salida)
 
 
 def _lineas_de_contrato(cache: _Cache, c: ALMContract, cuota: float, desde: date, hasta: date, salida: list) -> None:
@@ -307,9 +336,9 @@ def _lineas_de_contrato(cache: _Cache, c: ALMContract, cuota: float, desde: date
 
 # ── Activos ───────────────────────────────────────────────────────────────────
 
-def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date, salida: list,
-                      sin_amortizacion: bool = False) -> None:
-    tasas = []   # (inicio, fin, diaria)
+def _tasas_de_activo(activo: ALMAsset, sin_amortizacion: bool) -> list:
+    """``[(inicio, fin, coste diario)]``: la amortización (hasta la baja) y el renting."""
+    tasas = []
     if activo.purchase_price and activo.purchase_date and activo.depreciation_years and not sin_amortizacion:
         dias_amort = max(1, round(activo.depreciation_years * DIAS_DEL_ANO))
         base = max(0.0, float(activo.purchase_price) - float(activo.residual_value or 0))
@@ -320,24 +349,12 @@ def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date,
     if activo.lease_monthly_cost:
         inicio = activo.purchase_date or (activo.created_at.date() if activo.created_at else ORIGEN)
         tasas.append((inicio, activo.lease_expiry, float(activo.lease_monthly_cost) * 12 / DIAS_DEL_ANO))
-    if not tasas:
-        return
-    asignaciones = [a for a in (activo.assignments or []) if _cuenta(a)]
-    puntos = []
-    for i, f, _ in tasas:
-        puntos += [i, (f + UN_DIA) if f else None]
-    for a in asignaciones:
-        puntos += [a.valid_from, (_fin_real(a) + UN_DIA) if _fin_real(a) else None]
-    acumulado: dict = defaultdict(lambda: [0.0, 0])
-    for t0, t1 in _tramos(desde, hasta, puntos):
-        diaria = sum(d for i, f, d in tasas if i <= t0 and (f is None or t0 <= f))
-        if diaria <= 0:
-            continue
-        dias = (t1 - t0).days
-        titular = next((a for a in asignaciones if _vigente(a, t0)), None)
-        celda = acumulado[titular.id if titular else None]
-        celda[0] += diaria * dias
-        celda[1] += dias
+    return tasas
+
+
+def _emitir_lineas_de_activo(cache: _Cache, activo: ALMAsset, asignaciones: list, acumulado: dict,
+                             salida: list) -> None:
+    """Una línea por titular con importe; lo que no tuvo nadie, ocioso del activo."""
     por_id = {a.id: a for a in asignaciones}
     moneda = activo.currency or _pe.moneda_de_empresa(cache.db, registro=activo)
     for ident, (importe, dias) in acumulado.items():
@@ -352,6 +369,27 @@ def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date,
         salida.append(Linea(kind="asset", resource_type="asset", resource_id=activo.id, resource_name=activo.name,
                             amount=importe, days=dias, currency=moneda, assignment_id=a.id,
                             holder_type=a.holder_type, holder_id=a.holder_id, **cargo_de(cache, a, activo)))
+
+
+def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date, salida: list,
+                      sin_amortizacion: bool = False) -> None:
+    tasas = _tasas_de_activo(activo, sin_amortizacion)   # (inicio, fin, diaria)
+    if not tasas:
+        return
+    asignaciones = [a for a in (activo.assignments or []) if _cuenta(a)]
+    puntos = []
+    for i, f, _ in tasas:
+        puntos += [i, (f + UN_DIA) if f else None]
+    puntos += _puntos_de_asignaciones(asignaciones)
+    acumulado: dict = defaultdict(lambda: [0.0, 0])
+    for t0, t1 in _tramos(desde, hasta, puntos):
+        diaria = sum(d for i, f, d in tasas if i <= t0 and (f is None or t0 <= f))
+        if diaria <= 0:
+            continue
+        dias = (t1 - t0).days
+        titular = next((a for a in asignaciones if _vigente(a, t0)), None)
+        _sumar(acumulado, titular.id if titular else None, diaria * dias, dias)
+    _emitir_lineas_de_activo(cache, activo, asignaciones, acumulado, salida)
 
 
 # ── Entrada ───────────────────────────────────────────────────────────────────

@@ -179,27 +179,59 @@ def borrar(db: Session, fid: str) -> dict:
 
 # ── Conciliar ─────────────────────────────────────────────────────────────────
 
-def conciliar(db: Session, f: ALMFacturaProveedor, actor=None, commit: bool = True) -> ALMFacturaProveedor:
-    from app.models.expenses import Expense
-    from app.services.alm_ajustes import ajuste_lista
-    tol = _tolerancia(db, f.organization_id)
+def _problemas_de_contrato(f: ALMFacturaProveedor, contrato: ALMContract) -> list[str]:
+    """Contrato no activo, de otro proveedor, en otra moneda o factura fuera de su vigencia."""
     problemas: list[str] = []
-    contrato = db.get(ALMContract, f.contract_id) if f.contract_id else None
-    licencia = db.get(ALMLicense, f.license_id) if f.license_id else None
-    cuota = None
-    if contrato is not None:
-        cuota = contrato.annual_value
-        if getattr(contrato.status, "value", contrato.status) not in ("active",):
-            problemas.append("contract_not_active")
-        if contrato.vendor_id and f.vendor_id and contrato.vendor_id != f.vendor_id:
-            problemas.append("vendor_mismatch")
-        if f.currency and contrato.currency and f.currency != contrato.currency:
-            problemas.append("currency_mismatch")
-        desde, hasta = f.period_from or f.issue_date, f.period_to or f.issue_date
-        if (contrato.start_date and desde < contrato.start_date) or (contrato.end_date and hasta > contrato.end_date):
-            problemas.append("outside_contract")
+    if getattr(contrato.status, "value", contrato.status) not in ("active",):
+        problemas.append("contract_not_active")
+    if contrato.vendor_id and f.vendor_id and contrato.vendor_id != f.vendor_id:
+        problemas.append("vendor_mismatch")
+    if f.currency and contrato.currency and f.currency != contrato.currency:
+        problemas.append("currency_mismatch")
+    desde, hasta = f.period_from or f.issue_date, f.period_to or f.issue_date
+    if (contrato.start_date and desde < contrato.start_date) or (contrato.end_date and hasta > contrato.end_date):
+        problemas.append("outside_contract")
+    return problemas
+
+
+def _cuota_anual(contrato: Optional[ALMContract], licencia: Optional[ALMLicense]):
+    """El valor anual del contrato o, si no lo hay, el coste anual de la licencia."""
+    cuota = contrato.annual_value if contrato is not None else None
     if licencia is not None and cuota is None:
         cuota = licencia.annual_cost
+    return cuota
+
+
+def _problemas_del_gasto(db: Session, f: ALMFacturaProveedor, tol) -> list[str]:
+    """El gasto enlazado existe y casa con la factura: importe (con o sin impuestos),
+    moneda, categoría de ALM y aprobado."""
+    from app.models.expenses import Expense
+    from app.services.alm_ajustes import ajuste_lista
+    if not f.expense_id:
+        return ["no_expense"]
+    g = db.get(Expense, f.expense_id)
+    from app.services.gastos_avanzados import COSTE
+    if g is None:
+        return ["no_expense"]
+    problemas: list[str] = []
+    if not _cerca(float(g.amount or 0), float(f.amount) + float(f.tax_amount or 0), tol) \
+            and not _cerca(float(g.amount or 0), float(f.amount), tol):
+        problemas.append("expense_amount_mismatch")
+    if f.currency and g.currency and g.currency != f.currency:
+        problemas.append("expense_currency_mismatch")
+    if getattr(g.category, "value", g.category) not in ajuste_lista(db, "ALM_EXPENSE_CATEGORIES", f.organization_id):
+        problemas.append("expense_category")
+    if g.status not in COSTE:
+        problemas.append("expense_not_approved")
+    return problemas
+
+
+def conciliar(db: Session, f: ALMFacturaProveedor, actor=None, commit: bool = True) -> ALMFacturaProveedor:
+    tol = _tolerancia(db, f.organization_id)
+    contrato = db.get(ALMContract, f.contract_id) if f.contract_id else None
+    licencia = db.get(ALMLicense, f.license_id) if f.license_id else None
+    problemas = _problemas_de_contrato(f, contrato) if contrato is not None else []
+    cuota = _cuota_anual(contrato, licencia)
     if contrato is None and licencia is None:
         problemas.append("no_contract")
     esperado = importe_esperado(cuota, f.period_from, f.period_to)
@@ -207,23 +239,7 @@ def conciliar(db: Session, f: ALMFacturaProveedor, actor=None, commit: bool = Tr
         problemas.append("no_period")
     if esperado is not None and not _cerca(f.amount, esperado, tol):
         problemas.append("amount_mismatch")
-    if f.expense_id:
-        g = db.get(Expense, f.expense_id)
-        from app.services.gastos_avanzados import COSTE
-        if g is None:
-            problemas.append("no_expense")
-        else:
-            if not _cerca(float(g.amount or 0), float(f.amount) + float(f.tax_amount or 0), tol) \
-                    and not _cerca(float(g.amount or 0), float(f.amount), tol):
-                problemas.append("expense_amount_mismatch")
-            if f.currency and g.currency and g.currency != f.currency:
-                problemas.append("expense_currency_mismatch")
-            if getattr(g.category, "value", g.category) not in ajuste_lista(db, "ALM_EXPENSE_CATEGORIES", f.organization_id):
-                problemas.append("expense_category")
-            if g.status not in COSTE:
-                problemas.append("expense_not_approved")
-    else:
-        problemas.append("no_expense")
+    problemas += _problemas_del_gasto(db, f, tol)
     f.expected_amount = esperado
     f.difference = round(f.amount - esperado, 2) if esperado is not None else None
     f.issues = json.dumps(problemas)

@@ -195,6 +195,29 @@ def _entidad(db: Session, entity_type: str, entity_id: str):
     return e
 
 
+def _ids_de_entidad(entity_type: str, e) -> dict:
+    """``{"contract_id", "license_id"}``: el id de la entidad en su columna y la otra vacía."""
+    return {"contract_id": e.id if entity_type == "contract" else None,
+            "license_id": e.id if entity_type == "license" else None}
+
+
+def _validar_reduccion(entity_type: str, e, new_seats: Optional[int],
+                       new_annual_cost: Optional[float]) -> Optional[int]:
+    """Reducir exige menos asientos (solo licencias, por debajo de los actuales) o una
+    cuota nueva no negativa. Devuelve los asientos como entero."""
+    if new_seats is None and new_annual_cost is None:
+        raise ErrorDeDominio(422, "alm_reducir_sin_cambios")
+    if new_seats is not None:
+        if entity_type != "license":
+            raise ErrorDeDominio(422, "alm_reducir_asientos_solo_licencias")
+        new_seats = int(new_seats)
+        if new_seats < 0 or (e.total_seats is not None and new_seats >= e.total_seats):
+            raise ErrorDeDominio(422, "alm_reducir_asientos_invalido")
+    if new_annual_cost is not None and float(new_annual_cost) < 0:
+        raise ErrorDeDominio(422, "alm_importe_invalido")
+    return new_seats
+
+
 def decidir(db: Session, actor, entity_type: str, entity_id: str, decision: str, *,
             new_seats: Optional[int] = None, new_annual_cost: Optional[float] = None,
             reason: Optional[str] = None) -> dict:
@@ -206,16 +229,7 @@ def decidir(db: Session, actor, entity_type: str, entity_id: str, decision: str,
     if termino is None:
         raise ErrorDeDominio(409, "alm_sin_fecha_de_renovacion")
     if decision == "reduce":
-        if new_seats is None and new_annual_cost is None:
-            raise ErrorDeDominio(422, "alm_reducir_sin_cambios")
-        if new_seats is not None:
-            if entity_type != "license":
-                raise ErrorDeDominio(422, "alm_reducir_asientos_solo_licencias")
-            new_seats = int(new_seats)
-            if new_seats < 0 or (e.total_seats is not None and new_seats >= e.total_seats):
-                raise ErrorDeDominio(422, "alm_reducir_asientos_invalido")
-        if new_annual_cost is not None and float(new_annual_cost) < 0:
-            raise ErrorDeDominio(422, "alm_importe_invalido")
+        new_seats = _validar_reduccion(entity_type, e, new_seats, new_annual_cost)
     if decision == "cancel" and not (reason or "").strip():
         raise ErrorDeDominio(422, "alm_motivo_obligatorio")
     col = ALMRenovacion.contract_id if entity_type == "contract" else ALMRenovacion.license_id
@@ -224,8 +238,8 @@ def decidir(db: Session, actor, entity_type: str, entity_id: str, decision: str,
         anterior.status = "superseded"
     uso = (uso_de_licencia(db, e.id) if entity_type == "license"
            else _fila(db, "contract", e, timeutil.today())["usage"])
-    r = ALMRenovacion(entity_type=entity_type, contract_id=e.id if entity_type == "contract" else None,
-                      license_id=e.id if entity_type == "license" else None, term_date=termino, decision=decision,
+    ids = _ids_de_entidad(entity_type, e)
+    r = ALMRenovacion(entity_type=entity_type, **ids, term_date=termino, decision=decision,
                       new_seats=new_seats, new_annual_cost=float(new_annual_cost) if new_annual_cost is not None else None,
                       reason=reason, usage_snapshot=json.dumps(uso, default=str), decided_by=getattr(actor, "id", None))
     r.organization_id = e.organization_id
@@ -234,8 +248,7 @@ def decidir(db: Session, actor, entity_type: str, entity_id: str, decision: str,
         e.auto_renew = False
     from app.services.alm_asignaciones import registrar_evento
     registrar_evento(db, evento="renewal_decided", resource_type=entity_type,
-                     license_id=e.id if entity_type == "license" else None,
-                     contract_id=e.id if entity_type == "contract" else None, actor_id=getattr(actor, "id", None),
+                     license_id=ids["license_id"], contract_id=ids["contract_id"], actor_id=getattr(actor, "id", None),
                      motivo=reason, datos={"decision": decision, "term": termino, "new_seats": new_seats,
                                            "new_annual_cost": new_annual_cost})
     from app.services.audit import audit_log
@@ -269,6 +282,41 @@ def _cerrar_licencias(db: Session, licencias, motivo: str) -> None:
         lic.status = "cancelled"
 
 
+def _marcar_aplicada(dec) -> None:
+    dec.status = "applied"
+    dec.applied_at = timeutil.utcnow()
+
+
+def _cancelar_al_vencer(db: Session, entity_type: str, e, dec) -> None:
+    """Decisión «cancelar»: el contrato se cancela con sus licencias; la licencia, sola."""
+    if entity_type == "contract":
+        e.status = "cancelled"
+        e.auto_renew = False
+        _cerrar_licencias(db, [lic for lic in (e.licenses or []) if lic.is_active], dec.reason or "")
+    else:
+        _cerrar_licencias(db, [e], dec.reason or "")
+
+
+def _renovar_al_vencer(db: Session, entity_type: str, e, dec, ciclo: int, kw: dict) -> str:
+    """Renueva (con la decisión, si la hay: menos asientos o cuota nueva) o se autorrenueva
+    un ciclo; devuelve el evento."""
+    from app.services.alm_asignaciones import registrar_evento
+    if dec is not None and dec.decision == "reduce" and dec.new_seats is not None and entity_type == "license":
+        e.total_seats = dec.new_seats
+        registrar_evento(db, evento="seats_changed", **kw, datos={"seats": dec.new_seats})
+    if dec is not None and dec.new_annual_cost is not None:
+        if entity_type == "contract":
+            e.annual_value = dec.new_annual_cost
+        else:
+            e.annual_cost = dec.new_annual_cost
+    nuevo = _prorrogar(e, ciclo)
+    evento = "renewed" if dec is not None else "auto_renewed"
+    registrar_evento(db, evento=evento, **kw, datos={"new_term": nuevo})
+    if dec is not None:
+        _marcar_aplicada(dec)
+    return evento
+
+
 def aplicar_al_vencer(db: Session, entity_type: str, e, hoy: date) -> Optional[str]:
     """Lo que toca hacer si la renovación ya llegó. Devuelve el evento (o None)."""
     from app.services.alm_asignaciones import registrar_evento
@@ -279,39 +327,17 @@ def aplicar_al_vencer(db: Session, entity_type: str, e, hoy: date) -> Optional[s
     ciclo = MESES_POR_CICLO.get(_estado(getattr(e, "billing_cycle", None)) or "annual", 12)
     if entity_type == "license":
         ciclo = 12
-    kw = {"resource_type": entity_type, "license_id": e.id if entity_type == "license" else None,
-          "contract_id": e.id if entity_type == "contract" else None}
+    kw = {"resource_type": entity_type, **_ids_de_entidad(entity_type, e)}
     if dec is not None and dec.decision == "cancel":
-        if entity_type == "contract":
-            e.status = "cancelled"
-            e.auto_renew = False
-            _cerrar_licencias(db, [lic for lic in (e.licenses or []) if lic.is_active], dec.reason or "")
-        else:
-            _cerrar_licencias(db, [e], dec.reason or "")
+        _cancelar_al_vencer(db, entity_type, e, dec)
         evento = "cancelled_at_term"
     elif dec is not None or getattr(e, "auto_renew", False):
-        if dec is not None and dec.decision == "reduce":
-            if dec.new_seats is not None and entity_type == "license":
-                e.total_seats = dec.new_seats
-                registrar_evento(db, evento="seats_changed", **kw, datos={"seats": dec.new_seats})
-        if dec is not None and dec.new_annual_cost is not None:
-            if entity_type == "contract":
-                e.annual_value = dec.new_annual_cost
-            else:
-                e.annual_cost = dec.new_annual_cost
-        nuevo = _prorrogar(e, ciclo)
-        evento = "renewed" if dec is not None else "auto_renewed"
-        registrar_evento(db, evento=evento, **kw, datos={"new_term": nuevo})
-        if dec is not None:
-            dec.status = "applied"
-            dec.applied_at = timeutil.utcnow()
-        return evento
+        return _renovar_al_vencer(db, entity_type, e, dec, ciclo, kw)
     else:
         e.status = "expired"
         evento = "contract_expired"
     if dec is not None:
-        dec.status = "applied"
-        dec.applied_at = timeutil.utcnow()
+        _marcar_aplicada(dec)
     registrar_evento(db, evento=evento, **kw, datos={"term": termino})
     return evento
 
