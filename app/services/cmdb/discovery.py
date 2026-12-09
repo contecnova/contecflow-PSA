@@ -419,65 +419,22 @@ def discover_azure(provider_config: dict[str, Any]) -> list[dict[str, Any]]:
 # ═══════════════════════════════════════════════════════════════════════════════
 
 def discover_gcp(provider_config: dict) -> list[dict]:
-    """Descubre activos de Google Cloud (Compute Engine VMs)."""
+    """Descubre activos de Google Cloud (Compute Engine VMs): `descubrimiento_gcp` (PENDIENTE 47, con doble fiel)."""
     project_id = (provider_config.get("project_id") or "").strip()
     if not project_id:
         raise ErrorConCodigo("integracion_no_configurada", detail="GCP discovery requiere project_id en provider config", nombre="GCP")
 
-    discovered: list[dict] = []
-
     try:
-        from google.cloud import compute_v1
-        from google.oauth2 import service_account
+        from app.services.cmdb import descubrimiento_gcp
+        from google.cloud import compute_v1  # noqa: F401
     except ImportError as exc:
         raise ImportError(
             "GCP discovery requiere: pip install google-cloud-compute"
         ) from exc
 
+    discovered: list[dict] = []
     try:
-        service_account_file = provider_config.get("service_account_file")
-        cuenta = provider_config.get("service_account_json")
-        if cuenta:
-            # 22-11-2026 (02 A18): la clave JSON viaja en la configuración cifrada.
-            info = cuenta if isinstance(cuenta, dict) else json.loads(cuenta)
-            creds = service_account.Credentials.from_service_account_info(info)
-            instances_client = compute_v1.InstancesClient(credentials=creds)
-        elif service_account_file:
-            _exigir_credenciales_explicitas("GCP", "service_account_json")
-            creds = service_account.Credentials.from_service_account_file(service_account_file)
-            instances_client = compute_v1.InstancesClient(credentials=creds)
-        else:
-            _exigir_credenciales_explicitas("GCP", "service_account_json")
-            instances_client = compute_v1.InstancesClient()
-
-        for instance in instances_client.aggregated_list(project=project_id):
-            scoped_list = instance[1]
-            for vm in (scoped_list.instances or []):
-                labels = dict(vm.labels or {})
-                net_ifaces = list(vm.network_interfaces or [])
-                nic0 = net_ifaces[0] if net_ifaces else None
-                ip = nic0.network_i_p if nic0 else ""
-
-                discovered.append({
-                    "external_id": vm.id and str(vm.id) or vm.name,
-                    "name": vm.name,
-                    "ci_type": "virtual_machine",
-                    "status": "active" if vm.status == "RUNNING" else "maintenance",
-                    "environment": labels.get("environment", "production"),
-                    "ip_address": ip,
-                    "hostname": vm.name,
-                    "version": vm.machine_type.split("/")[-1] if vm.machine_type else "",
-                    "description": f"GCP Compute VM — {vm.zone.split('/')[-1] if vm.zone else ''} — {vm.status}",
-                    "attributes": json.dumps({
-                        "project_id": project_id,
-                        "zone": vm.zone.split("/")[-1] if vm.zone else "",
-                        "machine_type": vm.machine_type,
-                        "labels": labels,
-                        "disks": [d.source.split("/")[-1] for d in (vm.disks or []) if d.source],
-                    }),
-                    "discovery_provider": PROVIDER_GCP,
-                    "last_discovered_at": utcnow().isoformat(),
-                })
+        discovered = descubrimiento_gcp.descubrir(provider_config, project_id, PROVIDER_GCP, utcnow().isoformat())
     except Exception as exc:
         logger.warning("discover_gcp: excepcion ignorada", exc_info=True)
         _anotar_error("GCP", exc)
@@ -822,7 +779,8 @@ def probar_proveedor(provider: CMDBDiscoveryProvider) -> dict[str, Any]:
     Kubernetes: versión del clúster y permiso de listar (probado contra k3s). vSphere: sesión,
     versión y permiso de leer el inventario (probado contra vcsim). Las conexiones de escaneo
     (`sw_*`): la prueba de `escaneos` (SSH probado contra OpenSSH).
-    El resto (AWS, Azure, GCP, SNMP) aún no tiene prueba propia: lo dice el
+    GCP: token de la cuenta de servicio y listar 1 instancia (doble fiel).
+    El resto (AWS, Azure, SNMP) aún no tiene prueba propia: lo dice el
     código `cmdb_discovery_sin_prueba` y su barrido real se ve en el job.
     Nunca devuelve el texto del error remoto: solo su clase o el estado HTTP.
     """
@@ -849,10 +807,16 @@ def _probar_vsphere(conf: dict[str, Any]) -> dict[str, Any]:
     return descubrimiento_vsphere.probar(conf)
 
 
+def _probar_gcp(conf: dict[str, Any]) -> dict[str, Any]:
+    from app.services.cmdb import descubrimiento_gcp
+    return descubrimiento_gcp.probar(conf)
+
+
 #: Prueba de conexión de cada tipo y el paquete que necesita (PENDIENTE 47: k8s con k3s, vSphere con vcsim).
 #: Se resuelven al llamar (así los tests pueden sustituir `probar_kubernetes`).
 _PRUEBAS = {PROVIDER_K8S: (lambda conf: probar_kubernetes(conf), "kubernetes"),
-            PROVIDER_VSPHERE: (lambda conf: _probar_vsphere(conf), "pyvmomi")}
+            PROVIDER_VSPHERE: (lambda conf: _probar_vsphere(conf), "pyvmomi"),
+            PROVIDER_GCP: (lambda conf: _probar_gcp(conf), "google-cloud-compute")}
 
 
 def run_discovery_for_provider(db: Session, provider: CMDBDiscoveryProvider,

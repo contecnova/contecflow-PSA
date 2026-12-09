@@ -200,3 +200,5 @@ pywinrm==0.5.0
 kubernetes==36.0.3
 # PENDIENTE 47 (09-12-2026, W2): descubrimiento de vSphere de la CMDB (probado contra vcsim). Sin dependencias.
 pyvmomi==9.1.2.0
+# PENDIENTE 47 (09-12-2026, W2): descubrimiento de GCP de la CMDB (probado con doble HTTP fiel). Se importa al usarlo.
+google-cloud-compute==1.59.0

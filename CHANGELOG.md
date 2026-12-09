@@ -346,6 +346,11 @@ código listo para meter la credencial. Tabla medida en
   la CA de la empresa (`ca_cert` en la conexión, guardada cifrada) en vez de desactivar la verificación. La prueba de
   conexión (`POST /sd/cmdb/discovery/providers/{id}/test`) vale ya para vSphere. `pyvmomi` entra en
   `requirements.txt`. En el CI de un host, `cpu_model` es ahora el modelo de CPU (antes, los hercios).
+- **Descubrimiento de GCP probado con el SDK real contra un doble HTTP fiel** (agente W2; no hay emulador de Compute
+  Engine). El 429 de Google se reintenta (antes el SDK solo reintentaba el 503 y el descubrimiento fallaba entero), con
+  `CONECTOR_REINTENTOS` y `CONECTOR_ESPERA_MAXIMA_SEGUNDOS`; las páginas son de `CONECTOR_TAM_PAGINA`; la credencial
+  pide solo el alcance de lectura (`compute.readonly`); hay prueba de conexión (una instancia); `api_endpoint`
+  opcional para un endpoint privado. `google-cloud-compute` entra en `requirements.txt`.
 
 ## «Del ticket al PR» con GitLab completo y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)
 
