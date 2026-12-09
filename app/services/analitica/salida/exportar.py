@@ -56,22 +56,54 @@ _TIPO_MIME = {
 _ANCHO_MAXIMO = 60
 
 
-def csv_texto(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], *, delimitador: str = ",",
-              entrecomillar: bool = False, neutralizar: bool = True) -> str:
+#: Valores admitidos de `CSV_SEPARADOR` (además de `auto`).
+_SEPARADORES_CSV = {",": ",", ";": ";", "tab": "\t"}
+
+
+def formato_csv(idioma: Optional[str] = None) -> tuple[str, str]:
+    """`(separador, coma decimal)` del CSV para `idioma` (o el de la petición, o `DEFAULT_LANGUAGE`).
+
+    PENDIENTE 55 [A3]: antes, siempre `,` y punto decimal: en un Excel en castellano, alemán o francés
+    todo caía en la primera columna y los importes se leían como texto. Con `CSV_SEPARADOR=auto` (defecto)
+    el separador es `;` donde la coma es decimal y `,` donde no; `,`, `;` o `tab` lo fijan. Con separador
+    `,` los decimales van siempre con punto (si no, cada importe quedaría partido o entre comillas).
+    """
+    from app.core.config import settings
+    from app.core.idioma_de_la_peticion import actual
+    from app.services.formato_regional import separador_decimal
+    coma = separador_decimal(idioma or actual())
+    ajuste = (getattr(settings, "CSV_SEPARADOR", "auto") or "auto").strip().lower()
+    separador = _SEPARADORES_CSV.get(ajuste) or (";" if coma == "," else ",")
+    return separador, ("." if separador == "," else coma)
+
+
+def _numero_regional(valor: Any, coma: str) -> Any:
+    if coma == "." or isinstance(valor, bool) or not isinstance(valor, (float, Decimal)):
+        return valor
+    return str(valor).replace(".", coma)
+
+
+def csv_texto(cabecera: Sequence[str], filas: Iterable[Sequence[Any]], *, delimitador: Optional[str] = None,
+              entrecomillar: bool = False, neutralizar: bool = True, idioma: Optional[str] = None) -> str:
     """El CSV como TEXTO (sin BOM): para quien lo devuelve dentro de un JSON o de una respuesta propia.
 
-    Es el ÚNICO `csv.writer` del servidor (D-22). `delimitador` y `entrecomillar` (todo entre
-    comillas) cubren los CSV de interfaz con otros programas (asientos al ERP, informes de
-    presupuestos). `neutralizar=False` SOLO para quien ya neutralizó sus columnas de texto y
-    pasa números ya formateados como texto (`"-12.50"` no debe llevar comilla delante).
+    Es el ÚNICO `csv.writer` del servidor (D-22). Sin `delimitador`, separador y coma decimal regionales
+    (`formato_csv`); con él (CSV de interfaz con otros programas: asientos al ERP, informes de
+    presupuestos) se respeta tal cual y los números no se tocan. `entrecomillar`: todo entre comillas
+    (el resto, solo lo que lo necesita: separador, comillas o saltos de línea). `neutralizar=False` SOLO
+    para quien ya neutralizó sus columnas de texto y pasa números ya formateados como texto (`"-12.50"`
+    no debe llevar comilla delante).
     """
+    coma = "."
+    if delimitador is None:
+        delimitador, coma = formato_csv(idioma)
     salida = io.StringIO()
     escritor = csv.writer(salida, delimiter=delimitador,
                           quoting=csv.QUOTE_ALL if entrecomillar else csv.QUOTE_MINIMAL)
     proteger = fila_segura if neutralizar else list
     escritor.writerow(proteger(cabecera))
     for fila in filas:
-        escritor.writerow(proteger(fila))
+        escritor.writerow([_numero_regional(v, coma) for v in proteger(fila)])
     return salida.getvalue()
 
 

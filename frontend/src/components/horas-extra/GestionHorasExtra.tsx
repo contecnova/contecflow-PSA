@@ -16,7 +16,7 @@ import {
 import { useAuth } from '../../context/AuthContext'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA } from '../../utils/periodo'
-import { downloadBlob } from '../../utils/helpers'
+import { descargarCsv } from '../../utils/csv'
 import { aCsv } from './logica'
 import { AvisoDeError, EstadoHeBadge, fecha, fechaHora, franja, horas, useTh } from './comun'
 
@@ -119,7 +119,7 @@ function ParaNomina() {
       filas.map(l => [l.persona, l.fecha, th(`tipo_${l.tipo}`), l.horas_autorizadas, l.horas_reales, l.factor, l.horas_ponderadas,
         l.liquidacion?.referencia ?? '', l.liquidacion?.en ?? '']),
     )
-    downloadBlob(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8;' }), `horas_extra_nomina_${periodo.fechas.desde}_${periodo.fechas.hasta}.csv`)
+    descargarCsv(csv, `horas_extra_nomina_${periodo.fechas.desde}_${periodo.fechas.hasta}.csv`)
   }
   return (
     <>

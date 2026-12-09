@@ -903,6 +903,9 @@ class Settings(
     OVERTIME_LEGAL_ANNUAL_CAP_HOURS: float = Field(default=80.0, env="OVERTIME_LEGAL_ANNUAL_CAP_HOURS")
     # Filas máximas de una exportación CSV del constructor de informes (revisión 2026-11).
     REPORT_EXPORT_MAX_ROWS: int = Field(default=100000, env="REPORT_EXPORT_MAX_ROWS")
+    # Separador de los CSV descargados (PENDIENTE 55 [A3]): `auto` (`;` y coma decimal donde la coma
+    # es decimal; `,` y punto en en/zh) o fijo `,`/`;`/`tab` (`exportar.formato_csv`).
+    CSV_SEPARADOR: str = Field(default="auto", env="CSV_SEPARADOR")
 
     # Periodo libre en informes (16-11-2026, `app/core/periodo.py`). Ajustes en
     # caliente del grupo `informes`: rango máximo que se puede pedir, puntos

@@ -104,11 +104,5 @@ export function reglasQueEncajan(explicacion: PoliticaExplicada[] | null | undef
     .map(p => ({ politica: p.politica, reglas: p.reglas.filter(r => r.cumple).map(r => r.regla) }))
 }
 
-/** Un CSV (coma, comillas dobles cuando hace falta, fin de línea CRLF). */
-export function aCsv(cabecera: string[], filas: Array<Array<string | number | null | undefined>>): string {
-  const celda = (v: string | number | null | undefined) => {
-    const s = v === null || v === undefined ? '' : String(v)
-    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-  }
-  return [cabecera, ...filas].map(f => f.map(celda).join(',')).join('\r\n')
-}
+/** El CSV común (PENDIENTE 55: separador y coma decimal del idioma). */
+export { aCsv } from '../../utils/csv'

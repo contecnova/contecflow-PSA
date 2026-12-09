@@ -72,6 +72,11 @@ _SEPARADORES = {
 }
 
 
+def separador_decimal(idioma: Optional[str] = None) -> str:
+    """La coma decimal del idioma (CLDR): `,` en es/de/fr/it/pt/pl/nl…, `.` en en/zh/ja."""
+    return _SEPARADORES.get(_corto(idioma) or _corto(settings.DEFAULT_LANGUAGE) or "en", (",", "."))[1]
+
+
 def formatear_importe(valor: Any, simbolo: str, decimales: int = 0, idioma: Optional[str] = None) -> str:
     """`1234.6` → `"1.235 €"` en castellano, `"1,235 €"` en inglés. `None` → `"—"`.
 

@@ -139,3 +139,39 @@ def test_migracion_306_sube_y_baja_en_sqlite():
         m.downgrade()
         m.downgrade()                                                     # idempotente
         assert columnas() == {"id", "graph_json", "rules_json"}
+
+
+# ── CSV regional ──────────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("idioma,separador,esperado", [
+    ("es", ";", "nombre;importe\r\nA;1234,5\r\n"),
+    ("de", ";", "nombre;importe\r\nA;1234,5\r\n"),
+    ("en", ",", "nombre,importe\r\nA,1234.5\r\n"),
+    ("zh", ",", "nombre,importe\r\nA,1234.5\r\n"),
+])
+def test_csv_con_separador_y_coma_decimal_del_idioma(monkeypatch, idioma, separador, esperado):
+    from app.core.config import settings
+    from app.services.analitica.salida.exportar import csv_texto, formato_csv
+    monkeypatch.setattr(settings, "CSV_SEPARADOR", "auto", raising=False)
+    assert formato_csv(idioma)[0] == separador
+    assert csv_texto(["nombre", "importe"], [["A", 1234.5]], idioma=idioma) == esperado
+
+
+def test_csv_con_separador_fijo_por_ajuste_y_explicito(monkeypatch):
+    from app.core.config import settings
+    from app.services.analitica.salida.exportar import csv_texto
+    monkeypatch.setattr(settings, "CSV_SEPARADOR", ",", raising=False)
+    # Con coma de separador, los decimales con punto (si no, el importe se partiría).
+    assert csv_texto(["a", "b"], [["x;y", 1.5]], idioma="es") == "a,b\r\nx;y,1.5\r\n"
+    monkeypatch.setattr(settings, "CSV_SEPARADOR", "tab", raising=False)
+    assert csv_texto(["a"], [[2.5]], idioma="es") == "a\r\n2,5\r\n"
+    # Un separador explícito (CSV de interfaz) no se toca, ni los números.
+    assert csv_texto(["a", "b"], [["1", 2.5]], delimitador=";", idioma="es") == "a;b\r\n1;2.5\r\n"
+
+
+def test_csv_escapa_el_separador_y_neutraliza_formulas(monkeypatch):
+    from app.core.config import settings
+    from app.services.analitica.salida.exportar import csv_texto
+    monkeypatch.setattr(settings, "CSV_SEPARADOR", "auto", raising=False)
+    salida = csv_texto(["t", "n"], [["uno; dos", -3.25], ["=HYPERLINK()", 0]], idioma="es")
+    assert salida == 't;n\r\n"uno; dos";-3,25\r\n\'=HYPERLINK();0\r\n'

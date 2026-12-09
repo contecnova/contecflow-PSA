@@ -3,7 +3,8 @@
  * Troceado de ApprovalsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
 import { type CSSProperties, useId, useState } from 'react'
-import { downloadBlob, extractErr } from '../../utils/helpers'
+import { extractErr } from '../../utils/helpers'
+import { aCsv, descargarCsv } from '../../utils/csv'
 import { useTono } from '../../hooks/useOrgSettings'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation } from '@tanstack/react-query'
@@ -113,22 +114,19 @@ function exportBottlenecksCSV(t: T, items: BottleneckItem[], recommendations: Re
   const recHeader = [t('approvals.cb_prioridad'), t('approvals.cb_titulo'), t('approvals.cb_accion'), t('approvals.cb_porque')]
   const recRows = recommendations.map(r => [r.priority, r.title, r.action, r.why])
 
-  const escape = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-  const toCSV = (hdr: unknown[], data: unknown[][]) => [hdr, ...data].map(r => r.map(escape).join(',')).join('\n')
 
   const label = workflowFilterName ? t('approvals.cb_flujo_nombre', { nombre: workflowFilterName }) : t('approvals.todos_los_flujos')
   const content = [
     `# ${t('approvals.cb_titulo_csv', { ambito: label, periodo })}`,
     '',
     `## ${t('approvals.cb_seccion_pasos')}`,
-    toCSV(header, rows),
+    aCsv(header, rows),
     '',
     `## ${t('approvals.cb_seccion_recomendaciones')}`,
-    toCSV(recHeader, recRows),
-  ].join('\n')
+    aCsv(recHeader, recRows),
+  ].join('\r\n')
 
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })
-  downloadBlob(blob, `bottlenecks_${new Date().toISOString().slice(0, 10)}.csv`)
+  descargarCsv(content, `bottlenecks_${new Date().toISOString().slice(0, 10)}.csv`)
 }
 
 export function WorkflowBottlenecksTab() {

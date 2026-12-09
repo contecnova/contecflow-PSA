@@ -71,6 +71,6 @@ describe('franjas, reglas y CSV', () => {
     ])).toEqual([{ politica: 'Máximo legal', reglas: ['80 h/año'] }])
   })
   it('CSV con comillas cuando hace falta', () => {
-    expect(aCsv(['a', 'b'], [['x,y', 'di "hola"'], [1, null]])).toBe('a,b\r\n"x,y","di ""hola"""\r\n1,')
+    expect(aCsv(['a', 'b'], [['x,y', 'di "hola"'], [1, null]], { separador: ',', coma: '.' })).toBe('a,b\r\n"x,y","di ""hola"""\r\n1,')
   })
 })

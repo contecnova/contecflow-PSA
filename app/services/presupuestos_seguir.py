@@ -446,7 +446,7 @@ def exportar_csv(db: Session, b: Budget) -> str:
     # signo, que el común no debe marcar como fórmula.
     from app.services.analitica.salida.exportar import csv_texto
     return csv_texto(["mes", "tipo", "plan", "real", "comprometido", "prevision", "cerrado"], filas,
-                     entrecomillar=True, neutralizar=False)
+                     delimitador=",", entrecomillar=True, neutralizar=False)  # formato fijo de interfaz (importes en texto con punto)
 
 
 # ── Pedidos y control presupuestario ──────────────────────────────────────────

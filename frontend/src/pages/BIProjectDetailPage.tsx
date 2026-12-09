@@ -22,7 +22,8 @@ import { Button, EmptyState, EstadoDeError, KpiCard, SelectorDePeriodo, Spinner,
 import { useAppT } from '../i18n/AppLangContext'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo, type ParamsPeriodoApi } from '../utils/periodo'
-import { downloadBlob, fmtNumber, fmtPct } from '../utils/helpers'
+import { fmtNumber, fmtPct } from '../utils/helpers'
+import { aCsvDeObjetos, descargarCsv } from '../utils/csv'
 import './BIProjectDetailPage.css'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -46,29 +47,6 @@ type AnalyticsRow = {
 type FilterOptions = Partial<OpcionesDeFiltroAnalitico>
 
 type MemberRow = AnalyticsRow & { userId?: string | number }
-
-function toCsv(rows: Array<Record<string, unknown>>): string {
-  if (!rows || !rows.length) return ''
-  const keys = Array.from(rows.reduce((acc, row) => {
-    Object.keys(row || {}).forEach((k) => acc.add(k))
-    return acc
-  }, new Set<string>()))
-  const esc = (v: unknown) => {
-    if (v == null) return ''
-    const s = String(v)
-    if (s.includes(',') || s.includes('"') || s.includes('\n')) return `"${s.replace(/"/g, '""')}"`
-    return s
-  }
-  const head = keys.join(',')
-  const body = rows.map((r) => keys.map((k) => esc(r[k])).join(',')).join('\n')
-  return `${head}\n${body}`
-}
-
-function downloadCsv(content: string, filename: string): void {
-  if (!content) return
-  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' })
-  downloadBlob(blob, filename)
-}
 
 /**
  * Imprime solo `node` en la propia página (23-11-2026, auditoría 04 M11 y 05
@@ -229,13 +207,13 @@ export default function BIProjectDetailPage(): JSX.Element {
   const selectedMember = membersWithUserId.find((m) => m.userId === selectedUserId)
 
   const handleExportMembersCsv = () => {
-    const csv = toCsv(membersWithUserId.map((m) => ({ persona: m.label || '', horas: Number(m.value || 0).toFixed(1) })))
-    downloadCsv(csv, `bi_project_${projectId}_miembros_${new Date().toISOString().slice(0, 10)}.csv`)
+    const csv = aCsvDeObjetos(membersWithUserId.map((m) => ({ persona: m.label || '', horas: Math.round(Number(m.value || 0) * 10) / 10 })))
+    if (csv) descargarCsv(csv, `bi_project_${projectId}_miembros_${new Date().toISOString().slice(0, 10)}.csv`)
   }
 
   const handleExportTrendCsv = () => {
-    const csv = toCsv(compareChart.map((r) => ({ semana: r.label, persona_horas: r.persona.toFixed(1), media_equipo_horas: r.mediaEquipo.toFixed(1) })))
-    downloadCsv(csv, `bi_project_${projectId}_tendencia_${selectedUserId || 'equipo'}_${new Date().toISOString().slice(0, 10)}.csv`)
+    const csv = aCsvDeObjetos(compareChart.map((r) => ({ semana: r.label, persona_horas: Math.round(r.persona * 10) / 10, media_equipo_horas: Math.round(r.mediaEquipo * 10) / 10 })))
+    if (csv) descargarCsv(csv, `bi_project_${projectId}_tendencia_${selectedUserId || 'equipo'}_${new Date().toISOString().slice(0, 10)}.csv`)
   }
 
   const handleExportPdf = () => {

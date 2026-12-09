@@ -29,6 +29,7 @@ import {
   type ReportConfig,
 } from './compartido'
 import { ChartRenderer, SummaryBar, TablaDeMetrica } from './graficos'
+import { aCsvDeObjetos, descargarCsv } from '../../utils/csv'
 
 // ── Report panel ──────────────────────────────────────────────────────────────
 export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMetric?: string; initialChart?: string; onSave?: (config: ReportConfig) => void }) {
@@ -209,10 +210,8 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
                 </div>
               )}
               <Button size="sm" variant="secondary" icon={<Download />} onClick={() => {
-                // Revisión 2026-11: cada valor entre comillas (una coma o un salto de línea rompían las columnas).
-                const celda = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-                const csv = [Object.keys(result.rows[0] || {}).map(celda).join(','), ...result.rows.map(r => Object.values(r).map(celda).join(','))].join('\n')
-                const a = document.createElement('a'); a.href = 'data:text/csv,' + encodeURIComponent(csv); a.download = `${metric}.csv`; a.click()
+                // PENDIENTE 55: el CSV común (separador y coma decimal del idioma; comillas cuando hacen falta).
+                descargarCsv(aCsvDeObjetos(result.rows as Array<Record<string, unknown>>), `${metric}.csv`)
               }}>CSV</Button>
               <Button size="sm" variant="secondary" icon={<Image />} onClick={() => {
                 const el = document.querySelector('.recharts-wrapper') || document.querySelector('[data-chart]')
