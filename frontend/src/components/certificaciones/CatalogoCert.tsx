@@ -2,7 +2,8 @@
  * Biblioteca de marcos y controles (§3.1): un control implantado una vez cuenta para todas las
  * normas que lo exigen. Muestra la descripción propia y, si la empresa lo importó con su
  * licencia, el texto oficial; marca lo afectado por un cambio de versión. Administración:
- * validación del contenido, sembrar/poner al día e importar el texto oficial (CSV o JSON).
+ * validación del contenido, sembrar/poner al día e importar el texto oficial (CSV o JSON pegado, o
+ * un fichero `.csv`/`.txt`/`.json` que el servidor valida en tamaño y tipo: PENDIENTE 39).
  *
  * 30-11-2026 (Biblioteca editable, docs/CERTIFICACIONES.md §3.1.1): con
  * `certificaciones.administrar` se crean, editan, desactivan y reactivan marcos y controles, y se
@@ -25,6 +26,10 @@ import { extractErr } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Control, Correspondencia, Marco } from '../../services/api/certificaciones'
 import { etiquetaNivel, nombreDeMarco, useNombreDeMarco } from './comun'
+import { SelectorDeFichero } from '../documentos/comun'
+
+/** Tipos de fichero que ofrece el diálogo para el texto oficial (el servidor valida con su perfil `TEXT_IMPORT`). */
+const TIPOS_DE_TEXTO_OFICIAL = '.csv,.txt,.json,text/csv,text/plain,application/json'
 
 type Origen = 'todos' | 'plataforma' | 'propio'
 
@@ -406,13 +411,15 @@ function FormCorrespondencia({ control, marcos, correspondencia, onClose }: {
   )
 }
 
-/** CSV `marco;id_control;texto_oficial[;id_control_nuevo]` o JSON `[{marco, id_control, texto_oficial, id_control_nuevo}]`. */
+/** CSV `marco;id_control;texto_oficial[;id_control_nuevo]` o JSON `[{marco, id_control, texto_oficial, id_control_nuevo}]`,
+ *  pegado o desde un fichero (PENDIENTE 39: lo lee y valida el servidor; nada del fichero se ejecuta). */
 function ImportarTexto({ onClose }: { onClose: () => void }) {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
   const [texto, setTexto] = useState('')
   const [titular, setTitular] = useState('')
+  const [fichero, setFichero] = useState<File | null>(null)
   const filas = (): Record<string, unknown>[] => {
     const s = texto.trim()
     if (s.startsWith('[')) return JSON.parse(s) as Record<string, unknown>[]
@@ -423,19 +430,21 @@ function ImportarTexto({ onClose }: { onClose: () => void }) {
     })
   }
   const importar = useMutation({
-    mutationFn: () => certApi.importarTexto(filas(), { titular }),
+    mutationFn: () => (fichero ? certApi.importarTextoDeFichero(fichero, titular) : certApi.importarTexto(filas(), { titular })),
     onSuccess: r => { qc.invalidateQueries({ queryKey: CLAVES_CERT.todo });
       toast.success(t('cert.importado', { a: r.actualizados, r: r.renombrados, s: r.sin_casar.length })); onClose() },
     onError: e => toast.error(extractErr(e)),
   })
   return (
     <Modal open title={t('cert.importar_texto')} subtitle={t('cert.importar_texto_ayuda')} onClose={onClose} size="lg"
-      cambiosSinGuardar={!!texto}>
+      cambiosSinGuardar={!!texto || !!fichero}>
       <div className="u-stack-12">
         <Textarea label={t('cert.licencia_titular')} value={titular} rows={1} onChange={e => setTitular(e.target.value)} />
-        <Textarea label={t('cert.contenido_a_importar')} value={texto} rows={12} onChange={e => setTexto(e.target.value)} />
+        <SelectorDeFichero fichero={fichero} onFichero={setFichero} etiqueta={t('cert.elegir_fichero_texto')}
+          accept={TIPOS_DE_TEXTO_OFICIAL} />
+        {!fichero && <Textarea label={t('cert.contenido_a_importar')} value={texto} rows={12} onChange={e => setTexto(e.target.value)} />}
         <PieDeModal>
-          <Button disabled={!texto.trim()} loading={importar.isPending} onClick={() => importar.mutate()}>{t('cert.importar')}</Button>
+          <Button disabled={!fichero && !texto.trim()} loading={importar.isPending} onClick={() => importar.mutate()}>{t('cert.importar')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
         </PieDeModal>
       </div>

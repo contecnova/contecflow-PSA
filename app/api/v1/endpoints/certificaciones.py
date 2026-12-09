@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Any, Callable, Optional
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -30,7 +30,7 @@ from app.db.session import sesion_de_sistema
 from app.models.user import User
 from app.services.certificaciones import (
     catalogo, certificados, comun, evidencias, externos, generacion, nis2, panel, programas,
-    proveedores, rgpd,
+    proveedores, rgpd, texto_oficial,
 )
 from app.services.certificaciones.traduccion import idioma_de_cabeceras, traducir_cuerpo_json
 
@@ -195,7 +195,7 @@ class ControlNuevoIn(ControlIn):
 
 
 class TextoOficialIn(BaseModel):
-    filas: list[dict[str, Any]] = Field(default_factory=list, max_length=5000)
+    filas: list[dict[str, Any]] = Field(default_factory=list, max_length=texto_oficial.MAX_FILAS)
     licencia: Optional[dict[str, Any]] = None
 
 
@@ -448,6 +448,20 @@ def validacion(current_user: User = Depends(requiere_capacidad("certificaciones.
 def importar_texto(payload: TextoOficialIn, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
     return _ok(catalogo.importar_texto_oficial(db, current_user, payload.filas, payload.licencia))
+
+
+@router.post("/catalogo/texto-oficial/fichero", summary="Importar el texto oficial con licencia desde un fichero")
+def importar_texto_de_fichero(fichero: UploadFile = File(...), titular: str = Form("", max_length=300),
+                              db: Session = Depends(get_db),
+                              current_user: User = Depends(requiere_capacidad("certificaciones.administrar"))):
+    """PENDIENTE 39: CSV, TXT o JSON con el tope de tamaño de la empresa y el perfil `TEXT_IMPORT`
+    (extensión, MIME y bytes reales); el contenido se lee como datos, nunca se ejecuta."""
+    from app.api.auditorias_ficheros import leer_con_tope
+    from app.core.uploads import UploadProfile, validate_upload
+    contenido = leer_con_tope(db, comun.org_de(current_user), fichero)
+    validate_upload(fichero.filename or "", fichero.content_type or "", contenido, UploadProfile.TEXT_IMPORT)
+    licencia = {"titular": titular.strip()} if titular.strip() else None
+    return _ok(texto_oficial.importar_fichero(db, current_user, fichero.filename or "", contenido, licencia))
 
 
 @router.get("/plantillas", summary="Plantillas de programa con sus parámetros de alcance")

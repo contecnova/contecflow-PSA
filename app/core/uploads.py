@@ -94,6 +94,9 @@ class UploadProfile(enum.Enum):
     # el catálogo aprobado sin SVG (puede llevar script) y con los formatos de
     # voz y vídeo de los móviles (17-11-2026).
     CHANNEL = "channel"
+    # Importación de textos (PENDIENTE 39, 09-12-2026: texto oficial de una norma): solo texto plano,
+    # CSV o JSON. Se leen como datos (nunca se ejecuta nada del fichero) y sin hojas de cálculo ni XML.
+    TEXT_IMPORT = "text_import"
 
 
 _CHANNEL_MIME = (ALLOWED_MIME_TYPES - {"image/svg+xml"}) | {
@@ -112,6 +115,7 @@ _PROFILE_MIME: dict[UploadProfile, set[str]] = {
         "text/csv", "text/plain", "application/vnd.ms-excel", "application/json", "application/xml", "text/xml",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     },
+    UploadProfile.TEXT_IMPORT: {"text/csv", "text/plain", "application/json", "application/vnd.ms-excel"},
 }
 
 _PROFILE_EXT: dict[UploadProfile, set[str]] = {
@@ -122,6 +126,7 @@ _PROFILE_EXT: dict[UploadProfile, set[str]] = {
     UploadProfile.PDF_ONLY: {".pdf"},
     UploadProfile.CSV_IMPORT: {".csv", ".txt"},
     UploadProfile.DATA_IMPORT: {".csv", ".txt", ".json", ".xml", ".xlsx", ".xls"},
+    UploadProfile.TEXT_IMPORT: {".csv", ".txt", ".json"},
 }
 
 # Topes por perfil, en MB. El global sale de settings.MAX_FILE_SIZE_MB para que

@@ -2,10 +2,12 @@
  * Auditorías, hallazgos y acciones correctivas (§3.5). Cada acción (CAPA) nace como tarea del
  * proyecto del programa. Segregación: quien corrigió un hallazgo no lo cierra y quien hizo una
  * acción no verifica su eficacia (el servidor responde 403 con su código).
+ * PENDIENTE 39 (09-12-2026): cada auditoría abre su plan, agenda y muestras (`PlanDeAuditoriaCert`),
+ * editables con `certificaciones.auditar` mientras no esté cerrada.
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCheck, ClipboardList, Plus, Search, Wrench } from 'lucide-react'
+import { CalendarClock, CheckCheck, ClipboardList, Plus, Search, Wrench } from 'lucide-react'
 import { Button, Card, DateInput, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -16,6 +18,7 @@ import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Accion, Auditoria, Hallazgo } from '../../services/api/certificaciones'
 import { Estado, useNombreDeMarco } from './comun'
+import PlanDeAuditoriaCert from './PlanDeAuditoriaCert'
 import type { PropsDePestana } from './comun'
 
 const TIPOS = ['interna', 'certificacion_f1', 'certificacion_f2', 'seguimiento', 'renovacion', 'cliente', 'regulatoria']
@@ -37,6 +40,7 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
     queryFn: () => certApi.hallazgos(programaId || undefined) })
   const [nueva, setNueva] = useState(false)
   const [hallazgoDe, setHallazgoDe] = useState<Auditoria | null>(null)
+  const [planDe, setPlanDe] = useState<Auditoria | null>(null)
   const [accionDe, setAccionDe] = useState<Hallazgo | null>(null)
   const ok = () => { qc.invalidateQueries({ queryKey: CLAVES_CERT.todo }); toast.success(t('cert.guardado')) }
   const mal = (e: unknown) => toast.error(extractErr(e))
@@ -64,9 +68,11 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
                 opciones={ESTADOS.map(e => ({ valor: e, etiqueta: t(`cert.estado_${e}`) }))} />
             : <Estado valor={a.estado} />) },
           { key: 'hallazgos_abiertos', label: t('cert.hallazgos_abiertos'), alinear: 'derecha' },
-          { key: 'acciones', label: t('cert.acciones'), sortable: false, render: (_v, a) => (auditar
-            ? <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setHallazgoDe(a)}>{t('cert.hallazgo_nuevo')}</Button>
-            : null) },
+          { key: 'acciones', label: t('cert.acciones'), sortable: false, render: (_v, a) => (
+            <div className="cert-acciones">
+              <Button size="sm" variant="secondary" icon={<CalendarClock />} onClick={() => setPlanDe(a)}>{t('cert.plan_agenda_muestras')}</Button>
+              {auditar && <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setHallazgoDe(a)}>{t('cert.hallazgo_nuevo')}</Button>}
+            </div>) },
         ]} />
       <Card>
         <h3 className="cert-bloque__titulo"><ClipboardList size={16} aria-hidden />{t('cert.hallazgos_y_capa')}</h3>
@@ -115,6 +121,7 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
         </div>
       </Card>
       {nueva && <NuevaAuditoria programaId={programaId} onClose={() => setNueva(false)} />}
+      {planDe && <PlanDeAuditoriaCert auditoria={planDe} editable={auditar} onClose={() => setPlanDe(null)} />}
       {hallazgoDe && <NuevoHallazgo auditoria={hallazgoDe} onClose={() => setHallazgoDe(null)} />}
       {accionDe && <NuevaAccion hallazgo={accionDe} onClose={() => setAccionDe(null)} />}
     </div>

@@ -258,6 +258,13 @@ falta alguno). La auditoría común alimenta `registro_auditoria_inmutable` (mis
 respalda los controles de privacidad. La recertificación (`access_review_campaign`) ya era evidencia
 (`recertificacion_accesos`).
 
+PENDIENTE 39 (09-12-2026): la importación del texto oficial desde fichero (`certificaciones.administrar`) queda en la
+cadena (`IMPORT texto_oficial`, con nombre, bytes y huella SHA-256 del fichero en la licencia) y la edición de la agenda
+y las muestras de una auditoría (`certificaciones.auditar`; bloqueada si está cerrada) guarda su antes y después en
+`UPDATE auditoria`. RGPD: «participantes» de la agenda es texto libre sin enlace a la persona (la pantalla pide puestos
+o áreas); retención y bloqueo legal, los de la auditoría. BPM: sin cambio de proceso (`cert_audit_capa` ya tenía el
+paso «muestras»).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

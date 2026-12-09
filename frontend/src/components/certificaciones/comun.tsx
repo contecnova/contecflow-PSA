@@ -22,7 +22,9 @@ const TONO: Record<string, StatusBadgeKind> = {
   hecha: 'info', verificada: 'success', vigente: 'success', suspendido: 'warning', retirado: 'neutral',
   caducado_cert: 'danger', cumplido: 'success', tarde: 'orange', vencido: 'danger', nc_mayor: 'danger',
   nc_menor: 'orange', observacion: 'warning', oportunidad: 'info', planificada: 'neutral', informe: 'warning',
-  cerrada: 'success', borrador: 'neutral', certificado: 'success', aceptable: 'success',
+  cerrada: 'success', borrador: 'neutral',
+  // PENDIENTE 39: estados de las muestras pedidas en una auditoría.
+  muestra_pedida: 'warning', muestra_entregada: 'info', muestra_revisada: 'success', certificado: 'success', aceptable: 'success',
   con_condiciones: 'warning', no_aceptable: 'danger', pass: 'success', attention: 'danger', info: 'info',
 }
 

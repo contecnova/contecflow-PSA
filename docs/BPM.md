@@ -311,6 +311,8 @@ encuentra procesos de la misma empresa.
   hecha → verificación por otra persona → corregido → cierre por quien no corrigió) e **Incidente notificable NIS2**
   (`nis2_incident`: ticket → significatividad → alerta 24 h → notificación 72 h → intermedios → informe final 1 mes →
   cierre). Textos en `textosLineales/{es,en,zh}.ts`.
+  09-12-2026 (PENDIENTE 39): el paso «muestras» de `cert_audit_capa` ya se registra en la pantalla (agenda y
+  muestras pedidas de cada auditoría, con su estado `pedida → entregada → revisada`); el proceso no cambia.
 - 29-11-2026 (certificar contecflow, [docs/seguridad/ciclo_de_desarrollo_seguro.md](seguridad/ciclo_de_desarrollo_seguro.md)):
   un proceso lineal más (60 sembrados, 44 lineales; categoría `admin`): **Versión del producto: revisión
   independiente → SBOM → firma → despliegue** (`product_release`: cambios en main con prueba general → estado de la

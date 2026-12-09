@@ -91,6 +91,18 @@ id_control_nuevo?}` + datos de la licencia. Se cruza por `id_control` o por `id_
 corrige el identificador (ids de referencia de TISAX ISA 6 y 62443-4-2) **sin perder el enlace**: la semilla lo
 reconoce por `id_semilla`. Solo en el espacio de la empresa; queda auditado con los datos de la licencia.
 
+**Desde fichero** (PENDIENTE 39, 09-12-2026; `POST /catalogo/texto-oficial/fichero`, `certificaciones.administrar`):
+multipart con `fichero` y `titular`. La subida se valida antes de leer nada: tope de tamaño de la empresa
+(`MAX_FILE_SIZE_MB`, el de `/documents/upload`; 413 si se pasa) y perfil `TEXT_IMPORT` de `app/core/uploads.py` (solo
+`.csv`, `.txt` y `.json`; MIME declarado, bytes reales y ejecutables comprobados; 415 si no). El contenido **nunca se
+ejecuta**: se decodifica como UTF-8 y se lee como datos (JSON `[{marco, id_control, texto_oficial?, id_control_nuevo?}]`
+o `{"filas": [...]}`; CSV con `;`, `,` o tabulador, con o sin cabecera), solo se toman esas cuatro columnas como texto
+con su tope y como mucho 5000 filas (`texto_oficial.MAX_FILAS`). Errores con código: `cert_texto_oficial_codificacion`,
+`cert_texto_oficial_formato`, `cert_texto_oficial_demasiadas_filas`. Lo importado sigue el mismo cruce y la auditoría
+`IMPORT texto_oficial` anota en la licencia el nombre del fichero, sus bytes y su huella SHA-256. Servicio:
+`app/services/certificaciones/texto_oficial.py`. La pantalla (Biblioteca › Importar texto oficial) admite el fichero
+o el contenido pegado.
+
 **GRC «Marcos y evidencias»** (`migrar_grc`, dentro de la siembra): los ids de `app/core/marcos_de_cumplimiento.py`
 entran como correspondencias de los marcos `iso27001` y `soc2` (SOC 2 se crea si falta; cada criterio cuelga del
 control común que cubre el mismo requisito de ISO: CC6.1→A.8.5, CC6.2→A.5.18, CC6.3→A.5.15, CC7.2→A.8.16; lo que no
@@ -200,6 +212,17 @@ queda creado (se ve en la auditoría `GENERATE` que no llegó).
 
 ## 7. Auditorías, hallazgos, CAPA, auditores, certificados y NIS2
 
+- **Plan, agenda y muestras** (§3.5; PENDIENTE 39, 09-12-2026): cada auditoría abre en la pantalla
+  (`PlanDeAuditoriaCert.tsx`) su plan, su agenda (fecha, hora de inicio y de fin, tema, lugar, participantes) y las
+  muestras pedidas (control, descripción, referencia y estado `pedida → entregada → revisada`). Se ven con
+  `certificaciones.ver` y se editan con `certificaciones.auditar` por `PATCH /api/v1/auditorias/{id}`. El servidor
+  valida cada fila (`CAMPOS_AGENDA`, `CAMPOS_MUESTRA` en `services/certificaciones/auditorias.py`: tema y descripción
+  obligatorios, fecha ISO, horas `HH:MM` con fin no anterior al inicio, estado de la lista; lo demás se descarta; 422
+  `cert_campo_no_valido` con el campo), no deja cambiarlas en una auditoría **cerrada** (409 `cert_auditoria_cerrada`)
+  y la entrada `UPDATE auditoria` de la cadena lleva el antes y el después de la agenda y las muestras si cambian.
+  RGPD: «participantes» es texto libre (puede llevar nombres): viaja con la auditoría (su misma retención y bloqueo
+  legal), pero no está enlazado con la ficha de la persona, así que la copia y la supresión por persona no lo
+  encuentran; la ayuda de la pantalla y este manual piden poner puestos o áreas, no nombres.
 - **CAPA** (§3.5): cada acción crea una tarea en el proyecto del programa (o en `proyecto_capa_id`); estados
   `abierta → en_curso → hecha → verificada | no_eficaz`. Una NC no se cierra con acciones sin verificar.
 - **Acceso del auditor** (§3.6, decisión 2): exige NDA firmado, independencia declarada y que el periodo caiga en el
@@ -280,7 +303,7 @@ Procesos sembrados (lineales, categoría `admin`, textos en `frontend/src/pages/
 | `GET /panel` | ver |
 | `GET, PUT /config` | administrar |
 | `GET /catalogo/marcos`, `GET /catalogo/controles`, `GET /plantillas` | ver |
-| `PATCH /catalogo/controles/{id}`, `POST /catalogo/correspondencias/{id}/revisada`, `POST /catalogo/sembrar`, `GET /catalogo/validacion`, `POST /catalogo/texto-oficial` | administrar |
+| `PATCH /catalogo/controles/{id}`, `POST /catalogo/correspondencias/{id}/revisada`, `POST /catalogo/sembrar`, `GET /catalogo/validacion`, `POST /catalogo/texto-oficial`, `POST /catalogo/texto-oficial/fichero` (09-12-2026) | administrar |
 | `POST /catalogo/marcos`, `PATCH` y `DELETE /catalogo/marcos/{id}`, `POST /catalogo/controles`, `POST /catalogo/controles/{id}/correspondencias`, `PATCH` y `DELETE /catalogo/correspondencias/{id}` (30-11-2026, §3.1.1) | administrar |
 | `GET /programas`, `GET /programas/{id}`, `GET /programas/{id}/aplicabilidad`, `GET /programas/{id}/matriz` | ver |
 | `GET /programas/contecflow` · `POST /programas/contecflow` (§14) | ver · gestionar |
@@ -310,9 +333,8 @@ Procesos sembrados (lineales, categoría `admin`, textos en `frontend/src/pages/
   periodos común y zonas y conductos en la CMDB**: carencias grandes del producto, medidas el 29-11-2026 y creadas
   como tareas del programa «contecflow como proveedor» (§14). El registro de lo que hace el superadmin, la
   exportación a SIEM, el aviso a clientes, el SBOM y las versiones firmadas ya están hechos.
-- **Importación del texto oficial desde fichero**: la pantalla admite CSV o JSON pegado; no hay subida de fichero.
-- **Edición de la agenda y las muestras de una auditoría en la pantalla**: la API las admite (`agenda`, `muestras`);
-  la pantalla muestra el plan.
+- La importación del texto oficial desde fichero y la edición de la agenda y las muestras de una auditoría en la
+  pantalla ya están hechas (PENDIENTE 39, 09-12-2026: §3.1 «Desde fichero» y §3.5 «Plan, agenda y muestras»).
 
 ## 14. Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026)
 

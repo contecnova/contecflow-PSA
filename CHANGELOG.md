@@ -41,6 +41,21 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Pendiente de decisión:** las plantillas BPM globales (sin empresa) frente a las versiones, que exigen empresa
   (docs/BPM.md §13).
 
+## Certificaciones: texto oficial desde fichero; agenda y muestras en pantalla (PENDIENTE 39, 09-12-2026; sin migración)
+
+- **Antes:** el texto oficial con licencia solo se importaba pegando CSV o JSON; la agenda y las muestras de una
+  auditoría se aceptaban por la API sin validar (cualquier lista) y la pantalla solo enseñaba el plan; la auditoría
+  del cambio solo guardaba estado y conclusión.
+- **Ahora:** `POST /api/v1/certificaciones/catalogo/texto-oficial/fichero` (`certificaciones.administrar`) con subida
+  validada (tope de tamaño de la empresa, perfil nuevo `TEXT_IMPORT`: `.csv`, `.txt` y `.json`, MIME y bytes reales;
+  ejecutables fuera) y contenido leído como datos, nunca ejecutado; la licencia queda en la cadena con el nombre, los
+  bytes y la huella SHA-256 del fichero. La pantalla de cada auditoría abre «Plan, agenda y muestras»: se ve con
+  `certificaciones.ver` y se edita con `certificaciones.auditar`; el servidor valida cada fila, rechaza cambios en una
+  auditoría cerrada (409 `cert_auditoria_cerrada`) y la cadena guarda el antes y el después. Textos es/en/zh.
+  Manual: [docs/CERTIFICACIONES.md](docs/CERTIFICACIONES.md) §3 y §7.
+- **Ojo:** `agenda` y `muestras` enviadas por la API ya no admiten cualquier objeto: campos conocidos (lo demás se
+  descarta), `tema`/`descripcion` obligatorios y estado de muestra `pedida|entregada|revisada` (422 si no).
+
 ## Retirada de lo que se mantenía por compatibilidad (PENDIENTE 33, 08-12-2026; migración 271)
 
 - **Antes:** 91 parejas método+ruta `deprecated` seguían respondiendo «una versión» (D-08, D-11, Auditorías F6), más el

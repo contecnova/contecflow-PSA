@@ -262,17 +262,19 @@ export function IconoDeFichero({ mime, nombre }: { mime?: string | null; nombre?
 }
 
 /** Botón «Elegir fichero» con el nombre elegido al lado (input nativo oculto, con nombre accesible). */
-export function SelectorDeFichero({ fichero, onFichero, etiqueta, disabled }: {
+export function SelectorDeFichero({ fichero, onFichero, etiqueta, disabled, accept }: {
   fichero: File | null
   onFichero: (f: File | null) => void
   etiqueta: string
   disabled?: boolean
+  /** Tipos que ofrece el diálogo del sistema (el servidor valida igual). */
+  accept?: string
 }) {
   const { t } = useAppLang()
   const ref = useRef<HTMLInputElement | null>(null)
   return (
     <div className="doc-fichero">
-      <input ref={ref} type="file" className="u-sr-only" aria-label={etiqueta} disabled={disabled}
+      <input ref={ref} type="file" className="u-sr-only" aria-label={etiqueta} disabled={disabled} accept={accept}
         onChange={e => onFichero(e.target.files?.[0] ?? null)} />
       <Button variant="secondary" icon={<Paperclip />} onClick={() => ref.current?.click()} disabled={disabled}>
         {fichero ? t('documentos.cambiar_fichero') : etiqueta}

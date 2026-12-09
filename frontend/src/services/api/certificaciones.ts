@@ -90,9 +90,15 @@ export interface Auditoria {
   id: string; codigo: string; programa_id: string; tipo: string; marco: string | null; estado: string
   fecha_inicio: string | null; fecha_fin: string | null; entidad_id: string | null; entidad: string | null
   auditor_id: string | null; auditor: string | null; responsable: string | null; plan: string | null
-  agenda: unknown[]; muestras: unknown[]; resultado: string | null; conclusion: string | null
+  agenda: PuntoDeAgenda[]; muestras: MuestraDeAuditoria[]; resultado: string | null; conclusion: string | null
   hallazgos: number; hallazgos_abiertos: number
 }
+/** PENDIENTE 39: un punto de la agenda de una auditoría (`CAMPOS_AGENDA` del servidor). */
+export interface PuntoDeAgenda {
+  fecha?: string; hora_inicio?: string; hora_fin?: string; tema: string; lugar?: string; participantes?: string
+}
+/** PENDIENTE 39: una muestra pedida por el auditor (`CAMPOS_MUESTRA` del servidor). */
+export interface MuestraDeAuditoria { control?: string; descripcion: string; referencia?: string; estado?: string }
 export interface Entidad {
   id: string; nombre: string; tipo: string; acreditaciones: string[]; subcontractor_id: string | null
   contacto_email: string | null; web: string | null; notas: string | null; activo: boolean
@@ -200,6 +206,14 @@ export const certApi = {
   validacion: () => D<Validacion>(api.get(`${B}/catalogo/validacion`)),
   importarTexto: (filas: Datos[], licencia?: Datos) =>
     D<{ actualizados: number; renombrados: number; sin_casar: Datos[] }>(api.post(`${B}/catalogo/texto-oficial`, { filas, licencia })),
+  /** PENDIENTE 39: el texto oficial desde un fichero CSV, TXT o JSON (el servidor valida tamaño y tipo). */
+  importarTextoDeFichero: (fichero: File, titular: string) => {
+    const f = new FormData()
+    f.append('fichero', fichero)
+    f.append('titular', titular)
+    return D<{ actualizados: number; renombrados: number; sin_casar: Datos[]; filas: number }>(
+      api.post(`${B}/catalogo/texto-oficial/fichero`, f))
+  },
   plantillas: () => D<Plantilla[]>(api.get(`${B}/plantillas`)),
   programas: () => D<Programa[]>(api.get(`${B}/programas`)),
   crearPrograma: (d: Datos) => D<Programa>(api.post(`${B}/programas`, d)),

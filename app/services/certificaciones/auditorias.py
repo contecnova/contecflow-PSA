@@ -21,6 +21,7 @@ Las rutas son alias durante una fase y se retiran en F6.
 """
 from __future__ import annotations
 
+import re
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -43,6 +44,12 @@ CONCLUSIONES = ("favorable", "con_condiciones", "desfavorable")
 TIPOS_HALLAZGO = ("nc_mayor", "nc_menor", "observacion", "oportunidad")
 ESTADOS_HALLAZGO = ("abierto", "en_correccion", "corregido", "cerrado")
 ESTADOS_ACCION = ("abierta", "en_curso", "hecha", "verificada", "no_eficaz")
+#: PENDIENTE 39 (09-12-2026): estados de una muestra pedida por el auditor.
+ESTADOS_MUESTRA = ("pedida", "entregada", "revisada")
+#: Campos de cada elemento de la agenda y de cada muestra, con su longitud máxima (lo demás se descarta).
+CAMPOS_AGENDA = {"fecha": 10, "hora_inicio": 5, "hora_fin": 5, "tema": 300, "lugar": 200, "participantes": 500}
+CAMPOS_MUESTRA = {"control": 60, "descripcion": 500, "referencia": 200, "estado": 15}
+_HORA = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 # ── Auditorías ───────────────────────────────────────────────────────────────
@@ -98,11 +105,47 @@ def _aplicar(db: Session, a: CertAuditoria, org: str, datos: dict, usuario) -> N
     for k in ("plan", "resultado"):
         if k in datos:
             setattr(a, k, datos[k])
-    for k in ("agenda", "muestras"):
+    for k, normalizar in (("agenda", _punto_de_agenda), ("muestras", _muestra)):
         if k in datos and datos[k] is not None:
             if not isinstance(datos[k], list):
                 raise error(422, "cert_campo_no_valido", campo=k)
-            setattr(a, k, dump(datos[k]))
+            setattr(a, k, dump([normalizar(x) for x in datos[k]]))
+
+
+def _recortado(x, campos: dict, nombre: str) -> dict:
+    """Solo los campos conocidos, como texto y con su tope; un elemento que no es objeto, 422."""
+    if not isinstance(x, dict):
+        raise error(422, "cert_campo_no_valido", campo=nombre)
+    salida = {}
+    for clave, tope in campos.items():
+        valor = x.get(clave)
+        if valor not in (None, ""):
+            salida[clave] = str(valor).strip()[:tope]
+    return salida
+
+
+def _punto_de_agenda(x) -> dict:
+    """Un punto de la agenda: tema obligatorio; fecha ISO y horas HH:MM si vienen."""
+    p = _recortado(x, CAMPOS_AGENDA, "agenda")
+    if not p.get("tema"):
+        raise error(422, "cert_campo_no_valido", campo="agenda.tema")
+    if "fecha" in p:
+        p["fecha"] = fecha(p["fecha"], "agenda.fecha").isoformat()
+    for h in ("hora_inicio", "hora_fin"):
+        if h in p and not _HORA.match(p[h]):
+            raise error(422, "cert_campo_no_valido", campo=f"agenda.{h}")
+    if p.get("hora_inicio") and p.get("hora_fin") and p["hora_fin"] < p["hora_inicio"]:
+        raise error(422, "cert_campo_no_valido", campo="agenda.hora_fin")
+    return p
+
+
+def _muestra(x) -> dict:
+    """Una muestra pedida: descripción obligatoria; estado de `ESTADOS_MUESTRA` (por defecto `pedida`)."""
+    m = _recortado(x, CAMPOS_MUESTRA, "muestras")
+    if not m.get("descripcion"):
+        raise error(422, "cert_campo_no_valido", campo="muestras.descripcion")
+    m["estado"] = elegir(m.get("estado") or ESTADOS_MUESTRA[0], ESTADOS_MUESTRA, "muestras.estado")
+    return m
 
 
 def crear(db: Session, usuario, datos: dict) -> dict:
@@ -124,14 +167,19 @@ def crear(db: Session, usuario, datos: dict) -> dict:
 def editar(db: Session, usuario, auditoria_id: str, datos: dict) -> dict:
     a = propio(db, CertAuditoria, auditoria_id, usuario, "auditoria")
     antes = serializar(db, a)
+    # PENDIENTE 39: la agenda y las muestras de una auditoría cerrada ya no se cambian (son su registro).
+    if antes["estado"] == "cerrada" and any(datos.get(k) is not None for k in ("agenda", "muestras")):
+        raise error(409, "cert_auditoria_cerrada")
     _aplicar(db, a, a.organization_id, datos, usuario)
     if a.estado == "cerrada" and db.query(CertHallazgo).filter(
             CertHallazgo.auditoria_id == a.id, CertHallazgo.tipo == "nc_mayor",
             CertHallazgo.estado != "cerrado").first() is not None and a.conclusion == "favorable":
         raise error(409, "cert_auditoria_con_nc_mayor_abierta")
+    despues = serializar(db, a)
+    # PENDIENTE 39: en la cadena HMAC quedan también la agenda y las muestras si cambian.
+    cambiados = ["estado", "conclusion"] + [k for k in ("agenda", "muestras") if antes[k] != despues[k]]
     auditar(db, usuario, "UPDATE", "auditoria", a.id, a.codigo,
-            antes={k: antes[k] for k in ("estado", "conclusion")}, despues={"estado": a.estado,
-                                                                             "conclusion": a.conclusion})
+            antes={k: antes[k] for k in cambiados}, despues={k: despues[k] for k in cambiados})
     db.commit()
     return serializar(db, a)
 
