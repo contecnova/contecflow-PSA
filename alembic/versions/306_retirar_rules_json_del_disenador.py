@@ -9,7 +9,7 @@ valores derivados no se recuperan; se podían recalcular del grafo y nadie los u
 (modo lote) y PostgreSQL. Idempotente.
 
 Revision ID: 306_retirar_rules_json_del_disenador
-Revises: 289_cierre_de_periodos_y_zonas
+Revises: 304_tipos_de_aviso_que_faltaban
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "306_retirar_rules_json_del_disenador"
-down_revision = "289_cierre_de_periodos_y_zonas"
+down_revision = "304_tipos_de_aviso_que_faltaban"
 branch_labels = None
 depends_on = None
 
