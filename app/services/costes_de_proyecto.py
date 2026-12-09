@@ -34,6 +34,43 @@ from __future__ import annotations
 from sqlalchemy.orm import Session
 
 
+def _en_periodo(q, columna, desde, hasta):
+    """La consulta con los límites del periodo que vengan (cada uno opcional, ambos incluidos)."""
+    if desde:
+        q = q.filter(columna >= desde)
+    if hasta:
+        q = q.filter(columna <= hasta)
+    return q
+
+
+def _gastos_con_coste(db: Session, ids: list, desde, hasta) -> list:
+    """Gastos aprobados o reembolsados de los proyectos (propios o repartidos), sin los
+    conciliados con ALM."""
+    from sqlalchemy import or_
+
+    from app.models.expenses import Expense, ExpenseAllocation
+    from app.services.alm_conciliacion import gastos_conciliados
+    from app.services.gastos_avanzados import COSTE
+    q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
+        Expense.project_id.in_(ids),
+        Expense.id.in_(db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id.in_(ids)))))
+    q = _en_periodo(q, Expense.expense_date, desde, hasta)
+    conciliados = gastos_conciliados(db)
+    if conciliados:
+        q = q.filter(Expense.id.notin_(conciliados))
+    return q.all()
+
+
+def _partes_de_subcontrata(db: Session, ids: list, desde, hasta) -> list:
+    """``[(parte, moneda del subcontratista)]`` con coste de los proyectos."""
+    from app.models.enterprise import Subcontractor, SubcontractorTimeLog
+    t = db.query(SubcontractorTimeLog, Subcontractor.currency).join(
+        Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
+        SubcontractorTimeLog.project_id.in_(ids), SubcontractorTimeLog.is_active.isnot(False),
+        SubcontractorTimeLog.cost_amount.isnot(None))
+    return [tuple(f) for f in _en_periodo(t, SubcontractorTimeLog.log_date, desde, hasta).all()]
+
+
 def partidas_externas(db: Session, project_ids: list[str], moneda: str, desde=None, hasta=None) -> list[tuple]:
     """Gastos y subcontrata de varios proyectos con su fecha, en `moneda`:
     ``[(project_id, fecha, "gastos" | "subcontrata", importe)]``.
@@ -43,13 +80,8 @@ def partidas_externas(db: Session, project_ids: list[str], moneda: str, desde=No
     (`gastos_avanzados.importe_por_proyecto`), sin los conciliados con ALM;
     partes de subcontrata sin los que ya imputo esa persona ese dia. La
     evolucion del margen los reparte por tramo (`evolucion_del_margen`)."""
-    from sqlalchemy import or_
-
-    from app.models.enterprise import Subcontractor, SubcontractorTimeLog
-    from app.models.expenses import Expense, ExpenseAllocation
-    from app.services.alm_conciliacion import gastos_conciliados
     from app.services.externos.horas import partes_netos
-    from app.services.gastos_avanzados import COSTE, importe_por_proyectos
+    from app.services.gastos_avanzados import importe_por_proyectos
     from app.services.profitability_service import get_fx_rate
     if not project_ids:
         return []
@@ -60,32 +92,14 @@ def partidas_externas(db: Session, project_ids: list[str], moneda: str, desde=No
         de = (de or moneda).upper()
         return float(importe) * (get_fx_rate(db, de, moneda, fecha, _cache=cache) if de != moneda else 1.0)
 
-    q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
-        Expense.project_id.in_(ids),
-        Expense.id.in_(db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id.in_(ids)))))
-    if desde:
-        q = q.filter(Expense.expense_date >= desde)
-    if hasta:
-        q = q.filter(Expense.expense_date <= hasta)
-    conciliados = gastos_conciliados(db)
-    if conciliados:
-        q = q.filter(Expense.id.notin_(conciliados))
-    gastos = q.all()
+    gastos = _gastos_con_coste(db, ids, desde, hasta)
     salida: list[tuple] = []
     for pid, g, imp in importe_por_proyectos(db, gastos, ids):
         salida.append((pid, g.expense_date, "gastos", convertir(imp, g.currency, g.expense_date)))
 
-    t = db.query(SubcontractorTimeLog, Subcontractor.currency).join(
-        Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
-        SubcontractorTimeLog.project_id.in_(ids), SubcontractorTimeLog.is_active.isnot(False),
-        SubcontractorTimeLog.cost_amount.isnot(None))
-    if desde:
-        t = t.filter(SubcontractorTimeLog.log_date >= desde)
-    if hasta:
-        t = t.filter(SubcontractorTimeLog.log_date <= hasta)
     # A50 (auditoría 22-11-2026): del parte se descuenta solo el solape con lo
     # que la persona ya imputó ese día (antes se quitaba el parte entero).
-    for (log, cur), _horas, coste in partes_netos(db, [tuple(f) for f in t.all()]):
+    for (log, cur), _horas, coste in partes_netos(db, _partes_de_subcontrata(db, ids, desde, hasta)):
         if coste:
             salida.append((log.project_id, log.log_date, "subcontrata", convertir(coste, cur, log.log_date)))
     # Migracion 189: estados de cuenta aprobados de proveedores, lo que no son horas

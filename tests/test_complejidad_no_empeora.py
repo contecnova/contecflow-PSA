@@ -232,7 +232,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/conocimiento/buscar.py", "buscar"): 11,
     ("app/services/conocimiento/extraer.py", "extraer"): 13,
     ("app/services/conocimiento/trocear.py", "trocear"): 12,
-    ("app/services/costes_de_proyecto.py", "partidas_externas"): 11,
     ("app/services/demanda/config.py", "guardar_tipo"): 15,
     ("app/services/demanda/expediente.py", "crear"): 12,
     ("app/services/demanda/motor.py", "decidir"): 26,
@@ -273,7 +272,6 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/services/lecciones.py", "borrador"): 11,
     ("app/services/lecciones.py", "pendientes"): 15,
     ("app/services/lecciones.py", "recomendar"): 11,
-    ("app/services/margen_de_proyectos.py", "cifras_por_tramo"): 23,
     ("app/services/mcp_herramientas.py", "validar"): 20,
     ("app/services/mcp_service.py", "despachar"): 12,
     ("app/services/perf_reminder_service.py", "send_pending_review_reminders"): 11,
@@ -371,5 +369,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 1256  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 1242  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 42
