@@ -923,6 +923,20 @@ const textos: TextosLineales = {
       "Cierre de las sesiones anteriores del portal",
       "Auditoría sin enlace ni contraseña"
     ]
+  },
+  "platform_update": {
+    "name": "Actualización de la plataforma",
+    "description": "La versión es de la instalación y solo la decide el superadministrador de plataforma. Se consultan las versiones publicadas (auditado); se propone una permitida por la política N-1 (nunca se salta una versión mayor) con motivo y, si se exige, referencia del CAB; la aprueba otra persona (quien propone no aprueba). Lo demás es automático: orden firmada, descarga con firma y huella verificadas, copia previa de la base y los ficheros, instalación, migraciones, reinicio y comprobación de salud; si algo falla, vuelve atrás sola. Cada paso queda en la cadena de auditoría de la plataforma.",
+    "steps": [
+      "Consulta de las versiones publicadas (auditada)",
+      "Propuesta de una versión permitida por N-1 con motivo (y CAB si se exige)",
+      "Aprobación por otra persona (SoD) o rechazo",
+      "Orden firmada, descarga y verificación de firma y huella",
+      "Copia previa de la base y los ficheros",
+      "Instalación y migraciones (scripts/migrar.py)",
+      "Reinicio y comprobación de salud",
+      "Completada o vuelta atrás automática; cada paso en la cadena de auditoría"
+    ]
   }
 }
 

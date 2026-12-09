@@ -85,4 +85,5 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'post_implementation_review', category: 'servicedesk', pasos: 6 },  // 30-11-2026: inventario GRC/BPM
   { id: 'workflow_common_core', category: 'admin', pasos: 6 },  // 30-11-2026: D-01, núcleo común de los flujos (FLUJOS_EN_BPM paso 2)
   { id: 'portal_user_access', category: 'admin', pasos: 6 },  // 06-12-2026: PENDIENTE 22, invitación al portal sin contraseña por correo
+  { id: 'platform_update', category: 'admin', pasos: 8 },  // 09-12-2026: PENDIENTE 53, actualización de la plataforma (N-1, SoD, vuelta atrás)
 ]

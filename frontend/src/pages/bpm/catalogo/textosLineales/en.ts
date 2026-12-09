@@ -922,6 +922,20 @@ const textos: TextosLineales = {
       "Previous portal sessions closed",
       "Audit without link or password"
     ]
+  },
+  "platform_update": {
+    "name": "Platform update",
+    "description": "The version belongs to the installation and only the platform superadministrator decides it. Published versions are checked (audited); a version allowed by the N-1 policy (a major version is never skipped) is proposed with a reason and, if required, a CAB reference; another person approves it (whoever proposes does not approve). The rest is automatic: signed order, download with verified signature and checksum, prior backup of the database and files, installation, migrations, restart and health check; if anything fails, it rolls back by itself. Every step goes to the platform audit chain.",
+    "steps": [
+      "Check published versions (audited)",
+      "Propose a version allowed by N-1 with a reason (and CAB if required)",
+      "Approval by another person (SoD) or rejection",
+      "Signed order, download and signature and checksum verification",
+      "Prior backup of the database and files",
+      "Installation and migrations (scripts/migrar.py)",
+      "Restart and health check",
+      "Completed or automatic rollback; every step in the audit chain"
+    ]
   }
 }
 

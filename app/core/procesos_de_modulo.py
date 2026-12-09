@@ -107,7 +107,7 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "pipeline": ("sales_process",),
     "pir": ("post_implementation_review",),
     "planning": ("project_lifecycle", "resource_forecast"),
-    "plataforma": ("superadmin_company_access",),
+    "plataforma": ("superadmin_company_access", "platform_update"),  # PENDIENTE 53: actualizaciones
     "policies": ("flujo:politica",),
     "portal": ("portal_conversation", "portal_knowledge_question", "service_request", "supplier_audit", "portal_user_access",
                "feature_request"),
@@ -232,7 +232,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "partes": ("timesheet_approval",),
     "personas": ("user_onboarding", "user_offboarding"),
     "pir": ("post_implementation_review",),
-    "plataforma": ("tenant_lifecycle", "superadmin_company_access"),
+    "plataforma": ("tenant_lifecycle", "superadmin_company_access", "platform_update"),
     "portal": ("public_form_intake",),
     "presupuestos": ("budget_management",),
     "procesos": ("workflow_blueprint",),
