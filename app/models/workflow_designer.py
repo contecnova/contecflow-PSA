@@ -54,7 +54,6 @@ class WorkflowBlueprintVersion(Base):
                           nullable=False, index=True)
     version = Column(Integer, nullable=False)
     graph_json = Column(Text, nullable=False)   # {nodes:[], edges:[]}
-    rules_json = Column(Text, nullable=True)    # declarative rule set compiled from graph
     is_published = Column(Boolean, default=False)
     published_at = Column(DateTime(timezone=True), nullable=True)
     created_by_user_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)

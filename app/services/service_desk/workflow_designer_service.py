@@ -345,37 +345,6 @@ def validate_graph(graph: dict) -> dict:
     }
 
 
-# ── Compilación ───────────────────────────────────────────────────────────────
-def compile_rules_from_graph(graph: dict) -> dict:
-    """Convierte el grafo en una representación declarativa estable.
-
-    El motor de ejecución (futuro) consumirá `rules_json`, no el grafo bruto."""
-    node_map = {str(n.get("id")): n for n in graph.get("nodes", [])}
-    transitions = []
-    for e in graph.get("edges", []):
-        transitions.append({
-            "from": str(e.get("source", "")),
-            "to": str(e.get("target", "")),
-            "branch": str(e.get("branch", e.get("type", "default"))),
-            "condition": e.get("condition"),
-        })
-
-    compiled_nodes = []
-    for nid, node in node_map.items():
-        compiled_nodes.append({
-            "id": nid,
-            "type": node.get("type"),
-            "label": node.get("label") or node.get("data", {}).get("label"),
-            "config": node.get("config") or node.get("data", {}).get("config", {}),
-        })
-
-    return {
-        "engine": "sd-declarative-v1",
-        "nodes": compiled_nodes,
-        "transitions": transitions,
-    }
-
-
 # ── CRUD blueprints ───────────────────────────────────────────────────────────
 def create_blueprint(
     db: Session,
@@ -402,7 +371,6 @@ def create_blueprint(
         blueprint_id=bp.id,
         version=1,
         graph_json=json.dumps(graph),
-        rules_json=json.dumps(compile_rules_from_graph(graph)),
         created_by_user_id=created_by_user_id,
         is_published=False,
         organization_id=organization_id,
@@ -423,7 +391,6 @@ def add_blueprint_version(
         blueprint_id=blueprint.id,
         version=next_version,
         graph_json=json.dumps(graph),
-        rules_json=json.dumps(compile_rules_from_graph(graph)),
         created_by_user_id=created_by_user_id,
         is_published=False,
         organization_id=blueprint.organization_id,
@@ -480,7 +447,6 @@ def serialize_version(v: WorkflowBlueprintVersion) -> dict:
         "blueprint_id": v.blueprint_id,
         "version": v.version,
         "graph": json.loads(v.graph_json or "{}"),
-        "rules": json.loads(v.rules_json or "{}"),
         "is_published": v.is_published,
         "published_at": v.published_at,
         "created_at": v.created_at,

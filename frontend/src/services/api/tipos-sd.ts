@@ -991,7 +991,6 @@ export type SdVersionDeBlueprint = {
   blueprint_id: string
   version: number
   graph: SdGrafoDeFlujo
-  rules: Record<string, unknown>
   is_published: boolean
   published_at: string | null
   created_at: string
