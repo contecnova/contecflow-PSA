@@ -22,6 +22,12 @@ python -m pytest -c tests_e2e/pytest.ini --rootdir tests_e2e tests_e2e
 - Hace falta **Node** (el mismo que construye el frontend): los textos se leen de los diccionarios del frontend.
 - Los tests crean datos con un sufijo aleatorio (proyectos, flujos de aprobación, un documento, un usuario del portal) y
   borran lo que la pantalla deja borrar. Contra la demo, no contra producción.
+- La API limita los intentos de login (429 con `Retry-After`): si se repite la suite seguida, el login de los tests
+  espera lo que pide el servidor (hasta 65 s) y reintenta una vez (`conftest.enviar_login`).
+- Van **sin service worker** (`service_workers="block"`; `E2E_SERVICE_WORKERS=allow` lo activa). Con él, tras recorrer
+  las ~120 pantallas en el mismo contexto, la navegación siguiente se quedaba 30 s sin respuesta (el documento y su
+  `fetch` en `sw.js` pendientes; no llegaba a nginx): 3 de 3 con `test_e2e_all_pages_regression.py` seguido de
+  `test_e2e_approvals.py`, 0 de 1 sin él. Anotado en PENDIENTE para investigar `frontend/public/sw.js`.
 - Cambian y **restauran** preferencias del admin (idioma y tema): si un test se corta a medias, el admin puede quedarse
   en inglés o con tema claro; se arregla en el panel de perfil.
 
@@ -50,9 +56,10 @@ python -m pytest -c tests_e2e/pytest.ini --rootdir tests_e2e tests_e2e
 | `test_e2e_dashboard_reporting_smoke.py` | Tareas e Informes: ocho plantillas del catálogo ejecutadas |
 | `test_e2e_projects.py` | Lista, alta (y borrado) de proyecto |
 | `test_e2e_approvals.py` | Bandeja de aprobaciones y CRUD de un flujo en Configuración |
-| `test_e2e_okrs.py`, `test_e2e_service_desk.py` | OKR y Service Desk |
+| `test_e2e_okrs.py` | OKR: pantalla y alta de objetivo |
+| `test_e2e_service_desk.py` | Service Desk: bandeja y alta de ticket (lo busca en «Todos») |
 | `test_e2e_public_protected_regression.py` | Rutas públicas y protegidas sin sesión |
-| `test_e2e_portal_bi_smoke.py` | Portal de clientes con dos proyectos (elegir y cambiar) y el antiguo BI |
+| `test_e2e_portal_bi_smoke.py` | Portal de clientes con dos proyectos (elegir y cambiar) |
 | `test_e2e_modulos_nuevos.py` | Auditorías y formularios, Certificaciones, Gestor documental (sube un fichero), Preguntar a los datos, Actualizaciones (aviso sin 500), Almacenamiento por empresa, IA que propone en PIR (activar y restaurar), Del ticket al PR; recorrido en en/zh/es y con tema claro y oscuro |
 
 ## Resultado de la ronda del 09-12-2026 (PENDIENTE 48)

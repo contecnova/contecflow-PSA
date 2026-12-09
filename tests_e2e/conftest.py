@@ -20,6 +20,7 @@ import functools
 import json
 import os
 import subprocess
+import time
 from pathlib import Path
 import pytest
 from playwright.sync_api import Page
@@ -31,6 +32,12 @@ ADMIN_USER = os.getenv("ADMIN_USER", "admin")
 ADMIN_PASS = os.getenv("ADMIN_PASS") or os.getenv("SUPERADMIN_PASSWORD")
 E2E_ORG    = os.getenv("E2E_ORG") or None
 E2E_MOTIVO = os.getenv("E2E_MOTIVO", "Pruebas E2E automáticas")
+# 09-12-2026 (PENDIENTE 48): tras recorrer las ~120 pantallas en el mismo contexto, la navegación siguiente se quedaba
+# a veces sin respuesta 30 s (`GET` del documento y su `fetch` en el service worker `sw.js` pendientes; la petición no
+# llegaba a nginx). Se reproduce 3 de 3 con «all_pages + approvals». Las pruebas van sin service worker (lo habitual en
+# E2E: el SW sirve de caché y oculta respuestas al vigilante); E2E_SERVICE_WORKERS=allow lo vuelve a activar para
+# reproducirlo. Queda anotado en PENDIENTE para investigar el SW (sw.js) aparte.
+SERVICE_WORKERS = "allow" if os.getenv("E2E_SERVICE_WORKERS", "").lower() == "allow" else "block"
 
 # Corre en la página ya autenticada (cookies, Origin y CSRF de doble envío como el cliente).
 # Devuelve {superadmin: false} si quien entró no es superadmin (403 en /plataforma).
@@ -148,6 +155,7 @@ def logged_in_context(browser):
     context = browser.new_context(
         viewport={"width": 1280, "height": 800},
         locale="es-ES",
+        service_workers=SERVICE_WORKERS,
     )
     page = context.new_page()
     if not _try_login(page):
@@ -171,7 +179,7 @@ def page(logged_in_context):
 @pytest.fixture
 def anon_page(browser):
     """Página sin autenticar para tests de acceso anónimo."""
-    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, service_workers=SERVICE_WORKERS)
     page = context.new_page()
     yield page
     context.close()
@@ -194,9 +202,20 @@ class Vigilante:
         self.page = page
         self.ruta = "(inicio)"
         self.problemas: list[str] = []
+        self.pendientes: dict = {}
         page.on("console", self._consola)
         page.on("pageerror", self._excepcion)
         page.on("response", self._respuesta)
+        # En todo el contexto (otras pestañas abiertas y service workers comparten el límite de conexiones por host).
+        contexto = page.context
+        contexto.on("request", lambda r: self.pendientes.__setitem__(id(r), (time.time(), r.method, r.url, r.resource_type)))
+        contexto.on("requestfinished", lambda r: self.pendientes.pop(id(r), None))
+        contexto.on("requestfailed", lambda r: self.pendientes.pop(id(r), None))
+
+    def colgadas(self) -> list[str]:
+        """Peticiones sin terminar (para explicar una navegación que no acaba)."""
+        ahora = time.time()
+        return [f"{ahora - t:.0f}s {m} {u[len(BASE_URL):][:150]} ({tipo})" for t, m, u, tipo in self.pendientes.values()]
 
     def pantalla(self, ruta: str) -> None:
         self.ruta = ruta
@@ -232,7 +251,11 @@ def abrir(page: Page, ruta: str, vigilante: "Vigilante | None" = None, espera_ms
     """Navega a `ruta`, espera a que la pantalla pinte y la etiqueta en el vigilante."""
     if vigilante is not None:
         vigilante.pantalla(ruta)
-    page.goto(f"{BASE_URL}{ruta}")
+    try:
+        page.goto(f"{BASE_URL}{ruta}")
+    except Exception as exc:  # noqa: BLE001 - se re-lanza con lo que seguía pendiente
+        detalle = vigilante.colgadas() if vigilante is not None else []
+        raise AssertionError(f"{ruta}: la navegación no terminó ({exc.__class__.__name__}); pendientes: {detalle}") from exc
     page.wait_for_load_state("domcontentloaded")
     try:
         page.wait_for_load_state("networkidle", timeout=8000)

@@ -240,6 +240,9 @@ Informe: [`docs/auditoria/55_SEGURIDAD_Y_ARQUITECTURA.md`](docs/auditoria/55_SEG
   de consola y 4xx/5xx en cada pantalla, textos desde los diccionarios, y E2E nuevos de Auditorías, Certificaciones,
   Gestor documental, Preguntar a los datos, Actualizaciones, Almacenamiento por empresa, IA en PIR y Del ticket al PR
   con recorrido en es/en/zh y tema claro/oscuro. La regla de nombre accesible del test WCAG buscaba un `*` literal.
+  Resultado medido: primera pasada 3 pasados, 3 fallados y 32 errores; última, 57 de 57 en 11 min 44 s. Los E2E van sin
+  service worker: con `sw.js`, tras ~120 navegaciones la siguiente se quedaba 30 s sin respuesta (3 de 3; queda para el
+  punto 55). Un login de los tests que recibe 429 (límite de intentos) espera `Retry-After` y reintenta una vez.
 - **Siembra demo: resumen de chats legible.** Una segunda siembra imprimía cuatro `False` que parecían un fallo; solo
   significaban «ya existía» (la siembra es idempotente). Ahora: «interno: ya existía, portal: …».
 
