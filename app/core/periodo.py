@@ -450,6 +450,45 @@ def resolver_periodo(*, desde: Optional[str] = None, hasta: Optional[str] = None
                    admitidas=admitidas, comparar=bool(comparar and comparable), origen=origen)
 
 
+#: Valores del parámetro histórico de granularidad (``alias_granularidad``).
+_GRANULARIDAD_LEGADA = {"daily": DIA, "weekly": SEMANA, "monthly": MES, "hourly": HORA}
+
+
+def _de_alias(kw: dict, internos: Dict[str, str], tipo: str) -> list:
+    """Valores recibidos en los alias de un tipo (``dias``, ``horas``, ``desde``, ``hasta``, ``gran``)."""
+    return [kw.get(i) for i in internos if i.startswith(f"_{tipo}_")]
+
+
+def _hasta_de_alias(kw: dict, internos: Dict[str, str]) -> Optional[str]:
+    """Las fechas finales históricas eran inclusivas: una fecha sola pasa a ser el día siguiente."""
+    fin = next((v for v in _de_alias(kw, internos, "hasta") if v), None)
+    if fin and len(fin.strip()) == 10:
+        return (date.fromisoformat(fin[:10]) + timedelta(days=1)).isoformat()
+    return fin
+
+
+def _dias_de_alias(kw: dict, internos: Dict[str, str]) -> Optional[float]:
+    """Días pedidos con un alias de días o, si no, de horas (en fracción de día)."""
+    dias = next((v for v in _de_alias(kw, internos, "dias") if v is not None), None)
+    if dias is not None:
+        return dias
+    horas = next((v for v in _de_alias(kw, internos, "horas") if v is not None), None)
+    return horas / 24 if horas is not None else None
+
+
+def _valores_con_alias(kw: dict, internos: Dict[str, str]) -> tuple:
+    """(desde, hasta, granularidad, días) de la petición; los nombres históricos solo cubren lo que falte."""
+    desde = kw.get("desde") or next((v for v in _de_alias(kw, internos, "desde") if v), None)
+    hasta = kw.get("hasta")
+    if not hasta:
+        hasta = _hasta_de_alias(kw, internos) or hasta
+    gran = kw.get("granularidad")
+    legado = next((v for v in _de_alias(kw, internos, "gran") if v), None)
+    if not gran and legado:
+        gran = _GRANULARIDAD_LEGADA.get(str(legado).lower(), legado)
+    return desde, hasta, gran, _dias_de_alias(kw, internos)
+
+
 # ── Dependencia FastAPI ──────────────────────────────────────────────────────
 def periodo(*, dias_por_defecto: float = 30, granularidades: Sequence[str] = CON_HORA,
             serie: bool = True, comparable: bool = False, sentido: str = "pasado",
@@ -506,30 +545,8 @@ def periodo(*, dias_por_defecto: float = 30, granularidades: Sequence[str] = CON
     params.append(P("db", P.KEYWORD_ONLY, default=Depends(get_db), annotation=Session))
     params.append(P("current_user", P.KEYWORD_ONLY, default=Depends(get_current_user), annotation=Any))
 
-    _LEGADO = {"daily": DIA, "weekly": SEMANA, "monthly": MES, "hourly": HORA}
-
     def _dependencia(**kw) -> Periodo:
-        desde = kw.get("desde")
-        hasta = kw.get("hasta")
-        def _de(tipo: str) -> list:
-            return [kw.get(i) for i in internos if i.startswith(f"_{tipo}_")]
-
-        if not desde:
-            desde = next((v for v in _de("desde") if v), None)
-        if not hasta:
-            fin = next((v for v in _de("hasta") if v), None)
-            if fin:
-                # las fechas finales históricas eran inclusivas: hasta = día siguiente
-                hasta = (date.fromisoformat(fin[:10]) + timedelta(days=1)).isoformat() if len(fin.strip()) == 10 else fin
-        gran = kw.get("granularidad")
-        legado = next((v for v in _de("gran") if v), None)
-        if not gran and legado:
-            gran = _LEGADO.get(str(legado).lower(), legado)
-        dias = next((v for v in _de("dias") if v is not None), None)
-        if dias is None:
-            horas = next((v for v in _de("horas") if v is not None), None)
-            if horas is not None:
-                dias = horas / 24
+        desde, hasta, gran, dias = _valores_con_alias(kw, internos)
         user = kw.get("current_user")
         org_id = str(getattr(user, "organization_id", "") or "") or None
         limites = limites_de_periodo(kw["db"], org_id)

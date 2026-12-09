@@ -52,17 +52,29 @@ def antes_de_guardar(session: Session, flush_context, instances) -> None:
     for nombre, grupo in (("new", session.new), ("dirty", session.dirty), ("deleted", session.deleted)):
         for o in grupo:
             if isinstance(o, (FrmSeccion, FrmPregunta)):
-                if nombre == "dirty" and not session.is_modified(o):
-                    continue
-                version = _congelada(session, getattr(o, "version_id", None), versiones_borradas)
-                if version is not None:
-                    raise error(409, "frm_version_congelada", numero=version.numero)
+                _comprobar_parte(session, o, nombre, versiones_borradas)
             elif isinstance(o, FrmVersion) and nombre == "dirty" and _estado_previo(o) != "borrador":
-                estado = inspect(o).attrs
-                if any(estado[c].history.has_changes() for c in _FIJOS):
-                    raise error(409, "frm_version_congelada", numero=o.numero)
-                if o.estado == "borrador":
-                    raise error(409, "frm_version_congelada", numero=o.numero)
+                _comprobar_version_cambiada(o)
+
+
+def _comprobar_parte(session: Session, o, nombre: str, versiones_borradas: set) -> None:
+    """Una sección o pregunta no se crea, cambia ni borra en una versión congelada."""
+    from app.core.codigos_de_error import error
+    if nombre == "dirty" and not session.is_modified(o):
+        return
+    version = _congelada(session, getattr(o, "version_id", None), versiones_borradas)
+    if version is not None:
+        raise error(409, "frm_version_congelada", numero=version.numero)
+
+
+def _comprobar_version_cambiada(o) -> None:
+    """Una versión no borrador no cambia sus campos fijos ni vuelve a borrador."""
+    from app.core.codigos_de_error import error
+    estado = inspect(o).attrs
+    if any(estado[c].history.has_changes() for c in _FIJOS):
+        raise error(409, "frm_version_congelada", numero=o.numero)
+    if o.estado == "borrador":
+        raise error(409, "frm_version_congelada", numero=o.numero)
 
 
 def registrar() -> None:

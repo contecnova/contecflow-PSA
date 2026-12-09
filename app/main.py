@@ -7,6 +7,7 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+import importlib
 import logging
 import time
 from pathlib import Path
@@ -541,52 +542,45 @@ def _sincronizar_catalogo_bpm(_is_testing) -> None:
         logger.warning("BPM: no se pudieron registrar los flujos de los editores", exc_info=True)
     # 24-11-2026 (migración 212): lo mismo con la biblioteca de Certificaciones sembrada
     # (marcos, controles y correspondencias que nadie ha editado; docs/CERTIFICACIONES.md).
-    try:
-        from app.db.contexto_de_tenant import declarar_sistema
-        from app.db.session import SessionLocal
-        from app.services.certificaciones.catalogo import sincronizar_sembrado
-        db = SessionLocal()
-        declarar_sistema(db, "arranque: sincronizar la biblioteca de Certificaciones sembrada de cada empresa")
-        try:
-            n = sincronizar_sembrado(db)
-            if n:
-                logger.info("   Certificaciones: %s elementos de la biblioteca puestos al día", n)
-        finally:
-            db.close()
-    except Exception:
-        logger.warning("Certificaciones: no se pudo sincronizar la biblioteca sembrada", exc_info=True)
+    _sincronizar_en_arranque(
+        "app.services.certificaciones.catalogo", "sincronizar_sembrado",
+        "arranque: sincronizar la biblioteca de Certificaciones sembrada de cada empresa",
+        "   Certificaciones: %s elementos de la biblioteca puestos al día",
+        "Certificaciones: no se pudo sincronizar la biblioteca sembrada")
     # 30-11-2026 (migración 225): tipos de auditoría, niveles LPA y biblioteca de plantillas de cada
     # empresa (semilla completa, D5; respeta lo editado; docs/AUDITORIAS.md §4).
-    try:
-        from app.db.contexto_de_tenant import declarar_sistema
-        from app.db.session import SessionLocal
-        from app.services.auditorias.catalogo import sincronizar_todas as sincronizar_auditorias
-        db = SessionLocal()
-        declarar_sistema(db, "arranque: sembrar el catálogo de auditorías de cada empresa")
-        try:
-            n = sincronizar_auditorias(db)
-            if n:
-                logger.info("   Auditorías: catálogo sembrado o puesto al día en %s empresas", n)
-        finally:
-            db.close()
-    except Exception:
-        logger.warning("Auditorías: no se pudo sembrar el catálogo", exc_info=True)
+    _sincronizar_en_arranque(
+        "app.services.auditorias.catalogo", "sincronizar_todas",
+        "arranque: sembrar el catálogo de auditorías de cada empresa",
+        "   Auditorías: catálogo sembrado o puesto al día en %s empresas",
+        "Auditorías: no se pudo sembrar el catálogo")
     # 29-11-2026 (migración 215): capa semántica y métricas de semilla del motor analítico en cada
     # empresa (respeta lo que la empresa cambió; docs/MOTOR_ANALITICO.md §3).
+    _sincronizar_en_arranque(
+        "app.services.analitica.catalogo.semilla", "sincronizar_todas",
+        "arranque: sincronizar la capa semántica del motor analítico de cada empresa",
+        "   Motor analítico: capa semántica puesta al día en %s empresas",
+        "Motor analítico: no se pudo sincronizar la semilla")
+
+
+def _sincronizar_en_arranque(modulo: str, funcion: str, motivo: str, aviso_hecho: str, aviso_fallo: str) -> None:
+    """Llama a `modulo.funcion(db)` con una sesión de sistema de arranque (lee todas las empresas;
+    cada una se trata luego con `con_empresa`). Si devuelve algo, lo anota con `aviso_hecho`.
+    Best-effort: un fallo (también al importar) se anota con `aviso_fallo` y no impide arrancar."""
     try:
         from app.db.contexto_de_tenant import declarar_sistema
         from app.db.session import SessionLocal
-        from app.services.analitica.catalogo.semilla import sincronizar_todas
+        sincronizar = getattr(importlib.import_module(modulo), funcion)
         db = SessionLocal()
-        declarar_sistema(db, "arranque: sincronizar la capa semántica del motor analítico de cada empresa")
+        declarar_sistema(db, motivo)
         try:
-            n = sincronizar_todas(db)
+            n = sincronizar(db)
             if n:
-                logger.info("   Motor analítico: capa semántica puesta al día en %s empresas", n)
+                logger.info(aviso_hecho, n)
         finally:
             db.close()
     except Exception:
-        logger.warning("Motor analítico: no se pudo sincronizar la semilla", exc_info=True)
+        logger.warning(aviso_fallo, exc_info=True)
 
 
 def _parar_planificador_de_colaboracion() -> None:

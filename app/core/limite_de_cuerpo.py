@@ -45,6 +45,56 @@ def _respuesta_413(tope: int) -> tuple[dict, dict]:
     return inicio, {"type": "http.response.body", "body": cuerpo}
 
 
+def _tamano_declarado(scope) -> int:
+    """El primer `Content-Length` de la petición (0 si no lo hay o no es un número)."""
+    for nombre, valor in scope.get("headers") or []:
+        if nombre == b"content-length":
+            try:
+                return int(valor)
+            except ValueError:
+                return 0
+    return 0
+
+
+async def _responder_413(send, tope: int) -> None:
+    inicio, cuerpo = _respuesta_413(tope)
+    await send(inicio)
+    await send(cuerpo)
+
+
+class _CuerpoContado:
+    """`receive` y `send` de la app con el cuerpo contado según llega.
+
+    Al pasarse del tope se le dice a la app que el cliente se ha ido (Starlette aborta el parseo con
+    ClientDisconnect sin bufferizar más) y lo que conteste ya no se envía: va el 413."""
+
+    def __init__(self, receive, send, tope: int):
+        self._receive = receive
+        self._send = send
+        self._tope = tope
+        self.recibido = 0
+        self.excedido = False
+        self.respondido = False
+
+    async def receive(self):
+        if self.excedido:
+            return {"type": "http.disconnect"}
+        mensaje = await self._receive()
+        if mensaje.get("type") == "http.request":
+            self.recibido += len(mensaje.get("body") or b"")
+            if self.recibido > self._tope:
+                self.excedido = True
+                return {"type": "http.disconnect"}
+        return mensaje
+
+    async def send(self, mensaje):
+        if self.excedido:
+            return  # lo que la app conteste ya no vale: va el 413
+        if mensaje.get("type") == "http.response.start":
+            self.respondido = True
+        await self._send(mensaje)
+
+
 class LimiteDeCuerpoMiddleware:
     def __init__(self, app):
         self.app = app
@@ -56,54 +106,19 @@ class LimiteDeCuerpoMiddleware:
         if not tope:
             return await self.app(scope, receive, send)
 
-        for nombre, valor in scope.get("headers") or []:
-            if nombre == b"content-length":
-                try:
-                    declarado = int(valor)
-                except ValueError:
-                    declarado = 0
-                if declarado > tope:
-                    logger.warning("Cuerpo rechazado por tamaño declarado (%s bytes > %s) en %s",
-                                   declarado, tope, scope.get("path"))
-                    inicio, cuerpo = _respuesta_413(tope)
-                    await send(inicio)
-                    await send(cuerpo)
-                    return
-                break
+        declarado = _tamano_declarado(scope)
+        if declarado > tope:
+            logger.warning("Cuerpo rechazado por tamaño declarado (%s bytes > %s) en %s",
+                           declarado, tope, scope.get("path"))
+            await _responder_413(send, tope)
+            return
 
-        recibido = 0
-        excedido = False
-        respondido = False
-
-        async def receive_contado():
-            # Al pasarse se le dice a la app que el cliente se ha ido: Starlette
-            # aborta el parseo (ClientDisconnect) sin bufferizar más.
-            nonlocal recibido, excedido
-            if excedido:
-                return {"type": "http.disconnect"}
-            mensaje = await receive()
-            if mensaje.get("type") == "http.request":
-                recibido += len(mensaje.get("body") or b"")
-                if recibido > tope:
-                    excedido = True
-                    return {"type": "http.disconnect"}
-            return mensaje
-
-        async def send_vigilado(mensaje):
-            nonlocal respondido
-            if excedido:
-                return  # lo que la app conteste ya no vale: va el 413
-            if mensaje.get("type") == "http.response.start":
-                respondido = True
-            await send(mensaje)
-
+        cuerpo = _CuerpoContado(receive, send, tope)
         try:
-            await self.app(scope, receive_contado, send_vigilado)
+            await self.app(scope, cuerpo.receive, cuerpo.send)
         except Exception:
-            if not excedido:
+            if not cuerpo.excedido:
                 raise
-        if excedido and not respondido:
+        if cuerpo.excedido and not cuerpo.respondido:
             logger.warning("Cuerpo rechazado al superar %s bytes en %s", tope, scope.get("path"))
-            inicio, cuerpo = _respuesta_413(tope)
-            await send(inicio)
-            await send(cuerpo)
+            await _responder_413(send, tope)

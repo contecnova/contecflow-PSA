@@ -53,20 +53,8 @@ def _usuario_activo(db: Session, user_id) -> Optional[User]:
     return user if user is not None and user.is_active else None
 
 
-def _resolver_usuario(request: Request, credentials, db: Session) -> User:
-    # Accept token from Authorization header or httpOnly cookie
-    token = None
-    if credentials:
-        token = credentials.credentials
-    else:
-        token = request.cookies.get("access_token")
-
-    # Auditoria 2026-11: clave de API o token del portal de desarrolladores.
-    from app.core import credenciales_delegadas as _delegadas
-    delegada = _delegadas.resolver(db, request, credentials.credentials if credentials else None)
-    if delegada is not None:
-        return _usuario_de_credencial_delegada(db, request, *delegada)
-
+def _payload_de_acceso(request: Request, token: Optional[str]) -> dict:
+    """El contenido del token de acceso de la petición; sin token, inválido o de uso concreto, 401."""
     if not token:
         raise error_http(status.HTTP_401_UNAUTHORIZED, "no_autenticado", {"WWW-Authenticate": "Bearer"},
                          detail="No autenticado")
@@ -81,6 +69,54 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # uno se llamaba a toda la API. Cada uno lo valida su propio receptor.
     if any(payload.get(c) for c in TOKENS_DE_USO_CONCRETO):
         raise error_http(status.HTTP_401_UNAUTHORIZED, "token_uso_restringido", {"WWW-Authenticate": "Bearer"})
+    return payload
+
+
+def _poner_empresa_de_la_peticion(db: Session, user: User, request: Request, payload: dict) -> None:
+    """Contexto de empresa de la sesión, para que el filtro por organización aísle las filas.
+
+    is_superadmin=True  → sin filtro solo en las rutas de plataforma (ver abajo).
+    is_superadmin=False → filtro de empresa; sin empresa asignada no ve ninguna fila (no todas)."""
+    if getattr(user, "is_superadmin", False):
+        # 30-11-2026 (multitenant.md §5.1, B2): sin filtro solo en las rutas de plataforma;
+        # en las de datos, la empresa elegida de esta sesión (motivo y caducidad) o 409
+        # `empresa_requerida`. Con ella, la sesión filtra como la de cualquier usuario de
+        # esa empresa y sus lecturas van al registro agregado (A3).
+        from app.services.acceso_de_superadmin import aplicar_a_la_peticion
+        aplicar_a_la_peticion(db, user, request, payload.get("sid"))
+        return
+    # La empresa activa es la del token (claim `org`), validada: pertenencia
+    # vigente y, en modo subdominio, la del host. Tokens antiguos sin claim:
+    # la de la ficha del usuario. Ver app/services/entrada_service.py.
+    from app.services.entrada_service import organizacion_de_la_peticion
+    db.info["organization_id"] = organizacion_de_la_peticion(db, user, payload, request)
+    db.info["is_superadmin"] = False
+    from app.db.session import exigir_organizacion_activa
+    exigir_organizacion_activa(db, db.info["organization_id"])
+
+
+def _exigir_acceso_externo_vigente(db: Session, user: User) -> None:
+    from app.services.externos.ciclo import acceso_vigente
+    if not acceso_vigente(db, user):
+        raise error_http(status.HTTP_401_UNAUTHORIZED, "acceso_externo_caducado",
+                         detail="Acceso de externo caducado o retirado")
+
+
+def _resolver_usuario(request: Request, credentials, db: Session) -> User:
+    # Accept token from Authorization header or httpOnly cookie
+    token = None
+    if credentials:
+        token = credentials.credentials
+    else:
+        token = request.cookies.get("access_token")
+
+    # Auditoria 2026-11: clave de API o token del portal de desarrolladores.
+    from app.core import credenciales_delegadas as _delegadas
+    delegada = _delegadas.resolver(db, request, credentials.credentials if credentials else None)
+    if delegada is not None:
+        return _usuario_de_credencial_delegada(db, request, *delegada)
+
+    payload = _payload_de_acceso(request, token)
 
     user_id = payload.get("sub")
     # PENDIENTE 14 (06-12-2026): `db.get` sale del mapa de identidad si la zona horaria de la petición ya lo leyó
@@ -98,26 +134,8 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
         raise error_http(status.HTTP_401_UNAUTHORIZED, "usuario_no_encontrado_o_inactivo",
                          detail="Usuario no encontrado o inactivo")
 
-    # Store tenant context in the session so query scoping can enforce row-level isolation.
-    # is_superadmin=True  → bypass all tenant filters (full cross-tenant visibility)
-    # is_superadmin=False → enforce tenant filter; if org_id is also None the user has
-    #                       no assigned organisation and must see zero rows (not all rows).
-    if getattr(user, "is_superadmin", False):
-        # 30-11-2026 (multitenant.md §5.1, B2): sin filtro solo en las rutas de plataforma;
-        # en las de datos, la empresa elegida de esta sesión (motivo y caducidad) o 409
-        # `empresa_requerida`. Con ella, la sesión filtra como la de cualquier usuario de
-        # esa empresa y sus lecturas van al registro agregado (A3).
-        from app.services.acceso_de_superadmin import aplicar_a_la_peticion
-        aplicar_a_la_peticion(db, user, request, payload.get("sid"))
-    else:
-        # La empresa activa es la del token (claim `org`), validada: pertenencia
-        # vigente y, en modo subdominio, la del host. Tokens antiguos sin claim:
-        # la de la ficha del usuario. Ver app/services/entrada_service.py.
-        from app.services.entrada_service import organizacion_de_la_peticion
-        db.info["organization_id"] = organizacion_de_la_peticion(db, user, payload, request)
-        db.info["is_superadmin"] = False
-        from app.db.session import exigir_organizacion_activa
-        exigir_organizacion_activa(db, db.info["organization_id"])
+    # Contexto de empresa en la sesión: el filtro por organización aísla las filas.
+    _poner_empresa_de_la_peticion(db, user, request, payload)
 
     # PENDIENTE 7b: la empresa de la petición, para el filtro RGPD de las respuestas de analítica
     # (`app/api/v1/ruta_rgpd.py`), que corre cuando la sesión de la petición ya no se usa.
@@ -126,10 +144,7 @@ def _resolver_usuario(request: Request, credentials, db: Session) -> User:
     # Externos (migracion 178; ya con el contexto de empresa puesto): sin acceso o con el acceso caducado, el token
     # que tuviera deja de valer en el acto (el trabajo diario revoca sesiones).
     if user.role == UserRole.subcontractor and not user.is_superadmin:
-        from app.services.externos.ciclo import acceso_vigente
-        if not acceso_vigente(db, user):
-            raise error_http(status.HTTP_401_UNAUTHORIZED, "acceso_externo_caducado",
-                             detail="Acceso de externo caducado o retirado")
+        _exigir_acceso_externo_vigente(db, user)
 
     # Make the authenticated user available to the service layer so events
     # can be emitted without passing actor as an explicit parameter.

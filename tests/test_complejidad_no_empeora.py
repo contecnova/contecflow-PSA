@@ -87,15 +87,10 @@ CONOCIDAS: dict[tuple[str, str], int] = {
     ("app/api/v1/endpoints/ws.py", "ws_notifications"): 11,
     ("app/api/v1/routers/auth_core.py", "login"): 12,
     ("app/api/v1/routers/auth_mfa.py", "mfa_validate"): 15,
-    ("app/core/deps.py", "_resolver_usuario"): 11,
-    ("app/core/limite_de_cuerpo.py", "__call__"): 17,
-    ("app/core/periodo.py", "periodo"): 15,
-    ("app/db/formularios_congelados.py", "antes_de_guardar"): 11,
     # 06-12-2026: medida en HEAD (31a994b3) ya era 16; la foto del 02-12 decía 14 (se quedó vieja, no subió ahora).
     ("app/db/session.py", "_enforce_tenant_isolation"): 16,
     ("app/db/session.py", "_sellar_organizacion"): 14,
     ("app/db/session.py", "_vigilar_escrituras_entre_empresas"): 12,
-    ("app/main.py", "_sincronizar_catalogo_bpm"): 12,
     ("app/services/ai_chat/agente_en_segundo_plano.py", "ejecutar_agente"): 12,
     ("app/services/ai_chat/tool_execution/software.py", "_search_software_inventory"): 12,
     ("app/services/ai_modules/voice.py", "process_voice_core"): 11,
@@ -229,5 +224,5 @@ def test_los_totales_registrados_cuadran(medicion):
     assert max(medicion.values(), default=0) == MAXIMO_REGISTRADO
 
 
-EXCESO_REGISTRADO = 389  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
+EXCESO_REGISTRADO = 373  # 02-12-2026: deuda existente medida (1634); 06-12-2026: 1632; debe bajar a 0
 MAXIMO_REGISTRADO = 35
