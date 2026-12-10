@@ -22,24 +22,25 @@ from app.models.user import User
 from app.services import bi_forecasting_service as svc
 from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo, desde_valor
+from app.core.topes_de_texto import TextoCodigo, TextoNombre
 
 router = APIRouter()
 
 
 class ForecastIn(BaseModel):
-    metric: str = Field(..., description="Metric key to forecast")
+    metric: TextoNombre = Field(..., description="Metric key to forecast")
     values: list[float] = Field(default_factory=list, min_length=0, max_length=120)
-    timestamps: Optional[list[str]] = Field(None, description="ISO date strings (required for prophet method)")
+    timestamps: Optional[list[TextoCodigo]] = Field(None, description="ISO date strings (required for prophet method)")
     horizon: int = Field(6, ge=1, le=36)
-    method: str = Field("holt", description="linear_trend | holt | prophet")
-    freq: str = Field("M", description="M=monthly, W=weekly, D=daily")
+    method: TextoCodigo = Field("holt", description="linear_trend | holt | prophet")
+    freq: TextoCodigo = Field("M", description="M=monthly, W=weekly, D=daily")
     periods: Optional[int] = Field(None, ge=1, le=36)
 
 
 class MultiForecastIn(BaseModel):
     forecasts: list[ForecastIn] = Field(default_factory=list, min_length=0, max_length=10)
-    metrics: list[str] = Field(default_factory=list, min_length=0, max_length=10)
-    method: Optional[str] = None
+    metrics: list[TextoCodigo] = Field(default_factory=list, min_length=0, max_length=10)
+    method: Optional[TextoCodigo] = None
     periods: Optional[int] = None
 
 

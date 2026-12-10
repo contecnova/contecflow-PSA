@@ -15,7 +15,8 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Save } from 'lucide-react'
 import {
-  Button, Input, Section, Spinner, StatusBadge, Switch, Tabla, Tabs, Textarea, type ColumnaTabla, Aviso
+  Button, Input, Section, Spinner, StatusBadge, Switch, Tabla, Tabs, Textarea, type ColumnaTabla, Aviso,
+  EstadoDeError,
 } from '../../components/ui'
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -93,6 +94,8 @@ function PoliticaPanel() {
     },
     onError: e => toast.error(extractErr(e, t('seguridad_cuentas.err_guardar'))),
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (q.isError) return <EstadoDeError error={q.error} onReintentar={() => { void q.refetch() }} />
   if (q.isLoading || !q.data) return <Spinner label={t('seguridad_cuentas.cargando')} />
   const d: DescripcionDePolitica = q.data
   const valor = (c: string) => (c in cambios ? cambios[c] : d.values[c])

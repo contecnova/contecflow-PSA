@@ -37,6 +37,7 @@ from app.services.service_desk.autonomous_agent_service import (
     run_autonomous_scan,
     update_playbook,
 )
+from app.core.topes_de_texto import TextoNombre
 
 router = APIRouter(prefix="/autonomous", tags=["Autonomous Agents"])
 
@@ -81,7 +82,7 @@ class ConfigIn(BaseModel):
     mode: Optional[Literal["suggest", "execute"]] = None
     resolve_threshold: Optional[float] = Field(None, ge=0, le=1)
     suggest_threshold: Optional[float] = Field(None, ge=0, le=1)
-    disabled_playbooks: Optional[list[str]] = None
+    disabled_playbooks: Optional[list[TextoNombre]] = None
 
 
 class EjecutarIn(BaseModel):

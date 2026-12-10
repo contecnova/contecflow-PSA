@@ -49,6 +49,7 @@ from app.services.security_observability import (
 from app.core.responses import APIResponse, APIListResponse
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoId, TextoLargo, largo_de_columna
 
 router = APIRouter(prefix="/soc", tags=["Security Observability"])
 
@@ -140,35 +141,35 @@ class AnomalyOut(BaseModel):
 # Request bodies
 
 class DetectionStatusUpdate(BaseModel):
-    status: str = Field(..., description="open|investigating|contained|resolved|false_positive")
-    reason: Optional[str] = None
+    status: str = Field(..., description="open|investigating|contained|resolved|false_positive", max_length=largo_de_columna("security_detections.status"))
+    reason: Optional[TextoLargo] = None
 
 
 class CreateIncidentRequest(BaseModel):
-    title: str
-    description: Optional[str] = None
-    severity: str = "high"
-    detection_ids: List[str] = Field(default_factory=list)
-    playbook_ref: Optional[str] = None
+    title: str = Field(max_length=largo_de_columna("security_incidents.title"))
+    description: Optional[TextoLargo] = None
+    severity: str = Field("high", max_length=largo_de_columna("security_incidents.severity"))
+    detection_ids: List[TextoId] = Field(default_factory=list)
+    playbook_ref: Optional[str] = Field(None, max_length=largo_de_columna("security_incidents.playbook_ref"))
 
 
 class ResolveIncidentRequest(BaseModel):
-    root_cause: Optional[str] = None
-    remediation: Optional[str] = None
-    lessons_learned: Optional[str] = None
+    root_cause: Optional[TextoLargo] = None
+    remediation: Optional[TextoLargo] = None
+    lessons_learned: Optional[TextoLargo] = None
 
 
 class ManualEventRequest(BaseModel):
-    event_type: str
-    category: str
-    severity: str = "info"
-    user_id: Optional[str] = None
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
-    country: Optional[str] = None
-    resource_type: Optional[str] = None
-    resource_id: Optional[str] = None
-    detail: Optional[str] = None
+    event_type: str = Field(max_length=largo_de_columna("security_events.event_type"))
+    category: str = Field(max_length=largo_de_columna("security_events.category"))
+    severity: str = Field("info", max_length=largo_de_columna("security_events.severity"))
+    user_id: Optional[str] = Field(None, max_length=largo_de_columna("security_events.user_id"))
+    ip_address: Optional[str] = Field(None, max_length=largo_de_columna("security_events.ip_address"))
+    user_agent: Optional[TextoLargo] = None
+    country: Optional[str] = Field(None, max_length=largo_de_columna("security_events.country"))
+    resource_type: Optional[str] = Field(None, max_length=largo_de_columna("security_events.resource_type"))
+    resource_id: Optional[str] = Field(None, max_length=largo_de_columna("security_events.resource_id"))
+    detail: Optional[TextoLargo] = None
     raw_event: Optional[Dict[str, Any]] = None
 
 

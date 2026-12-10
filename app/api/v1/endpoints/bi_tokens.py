@@ -24,6 +24,8 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 import app.services.bi_tokens_service as _bi
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoCodigo, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -53,9 +55,9 @@ def list_bi_tokens(
 
 
 class BITokenCreate(BaseModel):
-    name: str
-    tool: str = "powerbi"
-    scopes: Optional[List[str]] = None
+    name: str = Field(max_length=largo_de_columna("bi_tokens.name"))
+    tool: str = Field("powerbi", max_length=largo_de_columna("bi_tokens.tool"))
+    scopes: Optional[List[TextoCodigo]] = None
     expires_days: Optional[int] = None
 
 

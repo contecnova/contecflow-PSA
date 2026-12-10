@@ -2,7 +2,7 @@
 
 Referencia de las tareas de fondo. Fuente de verdad: `app/worker.py`
 (`celery_app`, `beat_schedule` y las tareas `@celery_app.task`). Revisado contra
-el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; **medido de nuevo el 09-12-2026 importando `app.worker`: 74 entradas y 83 tareas** (PENDIENTE 54: +2 y +2 con `pam-caducar` y `cierre-caducar`); **el 01-12-2026: 71 entradas y 81 tareas, todas en esta página**; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`; 30-11-2026: +2 y +2 con `auditorias-planificar` y `auditorias-escalar`, Auditorías F3); si algo de aquí no coincide con `app/worker.py`, manda
+el código el 2026-11-23 (59 entradas de `beat_schedule`, 63 tareas `@celery_app.task`; **medido de nuevo el 09-12-2026 importando `app.worker`: 74 entradas y 83 tareas** (PENDIENTE 54: +2 y +2 con `pam-caducar` y `cierre-caducar`); **10-12-2026: +1 y +1 con `auditoria-verificar-cadena` (PENDIENTE 71)**; **el 01-12-2026: 71 entradas y 81 tareas, todas en esta página**; 30-11-2026: -1 y -1 con la retirada de `purgar-registro-de-conectores`; 30-11-2026: +2 y +2 con `auditorias-planificar` y `auditorias-escalar`, Auditorías F3); si algo de aquí no coincide con `app/worker.py`, manda
 el código.
 
 ## Cómo se ejecutan
@@ -143,6 +143,7 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `auditorias-escalar` | `auditorias_escalar` | cada hora :25 | organización | Auditorías F3: reglas de escalado de la empresa (`aud_reglas_escalado`: auditoría vencida, acción vencida, NC mayor, nota roja, tras N horas) → aviso por el sistema común, registro en `aud_escalados` (una vez por regla y objeto), proceso BPM si la empresa lo tiene publicado; resuelve lo que ya no cumple. Interruptor `aud_configuracion.escalado_activo` |
 | `pam-caducar` | `pam_caducar` | cada 5 min | organización | PENDIENTE 54 (docs/seguridad/elevacion_temporal.md): marca `caducada` las elevaciones temporales activas pasadas de su ventana y las peticiones sin decidir a tiempo, con `EXPIRE` en la cadena de auditoría (fuera de la ventana nunca cuentan, aunque esta tarea no haya pasado). Ajuste `PAM_SOLICITUD_CADUCA_HORAS` |
 | `cierre-caducar` | `cierre_caducar` | cada hora :35 | organización | PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): marca `caducada` las peticiones de reapertura de periodo sin decidir en `CIERRE_REAPERTURA_CADUCA_HORAS`, con `EXPIRE` en la cadena de auditoría |
+| `auditoria-verificar-cadena` | `auditoria_verificar_cadena` | diaria `AUDIT_CHAIN_CHECKPOINT_HOUR`:`AUDIT_CHAIN_CHECKPOINT_MINUTE` (por defecto 03:05) | organización | PENDIENTE 71 (DECISIONES §11): verifica entera la cadena `audit_logs` de cada empresa (`punto_de_control_de_la_cadena.verificar_y_avanzar`) y, sin roturas, avanza el punto de control (`audit_chain_checkpoints`) que usa el informe de cumplimiento para verificar solo el tramo nuevo. Con roturas (o la cadena más corta que el punto: truncamiento) el punto no avanza y avisa a los administradores (`security_alert`). Deja `VERIFY audit_chain` en la cadena |
 
 ## Límites y reintentos
 

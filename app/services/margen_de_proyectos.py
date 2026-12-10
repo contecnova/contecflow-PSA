@@ -243,7 +243,7 @@ def margen_en_bloque(db: Session, proyectos: list, desde: Optional[date] = None,
                      hasta: Optional[date] = None) -> dict:
     """``{project_id: cifras}`` del periodo, con ``CAMPOS`` + ``total_cost``,
     ``margin``, ``margin_pct``, ``currency`` y ``fx_warnings`` (los pares sin tipo
-    de TODO el bloque: se contaron 1:1 y se avisa)."""
+    de todo el bloque: se contaron 1:1 y se avisa)."""
     from app.services.currency_rates_service import TiposQueFaltan
     with TiposQueFaltan() as faltan:
         datos, _, moneda = cifras_por_tramo(db, proyectos, desde, hasta)

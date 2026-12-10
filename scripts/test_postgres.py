@@ -57,7 +57,8 @@ PYTEST_POR_DEFECTO = ["tests/", "-n", "auto", "--dist", "loadfile", "--tb=short"
 
 
 def _docker(*args: str, check: bool = True, capturar: bool = True) -> subprocess.CompletedProcess:
-    return subprocess.run(["docker", *args], check=check, capture_output=capturar, text=True)
+    return subprocess.run(["docker", *args], check=check, capture_output=capturar, text=True,
+                          encoding="utf-8", errors="replace")  # UTF-8 también en Windows (no cp1252)
 
 
 def docker_disponible() -> str | None:
@@ -142,7 +143,7 @@ def preparar_bases(servidor: str, *, migrar: bool) -> dict[str, str]:
     print("[test-postgres] alembic upgrade head sobre la base de RLS (unos 2 min)...", flush=True)
     t0 = time.monotonic()
     r = subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=RAIZ,
-                       env=_entorno_app(url_rls), capture_output=True, text=True)
+                       env=_entorno_app(url_rls), capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"alembic upgrade head falló:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}")
     print(f"[test-postgres] migrada en {time.monotonic() - t0:.0f} s")
@@ -150,7 +151,7 @@ def preparar_bases(servidor: str, *, migrar: bool) -> dict[str, str]:
     # Rol de aplicación sin superusuario ni BYPASSRLS, y políticas (idempotente).
     r = subprocess.run([sys.executable, "-m", "app.db.rls"], cwd=RAIZ,
                        env=_entorno_app(url_rls, APP_DB_USER=ROL_APP, APP_DB_PASSWORD=clave_app),
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
     if r.returncode != 0:
         raise RuntimeError(f"python -m app.db.rls falló:\n{r.stdout[-2000:]}\n{r.stderr[-2000:]}")
     print("[test-postgres] " + " | ".join(l for l in r.stdout.splitlines() if l.strip()))

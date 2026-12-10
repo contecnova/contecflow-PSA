@@ -25,7 +25,8 @@ import {
   User,
   Coins,
 } from 'lucide-react'
-import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
+import { fmtCurrency, fmtDate, extractErr, fmtSumaPorMoneda } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useFormValidation } from '../../hooks/useFormValidation'
 import { useOrgSettings } from '../../hooks/useOrgSettings'
@@ -234,6 +235,7 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
 
 export function ContractsTab() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const qc = useQueryClient()
   const [modal, setModal] = useState<Partial<AlmContract> | null>(null)
@@ -271,7 +273,8 @@ export function ContractsTab() {
   useAjustarPagina(page, totalPages, setPage, !!pagina)
   // Solo se conoce la página: el importe se rotula así cuando hay más de una.
   const sumaDePagina = totalPages > 1
-  const totalAnnual = visibles.reduce((s: number, c) => s + (c.annual_value || 0), 0)
+  // PENDIENTE 70: una cifra por moneda; cada contrato tiene la suya.
+  const totalAnnual = fmtSumaPorMoneda(visibles, c => c.annual_value, c => c.currency || monedaEmpresa) || fmtCurrency(0, monedaEmpresa)
 
   return (
     <div>
@@ -290,7 +293,7 @@ export function ContractsTab() {
 
       {visibles.length > 0 && (
         <div className="ds-card ds-card--compacto alm-summary">
-          {t('alm.contracts_count', { n: total })} · {t('alm.contracts_total_annual')} <strong className="u-warning">{fmtCurrency(totalAnnual)}</strong>
+          {t('alm.contracts_count', { n: total })} · {t('alm.contracts_total_annual')} <strong className="u-warning">{totalAnnual}</strong>
           {sumaDePagina && <> <span className="u-text3">{t('alm.summary_this_page')}</span></>}
         </div>
       )}
@@ -311,7 +314,7 @@ export function ContractsTab() {
                   </div>
                   <div className="alm-row-item__meta">
                     {c.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" />{c.vendor_name}</span>}
-                    {c.annual_value && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(c.annual_value)}{t('alm.ano')}</span>}
+                    {c.annual_value && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(c.annual_value, c.currency || monedaEmpresa)}{t('alm.ano')}</span>}
                     {c.renewal_date && <span className="alm-meta-ico"><RefreshCw size={14} aria-hidden="true" />{t('alm.contracts_renew_on', { date: fmtDate(c.renewal_date) })}</span>}
                     {c.auto_renew && <span>{t('alm.auto_renew')}</span>}
                     {c.owner_name && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{c.owner_name}</span>}

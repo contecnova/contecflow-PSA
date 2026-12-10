@@ -2,13 +2,15 @@ from datetime import date
 from typing import Optional
 
 from pydantic import BaseModel, Field
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from app.schemas._dinero import Dinero
 
 
 class MilestoneIn(BaseModel):
-    name: str = Field(..., description="Nombre del hito del proyecto")
-    description: Optional[str] = Field(None, description="Descripción detallada del hito")
+    name: str = Field(..., description="Nombre del hito del proyecto", max_length=largo_de_columna("project_milestones.name"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción detallada del hito")
     due_date: Optional[date] = Field(None, description="Fecha objetivo de finalización del hito")
-    billing_amount: Optional[float] = Field(None, description="Importe a facturar al cumplir el hito")
+    billing_amount: Optional[Dinero] = Field(None, description="Importe a facturar al cumplir el hito")
     billing_pct: Optional[float] = Field(None, description="Porcentaje del total a facturar al cumplir el hito")
     sort_order: int = Field(0, description="Orden de visualización del hito")
     is_go_live: bool = Field(False, description="Puesta en marcha (go-live): al completarlo se programa la PIR")
@@ -29,15 +31,15 @@ class MilestoneUpdate(BaseModel):
     completed_date: Optional[date] = Field(None, description="Nueva fecha de completitud")
     is_billed: Optional[bool] = Field(None, description="Actualiza el estado de facturación")
     billed_at: Optional[date] = Field(None, description="Nueva fecha de facturación")
-    name: Optional[str] = Field(None, description="Nuevo nombre del hito")
+    name: Optional[str] = Field(None, description="Nuevo nombre del hito", max_length=largo_de_columna("project_milestones.name"))
     due_date: Optional[date] = Field(None, description="Nueva fecha objetivo")
-    billing_amount: Optional[float] = Field(None, description="Nuevo importe a facturar")
+    billing_amount: Optional[Dinero] = Field(None, description="Nuevo importe a facturar")
 
 
 class MilestoneApprovalRequestIn(BaseModel):
-    message: Optional[str] = Field(None, description="Mensaje justificativo de la solicitud de aprobación")
+    message: Optional[TextoLargo] = Field(None, description="Mensaje justificativo de la solicitud de aprobación")
 
 
 class MilestoneApprovalDecisionIn(BaseModel):
     approved: bool = Field(..., description="Indica si la aprobación del hito se concede")
-    rejection_reason: Optional[str] = Field(None, description="Motivo del rechazo si no se aprueba")
+    rejection_reason: Optional[TextoLargo] = Field(None, description="Motivo del rechazo si no se aprueba")

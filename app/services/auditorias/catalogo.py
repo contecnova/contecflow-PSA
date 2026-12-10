@@ -127,18 +127,14 @@ def sembrar_tipos(db: Session, org: str, *, contenido: Optional[dict] = None) ->
     contenido = contenido or cargar()
     informe = {"creados": 0, "actualizados": 0, "respetados": 0}
     hay = {t.clave: t for t in db.query(AudTipo).filter(AudTipo.organization_id == org).all()}
+    nuevos = []
     for orden, t in enumerate(contenido["tipos"]):
         valores = _valores_tipo(t, orden)
         firma = huella(valores)
         fila = hay.get(t["clave"])
         if fila is None:
-            try:
-                with db.begin_nested():
-                    db.add(AudTipo(organization_id=org, clave=t["clave"], sembrado=True, editado=False,
-                                   huella_semilla=firma, activo=True, **valores))
-                informe["creados"] += 1
-            except IntegrityError:
-                logger.info("Tipo de auditoría %s ya sembrado por otra petición (%s)", t["clave"], org)
+            nuevos.append(dict(organization_id=org, clave=t["clave"], sembrado=True, editado=False,
+                               huella_semilla=firma, activo=True, **valores))
         elif fila.sembrado and not fila.editado and fila.huella_semilla != firma:
             for k, v in valores.items():
                 setattr(fila, k, v)
@@ -146,8 +142,31 @@ def sembrar_tipos(db: Session, org: str, *, contenido: Optional[dict] = None) ->
             informe["actualizados"] += 1
         elif fila.editado:
             informe["respetados"] += 1
+    informe["creados"] += _crear_tipos(db, org, nuevos)
     db.flush()
     return informe
+
+
+def _crear_tipos(db: Session, org: str, nuevos: list[dict]) -> int:
+    """Los tipos que faltan, en lote (10-12-2026: antes un INSERT con su SAVEPOINT por tipo, 23 de 200 consultas
+    de la primera visita a `GET /auditorias/catalogo`). Si otra petición sembró a la vez, uno a uno como antes."""
+    if not nuevos:
+        return 0
+    try:
+        with db.begin_nested():
+            db.add_all([AudTipo(**v) for v in nuevos])
+        return len(nuevos)
+    except IntegrityError:
+        logger.info("Tipos de auditoría sembrados a la vez por otra petición (%s): uno a uno", org)
+    creados = 0
+    for v in nuevos:
+        try:
+            with db.begin_nested():
+                db.add(AudTipo(**v))
+            creados += 1
+        except IntegrityError:
+            logger.info("Tipo de auditoría %s ya sembrado por otra petición (%s)", v["clave"], org)
+    return creados
 
 
 def sembrar_niveles(db: Session, org: str, *, contenido: Optional[dict] = None) -> int:

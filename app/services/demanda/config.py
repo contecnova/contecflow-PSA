@@ -16,6 +16,7 @@ from app.services.demanda import definicion as D
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.models.demanda import DemandRequestType
 from app.models.project import Project
+from app.services.formato_regional import idioma_en_curso
 
 
 def _org(usuario) -> Optional[str]:
@@ -31,7 +32,8 @@ def _jl(texto, defecto):
 
 # ── Tipos ────────────────────────────────────────────────────────────────────
 
-def tipo_dict(t, idioma: str = "es", flujos: Optional[dict] = None) -> dict:
+def tipo_dict(t, idioma: Optional[str] = None, flujos: Optional[dict] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     nombres = _jl(t.name_i18n, {})
     return {"id": t.id, "key": t.key, "name": D.nombre(nombres, idioma) or t.name, "name_i18n": nombres,
             "description": t.description, "channels": _jl(t.channels, []), "scopes": _jl(t.scopes, []),
@@ -40,7 +42,8 @@ def tipo_dict(t, idioma: str = "es", flujos: Optional[dict] = None) -> dict:
             "is_active": bool(t.is_active)}
 
 
-def tipos(db: Session, usuario, idioma: str = "es", solo_activos: bool = False) -> list[dict]:
+def tipos(db: Session, usuario, idioma: Optional[str] = None, solo_activos: bool = False) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandFlow, DemandRequestType
     q = db.query(DemandRequestType).filter(DemandRequestType.organization_id == _org(usuario))
     if solo_activos:
@@ -171,7 +174,8 @@ def guardar_flujo(db: Session, usuario, datos: dict, flujo_id: Optional[str] = N
 
 # ── Catálogo para el configurador ────────────────────────────────────────────
 
-def catalogo(db: Session, usuario, idioma: str = "es") -> dict:
+def catalogo(db: Session, usuario, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.core.capacidades import ETIQUETAS_DE_ROL, ROLES
     from app.models.billing_reports import ApprovalGroup, ApprovalWorkflow
     from app.models.user import User

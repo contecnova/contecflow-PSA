@@ -328,16 +328,17 @@ async def phase2_realtime_stream(websocket: WebSocket, ticket: Optional[str] = Q
 
 from app.services import bi_report_delivery_service as delivery_svc
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, TextoEmail
 
 
 class DeliveryScheduleCreateIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     report_preset_id: str = Field(..., min_length=1, max_length=120)
-    channels: list[str] = Field(default_factory=list)
-    recipients: list[str] = Field(default_factory=list)
-    frequency: str = Field("daily", pattern="^(hourly|daily|weekly|monthly)$")
+    channels: list[TextoCodigo] = Field(default_factory=list)
+    recipients: list[TextoEmail] = Field(default_factory=list)
+    frequency: TextoCodigo = Field("daily", pattern="^(hourly|daily|weekly|monthly)$")
     cron_expression: Optional[str] = Field(None, max_length=100)
-    export_format: str = Field("xlsx", pattern="^(json|csv|xlsx|pdf)$")
+    export_format: TextoCodigo = Field("xlsx", pattern="^(json|csv|xlsx|pdf)$")
     slack_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
     teams_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
     is_active: bool = True
@@ -348,10 +349,10 @@ class DeliveryScheduleUpdateIn(BaseModel):
     name: Optional[str] = Field(None, min_length=1, max_length=200)
     report_preset_id: Optional[str] = Field(None, min_length=1, max_length=120)
     cron_expression: Optional[str] = Field(None, max_length=100)
-    channels: Optional[list[str]] = None
-    recipients: Optional[list[str]] = None
-    frequency: Optional[str] = Field(None, pattern="^(hourly|daily|weekly|monthly)$")
-    export_format: Optional[str] = Field(None, pattern="^(json|csv|xlsx|pdf)$")
+    channels: Optional[list[TextoCodigo]] = None
+    recipients: Optional[list[TextoEmail]] = None
+    frequency: Optional[TextoCodigo] = Field(None, pattern="^(hourly|daily|weekly|monthly)$")
+    export_format: Optional[TextoCodigo] = Field(None, pattern="^(json|csv|xlsx|pdf)$")
     slack_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
     teams_webhook_url: UrlHttpOpcional = Field(None, max_length=500)
     is_active: Optional[bool] = None

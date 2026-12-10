@@ -23,6 +23,7 @@ from app.services.service_desk.multichannel_service import (
 )
 from app.services.service_desk.sms_service import urls_de_firma_de_twilio, validate_twilio_signature
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoCodigo, TextoLargo
 
 router = APIRouter(prefix="/multichannel", tags=["Multi-channel Portal"])
 
@@ -33,12 +34,12 @@ class MultichannelConfigIn(BaseModel):
     email: Optional[dict] = None
     sms: Optional[dict] = None
     web: Optional[dict] = None
-    default_notification_channel: Optional[str] = "email"
+    default_notification_channel: Optional[TextoCodigo] = "email"
 
 
 class NotifyIn(BaseModel):
-    message: str
-    channels: Optional[list[str]] = None
+    message: TextoLargo
+    channels: Optional[list[TextoCodigo]] = None
 
 
 # ── Configuration endpoints ────────────────────────────────────────────────────

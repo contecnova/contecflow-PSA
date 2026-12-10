@@ -17,12 +17,13 @@ from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services import pam
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
 
 
 class PeticionIn(BaseModel):
-    capacidades: list[str] = Field(default_factory=list, max_length=50)
+    capacidades: list[TextoCodigo] = Field(default_factory=list, max_length=50)
     motivo: str = Field(default="", max_length=2000)
     minutos: Optional[int] = None
 

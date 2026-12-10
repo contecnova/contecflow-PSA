@@ -47,6 +47,16 @@ def _widen_version_table(connection) -> None:
     connection.commit()
 
 
+def _sqlite_sin_reescribir_vistas(connection) -> None:
+    # 10-12-2026 (PENDIENTE 62): en SQLite `batch_alter_table` rehace la tabla (copia, borra y renombra la copia).
+    # Al renombrar, SQLite revisa las vistas que la nombran (`ana_v_*` del motor analítico, migración 215/239) y
+    # fallaba con «error in view ana_v_auditorias: no such table» (274). Con `legacy_alter_table` no las revisa; el
+    # nombre final es el mismo, así que las vistas siguen apuntando a la tabla buena. PostgreSQL no lo necesita.
+    if connection.dialect.name == "sqlite":
+        connection.exec_driver_sql("PRAGMA legacy_alter_table = ON")
+        connection.commit()  # como `_widen_version_table`: sin esto Alembic no confirma la transacción abierta
+
+
 def run_migrations_online() -> None:
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
@@ -55,6 +65,7 @@ def run_migrations_online() -> None:
     )
     with connectable.connect() as connection:
         _widen_version_table(connection)
+        _sqlite_sin_reescribir_vistas(connection)
         context.configure(connection=connection, target_metadata=target_metadata)
         with context.begin_transaction():
             context.run_migrations()

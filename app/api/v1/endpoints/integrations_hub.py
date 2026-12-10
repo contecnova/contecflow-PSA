@@ -22,6 +22,7 @@ from app.models.user import User
 from app.core.errores import ErrorDeDominio
 from app.services.settings_service import outbound_http_timeout
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoId, TextoLargo, TextoNombre, TextoSecreto
 
 logger = logging.getLogger(__name__)
 
@@ -31,35 +32,35 @@ router = APIRouter(tags=["integrations-hub"])
 # ── Schemas ────────────────────────────────────────────────────────────────────
 class SlackTestIn(BaseModel):
     webhook_url: UrlHttp
-    message:     Optional[str] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
+    message:     Optional[TextoLargo] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
 
 class TeamsTestIn(BaseModel):
     webhook_url: UrlHttp
-    message:     Optional[str] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
+    message:     Optional[TextoLargo] = None   # 30-11-2026: sin él, `bot.conectado` en el idioma de la petición
 
 class JiraTestIn(BaseModel):
     # Segunda auditoria 2026-11 (#23): sin datos se prueba la conexion guardada
     # de la organizacion; sin token, el guardado con la URL/email del cuerpo.
     base_url:  UrlHttpOpcional = None
-    email:     Optional[str] = None
-    api_token: Optional[str] = None
+    email:     Optional[TextoEmail] = None
+    api_token: Optional[TextoSecreto] = None
 
 class JiraConfigHubIn(BaseModel):
-    name:        Optional[str] = None
+    name:        Optional[TextoNombre] = None
     base_url:    UrlHttp
-    email:       str
-    api_token:   Optional[str] = None   # vacio = conservar el guardado
-    project_key: Optional[str] = None
+    email:       TextoEmail
+    api_token:   Optional[TextoSecreto] = None   # vacio = conservar el guardado
+    project_key: Optional[TextoCodigo] = None
 
 class JiraIssueIn(BaseModel):
-    integration_id: Optional[str] = None  # obsoleto (#23): se usa la conexion de la organizacion
-    project_key:    str
-    summary:        str
-    description:    str = ""
-    issue_type:     str = "Task"
-    priority:       str = "Medium"
+    integration_id: Optional[TextoId] = None  # obsoleto (#23): se usa la conexion de la organizacion
+    project_key:    TextoCodigo
+    summary:        TextoLargo
+    description:    TextoLargo = ""
+    issue_type:     TextoCodigo = "Task"
+    priority:       TextoCodigo = "Medium"
     labels:         Optional[list] = None
-    nexus_task_id:  Optional[str] = None  # vincular con tarea Contecflow
+    nexus_task_id:  Optional[TextoId] = None  # vincular con tarea Contecflow
 
 
 # ── Slack endpoints ────────────────────────────────────────────────────────────

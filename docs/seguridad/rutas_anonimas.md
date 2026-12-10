@@ -75,6 +75,8 @@ Prefijo `/api/v1` salvo las de la raíz.
 | `GET /auth/sso/providers` | ninguna; se filtra por email o dominio | sistema; las del dominio |
 | `GET /auth/sso/{config_id}/authorize` | configuración SSO + `state` | sistema; la de la configuración |
 | `POST /auth/sso/{config_id}/callback` | `state` firmado + `code` OIDC | sistema; la de la configuración |
+| `GET /auth/sso/{config_id}/logout` (PENDIENTE 63 [M4]; anotada el 10-12-2026, PENDIENTE 62) | ninguna; devuelve solo la URL pública `end_session_endpoint` del IdP; `post_logout_redirect_uri` debe ser un origen permitido (400 si no); `SSO_RATE_LIMIT` | sistema «login: cierre SSO»; la de la configuración |
+| Portal: `GET /portal/auth/sso/providers`, `GET …/{config_id}/authorize`, `POST …/{config_id}/callback`, `GET …/{config_id}/logout` (PENDIENTE 63 [M4]; anotadas el 10-12-2026, PENDIENTE 62) | los mismos controles que el SSO de la app (state firmado de un solo uso, PKCE S256, nonce, JWKS, `aud`/`iss`/`tid`) con proveedores de ámbito «portal»; emite la cookie del portal, nunca la del personal | sistema «portal: SSO»; la de la configuración |
 | `GET /auth/saml/metadata` | ninguna | sin base (XML con `BASE_URL`) |
 | `GET /auth/saml/{config_id}/login` | configuración SAML activa; registra la AuthnRequest pendiente (un solo uso) | sistema; la de la configuración |
 | `POST /auth/saml/callback` (ACS) | firma XML del IdP + audiencia, destino, caducidad e `InResponseTo` de un solo uso | sistema; la de la configuración de la petición pendiente |
@@ -115,6 +117,7 @@ Prefijo `/api/v1` salvo las de la raíz.
 | `POST /webhooks/meetings/recall/{org_id}` | firma Svix de la empresa | sistema; `{org_id}` verificada con su secreto |
 | `POST /webhooks/meetings/zoom/{org_id}` | `x-zm-signature` | igual |
 | `POST /webhooks/meetings/teams/{org_id}` | `clientState` de Graph | igual |
+| `POST /webhooks/livekit-egress/{org_id}` (PENDIENTE 51; anotada el 10-12-2026, PENDIENTE 62) | JWT HS256 de LiveKit verificado con las credenciales de la empresa (401 `portal_grabacion_firma_no_valida`); idempotente por id externo | sistema «grabación del portal: firma de LiveKit»; `{org_id}` verificada con su clave |
 | `POST /integrations-hub/slack/commands` | firma de Slack (secreto del workspace o global) | sistema; publica la del usuario de Slack (`_ejecutar_comando_del_bot`) |
 | `POST /integrations-hub/teams/commands` | JWT de Bot Framework (firma, emisor, audiencia) | sistema; publica la del usuario de Teams |
 | `POST /jira/webhook` | secreto de webhook de la empresa | sistema; **publica** la empresa del secreto |

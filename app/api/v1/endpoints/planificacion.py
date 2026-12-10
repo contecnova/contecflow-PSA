@@ -31,6 +31,7 @@ from app.services.planificador.servicio import aplicar_plan, calcular_plan, proy
 from app.core.codigos_de_error import error
 
 from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
+from app.core.topes_de_texto import TextoId, largo_de_columna
 
 router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 
@@ -54,7 +55,7 @@ def apply_schedule(project_id: str, db: Session = Depends(get_db),
 # ── Nivelación ───────────────────────────────────────────────────────────────
 
 class AplicarNivelacion(BaseModel):
-    task_ids: Optional[list[str]] = Field(default=None, max_length=500)
+    task_ids: Optional[list[TextoId]] = Field(default=None, max_length=500)
 
 
 @router.get("/projects/{project_id}/leveling", summary="Propuesta de nivelación dentro de la holgura")
@@ -120,7 +121,7 @@ class VistaIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     entity_type: str = Field(default="task", max_length=30)
     view_type: Optional[str] = Field(default=None, max_length=20)
-    project_id: Optional[str] = None
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("saved_filters.project_id"))
     config: Optional[dict[str, Any]] = None
     nql_query: Optional[str] = Field(default=None, max_length=4000)
     is_shared: bool = False

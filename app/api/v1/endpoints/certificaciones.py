@@ -33,6 +33,7 @@ from app.services.certificaciones import (
     proveedores, rgpd, texto_oficial,
 )
 from app.services.certificaciones.traduccion import idioma_de_cabeceras, traducir_cuerpo_json
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
 
 
 def idioma_de_peticion(request: Request) -> str:
@@ -81,7 +82,7 @@ def _ok(data):
 class ObjetivoIn(BaseModel):
     marco: str = Field(max_length=60)
     nivel: Optional[str] = Field(None, max_length=30)
-    niveles: Optional[list[str]] = None
+    niveles: Optional[list[TextoNombre]] = None
     sl_objetivo: Optional[str] = Field(None, max_length=10)
 
 
@@ -159,7 +160,7 @@ class ControlIn(BaseModel):
     titulo: Optional[str] = Field(None, max_length=300)
     descripcion: Optional[str] = Field(None, max_length=20000)
     dominio: Optional[str] = Field(None, max_length=80)
-    evidencia_sugerida: Optional[list[str]] = Field(None, max_length=100)
+    evidencia_sugerida: Optional[list[TextoLargo]] = Field(None, max_length=100)
     medible_por_plataforma: Optional[str] = Field(None, max_length=60)
     activo: Optional[bool] = None
 
@@ -171,7 +172,7 @@ class MarcoIn(BaseModel):
     clave: Optional[str] = Field(None, max_length=60)          # solo al crear; después no cambia
     nombre: Optional[str] = Field(None, max_length=200)
     version: Optional[str] = Field(None, max_length=40)
-    niveles: Optional[list[str]] = Field(None, max_length=50)
+    niveles: Optional[list[TextoNombre]] = Field(None, max_length=50)
     descripcion: Optional[str] = Field(None, max_length=20000)
     publico: Optional[bool] = None
     activo: Optional[bool] = None
@@ -245,7 +246,7 @@ class ComentarioIn(BaseModel):
 class EntidadIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=200)
     tipo: Optional[str] = Field(None, max_length=30)
-    acreditaciones: Optional[list[str]] = None
+    acreditaciones: Optional[list[TextoNombre]] = None
     subcontractor_id: Optional[str] = Field(None, max_length=36)
     contacto_email: Optional[str] = Field(None, max_length=255)
     web: Optional[str] = Field(None, max_length=300)
@@ -257,7 +258,7 @@ class AuditorIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=200)
     entidad_id: Optional[str] = Field(None, max_length=36)
     email: Optional[str] = Field(None, max_length=255)
-    cualificaciones: Optional[list[str]] = None
+    cualificaciones: Optional[list[TextoNombre]] = None
     independencia_declarada: Optional[bool] = None
     conflictos_interes: Optional[str] = Field(None, max_length=8000)
     nda_firmado_el: Optional[date] = None
@@ -508,7 +509,7 @@ def crear_contecflow(db: Session = Depends(get_db), current_user: User = Depends
 
 class AvisoSeguridadIn(BaseModel):
     titulo: str = Field(..., min_length=1, max_length=200)
-    gravedad: str = Field("media", pattern="^(baja|media|alta|critica)$")
+    gravedad: TextoCodigo = Field("media", pattern="^(baja|media|alta|critica)$")
     descripcion: Optional[str] = Field(None, max_length=4000)
     version_corregida: Optional[str] = Field(None, max_length=40)
     referencia: Optional[str] = Field(None, max_length=60)

@@ -40,6 +40,7 @@ from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
 from app.models.certificaciones import CertControl, CertCorrespondencia, CertEvidencia, CertMarco
+from app.models.certificaciones import _id as _id_nuevo
 from app.services.certificaciones import expresiones
 from app.services.certificaciones.comun import auditar, dump, json_de, org_de
 from app.services.certificaciones.contecflow_proveedor_datos import datos as datos_de_contecflow_proveedor
@@ -380,10 +381,11 @@ def _sembrar_control(db: Session, org: str, clave: str, c: dict, controles: dict
     h = huella(c)
     fila = controles.get(clave)
     if fila is None:
-        fila = CertControl(organization_id=org, clave_comun=clave, sembrado=True, huella_semilla=h,
+        # 10-12-2026: id puesto aquí y sin `flush` por control (antes un INSERT por fila: 448 consultas al abrir la
+        # biblioteca por primera vez); `sembrar` vuelca todos los controles juntos antes de las correspondencias.
+        fila = CertControl(id=_id_nuevo(), organization_id=org, clave_comun=clave, sembrado=True, huella_semilla=h,
                            **_campos_control(c))
         db.add(fila)
-        db.flush()
         controles[clave] = fila
         informe["controles_creados"] += 1
     elif fila.sembrado and not fila.editado and fila.huella_semilla != h:
@@ -431,10 +433,10 @@ def _retirar_correspondencias(s: _Siembra, controles: dict) -> None:
     """Correspondencias sembradas que la semilla ya no trae: fuera si no tienen texto
     oficial; si lo tienen (o el marco cambió de versión), se marcan para revisar."""
     marcos_sembrados = {m.id for m in s.por_clave.values() if m.sembrado}
+    controles_editados = {c.id for c in controles.values() if c.editado}
     for k, r in s.existentes.items():
         if k in s.vistas or not r.sembrado or r.marco_id not in marcos_sembrados:
             continue
-        controles_editados = {c.id for c in controles.values() if c.editado}
         if r.control_id in controles_editados:
             continue
         if r.texto_oficial or any(m.id == r.marco_id and m.clave in s.version_cambiada
@@ -459,8 +461,9 @@ def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None, usuario=
     for r in db.query(CertCorrespondencia).filter(CertCorrespondencia.organization_id == org).all():
         existentes[(r.marco_id, r.id_semilla or r.id_control, r.control_id)] = r
     siembra = _Siembra(db, org, informe, por_clave, version_cambiada, existentes)
-    for clave, c in datos["controles"].items():
-        fila = _sembrar_control(db, org, clave, c, controles, informe)
+    filas = [(_sembrar_control(db, org, clave, c, controles, informe), c) for clave, c in datos["controles"].items()]
+    db.flush()   # los controles nuevos, en lote, antes que sus correspondencias
+    for fila, c in filas:
         # 30-11-2026 (Biblioteca editable): un control editado por la empresa (sus datos o sus
         # correspondencias) es suyo: la semilla no le añade, cambia ni recrea correspondencias.
         if not fila.editado:

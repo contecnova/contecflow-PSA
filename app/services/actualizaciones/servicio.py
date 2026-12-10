@@ -33,7 +33,7 @@ from app.core.codigos_de_error import error
 from app.core.config import settings
 from app.models.enterprise import AuditLog
 from app.services.acceso_de_superadmin import fila_de_plataforma
-from app.services.actualizaciones import ajustes as aj
+from app.core import actualizaciones_ajustes as aj
 from app.services.actualizaciones import ejecutor as eje
 from app.services.actualizaciones import origen as ori
 from app.services.actualizaciones import versiones as ver

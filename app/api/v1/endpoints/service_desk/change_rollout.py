@@ -31,27 +31,28 @@ from app.services.service_desk.change_rollout_service import (
     advance_phase,
     simulate_impact,
 )
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
 
 router = APIRouter(tags=["Service Desk - Change Rollout"])
 
 
 class RolloutPhaseIn(BaseModel):
-    name: str
-    description: str = ""
+    name: TextoNombre
+    description: TextoLargo = ""
     target_pct: int = Field(100, ge=1, le=100, description="% of users/services in this phase")
-    gate_criteria: list[str] = Field(default_factory=list)
+    gate_criteria: list[TextoLargo] = Field(default_factory=list)
     duration_minutes: int = Field(30, ge=5)
 
 
 class CommunicationItemIn(BaseModel):
-    stakeholder_group: str
-    channel: str = Field("email", description="email | slack | teams | sms | jira")
-    message_template: str = ""
-    send_at: Optional[str] = None
+    stakeholder_group: TextoCodigo
+    channel: TextoCodigo = Field("email", description="email | slack | teams | sms | jira")
+    message_template: TextoLargo = ""
+    send_at: Optional[TextoCodigo] = None
 
 
 class TestChecklistItemIn(BaseModel):
-    test_name: str
+    test_name: TextoNombre
     required: bool = True
     automated: bool = False
 
@@ -61,22 +62,22 @@ class CreateRolloutPlanIn(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=300)
     rollout_phases: list[RolloutPhaseIn] = Field(default_factory=list, min_length=0, max_length=20)
     phases: list[dict] = Field(default_factory=list)
-    rollback_steps: list[str] = Field(default_factory=list)
-    rollback_plan: str | None = None
+    rollback_steps: list[TextoLargo] = Field(default_factory=list)
+    rollback_plan: TextoLargo | None = None
     testing_checklist: list[TestChecklistItemIn] = Field(default_factory=list)
     communication_plan: list[CommunicationItemIn] = Field(default_factory=list)
-    maintenance_window_start: Optional[str] = None
-    maintenance_window_end: Optional[str] = None
+    maintenance_window_start: Optional[TextoCodigo] = None
+    maintenance_window_end: Optional[TextoCodigo] = None
 
 
 class AdvancePhaseIn(BaseModel):
-    phase_notes: Optional[str] = None
+    phase_notes: Optional[TextoLargo] = None
 
 
 class SimulateImpactIn(BaseModel):
-    affected_services: list[str] = Field(default_factory=list)
+    affected_services: list[TextoNombre] = Field(default_factory=list)
     affected_users_count: int = Field(0, ge=0)
-    change_type: str = Field("normal", pattern="^(standard|normal|emergency)$")
+    change_type: TextoCodigo = Field("normal", pattern="^(standard|normal|emergency)$")
     rollout_phases: list[dict] = Field(default_factory=list)
 
 

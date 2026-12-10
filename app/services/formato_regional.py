@@ -9,8 +9,11 @@ organizacion. Aqui se resuelven:
 * Moneda: `DEFAULT_CURRENCY` de la organizacion (ajuste en tiempo de
   ejecucion, con `settings.DEFAULT_CURRENCY` de respaldo) y su simbolo de
   `CURRENCY_SYMBOLS`; una moneda sin simbolo se muestra con su codigo ISO.
-* Idioma: preferencia del usuario → `Organization.locale` → ajuste
-  `DEFAULT_LANGUAGE` de la organizacion → `settings.DEFAULT_LANGUAGE` → `"es"`.
+* Idioma (PENDIENTE 64, DECISIONES §9, una sola cadena en backend y frontend):
+  el que la persona eligio a mano → el del navegador (`X-Idioma`/`Accept-Language`
+  de la peticion) si se admite → el de la empresa (ajuste `DEFAULT_LANGUAGE` del
+  grupo `locale` u `Organization.locale`) → `settings.DEFAULT_LANGUAGE` de la
+  instalacion (de fabrica `en`). Funcion: `resolver_idioma`.
 
 Los catalogos estaticos (etiquetas de metricas, columnas de informes) llevan
 `MARCADOR_DE_MONEDA` (`¤`, el «signo de moneda generico» de Unicode) en vez del
@@ -28,7 +31,10 @@ logger = logging.getLogger(__name__)
 #: Lo que llevan las etiquetas estaticas en lugar del simbolo de una moneda concreta.
 MARCADOR_DE_MONEDA = "¤"
 
-IDIOMA_DE_RESPALDO = "es"
+from app.services.traduccion.idiomas import normalizar as _normalizar  # noqa: E402 (sin dependencias)
+
+#: PENDIENTE 64: la constante de respaldo vive en `traduccion.idiomas` (sin dependencias); aqui se reexporta.
+from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO  # noqa: E402,F401
 
 #: Region por defecto de cada idioma, para los proveedores de voz que piden BCP-47.
 _REGION_POR_DEFECTO = {
@@ -114,33 +120,99 @@ def _corto(valor: Optional[str]) -> Optional[str]:
     return str(valor).strip().replace("_", "-").split("-")[0].lower() or None
 
 
-def idioma(db=None, *, user_id: Optional[str] = None, org_id: Optional[str] = None) -> str:
-    """Codigo ISO 639-1 del idioma en que hablarle a este usuario / organizacion."""
-    if db is not None:
-        if user_id:
-            try:
-                from app.models.user import UserPreference
-                pref = db.query(UserPreference.language).filter(UserPreference.user_id == user_id).scalar()
-                if _corto(pref):
-                    return _corto(pref)
-            except Exception:
-                logger.debug("idioma: preferencia de usuario no legible", exc_info=True)
-        if org_id:
-            try:
-                from app.models.mfa import Organization
-                loc = db.query(Organization.locale).filter(Organization.id == org_id).scalar()
-                if _corto(loc):
-                    return _corto(loc)
-            except Exception:
-                logger.debug("idioma: locale de la organizacion no legible", exc_info=True)
-            try:
-                from app.services.settings_service import get_runtime_str
-                ajuste = get_runtime_str(db, "DEFAULT_LANGUAGE", org_id)
-                if _corto(ajuste):
-                    return _corto(ajuste)
-            except Exception:
-                logger.debug("idioma: ajuste no legible", exc_info=True)
-    return _corto(settings.DEFAULT_LANGUAGE) or IDIOMA_DE_RESPALDO
+def idiomas_del_navegador(cabecera: Optional[str]) -> list[str]:
+    """Idiomas de una cabecera `Accept-Language` (`"en-US,en;q=0.9,es;q=0.8"`) por preferencia (`q`)."""
+    if not cabecera:
+        return []
+    pares = []
+    for orden, trozo in enumerate(str(cabecera).split(",")):
+        partes = [p.strip() for p in trozo.split(";")]
+        if not partes[0] or partes[0] == "*":
+            continue
+        peso = 1.0
+        for p in partes[1:]:
+            if p.startswith("q="):
+                try:
+                    peso = float(p[2:])
+                except ValueError:
+                    peso = 0.0
+        if peso > 0:
+            pares.append((-peso, orden, partes[0]))
+    return [codigo for _, _, codigo in sorted(pares)]
+
+
+def resolver_idioma(elegido: Optional[str] = None, navegador: Any = None, empresa: Optional[str] = None,
+                    *, admitidos: Optional[Any] = None) -> str:
+    """La cadena unica del idioma (PENDIENTE 64, DECISIONES §9, 10-12-2026).
+
+    (1) `elegido`: el que la persona eligio a mano (siempre manda) → (2) `navegador`: un codigo, una
+    cabecera `Accept-Language` o una lista, el primero admitido → (3) `empresa` → (4) `DEFAULT_LANGUAGE`
+    de la instalacion. `admitidos` limita los idiomas (los de operador, los 8 del portal...); sin el,
+    cualquiera de `traduccion.idiomas.IDIOMAS`. Si nada encaja, el primero de `admitidos`.
+    """
+    if isinstance(navegador, str):
+        navegador = idiomas_del_navegador(navegador) or [navegador]
+    candidatos = [elegido, *(navegador or []), empresa, settings.DEFAULT_LANGUAGE, IDIOMA_DE_RESPALDO]
+    for candidato in candidatos:
+        codigo = _normalizar(candidato)
+        if codigo and (admitidos is None or codigo in admitidos):
+            return codigo
+    return list(admitidos)[0] if admitidos else IDIOMA_DE_RESPALDO
+
+
+def idioma_en_curso(idioma: Optional[str] = None, *, admitidos: Optional[Any] = None) -> str:
+    """`idioma` si se pide uno; si no, el de la peticion en curso (la interfaz manda `X-Idioma`, que ya
+    resolvio la cadena; un cliente de la API, `Accept-Language`); fuera de una peticion, el de la instalacion.
+
+    PENDIENTE 64: es el valor de los parametros `idioma=None` (antes, castellano fijo).
+    """
+    from app.core.idioma_de_la_peticion import actual
+    return resolver_idioma(idioma, actual(), admitidos=admitidos)
+
+
+def idioma_de_la_empresa(db, org_id: Optional[str]) -> Optional[str]:
+    """Eslabon (3): el idioma de la empresa, el ajuste `DEFAULT_LANGUAGE` que eligio (grupo `locale`)
+    o, si no eligio, `Organization.locale`. `None` si no hay ninguno."""
+    if db is None or not org_id:
+        return None
+    try:
+        from app.services.settings_service.por_empresa import idioma_elegido_de_empresa
+        elegido = _normalizar(idioma_elegido_de_empresa(db, org_id))
+        if elegido:
+            return elegido
+    except Exception:
+        logger.debug("idioma_de_la_empresa: ajuste no legible", exc_info=True)
+    try:
+        from app.models.mfa import Organization
+        return _normalizar(db.query(Organization.locale).filter(Organization.id == org_id).scalar())
+    except Exception:
+        logger.debug("idioma_de_la_empresa: locale de la organizacion no legible", exc_info=True)
+        return None
+
+
+def idioma(db=None, *, user_id: Optional[str] = None, org_id: Optional[str] = None,
+           navegador: Any = None, admitidos: Optional[Any] = None) -> str:
+    """Codigo ISO 639-1 del idioma en que hablarle a este usuario / organizacion (`resolver_idioma`).
+
+    `navegador` solo cuando la persona es quien hace la peticion (`idioma_en_curso` / `actual()`): para
+    escribir a OTRA persona no se pasa, que el navegador de quien escribe no es el suyo.
+    """
+    elegido = None
+    if db is not None and user_id:
+        try:
+            from app.models.user import UserPreference
+            elegido = db.query(UserPreference.language).filter(UserPreference.user_id == user_id).scalar()
+        except Exception:
+            logger.debug("idioma: preferencia de usuario no legible", exc_info=True)
+    return resolver_idioma(elegido, navegador, idioma_de_la_empresa(db, org_id), admitidos=admitidos)
+
+
+def idioma_de_quien_pide(db, usuario, *, admitidos: Optional[Any] = None) -> str:
+    """La cadena entera para la persona que hace la peticion: lo que eligio → su navegador (`X-Idioma` /
+    `Accept-Language`) → su empresa → la instalacion (PENDIENTE 64)."""
+    from app.core.idioma_de_la_peticion import actual
+    return idioma(db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None),
+                  navegador=actual(), admitidos=admitidos)
 
 
 def a_bcp47(codigo: Optional[str], preferido: Optional[str] = None) -> Optional[str]:
@@ -166,8 +238,8 @@ def a_bcp47(codigo: Optional[str], preferido: Optional[str] = None) -> Optional[
 # decidir en que idioma sale lo que genera el servidor:
 #
 #   idioma explicito (el del cliente, el del ticket...) → preferencia del
-#   usuario → `Organization.locale` → `DEFAULT_LANGUAGE` de la empresa →
-#   `settings.DEFAULT_LANGUAGE` → `"es"`.
+#   usuario → idioma de la empresa → `settings.DEFAULT_LANGUAGE` (la cadena de
+#   `resolver_idioma`, PENDIENTE 64; sin navegador: se escribe a otra persona).
 #
 # Los prompts pueden seguir escritos en castellano: lo que cambia es la
 # instruccion del idioma de la respuesta (`instruccion_de_idioma`).

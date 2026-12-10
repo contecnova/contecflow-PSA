@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from typing import Optional, List
 from datetime import datetime
 from enum import Enum
+from app.core.topes_de_texto import TextoId, TextoLargo, largo_de_columna
 
 
 class DocumentCategory(str, Enum):
@@ -77,10 +78,10 @@ class DocumentPermissionOut(BaseModel):
 
 class DocumentPermissionCreate(BaseModel):
     """Grant access to a document. Provide exactly ONE of user_id / role / department."""
-    user_id: Optional[str] = Field(default=None, description="ID del usuario al que se concede acceso")
-    role: Optional[str] = Field(default=None, description="Rol al que se concede acceso (p. ej. pm, team_lead)")
-    department: Optional[str] = Field(default=None, description="Departamento al que se concede acceso")
-    team: Optional[str] = Field(default=None, description="Equipo (users.team) al que se concede acceso")
+    user_id: Optional[str] = Field(default=None, description="ID del usuario al que se concede acceso", max_length=largo_de_columna("document_permissions.user_id"))
+    role: Optional[str] = Field(default=None, description="Rol al que se concede acceso (p. ej. pm, team_lead)", max_length=largo_de_columna("document_permissions.role"))
+    department: Optional[str] = Field(default=None, description="Departamento al que se concede acceso", max_length=largo_de_columna("document_permissions.department"))
+    team: Optional[str] = Field(default=None, description="Equipo (users.team) al que se concede acceso", max_length=largo_de_columna("document_permissions.team"))
     denegar: bool = Field(default=False, description="Excepción: deniega a este sujeto aunque herede acceso")
     access_level: DocumentAccessLevel = Field(..., description="Nivel de acceso a otorgar")
     expires_at: Optional[datetime] = Field(default=None, description="Fecha de expiración del permiso")
@@ -90,25 +91,25 @@ class DocumentPermissionCreate(BaseModel):
 
 class DocumentBase(BaseModel):
     title: str = Field(..., min_length=1, max_length=255, description="Título del documento")
-    description: Optional[str] = Field(default=None, description="Descripción del documento")
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción del documento")
     category: DocumentCategory = Field(default=DocumentCategory.other, description="Categoría del documento")
     requires_approval: bool = Field(default=False, description="Indica si el documento requiere aprobación")
 
 
 class DocumentCreate(DocumentBase):
-    project_id: Optional[str] = Field(default=None, description="ID del proyecto asociado al documento")
-    client_id: Optional[str] = Field(default=None, description="ID del cliente asociado al documento")
-    milestone_id: Optional[str] = Field(default=None, description="ID del milestone asociado al documento")
+    project_id: Optional[TextoId] = Field(default=None, description="ID del proyecto asociado al documento")
+    client_id: Optional[TextoId] = Field(default=None, description="ID del cliente asociado al documento")
+    milestone_id: Optional[TextoId] = Field(default=None, description="ID del milestone asociado al documento")
     # Gestor documental F1: dónde va, de qué tipo es, sus metadatos y su clasificación (D6).
-    carpeta_id: Optional[str] = Field(default=None, description="Carpeta (sin ella: la del proyecto, la del cliente o la raíz)")
-    tipo_id: Optional[str] = Field(default=None, description="Tipo documental (sin él: el de la carpeta o el de la categoría)")
+    carpeta_id: Optional[str] = Field(default=None, description="Carpeta (sin ella: la del proyecto, la del cliente o la raíz)", max_length=largo_de_columna("documents.carpeta_id"))
+    tipo_id: Optional[str] = Field(default=None, description="Tipo documental (sin él: el de la carpeta o el de la categoría)", max_length=largo_de_columna("documents.tipo_id"))
     metadatos: Optional[dict] = Field(default=None, description="Metadatos, validados contra el tipo")
-    clasificacion: Optional[str] = Field(default=None, description="publico, interno, confidencial o restringido")
+    clasificacion: Optional[str] = Field(default=None, description="publico, interno, confidencial o restringido", max_length=largo_de_columna("documents.clasificacion"))
 
 
 class DocumentUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=255, description="Título del documento")
-    description: Optional[str] = Field(default=None, description="Descripción del documento")
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción del documento")
     category: Optional[DocumentCategory] = Field(default=None, description="Categoría del documento")
     requires_approval: Optional[bool] = Field(default=None, description="Indica si requiere aprobación")
     is_archived: Optional[bool] = Field(default=None, description="Indica si el documento está archivado")
@@ -193,8 +194,8 @@ class DocumentListOut(BaseModel):
 
 class DocumentApprovalPayload(BaseModel):
     status: ApprovalStatus = Field(default=ApprovalStatus.approved, description="Estado final de la aprobación")
-    note: Optional[str] = Field(default=None, description="Nota o comentario de la decisión de aprobación")
-    notes: Optional[str] = Field(default=None, description="Notas adicionales sobre la aprobación")
+    note: Optional[TextoLargo] = Field(default=None, description="Nota o comentario de la decisión de aprobación")
+    notes: Optional[TextoLargo] = Field(default=None, description="Notas adicionales sobre la aprobación")
 
 
 # ── Search/Filter Schemas ──────────────────────────────────────────────────

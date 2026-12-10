@@ -38,30 +38,31 @@ from app.core.config import settings
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre
 
 router = APIRouter(prefix="/voice", tags=["Service Desk - Voice Agent IVR"])
 
 
 class ConfigUpdate(BaseModel):
-    greeting: Optional[str] = None
-    language: Optional[str] = None
+    greeting: Optional[TextoLargo] = None
+    language: Optional[TextoCodigo] = None
     max_silence_seconds: Optional[int] = None
     dtmf_menu: Optional[dict] = None
     intent_keywords: Optional[dict] = None
 
 
 class SessionCreate(BaseModel):
-    caller_id: str = Field(..., description="Phone number or caller identifier")
-    channel: str = Field("phone", description="phone | sip | web")
+    caller_id: TextoId = Field(..., description="Phone number or caller identifier")
+    channel: TextoCodigo = Field("phone", description="phone | sip | web")
 
 
 class TranscriptTurn(BaseModel):
-    speaker: str = Field(..., description="user | bot | agent")
-    text: str = Field(..., min_length=1)
+    speaker: TextoNombre = Field(..., description="user | bot | agent")
+    text: TextoLargo = Field(..., min_length=1)
 
 
 class CloseSession(BaseModel):
-    resolution: str = Field("resolved", description="resolved | transferred | abandoned | voicemail")
+    resolution: TextoLargo = Field("resolved", description="resolved | transferred | abandoned | voicemail")
 
 
 @router.get("/config", summary="Obtener configuración del agente de voz IVR")

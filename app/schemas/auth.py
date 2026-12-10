@@ -4,12 +4,13 @@ from typing import List, Optional
 from pydantic import BaseModel, Field
 
 from app.schemas.users import UserPublic
+from app.core.topes_de_texto import TextoNombre, TextoSecreto, TextoToken, largo_de_columna
 
 
 class LoginRequest(BaseModel):
-    username: str = Field(..., description="Nombre de usuario o correo electrónico para iniciar sesión")
-    password: str = Field(..., description="Contraseña del usuario")
-    organization: Optional[str] = Field(default=None, description="Código de la empresa (modo de entrada `org_field`)")
+    username: str = Field(..., description="Nombre de usuario o correo electrónico para iniciar sesión", max_length=largo_de_columna("users.username"))
+    password: TextoSecreto = Field(..., description="Contraseña del usuario")
+    organization: Optional[TextoNombre] = Field(default=None, description="Código de la empresa (modo de entrada `org_field`)")
 
 
 class TokenResponse(BaseModel):
@@ -26,16 +27,16 @@ class TokenResponse(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(..., description="Token JWT de refresco a utilizar para obtener un nuevo access token")
+    refresh_token: TextoToken = Field(..., description="Token JWT de refresco a utilizar para obtener un nuevo access token")
 
 
 class PasswordForgotRequest(BaseModel):
-    email_or_username: str = Field(..., description="Correo electrónico o nombre de usuario para recuperar la contraseña")
+    email_or_username: TextoNombre = Field(..., description="Correo electrónico o nombre de usuario para recuperar la contraseña")
 
 
 class PasswordResetRequest(BaseModel):
-    token: str = Field(..., description="Token de restablecimiento de contraseña recibido")
-    new_password: str = Field(..., description="Nueva contraseña a establecer")
+    token: TextoToken = Field(..., description="Token de restablecimiento de contraseña recibido")
+    new_password: TextoSecreto = Field(..., description="Nueva contraseña a establecer")
 
 
 class ActiveSessionOut(BaseModel):

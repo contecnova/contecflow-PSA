@@ -322,7 +322,7 @@ def orden_del_proxy(nombres: dict, imagen: str, hosts: list[tuple[str, int]], re
     conf = base64.b64encode(configuracion_del_proxy(hosts, superior, privados_permitidos).encode()).decode()
     usuario = str(getattr(_settings(), "TICKET_PR_EGRESS_PROXY_USER", "") or "proxy")
     return ["run", "-d", "--name", nombres["proxy"], "--label", ETIQUETA, "--network", red or "bridge",
-            "--user", usuario, "--cap-drop", "ALL", "--read-only", "--tmpfs", "/tmp:rw,nosuid,size=64m",
+            "--user", usuario, "--cap-drop", "ALL", "--read-only", "--tmpfs", "/tmp:rw,nosuid,size=64m",  # noqa: S108 - tmpfs dentro del contenedor, no el /tmp del anfitrión
             "--security-opt", "no-new-privileges", "--memory", "256m", "--pids-limit", "128",
             "-e", f"SQUID_CONF_B64={conf}", "--entrypoint", "sh", imagen, "-c",
             'echo "$SQUID_CONF_B64" | base64 -d > /tmp/squid.conf && exec squid -N -f /tmp/squid.conf']
@@ -334,7 +334,7 @@ def orden_del_agente(nombres: dict, pedido: Pedido, fichero_de_entorno: Optional
     montaje = f"{nombres['volumen']}:/workspace" + (":ro" if pedido.solo_lectura else "")
     args = ["create", "--name", nombres["agente"], "--label", ETIQUETA,
             "--network", nombres["red"] if pedido.hosts_permitidos else "none",
-            "--read-only", "--tmpfs", "/tmp:rw,nosuid,size=512m", "--tmpfs", "/home/agent:rw,nosuid,size=1024m",
+            "--read-only", "--tmpfs", "/tmp:rw,nosuid,size=512m", "--tmpfs", "/home/agent:rw,nosuid,size=1024m",  # noqa: S108 - tmpfs dentro del contenedor
             "--user", USUARIO, "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "--pids-limit", str(lim.procesos), "--cpus", str(lim.cpus),
             "--memory", f"{lim.memoria_mb}m", "--memory-swap", f"{lim.memoria_mb}m",
@@ -444,6 +444,17 @@ def limpiar_huerfanos(max_edad_min: Optional[int] = None) -> dict:
     if any(borrados.values()):
         logger.warning("ticket_pr: restos del agente borrados (más de %s min): %s", limite, borrados)
     return borrados
+
+
+def limpiar_huerfanos_si_hay_docker() -> Optional[dict]:
+    """La limpieza que lanza el worker antes de sincronizar (PENDIENTE 46): sin Docker no hace nada y un fallo
+    no para la sincronización (queda en el log con su traza). Aquí y no en `app/worker.py` (10-12-2026,
+    PENDIENTE 62): el worker solo envuelve servicios y no traga errores."""
+    try:
+        return limpiar_huerfanos() if disponible()[0] else None
+    except Exception:   # noqa: BLE001 — la limpieza no para la sincronización
+        logger.warning("ticket_pr: limpieza de restos del agente fallida", exc_info=True)
+        return None
 
 
 # ── Ejecución ────────────────────────────────────────────────────────────────

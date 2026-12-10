@@ -21,6 +21,8 @@ from app.services.service_desk.smart_catalog_service import (
     get_smart_recommendations,
     suggest_service_for_query,
 )
+from app.core.topes_de_texto import TextoBusqueda, TextoId, TextoLargo, largo_de_columna
+from pydantic import Field
 
 
 router = APIRouter(prefix="/catalog/smart", tags=["Smart Service Catalog"])
@@ -33,26 +35,26 @@ NOMBRE_DEL_BOT_DE_APROVISIONAMIENTO = "Provisioning Bot"
 # ── Pydantic schemas ───────────────────────────────────────────────────────────
 
 class SuggestIn(BaseModel):
-    query: str
+    query: TextoBusqueda
     use_ai: Optional[bool] = True
 
 
 class PrefillIn(BaseModel):
-    description: str
-    service_id: Optional[str] = None
+    description: TextoLargo
+    service_id: Optional[TextoId] = None
 
 
 class ProvisioningConfigIn(BaseModel):
     enabled: bool = False
     steps: list[dict] = []
-    auto_assign_group: Optional[str] = None
+    auto_assign_group: Optional[TextoLargo] = None
     notify_on_provision: bool = True
-    notes: Optional[str] = None
+    notes: Optional[TextoLargo] = None
 
 
 class ProvisionIn(BaseModel):
-    ticket_id: str
-    service_item_id: str
+    ticket_id: TextoId
+    service_item_id: str = Field(max_length=largo_de_columna("sd_tickets.service_item_id"))
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────

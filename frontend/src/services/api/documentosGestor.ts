@@ -357,7 +357,9 @@ export type SaludDelIndice = {
   fallidos: { fuente: string; fuente_id: string; titulo?: string | null; intentos: number; error: string | null }[]
 }
 
-/** Fuentes del índice de conocimiento (F4). */
+/** Fuentes del índice de conocimiento (F4).
+ *  PENDIENTE 70: paridad con las fuentes del índice del backend; `gestorDocumentalPantallas.test` exige
+ *  su nombre traducido (la pantalla las pinta por su código). */
 export const FUENTES_DEL_INDICE = ['documento', 'kb', 'wiki', 'leccion', 'cuaderno'] as const
 
 export type ReindexadoDeEmpresa = {

@@ -225,8 +225,18 @@ def _gdpr_portability_export(db: Session, user) -> dict:
     # PENDIENTE 25 (06-12-2026): lo suyo en los bloques JSON de BI (`app_settings` `bi.*`).
     from app.services import bi_datos_personales
     bloques_bi = bi_datos_personales.copia(db, user)
+    # 10-12-2026 (PENDIENTE 64, hueco GRC): sus preferencias (idioma elegido, tema, densidad, panel). Antes no salían
+    # en la copia; la supresión ya las borra en cascada con el usuario (`user_preferences.user_id` ON DELETE CASCADE).
+    from app.models.user import UserPreference
+    pref = db.query(UserPreference).filter(UserPreference.user_id == user.id).first()
+    preferencias = None if pref is None else {
+        "language": pref.language, "theme_mode": pref.theme_mode, "accent_color": pref.accent_color,
+        "ui_density": pref.ui_density, "sidebar_collapsed": pref.sidebar_collapsed,
+        "dashboard_widgets": pref.dashboard_widgets, "extra": pref.extra,
+    }
     return {
         **bloques_bi,
+        "preferences": preferencias,
         **analitica,
         **documentos,
         **conocimiento,

@@ -30,6 +30,7 @@ from app.services.transaccion import confirmar
 from app.services.cuaderno import (acciones, adjuntos, compartir, config, exportar, ia, plantillas, reuniones,
                                    rgpd, servicio)
 from app.services.cuaderno.acceso import DUENO
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo
 
 router = APIRouter()
 
@@ -100,20 +101,20 @@ class MoverIn(BaseModel):
 
 
 class OrdenIn(BaseModel):
-    kind: str = Field(..., pattern=r"^(notebook|section|page)$")
-    ids: List[str] = Field(..., max_length=2000)
+    kind: TextoCodigo = Field(..., pattern=r"^(notebook|section|page)$")
+    ids: List[TextoId] = Field(..., max_length=2000)
 
 
 class CompartirIn(BaseModel):
     # `agents` (23-11-2026): los agentes de código del propio dueño por MCP (solo lectura).
-    target_type: str = Field(..., pattern=r"^(user|team|department|agents)$")
+    target_type: TextoCodigo = Field(..., pattern=r"^(user|team|department|agents)$")
     target_id: str = Field(..., min_length=1, max_length=200)
-    permission: str = Field("read", pattern=r"^(read|edit)$")
+    permission: TextoCodigo = Field("read", pattern=r"^(read|edit)$")
     section_id: Optional[str] = Field(None, max_length=36)
 
 
 class PermisoIn(BaseModel):
-    permission: str = Field(..., pattern=r"^(read|edit)$")
+    permission: TextoCodigo = Field(..., pattern=r"^(read|edit)$")
 
 
 class CasillaIn(BaseModel):
@@ -131,7 +132,7 @@ class RefsIn(BaseModel):
 
 
 class AccionIn(BaseModel):
-    kind: str = Field(..., pattern=r"^(task|ticket|demand|proposal|event)$")
+    kind: TextoCodigo = Field(..., pattern=r"^(task|ticket|demand|proposal|event)$")
     text: Optional[str] = Field(None, max_length=10000)
     title: Optional[str] = Field(None, max_length=255)
     project_id: Optional[str] = Field(None, max_length=36)
@@ -150,7 +151,7 @@ class DibujoIn(BaseModel):
 
 
 class IaIn(BaseModel):
-    action: str = Field(..., pattern=r"^(summarize|extract_tasks|organize)$")
+    action: TextoLargo = Field(..., pattern=r"^(summarize|extract_tasks|organize)$")
 
 
 class VolcadoIn(BaseModel):
@@ -163,7 +164,7 @@ class RapidaIn(BaseModel):
 
 
 class PlantillaIn(BaseModel):
-    key: str = Field(..., pattern=r"^[a-z][a-z0-9_]{0,59}$")
+    key: TextoCodigo = Field(..., pattern=r"^[a-z][a-z0-9_]{0,59}$")
     name: str = Field(..., min_length=1, max_length=200)
     description: Optional[str] = Field(None, max_length=500)
     content: Optional[Any] = None
@@ -175,7 +176,7 @@ class AccesoExcepcionalIn(BaseModel):
     legal_hold_id: Optional[str] = Field(None, max_length=36)
     gdpr_request_id: Optional[str] = Field(None, max_length=36)
     justification: str = Field(..., min_length=10, max_length=2000)
-    format: str = Field("md", pattern=r"^(md|pdf)$")
+    format: TextoCodigo = Field("md", pattern=r"^(md|pdf)$")
 
 
 # ── Árbol, cuadernos y secciones ─────────────────────────────────────────────

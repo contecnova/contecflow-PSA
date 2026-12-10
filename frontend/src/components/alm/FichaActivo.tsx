@@ -22,6 +22,7 @@ import { almApi } from '../../services/api/alm'
 import type { Acta, Adjunto, Asignacion } from '../../services/api/alm'
 import { sanitizeUrl } from '../../utils/security'
 import { fmtCurrency, fmtDate, fmtDateTime } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import AsignarModal from './AsignarModal'
 import CerrarAsignacionModal from './CerrarAsignacionModal'
 import HistorialAlm from './HistorialAlm'
@@ -212,6 +213,7 @@ function CambiosDeCampos({ assetId }: { assetId: string }) {
 
 export default function FichaActivo({ assetId, onClose }: { assetId: string; onClose: () => void }) {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const qc = useQueryClient()
   const [tab, setTab] = useState('data')
@@ -312,14 +314,14 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
                 <Dato etiqueta={t('alm.assets_label_location')}>{a.location}</Dato>
                 <Dato etiqueta={t('alm.assets_label_condition')}>{t(`alm.assets_condition_${a.condition}`, a.condition)}</Dato>
                 <Dato etiqueta={t('alm.assets_label_purchase_date')}>{fmtDate(a.purchase_date)}</Dato>
-                <Dato etiqueta={t('alm.assets_label_purchase_price')}>{a.purchase_price != null ? fmtCurrency(a.purchase_price, a.currency) : '—'}</Dato>
-                <Dato etiqueta={t('alm.assets_book_value')}>{a.book_value != null ? fmtCurrency(a.book_value, a.currency) : '—'}</Dato>
-                {a.residual_value != null && <Dato etiqueta={t('alm.residual_value')}>{fmtCurrency(a.residual_value, a.currency)}</Dato>}
-                {a.lease_monthly_cost != null && <Dato etiqueta={t('alm.lease_monthly_cost')}>{fmtCurrency(a.lease_monthly_cost, a.currency)}</Dato>}
+                <Dato etiqueta={t('alm.assets_label_purchase_price')}>{a.purchase_price != null ? fmtCurrency(a.purchase_price, a.currency || monedaEmpresa) : '—'}</Dato>
+                <Dato etiqueta={t('alm.assets_book_value')}>{a.book_value != null ? fmtCurrency(a.book_value, a.currency || monedaEmpresa) : '—'}</Dato>
+                {a.residual_value != null && <Dato etiqueta={t('alm.residual_value')}>{fmtCurrency(a.residual_value, a.currency || monedaEmpresa)}</Dato>}
+                {a.lease_monthly_cost != null && <Dato etiqueta={t('alm.lease_monthly_cost')}>{fmtCurrency(a.lease_monthly_cost, a.currency || monedaEmpresa)}</Dato>}
                 <Dato etiqueta={t('alm.assets_label_warranty_end')}>{fmtDate(a.warranty_expiry)}</Dato>
                 <Dato etiqueta={t('alm.rebillable')}>{a.rebillable ? t('common.yes') : t('common.no')}</Dato>
                 {a.disposal_date && <Dato etiqueta={t('alm.disposal_reason')}>{`${fmtDate(a.disposal_date)} · ${t(`alm.disposal_reason_${a.disposal_reason}`, a.disposal_reason ?? '')}`}</Dato>}
-                {a.disposal_method && <Dato etiqueta={t('alm.disposal_method')}>{t(`alm.disposal_method_${a.disposal_method}`)}{a.disposal_value != null ? ` · ${fmtCurrency(a.disposal_value, a.currency)}` : ''}</Dato>}
+                {a.disposal_method && <Dato etiqueta={t('alm.disposal_method')}>{t(`alm.disposal_method_${a.disposal_method}`)}{a.disposal_value != null ? ` · ${fmtCurrency(a.disposal_value, a.currency || monedaEmpresa)}` : ''}</Dato>}
               </dl>
             )}
 

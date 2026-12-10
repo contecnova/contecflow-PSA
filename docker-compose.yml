@@ -319,6 +319,11 @@ services:
     # el cliente por la IP reenviada, la app ya no vería a nginx como proxy y no
     # aplicaría X-Forwarded-Host. Una sola política, no dos
     # (EsquemaDelProxyMiddleware en app/core/network.py).
+    # PENDIENTE 67 (10-12-2026): `--timeout-worker-healthcheck`. Uvicorn mata el worker que no
+    # contesta su latido en ese plazo (5 s por defecto). Medido: lo pierde quien retiene el GIL
+    # (una recolección completa del GC costaba 1,5-2 s en reposo) y un worker recién lanzado que
+    # aún importa la app (60-100 s aquí; uno murió a los 5 s del arranque de las 05:30:18). El
+    # vigía del bucle vuelca las pilas a los VIGIA_BUCLE_VOLCADO_S (3 s), antes de este plazo.
     command:
       - sh
       - -c
@@ -327,6 +332,7 @@ services:
         mkdir -p "$$PROMETHEUS_MULTIPROC_DIR" &&
         exec python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
         --workers "${API_WORKERS:-4}" --no-proxy-headers
+        --timeout-worker-healthcheck "${API_TIMEOUT_LATIDO_WORKER:-30}"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}

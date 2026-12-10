@@ -218,7 +218,8 @@ def volcar(nombre: str, datos) -> None:
     if carpeta:
         Path(carpeta).mkdir(parents=True, exist_ok=True)
         Path(carpeta, f"{nombre}.json").write_text(
-            json.dumps(_sin_volatiles(datos), sort_keys=True, ensure_ascii=False, indent=1, default=str))
+            json.dumps(_sin_volatiles(datos), sort_keys=True, ensure_ascii=False, indent=1, default=str),
+            encoding="utf-8")   # 10-12-2026: en Windows, sin esto, UnicodeEncodeError con emojis o flechas
 
 
 def contar(funcion):
@@ -337,15 +338,22 @@ def _cliente_del_portal(client, admin_token, proyectos: list, correo: str) -> No
 #: (nombre, método, ruta, cuerpo, techo con el volumen mayor) — con la sesión del cliente del portal (cookie).
 #: Asistente del portal: 42 → 51 antes (tareas enteras de cada proyecto, con imputaciones y comentarios) → 36 fijas.
 #: El catálogo de servicio (25) y el panel del portal (7) no crecían: quedan vigilados.
+#: 10-12-2026: asistente 38 → 32. Sin proveedor de IA, `call_ai` consultaba `ai_providers` 6 veces (por defecto y por
+#: estado, de la empresa y global, y otra vez para el respaldo) y `app_settings` 2 por la ruta por función: ahora 1 y 1
+#: (`proveedores_disponibles`, una vez por llamada; `rutas_por_modulo`, empresa y global juntas). Se mide sin el modelo
+#: local de imágenes (lo quita `tests/conftest.py`): con él, la búsqueda del índice suma la consulta por vector.
 RUTAS_DEL_PORTAL = [
     ("portal_catalogo", "get", "/api/v1/sd/catalog", None, 25),
     ("portal_panel", "get", "/api/v1/portal/dashboard", None, 7),
-    ("portal_asistente", "post", "/api/v1/portal/ai-chat", {"message": "¿Cómo va mi proyecto?"}, 38),
+    ("portal_asistente", "post", "/api/v1/portal/ai-chat", {"message": "¿Cómo va mi proyecto?"}, 32),
 ]
 
 
 @pytest.mark.parametrize("nombre,metodo,ruta,cuerpo,techo", RUTAS_DEL_PORTAL, ids=[r[0] for r in RUTAS_DEL_PORTAL])
-def test_el_portal_no_crece_con_los_datos(nombre, metodo, ruta, cuerpo, techo, client, admin_token, db):
+def test_el_portal_no_crece_con_los_datos(nombre, metodo, ruta, cuerpo, techo, client, admin_token, db, monkeypatch):
+    # 10-12-2026: la cifra no depende de lo que corrió antes en el proceso: sin modelo local de imágenes (si un test
+    # anterior lo dejó cargado, la búsqueda del asistente suma su consulta por vector).
+    monkeypatch.setattr("app.services.conocimiento.vectores._modelo_de_imagen", lambda nombre: None)
     kw = {"json": cuerpo} if cuerpo is not None else {}
     medidas = []
     proyectos: list = []

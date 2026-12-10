@@ -172,6 +172,14 @@ def registrar_exclusion(db: Session, org: Optional[str], finalidad, donde: str, 
               organization_id=str(org))
 
 
+def registrar_exclusion_y_confirmar(db: Session, org: Optional[str], finalidad, donde: str, cuantas: int, *,
+                                    unidad: str = "personas") -> None:
+    """`registrar_exclusion` con su propia transacción: para el filtro de respuestas de `ruta_rgpd`, que usa una
+    sesión aparte de la de la ruta (10-12-2026, PENDIENTE 62: el commit iba en la capa API)."""
+    registrar_exclusion(db, org, finalidad, donde, cuantas, unidad=unidad)
+    db.commit()
+
+
 def quitar_personas(db: Session, org: Optional[str], finalidad, objetos: Iterable, donde: str, actor=None, *,
                     id_de=lambda o: getattr(o, "id", None), correo_de=None, unidad: str = "personas") -> list:
     """Los objetos (personas o filas de una persona) que se pueden tratar; deja en la auditoría cuántos se quitaron.

@@ -45,6 +45,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.transaccion import confirmar
 from app.services import mcp_service
+from app.core.topes_de_texto import TextoCodigo
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +154,7 @@ def estado_mcp(request: Request, db: Session = Depends(get_db),
 
 class EstadoMcpIn(BaseModel):
     enabled: Optional[bool] = Field(None, description="Servidor MCP encendido para la empresa")
-    write_mode: Optional[str] = Field(None, pattern=r"^(off|approval|direct)$",
+    write_mode: Optional[TextoCodigo] = Field(None, pattern=r"^(off|approval|direct)$",
                                       description="Herramientas que escriben: off, approval o direct")
     notebook_enabled: Optional[bool] = Field(None, description="Herramientas de Mi cuaderno por MCP")
     rate_limit_per_minute: Optional[int] = Field(None, ge=0, le=10000,
@@ -211,7 +212,7 @@ def mis_credenciales(db: Session = Depends(get_db), current_user: User = Depends
 
 class CredencialMcpIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=120, description="Para qué es (p. ej. «OpenCode portátil»)")
-    scope: str = Field("read", description="read: solo lectura; write: lectura y escritura")
+    scope: TextoCodigo = Field("read", description="read: solo lectura; write: lectura y escritura")
     expires_in_days: int = Field(90, ge=1, le=365, description="Días hasta que caduca")
 
 

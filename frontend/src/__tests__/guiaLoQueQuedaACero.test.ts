@@ -31,12 +31,12 @@ describe('§15 de la guía: lo que quedaba, a cero', () => {
       })
     }
     expect(malos).toEqual([])
-  })
+  }, 60_000)  // recorre todo src/ en disco (OneDrive): más de 5 s en una máquina cargada
 
   it('14: ninguna pantalla redefine sus IS / LS (el campo con etiqueta es el del kit)', () => {
     const malos = ficheros(SRC, /\.tsx?$/).filter(f => /\b(const|let|var)\s+(IS|LS|IS_BASE|LS_BASE)\s*=/.test(fs.readFileSync(f, 'utf8')))
     expect(malos.map(rel)).toEqual([])
-  })
+  }, 60_000)  // recorre todo src/ en disco (OneDrive): más de 5 s en una máquina cargada
 
   it('17: una familia de texto (Geist) y una monoespaciada (Geist Mono)', () => {
     const fuentes = fs.readFileSync(path.join(SRC, 'fuentes.ts'), 'utf8')

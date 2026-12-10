@@ -33,10 +33,12 @@ import { esEjeDeMoneda, type MetricCell, type MetricRow, PALETTE, STATUS_COLORS,
 
 // ── Tooltip customizado ───────────────────────────────────────────────────────
 const CustomTooltip = ({ active, payload, label, isCurrency, isPercent }: { active?: boolean; payload?: TooltipEntry[]; label?: ReactNode; isCurrency?: boolean; isPercent?: boolean }) => {
+  // La métrica es «de moneda» cuando su eje lleva la de la empresa (`esEjeDeMoneda`).
+  const monedaEmpresa = useFormatoMoneda().moneda
   if (!active || !payload?.length) return null
   const fmt = (v: number | string | null | undefined) => {
     if (v == null) return '—'
-    if (isCurrency) return fmtCurrency(Number(v) || 0)
+    if (isCurrency) return fmtCurrency(Number(v) || 0, monedaEmpresa)
     if (isPercent) return `${Number(v) || 0}%`
     return typeof v === 'number' ? v.toLocaleString(localeActivo(), { maximumFractionDigits: 1 }) : v
   }
@@ -182,7 +184,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
                 <span className="rep-box-5">{row.label}</span>
                 <span className="rep-text-strong-mono rep-text-5" style={{ '--rep-text-5-color': PALETTE[i % PALETTE.length] } as CSSProperties}>
                   {isCurrency
-                    ? fmtCurrency(Number(row.value) || 0)
+                    ? fmtCurrency(Number(row.value) || 0, fmtMoneda.moneda)
                     : (Number(row.value) || 0).toLocaleString(localeActivo(), { maximumFractionDigits: 1 })}
                 </span>
                 <span className="u-text2-xs">{pct}%</span>

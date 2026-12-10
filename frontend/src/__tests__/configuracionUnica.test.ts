@@ -58,7 +58,8 @@ describe('catálogo de Configuración', () => {
     // 23-11-2026: «Agentes de código (MCP)» pide `mcp.usar`, que el backend da a TODOS
     // (cada persona genera sus propias credenciales; las herramientas piden además la
     // capacidad de su ruta REST). Encender o apagar MCP sigue siendo de gobierno.administrar.
-    expect(visiblesPara('employee')).toEqual(['mcp', 'mfa'])
+    // PENDIENTE 54: cualquiera puede PEDIR una elevación temporal (`pam.pedir`); aprobarla es de otro.
+    expect(visiblesPara('employee')).toEqual(['mcp', 'mfa', 'elevaciones'])
     expect(visiblesPara('admin')).not.toContain('organizations')
     expect(visiblesPara('admin', true)).toContain('organizations')
   })
@@ -69,7 +70,8 @@ describe('catálogo de Configuración', () => {
   })
 
   it('las rutas de antes redirigen a su sección y ya no pintan su propia pantalla', () => {
-    expect(app).toMatch(/SECCIONES_DE_AJUSTES\.filter\(s => s\.rutaAntigua\)/)
+    // PENDIENTE 34: las redirecciones de Ajustes se generan en `rutasAntiguas.ts` (las comprueba menuDeConfiguracion.test.ts).
+    expect(readFileSync(resolve(raiz, 'rutasAntiguas.ts'), 'utf8')).toMatch(/SECCIONES_DE_AJUSTES\.filter\(\(s\) => s\.rutaAntigua\)/)
     expect(app).toMatch(/<Route path="\/settings\/:seccion"/)
     for (const s of SECCIONES_DE_AJUSTES.filter(x => x.rutaAntigua)) {
       expect(app, s.rutaAntigua).not.toContain(`<Route path="${s.rutaAntigua}"`)

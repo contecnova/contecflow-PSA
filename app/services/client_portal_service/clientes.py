@@ -418,7 +418,7 @@ def respuesta_de_entrada(db: Session, client) -> dict:
             "can_request_changes": client.can_request_changes,
             "can_view_budget": client.can_view_budget,
             "can_view_team": client.can_view_team,
-            "language": idioma_de_la_interfaz_del_portal(db, client),
+            **idiomas_del_portal(db, client),
             "project_ids": project_ids,
             "projects": projects,
             # 23-11-2026: el portal lleva a la pantalla de cambio de contrasena.
@@ -427,27 +427,29 @@ def respuesta_de_entrada(db: Session, client) -> dict:
     }
 
 
-def idioma_de_la_interfaz_del_portal(db: Session, client) -> Optional[str]:
-    """Idioma con el que se abre el portal (incidencia 5 de usuarios, 23-11-2026).
+def idiomas_del_portal(db: Session, client) -> dict:
+    """La cadena del idioma del portal (PENDIENTE 64, DECISIONES §9), igual que la de los operadores.
 
-    Preferencia del usuario del portal > idioma del portal de su empresa
-    cliente (`ClientPortalConfig.default_language`) > idioma que eligió la
-    empresa proveedora > `None`: el portal usa entonces el del navegador si es
-    uno de los 8 y, si no, inglés (`IDIOMA_POR_DEFECTO` del portal). Antes el
-    alta guardaba el `DEFAULT_LANGUAGE` del entorno (castellano) como si fuera
-    la preferencia del usuario.
+    `language` es SOLO el que eligió a mano el usuario del portal (`None` si no eligió); detrás van su
+    navegador (lo aplica el portal), `idioma_de_la_empresa` (el del portal de su empresa cliente,
+    `ClientPortalConfig.default_language`, o el de la empresa proveedora) y `idioma_de_la_instalacion`
+    (`DEFAULT_LANGUAGE`). El portal se queda con el primero de sus 8 idiomas. Antes (incidencia 5,
+    23-11-2026) `language` mezclaba la elección con la empresa y la empresa tapaba al navegador.
     """
-    if getattr(client, "language", None):
-        return client.language
+    from app.services.formato_regional import idioma_de_la_empresa, resolver_idioma
+    from app.services.traduccion.idiomas import normalizar
+    empresa = None
     org_cliente = getattr(client, "client_org_id", None)
     if org_cliente:
         from app.models.clients import ClientPortalConfig
         cfg = db.query(ClientPortalConfig.default_language).filter(
             ClientPortalConfig.client_id == org_cliente).first()
-        if cfg and cfg[0]:
-            return cfg[0]
-    from app.services.settings_service.por_empresa import idioma_elegido_de_empresa
-    return idioma_elegido_de_empresa(db, getattr(client, "organization_id", None))
+        empresa = normalizar(cfg[0]) if cfg and cfg[0] else None
+    return {
+        "language": normalizar(getattr(client, "language", None)),
+        "idioma_de_la_empresa": empresa or idioma_de_la_empresa(db, getattr(client, "organization_id", None)),
+        "idioma_de_la_instalacion": resolver_idioma(),
+    }
 
 
 def get_me(current_client, db: Session) -> dict:
@@ -470,7 +472,7 @@ def get_me(current_client, db: Session) -> dict:
         "can_request_changes": current_client.can_request_changes,
         "can_view_budget": current_client.can_view_budget,
         "can_view_team": current_client.can_view_team,
-        "language": idioma_de_la_interfaz_del_portal(db, current_client),
+        **idiomas_del_portal(db, current_client),
         "must_change_password": bool(getattr(current_client, "must_change_password", False)),
     }
 

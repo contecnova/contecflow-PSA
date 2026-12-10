@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
 
 
 # ── Common ───────────────────────────────────────────────────────────────────
@@ -27,24 +28,24 @@ class WorkspaceOut(BaseModel):
 
 
 class WorkspaceUpdate(BaseModel):
-    name: Optional[str] = Field(None, description="Nuevo nombre del workspace")
-    icon_url: EnlaceSeguro = Field(None, description="Nueva URL del icono")
-    primary_color: Optional[str] = Field(None, description="Nuevo color primario en hexadecimal")
+    name: Optional[str] = Field(None, description="Nuevo nombre del workspace", max_length=largo_de_columna("collaboration_workspaces.name"))
+    icon_url: EnlaceSeguro = Field(None, description="Nueva URL del icono", max_length=largo_de_columna("collaboration_workspaces.icon_url"))
+    primary_color: Optional[str] = Field(None, description="Nuevo color primario en hexadecimal", max_length=largo_de_columna("collaboration_workspaces.primary_color"))
     settings: Optional[dict] = Field(None, description="Nueva configuración del workspace")
 
 
 # ── Teams ────────────────────────────────────────────────────────────────────
 class TeamCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=120, description="Nombre del equipo")
-    slug: Optional[str] = Field(None, description="Slug URL-friendly del equipo")
-    description: Optional[str] = Field(None, description="Descripción del equipo")
+    slug: Optional[str] = Field(None, description="Slug URL-friendly del equipo", max_length=largo_de_columna("collaboration_channels.slug"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción del equipo")
     is_private: bool = Field(False, description="Indica si el equipo es privado")
-    project_id: Optional[str] = Field(None, description="ID del proyecto asociado al equipo")
+    project_id: Optional[str] = Field(None, description="ID del proyecto asociado al equipo", max_length=largo_de_columna("collaboration_channels.project_id"))
 
 
 class TeamUpdate(BaseModel):
-    name: Optional[str] = Field(None, description="Nuevo nombre del equipo")
-    description: Optional[str] = Field(None, description="Nueva descripción del equipo")
+    name: Optional[str] = Field(None, description="Nuevo nombre del equipo", max_length=largo_de_columna("collaboration_teams.name"))
+    description: Optional[TextoLargo] = Field(None, description="Nueva descripción del equipo")
     is_private: Optional[bool] = Field(None, description="Cambia el estado de privacidad")
     is_archived: Optional[bool] = Field(None, description="Archiva o desarchiva el equipo")
 
@@ -72,28 +73,28 @@ class TeamMemberOut(BaseModel):
 
 
 class TeamMemberUpsert(BaseModel):
-    user_ids: List[str] = Field(..., description="Lista de IDs de usuarios a añadir o actualizar")
-    role: str = Field("member", description="Rol a asignar a los usuarios")
+    user_ids: List[TextoId] = Field(..., description="Lista de IDs de usuarios a añadir o actualizar")
+    role: TextoCodigo = Field("member", description="Rol a asignar a los usuarios")
 
 
 # ── Channels ─────────────────────────────────────────────────────────────────
 class ChannelCreate(BaseModel):
-    team_id: str = Field(..., description="ID del equipo propietario del canal")
+    team_id: str = Field(..., description="ID del equipo propietario del canal", max_length=largo_de_columna("collaboration_channels.team_id"))
     name: str = Field(..., min_length=1, max_length=120, description="Nombre del canal")
-    slug: Optional[str] = Field(None, description="Slug URL-friendly del canal")
-    topic: Optional[str] = Field(None, description="Tema breve del canal")
-    description: Optional[str] = Field(None, description="Descripción extendida del canal")
-    channel_type: str = Field("public", description="Tipo de canal (public, private, announcement, project)")
+    slug: Optional[str] = Field(None, description="Slug URL-friendly del canal", max_length=largo_de_columna("collaboration_channels.slug"))
+    topic: Optional[str] = Field(None, description="Tema breve del canal", max_length=largo_de_columna("collaboration_channels.topic"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción extendida del canal")
+    channel_type: TextoCodigo = Field("public", description="Tipo de canal (public, private, announcement, project)")
     is_default: bool = Field(False, description="Indica si es canal por defecto del equipo")
-    project_id: Optional[str] = Field(None, description="ID del proyecto si es canal de proyecto")
-    initial_member_ids: List[str] = Field([], description="IDs de miembros iniciales del canal")
+    project_id: Optional[str] = Field(None, description="ID del proyecto si es canal de proyecto", max_length=largo_de_columna("collaboration_channels.project_id"))
+    initial_member_ids: List[TextoId] = Field([], description="IDs de miembros iniciales del canal")
 
 
 class ChannelUpdate(BaseModel):
-    name: Optional[str] = Field(None, description="Nuevo nombre del canal")
-    topic: Optional[str] = Field(None, description="Nuevo tema del canal")
-    description: Optional[str] = Field(None, description="Nueva descripción del canal")
-    channel_type: Optional[str] = Field(None, description="Nuevo tipo de canal")
+    name: Optional[str] = Field(None, description="Nuevo nombre del canal", max_length=largo_de_columna("collaboration_channels.name"))
+    topic: Optional[str] = Field(None, description="Nuevo tema del canal", max_length=largo_de_columna("collaboration_channels.topic"))
+    description: Optional[TextoLargo] = Field(None, description="Nueva descripción del canal")
+    channel_type: Optional[TextoCodigo] = Field(None, description="Nuevo tipo de canal")
     is_archived: Optional[bool] = Field(None, description="Archiva o desarchiva el canal")
 
 
@@ -127,14 +128,14 @@ class ChannelMemberOut(BaseModel):
 
 # ── Direct + Group Conversations ─────────────────────────────────────────────
 class DirectOpenIn(BaseModel):
-    user_id: Optional[str] = Field(None, description="ID del usuario destinatario interno")
-    client_user_id: Optional[str] = Field(None, description="ID del usuario cliente externo")
+    user_id: Optional[str] = Field(None, description="ID del usuario destinatario interno", max_length=largo_de_columna("collaboration_channel_members.user_id"))
+    client_user_id: Optional[TextoId] = Field(None, description="ID del usuario cliente externo")
 
 
 class GroupCreate(BaseModel):
-    title: Optional[str] = Field(None, description="Título del chat de grupo")
-    user_ids: List[str] = Field([], description="IDs de usuarios internos miembros")
-    client_user_ids: List[str] = Field([], description="IDs de usuarios cliente miembros")
+    title: Optional[str] = Field(None, description="Título del chat de grupo", max_length=largo_de_columna("collaboration_group_conversations.title"))
+    user_ids: List[TextoId] = Field([], description="IDs de usuarios internos miembros")
+    client_user_ids: List[TextoId] = Field([], description="IDs de usuarios cliente miembros")
 
 
 class ConversationOut(BaseModel):
@@ -153,26 +154,26 @@ class ConversationOut(BaseModel):
 
 # ── Messages ─────────────────────────────────────────────────────────────────
 class MessageCreate(BaseModel):
-    conversation_id: Optional[str] = Field(None, description="ID de la conversación destino")
-    channel_id: Optional[str] = Field(None, description="ID del canal destino (alternativo a conversation_id)")
-    direct_id: Optional[str] = Field(None, description="ID del chat directo destino")
-    group_id: Optional[str] = Field(None, description="ID del chat de grupo destino")
-    parent_message_id: Optional[str] = Field(None, description="ID del mensaje al que se responde en hilo")
+    conversation_id: Optional[str] = Field(None, description="ID de la conversación destino", max_length=largo_de_columna("collaboration_messages.conversation_id"))
+    channel_id: Optional[str] = Field(None, description="ID del canal destino (alternativo a conversation_id)", max_length=largo_de_columna("collaboration_channel_members.channel_id"))
+    direct_id: Optional[TextoId] = Field(None, description="ID del chat directo destino")
+    group_id: Optional[str] = Field(None, description="ID del chat de grupo destino", max_length=largo_de_columna("collaboration_conversation_members.group_id"))
+    parent_message_id: Optional[str] = Field(None, description="ID del mensaje al que se responde en hilo", max_length=largo_de_columna("collaboration_messages.parent_message_id"))
     body: str = Field(..., min_length=1, max_length=20000, description="Contenido textual del mensaje")
-    type: str = Field("text", description="Tipo de mensaje (text, system, bot, etc.)")
+    type: TextoCodigo = Field("text", description="Tipo de mensaje (text, system, bot, etc.)")
     metadata_json: dict = Field({}, description="Metadatos adicionales del mensaje")
-    mention_user_ids: List[str] = Field([], description="IDs de usuarios mencionados")
-    mention_client_ids: List[str] = Field([], description="IDs de usuarios cliente mencionados")
+    mention_user_ids: List[TextoId] = Field([], description="IDs de usuarios mencionados")
+    mention_client_ids: List[TextoId] = Field([], description="IDs de usuarios cliente mencionados")
     is_everyone: bool = Field(False, description="Indica si menciona a @everyone")
     scheduled_for: Optional[datetime] = Field(None, description="Marca temporal para envío programado")
-    linked_task_id: Optional[str] = Field(None, description="ID de tarea vinculada al mensaje")
-    linked_ticket_id: Optional[str] = Field(None, description="ID de ticket vinculado al mensaje")
-    linked_deliverable_id: Optional[str] = Field(None, description="ID de entregable vinculado al mensaje")
-    linked_risk_id: Optional[str] = Field(None, description="ID de riesgo vinculado al mensaje")
+    linked_task_id: Optional[str] = Field(None, description="ID de tarea vinculada al mensaje", max_length=largo_de_columna("collaboration_messages.linked_task_id"))
+    linked_ticket_id: Optional[str] = Field(None, description="ID de ticket vinculado al mensaje", max_length=largo_de_columna("collaboration_messages.linked_ticket_id"))
+    linked_deliverable_id: Optional[str] = Field(None, description="ID de entregable vinculado al mensaje", max_length=largo_de_columna("collaboration_messages.linked_deliverable_id"))
+    linked_risk_id: Optional[str] = Field(None, description="ID de riesgo vinculado al mensaje", max_length=largo_de_columna("collaboration_messages.linked_risk_id"))
 
 
 class MessageUpdate(BaseModel):
-    body: Optional[str] = Field(None, description="Nuevo contenido del mensaje")
+    body: Optional[TextoLargo] = Field(None, description="Nuevo contenido del mensaje")
     metadata_json: Optional[dict] = Field(None, description="Nuevos metadatos del mensaje")
 
 
@@ -220,42 +221,42 @@ class ReactionToggle(BaseModel):
 
 
 class ReadUpdate(BaseModel):
-    last_message_id: str = Field(..., description="ID del último mensaje leído por el usuario")
+    last_message_id: str = Field(..., description="ID del último mensaje leído por el usuario", max_length=largo_de_columna("collaboration_conversations.last_message_id"))
 
 
 # ── Pinned + Saved ───────────────────────────────────────────────────────────
 class PinIn(BaseModel):
-    message_id: str = Field(..., description="ID del mensaje a fijar")
+    message_id: str = Field(..., description="ID del mensaje a fijar", max_length=largo_de_columna("collaboration_pinned_messages.message_id"))
 
 
 class SaveIn(BaseModel):
-    message_id: str = Field(..., description="ID del mensaje guardado")
-    note: Optional[str] = Field(None, description="Nota personal asociada al guardado")
+    message_id: str = Field(..., description="ID del mensaje guardado", max_length=largo_de_columna("collaboration_saved_messages.message_id"))
+    note: Optional[TextoLargo] = Field(None, description="Nota personal asociada al guardado")
 
 
 # ── Drafts ───────────────────────────────────────────────────────────────────
 class DraftIn(BaseModel):
-    body: str = Field("", description="Contenido del borrador")
+    body: TextoLargo = Field("", description="Contenido del borrador")
     metadata_json: dict = Field({}, description="Metadatos asociados al borrador")
-    parent_message_id: Optional[str] = Field(None, description="Mensaje padre si es respuesta en hilo")
+    parent_message_id: Optional[TextoId] = Field(None, description="Mensaje padre si es respuesta en hilo")
 
 
 # ── Presence ─────────────────────────────────────────────────────────────────
 class PresenceIn(BaseModel):
     # PENDIENTE 55 [A2]: el enum (un valor desconocido daba 500; medido con el ZAP autenticado).
     status: PresenceStatus = Field(PresenceStatus.online, description="Estado de presencia (online, away, busy, do_not_disturb, offline)")
-    custom_message: Optional[str] = Field(None, description="Mensaje personalizado de estado")
+    custom_message: Optional[str] = Field(None, description="Mensaje personalizado de estado", max_length=largo_de_columna("collaboration_presence_states.custom_message"))
 
 
 # ── Notification rules ───────────────────────────────────────────────────────
 class NotificationRuleIn(BaseModel):
-    scope: str = Field("global", description="Ámbito de la regla (global, workspace, channel)")
-    target_id: Optional[str] = Field(None, description="ID del objetivo al que aplica la regla")
-    notify_messages: str = Field("all", description="Nivel de notificación de mensajes (all, mentions, none)")
+    scope: str = Field("global", description="Ámbito de la regla (global, workspace, channel)", max_length=largo_de_columna("collaboration_notification_rules.scope"))
+    target_id: Optional[str] = Field(None, description="ID del objetivo al que aplica la regla", max_length=largo_de_columna("collaboration_notification_rules.target_id"))
+    notify_messages: str = Field("all", description="Nivel de notificación de mensajes (all, mentions, none)", max_length=largo_de_columna("collaboration_notification_rules.notify_messages"))
     desktop_push: bool = Field(True, description="Indica si se envían notificaciones push de escritorio")
-    email_digest: str = Field("weekly", description="Frecuencia del resumen por email")
-    do_not_disturb_from: Optional[str] = Field(None, description="Hora de inicio de no molestar (HH:MM)")
-    do_not_disturb_to: Optional[str] = Field(None, description="Hora de fin de no molestar (HH:MM)")
+    email_digest: str = Field("weekly", description="Frecuencia del resumen por email", max_length=largo_de_columna("collaboration_notification_rules.email_digest"))
+    do_not_disturb_from: Optional[str] = Field(None, description="Hora de inicio de no molestar (HH:MM)", max_length=largo_de_columna("collaboration_notification_rules.do_not_disturb_from"))
+    do_not_disturb_to: Optional[str] = Field(None, description="Hora de fin de no molestar (HH:MM)", max_length=largo_de_columna("collaboration_notification_rules.do_not_disturb_to"))
 
 
 # ── Attachments ──────────────────────────────────────────────────────────────
@@ -275,9 +276,9 @@ class AttachmentOut(BaseModel):
 
 # ── Calls ────────────────────────────────────────────────────────────────────
 class CallStartIn(BaseModel):
-    conversation_id: str = Field(..., description="ID de la conversación donde se inicia la llamada")
-    kind: str = Field("video", description="Tipo de llamada (audio, video, screen_share)")
-    invite_user_ids: List[str] = Field([], description="IDs de usuarios invitados a la llamada")
+    conversation_id: str = Field(..., description="ID de la conversación donde se inicia la llamada", max_length=largo_de_columna("collaboration_calls.conversation_id"))
+    kind: TextoCodigo = Field("video", description="Tipo de llamada (audio, video, screen_share)")
+    invite_user_ids: List[TextoId] = Field([], description="IDs de usuarios invitados a la llamada")
 
 
 class CallTokenOut(BaseModel):
@@ -317,16 +318,16 @@ class BotOut(BaseModel):
 
 
 class BotMessageIn(BaseModel):
-    bot_handle: str = Field(..., description="Handle del bot al que se invoca")
-    conversation_id: str = Field(..., description="ID de la conversación donde se invoca")
-    args: str = Field("", description="Argumentos pasados al bot")
+    bot_handle: TextoNombre = Field(..., description="Handle del bot al que se invoca")
+    conversation_id: str = Field(..., description="ID de la conversación donde se invoca", max_length=largo_de_columna("collaboration_slash_command_logs.conversation_id"))
+    args: TextoLargo = Field("", description="Argumentos pasados al bot")
 
 
 # ── Slash command ────────────────────────────────────────────────────────────
 class SlashCommandIn(BaseModel):
-    conversation_id: str = Field(..., description="ID de la conversación donde se ejecuta el comando")
-    command: str = Field(..., description="Nombre del comando slash (sin la barra)")
-    args: str = Field("", description="Argumentos pasados al comando")
+    conversation_id: str = Field(..., description="ID de la conversación donde se ejecuta el comando", max_length=largo_de_columna("collaboration_slash_command_logs.conversation_id"))
+    command: str = Field(..., description="Nombre del comando slash (sin la barra)", max_length=largo_de_columna("collaboration_slash_command_logs.command"))
+    args: TextoLargo = Field("", description="Argumentos pasados al comando")
 
 
 class SlashCommandOut(BaseModel):
@@ -337,8 +338,8 @@ class SlashCommandOut(BaseModel):
 
 # ── Integrations / Webhooks ──────────────────────────────────────────────────
 class IntegrationCreate(BaseModel):
-    kind: str = Field(..., description="Tipo de integración (slack, teams, jira, etc.)")
-    name: str = Field(..., description="Nombre descriptivo de la integración")
+    kind: TextoCodigo = Field(..., description="Tipo de integración (slack, teams, jira, etc.)")
+    name: str = Field(..., description="Nombre descriptivo de la integración", max_length=largo_de_columna("collaboration_integrations.name"))
     config: dict = Field({}, description="Configuración específica de la integración")
 
 
@@ -352,11 +353,11 @@ class IntegrationOut(BaseModel):
 
 
 class WebhookCreate(BaseModel):
-    direction: str = Field("incoming", description="Dirección del webhook (incoming, outgoing)")
-    name: str = Field(..., description="Nombre descriptivo del webhook")
-    url: UrlHttpOpcional = Field(None, description="URL destino para webhooks salientes")
-    target_channel_id: Optional[str] = Field(None, description="ID del canal destino para webhooks entrantes")
-    events: List[str] = Field([], description="Eventos a los que se suscribe el webhook")
+    direction: str = Field("incoming", description="Dirección del webhook (incoming, outgoing)", max_length=largo_de_columna("webhooks_entrantes.direction"))
+    name: str = Field(..., description="Nombre descriptivo del webhook", max_length=largo_de_columna("webhooks.name"))
+    url: UrlHttpOpcional = Field(None, description="URL destino para webhooks salientes", max_length=largo_de_columna("webhooks.url"))
+    target_channel_id: Optional[str] = Field(None, description="ID del canal destino para webhooks entrantes", max_length=largo_de_columna("webhooks_entrantes.target_channel_id"))
+    events: List[TextoCodigo] = Field([], description="Eventos a los que se suscribe el webhook")
 
 
 class WebhookOut(BaseModel):
@@ -374,12 +375,12 @@ class WebhookOut(BaseModel):
 
 # ── Compliance ───────────────────────────────────────────────────────────────
 class RetentionPolicyIn(BaseModel):
-    name: str = Field(..., description="Nombre de la política de retención")
-    scope: str = Field("workspace", description="Ámbito de aplicación (workspace, team, channel)")
-    target_id: Optional[str] = Field(None, description="ID del objetivo al que aplica la política")
+    name: str = Field(..., description="Nombre de la política de retención", max_length=largo_de_columna("collaboration_retention_policies.name"))
+    scope: str = Field("workspace", description="Ámbito de aplicación (workspace, team, channel)", max_length=largo_de_columna("collaboration_retention_policies.scope"))
+    target_id: Optional[str] = Field(None, description="ID del objetivo al que aplica la política", max_length=largo_de_columna("collaboration_retention_policies.target_id"))
     # 19-11-2026: sin valor, el de la empresa (`CHAT_RETENTION_PROPOSED_MONTHS`, 24 por defecto).
     retention_months: Optional[int] = Field(None, description="Meses de retención antes de purgar (sin valor: el propuesto por la empresa)")
-    apply_to: str = Field("all", description="Tipo de contenido afectado (all, messages, files)")
+    apply_to: str = Field("all", description="Tipo de contenido afectado (all, messages, files)", max_length=largo_de_columna("collaboration_retention_policies.apply_to"))
 
 
 class RetentionPolicyOut(RetentionPolicyIn):
@@ -388,11 +389,11 @@ class RetentionPolicyOut(RetentionPolicyIn):
 
 
 class LegalHoldIn(BaseModel):
-    case_reference: str = Field(..., description="Referencia del caso legal")
-    description: Optional[str] = Field(None, description="Descripción del legal hold")
-    custodian_user_ids: List[str] = Field([], description="Usuarios internos custodios")
-    custodian_client_ids: List[str] = Field([], description="Usuarios cliente custodios")
-    channel_ids: List[str] = Field([], description="Canales afectados por el legal hold")
+    case_reference: str = Field(..., description="Referencia del caso legal", max_length=largo_de_columna("legal_holds.case_reference"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción del legal hold")
+    custodian_user_ids: List[TextoId] = Field([], description="Usuarios internos custodios")
+    custodian_client_ids: List[TextoId] = Field([], description="Usuarios cliente custodios")
+    channel_ids: List[TextoId] = Field([], description="Canales afectados por el legal hold")
 
 
 class LegalHoldOut(LegalHoldIn):
@@ -403,9 +404,9 @@ class LegalHoldOut(LegalHoldIn):
 
 
 class EDiscoveryRequest(BaseModel):
-    case_reference: Optional[str] = Field(None, description="Referencia del caso de eDiscovery")
-    user_ids: List[str] = Field([], description="Usuarios a incluir en la búsqueda")
-    keywords: List[str] = Field([], description="Palabras clave de búsqueda")
+    case_reference: Optional[TextoNombre] = Field(None, description="Referencia del caso de eDiscovery")
+    user_ids: List[TextoId] = Field([], description="Usuarios a incluir en la búsqueda")
+    keywords: List[TextoNombre] = Field([], description="Palabras clave de búsqueda")
     date_from: Optional[datetime] = Field(None, description="Fecha desde la que buscar")
     date_to: Optional[datetime] = Field(None, description="Fecha hasta la que buscar")
     include_attachments: bool = Field(True, description="Indica si se incluyen archivos adjuntos")

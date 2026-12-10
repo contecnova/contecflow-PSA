@@ -171,7 +171,7 @@ def _tramos(tiers) -> list:
             raise error(422, "proveedor_tramos_no_validos")
         salida.append({"from": desde, "to": float(hasta) if hasta is not None else None, "price": float(d["price"])})
     salida.sort(key=lambda t: t["from"])
-    for a, b in zip(salida, salida[1:]):
+    for a, b in zip(salida, salida[1:], strict=False):
         if a["to"] is None or a["to"] > b["from"]:
             raise error(422, "proveedor_tramos_no_validos")
     return salida

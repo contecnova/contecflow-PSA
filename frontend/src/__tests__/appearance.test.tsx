@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { useState } from 'react';
 import { render, screen, fireEvent, act } from '@testing-library/react';
 import { alpha } from '../constants/theme';
+import { IDIOMA_DE_RESPALDO } from '../i18n/cadenaDeIdioma';
 import { applyAccent, applyDensity, onAccentFor } from '../utils/appearance';
 import { fmtCurrency, fmtDate, fmtDateTime, fmtMonth, fmtNumber, localeActivo } from '../utils/helpers';
 import Tabs from '../components/ui/Tabs';
@@ -84,8 +85,9 @@ describe('números y monedas en el idioma activo', () => {
     expect(new Date(2026, 10, 2).toLocaleDateString(localeActivo(), { month: 'long' })).toBe('November');
   });
 
-  it('un idioma guardado que Intl no reconoce cae a castellano sin lanzar', () => {
-    expect(localeActivo('no_vale!')).toBe('es');
+  // PENDIENTE 64 (10-12-2026): cae al idioma de respaldo de la instalación (constante única), no a un literal.
+  it('un idioma guardado que Intl no reconoce cae al idioma de respaldo sin lanzar', () => {
+    expect(localeActivo('no_vale!')).toBe(IDIOMA_DE_RESPALDO);
   });
 });
 

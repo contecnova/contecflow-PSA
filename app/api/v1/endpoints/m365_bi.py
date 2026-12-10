@@ -24,6 +24,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services import m365_bi_embed_service as svc
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoId
 
 router = APIRouter(tags=["M365 BI Embed"])
 
@@ -32,8 +33,8 @@ router = APIRouter(tags=["M365 BI Embed"])
 
 class TeamsTabRequest(BaseModel):
     dashboard_id: str = Field(..., min_length=1, max_length=120)
-    team_id: Optional[str] = Field(None, description="Teams team GUID — si se omite sólo devuelve la config")
-    channel_id: Optional[str] = Field(None, description="Teams channel GUID")
+    team_id: Optional[TextoId] = Field(None, description="Teams team GUID — si se omite sólo devuelve la config")
+    channel_id: Optional[TextoId] = Field(None, description="Teams channel GUID")
     ttl_minutes: int = Field(480, ge=10, le=10080, description="Duración del embed token (min)")
     register_via_graph: bool = Field(
         False, description="Si True y team_id/channel_id están presentes, registra la pestaña via Graph API"
@@ -42,12 +43,12 @@ class TeamsTabRequest(BaseModel):
 
 class TeamsCardRequest(BaseModel):
     dashboard_id: str = Field(..., min_length=1, max_length=120)
-    team_id: str = Field(..., description="Teams team GUID")
-    channel_id: str = Field(..., description="Teams channel GUID")
+    team_id: TextoId = Field(..., description="Teams team GUID")
+    channel_id: TextoId = Field(..., description="Teams channel GUID")
 
 
 class SharePointPageRequest(BaseModel):
-    site_id: str = Field(..., description="SharePoint site ID (Graph format: siteHostname,siteId,webId)")
+    site_id: TextoId = Field(..., description="SharePoint site ID (Graph format: siteHostname,siteId,webId)")
     page_title: str = Field(..., min_length=1, max_length=255)
     dashboard_id: str = Field(..., min_length=1, max_length=120)
     ttl_minutes: int = Field(1440, ge=60, le=43200)

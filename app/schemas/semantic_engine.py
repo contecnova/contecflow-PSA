@@ -1,11 +1,12 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from app.core.topes_de_texto import TextoCodigo
 
 
 class SemConfigPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    engine_mode: str | None = Field(default=None, description="Modo del motor semántico (auto, manual, etc.)")
-    embeddings_backend: str | None = Field(default=None, description="Backend de embeddings ('tfidf' o 'transformer')")
+    engine_mode: TextoCodigo | None = Field(default=None, description="Modo del motor semántico (auto, manual, etc.)")
+    embeddings_backend: TextoCodigo | None = Field(default=None, description="Backend de embeddings ('tfidf' o 'transformer')")
     threshold_ticket: float | None = Field(default=None, ge=0.0, le=1.0, description="Umbral de similitud para asignación de tickets (0-1)")
     threshold_task: float | None = Field(default=None, ge=0.0, le=1.0, description="Umbral de similitud para asignación de tareas (0-1)")
     threshold_expert_cache: float | None = Field(default=None, ge=0.0, le=1.0, description="Umbral de similitud para reutilizar caché de expertos (0-1)")

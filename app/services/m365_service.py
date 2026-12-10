@@ -4,7 +4,7 @@ Encapsulates database queries used by the m365 router.
 
 23-11-2026 (auditoría 2026-11-22, 03 A-MP3): credenciales de Graph POR EMPRESA.
 Antes todo salía con `AZURE_TENANT_ID/CLIENT_ID/CLIENT_SECRET` globales: una
-sola aplicación de Azure (permisos de aplicación sobre TODO su tenant) servía a
+sola aplicación de Azure (permisos de aplicación sobre todo su tenant) servía a
 todas las empresas, y equipos, canales, sitios y buzones de ese tenant eran
 alcanzables desde cualquier empresa. Ahora:
 

@@ -85,7 +85,12 @@ def test_EL_HALLAZGO_el_burnup_no_cuenta_las_tareas_quitadas(client, admin_token
 
 def _filas(r):
     assert r.status_code == 200, r.text
-    return list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    texto = r.content.decode("utf-8-sig")
+    # 10-12-2026 (PENDIENTE 62): desde PENDIENTE 55 [A3] el CSV es regional (`;` y coma decimal donde la coma es
+    # decimal, o lo que fije CSV_SEPARADOR): el separador se lee del propio fichero, no se supone `,`.
+    primera = texto.splitlines()[0] if texto else ""
+    separador = next((s for s in (";", "\t") if s in primera), ",")
+    return list(csv.reader(io.StringIO(texto), delimiter=separador))
 
 
 def test_EL_HALLAZGO_hr_exporta_las_horas_de_todos_y_el_empleado_las_suyas(client, admin_token, hr_token, dev_token, db):

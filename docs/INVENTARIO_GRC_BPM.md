@@ -278,6 +278,23 @@ sin cambios (mismas rutas y guardas). Auditoría: la consulta de métricas del c
 empresa (`TenantSession`, filas de fábrica incluidas por `_tenant_filter_include_global`); la caché de
 `/analytics/query` separa ahora por idioma además de por empresa. BPM: sin cambios de flujo.
 
+**Cadena única del idioma (PENDIENTE 64, 10-12-2026, sin migración).** Revisado: el único dato de persona es la
+preferencia de idioma (`user_preferences.language`, `client_users.language`), que ya existía; ahora se guarda
+normalizada y vacía vuelve al automático. Medido: `UserPreference` no aparece por nombre en los servicios de copia ni
+supresión RGPD (hueco previo, no de este cambio; se borra en cascada con el usuario). **Cerrado el 10-12-2026:** la
+copia de acceso y portabilidad (`cab_service/gdpr._gdpr_portability_export`) lleva `preferences` (idioma elegido,
+tema, densidad, panel; `tests/test_rgpd_copia_con_preferencias.py`); la supresión sigue por la cascada. Sin retención ni bloqueo
+legal nuevos. Privilegios sin cambios (las mismas rutas `/users/me/preferences` y `/portal/auth/me`, de la propia
+persona). Auditoría: sin escrituras nuevas (la preferencia de interfaz no se audita, como antes). Aislamiento: el
+idioma de la empresa se lee del ajuste de la propia empresa u `organizations.locale` de su fila. BPM: sin cambios.
+
+**Importes con su moneda y deuda menor (PENDIENTE 70, 10-12-2026, sin migración).** Revisado: sin datos personales,
+retención ni bloqueo legal nuevos; las respuestas de licencias, renovaciones y licencias/contratos del cliente añaden
+la moneda que ya estaba en la fila (la del contrato), dentro de la misma sesión de empresa (`TenantSession`; los
+contratos de las licencias del cliente se leen en una consulta). Privilegios sin cambios (mismas rutas y guardas).
+Auditoría: sin escrituras nuevas. Seguridad: el texto de documentos subidos (XML de ofimática) y las exportaciones XML de escáneres de terceros (Qualys)
+se leen con `defusedxml` (sin entidades ni DTD); la descarga de actualizaciones solo abre `http(s)`. BPM: sin cambios.
+
 **Asientos de cargos internos: intercambio y legible (PENDIENTE 36, 09-12-2026, sin migración).** Proceso
 `internal_charge` sin cambios: solo el formato de intercambio marca los cargos como exportados (como antes); el legible
 es de solo lectura. Auditoría: toda descarga deja `EXPORT` de `internal_charge` en la cadena con su formato
@@ -686,7 +703,7 @@ Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
   control de alertas de seguridad no funcionaba en producción. Vigilante `tests/test_tipos_de_aviso_en_el_enum.py`.
   Las listas en lote no escriben nada (no cambia lo que va a la cadena HMAC). La verificación completa de la cadena en
   el informe de cumplimiento se mantiene (evidencia «verificada ahora»); su coste lineal queda medido y la alternativa,
-  propuesta a decisión del usuario.
+  propuesta a decisión del usuario (decidida y aplicada el 10-12-2026: PENDIENTE 71, §7.16).
 - **Multitenant:** las consultas agrupadas van por la sesión de la petición (filtro de empresa y RLS), como las que
   sustituyen; el riesgo de proyectos en lote valida la empresa de cada proyecto igual que de uno en uno (un proyecto
   ajeno sale como «no se puede predecir», con test). `application_name` por servicio no lleva datos de empresa.
@@ -732,6 +749,80 @@ RGPD o privilegios:
   `AvisoDeConfiguracion`: sin permiso de la sección no enseña el enlace.
 - RGPD: sin datos personales nuevos ni cambios de retención o bloqueo legal. Privilegios: sin rutas ni capacidades
   nuevas (`RUTAS_ESPERADAS` igual). BPM: sin procesos nuevos ni cambiados.
+
+## 7.16 Informe de cumplimiento con punto de control de la cadena (PENDIENTE 71, 10-12-2026; migración 309)
+
+Decisión del usuario: [DECISIONES.md §11](DECISIONES.md). Servicio `app/services/punto_de_control_de_la_cadena.py`;
+medida en [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md) §3.
+
+- **Control `audit_chain` del informe** (`/grc/compliance-report`, `/governance/compliance/controls/status`,
+  Certificaciones): ya no verifica la cadena HMAC entera en cada apertura. La verificación completa programada (beat,
+  `auditoria_verificar_cadena`, a diario a `AUDIT_CHAIN_CHECKPOINT_HOUR`:`AUDIT_CHAIN_CHECKPOINT_MINUTE`) deja por
+  empresa hasta qué fila y con qué huella quedó verificada (`audit_chain_checkpoints`); el informe verifica solo el
+  tramo posterior enlazándolo con esa huella y la evidencia lo dice («cadena verificada hasta la fila X (fecha) por la
+  verificación completa programada, y tramo nuevo (N filas) verificado ahora», es/en/zh). Sin punto de control, con su
+  firma inválida o con la última verificación completa más vieja que `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS` (48 h),
+  verifica entera como antes y lo dice.
+- **Lo que no tapa:** una cadena más corta que el punto de control (borrado del final) o la fila del punto cambiada es
+  rotura (`checkpoint_missing`/`checkpoint_mismatch`), tanto en el informe como en la verificación programada. Si la
+  programada encuentra roturas el punto **no avanza**, queda `ultima_ok = False` con cuántas y la primera, el informe
+  sale en «atención» aunque el tramo nuevo esté bien, y se avisa a los administradores con la alerta de seguridad de
+  siempre (`security_alert`, `seguridad.alerta.cadena_rota`). Riesgo aceptado por la decisión: una fila ANTERIOR al
+  punto cambiada entre dos verificaciones programadas se ve en la siguiente (como mucho un día), no al abrir el informe.
+- **Integridad del propio punto:** la fila va firmada con HMAC con la clave del llavero (`AUDIT_CHAIN_KEYS`,
+  `chain_key_id`); quien solo tiene la base no puede adelantarlo (un punto cambiado no se usa, se avisa con
+  `seguridad.alerta.cadena_punto_no_valido` y se rehace en la siguiente verificación sin roturas). Rotar el llavero
+  dejando la clave anterior detrás no lo invalida.
+- **Auditoría:** cada verificación programada deja `VERIFY audit_chain` en la cadena de la empresa (resultado, filas,
+  roturas, punto anterior y nuevo).
+- **Multitenant:** una fila por empresa (`organization_id` NOT NULL, único, en cascada; RLS por `env.py`); la tarea va
+  empresa a empresa con `en_cada_organizacion`. La cadena de la plataforma (`organization_id` NULL) no entra en el
+  informe y no tiene punto de control.
+- **RGPD:** sin datos personales nuevos (números de fila, huellas y fechas). Retención y bloqueo legal sin cambios.
+- **Privilegios:** sin rutas ni capacidades nuevas (`RUTAS_ESPERADAS` igual).
+- **BPM:** tarea programada nueva de control (docs/BPM.md §22); sin procesos de negocio nuevos.
+
+## 7.17 Todo texto de entrada con tope de longitud (PENDIENTE 68, 10-12-2026; sin migración)
+
+Detalle: [seguridad/entrada_y_salida.md](seguridad/entrada_y_salida.md) §14. 1.755 campos `str` de los cuerpos de
+petición sin `max_length` → 0 (861 con la longitud de su columna vía `largo_de_columna`, el resto con los tipos de
+`app/core/topes_de_texto.py`); un texto más largo que la columna da 422 (`validacion`, `longitud_maxima`) en vez de
+un 500 de PostgreSQL. Ajuste nuevo `MAX_TEXT_FIELD_CHARS`. Vigilante `tests/test_esquemas_con_max_length.py`.
+
+- **Auditoría:** sin cambios; el 422 se produce antes de escribir nada y no registra el valor enviado.
+- **RGPD:** sin datos nuevos; la respuesta de error nunca devuelve el texto recibido (puede llevar datos personales).
+- **Retención y bloqueo legal:** sin cambios.
+- **Privilegios:** sin rutas ni capacidades nuevas (`RUTAS_ESPERADAS` igual).
+- **BPM:** sin procesos nuevos ni cambiados (validación de entrada transversal).
+
+## 7.18 Dinero en decimal, nunca en coma flotante (PENDIENTE 69, 10-12-2026; migración 310)
+
+Detalle: [seguridad/entrada_y_salida.md](seguridad/entrada_y_salida.md) §15. Las 14 columnas de dinero que quedaban
+en `Float` pasan a `Money` (NUMERIC(18, 2)); los 88 campos de dinero de los esquemas, a `Dinero`/`Tarifa`
+(`app/schemas/_dinero.py`: decimal exacto, redondeo a la escala de la columna, NaN/infinito y desbordes → 422).
+Vigilante `tests/test_dinero_sin_float.py`.
+
+- **Auditoría:** sin cambios; los importes que ya se registraban se registran igual (número).
+- **RGPD:** sin datos nuevos (`budget_lines.salario_anual` ya existía: vacante sin persona, mismo acceso).
+- **Retención y bloqueo legal:** sin cambios.
+- **Privilegios:** sin rutas ni capacidades nuevas (`RUTAS_ESPERADAS` igual).
+- **BPM:** sin procesos nuevos ni cambiados (tipo de dato transversal).
+
+## 7.19 Instalación nueva en PostgreSQL y paridad del esquema (PENDIENTE 62, 10-12-2026; migración 311)
+
+Medido con `./setup.sh test-postgres`: una instalación nueva en PostgreSQL no llegaba a migrar (la 080 y la 189
+dependían de los modelos de hoy). Arreglado en la 080 (lista medida de 37 tablas retiradas que tenían
+`organization_id`), la 089 y la 189 (`app/db/crear_desde_modelo.py`: crean desde el modelo sin las columnas cuya
+clave ajena llega más tarde). La 311 cierra las 31 diferencias reales de esquema que quedaban (ver DESPLIEGUE).
+
+- **Auditoría:** la 311 pone a NULL referencias a filas inexistentes (lo que hace la propia clave `SET NULL` al
+  borrar); es corrección de integridad de esquema, sin fila en `audit_logs` (como el resto de migraciones).
+- **RGPD:** sin datos nuevos. Las claves de empresa en `CASCADE` hacen que borrar una empresa borre también sus
+  atributos ABAC, políticas y eventos de seguridad, como ya declaraban los modelos.
+- **Retención y bloqueo legal:** sin cambios.
+- **Privilegios:** sin rutas ni capacidades nuevas.
+- **BPM:** sin procesos nuevos ni cambiados. `bot_for_my_calendar` con defecto `true` aplica la decisión del
+  19-11-2026 (proceso del asistente de reuniones sin cambios).
 
 ## 8. Descartado (no es proceso de negocio)
 
@@ -829,6 +920,7 @@ entrada común si nadie más audita.
 | `mcp` | 5 | `ai_assistant_action` | **no** (nuevo) | en la ruta (+ común) |
 | `meeting-assistant` | 27 | `meeting_followup` | **no** (nuevo) | en la ruta (+ común) |
 | `meetings` | 2 | `meeting_followup` | **no** (nuevo) | **hueco** → auditoría común |
+| `mis-datos-rgpd` | 1 | `gdpr_request` | **no** (enlazado el 10-12-2026, PENDIENTE 62) | en el servicio (+ común) |
 | `milestones` | 8 | `milestone_billing` | sí | **hueco** → auditoría común |
 | `notebook` | 34 | — (sin proceso: «Mi cuaderno», herramienta personal sin flujo de negocio; su RGPD, retención y bloqueo legal están en docs/CUADERNO.md) | — | en servicios (+ común) |
 | `notifications` | 1 | — (sin proceso: infraestructura de avisos (leer, marcar, reglas), no un flujo) | — | en servicios (+ común) |

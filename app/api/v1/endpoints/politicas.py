@@ -21,6 +21,7 @@ from app.models.user import User
 from app.services.politicas import servicio as svc
 from app.services.politicas import simulador
 from app.core.codigos_de_error import error
+from app.core.topes_de_texto import TextoCodigo, TextoId, largo_de_columna
 
 router = APIRouter()
 
@@ -33,8 +34,8 @@ class PoliticaIn(BaseModel):
     descripcion: Optional[str] = Field(None, max_length=4000)
     prioridad: int = Field(100, ge=-10000, le=10000)
     activa: bool = True
-    vigente_desde: Optional[str] = None
-    vigente_hasta: Optional[str] = None
+    vigente_desde: Optional[TextoCodigo] = None
+    vigente_hasta: Optional[TextoCodigo] = None
     ambito: dict[str, list[str]] = Field(default_factory=dict)
     nota_de_version: Optional[str] = Field(None, max_length=500)
     reglas: list[dict[str, Any]] = Field(default_factory=list)
@@ -57,18 +58,18 @@ class ActivacionIn(BaseModel):
 
 
 class SimulacionIn(BaseModel):
-    politica_id: Optional[str] = None
+    politica_id: Optional[TextoId] = None
     documento: Optional[PoliticaIn] = None
     ultimos: Optional[int] = Field(None, ge=1, le=100000)
-    desde: Optional[str] = None
-    hasta: Optional[str] = None
+    desde: Optional[TextoCodigo] = None
+    hasta: Optional[TextoCodigo] = None
 
 
 class TablaIn(BaseModel):
     nombre: str = Field(..., max_length=200)
     descripcion: Optional[str] = Field(None, max_length=4000)
     dominio: Optional[str] = Field(None, max_length=40)
-    tipo_de_valor: str = Field("importe", pattern="^(importe|numero)$")
+    tipo_de_valor: str = Field("importe", pattern="^(importe|numero)$", max_length=largo_de_columna("tablas_de_referencia.tipo_de_valor"))
     moneda: Optional[str] = Field(None, max_length=3)
     uso: Optional[str] = Field(None, max_length=40)
 
@@ -78,7 +79,7 @@ class FilasIn(BaseModel):
 
 
 class TiposDeDocumentoIn(BaseModel):
-    tipos: list[str] = Field(..., max_length=100)
+    tipos: list[TextoCodigo] = Field(..., max_length=100)
 
 
 def _abac(db, u, accion="read", rid=None):

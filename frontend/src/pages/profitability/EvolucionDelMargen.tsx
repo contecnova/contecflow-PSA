@@ -20,6 +20,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import type { DesgloseDeMargen, FiltroDeMargen } from '../../services/api/tipos-analitica'
 import { SIN_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../../utils/periodo'
 import { extractErr, fmtCurrency } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { LEYENDA_XS, TOOLTIP_SUPERFICIE_3_REDONDO_XS } from '../../constants/estilosGrafico'
 
@@ -30,6 +31,8 @@ const pct = (v: number | null | undefined) => (v == null ? '—' : `${v.toFixed(
 
 export default function EvolucionDelMargen() {
   const t = useAppT()
+  // La serie viene en la moneda de la empresa (`app/services/evolucion_del_margen.py`).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const periodo = usePeriodo({ defecto: 'anio', granularidades: SIN_HORA, prefijo: 'mev_' })
   const [por, setPor] = useState<Por>('proyecto')
   const [elegido, setElegido] = useState<DesgloseDeMargen | null>(null)
@@ -61,10 +64,10 @@ export default function EvolucionDelMargen() {
     { key: 'nombre', label: por === 'proyecto' ? t('rentabilidad_ui.proyecto') : t('rentabilidad_ui.evo_cliente'), cabeceraDeFila: true,
       valorOrden: f => nombreDeFila(f),
       render: (_v, f) => <span>{nombreDeFila(f)}{f.codigo ? <span className="prof-evo__codigo"> · {f.codigo}</span> : null}</span> },
-    { key: 'revenue', label: t('rentabilidad_ui.ingresos'), alinear: 'derecha', render: (_v, f) => fmtCurrency(f.revenue) },
-    { key: 'total_cost', label: t('rentabilidad_ui.coste'), alinear: 'derecha', render: (_v, f) => fmtCurrency(f.total_cost) },
+    { key: 'revenue', label: t('rentabilidad_ui.ingresos'), alinear: 'derecha', render: (_v, f) => fmtCurrency(f.revenue, monedaEmpresa) },
+    { key: 'total_cost', label: t('rentabilidad_ui.coste'), alinear: 'derecha', render: (_v, f) => fmtCurrency(f.total_cost, monedaEmpresa) },
     { key: 'margin', label: t('rentabilidad_ui.margen'), alinear: 'derecha',
-      render: (_v, f) => <span className={f.margin < 0 ? 'prof-evo__negativo' : undefined}>{fmtCurrency(f.margin)}</span> },
+      render: (_v, f) => <span className={f.margin < 0 ? 'prof-evo__negativo' : undefined}>{fmtCurrency(f.margin, monedaEmpresa)}</span> },
     { key: 'margin_pct', label: t('rentabilidad_ui.pct_margen'), alinear: 'derecha', valorOrden: f => f.margin_pct ?? -Infinity,
       render: (_v, f) => pct(f.margin_pct) },
   ]
@@ -93,23 +96,23 @@ export default function EvolucionDelMargen() {
         ) : (
           <>
             <div className="ds-grid-stats">
-              <KpiCard label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(totales.ingreso)} />
-              <KpiCard label={t('rentabilidad_ui.coste')} value={fmtCurrency(totales.coste)} />
-              <KpiCard label={t('rentabilidad_ui.margen')} value={fmtCurrency(totales.margen)} danger={totales.margen < 0} />
+              <KpiCard label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(totales.ingreso, monedaEmpresa)} />
+              <KpiCard label={t('rentabilidad_ui.coste')} value={fmtCurrency(totales.coste, monedaEmpresa)} />
+              <KpiCard label={t('rentabilidad_ui.margen')} value={fmtCurrency(totales.margen, monedaEmpresa)} danger={totales.margen < 0} />
               <KpiCard label={t('rentabilidad_ui.pct_margen')} value={pct(totales.pct)} danger={totales.pct != null && totales.pct < 0} />
             </div>
             <ResponsiveContainer width="100%" height={260}>
               <ComposedChart data={puntos} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-4)" />
                 <XAxis dataKey="etiqueta" tick={EJE} />
-                <YAxis yAxisId="dinero" tick={EJE} tickFormatter={v => fmtCurrency(v as number)} width={80} />
+                <YAxis yAxisId="dinero" tick={EJE} tickFormatter={v => fmtCurrency(v as number, monedaEmpresa)} width={80} />
                 <YAxis yAxisId="pct" orientation="right" tick={EJE} tickFormatter={v => `${(v as number).toFixed(0)}%`} />
                 <YAxis yAxisId="proyectos" hide allowDecimals={false} />
                 <Tooltip contentStyle={TOOLTIP_SUPERFICIE_3_REDONDO_XS}
                   formatter={(v, nombre) => {
                     if (nombre === t('rentabilidad_ui.pct_margen')) return [pct(v as number | null), nombre]
                     if (nombre === t('rentabilidad_ui.evo_proyectos_activos')) return [v as number, nombre]
-                    return [fmtCurrency(v as number), nombre]
+                    return [fmtCurrency(v as number, monedaEmpresa), nombre]
                   }} />
                 <Legend wrapperStyle={LEYENDA_XS} />
                 <Bar yAxisId="dinero" dataKey="revenue" name={t('rentabilidad_ui.ingresos')} fill="var(--accent)" radius={[3, 3, 0, 0]} />

@@ -800,16 +800,24 @@ def set_manager_record(user_id: str, manager_id: Optional[str], current_user, db
 TEMAS = ("freight", "dark", "light", "high-contrast", "midnight", "slate", "system")
 DENSIDADES = ("compact", "normal", "comfortable")
 
+def _idiomas_de_la_cadena(user_id: str, db: Session) -> dict:
+    """PENDIENTE 64 (DECISIONES §9): los eslabones (3) y (4) de la cadena del idioma, para que la interfaz
+    la aplique igual que el servidor: elegido a mano (`language`) → navegador → empresa → instalación."""
+    from app.services.formato_regional import idioma_de_la_empresa, resolver_idioma
+    org_id = db.query(User.organization_id).filter(User.id == user_id).scalar()
+    return {"idioma_de_la_empresa": idioma_de_la_empresa(db, org_id), "idioma_de_la_instalacion": resolver_idioma()}
+
+
 def get_preferences_payload(user_id: str, db: Session) -> dict:
     pref = db.query(UserPreference).filter(UserPreference.user_id == user_id).first()
     if not pref:
         return {
             "dashboard_widgets": None, "accent_color": None,
             "theme_mode": "freight", "sidebar_collapsed": False,
-            # Incidencia 5 (23-11-2026): sin preferencia, el idioma que la empresa
-            # eligió; si no eligió ninguno, `None` y la interfaz usa el del
-            # navegador o el inglés (antes, el del entorno: castellano).
-            "language": _pe.idioma_elegido_de_empresa(db), "ui_density": "normal", "extra": None,
+            # PENDIENTE 64: `language` es solo el que la persona eligió a mano (`None` si no eligió); el
+            # navegador, la empresa y la instalación van detrás (antes, la empresa iba aquí y tapaba el navegador).
+            "language": None, "ui_density": "normal", "extra": None,
+            **_idiomas_de_la_cadena(user_id, db),
         }
     return {
         "dashboard_widgets": json.loads(pref.dashboard_widgets) if pref.dashboard_widgets else None,
@@ -818,9 +826,10 @@ def get_preferences_payload(user_id: str, db: Session) -> dict:
         "accent_color":      pref.accent_color,
         "theme_mode":        pref.theme_mode or "freight",
         "sidebar_collapsed": pref.sidebar_collapsed or False,
-        "language":          pref.language or _pe.idioma_elegido_de_empresa(db),
+        "language":          pref.language or None,
         "ui_density":        pref.ui_density or "normal",
         "extra":             json.loads(pref.extra) if pref.extra else None,
+        **_idiomas_de_la_cadena(user_id, db),
     }
 
 
@@ -1057,6 +1066,14 @@ def update_preferences_record(user_id: str, payload: dict, db: Session) -> dict:
         pref.dashboard_widgets = json.dumps(widgets) if widgets is not None else None
     if "accent_color" in payload:
         pref.accent_color = payload["accent_color"] or None
+    if "language" in payload:
+        # PENDIENTE 64: el idioma elegido a mano, normalizado (`pt-BR` → `pt`); vacío = volver al automático
+        # (navegador → empresa → instalación). Un código que no es un idioma se rechaza.
+        from app.services.traduccion.idiomas import normalizar
+        crudo = payload.get("language")
+        if crudo and not normalizar(crudo):
+            raise error(422, "valor_no_valido", valor=crudo)
+        payload = {**payload, "language": normalizar(crudo) if crudo else None}
     for campo in _PREFERENCIAS_DIRECTAS:
         if campo in payload:
             setattr(pref, campo, payload[campo])

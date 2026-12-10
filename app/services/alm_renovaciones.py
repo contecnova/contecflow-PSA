@@ -128,7 +128,7 @@ def _fila(db: Session, entity_type: str, e, hoy: date) -> dict:
         lics = [lic for lic in (e.licenses or []) if lic.is_active]
         if lics:
             usos = [uso_de_licencia(db, lic.id) for lic in lics]
-            uso = {"licenses": [{"license_id": lic.id, "name": lic.name, **u} for lic, u in zip(lics, usos)]}
+            uso = {"licenses": [{"license_id": lic.id, "name": lic.name, **u} for lic, u in zip(lics, usos, strict=False)]}
         coste = e.annual_value
         nombre = e.title
     else:
@@ -143,6 +143,8 @@ def _fila(db: Session, entity_type: str, e, hoy: date) -> dict:
         "days_to_renewal": (termino - hoy).days if termino else None,
         "days_to_deadline": (limite - hoy).days if limite else None,
         "auto_renew": bool(getattr(e, "auto_renew", False)), "annual_cost": coste,
+        # PENDIENTE 70: la del contrato; las licencias que salen aquí no tienen contrato (None = la de la empresa).
+        "currency": getattr(e, "currency", None),
         "total_seats": getattr(e, "total_seats", None),
         "billing_cycle": _estado(getattr(e, "billing_cycle", None)),
         "owner_id": getattr(e, "owner_id", None),

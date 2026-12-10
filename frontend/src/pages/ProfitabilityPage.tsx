@@ -80,6 +80,8 @@ function MarginBar({ margin_pct }: { margin_pct: number }) {
 
 function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId: string | number; onUpdate?: () => void }) {
   const qc = useQueryClient()
+  // El importe del hito se da en la moneda de la empresa (el formulario la pide con su símbolo).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const t = useAppT()
   const { mutate: update } = useMutation({
@@ -102,7 +104,7 @@ function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId:
       </div>
       {m.billing_amount && (
         <div className="prof-text">
-          <div className="prof-cifra prof-cifra--ok">{fmtCurrency(m.billing_amount)}</div>
+          <div className="prof-cifra prof-cifra--ok">{fmtCurrency(m.billing_amount, monedaEmpresa)}</div>
           {m.billing_pct && <div className="u-text2-2xs">{t('rentabilidad_ui.pct_contrato', { n: m.billing_pct })}</div>}
         </div>
       )}
@@ -131,6 +133,8 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
     queryKey: ['profitability-detail', projectId],
     queryFn: () => profitabilityApi.get(projectId).then(r => r.data),
   })
+  // Las cifras vienen en la moneda de informe (la de la empresa: `reporting_currency`).
+  const moneda = data?.reporting_currency || fmtMoneda.moneda
 
   const { mutate: addMilestone } = useMutation({
     mutationFn: (d: { name: string; due_date: string; billing_amount: string; billing_pct: string; sort_order: number }) => profitabilityApi.createMilestone(projectId, d),
@@ -152,16 +156,16 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
       {/* KPIs */}
       <div className="u-stack-16">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(data.billing_revenue)} />
-        <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste')} value={fmtCurrency(data.total_cost ?? data.internal_cost)} />
-        <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_bruto')} value={fmtCurrency(data.gross_margin)} danger={margenMalo} warning={margenFlojo} />
+        <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(data.billing_revenue, moneda)} />
+        <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste')} value={fmtCurrency(data.total_cost ?? data.internal_cost, moneda)} />
+        <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_bruto')} value={fmtCurrency(data.gross_margin, moneda)} danger={margenMalo} warning={margenFlojo} />
         <KpiCard icon={<Percent />} label={t('rentabilidad_ui.pct_margen')} value={`${data.margin_pct.toFixed(1)}%`} danger={margenMalo} warning={margenFlojo} />
       </div>
       {/* El coste: personal (imputaciones) + gastos del proyecto (su parte del reparto) + subcontrata. */}
       <div className="prof-desglose">
-        <span>{t('rentabilidad_ui.personal')} <strong>{fmtCurrency(data.internal_cost)}</strong></span>
-        <span>{t('rentabilidad_ui.gastos')} <strong>{fmtCurrency(data.expenses_cost ?? 0)}</strong></span>
-        <span>{t('rentabilidad_ui.subcontrata')} <strong>{fmtCurrency(data.subcontract_cost ?? 0)}</strong></span>
+        <span>{t('rentabilidad_ui.personal')} <strong>{fmtCurrency(data.internal_cost, moneda)}</strong></span>
+        <span>{t('rentabilidad_ui.gastos')} <strong>{fmtCurrency(data.expenses_cost ?? 0, moneda)}</strong></span>
+        <span>{t('rentabilidad_ui.subcontrata')} <strong>{fmtCurrency(data.subcontract_cost ?? 0, moneda)}</strong></span>
       </div>
 
       {/* Panel EVM — Earned Value Management */}
@@ -172,14 +176,14 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
             <StatusBadge kind={riesgo.kind} dot caps={false}>{riesgo.label}</StatusBadge>
           </div>
           <div className="ds-grid-stats">
-            <KpiCard label="EAC" value={fmtCurrency(data.eac)} sub={t('rentabilidad_ui.eac_desc')} danger={data.vac != null && data.vac < 0} />
-            <KpiCard label="ETC" value={fmtCurrency(data.etc)} sub={t('rentabilidad_ui.etc_desc')} />
-            <KpiCard label="VAC" value={fmtCurrency(data.vac)} sub={t('rentabilidad_ui.vac_desc')} danger={data.vac != null && data.vac < 0} />
+            <KpiCard label="EAC" value={fmtCurrency(data.eac, moneda)} sub={t('rentabilidad_ui.eac_desc')} danger={data.vac != null && data.vac < 0} />
+            <KpiCard label="ETC" value={fmtCurrency(data.etc, moneda)} sub={t('rentabilidad_ui.etc_desc')} />
+            <KpiCard label="VAC" value={fmtCurrency(data.vac, moneda)} sub={t('rentabilidad_ui.vac_desc')} danger={data.vac != null && data.vac < 0} />
             <KpiCard label={t('rentabilidad_ui.margen_final')} value={data.margin_at_completion == null ? '—' : `${data.margin_at_completion.toFixed(1)}%`} sub={t('rentabilidad_ui.margen_final_desc')} danger={data.margin_at_completion != null && data.margin_at_completion < 10} />
             <KpiCard label="CPI" value={data.cpi == null ? '—' : data.cpi.toFixed(2)} sub={t('rentabilidad_ui.cpi_desc')} danger={data.cpi != null && data.cpi < 1} />
             <KpiCard label="SPI" value={data.spi == null ? '—' : data.spi.toFixed(2)} sub={t('rentabilidad_ui.spi_desc')} danger={data.spi != null && data.spi < 1} />
-            <KpiCard label="CV" value={fmtCurrency(data.cv)} sub={t('rentabilidad_ui.cv_desc')} danger={data.cv != null && data.cv < 0} />
-            <KpiCard label="SV" value={fmtCurrency(data.sv)} sub={t('rentabilidad_ui.sv_desc')} danger={data.sv != null && data.sv < 0} />
+            <KpiCard label="CV" value={fmtCurrency(data.cv, moneda)} sub={t('rentabilidad_ui.cv_desc')} danger={data.cv != null && data.cv < 0} />
+            <KpiCard label="SV" value={fmtCurrency(data.sv, moneda)} sub={t('rentabilidad_ui.sv_desc')} danger={data.sv != null && data.sv < 0} />
           </div>
           <div className="prof-nota">
             {t('profitability.cpi_1_bajo_coste_spi_1_adelantado')}
@@ -214,7 +218,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
                 <span className="u-min0">{p.user_name}</span>
                 <div className="u-row-center-12">
                   <span className="u-text2">{fmtHours(p.hours)}</span>
-                  <span className="prof-cifra">{fmtCurrency(p.cost)}</span>
+                  <span className="prof-cifra">{fmtCurrency(p.cost, moneda)}</span>
                 </div>
               </div>
             ))
@@ -254,7 +258,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
             <div className="prof-total">
               <span className="u-text2">{t('rentabilidad_ui.total_facturado')}</span>
               <span className="prof-cifra prof-cifra--ok">
-                {fmtCurrency((data.milestones ?? []).filter(m => m.is_billed).reduce((s, m) => s + (m.billing_amount || 0), 0))}
+                {fmtCurrency((data.milestones ?? []).filter(m => m.is_billed).reduce((s, m) => s + (m.billing_amount || 0), 0), fmtMoneda.moneda)}
               </span>
             </div>
           </div>
@@ -282,6 +286,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
 
 export default function ProfitabilityPage() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const [selectedProject, setSelectedProject] = useState<string | number | null>(null)
   const [statusFilter, setStatusFilter] = useState('active')
   // Rev. 193: proyectos de clientes externos o de unidades internas.
@@ -316,9 +321,9 @@ export default function ProfitabilityPage() {
       {/* Portfolio KPIs */}
       {(portfolio.project_count ?? 0) > 0 && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos_cartera')} value={fmtCurrency(portfolio.total_revenue)} />
-          <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste_total')} value={fmtCurrency(portfolio.total_cost)} />
-          <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_total')} value={fmtCurrency(portfolio.total_margin)} danger={portfolio.total_margin != null && portfolio.total_margin < 0} />
+          <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos_cartera')} value={fmtCurrency(portfolio.total_revenue, monedaEmpresa)} />
+          <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste_total')} value={fmtCurrency(portfolio.total_cost, monedaEmpresa)} />
+          <KpiCard icon={<Coins />} label={t('rentabilidad_ui.margen_total')} value={fmtCurrency(portfolio.total_margin, monedaEmpresa)} danger={portfolio.total_margin != null && portfolio.total_margin < 0} />
           <KpiCard icon={<PieChart />} label={t('rentabilidad_ui.margen_medio')} value={portfolio.margin_pct == null ? '—' : `${portfolio.margin_pct.toFixed(1)}%`}
             danger={portfolio.margin_pct != null && portfolio.margin_pct < 10} warning={portfolio.margin_pct != null && portfolio.margin_pct >= 10 && portfolio.margin_pct < 20} />
           <KpiCard icon={<FolderOpen />} label={t('rentabilidad_ui.proyectos')} value={portfolio.project_count} />
@@ -365,9 +370,9 @@ export default function ProfitabilityPage() {
                   <div className="u-base-600">{p.project_name}</div>
                   <div className="u-text2-xs">{p.project_code} · {p.client_name || p.department || '—'}</div>
                 </div>
-                <span className="prof-cifra">{fmtCurrency(p.billing_revenue)}</span>
-                <span className="prof-cifra">{fmtCurrency(p.total_cost ?? p.internal_cost)}</span>
-                <span className="prof-cifra prof-cifra--fuerte prof-cifra--color" style={{ '--prof-color': colorDeSigno(p.gross_margin) } as CSSProperties}>{fmtCurrency(p.gross_margin)}</span>
+                <span className="prof-cifra">{fmtCurrency(p.billing_revenue, p.reporting_currency || monedaEmpresa)}</span>
+                <span className="prof-cifra">{fmtCurrency(p.total_cost ?? p.internal_cost, p.reporting_currency || monedaEmpresa)}</span>
+                <span className="prof-cifra prof-cifra--fuerte prof-cifra--color" style={{ '--prof-color': colorDeSigno(p.gross_margin) } as CSSProperties}>{fmtCurrency(p.gross_margin, p.reporting_currency || monedaEmpresa)}</span>
                 <div>
                   <div className="prof-cifra prof-cifra--fuerte prof-cifra--color prof-cifra--barra" style={{ '--prof-color': colorDeMargen(p.margin_pct, [0, 15, Infinity]) } as CSSProperties}>{p.margin_pct == null ? '—' : `${p.margin_pct.toFixed(1)}%`}</div>
                   <MarginBar margin_pct={p.margin_pct ?? 0} />

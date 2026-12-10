@@ -171,7 +171,7 @@ def de_lista(lista: Optional[Iterable]) -> tuple[Tramo, ...]:
     """[[inicio, fin], …] (texto) → tramos. Error si alguno no se entiende o se solapan."""
     salida = [desde_texto(a, b) for a, b in (lista or [])]
     orden = sorted(salida)
-    for x, y in zip(orden, orden[1:]):
+    for x, y in zip(orden, orden[1:], strict=False):
         if y.inicio < x.fin:
             raise ErrorConCodigo("tramos_solapados", detail="los tramos se solapan")
     return tuple(orden)

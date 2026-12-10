@@ -14,6 +14,7 @@ import { licensesApi } from '../../services/api'
 import { almApi } from '../../services/api/alm'
 import type { Asignacion } from '../../services/api/alm'
 import { fmtCurrency, fmtDate, fmtDateTime } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import AsignarModal from './AsignarModal'
 import CerrarAsignacionModal from './CerrarAsignacionModal'
 import HistorialAlm from './HistorialAlm'
@@ -57,6 +58,7 @@ function FilaDeAsignacion({ a, hija, onRepartir, onCerrar }: {
 
 export default function FichaLicencia({ licenseId, onClose }: { licenseId: string; onClose: () => void }) {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const qc = useQueryClient()
   const [tab, setTab] = useState('holders')
@@ -141,7 +143,7 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
               <Dato etiqueta={t('alm.metric')}>{t(`alm.metric_${lic.metric}`)}</Dato>
               <Dato etiqueta={t('alm.licenses_label_type')}>{t(`alm.license_type_${lic.type}`, lic.type)}</Dato>
               {(lic.sku || lic.tier) && <Dato etiqueta={t('alm.tier_sku')}>{[lic.tier, lic.sku].filter(Boolean).join(' · ')}</Dato>}
-              <Dato etiqueta={t('alm.contracts_label_annual_cost')}>{lic.annual_cost != null ? fmtCurrency(lic.annual_cost) : '—'}</Dato>
+              <Dato etiqueta={t('alm.contracts_label_annual_cost')}>{lic.annual_cost != null ? fmtCurrency(lic.annual_cost, lic.currency || monedaEmpresa) : '—'}</Dato>
               <Dato etiqueta={t('alm.licenses_label_expiry_date')}>{fmtDate(lic.expiry_date)}</Dato>
               <Dato etiqueta={t('alm.licenses_label_contract')}>{lic.contract_title ?? '—'}</Dato>
               {lic.has_key && <Dato etiqueta={t('alm.licenses_label_key')}><span className="ds-codigo almf-mono">•••• {lic.license_key_hint}</span></Dato>}

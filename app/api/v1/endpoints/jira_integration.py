@@ -58,6 +58,8 @@ from app.services.service_desk.jira_sync_service import (
     run_incremental_sync,
 )
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoSecreto, largo_de_columna
+from pydantic import Field
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/integrations/jira", tags=["Jira Integration"])
@@ -67,15 +69,15 @@ router = APIRouter(prefix="/integrations/jira", tags=["Jira Integration"])
 
 
 class JiraConfigIn(BaseModel):
-    name: str
-    jira_base_url: UrlHttp
-    jira_email: str
-    jira_api_token: str          # plain text; service layer encrypts on store
-    jira_project_key: str
-    jira_issue_type_incident: str = "Incident"
-    jira_issue_type_service_request: str = "Service Request"
-    jira_issue_type_change: str = "Change"
-    jira_issue_type_problem: str = "Problem"
+    name: str = Field(max_length=largo_de_columna("sd_jira_configs.name"))
+    jira_base_url: UrlHttp = Field(max_length=largo_de_columna("sd_jira_configs.jira_base_url"))
+    jira_email: str = Field(max_length=largo_de_columna("sd_jira_configs.jira_email"))
+    jira_api_token: TextoSecreto          # plain text; service layer encrypts on store
+    jira_project_key: str = Field(max_length=largo_de_columna("sd_jira_configs.jira_project_key"))
+    jira_issue_type_incident: str = Field("Incident", max_length=largo_de_columna("sd_jira_configs.jira_issue_type_incident"))
+    jira_issue_type_service_request: str = Field("Service Request", max_length=largo_de_columna("sd_jira_configs.jira_issue_type_service_request"))
+    jira_issue_type_change: str = Field("Change", max_length=largo_de_columna("sd_jira_configs.jira_issue_type_change"))
+    jira_issue_type_problem: str = Field("Problem", max_length=largo_de_columna("sd_jira_configs.jira_issue_type_problem"))
     sync_direction: JiraSyncDirection = JiraSyncDirection.bidirectional
     sync_comments: bool = True
     sync_status_changes: bool = True
@@ -88,8 +90,8 @@ class JiraConfigIn(BaseModel):
 
 
 class JiraConfigPatch(BaseModel):
-    name: Optional[str] = None
-    jira_api_token: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("sd_jira_configs.name"))
+    jira_api_token: Optional[TextoSecreto] = None
     sync_direction: Optional[JiraSyncDirection] = None
     sync_comments: Optional[bool] = None
     sync_status_changes: Optional[bool] = None

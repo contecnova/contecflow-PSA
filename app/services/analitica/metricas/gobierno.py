@@ -29,6 +29,7 @@ from app.services.analitica.ajustes import cargar, texto, volcar
 from app.services.analitica.metricas.modelo import GRAFICOS, GRANOS, definicion_de_fila
 from app.services.analitica.metricas.version import campos_versionados, version_de
 from app.services.textos_de_salida import texto as texto_de_salida
+from app.services.formato_regional import idioma_en_curso
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{1,79}$")
 _VERSIONADOS = ("tipo", "expresion", "entidad_base", "dimensiones", "filtros_defecto", "grano", "handler")
@@ -39,7 +40,8 @@ def _error(status: int, codigo: str, **datos):
     return error(status, codigo, **datos)
 
 
-def serializar(m: AnaliticaMetrica, idioma: str = "es", detalle: bool = False) -> dict:
+def serializar(m: AnaliticaMetrica, idioma: Optional[str] = None, detalle: bool = False) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     datos = {"id": m.id, "clave": m.clave, "etiqueta": texto(m.etiqueta_i18n, idioma),
              "descripcion": texto(m.descripcion_i18n, idioma), "categoria": m.categoria, "tipo": m.tipo,
              "entidad_base": m.entidad_base, "dimensiones": cargar(m.dimensiones, []), "grano": m.grano,
@@ -58,8 +60,9 @@ def serializar(m: AnaliticaMetrica, idioma: str = "es", detalle: bool = False) -
     return datos
 
 
-def listar(db: Session, org: str, caps: set, idioma: str = "es", estado: Optional[str] = None,
+def listar(db: Session, org: str, caps: set, idioma: Optional[str] = None, estado: Optional[str] = None,
            categoria: Optional[str] = None) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.catalogo.semilla import asegurar
     asegurar(db, org)
     q = db.query(AnaliticaMetrica).filter(AnaliticaMetrica.organization_id == org)

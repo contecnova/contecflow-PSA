@@ -7,7 +7,8 @@ o los códigos de error) en su idioma, nunca como frase fija en castellano.
 Para las respuestas de una petición el idioma es el de la interfaz desde la que
 se pide: la aplicación y el portal mandan `X-Idioma` en cada llamada
 (`frontend/src/services/api/clienteBase.ts`); un cliente de la API sin esa
-cabecera cae a `Accept-Language`, y sin ninguna, al idioma de respaldo.
+cabecera cae a `Accept-Language` (el primero admitido por preferencia), y sin ninguna, al de la
+instalación (`DEFAULT_LANGUAGE`). Cadena completa: `formato_regional.resolver_idioma` (PENDIENTE 64).
 
 Middleware ASGI puro (no `BaseHTTPMiddleware`): fija un `ContextVar` antes de
 pasar la petición, así lo ven los endpoints `async`, los síncronos (el threadpool
@@ -69,11 +70,13 @@ def _de_las_cabeceras(headers) -> Optional[str]:
             except Exception:  # pragma: no cover - cabecera ilegible: sin idioma
                 logging.getLogger(__name__).debug("_de_las_cabeceras: excepcion ignorada", exc_info=True)
                 continue
-    crudo = valores.get(b"x-idioma") or (valores.get(b"accept-language") or "").split(",")[0].split(";")[0]
-    if not crudo or not crudo.strip():
-        return None
     from app.services.traduccion.idiomas import normalizar
-    return normalizar(crudo.strip()) or None
+    propio = normalizar((valores.get(b"x-idioma") or "").strip())
+    if propio:
+        return propio
+    # PENDIENTE 64: de `Accept-Language`, el primero admitido por orden de preferencia (`q`), no solo el primero.
+    from app.services.formato_regional import idiomas_del_navegador
+    return next((c for c in map(normalizar, idiomas_del_navegador(valores.get(b"accept-language"))) if c), None)
 
 
 class IdiomaDeLaPeticionMiddleware:

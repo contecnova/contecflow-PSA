@@ -71,13 +71,41 @@ def test_sin_locale_literal():
 # ── 3. Idioma de respaldo ─────────────────────────────────────────────────────
 # `or "es"` / `TEXTOS["es"]` como respaldo: va formato_regional.IDIOMA_DE_RESPALDO
 # o settings.DEFAULT_LANGUAGE. Las CLAVES "es" de los catalogos de textos son datos.
-_RESPALDO = re.compile(r"""\bor\s+["']es["']|\[\s*["']es["']\s*\]|else\s+["']es["']""")
+# PENDIENTE 64 (10-12-2026, DECISIONES §9): tambien `idioma: str = "es"` / `idioma="es"` (van a `None` y la
+# cadena `formato_regional.idioma_en_curso`), `return "es"`, `texto(clave, "es")` y una constante de respaldo
+# con literal: el unico literal es el default de `DEFAULT_LANGUAGE` en `app/core/config.py`.
+_RESPALDO = re.compile(r"""\bor\s+["']es["']|\[\s*["']es["']\s*\]|else\s+["']es["']"""
+                       r"""|\bidioma\s*(:\s*[\w\[\]]+\s*)?=\s*["']es["']|\breturn\s+["']es["']"""
+                       r"""|\btexto\([^)]*,\s*["']es["']\s*[,)]|IDIOMA_DE_RESPALDO\s*(:\s*\w+\s*)?=\s*["']""")
+_RESPALDO_PERMITIDO = {
+    "app/services/formularios/adaptadores.py": "5 funciones con copia congelada en la migracion 242 (vigilante "
+                                               "test_formularios_f7): ahi \"es\" es el idioma FUENTE del contenido",
+}
 
 
 def test_sin_idioma_de_respaldo_literal():
-    malos = [f"{rel}:{i}" for rel, src in _ficheros()
+    malos = [f"{rel}:{i}" for rel, src in _ficheros() if rel not in _RESPALDO_PERMITIDO
              for i, linea in enumerate(src.splitlines(), 1) if _RESPALDO.search(linea)]
-    assert not malos, "Idioma de respaldo en duro; usa IDIOMA_DE_RESPALDO:\n" + "\n".join(malos)
+    assert not malos, "Idioma de respaldo en duro; usa IDIOMA_DE_RESPALDO / idioma_en_curso:\n" + "\n".join(malos)
+
+
+# Frontend (PENDIENTE 64): un solo literal, `IDIOMA_DE_RESPALDO` de `frontend/src/i18n/cadenaDeIdioma.ts`.
+_FRONT = RAIZ / "frontend" / "src"
+# (`=== 'es'` no cuenta: el castellano es el idioma FUENTE de catálogos y formularios, no un respaldo.)
+_RESPALDO_FRONT = re.compile(r"""(\|\||\?\?)\s*['"]es['"]|(?<![=!])=\s*['"]es['"]\s*\}|DateTimeFormat\(\s*['"]es['"]"""
+                             r"""|IDIOMA_DE_RESPALDO\s*=\s*['"]|\b(lang|idioma)\s*=\s*['"]es['"]\s*[,)]""")
+
+
+def test_frontend_sin_idioma_de_respaldo_literal():
+    malos = []
+    for p in sorted(list(_FRONT.rglob("*.ts")) + list(_FRONT.rglob("*.tsx"))):
+        rel = p.relative_to(RAIZ).as_posix()
+        if "__tests__" in rel or ".test." in rel or rel.endswith("i18n/cadenaDeIdioma.ts"):
+            continue
+        for i, linea in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if _RESPALDO_FRONT.search(linea):
+                malos.append(f"{rel}:{i}")
+    assert not malos, "Idioma de respaldo en duro; usa cadenaDeIdioma (IDIOMA_DE_RESPALDO / resolverIdioma):\n" + "\n".join(malos)
 
 
 # ── 4. Correos electronicos ───────────────────────────────────────────────────

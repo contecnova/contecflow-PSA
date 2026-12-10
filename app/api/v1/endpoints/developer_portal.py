@@ -34,35 +34,37 @@ from app.core.responses import APIListResponse, APIResponse
 from app.core.credenciales_delegadas import ALCANCES_VALIDOS, huella, ttl_de_token
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoSecreto, TextoToken, TextoUrl, largo_de_columna
+from pydantic import Field
 
 router = APIRouter(prefix="/developer", tags=["Developer Portal"])
 
 # ── Pydantic schemas ────────────────────────────────────────────────────────────
 
 class AppCreateIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    homepage_url: EnlaceSeguro = None
-    redirect_uris: list[str] = []
-    scopes: list[str] = ["read"]
+    name: str = Field(max_length=largo_de_columna("oauth_apps.name"))
+    description: Optional[TextoLargo] = None
+    homepage_url: EnlaceSeguro = Field(None, max_length=largo_de_columna("oauth_apps.homepage_url"))
+    redirect_uris: list[TextoUrl] = []
+    scopes: list[TextoCodigo] = ["read"]
 
 
 class AppUpdateIn(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    homepage_url: EnlaceSeguro = None
-    redirect_uris: Optional[list[str]] = None
-    scopes: Optional[list[str]] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("oauth_apps.name"))
+    description: Optional[TextoLargo] = None
+    homepage_url: EnlaceSeguro = Field(None, max_length=largo_de_columna("oauth_apps.homepage_url"))
+    redirect_uris: Optional[list[TextoUrl]] = None
+    scopes: Optional[list[TextoCodigo]] = None
     is_active: Optional[bool] = None
 
 
 class TokenRequestIn(BaseModel):
-    grant_type: str               # "client_credentials" | "authorization_code"
-    client_id: str
-    client_secret: str
-    scope: Optional[str] = "read"
-    redirect_uri: Optional[str] = None
-    code: Optional[str] = None    # for authorization_code flow
+    grant_type: TextoCodigo               # "client_credentials" | "authorization_code"
+    client_id: str = Field(max_length=largo_de_columna("oauth_apps.client_id"))
+    client_secret: TextoSecreto
+    scope: Optional[TextoCodigo] = "read"
+    redirect_uri: Optional[TextoUrl] = None
+    code: Optional[TextoToken] = None    # for authorization_code flow
 
 
 # ── Helpers ─────────────────────────────────────────────────────────────────────

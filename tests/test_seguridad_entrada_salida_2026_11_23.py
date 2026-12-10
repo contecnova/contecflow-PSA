@@ -61,6 +61,13 @@ _SALIDAS_REVISADAS = {
     # Host acotado: el servidor de transcripción LOCAL; solo se llama si su dirección es local
     # (`conocimiento.proveedores._host_local`), justo lo que el guardia de salidas prohíbe.
     "services/conocimiento/medios.py",
+    # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 53): el actualizador es solo biblioteca estándar porque corre
+    # también con la aplicación parada. `origen.py` consulta y descarga del origen de versiones que fija la plataforma
+    # en `.env` (`ACTUALIZACIONES_ORIGEN`, nunca un usuario de empresa; paquete verificado con firma SSHSIG y huella);
+    # `ejecutor.py` sondea la salud de la PROPIA instalación (`ACTUALIZACIONES_URL_SALUD` o `BACKEND_URL/health`),
+    # un host local que el guardia de salidas rechazaría por diseño. Solo los lanza el superadmin.
+    "services/actualizaciones/origen.py",
+    "services/actualizaciones/ejecutor.py",
 }
 
 

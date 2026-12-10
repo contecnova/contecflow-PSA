@@ -34,33 +34,34 @@ from app.services.service_desk.dynamic_forms_service import (
     _visible_options,
     reglas_o_sembrar,
 )
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo
 
 class DynamicRulesIn(BaseModel):
     fields: list[dict] = Field(default_factory=list)
     routing_hints: list[dict] = Field(default_factory=list)
     cmdb_context_enabled: bool = True
     customer_context_enabled: bool = True
-    reason: Optional[str] = None
+    reason: Optional[TextoLargo] = None
 
 
 class ImportPreviewIn(BaseModel):
-    csv_text: str = Field(..., min_length=1)
+    csv_text: TextoDocumento = Field(..., min_length=1)
     mapping: dict[str, str | dict] = Field(default_factory=dict, description="csv column -> dynamic field mapping")
 
 
 class ImportApplyIn(BaseModel):
     generated_fields: list[dict] = Field(default_factory=list)
-    merge_mode: str = Field("upsert", pattern="^(upsert|replace)$")
-    reason: Optional[str] = None
+    merge_mode: TextoCodigo = Field("upsert", pattern="^(upsert|replace)$")
+    reason: Optional[TextoLargo] = None
 
 
 class RollbackIn(BaseModel):
-    snapshot_id: str
+    snapshot_id: TextoId
 
 
 class DiffIn(BaseModel):
-    left_snapshot_id: Optional[str] = None
-    right_snapshot_id: Optional[str] = None
+    left_snapshot_id: Optional[TextoId] = None
+    right_snapshot_id: Optional[TextoId] = None
 
 
 @router.get("/dynamic-forms", summary="Obtener configuración de formulario dinámico de tickets")

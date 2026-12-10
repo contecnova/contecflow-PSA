@@ -48,6 +48,15 @@ TEXTOS = {
         "es": "Se ha usado el acceso de recuperación del superadministrador (ENABLE_SUPERADMIN_BYPASS).",
         "en": "The superadmin recovery bypass (ENABLE_SUPERADMIN_BYPASS) was used.",
         "zh": "已使用超级管理员恢复旁路（ENABLE_SUPERADMIN_BYPASS）。"},
+    # PENDIENTE 71 (10-12-2026): verificación completa programada de la cadena de auditoría.
+    "seguridad.alerta.cadena_rota": {
+        "es": "La verificación programada de la cadena de auditoría ha encontrado {n} roturas (la primera en la fila {fila}). El punto de control no avanza hasta que se aclare.",
+        "en": "The scheduled audit chain verification found {n} breaks (the first at row {fila}). The checkpoint will not advance until this is resolved.",
+        "zh": "审计链定时校验发现 {n} 处断裂（首处位于第 {fila} 行）。在问题查清之前检查点不会前移。"},
+    "seguridad.alerta.cadena_punto_no_valido": {
+        "es": "El punto de control guardado de la cadena de auditoría no tiene una firma válida: se ha descartado y se ha verificado la cadena entera.",
+        "en": "The stored audit chain checkpoint has no valid signature: it was discarded and the whole chain was verified.",
+        "zh": "已保存的审计链检查点签名无效：已弃用，并已校验整条链。"},
     "seguridad.aviso.titulo": {"es": "Seguridad de tu cuenta", "en": "Your account security", "zh": "您的账户安全"},
     "seguridad.aviso.bloqueo": {
         "es": "Tu cuenta se ha bloqueado {min} minutos por intentos de acceso fallidos. Si no has sido tú, avisa a tu administrador.",
@@ -86,8 +95,8 @@ def a_los_admins(db, org_id: Optional[str], clave: str, **params) -> int:
         return 0
     try:
         from app.services.notifications import notify_role
-        from app.services.textos_de_salida import texto
-        return notify_role(db, "admin", TIPO, texto("seguridad.alerta.titulo", "es"), texto(clave, "es", **params),
+        from app.services.textos_de_salida import IDIOMA_DE_RESPALDO, texto
+        return notify_role(db, "admin", TIPO, texto("seguridad.alerta.titulo", IDIOMA_DE_RESPALDO), texto(clave, IDIOMA_DE_RESPALDO, **params),
                            resource="security", action_url="/settings/seguridad-cuentas",
                            organization_id=org_id,
                            aviso={"titulo": "seguridad.alerta.titulo", "cuerpo": clave, "params": params})
@@ -99,8 +108,8 @@ def a_los_admins(db, org_id: Optional[str], clave: str, **params) -> int:
 def al_usuario(db, user_id: str, clave: str, **params) -> None:
     try:
         from app.services.notifications import notify_user
-        from app.services.textos_de_salida import texto
-        notify_user(db, user_id, TIPO, texto("seguridad.aviso.titulo", "es"), texto(clave, "es", **params),
+        from app.services.textos_de_salida import IDIOMA_DE_RESPALDO, texto
+        notify_user(db, user_id, TIPO, texto("seguridad.aviso.titulo", IDIOMA_DE_RESPALDO), texto(clave, IDIOMA_DE_RESPALDO, **params),
                     resource="security", action_url="/profile",
                     aviso={"titulo": "seguridad.aviso.titulo", "cuerpo": clave, "params": params})
     except Exception:

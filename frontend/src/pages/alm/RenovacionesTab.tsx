@@ -14,6 +14,7 @@ import { useToast } from '../../context/ToastContext'
 import { almApi } from '../../services/api/alm'
 import type { Renovacion, UsoDeLicencia } from '../../services/api/alm'
 import { fmtCurrency, fmtDate } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { Dato, errorAlm } from '../../components/alm/almFases'
 
 function usoDe(r: Renovacion): UsoDeLicencia[] {
@@ -46,6 +47,7 @@ function ResumenDeUso({ r }: { r: Renovacion }) {
 
 function DecisionModal({ r, onClose }: { r: Renovacion; onClose: () => void }) {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const id = useId()
   const toast = useToast()
   const qc = useQueryClient()
@@ -69,7 +71,7 @@ function DecisionModal({ r, onClose }: { r: Renovacion; onClose: () => void }) {
       <div className="u-stack-14">
         <dl className="almf-datos">
           <Dato etiqueta={t('alm.notice_deadline')}>{r.notice_deadline ? `${fmtDate(r.notice_deadline)} (${t('alm.days_n', { n: r.days_to_deadline ?? 0 })})` : '—'}</Dato>
-          <Dato etiqueta={t('alm.contracts_label_annual_cost')}>{r.annual_cost != null ? fmtCurrency(r.annual_cost) : '—'}</Dato>
+          <Dato etiqueta={t('alm.contracts_label_annual_cost')}>{r.annual_cost != null ? fmtCurrency(r.annual_cost, r.currency || monedaEmpresa) : '—'}</Dato>
           {r.total_seats != null && <Dato etiqueta={t('alm.licenses_label_total_seats')}>{r.total_seats}</Dato>}
           <Dato etiqueta={t('alm.usage')}><ResumenDeUso r={r} /></Dato>
         </dl>
@@ -102,6 +104,7 @@ function DecisionModal({ r, onClose }: { r: Renovacion; onClose: () => void }) {
 
 export default function RenovacionesTab() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   // Periodo libre (16-11-2026): horizonte hacia delante; renovaciones por fecha de calendario (sin hora).
   const periodo = usePeriodo({ sentido: 'futuro', defecto: 'prox90d', granularidades: SIN_HORA, prefijo: 'ren_' })
   const [decidir, setDecidir] = useState<Renovacion | null>(null)
@@ -136,7 +139,7 @@ export default function RenovacionesTab() {
                     {r.renewal_date && <span>{t('alm.renews_on', { date: fmtDate(r.renewal_date) })}</span>}
                     {r.notice_deadline && <span className={urgente ? 'almf-negativo' : undefined}>
                       {t('alm.notice_until', { date: fmtDate(r.notice_deadline), n: r.days_to_deadline ?? 0 })}</span>}
-                    {r.annual_cost != null && <span>{fmtCurrency(r.annual_cost)}{t('alm.ano')}</span>}
+                    {r.annual_cost != null && <span>{fmtCurrency(r.annual_cost, r.currency || monedaEmpresa)}{t('alm.ano')}</span>}
                   </span>
                   <ResumenDeUso r={r} />
                   {r.decision?.reason && <span className="almf-evento__motivo">{r.decision.reason}{r.decision.decided_by_name ? ` · ${r.decision.decided_by_name}` : ''}</span>}

@@ -147,6 +147,7 @@ def get_default_provider(
     *,
     is_superadmin: bool = True,
     organization_id=None,
+    disponibles: list | None = None,
 ):
     """Return default (or first active) provider with tenant-aware fallback.
 
@@ -160,34 +161,70 @@ def get_default_provider(
     datos no sobra —un despliegue multi-empresa necesita un proveedor por
     organización, y eso un fichero de entorno no lo puede expresar—, pero uno de
     un solo cliente tiene que poder configurarse sin abrir la aplicación.
-    """
-    base_q = db.query(AIProvider).filter(
-        _disponible(db),
-        AIProvider.is_active == True,  # audit #36 soft-delete
-    )
 
-    def _pick(q):
+    `disponibles`: la lista de `proveedores_disponibles` si quien llama ya la tiene (`call_ai`), para no repetirla.
+    """
+    if is_superadmin:
+        base_q = db.query(AIProvider).filter(
+            _disponible(db),
+            AIProvider.is_active == True,  # audit #36 soft-delete
+        )
         # Determinism: si hay default explícito, gana. Si no, orden estable por
         # (status='active' primero, created_at asc, id asc) para evitar que dos
         # providers idénticos elijan uno u otro arbitrariamente entre requests.
-        p = q.filter(AIProvider.is_default == True).order_by(
+        p = base_q.filter(AIProvider.is_default == True).order_by(
             AIProvider.created_at.asc(), AIProvider.id.asc()
         ).first()
         if not p:
-            # active > otros estados; luego más antiguo primero, id como tie-breaker
             from sqlalchemy import case as sql_case
             order_status = sql_case((AIProvider.status == "active", 0), else_=1)
-            p = q.order_by(order_status, AIProvider.created_at.asc(), AIProvider.id.asc()).first()
-        return p
+            p = base_q.order_by(order_status, AIProvider.created_at.asc(), AIProvider.id.asc()).first()
+        return p or proveedor_desde_entorno() or proveedor_de_credencial(db, organization_id)
 
-    if is_superadmin:
-        return _pick(base_q) or proveedor_desde_entorno() or proveedor_de_credencial(db, organization_id)
+    # 10-12-2026: la empresa y los globales salen de UNA consulta (`proveedores_disponibles`) y se eligen aquí con
+    # el mismo orden que antes en SQL; antes eran hasta 4 (por defecto y por estado, de la empresa y global).
+    lista = disponibles if disponibles is not None else proveedores_disponibles(db, organization_id)
+    propios, globales = por_ambito(lista, organization_id)
+    return (_elegir(propios) or _elegir(globales)
+            or proveedor_desde_entorno() or proveedor_de_credencial(db, organization_id))
 
+
+def proveedores_disponibles(db: Session, organization_id=None) -> list:
+    """Los proveedores elegibles (activos y sin error reciente) de la empresa y los globales, en UNA consulta.
+
+    10-12-2026 (asistente del portal, PENDIENTE 62): sin proveedor, una llamada a la IA consultaba `ai_providers`
+    6 veces (por defecto y por estado, de la empresa y global; y otra vez la empresa y global para el respaldo).
+    `call_ai` la pide una vez por llamada y la reutiliza para el proveedor por defecto y para el respaldo. Sin
+    empresa, solo los de plataforma (M44): nunca los de otra empresa.
+    """
+    from sqlalchemy import or_
+    q = db.query(AIProvider).filter(_disponible(db), AIProvider.is_active == True)  # audit #36 soft-delete
     if organization_id:
-        org_q = base_q.filter(AIProvider.organization_id == organization_id)
-        p = _pick(org_q)
-        if p:
-            return p
+        q = q.filter(or_(AIProvider.organization_id == organization_id, AIProvider.organization_id.is_(None)))
+    else:
+        q = q.filter(AIProvider.organization_id.is_(None))
+    return q.all()
 
-    shared_q = base_q.filter(AIProvider.organization_id.is_(None))
-    return _pick(shared_q) or proveedor_desde_entorno() or proveedor_de_credencial(db, organization_id)
+
+def por_ambito(lista: list, organization_id) -> tuple[list, list]:
+    """(los de la empresa, los globales) de `lista`. Sin empresa, ninguno «propio»."""
+    org = str(organization_id) if organization_id else None
+    propios = [p for p in lista if org and p.organization_id is not None and str(p.organization_id) == org]
+    globales = [p for p in lista if p.organization_id is None]
+    return propios, globales
+
+
+def orden_estable(p) -> tuple:
+    """Más antiguo primero (sin fecha, al final) e id como desempate: el mismo orden en SQLite y PostgreSQL."""
+    c = p.created_at
+    return (c is None, c if c is not None else 0, str(p.id))
+
+
+def _elegir(grupo: list):
+    """El de por defecto (el más antiguo si hay varios); si no, activos antes que el resto, el más antiguo."""
+    por_defecto = [p for p in grupo if p.is_default]
+    if por_defecto:
+        return min(por_defecto, key=orden_estable)
+    if not grupo:
+        return None
+    return min(grupo, key=lambda p: (getattr(p.status, "value", p.status) != "active",) + orden_estable(p))

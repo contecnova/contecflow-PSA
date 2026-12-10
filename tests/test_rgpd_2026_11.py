@@ -21,8 +21,11 @@ def test_un_proposito_no_pisa_a_otro(db):
 
 def test_EL_HALLAZGO_el_borrado_no_deja_rastro_del_interesado(db):
     g.record_consent(db, user_id="sujeto-9", consented=True, org_id="1")
-    dsr = g.create_dsr(db, subject_id="sujeto-9", request_type="erasure", org_id="1", requester_user_id="admin")
-    g.resolve_dsr(db, dsr_id=dsr["id"], org_id="1", execute_erasure_pipeline=True)
+    # 10-12-2026 (PENDIENTE 62): desde PENDIENTE 2–33 el registro es único (`gdpr_requests`): la pide una persona real
+    # y la tramita otra con nombre (`actor`); sin actor, `sin_permiso`.
+    from app.models.user import User
+    dsr = g.create_dsr(db, subject_id="sujeto-9", request_type="erasure", org_id="1", requester_user_id="pm-test-id")
+    g.resolve_dsr(db, dsr_id=dsr["id"], org_id="1", execute_erasure_pipeline=True, actor=db.get(User, "admin-test-id"))
     assert g.get_consent(db, user_id="sujeto-9", org_id="1") is None
     assert g.get_consent_history(db, user_id="sujeto-9", org_id="1") == []
     resuelta = g.get_dsr(db, dsr_id=dsr["id"], org_id="1")

@@ -33,5 +33,5 @@ describe('tarjetas planas sin relleno propio', () => {
       })
     }
     expect(fallos, `ds-card--plano con relleno propio (usa ds-card o ds-card--compacto):\n${fallos.join('\n')}`).toEqual([])
-  })
+  }, 60_000)  // recorre todo src/ en disco (OneDrive): más de 5 s en una máquina cargada
 })

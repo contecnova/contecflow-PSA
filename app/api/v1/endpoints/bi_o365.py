@@ -34,20 +34,21 @@ from app.services.bi_o365_service import (
 from app.core.codigos_de_error import error_http, desde_valor
 
 from app.api.v1.ruta_rgpd import RutaConRgpd
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoNombre
 router = APIRouter(prefix="/bi/o365", tags=["BI Office 365"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 
 
 class O365ConfigUpdate(BaseModel):
-    tenant_id: Optional[str] = None
-    client_id: Optional[str] = None
+    tenant_id: Optional[TextoId] = None
+    client_id: Optional[TextoNombre] = None
     client_secret: Optional[str] = Field(None, max_length=500, description="Se guarda cifrado; vacío = no cambia")
     enabled: Optional[bool] = None
-    sync_period: Optional[str] = Field(None, pattern=r"^D(7|30|90|180)$")
-    enabled_reports: Optional[List[str]] = None
+    sync_period: Optional[TextoCodigo] = Field(None, pattern=r"^D(7|30|90|180)$")
+    enabled_reports: Optional[List[TextoNombre]] = None
 
 
 class SyncRequest(BaseModel):
-    reports: Optional[List[str]] = None
+    reports: Optional[List[TextoNombre]] = None
 
 
 @router.get("/config", summary="Configuración del conector O365 BI")

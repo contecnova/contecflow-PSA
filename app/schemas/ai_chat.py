@@ -14,27 +14,28 @@ import logging
 from typing import Any, List, Optional
 
 from pydantic import BaseModel, Field, ValidationError
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo, largo_de_columna
 
 
 _logger = logging.getLogger(__name__)
 
 
 class ChatPayload(BaseModel):
-    message: str = Field(..., description="Mensaje enviado por el usuario al asistente")
-    conversation_id: Optional[str] = Field(None, description="ID de la conversación existente o None para iniciar una nueva")
-    context_type: str = Field("global", description="Tipo de contexto del chat (global, project, task, etc.)")
-    context_id: Optional[str] = Field(None, description="ID del recurso al que se asocia el contexto")
+    message: TextoLargo = Field(..., description="Mensaje enviado por el usuario al asistente")
+    conversation_id: Optional[str] = Field(None, description="ID de la conversación existente o None para iniciar una nueva", max_length=largo_de_columna("ai_messages.conversation_id"))
+    context_type: TextoCodigo = Field("global", description="Tipo de contexto del chat (global, project, task, etc.)")
+    context_id: Optional[TextoId] = Field(None, description="ID del recurso al que se asocia el contexto")
 
 
 class AgentPayload(BaseModel):
-    instruction: str = Field(..., description="Instrucción en lenguaje natural para el agente")
+    instruction: TextoLargo = Field(..., description="Instrucción en lenguaje natural para el agente")
     auto_approve: bool = Field(False, description="Si es True, omite confirmación para herramientas de bajo riesgo")
 
 
 class PromptTemplatePayload(BaseModel):
-    module: str = Field(..., description="Módulo al que pertenece la plantilla de prompt")
-    name: str = Field(..., description="Nombre identificativo de la plantilla")
-    content: str = Field(..., description="Contenido del prompt con placeholders")
+    module: str = Field(..., description="Módulo al que pertenece la plantilla de prompt", max_length=largo_de_columna("ai_prompt_templates.module"))
+    name: str = Field(..., description="Nombre identificativo de la plantilla", max_length=largo_de_columna("ai_prompt_templates.name"))
+    content: TextoDocumento = Field(..., description="Contenido del prompt con placeholders")
     is_active: bool = Field(True, description="Indica si la plantilla está activa")
 
 

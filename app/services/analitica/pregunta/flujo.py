@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 from app.core.errores import ErrorDeDominio
 from app.services.analitica.ajustes import volcar
 from app.services.analitica.pregunta import ia
+from app.services.formato_regional import idioma_en_curso
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -60,17 +61,12 @@ def _huella(texto: str) -> str:
 
 
 def resolver_idioma(db: Session, usuario, cabecera: Optional[str] = None) -> str:
-    """El idioma de la respuesta: el de la interfaz (cabecera) o el del perfil; es/en/zh."""
-    from app.services.analitica.pregunta.limites import IDIOMAS, idioma_valido
-    if cabecera and cabecera[:2].lower() in IDIOMAS:
-        return cabecera[:2].lower()
-    try:
-        from app.services.formato_regional import idioma_de_salida
-        return idioma_valido(idioma_de_salida(db, user_id=getattr(usuario, "id", None),
-                                              org_id=getattr(usuario, "organization_id", None)))
-    except Exception:  # noqa: BLE001
-        logger.debug("resolver_idioma: excepcion ignorada", exc_info=True)
-        return "es"
+    """El idioma de la respuesta, es/en/zh, con la cadena única (PENDIENTE 64): el que eligió la persona →
+    el de la interfaz o el navegador (`cabecera`) → el de su empresa → el de la instalación."""
+    from app.services.analitica.pregunta.limites import IDIOMAS
+    from app.services.formato_regional import idioma
+    return idioma(db, user_id=getattr(usuario, "id", None), org_id=getattr(usuario, "organization_id", None),
+                  navegador=cabecera, admitidos=IDIOMAS)
 
 
 def _ev_error(exc: Exception) -> dict:
@@ -515,9 +511,10 @@ def _ev_de_fallo(turno: _Turno, exc: Exception) -> dict:
 
 
 def eventos(db: Session, usuario, org: str, pregunta: str, *, conversacion_id: Optional[str] = None,
-            aclaraciones: Optional[list] = None, canal: str = "pantalla", idioma: str = "es",
+            aclaraciones: Optional[list] = None, canal: str = "pantalla", idioma: Optional[str] = None,
             preferencia: str = "auto", frescura_max_min: Optional[int] = None,
             sin_aclarar: bool = False) -> Iterator[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.pregunta import aclarar, contexto, limites
     from app.services.analitica.salida import legible
 

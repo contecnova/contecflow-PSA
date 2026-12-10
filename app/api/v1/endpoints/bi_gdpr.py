@@ -39,36 +39,37 @@ from app.services import bi_gdpr_service as svc
 
 import logging
 from app.core.errores import ErrorDeDominio
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
 class ConsentIn(BaseModel):
-    user_id: str
+    user_id: TextoId
     consented: Optional[bool] = None
     granted: Optional[bool] = None
-    purpose: Optional[str] = "analytics"
-    channel: Optional[str] = "web"
+    purpose: Optional[TextoLargo] = "analytics"
+    channel: Optional[TextoCodigo] = "web"
 
 
 class DSRIn(BaseModel):
-    subject_id: Optional[str] = None
-    user_id: Optional[str] = None
-    request_type: str = Field(..., pattern="^(erasure|portability|rectification|restriction)$")
-    notes: Optional[str] = None
+    subject_id: Optional[TextoId] = None
+    user_id: Optional[TextoId] = None
+    request_type: TextoCodigo = Field(..., pattern="^(erasure|portability|rectification|restriction)$")
+    notes: Optional[TextoLargo] = None
 
 
 class DSRResolveIn(BaseModel):
-    status: Optional[str] = None
-    resolution_notes: Optional[str] = None
+    status: Optional[TextoCodigo] = None
+    resolution_notes: Optional[TextoLargo] = None
 
 
 class FieldMaskIn(BaseModel):
     dataset: Optional[str] = Field(None, min_length=1, max_length=100)
     entity: Optional[str] = Field(None, min_length=1, max_length=100)
     field: str = Field(..., min_length=1, max_length=100)
-    mask_type: str = Field("pseudonymize", pattern="^(pseudonymize|suppress|hash|redact)$")
+    mask_type: TextoCodigo = Field("pseudonymize", pattern="^(pseudonymize|suppress|hash|redact)$")
 
 
 @router.post("/bi/gdpr/consent", summary="Registrar consentimiento de usuario para BI analytics")

@@ -17,6 +17,7 @@ PENDIENTE 63 [M4] (09-12-2026). Lo común de OIDC (state, PKCE, nonce, firma con
 """
 from __future__ import annotations
 
+import logging
 import base64
 import hashlib
 import json
@@ -161,6 +162,7 @@ def huella_del_certificado(pem: Optional[str]) -> Optional[str]:
     try:
         return cargar_certificado(pem).fingerprint(hashes.SHA1()).hex().upper()  # noqa: S303
     except Exception:
+        logging.getLogger(__name__).info("entra: certificado ilegible; sin huella", exc_info=True)
         return None
 
 

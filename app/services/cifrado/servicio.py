@@ -7,6 +7,7 @@ referencia (enmascarada) y huella.
 """
 from __future__ import annotations
 
+import logging
 import base64
 import hashlib
 from datetime import datetime, timezone
@@ -86,6 +87,7 @@ def comprobar(db, user) -> list[dict]:
             ok, motivo = True, None
             fila.comprobada_el = _ahora()
         except Exception as exc:  # noqa: BLE001 — se informa, no se corta
+            logging.getLogger(__name__).warning("cifrado: la clave %s no se puede desenvolver", fila.version, exc_info=True)
             ok, motivo = False, getattr(exc, "code", None) or type(exc).__name__
         resultado.append({"version": fila.version, "proveedor": fila.proveedor, "ok": ok, "motivo": motivo})
     audit_log(db, user, "VERIFY", RECURSO, None, None, new_values={"resultado": resultado}, organization_id=org)

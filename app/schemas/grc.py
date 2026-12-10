@@ -1,5 +1,6 @@
 from typing import Literal, Optional, List
 from pydantic import BaseModel, Field
+from app.core.topes_de_texto import TextoCodigo
 
 #: Niveles de riesgo de una regla SoD. Revisión GRC 16-11-2026: era texto libre
 #: y la pantalla pintaba color y nombre sólo para estos cuatro.
@@ -17,7 +18,7 @@ class SodRuleIn(BaseModel):
     action_b: str = Field(..., min_length=1, max_length=30, description="Acción del segundo módulo en conflicto")
     risk: NivelDeRiesgo = Field("high", description="Nivel de riesgo del conflicto (low, medium, high, critical)")
     description: Optional[str] = Field(None, max_length=2000, description="Descripción del riesgo SoD")
-    roles_conflict: List[str] = Field([], max_length=20, description="Roles que entran en conflicto bajo esta regla")
+    roles_conflict: List[TextoCodigo] = Field([], max_length=20, description="Roles que entran en conflicto bajo esta regla")
     mitigated_by_workflow_id: Optional[str] = Field(None, max_length=36,
                                                     description="Workflow de aprobación que mitiga el riesgo")
 
@@ -36,7 +37,7 @@ class SodRuleUpdate(BaseModel):
     risk: Optional[NivelDeRiesgo] = None
     description: Optional[str] = Field(None, max_length=2000)
     is_active: Optional[bool] = None
-    roles_conflict: Optional[List[str]] = Field(None, max_length=20)
+    roles_conflict: Optional[List[TextoCodigo]] = Field(None, max_length=20)
     mitigated_by_workflow_id: Optional[str] = Field(None, max_length=36)
 
 

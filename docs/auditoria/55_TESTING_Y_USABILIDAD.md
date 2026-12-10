@@ -204,9 +204,13 @@ Lo que se vio en las capturas y se arregló **en el kit y su vigilante**:
 
 Medido y **no cambiado**, con motivo:
 
-- 65 llamadas a `fmtCurrency` sin moneda en otras pantallas (pipeline, cambios, ALM…): un test fija a propósito que
+- ~~65 llamadas a `fmtCurrency` sin moneda en otras pantallas (pipeline, cambios, ALM…): un test fija a propósito que
   sin moneda no se pinta símbolo, porque con datos en varias monedas el de la empresa podría ser falso. Hay que darles la
-  moneda del dato pantalla a pantalla; queda para la prueba general o para quien toque cada pantalla.
+  moneda del dato pantalla a pantalla; queda para la prueba general o para quien toque cada pantalla.~~
+  **Resuelto (10-12-2026, PENDIENTE 70):** medidas 69 de 107 → 0. `fmtCurrency(n, moneda)` exige la moneda; cada
+  pantalla da la del registro o, si no la trae, la de la empresa de forma explícita; las sumas de varias filas van por
+  moneda (`fmtSumaPorMoneda`); el servidor manda la moneda de licencias, renovaciones y licencias/contratos del
+  cliente. Vigilante `src/__tests__/importesConMoneda.test.ts`; el test que fijaba «sin símbolo» exige ahora el símbolo.
 - Las migas de la barra superior se recortan («Proyectos y pl… › Spr…») a 1440 px: lo decidió el PENDIENTE 48 al ver
   que, sin recorte, la ruta se pintaba debajo del buscador; el título completo está en la cabecera de la página.
 

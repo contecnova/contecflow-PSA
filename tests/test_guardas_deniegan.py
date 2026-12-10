@@ -64,7 +64,11 @@ GUARDA = re.compile(r"\b(require_(?:admin_or_pm|admin_or_hr|any_manager|internal
                     r"|\brequiere_capacidad\(\s*[\"']([\w.]+)[\"']\s*\)"
                     # Cierre 01-12-2026 (3r): `requiere_capacidad(CONSTANTE)`, que se
                     # resuelve con los globales del módulo del endpoint.
-                    r"|\brequiere_capacidad\(\s*([A-Za-z_]\w*)\s*\)")
+                    r"|\brequiere_capacidad\(\s*([A-Za-z_]\w*)\s*\)"
+                    # 10-12-2026 (PENDIENTE 62): `Depends(_LECTOR)` con `_LECTOR = requiere_capacidad("x")` en el
+                    # módulo (14 escrituras de /documents que no se sondeaban); cuenta solo si resuelve a una
+                    # instancia de `RequiereCapacidad`.
+                    r"|\bDepends\(\s*(?!require_|requiere_)([A-Za-z_]\w*)\s*\)")
 
 #: Guardas por capacidad (19-11-2026): `requiere_capacidad("x")` se anota como
 #: `capacidad:x` y se sondea con un rol base que NO tiene `x` en
@@ -80,6 +84,13 @@ def _guarda(m: re.Match, *funciones) -> str | None:
         return m.group(1)
     if m.group(2):
         return CAPACIDAD + m.group(2)
+    if m.group(4):
+        from app.core.deps import RequiereCapacidad
+        for fn in funciones:
+            valor = getattr(fn, "__globals__", {}).get(m.group(4))
+            if isinstance(valor, RequiereCapacidad):
+                return CAPACIDAD + valor.capacidad
+        return None
     capacidad = capacidad_de_constante(m.group(3), *funciones)
     return CAPACIDAD + capacidad if capacidad else None
 
@@ -307,7 +318,8 @@ RUTAS = _rutas_guardadas()
 # /supplier-portal/autoevaluaciones/{auditoria_id}/sin-conexion/copias y …/copias/{copia_id}/ficheros. Las del portal de
 # clientes van con su sesión y las del enlace sin sujeto (exentas en test_guardas_de_rol); las demás nuevas son GET.
 # 1544 + 1 (39) + 2 (40) + 6 (37) = 1553.
-RUTAS_ESPERADAS = 1590
+RUTAS_ESPERADAS = 1604
+# Anterior: 1590  # 10-12-2026 (PENDIENTE 62; MEDIDO con RUTAS): +14 = escrituras de /documents con `Depends(_LECTOR)` (`_LECTOR = requiere_capacidad("documentos.ver")` en el módulo) que el detector no veía y no se sondeaban: approve, checkin, checkout, permissions, submit-approval, tags, versions y las demás de documents.py; ninguna se pierde (diff medido viejo/nuevo).
 # 09-12-2026 (PENDIENTE 55 [A2]; MEDIDO con RUTAS): +1 = con analitica.gestionar POST /analytics/narrative/refresh
 # (regenerar con IA salió del GET). GET /currency/convert pasa a divisas.usar y el estado de rotación a
 # integraciones.administrar sin cambiar el recuento (ya tenían guarda). Antes 1589.

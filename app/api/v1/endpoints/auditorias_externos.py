@@ -32,6 +32,7 @@ from app.core.responses import APIResponse
 from app.db.session import sesion_de_sistema
 from app.models.user import User
 from app.services.auditorias import externos, riesgo_proveedor
+from app.core.topes_de_texto import TextoId, largo_de_columna
 
 router = APIRouter()
 
@@ -66,13 +67,13 @@ class AccesoIn(BaseModel):
     plan_id: Optional[str] = Field(None, max_length=36)
     modo: Optional[str] = Field(None, max_length=10)
     dias: Optional[int] = Field(None, ge=1, le=365)
-    idioma: Optional[str] = Field(None, max_length=10)
+    idioma: Optional[str] = Field(None, max_length=largo_de_columna("aud_accesos.idioma"))
     exige_codigo: Optional[bool] = None
 
 
 class AutoevaluacionIn(BaseModel):
     destino: str = Field(min_length=1, max_length=10)
-    ids: list[str] = Field(min_length=1, max_length=200)
+    ids: list[TextoId] = Field(min_length=1, max_length=200)
     tipo: Optional[str] = Field(None, max_length=60)
     plantilla_id: Optional[str] = Field(None, max_length=36)
     version_id: Optional[str] = Field(None, max_length=36)

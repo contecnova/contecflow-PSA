@@ -67,8 +67,16 @@ _TEST_PASSWORD = f"Pr{secrets.token_urlsafe(20)}#9x"
 os.environ.setdefault("SUPERADMIN_PASSWORD", _TEST_PASSWORD)
 os.environ.setdefault("DEFAULT_USER_PASSWORD", _TEST_PASSWORD)
 os.environ.setdefault("DATABASE_URL", "sqlite://")
+# PENDIENTE 64 (10-12-2026): el idioma de fábrica pasó a `en`; la suite se escribió en castellano y fija aquí,
+# explícito, el de la instalación de los tests (26 tests de 167 ficheros dependían de él). La cadena y el valor
+# de fábrica los prueba tests/test_cadena_de_idioma_p64.py con su propio DEFAULT_LANGUAGE.
+os.environ.setdefault("DEFAULT_LANGUAGE", "es")
 # PENDIENTE 53: sin origen de versiones en las pruebas (nada sale a GitHub); las que lo necesitan ponen uno local.
 os.environ.setdefault("ACTUALIZACIONES_ORIGEN", "")
+# 10-12-2026 (PENDIENTE 62): sin Redis en las pruebas (lo que ya suponía `_broker_en_memoria`). El `.env` local trae
+# `REDIS_URL` y, con el Redis de Docker arriba, la presencia y los avisos en vivo iban a un Redis COMPARTIDO por los
+# procesos de xdist (KeyError 't1' en la presencia; el chat en vivo no empujaba). Quien necesite Redis lo pone a mano.
+os.environ.setdefault("REDIS_URL", "")
 
 from app.db.session import TenantSession
 
@@ -401,6 +409,11 @@ def db():
     # siguiente del mismo proceso, y fallaba según el orden de xdist.
     from app.services.settings_service import invalidate_cache
     invalidate_cache()
+    # 10-12-2026: lo mismo con la caché de credenciales de integración (60 s, por proveedor, clave y empresa): una
+    # clave de IA guardada por un test la veía el siguiente del mismo proceso (la base ya vacía) y podía cambiar el
+    # camino de la IA (proveedor de credencial en vez de ninguno), y con él lo que hace y mide el test siguiente.
+    from app.services.integration_credentials_service import _invalidate_cache_local as _sin_credenciales_en_cache
+    _sin_credenciales_en_cache()
     session = TestSession()
 
     # Admin
@@ -586,10 +599,20 @@ def _force_tfidf_embeddings():
     original = sc._get_model
     sc._get_model_real = original  # para probar la carga de verdad
     sc._get_model = _tfidf_only
+    # 10-12-2026 (PENDIENTE 62): tampoco el modelo LOCAL de imágenes (CLIP de sentence-transformers). Con
+    # `CONOCIMIENTO_IMAGEN_VECTORES` activo por defecto, cualquier búsqueda del índice (el bot del chat, el asistente
+    # del portal, /conocimiento/buscar) cargaba torch de verdad: ~70 s por proceso, una consulta a huggingface.co y
+    # las «Windows fatal exception: access violation» de la suite; y la búsqueda salía «hibrida» donde el test
+    # espera «texto». Los tests de imágenes ponen su doble (`monkeypatch` de `_modelo_de_imagen`).
+    from app.services.conocimiento import vectores as _vec
+    original_img = _vec._modelo_de_imagen
+    _vec._modelo_de_imagen_real = original_img   # para quien quiera probar la carga de verdad
+    _vec._modelo_de_imagen = lambda nombre: None
     try:
         yield
     finally:
         sc._get_model = original
+        _vec._modelo_de_imagen = original_img
 
 
 #: El encoder TF-IDF del test en curso. Segunda auditoría 2026-11 (#27a): era

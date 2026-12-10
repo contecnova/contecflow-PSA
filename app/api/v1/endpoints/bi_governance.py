@@ -14,6 +14,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services import bi_governance_service as svc
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
 
@@ -35,8 +36,8 @@ class PolicyIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=120)
     resource_type: str = Field(..., min_length=1, max_length=60)
     resource_id: str = Field(..., min_length=1, max_length=120)
-    allowed_roles: list[str] = Field(default_factory=list)
-    deny_roles: list[str] = Field(default_factory=list)
+    allowed_roles: list[TextoCodigo] = Field(default_factory=list)
+    deny_roles: list[TextoCodigo] = Field(default_factory=list)
 
 
 @router.get('/bi/governance/config', summary='Leer configuración de governance BI')
@@ -132,8 +133,8 @@ class LineageIn(BaseModel):
 class FieldSensitivityIn(BaseModel):
     dataset_id: str = Field(..., min_length=1, max_length=120)
     field_name: str = Field(..., min_length=1, max_length=120)
-    sensitivity_level: str = Field(..., pattern="^(public|internal|confidential|restricted)$")
-    pii_fields: list[str] = Field(default_factory=list)
+    sensitivity_level: TextoCodigo = Field(..., pattern="^(public|internal|confidential|restricted)$")
+    pii_fields: list[TextoCodigo] = Field(default_factory=list)
     requires_approval: bool = False
 
 

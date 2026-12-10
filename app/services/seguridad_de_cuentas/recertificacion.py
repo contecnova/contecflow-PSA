@@ -173,7 +173,7 @@ def exportar(db, org_id: str, campana_id: str, formato: str) -> tuple[str, str]:
 
     def _rol(r):
         et = ETIQUETAS_DE_ROL.get(r) or {}
-        return et.get(idioma) or et.get("es") or (r or "")
+        return et.get(idioma) or et.get(IDIOMA_DE_RESPALDO) or (r or "")
     cuerpo = []
     for f in filas:
         s = f["snapshot"]

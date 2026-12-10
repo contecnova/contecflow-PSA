@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   aCsv, horasDeFranja, lineaPorDia, nivelDeConsumo, nivelDeFila, paresDeDatos, pctDeLimite, pctDePresupuesto,
-  peorLimite, porcentaje, reglasQueEncajan, totalesDeResumen,
+  porcentaje, totalesDeResumen,
 } from '../logica'
 import type { FilaResumenHe, LimiteConsumido } from '../../../services/api/horas-extra'
 
@@ -27,9 +27,7 @@ describe('consumo frente a límites', () => {
     expect(pctDeLimite(lim(72, 80, 0.9))).toBe(90)
     expect(pctDeLimite(lim(1, 0, 33))).toBe(33)
   })
-  it('peor límite y nivel de la fila (límites y presupuesto)', () => {
-    expect(peorLimite([])).toBeNull()
-    expect(peorLimite([lim(10, 80), lim(70, 80), lim(1, 8)])?.consumo).toBe(70)
+  it('nivel de la fila (límites y presupuesto)', () => {
     expect(nivelDeFila(fila({ limites: [lim(10, 80)] }))).toBe('ok')
     expect(nivelDeFila(fila({ limites: [lim(10, 80)], presupuesto: { horas: 100, restantes: 15 } }))).toBe('atencion')
     expect(nivelDeFila(fila({ limites: [lim(81, 80)] }))).toBe('excedido')
@@ -63,12 +61,6 @@ describe('franjas, reglas y CSV', () => {
     expect(horasDeFranja('18:00', '20:30')).toBe(2.5)
     expect(horasDeFranja('22:00', '02:00')).toBe(4)
     expect(horasDeFranja('18:00', null)).toBeNull()
-  })
-  it('reglas que encajaron de las políticas que aplican', () => {
-    expect(reglasQueEncajan([
-      { politica: 'Máximo legal', aplica: true, reglas: [{ regla: '80 h/año', cumple: true }, { regla: 'otra', cumple: false }] },
-      { politica: 'No aplica', aplica: false, reglas: [{ regla: 'x', cumple: true }] },
-    ])).toEqual([{ politica: 'Máximo legal', reglas: ['80 h/año'] }])
   })
   it('CSV con comillas cuando hace falta', () => {
     expect(aCsv(['a', 'b'], [['x,y', 'di "hola"'], [1, null]], { separador: ',', coma: '.' })).toBe('a,b\r\n"x,y","di ""hola"""\r\n1,')

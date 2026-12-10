@@ -42,7 +42,8 @@ def _es_carpeta(origen: str) -> bool:
 
 def _ruta_de(origen: str) -> Path:
     if origen.startswith("file://"):
-        return Path(urllib.parse.unquote(urllib.parse.urlparse(origen).path))
+        # url2pathname (que ya des-escapa) convierte «/C:/…» en «C:\…» en Windows; Path(«/C:/…») daba «\C:\…».
+        return Path(urllib.request.url2pathname(urllib.parse.urlparse(origen).path))
     return Path(origen)
 
 
@@ -55,7 +56,11 @@ def _cabeceras(token: str, binario: bool = False) -> dict:
 
 
 def _abrir(url: str, token: str, timeout: float, binario: bool = False):
-    peticion = urllib.request.Request(url, headers=_cabeceras(token, binario))
+    # PENDIENTE 70 (ruff S310): solo http(s); `file:` y otros esquemas no llegan a urlopen
+    # (las carpetas locales van por `_ruta_de`).
+    if urllib.parse.urlparse(url).scheme not in ("https", "http"):
+        raise OrigenNoDisponible(f"esquema no permitido: {urllib.parse.urlparse(url).scheme or '—'}")
+    peticion = urllib.request.Request(url, headers=_cabeceras(token, binario))  # noqa: S310 - esquema comprobado arriba
     return urllib.request.urlopen(peticion, timeout=timeout)  # noqa: S310 - origen fijado por la plataforma (.env)
 
 

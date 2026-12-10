@@ -56,6 +56,7 @@ import app.services.bpmn_process_service as svc
 from app.services.bpm import flujos
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoDocumento
 
 router = APIRouter(tags=["BPMN Processes"])
 
@@ -71,7 +72,7 @@ class ProcessIn(BaseModel):
     icon: Optional[str] = Field(None, max_length=40)
     owner: Optional[str] = Field(None, max_length=200)
     sla: Optional[str] = Field(None, max_length=120)
-    bpmn_xml: Optional[str] = None
+    bpmn_xml: Optional[TextoDocumento] = None
     variables_schema: Optional[list[dict]] = Field(None, max_length=200)
 
 
@@ -88,7 +89,7 @@ class ProcessUpdate(BaseModel):
 
 
 class VersionIn(BaseModel):
-    bpmn_xml: str = Field(..., min_length=1)
+    bpmn_xml: TextoDocumento = Field(..., min_length=1)
     notes: Optional[str] = Field(None, max_length=500)
 
 

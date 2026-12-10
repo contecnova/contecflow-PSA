@@ -27,6 +27,7 @@ router = APIRouter()
 
 from app.core.deps import get_portal_client_or_user as lector_de_la_kb  # noqa: E402
 from app.services.service_desk.portal_auth_service import Lector  # noqa: E402
+from app.core.topes_de_texto import TextoId
 
 
 def _lector_externo(lector: Lector) -> bool:
@@ -86,7 +87,7 @@ class CorreccionIn(BaseModel):
     question: str = Field(..., min_length=3, max_length=4000)
     answer: str = Field(..., min_length=3, max_length=20000)
     is_public: bool = False
-    gap_id: Optional[str] = None
+    gap_id: Optional[TextoId] = None
 
 
 class EstadoIn(BaseModel):

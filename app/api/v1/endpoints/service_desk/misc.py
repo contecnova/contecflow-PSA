@@ -584,6 +584,7 @@ def add_status_incident_update(incident_id: str, payload: StatusIncidentUpdateIn
 # ── Problem → Change (RFC) flow ───────────────────────────────────────────────
 
 from pydantic import BaseModel as _BaseModel, Field as _Field
+from app.core.topes_de_texto import TextoCodigo, TextoId
 
 
 class ProblemToChangeIn(_BaseModel):
@@ -644,7 +645,7 @@ def correlation_stats(
 
 
 class MergeClusterIn(_BaseModel):
-    ticket_ids: list[str] = _Field(..., min_length=2)
+    ticket_ids: list[TextoId] = _Field(..., min_length=2)
     auto_rca: bool = True
 
 
@@ -670,7 +671,7 @@ class RolloutStartIn(_BaseModel):
 
 
 class PhaseAdvanceIn(_BaseModel):
-    status: str = _Field(..., pattern="^(in_progress|completed|failed|skipped)$")
+    status: TextoCodigo = _Field(..., pattern="^(in_progress|completed|failed|skipped)$")
     notes: str = _Field("", max_length=2000)
 
 
@@ -679,7 +680,7 @@ class RollbackIn(_BaseModel):
 
 
 class EmergencyCABIn(_BaseModel):
-    approver_ids: list[str] = _Field(..., min_length=1)
+    approver_ids: list[TextoId] = _Field(..., min_length=1)
     justification: str = _Field(..., min_length=10, max_length=2000)
 
 

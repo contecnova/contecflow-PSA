@@ -81,13 +81,13 @@ Apartado «Actualizaciones» en Configuración. Va antes de la auditoría final.
 ## 5. Igualar el gestor documental con el producto de referencia (03-12-2026, pendiente, ~3-4 jornadas)
 
 Medido el 03-12: el índice usa TF-IDF (no hay vectores; búsqueda solo por texto), sin visión (imágenes solo con OCR) y
-el vídeo solo con audio. **Regla (usuario, 03-12-2026): contecflow es agnóstico de IA**, como contecmind: cada empresa
+el vídeo solo con audio. **Regla (usuario, 03-12-2026): contecflow es agnóstico de IA**, como el gestor documental de referencia: cada empresa
 elige entre todos los proveedores que existan (nube o local) para chat, agentes (también del ticket al PR), vectores,
 visión, voz a texto y cualquier uso futuro de IA en toda la plataforma, con la lista de
 modelos pedida al proveedor; ningún paso de abajo impone un proveedor, los locales son una opción más y el camino para lo
 confidencial. Orden aprobado:
 
-0. Catálogo único de proveedores igual al de contecmind (~20 + cualquier compatible con OpenAI + locales) con
+0. Catálogo único de proveedores igual al del gestor documental de referencia (~20 + cualquier compatible con OpenAI + locales) con
    descubrimiento de modelos, y vectores con todos los que los ofrecen. **Hecho 04-12-2026** (PENDIENTE 8): 25 tipos en
    `ai_models.json` `_proveedores`; también voz a texto, ticket al PR y pantalla; vigilante `test_ia_agnostica_vigilante.py`.
 1. Servicio de IA local Ollama en el stack (contenedor, volumen persistente de modelos, descarga una vez, controles de
@@ -149,7 +149,40 @@ Lo que solo puede dar alguien de fuera (prueba de intrusión manual por terceros
 anotado como **mejora futura opcional**, no como pendiente que bloquee.
 
 
-## 9. Idioma por defecto — **PENDIENTE DE CONFIRMAR** (propuesta medida, PENDIENTE 55 [A3], 09-12-2026)
+## 9. Idioma por defecto — **DECIDIDO por el usuario el 10-12-2026** (propuesta medida, PENDIENTE 55 [A3], 09-12-2026)
+
+**Decisión (10-12-2026, palabras del usuario):** «hemos de ser coherentes, si por localización está en España pero el
+navegador está en inglés pues en inglés, pero siempre damos la posibilidad de que el operador ponga el idioma que
+quiera; esto ha de ser muy user oriented». Valor de fábrica de `DEFAULT_LANGUAGE`: **`en`**.
+
+Cadena resultante (una sola, igual en backend y frontend): (1) el idioma que la persona eligió a mano (siempre manda y
+siempre se puede cambiar) → (2) el idioma del navegador, si está entre los admitidos → (3) el de la empresa → (4)
+`DEFAULT_LANGUAGE` de la instalación (`en`). Orden confirmado por el usuario el 10-12-2026. El literal queda en una
+constante por lado. Se aplica en el PENDIENTE 64.
+
+**Aplicado 10-12-2026 (PENDIENTE 64).**
+- **Backend:** una constante, `formato_regional.IDIOMA_DE_RESPALDO`, que sale de `settings.DEFAULT_LANGUAGE` (el único
+  literal es el default `en` de `app/core/config.py`; `textos_de_salida` la reexporta). Una función,
+  `formato_regional.resolver_idioma(elegido, navegador, empresa, admitidos=...)`, y sus atajos: `idioma(db, user_id,
+  org_id, navegador=...)` (el navegador solo si la persona es quien pide: para escribir a otra no cuenta),
+  `idioma_de_quien_pide(db, usuario)` e `idioma_en_curso(idioma)` (sin idioma, el de la petición —`X-Idioma`, que la
+  interfaz ya resolvió con la cadena, o `Accept-Language` por orden de `q`— y si no, la instalación). Empresa =
+  ajuste `DEFAULT_LANGUAGE` que eligió (grupo `locale`) o, si no, `Organization.locale`.
+- **56 parámetros `idioma="es"` medidos** (A3 estimó ~12): 50 (analítica, demanda, PIR, certificaciones, cuaderno,
+  auditorías, `pir_combinada`) pasan a `None` resueltos con `idioma_en_curso`; se quedan 5 de
+  `formularios/adaptadores.py` (copia congelada en la migración 242: ahí `es` es el idioma fuente del contenido) y 1 de
+  `ausencias/ejemplos.py` (otro frente), con su motivo en el vigilante.
+- **Frontend:** una constante, `IDIOMA_DE_RESPALDO = 'en'` en `frontend/src/i18n/cadenaDeIdioma.ts`, y una función,
+  `resolverIdioma({elegido, navegador, empresa, instalacion}, admitidos)`; la usan los operadores (es/en/zh,
+  `idiomaDeOperador`) y el portal (sus 8, `idiomaInicialDelPortal`). `/users/me/preferences` y la ficha del portal
+  devuelven ahora `language` (solo lo elegido a mano) más `idioma_de_la_empresa` e `idioma_de_la_instalacion`; antes
+  `language` mezclaba la elección con la empresa y la empresa tapaba al navegador.
+- **El operador siempre puede cambiarlo** (Perfil › Idioma o el selector; se guarda en su perfil, normalizado:
+  `pt-BR` → `pt`; vacío vuelve al automático; un código que no es idioma, 422).
+- **No se toca** el castellano como idioma FUENTE de los catálogos y formularios (`IDIOMA_FUENTE`, las claves `"es"`
+  de los textos, el idioma base de los formularios): es el idioma en que se escriben, no un respaldo.
+
+Propuesta original (para el registro):
 
 No es una decisión tomada: es la propuesta para que el usuario la confirme o la cambie. Mientras tanto no se toca nada.
 
@@ -167,7 +200,15 @@ salvo que el usuario diga otro (por ejemplo `en`, para instalaciones fuera de Es
 
 **Qué decidir:** (1) si se acepta la cadena; (2) el valor de fábrica de `DEFAULT_LANGUAGE` (`es` o `en`).
 
-## 10. Umbral de cobertura — **PENDIENTE DE CONFIRMAR** (propuesta medida, PENDIENTE 55 [A4], 09-12-2026)
+## 10. Umbral de cobertura — **DECIDIDO por el usuario el 10-12-2026: solo informe** (propuesta medida, PENDIENTE 55 [A4], 09-12-2026)
+
+**Decisión (10-12-2026):** «solo informe: se mide, se enseña y si baja se pregunta». Sin trinquete ni suelos que
+hagan fallar nada: `./setup.sh cobertura` mide backend y frontend y, si una cifra baja respecto a la última medida
+guardada, lo dice y se pregunta al usuario antes de seguir. **Ficheros nuevos y pantallas (confirmado el 10-12-2026):**
+tampoco hay mínimo fijo: se informa de la cobertura de cada fichero nuevo (backend y frontend) y se pregunta qué se
+quiere hacer; el porcentaje (10 % o 100 %) es decisión de quien opera, no del código.
+
+Propuesta original (para el registro):
 
 No es una decisión tomada: es la propuesta para que el usuario la confirme o la cambie. Mientras tanto
 `./setup.sh cobertura` (`scripts/cobertura.py`) sigue sin umbrales.
@@ -188,3 +229,8 @@ se quiera probar en vitest y no solo en los e2e.
 
 **Qué decidir:** (1) si se acepta el trinquete con los suelos medidos; (2) el mínimo para ficheros nuevos (80 % o
 otro); (3) si el frontend lleva suelo o solo informe.
+
+
+## 11. Informe de cumplimiento: verificación de la cadena — **DECIDIDO por el usuario el 10-12-2026**
+
+Propuesta de la auditoría 55 [A1] §3 (el informe GRC verificaba la cadena HMAC entera en cada apertura: ~1,7 s con 60.067 filas, creciendo). **Decisión:** punto de control verificado por el beat (cada noche) + verificación solo del tramo nuevo al abrir el informe; la evidencia indica «cadena verificada hasta la fila X (fecha) y tramo nuevo verificado ahora». Se aplica en el PENDIENTE 71. **Aplicado 10-12-2026**: tarea del beat `auditoria_verificar_cadena` (horario `AUDIT_CHAIN_CHECKPOINT_HOUR`/`_MINUTE`), tabla `audit_chain_checkpoints` (migración 309, firmada con HMAC), informe con verificación del tramo nuevo y evidencia es/en/zh; sin punto de control o con más de `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS`, entera. Detalle en docs/INVENTARIO_GRC_BPM.md §7.16.

@@ -43,6 +43,7 @@ from app.services.ai_governance import (
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
 
 
 # Auditoría 22-11-2026 (M9): `_permiso_de_gobierno` (guarda a mano: admin o superadmin)
@@ -58,15 +59,15 @@ router = APIRouter(tags=["AI Governance"])
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
 
 class PolicyIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    applies_to_modules: List[str] = Field(default_factory=lambda: ["*"])
-    applies_to_roles:   List[str] = Field(default_factory=lambda: ["*"])
-    scope: str = "both"
-    action: str = "redact"
-    pii_entity_types:   List[str] = Field(default_factory=list)
-    redact_strategy: str = "mask"
-    forbidden_keywords: List[str] = Field(default_factory=list)
+    name: str = Field(max_length=largo_de_columna("ai_guardrail_policies.name"))
+    description: Optional[TextoLargo] = None
+    applies_to_modules: List[TextoNombre] = Field(default_factory=lambda: ["*"])
+    applies_to_roles:   List[TextoCodigo] = Field(default_factory=lambda: ["*"])
+    scope: str = Field("both", max_length=largo_de_columna("ai_guardrail_policies.scope"))
+    action: str = Field("redact", max_length=largo_de_columna("ai_guardrail_policies.action"))
+    pii_entity_types:   List[TextoCodigo] = Field(default_factory=list)
+    redact_strategy: str = Field("mask", max_length=largo_de_columna("ai_guardrail_policies.redact_strategy"))
+    forbidden_keywords: List[TextoNombre] = Field(default_factory=list)
     max_prompt_tokens: int = 0
     priority: int = 0
     is_active: bool = True
@@ -74,15 +75,15 @@ class PolicyIn(BaseModel):
 
 class PolicyUpdate(BaseModel):
     """All fields optional for partial PATCH updates."""
-    name: Optional[str] = None
-    description: Optional[str] = None
-    applies_to_modules: Optional[List[str]] = None
-    applies_to_roles:   Optional[List[str]] = None
-    scope: Optional[str] = None
-    action: Optional[str] = None
-    pii_entity_types:   Optional[List[str]] = None
-    redact_strategy: Optional[str] = None
-    forbidden_keywords: Optional[List[str]] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("ai_guardrail_policies.name"))
+    description: Optional[TextoLargo] = None
+    applies_to_modules: Optional[List[TextoNombre]] = None
+    applies_to_roles:   Optional[List[TextoCodigo]] = None
+    scope: Optional[str] = Field(None, max_length=largo_de_columna("ai_guardrail_policies.scope"))
+    action: Optional[str] = Field(None, max_length=largo_de_columna("ai_guardrail_policies.action"))
+    pii_entity_types:   Optional[List[TextoCodigo]] = None
+    redact_strategy: Optional[str] = Field(None, max_length=largo_de_columna("ai_guardrail_policies.redact_strategy"))
+    forbidden_keywords: Optional[List[TextoNombre]] = None
     max_prompt_tokens: Optional[int] = None
     priority: Optional[int] = None
     is_active: Optional[bool] = None
@@ -127,8 +128,8 @@ class AuditLogOut(BaseModel):
 
 
 class CheckRequest(BaseModel):
-    text: str
-    module: str = "nexusassist"
+    text: TextoLargo
+    module: TextoCodigo = "nexusassist"
 
 
 # ── Policy CRUD ───────────────────────────────────────────────────────────────

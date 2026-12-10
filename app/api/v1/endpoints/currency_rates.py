@@ -18,14 +18,15 @@ from app.schemas.currency_rates import ExchangeRateCreate
 from app.core.responses import APIListResponse, APIResponse
 from app.core import timeutil
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import largo_de_columna
 
 router = APIRouter()
 
 
 class ConvertCurrencyRequest(BaseModel):
     amount: float
-    from_currency: str
-    to_currency: str
+    from_currency: str = Field(max_length=largo_de_columna("exchange_rates.from_currency"))
+    to_currency: str = Field(max_length=largo_de_columna("exchange_rates.to_currency"))
     as_of_date: Optional[date] = Field(default=None, alias="date")
 
     model_config = {

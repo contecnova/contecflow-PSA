@@ -571,7 +571,7 @@ def export_projects_csv(
     if include_costs:
         campos += ["budget_amount", "contract_amount", "currency"]
     con_mascara = aplicar_mascaras(db, getattr(current_user, "organization_id", None), "projects",
-                                   [dict(zip(campos, f)) for f in filas])
+                                   [dict(zip(campos, f, strict=False)) for f in filas])
     filas = [[d[c] for c in campos] for d in con_mascara]
     from app.services.audit import auditar_y_confirmar
     auditar_y_confirmar(db, current_user, "EXPORT", "projects", None, "projects-csv",

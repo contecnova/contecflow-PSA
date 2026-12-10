@@ -30,6 +30,21 @@ depends_on = None
 
 
 DEFAULT_ORG_ID = "00000000-0000-0000-0000-000000000001"
+# Tablas cuyo modelo se retiró después de esta migración y que en su momento SÍ tenían `organization_id`
+# (medido el 10-12-2026, PENDIENTE 62: modelos del commit cb2798d8, el que creó la 080, frente a las tablas que
+# existen al llegar aquí sin modelo hoy; 39 sin la columna, 37 la tenían). Sin ellas, la 080 no les añadía la
+# columna y migraciones posteriores fallaban en PostgreSQL (la 170: `uq_alm_renewal_alert_once` sobre
+# `organization_id` inexistente; la 125: `uq_task_types_org_value`).
+_RETIRADAS_CON_ORGANIZACION = (
+    "agent_metric_snapshots", "ai_anomalies", "ai_kb_articles", "alm_renewal_alerts", "alm_vendors",
+    "client_documents", "cmdb_categories", "cmdb_changelog", "cmdb_items", "cmdb_relations",
+    "document_access_logs", "grc_audit_log", "imputation_alerts", "imputation_snapshots", "mfa_configs",
+    "oauth_states", "project_custom_field_values", "project_custom_fields", "resource_alerts",
+    "review_questions", "sd_asset_history", "sd_assets", "sd_escalation_logs", "sd_sla_events",
+    "sd_sla_holidays", "sd_ticket_history", "skill_history", "sla_holidays", "sla_schedules",
+    "subcontractor_worker_skills", "task_dependency_meta", "task_types", "ticket_internal_comments",
+    "vacation_policies", "whatif_tasks", "wiki_comments", "wiki_export_jobs", "wiki_page_tags", "wiki_tags",
+)
 
 
 def _model_tables_with_org_id() -> list[str]:
@@ -40,7 +55,10 @@ def _model_tables_with_org_id() -> list[str]:
     from app.db.base import Base
     import app.models  # noqa: F401 — carga todos los modelos
 
-    out: list[str] = []
+    # Tablas cuyo modelo se retiró después (271, 08-12-2026) y que en este punto de la cadena SÍ tenían
+    # `organization_id`: sin ellas la 125 crea `uq_task_types_org_value` sobre una columna que no existe
+    # (medido el 10-12-2026, PENDIENTE 62: `alembic upgrade head` en SQLite fallaba).
+    out: list[str] = list(_RETIRADAS_CON_ORGANIZACION)
     for table in Base.metadata.sorted_tables:
         if "organization_id" in table.columns:
             out.append(table.name)

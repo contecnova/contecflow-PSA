@@ -211,7 +211,9 @@ class FuenteManual:
 
 
 FUENTES: dict[str, FuenteDeMedicion] = {"manual": FuenteManual(), "cmdb": FuenteCMDB(), "external": FuenteExterna()}
-assert set(FUENTES) == set(METERING_SOURCES)
+# Coherencia del catálogo al importar (un `assert` desaparece con `python -O`).
+if set(FUENTES) != set(METERING_SOURCES):
+    raise RuntimeError("proveedores: FUENTES y METERING_SOURCES no coinciden")
 
 
 def fuente(clave: Optional[str]) -> FuenteDeMedicion:

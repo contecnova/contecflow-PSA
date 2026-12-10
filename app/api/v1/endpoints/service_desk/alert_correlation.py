@@ -22,12 +22,13 @@ from app.core.tenancy import assert_org_id_is_own, org_scoped_or_404
 from app.db.session import get_db
 from app.models.user import User
 from app.core.codigos_de_error import desde_valor
+from app.core.topes_de_texto import TextoId
 
 router = APIRouter(tags=["Service Desk - Alert Correlation"])
 
 
 class MergeClusterIn(BaseModel):
-    ticket_ids: list[str] = Field(..., min_length=2)
+    ticket_ids: list[TextoId] = Field(..., min_length=2)
     auto_rca: bool = True
 
 

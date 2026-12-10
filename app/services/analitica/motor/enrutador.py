@@ -2,7 +2,7 @@
 
 Docs: docs/MOTOR_ANALITICO.md §6. El motor decide SOLO, pregunta a pregunta, con reglas
 deterministas y explicables (el motivo viaja en la respuesta, en la fila de auditoría y
-en el recibo). Por defecto, PostgreSQL en directo. Al almacén solo va lo que cumple TODO:
+en el recibo). Por defecto, PostgreSQL en directo. Al almacén solo va lo que cumple todo:
 
 1. el almacén está activo para la empresa, DuckDB está instalado, el fichero existe y
    se puede abrir (si una carga lo tiene bloqueado → PostgreSQL);

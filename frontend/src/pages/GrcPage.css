@@ -644,6 +644,10 @@
   color: var(--text-2);
 }
 
+.grc-medidas-hijas {
+  padding-left: var(--space-3);
+}
+
 .grc-td-12 {
   padding: var(--space-2);
   font-size: var(--text-xs);

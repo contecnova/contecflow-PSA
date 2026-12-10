@@ -88,6 +88,36 @@ def _olvidar_cabezas_antes(session, flush_context, instances) -> None:
     olvidar_cabezas(session)
 
 
+class PuntoDeControlDeLaCadena(Base):
+    """Hasta dónde quedó verificada ENTERA la cadena `audit_logs` de una empresa (PENDIENTE 71, migración 309).
+
+    Lo escribe la verificación completa programada (`app/services/punto_de_control_de_la_cadena.py`, tarea del beat
+    `auditoria_verificar_cadena`); el informe de cumplimiento verifica solo el tramo posterior. Si la verificación
+    completa encuentra una ruptura, `seq`/`entry_hash`/`verificado_en` NO avanzan y queda `ultima_ok = False` con
+    las roturas. La fila va firmada con HMAC (`firma`, clave del llavero `chain_key_id`): un punto de control
+    cambiado en la base no se usa (se verifica entera). Una fila por empresa; se borra en cascada con ella.
+    """
+    __tablename__ = "audit_chain_checkpoints"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False,
+                             unique=True, index=True)
+    #: Última fila (y su huella) de la cadena verificada entera sin roturas; NULL si nunca salió entera.
+    seq = Column(BigInteger, nullable=True)
+    entry_hash = Column(String(64), nullable=True)
+    verificado_en = Column(DateTime(timezone=True), nullable=True)
+    #: Resultado de la última verificación completa programada (avance o no).
+    ultima_en = Column(DateTime(timezone=True), nullable=True)
+    ultima_ok = Column(Boolean, nullable=True)
+    ultima_filas = Column(BigInteger, nullable=True)
+    ultima_roturas = Column(Integer, nullable=True)
+    ultima_rotura_seq = Column(BigInteger, nullable=True)
+    chain_key_id = Column(String(16), nullable=True)
+    firma = Column(String(64), nullable=True)
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 # Externos como internos (migracion 178): `hours_logged` de las asignaciones de
 # externos se recalcula cuando cambian sus imputaciones o partes. Los ganchos de
 # sesion los registra `app/services/externos/horas.py` al importarse (desde

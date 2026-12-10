@@ -5,8 +5,7 @@ import { resumenDeValidacionSinHook } from './erroresDeValidacion'
 import { textoDeErrorDelOperador } from './errorDelOperador'
 import { traducirSinHook } from '../i18n/traducirSinHook'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
-import { tonoDe, UMBRALES_POR_DEFECTO } from './umbrales'
-import type { Umbrales } from './umbrales'
+import { IDIOMA_DE_RESPALDO, resolverIdioma } from '../i18n/cadenaDeIdioma'
 
 export type DateInput = Date | string | number | null | undefined
 export type Maybe<T> = T | null | undefined
@@ -31,10 +30,11 @@ export function fijarIdiomaDeFormato(lang: string | null): void {
 /** Idioma activo leído sin hooks: sirve en formateadores y en boundaries. */
 export function idiomaActivo(): string {
   if (_idiomaDeFormato) return _idiomaDeFormato
+  // PENDIENTE 64: sin idioma resuelto todavía, la cadena sin elección (navegador → respaldo).
   try {
-    return localStorage.getItem(CLAVE_IDIOMA) || 'es'
+    return localStorage.getItem(CLAVE_IDIOMA) || resolverIdioma()
   } catch {
-    return 'es'   // almacenamiento bloqueado: castellano y seguir
+    return resolverIdioma()   // almacenamiento bloqueado: la cadena y seguir
   }
 }
 
@@ -48,7 +48,7 @@ const _locales = new Map<string, string>()
 export function localeActivo(lang: string = idiomaActivo()): string {
   let l = _locales.get(lang)
   if (l === undefined) {
-    try { l = Intl.getCanonicalLocales(lang)[0] ?? 'es' } catch { l = 'es' }
+    try { l = Intl.getCanonicalLocales(lang)[0] ?? IDIOMA_DE_RESPALDO } catch { l = IDIOMA_DE_RESPALDO }
     _locales.set(lang, l)
   }
   return l
@@ -66,7 +66,7 @@ export function formateadorDeFecha(opciones: Intl.DateTimeFormatOptions, lang = 
   const clave = lang + JSON.stringify(opciones)
   let f = _formateadores.get(clave)
   if (!f) {
-    try { f = new Intl.DateTimeFormat(lang, opciones) } catch { f = new Intl.DateTimeFormat('es', opciones) }
+    try { f = new Intl.DateTimeFormat(lang, opciones) } catch { f = new Intl.DateTimeFormat(IDIOMA_DE_RESPALDO, opciones) }
     _formateadores.set(clave, f)
   }
   return f
@@ -77,16 +77,35 @@ const LOCALES_DATE_FNS: Record<string, Locale> = { es, en: enUS, zh: zhCN, fr, d
 export const fmtDate     = (d: DateInput): string => d ? formateadorDeFecha(FORMATOS.date).format(new Date(d)) : '—'
 export const fmtDateTime = (d: DateInput): string => d ? formateadorDeFecha(FORMATOS.datetime).format(new Date(d)) : '—'
 export const fmtRelative = (d: DateInput): string => d
-  ? formatDistanceToNow(new Date(d), { addSuffix: true, locale: LOCALES_DATE_FNS[idiomaActivo()] ?? es })
+  ? formatDistanceToNow(new Date(d), { addSuffix: true, locale: LOCALES_DATE_FNS[idiomaActivo()] ?? LOCALES_DATE_FNS[IDIOMA_DE_RESPALDO] })
   : '—'
 export const fmtMonth    = (d: DateInput): string => d ? formateadorDeFecha(FORMATOS.month).format(new Date(d)) : '—'
 
 // ── Number helpers ────────────────────────────────────────────────────────────
-// Separadores de miles y decimales del idioma activo; la moneda es la que se
-// pase, el idioma sólo cambia cómo se escribe.
-export const fmtCurrency = (n: Maybe<number>, currency?: string | null): string => {
-  if (!currency) return new Intl.NumberFormat(localeActivo(), { maximumFractionDigits: 0 }).format(n ?? 0)
-  return formatearMoneda(n, currency, { decimales: 0 })
+// Importe redondeado a unidades con SU moneda, en el idioma activo (separadores
+// de miles y decimales del idioma; la moneda no cambia con él).
+// PENDIENTE 70 (10-12-2026): la moneda es obligatoria. Es la del registro
+// (`fila.currency`) o, si el dato no la trae, la de la empresa resuelta de
+// forma explícita en la pantalla: `fila.currency || useFormatoMoneda().moneda`.
+// Antes era opcional y sin ella se pintaba la cifra sin símbolo (69 llamadas).
+// Vigilantes: el tipo (tsc) y `__tests__/importesConMoneda.test.ts`.
+export const fmtCurrency = (n: Maybe<number>, currency: string): string =>
+  formatearMoneda(n ?? 0, currency, { decimales: 0 })
+
+/** Suma de importes de varias filas sin mezclar monedas: una cifra por moneda,
+ *  en el orden en que aparecen («1.200 € · 300 US$»). Cadena vacía si no hay
+ *  ningún importe distinto de cero. `moneda(fila)` ya resuelve la de la
+ *  empresa cuando la fila no trae la suya. */
+export function fmtSumaPorMoneda<T>(filas: readonly T[], importe: (f: T) => Maybe<number>,
+  moneda: (f: T) => string): string {
+  const sumas = new Map<string, number>()
+  for (const f of filas) {
+    const n = Number(importe(f) ?? 0)
+    if (!n) continue
+    const m = moneda(f)
+    sumas.set(m, (sumas.get(m) ?? 0) + n)
+  }
+  return [...sumas].map(([m, n]) => fmtCurrency(n, m)).join(' · ')
 }
 
 // ── Moneda ────────────────────────────────────────────────────────────────────
@@ -134,10 +153,6 @@ export const fmtHours = (h: Maybe<number>): string => `${fmtNumber(h ?? 0, 1)}h`
 export const fmtPct = (n: Maybe<number>): string => `${fmtNumber(n ?? 0, 1)}%`
 
 // ── Color helpers ─────────────────────────────────────────────────────────────
-/** Color de una carga (% de capacidad). 19-11-2026: cortes de `utils/umbrales` (los de la empresa con `useUmbrales()`). */
-export function loadColor(pct: number, umbrales: Umbrales = UMBRALES_POR_DEFECTO): string {
-  return `var(--${tonoDe('carga', pct, umbrales) ?? 'success'})`
-}
 export function statusColor(status: Maybe<string>): string {
   const map: Record<string, string> = {
     active: 'var(--accent)', planning: 'var(--text-3)', paused: 'var(--warning)',

@@ -78,7 +78,7 @@ export function CostCentersTab() {
                   <IconButton variante="caja" tono="peligro" ariaLabel={t('alm.aria_delete_cost_center', { name: c.name })} onClick={() => { openConfirmGlobal({ message: t('alm.cost_centers_delete_confirm', { name: c.name }), onConfirm: () => del(c.id), danger: true }) }}><Trash2 aria-hidden="true" /></IconButton>
                 </AccionesDeFila>
               </div>
-              {c.budget_annual && <div className="alm-cc__budget">{fmtCurrency(c.budget_annual)}{t('alm.ano')}</div>}
+              {c.budget_annual && <div className="alm-cc__budget">{fmtCurrency(c.budget_annual, c.currency || defaultCurrency)}{t('alm.ano')}</div>}
               {c.description && <div className="alm-cc__desc">{c.description}</div>}
             </div>
           ))}

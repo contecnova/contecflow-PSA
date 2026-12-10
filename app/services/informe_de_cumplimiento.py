@@ -57,7 +57,6 @@ def generar(db, org: str) -> dict:
     from app.models.enterprise import SSOConfig
     from app.models.mfa import Organization, WebAuthnCredential
     from app.models.user import User, UserRole
-    from app.db import cadena_auditoria
     from app.services import ai_provider_service
     from app.services.settings_service import get_runtime_bool, get_runtime_int
 
@@ -163,10 +162,17 @@ def generar(db, org: str) -> dict:
                                   "grc_sod_violations sin resolver", ("SOC2 CC6.3", "ISO27001 A.5.3")))
 
         # ── Registro y datos ────────────────────────────────────────────────
-        cadena = cadena_auditoria.verificar(db, org)
+        # PENDIENTE 71 (10-12-2026, DECISIONES §11): hasta el punto de control de la verificación completa
+        # programada (beat) y el tramo nuevo ahora; sin punto de control, entera como antes.
+        from app.services.punto_de_control_de_la_cadena import para_el_informe as _cadena_para_el_informe
+        cadena = _cadena_para_el_informe(db, org)
         controles.append(_control("audit_chain", "pass" if cadena["ok"] and cadena["rows_checked"] else "attention",
-                                  {k: cadena[k] for k in ("ok", "rows_checked", "breaks_total", "head")},
-                                  "audit_logs, cadena verificada ahora", ("ISO27001 A.8.15", "SOC2 CC7.2", "ENS op.exp.8")))
+                                  {k: cadena[k] for k in ("ok", "rows_checked", "rows_verified_now", "breaks_total",
+                                                          "head", "mode", "checkpoint", "evidence")},
+                                  "audit_logs: punto de control de la verificación completa programada "
+                                  "(audit_chain_checkpoints) + tramo nuevo verificado ahora"
+                                  if cadena["mode"] == "incremental" else "audit_logs, cadena verificada entera ahora",
+                                  ("ISO27001 A.8.15", "SOC2 CC7.2", "ENS op.exp.8")))
         try:
             from app.db import rls
             aislamiento = rls.estado(db.connection())

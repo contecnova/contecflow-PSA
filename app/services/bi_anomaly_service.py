@@ -15,6 +15,7 @@ Churn prediction:
 """
 from __future__ import annotations
 
+import importlib
 import math
 from typing import Any
 
@@ -28,7 +29,9 @@ _SKLEARN_AVAILABLE = _anomalias.SKLEARN_DISPONIBLE
 
 # ── Graceful LightGBM import ──────────────────────────────────────────────────
 try:
-    import lightgbm as lgb  # type: ignore
+    # Solo se comprueba que carga (también su librería nativa: por eso no basta
+    # `find_spec`); el módulo no se usa aquí.
+    importlib.import_module("lightgbm")
     _LGBM_AVAILABLE = True
 except (ImportError, OSError):
     _LGBM_AVAILABLE = False

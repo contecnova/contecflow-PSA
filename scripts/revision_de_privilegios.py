@@ -61,7 +61,8 @@ MARCAS_SOD = ("exigir_que_no_sea_suyo", "sod_no_puedes_aprobar_lo_tuyo", "regist
 #: La misma regla escrita en línea: «el que pidió (o el afectado) es quien decide» → corte.
 MARCA_SOD_EN_LINEA = re.compile(
     r"\.(requested_by|requester_id|requester_user_id|solicitante_id|submitted_by|created_by|author_id|user_id"
-    r"|target_user_id|creada_por|creado_por|solicitado_por|pedido_por|subject_user_id)"
+    r"|target_user_id|creada_por|creado_por|solicitado_por|pedido_por|subject_user_id"
+    r"|pedida_por_user_id|pedido_por_user_id)"  # 10-12-2026 (PENDIENTE 62): reaperturas de periodo (PENDIENTE 54)
     r"\s*==\s*(actor|usuario|user|current_user|cu|u|viewer|quien)\.id\b")
 
 
@@ -211,8 +212,18 @@ def _llamadas_de(f) -> list:
     return salida
 
 
+def _no_se_sigue() -> set:
+    """Lo que la búsqueda de SoD no recorre: la guarda de capacidad (10-12-2026, PENDIENTE 62).
+
+    Con PENDIENTE 54 la guarda mira las elevaciones activas de quien llama (`pam._activas_de`, con
+    `E.user_id == user.id`), y esa línea casaba con `MARCA_SOD_EN_LINEA`: toda ruta con `requiere_capacidad`
+    «alcanzaba» una regla SoD que no es suya. La guarda decide QUIÉN puede, no si pide y aprueba la misma persona."""
+    from app.core import deps
+    return {id(deps.requiere_capacidad), id(deps.RequiereCapacidad), id(deps.RequiereCapacidad.__call__)}
+
+
 def alcanza_sod(endpoint) -> bool:
-    vistas, frontera = set(), [endpoint]
+    vistas, frontera = _no_se_sigue(), [endpoint]
     for _ in range(PROFUNDIDAD + 1):
         siguiente = []
         for f in frontera:

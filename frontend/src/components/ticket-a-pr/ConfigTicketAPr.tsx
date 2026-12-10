@@ -17,7 +17,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { GitPullRequest, KeyRound, ListChecks, PlugZap, Shield, Trash2, Wallet } from 'lucide-react'
-import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, Textarea, EmptyState } from '../ui'
+import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, Textarea, EmptyState, EstadoDeError } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -348,7 +348,9 @@ function Costes() {
 }
 
 export default function ConfigTicketAPr(): JSX.Element {
-  const { data: vista, isLoading } = useQuery({ queryKey: CLAVES_TICKET_A_PR.config, queryFn: ticketAPrApi.config })
+  const { data: vista, isLoading, isError, error, refetch } = useQuery({ queryKey: CLAVES_TICKET_A_PR.config, queryFn: ticketAPrApi.config })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !vista) return <Spinner />
   return (
     <div className="u-stack-20">

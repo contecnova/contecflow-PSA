@@ -31,8 +31,8 @@ logger = logging.getLogger(__name__)
 
 #: F5: `en_espera` = vídeo o audio esperando su transcripción (`medios.py`); no cuenta como intento.
 ESTADOS = ("pendiente", "indexado", "sin_texto", "fallido", "en_espera")
-#: Aviso de la extracción de un medio aún sin transcribir (lo pone `fuentes/documento`).
-TRANSCRIPCION_PENDIENTE = "transcripcion_pendiente"
+#: Aviso de la extracción de un medio aún sin transcribir (definido en `extraer`, sin ciclo con `fuentes`).
+from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE  # noqa: E402
 
 
 def _ahora():

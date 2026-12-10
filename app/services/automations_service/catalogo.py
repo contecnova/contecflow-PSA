@@ -62,7 +62,9 @@ CATALOGO_DISPARADORES: dict[str, dict] = {
     "scheduled":                 {"category": "schedule", "fields": ["project_id", "weekday", "hour"],
                                   "schedule": True},
 }
-assert set(CATALOGO_DISPARADORES) == {t.value for t in TriggerType}
+# Coherencia del catálogo al importar (un `assert` desaparece con `python -O`).
+if set(CATALOGO_DISPARADORES) != {t.value for t in TriggerType}:
+    raise RuntimeError("automatizaciones: CATALOGO_DISPARADORES y TriggerType no coinciden")
 
 _SEVERIDADES = ["info", "warning", "critical"]
 _ROLES = ["admin", "pm", "team_lead", "hr", "employee"]
@@ -240,4 +242,6 @@ def check_conditions(conditions: Optional[dict], context: dict) -> bool:
     return C.cumple(C.desde_automatizacion(conditions), context)
 
 
-assert set(CATALOGO_ACCIONES) | set(_ALIAS) | {"conditional_branch"} == {a.value for a in ActionType}
+# Coherencia del catálogo al importar (un `assert` desaparece con `python -O`).
+if set(CATALOGO_ACCIONES) | set(_ALIAS) | {"conditional_branch"} != {a.value for a in ActionType}:
+    raise RuntimeError("automatizaciones: CATALOGO_ACCIONES y ActionType no coinciden")

@@ -694,7 +694,7 @@ def _cliente_de_quickbooks(config_dict: dict, nombre: Optional[str], correo: Opt
     if not nombre:
         return {"ok": False, "error": texto("int.externa.factura_sin_cliente")}
     literal = str(nombre).replace("\\", "\\\\").replace("'", "\\'")
-    r = _qb_request(config_dict, "GET", "/query?query=" + quote(f"select * from Customer where DisplayName = '{literal}'"))
+    r = _qb_request(config_dict, "GET", "/query?query=" + quote(f"select * from Customer where DisplayName = '{literal}'"))  # noqa: S608 - consulta de la API de QuickBooks (no SQL de la base), literal escapado arriba
     if not r["ok"]:
         return r
     encontrados = ((r["data"] or {}).get("QueryResponse") or {}).get("Customer") or []

@@ -17,6 +17,17 @@ def _amplio(t):
     return n in ("Exception", "BaseException")
 
 
+#: 10-12-2026 (PENDIENTE 62): funciones que reciben la excepción y siempre dejan rastro (log o raise; lo comprueba
+#: `test_los_delegados_dejan_rastro`). PENDIENTE 55 [A3] sacó a ellas los 71 `except` de métricas y OLAP que
+#: devolvían `[]` (ahora 503 con código) y los dos de la pregunta analítica (`logger.exception` + evento de fallo).
+DELEGADOS = {
+    "metrica_fallida": "services/metrics/_registro.py",
+    "_fallo": "services/olap/query_engine.py",
+    "_ev_sin_empezar": "services/analitica/pregunta/flujo.py",
+    "_ev_de_fallo": "services/analitica/pregunta/flujo.py",
+}
+
+
 def _deja_rastro(body):
     for nodo in ast.walk(ast.Module(body=body, type_ignores=[])):
         if isinstance(nodo, ast.Raise):
@@ -28,10 +39,22 @@ def _deja_rastro(body):
     return False
 
 
+def _delega(body):
+    return any(isinstance(n, ast.Call) and getattr(n.func, "id", None) in DELEGADOS
+               for n in ast.walk(ast.Module(body=body, type_ignores=[])))
+
+
 def test_ningun_except_amplio_silencioso():
     fuera = []
     for f in RAIZ.rglob("*.py"):
         for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
-            if isinstance(n, ast.ExceptHandler) and _amplio(n.type) and not _deja_rastro(n.body):
+            if isinstance(n, ast.ExceptHandler) and _amplio(n.type) and not (_deja_rastro(n.body) or _delega(n.body)):
                 fuera.append(f"{f.relative_to(RAIZ).as_posix()}:{n.lineno}")
     assert fuera == [], "except Exception sin log ni raise:\n" + "\n".join(fuera)
+
+
+def test_los_delegados_dejan_rastro():
+    for nombre, fichero in DELEGADOS.items():
+        arbol = ast.parse((RAIZ / fichero).read_text(encoding="utf-8"))
+        defs = [n for n in arbol.body if isinstance(n, ast.FunctionDef) and n.name == nombre]
+        assert len(defs) == 1 and _deja_rastro(defs[0].body), f"{fichero}:{nombre} no deja rastro"

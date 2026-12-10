@@ -71,7 +71,9 @@ export type PreguntaDelPortal = {
   created_at: string | null
 }
 
-/** Códigos de error de estas rutas (traducidos como `err_srv.<código>` en los 8 idiomas del portal). */
+/** Códigos de error de estas rutas (traducidos como `err_srv.<código>` en los 8 idiomas del portal).
+ *  PENDIENTE 70: paridad con el backend; la pantalla los pinta por su código y `gestorDocumentalF5.test`
+ *  exige su texto en los 8 idiomas (no es código muerto: es la lista que se vigila). */
 export const ERRORES_DEL_CONOCIMIENTO_DEL_PORTAL = [
   'conocimiento_limite_por_minuto', 'conocimiento_portal_desactivado', 'conocimiento_pregunta_vacia', 'conocimiento_tope_de_gasto',
 ] as const

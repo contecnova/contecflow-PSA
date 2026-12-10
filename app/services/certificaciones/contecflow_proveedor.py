@@ -101,8 +101,12 @@ def _huellas(rutas: list[str]) -> dict:
 
 def _version_del_codigo() -> Optional[str]:
     try:
+        import shutil
         import subprocess
-        r = subprocess.run(["git", "describe", "--tags", "--always", "--dirty"], cwd=RAIZ_REPO,
+        git = shutil.which("git")   # ruta completa (S607); sin git, no hay versión que leer
+        if not git:
+            return None
+        r = subprocess.run([git, "describe", "--tags", "--always", "--dirty"], cwd=RAIZ_REPO,
                            capture_output=True, text=True, timeout=5)
         return r.stdout.strip() or None
     except Exception:

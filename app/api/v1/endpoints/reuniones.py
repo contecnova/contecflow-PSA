@@ -30,6 +30,7 @@ from app.services.reuniones import config as cfg_mod
 from app.services.reuniones.transaccion import confirmar as _confirmar
 from app.services.reuniones import consultas, servicio
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, TextoId
 
 router = APIRouter()
 router_webhooks = APIRouter()
@@ -65,18 +66,18 @@ def _hacer(db: Session, funcion, *args, **kw):
 class ParticipanteIn(BaseModel):
     name: Optional[str] = Field(None, max_length=255)
     email: Optional[str] = Field(None, max_length=255)
-    user_id: Optional[str] = None
+    user_id: Optional[TextoId] = None
 
 
 class ReunionIn(BaseModel):
     title: Optional[str] = Field(None, max_length=255)
-    origin: str = Field("transcript", pattern=r"^(recording|transcript|upload)$")
-    source: Optional[str] = Field(None, pattern=r"^(microphone|tab)$")
+    origin: TextoCodigo = Field("transcript", pattern=r"^(recording|transcript|upload)$")
+    source: Optional[TextoCodigo] = Field(None, pattern=r"^(microphone|tab)$")
     transcript: Optional[str] = Field(None, max_length=2_000_000)
     platform: Optional[str] = Field(None, max_length=30)
-    project_id: Optional[str] = None
-    client_id: Optional[str] = None
-    meeting_date: Optional[str] = None
+    project_id: Optional[TextoId] = None
+    client_id: Optional[TextoId] = None
+    meeting_date: Optional[TextoCodigo] = None
     duration_min: Optional[int] = Field(None, ge=0, le=24 * 60)
     participants: List[ParticipanteIn] = []
     notice_confirmed: bool = False
@@ -84,35 +85,35 @@ class ReunionIn(BaseModel):
 
 class ReunionPatch(BaseModel):
     title: Optional[str] = Field(None, max_length=255)
-    project_id: Optional[str] = None
-    client_id: Optional[str] = None
+    project_id: Optional[TextoId] = None
+    client_id: Optional[TextoId] = None
 
 
 class SegmentoPatch(BaseModel):
     speaker: Optional[str] = Field(None, max_length=255)
-    user_id: Optional[str] = None
+    user_id: Optional[TextoId] = None
     apply_to_speaker: bool = False
 
 
 class ConsentimientoIn(BaseModel):
-    participant_id: Optional[str] = None
+    participant_id: Optional[TextoId] = None
     consents: bool
-    method: Optional[str] = Field(None, pattern=r"^(self|verbal|written)$")
+    method: Optional[TextoCodigo] = Field(None, pattern=r"^(self|verbal|written)$")
 
 
 class AccionPatch(BaseModel):
     description: Optional[str] = Field(None, max_length=4000)
-    assignee_id: Optional[str] = None
-    due_date: Optional[str] = None
+    assignee_id: Optional[TextoId] = None
+    due_date: Optional[TextoCodigo] = None
 
 
 class TareaIn(BaseModel):
-    project_id: Optional[str] = None
+    project_id: Optional[TextoId] = None
 
 
 class TareasIn(BaseModel):
-    action_ids: Optional[List[str]] = None
-    project_id: Optional[str] = None
+    action_ids: Optional[List[TextoId]] = None
+    project_id: Optional[TextoId] = None
 
 
 class PreguntaIn(BaseModel):
@@ -122,12 +123,12 @@ class PreguntaIn(BaseModel):
 class BotIn(BaseModel):
     meeting_url: UrlHttp = Field(..., max_length=1000)
     title: Optional[str] = Field(None, max_length=255)
-    join_at: Optional[str] = None
-    project_id: Optional[str] = None
+    join_at: Optional[TextoCodigo] = None
+    project_id: Optional[TextoId] = None
 
 
 class ImportarIn(BaseModel):
-    platform: str = Field(..., pattern=r"^(teams|zoom|meet)$")
+    platform: TextoCodigo = Field(..., pattern=r"^(teams|zoom|meet)$")
     reference: str = Field(..., min_length=3, max_length=1000)
 
 
@@ -140,7 +141,7 @@ class PreferenciasIn(BaseModel):
 
 class PersonaIn(BaseModel):
     email: Optional[str] = Field(None, max_length=255)
-    user_id: Optional[str] = None
+    user_id: Optional[TextoId] = None
 
 
 # ── Reuniones ─────────────────────────────────────────────────────────────────
@@ -148,7 +149,6 @@ class PersonaIn(BaseModel):
 @router.get("/meetings", summary="Reuniones visibles para mí")
 def listar(status: Optional[str] = None, project_id: Optional[str] = None, q: Optional[str] = None,
            db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("reuniones.usar"))):
-    from sqlalchemy import func
     from app.models.ai_chat import AIMeeting
     consulta = consultas.visibles(db, current_user)
     if status:

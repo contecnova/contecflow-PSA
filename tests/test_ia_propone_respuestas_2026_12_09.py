@@ -80,7 +80,8 @@ def test_proponer_en_un_uso_prohibido_no_llama_a_la_ia(db, monkeypatch):
 def test_vigilante_nadie_mas_usa_el_servicio_ni_tiene_rutas_de_ia():
     permitidos = {"app/services/formularios/ia_respuestas.py", "app/services/pir/ia.py", "app/services/pir/servicio.py",
                   "app/services/auditorias/ia.py", "app/services/auditorias/ejecucion.py"}
-    usan = {str(p.relative_to(RAIZ)) for p in (RAIZ / "app").rglob("*.py")
+    # 10-12-2026 (PENDIENTE 62): `as_posix()` para que las rutas casen también en Windows.
+    usan = {p.relative_to(RAIZ).as_posix() for p in (RAIZ / "app").rglob("*.py")
             if "ia_respuestas" in p.read_text(encoding="utf-8")}
     assert usan == permitidos, usan - permitidos
     from app.main import app
@@ -92,7 +93,7 @@ def test_vigilante_nadie_mas_usa_el_servicio_ni_tiene_rutas_de_ia():
             assert "/ia" not in r, r
     # Interfaz: el panel común solo en la ficha de PIR y en el ejecutor de auditorías.
     src = RAIZ / "frontend" / "src"
-    panel = {str(p.relative_to(src)) for p in src.rglob("*.tsx")
+    panel = {p.relative_to(src).as_posix() for p in src.rglob("*.tsx")
              if "RespuestasConIa" in p.read_text(encoding="utf-8") and p.name != "RespuestasConIa.tsx"
              and "__tests__" not in p.parts}
     assert panel == {"components/pir/FichaDePir.tsx", "components/auditorias/Ejecutor.tsx"}, panel

@@ -89,6 +89,8 @@ export interface AlmLicencia {
   purchase_date: string | null
   purchase_price: number | null
   annual_cost: number | null
+  /** Moneda de la cuota: la de su contrato; null sin contrato (= la de la empresa). */
+  currency: string | null
   cost_center_id: string | null
   project_id: string | null
   environment: string
@@ -576,6 +578,8 @@ export interface ClienteLicencia {
   expiry_date: string | null
   total_seats: number | null
   annual_cost: number | null
+  /** La de su contrato; null sin contrato (= la de la empresa). */
+  currency: string | null
   notes: string | null
   linked_at: string
 }
@@ -591,6 +595,7 @@ export interface ClienteContrato {
   reference: string | null
   status: string
   total_amount: number | null
+  currency: string | null
   start_date: string | null
   end_date: string | null
   linked_at: string | null

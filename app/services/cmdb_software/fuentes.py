@@ -105,7 +105,7 @@ def sincronizar_osv(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> No
                      timeout=conf["timeout_seconds"])
         r.queries += 1
         pendientes = []
-        for purl, res in zip(lote, resp.get("results") or []):
+        for purl, res in zip(lote, resp.get("results") or [], strict=False):
             ids_vistos.update(v["id"] for v in res.get("vulns") or [] if v.get("id"))
             if res.get("next_page_token"):
                 pendientes.append((purl, res["next_page_token"]))
@@ -117,7 +117,7 @@ def sincronizar_osv(db: Session, org, conf: dict, r: VulnerabilitySyncRun) -> No
                          timeout=conf["timeout_seconds"])
             r.queries += 1
             siguientes = []
-            for (purl, _), res in zip(pendientes, resp.get("results") or []):
+            for (purl, _), res in zip(pendientes, resp.get("results") or [], strict=False):
                 ids_vistos.update(v["id"] for v in res.get("vulns") or [] if v.get("id"))
                 if res.get("next_page_token"):
                     siguientes.append((purl, res["next_page_token"]))

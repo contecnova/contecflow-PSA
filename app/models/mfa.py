@@ -242,7 +242,7 @@ class Budget(Base):
     # Revisión 2026-11 (preparar en profundidad)
     area_id     = Column(String(36), ForeignKey("areas.id", ondelete="SET NULL"), nullable=True, index=True)
     padre_id    = Column(String(36), nullable=True, index=True)   # el presupuesto (origen) que consume: área > departamento > proyecto
-    techo       = Column(Float, nullable=True)                   # lo que pueden sumar los presupuestos hijos
+    techo       = Column(Money, nullable=True)                   # lo que pueden sumar los presupuestos hijos
     responsable_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     campana_id  = Column(String(36), ForeignKey("budget_campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
     escenario   = Column(String(40), nullable=False, default="base", server_default="base")
@@ -285,7 +285,7 @@ class BudgetLine(Base):
     dedicacion_pct = Column(Float, nullable=True)       # personal por coste cargado: % de dedicación
     fecha_alta  = Column(Date, nullable=True)           # vacante: cuándo se incorpora
     pais        = Column(String(2), nullable=True)      # vacante: país (cargas sociales)
-    salario_anual = Column(Float, nullable=True)        # vacante: bruto anual
+    salario_anual = Column(Money, nullable=True)        # vacante: bruto anual
     justificacion = Column(Text, nullable=True)
 
     budget = relationship("Budget", back_populates="lines")

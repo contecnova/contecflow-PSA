@@ -169,6 +169,8 @@ function CRFormModal({ cr, projectId, onClose }: { cr?: SolicitudDeCambio | null
 
 function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; projectId: string | number; onClose: () => void }) {
   const t = useAppT()
+  // El impacto se da en la moneda de la empresa (el formulario lo pide con su símbolo).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const idPrefix = useId()
   const toast = useToast()
   const qc = useQueryClient()
@@ -197,7 +199,7 @@ function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; proj
         <div className="chg-review-grid">
           {[
             { key: 'impact', label: t('changes.impact'), value: <span className="chg-tone" style={tone(impact.color)}>{t(impact.labelKey)}</span> },
-            { key: 'cost', label: t('changes.extra_cost'), value: cr.cost_impact ? fmtCurrency(cr.cost_impact) : '—' },
+            { key: 'cost', label: t('changes.extra_cost'), value: cr.cost_impact ? fmtCurrency(cr.cost_impact, monedaEmpresa) : '—' },
             { key: 'days', label: t('changes.extra_days'), value: cr.schedule_impact_days ? t('changes.plus_days', { n: cr.schedule_impact_days }) : '—' },
           ].map(({ key, label, value }) => (
             <div key={key} className="chg-review-cell">
@@ -337,6 +339,7 @@ function CABBoard() {
 
 export default function ChangesPage(): JSX.Element {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
 
   const { puede } = useAuth()
@@ -419,7 +422,7 @@ export default function ChangesPage(): JSX.Element {
               <KpiCard label={t('changes.stat_total')} value={summary.total ?? 0} icon={<ArrowLeftRight />} />
               <KpiCard label={t('changes.stat_pending')} value={summary.pending ?? 0} warning={(summary.pending ?? 0) > 0} icon={<Hourglass />} />
               <KpiCard label={t('changes.stat_approved')} value={summary.approved ?? 0} icon={<Check />} />
-              <KpiCard label={t('changes.extra_cost')} value={fmtCurrency(summary.total_cost_impact)} danger={Number(summary.total_cost_impact ?? 0) > 0} icon={<Coins />} />
+              <KpiCard label={t('changes.extra_cost')} value={fmtCurrency(summary.total_cost_impact, monedaEmpresa)} danger={Number(summary.total_cost_impact ?? 0) > 0} icon={<Coins />} />
               <KpiCard label={t('changes.extra_days')} value={t('changes.plus_days', { n: summary.total_schedule_impact ?? 0 })} danger={Number(summary.total_schedule_impact ?? 0) > 0} icon={<CalendarClock />} />
             </div>
           )}
@@ -444,7 +447,7 @@ export default function ChangesPage(): JSX.Element {
                         <p className="chg-cr__desc">{cr.description}</p>
                         <div className="chg-facts chg-facts--wide">
                           <span className="chg-tone chg-fact" style={tone(impact.color)}><Zap size={14} aria-hidden="true" />{t(impact.labelKey)}</span>
-                          {cr.cost_impact && <span className="u-danger chg-fact"><Coins size={14} aria-hidden="true" />+{fmtCurrency(cr.cost_impact)}</span>}
+                          {cr.cost_impact && <span className="u-danger chg-fact"><Coins size={14} aria-hidden="true" />+{fmtCurrency(cr.cost_impact, monedaEmpresa)}</span>}
                           {cr.schedule_impact_days && <span className="u-warning chg-fact"><CalendarClock size={14} aria-hidden="true" />{t('changes.plus_days', { n: cr.schedule_impact_days })}</span>}
                           {cr.requester_name && <span className="u-text2 chg-fact"><User size={14} aria-hidden="true" />{cr.requester_name}</span>}
                         </div>
@@ -490,7 +493,7 @@ export default function ChangesPage(): JSX.Element {
                       <div className="chg-cr__title">{cr.title}</div>
                       <div className="chg-facts chg-facts--wide">
                         <span className="chg-tone" style={tone(impact.color)}>{t(impact.labelKey)}</span>
-                        {cr.cost_impact && <span className="u-danger">+{fmtCurrency(cr.cost_impact)}</span>}
+                        {cr.cost_impact && <span className="u-danger">+{fmtCurrency(cr.cost_impact, monedaEmpresa)}</span>}
                         {cr.schedule_impact_days && <span className="u-warning">{t('changes.plus_days', { n: cr.schedule_impact_days })}</span>}
                       </div>
                     </div>

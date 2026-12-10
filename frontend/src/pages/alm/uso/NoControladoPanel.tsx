@@ -11,6 +11,7 @@ import { etiquetaCodigo } from '../../../i18n/etiquetaCodigo'
 import { almUsoApi } from '../../../services/api/almUso'
 import type { CandidatoNoControlado } from '../../../services/api/almUso'
 import { fmtCurrency, fmtDate } from '../../../utils/helpers'
+import { useFormatoMoneda } from '../../../hooks/useFormatoMoneda'
 import { nombreDeFuente, useErrorDeUso } from './comun'
 
 const METRICAS = ['named_user', 'device', 'concurrent', 'volume', 'site']
@@ -53,6 +54,7 @@ function Alta({ c, onClose }: { c: CandidatoNoControlado; onClose: () => void })
 
 export default function NoControladoPanel() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const fallo = useErrorDeUso()
   const qc = useQueryClient()
@@ -73,7 +75,7 @@ export default function NoControladoPanel() {
     ) },
     { key: 'usuarios', label: t('alm_uso.personas') },
     { key: 'dispositivos', label: t('alm_uso.equipos') },
-    { key: 'importe', label: t('alm_uso.gasto'), render: (_v, c) => c.importe == null ? '—' : fmtCurrency(c.importe, c.moneda ?? undefined) },
+    { key: 'importe', label: t('alm_uso.gasto'), render: (_v, c) => c.importe == null ? '—' : fmtCurrency(c.importe, c.moneda || monedaEmpresa) },
     { key: 'ultima_vez', label: t('alm_uso.ultima_vez'), render: (_v, c) => fmtDate(c.ultima_vez) },
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, c) => (
       <div className="almu-acciones">
@@ -100,7 +102,7 @@ export default function NoControladoPanel() {
         <div className="ds-grid-stats almu-kpis">
           <KpiCard icon={<PackageSearch />} label={t('alm_uso.kpi_candidatos')} value={data.items.length} warning={data.items.length > 0}
             sub={t('alm_uso.minimo_apariciones', { n: data.minimo })} />
-          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_gasto_no_controlado')} value={fmtCurrency(data.importe_total, data.moneda)} />
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_gasto_no_controlado')} value={fmtCurrency(data.importe_total, data.moneda || monedaEmpresa)} />
         </div>
       )}
       <div className="u-row-between almu-barra">

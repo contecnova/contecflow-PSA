@@ -51,7 +51,7 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
             if f["estado_matriz"] in ("no_cumple", "caducado") and len(carencias) < 50:
                 carencias.append({"programa": p.codigo, "fila_id": f["id"], "control": f["control"],
                                   "titulo": f["titulo"], "estado": f["estado_matriz"]})
-    for m, d in por_norma.items():
+    for d in por_norma.values():
         aplicables = sum(v for k, v in d.items() if k != "no_aplica")
         d["avance"] = round(100 * d["cumple"] / aplicables, 1) if aplicables else None
     limite = hoy() + timedelta(days=int(cfg.aviso_certificado_dias or 90))

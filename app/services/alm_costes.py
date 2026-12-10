@@ -142,7 +142,7 @@ def _tramos(desde: date, hasta: date, puntos: Iterable[Optional[date]]):
         if p is not None and desde < p <= hasta:
             cortes.add(p)
     orden = sorted(cortes)
-    return list(zip(orden, orden[1:]))
+    return list(zip(orden, orden[1:], strict=False))
 
 
 def _fin_real(a: ALMAsignacion) -> Optional[date]:
@@ -198,7 +198,7 @@ def _reparto_de_contratos(contratos: Iterable[ALMContract]) -> tuple[dict, dict]
         if sin_cuota and resto > 0:
             pesos = [max(1, lic.total_seats or 1) for lic in sin_cuota]
             total = float(sum(pesos))
-            for lic, peso in zip(sin_cuota, pesos):
+            for lic, peso in zip(sin_cuota, pesos, strict=False):
                 por_licencia[lic.id] = resto * peso / total
         elif resto > 0:
             sobrante[c.id] = resto

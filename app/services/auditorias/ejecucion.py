@@ -55,7 +55,7 @@ from app.services.auditorias.nucleo import (
 from app.services.auditorias.sincronizacion import registrar_sincronizacion
 from app.services.formularios import esquema
 from app.services.formularios.evaluar import evaluar as _evaluar
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_de_quien_pide
 
 CONCLUSIONES = ("favorable", "con_condiciones", "desfavorable")
 #: Estados en los que la auditoría aún se planifica (se puede editar la cabecera).
@@ -270,7 +270,8 @@ def _enlaces_in_situ(db: Session, a: AudAuditoria) -> dict:
     derivadas = db.query(AudAuditoria).filter(AudAuditoria.organization_id == a.organization_id,
                                               AudAuditoria.origen_auditoria_id == a.id).order_by(
         AudAuditoria.created_at).all()
-    ser = (lambda x: {"id": x.id, "codigo": x.codigo, "titulo": x.titulo, "estado": x.estado})
+    def ser(x):
+        return {"id": x.id, "codigo": x.codigo, "titulo": x.titulo, "estado": x.estado}
     return {"origen_auditoria": ser(origen) if origen is not None and origen.organization_id == a.organization_id
             else None, "auditorias_in_situ": [ser(x) for x in derivadas]}
 
@@ -521,7 +522,7 @@ def nueva(db: Session, usuario, datos: dict, *, familias: Optional[tuple] = None
     v = _version_para(db, org, datos, t)
     a = AudAuditoria(organization_id=org, origen=ORIGEN_MODULO, codigo=siguiente_codigo(db, AudAuditoria, org, "AUD"),
                      tipo=t.clave, version_id=v.id, estado="planificada", creado_por=usuario.id,
-                     responsable_id=usuario.id, idioma="es")
+                     responsable_id=usuario.id, idioma=idioma_de_quien_pide(db, usuario))  # PENDIENTE 64
     if externo:
         a.ejecutor_externo, a.externo_objeto_id = externo["ejecutor"], externo["objeto_id"]
     _aplicar(db, usuario, a, {k: v_ for k, v_ in datos.items() if k not in ("tipo", "version_id", "plantilla_id")})

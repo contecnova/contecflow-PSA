@@ -61,7 +61,11 @@ def _familia(proveedor: str | None) -> str:
 
 def soporta_herramientas(proveedor: str | None) -> bool:
     """¿Puede este proveedor ejecutar acciones, y no sólo redactar?"""
-    return bool((proveedor or "").strip()) and _familia(proveedor) in CON_HERRAMIENTAS
+    # 10-12-2026 (PENDIENTE 62): `familia_de` trata un tipo desconocido como OpenAI (sirve para LLAMARLO), pero
+    # prometer que ejecuta acciones sin saberlo sería mentir: solo los del catálogo con familia comprobada.
+    from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
+    clave = (proveedor or "").strip().lower()
+    return bool(clave) and clave in PROVIDER_CATALOG and _familia(clave) in CON_HERRAMIENTAS
 
 
 @dataclass

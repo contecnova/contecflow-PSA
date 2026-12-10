@@ -2,11 +2,12 @@
 from typing import Optional
 
 from pydantic import BaseModel, Field
+from app.core.topes_de_texto import TextoId
 
 
 class PreguntaIn(BaseModel):
     pregunta: str = Field(..., min_length=1, max_length=4000)
-    documento_ids: Optional[list[str]] = Field(default=None, max_length=200)
+    documento_ids: Optional[list[TextoId]] = Field(default=None, max_length=200)
     carpeta_id: Optional[str] = Field(default=None, max_length=36)
 
 

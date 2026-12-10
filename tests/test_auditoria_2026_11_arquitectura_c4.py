@@ -201,7 +201,9 @@ ESPERAS_PERMITIDAS = {
     # `_thumbnails`, `_transcription` y `whisper_local_stt` (1 cada uno), que estaban por eso.
     # 23-11-2026 (del ticket al PR): la CLI de Docker en local (version, preparar el
     # espacio, proxy, create, kill, exportar, limpiar), no una llamada de red.
-    "app/services/ticket_a_pr/sandbox.py": (7, "subproceso local (docker CLI)"),
+    # 10-12-2026 (PENDIENTE 62): 13 medidas, todas `_correr` (la CLI de Docker en local): PENDIENTE 44 (proxy con
+    # inspección TLS: copiar la CA) y 46 (limpieza de restos: listar, inspeccionar y borrar) añadieron 6.
+    "app/services/ticket_a_pr/sandbox.py": (13, "subproceso local (docker CLI)"),
 }
 
 HOSTS = ("graph.microsoft.com", "login.microsoftonline.com", "api.openai.com", "api.anthropic.com",

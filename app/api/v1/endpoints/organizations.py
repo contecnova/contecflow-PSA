@@ -29,6 +29,8 @@ from app.schemas.auth_payloads import (
     AssignUserOrgIn,
 )
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.topes_de_texto import TextoId, TextoLargo, TextoNombre, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -61,18 +63,18 @@ def list_organizations(
 
 
 class OrgCreate(BaseModel):
-    name: str
-    slug: str
-    plan: str = "starter"
+    name: str = Field(max_length=largo_de_columna("organizations.name"))
+    slug: str = Field(max_length=largo_de_columna("organizations.slug"))
+    plan: str = Field("starter", max_length=largo_de_columna("organizations.plan"))
     # Sin valor: ajustes de plataforma ORG_DEFAULT_MAX_USERS / ORG_DEFAULT_MAX_PROJECTS (25 / 100).
     max_users: Optional[int] = None
     max_projects: Optional[int] = None
-    admin_email: Optional[str] = None
-    admin_name: Optional[str] = None
-    domain: Optional[str] = None
-    timezone: str = settings.DEFAULT_TIMEZONE
-    locale: str = settings.DEFAULT_LANGUAGE
-    primary_color: Optional[str] = None
+    admin_email: Optional[str] = Field(None, max_length=largo_de_columna("organizations.admin_email"))
+    admin_name: Optional[TextoNombre] = None
+    domain: Optional[str] = Field(None, max_length=largo_de_columna("organizations.domain"))
+    timezone: str = Field(settings.DEFAULT_TIMEZONE, max_length=largo_de_columna("organizations.timezone"))
+    locale: str = Field(settings.DEFAULT_LANGUAGE, max_length=largo_de_columna("organizations.locale"))
+    primary_color: Optional[str] = Field(None, max_length=largo_de_columna("organizations.primary_color"))
 
 
 class OrgUpdate(BaseModel):
@@ -81,19 +83,19 @@ class OrgUpdate(BaseModel):
     El servicio `_orgs.update_organization` ya tenía un whitelist de campos —
     este schema lo hace explícito en el contrato API y previene mass-assignment.
     """
-    name: Optional[str] = None
-    plan: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("organizations.name"))
+    plan: Optional[str] = Field(None, max_length=largo_de_columna("organizations.plan"))
     max_users: Optional[int] = None
     max_projects: Optional[int] = None
     is_active: Optional[bool] = None
-    admin_email: Optional[str] = None
-    timezone: Optional[str] = None
-    locale: Optional[str] = None
-    primary_color: Optional[str] = None
-    logo_url: EnlaceSeguro = None
+    admin_email: Optional[str] = Field(None, max_length=largo_de_columna("organizations.admin_email"))
+    timezone: Optional[str] = Field(None, max_length=largo_de_columna("organizations.timezone"))
+    locale: Optional[str] = Field(None, max_length=largo_de_columna("organizations.locale"))
+    primary_color: Optional[str] = Field(None, max_length=largo_de_columna("organizations.primary_color"))
+    logo_url: EnlaceSeguro = Field(None, max_length=largo_de_columna("organizations.logo_url"))
     require_mfa: Optional[bool] = None
-    domain: Optional[str] = None
-    suspension_reason: Optional[str] = None
+    domain: Optional[str] = Field(None, max_length=largo_de_columna("organizations.domain"))
+    suspension_reason: Optional[TextoLargo] = None
 
 
 @router.post("/organizations", summary="Crear nueva organización (tenant)")
@@ -163,12 +165,12 @@ def assign_user_to_org(
 # ── Revision multitenant 2026-11: baja definitiva y «entrar como» ────────────
 
 class MotivoIn(BaseModel):
-    reason: str
+    reason: TextoLargo
 
 
 class EntrarComoIn(BaseModel):
-    user_id: str
-    reason: str
+    user_id: TextoId
+    reason: TextoLargo
 
 
 def _org_o_404(db: Session, org_id: str):

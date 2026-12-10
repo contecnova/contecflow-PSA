@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session
 
 from app.services.analitica.ajustes import empresa_valida, limites
 from app.services.analitica.metricas.modelo import MetricQuery
+from app.services.formato_regional import idioma_en_curso
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -93,8 +94,9 @@ def legible(db: Session, usuario, org: str, idioma: str, respuesta: dict, *, met
 
 def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *, org_id: Optional[str] = None,
                       canal: str = "api", preferencia: str = "auto", frescura_max_min: Optional[int] = None,
-                      pregunta: Optional[str] = None, idioma: str = "es",
+                      pregunta: Optional[str] = None, idioma: Optional[str] = None,
                       conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.catalogo.repositorio import esquema_de
     from app.services.analitica.gobierno.alcance import alcance_de, capacidades
     from app.services.analitica.gobierno.auditoria import registrar
@@ -182,8 +184,9 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
 
 def ejecutar_sql(db: Session, usuario, sql: str, *, org_id: Optional[str] = None, canal: str = "api",
                  pregunta: Optional[str] = None, preferencia: str = "auto", frescura_max_min: Optional[int] = None,
-                 idioma: str = "es", conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
+                 idioma: Optional[str] = None, conversacion_id: Optional[str] = None, presentar: bool = True) -> dict:
     """SQL libre (D3): solo si la empresa lo permite; SIEMPRE por la política (lectura en dialecto PostgreSQL)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.core.codigos_de_error import error
     from app.services.analitica.catalogo.repositorio import esquema_de
     from app.services.analitica.gobierno.alcance import alcance_de, capacidades
@@ -274,7 +277,7 @@ def recibo(db: Session, usuario, recibo_id: str, *, verificar: bool = False, org
 # ── Contrato F2: pregunta en lenguaje natural (docs/MOTOR_ANALITICO.md §11) ──
 
 def preguntar(db: Session, usuario, pregunta: str, *, org_id: Optional[str] = None, conversacion_id: Optional[str] = None,
-              aclaraciones: Optional[list] = None, canal: str = "pantalla", idioma: str = "es",
+              aclaraciones: Optional[list] = None, canal: str = "pantalla", idioma: Optional[str] = None,
               preferencia: str = "auto", frescura_max_min: Optional[int] = None,
               sin_aclarar: bool = False) -> dict:
     """Pregunta → (aclaración) → métrica certificada o SQL validado → verificación → respuesta.
@@ -283,6 +286,7 @@ def preguntar(db: Session, usuario, pregunta: str, *, org_id: Optional[str] = No
     `ErrorDeDominio` con su código. Lo usan la API (`POST /analitica/preguntar`) y, en F4,
     Nexus (`canal="nexus"`) y MCP (`canal="mcp"`).
     """
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.pregunta import flujo
     return flujo.preguntar(db, usuario, _org_de(usuario, org_id), pregunta, conversacion_id=conversacion_id,
                            aclaraciones=aclaraciones, canal=canal, idioma=idioma, preferencia=preferencia,
@@ -297,8 +301,9 @@ def preguntar_eventos(db: Session, usuario, pregunta: str, *, org_id: Optional[s
 
 def explicar_cambio(db: Session, usuario, clave: str, periodo_a: dict, periodo_b: dict, *,
                     dimension: Optional[str] = None, org_id: Optional[str] = None, canal: str = "api",
-                    idioma: str = "es", preferencia: str = "auto") -> dict:
+                    idioma: Optional[str] = None, preferencia: str = "auto") -> dict:
     """«¿Por qué ha cambiado?»: la métrica en dos periodos y el aporte de cada valor de la dimensión."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.explicar import cambio
     return cambio.explicar(db, usuario, clave, periodo_a, periodo_b, dimension=dimension, org_id=org_id,
                            canal=canal, idioma=idioma, preferencia=preferencia)
@@ -314,8 +319,9 @@ def conversacion(db: Session, usuario, conversacion_id: str, *, org_id: Optional
     return conv.ver(db, usuario, _org_de(usuario, org_id), conversacion_id)
 
 
-def crear_conversacion(db: Session, usuario, *, titulo: str = "", canal: str = "pantalla", idioma: str = "es",
+def crear_conversacion(db: Session, usuario, *, titulo: str = "", canal: str = "pantalla", idioma: Optional[str] = None,
                        org_id: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.pregunta import conversaciones as conv
     c = conv.crear(db, usuario, _org_de(usuario, org_id), titulo=titulo, canal=canal, idioma=idioma)
     db.commit()
@@ -376,8 +382,9 @@ def _serie_de_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
 
 
 def proyectar(db: Session, usuario, clave: str, consulta: MetricQuery, *, horizonte: int = 6, metodo: str = "holt",
-              org_id: Optional[str] = None, canal: str = "api", idioma: str = "es") -> dict:
+              org_id: Optional[str] = None, canal: str = "api", idioma: Optional[str] = None) -> dict:
     """Previsión de una métrica (serie por mes si no se pide grano) con el cálculo único del motor."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.explicar import proyeccion
     r, etiquetas, valores = _serie_de_metrica(db, usuario, clave, consulta, org_id=org_id, canal=canal,
                                               idioma=idioma, pregunta=f"proyectar {clave}")
@@ -389,8 +396,9 @@ def proyectar(db: Session, usuario, clave: str, consulta: MetricQuery, *, horizo
 
 
 def anomalias(db: Session, usuario, clave: str, consulta: MetricQuery, *, metodo: str = "auto", umbral: float = 2.5,
-              org_id: Optional[str] = None, canal: str = "api", idioma: str = "es") -> dict:
+              org_id: Optional[str] = None, canal: str = "api", idioma: Optional[str] = None) -> dict:
     """Anomalías de la serie de una métrica con el cálculo único del motor; cada una dice su periodo."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.explicar import anomalias as calculo
     r, etiquetas, valores = _serie_de_metrica(db, usuario, clave, consulta, org_id=org_id, canal=canal,
                                               idioma=idioma, pregunta=f"anomalias {clave}")

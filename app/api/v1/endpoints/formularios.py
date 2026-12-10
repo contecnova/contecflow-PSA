@@ -17,6 +17,7 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.formularios import bancos, desde_norma, plantillas, traduccion
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
 
@@ -33,7 +34,7 @@ class PlantillaIn(BaseModel):
     descripciones: Optional[dict[str, str]] = None
     uso: Optional[str] = Field(None, max_length=30)
     familia: Optional[str] = Field(None, max_length=30)
-    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    idiomas: Optional[list[TextoCodigo]] = Field(None, max_length=10)
     contenido: Optional[dict[str, Any]] = None
 
 
@@ -56,7 +57,7 @@ class NuevaVersionIn(BaseModel):
 
 class VersionIn(BaseModel):
     secciones: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
-    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    idiomas: Optional[list[TextoCodigo]] = Field(None, max_length=10)
     notas_cambio: Optional[str] = Field(None, max_length=2000)
 
 
@@ -65,7 +66,7 @@ class PublicarIn(BaseModel):
 
 
 class TraducirIn(BaseModel):
-    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    idiomas: Optional[list[TextoCodigo]] = Field(None, max_length=10)
     usar_servicio: bool = False
     sobrescribir: bool = False
 

@@ -8,6 +8,7 @@ import { useAppT } from '../../../i18n/AppLangContext'
 import { almUsoApi } from '../../../services/api/almUso'
 import type { UsoDeAsignacion, UsoDeEquipo, UsoDeLicencia } from '../../../services/api/almUso'
 import { fmtCurrency, fmtDate, fmtDateTime } from '../../../utils/helpers'
+import { useFormatoMoneda } from '../../../hooks/useFormatoMoneda'
 import { Estado, FiabilidadBadge, nombreDeFuente } from './comun'
 
 function DetalleDeLicencia({ licencia }: { licencia: UsoDeLicencia }) {
@@ -103,6 +104,7 @@ function TablaDeEquipos() {
 export default function UsoPanel() {
   // 23-11-2026 (A4 del 04b): las fuentes se configuran en /settings/alm-fuentes; aquí solo el aviso.
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const [vista, setVista] = useState('licencias')
   const panel = useQuery({ queryKey: ['alm-uso-panel'], queryFn: () => almUsoApi.panel() })
   const licencias = useQuery({ queryKey: ['alm-uso-licencias'], queryFn: () => almUsoApi.licencias() })
@@ -124,7 +126,7 @@ export default function UsoPanel() {
           <KpiCard icon={<Ban />} label={t('alm_uso.estado.sin_uso')} value={p.sin_uso} danger />
           <KpiCard icon={<CircleHelp />} label={t('alm_uso.estado.sin_datos')} value={p.sin_datos}
             sub={t('alm_uso.kpi_sin_datos_sub')} />
-          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_coste_sin_uso')} value={fmtCurrency(p.coste_anual_sin_uso, p.moneda)}
+          <KpiCard icon={<Coins />} label={t('alm_uso.kpi_coste_sin_uso')} value={fmtCurrency(p.coste_anual_sin_uso, p.moneda || monedaEmpresa)}
             sub={t('alm_uso.kpi_coste_sin_uso_sub')} danger={p.coste_anual_sin_uso > 0} />
           <KpiCard icon={<RefreshCw />} label={t('alm_uso.kpi_fuentes')} value={p.fuentes_activas}
             sub={p.fuentes_con_error ? t('alm_uso.kpi_fuentes_error', { n: p.fuentes_con_error })

@@ -61,8 +61,9 @@ def enviar(db: Session, ahora: datetime | None = None) -> int:
         resto = len(pendientes) - maximo
         from app.services.textos_de_salida import texto_para
 
-        def _t(clave, **p):
-            return texto_para(db, clave, user_id=usuario.id, org_id=usuario.organization_id, **p)
+        def _t(clave, _u=usuario, **p):
+            # `_u` fija la persona de esta vuelta (B023: el cierre no puede leer la variable del bucle).
+            return texto_para(db, clave, user_id=_u.id, org_id=_u.organization_id, **p)
         cuerpo = (f"<p>{_t('avisos.resumen.cuerpo', n=len(pendientes))}</p><ul>{filas}</ul>"
                   + (f"<p>{_t('avisos.resumen.resto', resto=resto)}</p>" if resto > 0 else "")
                   + f'<p><a href="{settings.FRONTEND_URL}/inbox">{_t("avisos.resumen.abrir")}</a></p>')

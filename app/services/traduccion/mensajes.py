@@ -157,7 +157,7 @@ def _de_plantilla(m: Mensaje, destino: str, salida: list) -> bool:
         campos = ("title", "description")
     if texto is None:
         return False
-    for campo, valor in zip(campos, texto):
+    for campo, valor in zip(campos, texto, strict=False):
         if normalizar(m.idioma) == destino:
             salida.append(_salida(m, campo, status=MISMO_IDIOMA, text=None, target_language=destino))
         else:
@@ -232,7 +232,7 @@ def traducir_mensajes(db: Session, usuario, items: list[dict], destino: Optional
     for (org_id, canal), lista in pendientes.items():
         resultados = traducir(db, org_id, [m.campos[c] for m, c in lista], destino_n, canal=canal,
                               origenes=[m.idioma for m, _ in lista], user_id=usuario.id)
-        for (m, campo), r in zip(lista, resultados):
+        for (m, campo), r in zip(lista, resultados, strict=False):
             salida.append(_anotar_resultado(db, usuario, org_id, m, campo, r, destino_n))
     db.commit()
     return {"target_language": destino_n, "enabled": ajustes.habilitada(db, usuario.organization_id),

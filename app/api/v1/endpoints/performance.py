@@ -41,6 +41,7 @@ from app.models.user import UserRole
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter(tags=["Performance Reviews"])
 
@@ -180,7 +181,7 @@ class CuestionarioIn(BaseModel):
 class TraducirCuestionarioIn(BaseModel):
     preguntas: list[dict] = Field(default_factory=list, max_length=1000)
     origen: Optional[str] = Field(None, max_length=5)
-    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    idiomas: Optional[list[TextoCodigo]] = Field(None, max_length=10)
     usar_servicio: bool = False
 
 

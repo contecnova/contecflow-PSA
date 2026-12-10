@@ -96,5 +96,3 @@ export const queryKeys = {
     badges: (): QueryKey => ['notifications', 'badges'] as const,
   },
 } as const
-
-export type QueryKeysFactory = typeof queryKeys

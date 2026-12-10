@@ -85,7 +85,7 @@ def _encaja_reparto(tipo: str, y: list, columnas: list, filas: list) -> bool:
         return False
     if tipo == "pie_chart" and len(filas) > MAX_PORCIONES:
         return False
-    return not (tipo == "funnel_chart" and any(a < b for a, b in zip(valores, valores[1:])))
+    return not (tipo == "funnel_chart" and any(a < b for a, b in zip(valores, valores[1:], strict=False)))
 
 
 def _encaja_cartesiano(tipo: str, x: str, y: list, z: Optional[str], columnas: list, filas: list,

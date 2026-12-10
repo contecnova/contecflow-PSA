@@ -16,6 +16,7 @@ from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor, puede_gestionar
 from app.services.demanda.motor import (acciones_posibles, datos_de, estado_del_plazo, estados_de_la_ronda,
                                         flujo_de, horas_efectivas, jload)
+from app.services.formato_regional import idioma_en_curso
 
 
 def _nombres_de_usuario(db: Session, ids: set) -> dict:
@@ -26,7 +27,8 @@ def _nombres_de_usuario(db: Session, ids: set) -> dict:
     return {u.id: u.full_name for u in db.query(User).filter(User.id.in_(ids)).all()}
 
 
-def resumen(db: Session, req, idioma: str = "es", cache: Optional[dict] = None) -> dict:
+def resumen(db: Session, req, idioma: Optional[str] = None, cache: Optional[dict] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandRequestType
     from app.models.project import Project
     cache = cache if cache is not None else {}
@@ -140,7 +142,8 @@ def _fases(db: Session, req, actor: Actor, defn: dict, idioma: str) -> list[dict
     return fases
 
 
-def detalle(db: Session, req, actor: Actor, idioma: str = "es") -> dict:
+def detalle(db: Session, req, actor: Actor, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandComment, DemandFieldVersion, DemandTransition
     from app.services.demanda.expediente import campos_editables, es_solicitante, puede_editar_como_solicitante
     cliente = actor.kind == "client"

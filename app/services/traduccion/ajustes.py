@@ -81,6 +81,7 @@ def idiomas_de_la_kb(db: Session, org_id: Optional[str]) -> list[str]:
 
 
 def idioma_por_defecto(db: Session, org_id: Optional[str]) -> str:
-    """El idioma de la empresa (`DEFAULT_LANGUAGE`), normalizado; `es` si no hay."""
-    from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR, normalizar
-    return normalizar(_ss().get_runtime_str(db, "DEFAULT_LANGUAGE", org_id)) or IDIOMAS_DE_OPERADOR[0]
+    """El idioma de la empresa (`DEFAULT_LANGUAGE`), normalizado; si no hay, el de la instalación (PENDIENTE 64)."""
+    from app.services.formato_regional import IDIOMA_DE_RESPALDO
+    from app.services.traduccion.idiomas import normalizar
+    return normalizar(_ss().get_runtime_str(db, "DEFAULT_LANGUAGE", org_id)) or IDIOMA_DE_RESPALDO

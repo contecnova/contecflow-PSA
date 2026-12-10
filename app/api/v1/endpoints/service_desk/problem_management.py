@@ -19,36 +19,37 @@ from app.core.errores import ErrorDeDominio
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo, largo_de_columna
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
 class ProblemCorrelationIn(BaseModel):
-    ticket_ids: list[str] = Field(..., min_length=2)
+    ticket_ids: list[TextoId] = Field(..., min_length=2)
     category: str = Field('recurrent_incidents', min_length=2, max_length=120)
     priority: str = Field('p2_high', min_length=2, max_length=20)
     auto_rca: bool = True
 
 
 class LinkIncidentsIn(BaseModel):
-    ticket_ids: list[str] = Field(..., min_length=1)
+    ticket_ids: list[TextoId] = Field(..., min_length=1)
 
 
 class ProblemToChangeIn(BaseModel):
-    change_type: str = Field('normal', pattern='^(standard|normal|emergency)$')
-    planned_start: Optional[str] = None
-    planned_end: Optional[str] = None
+    change_type: TextoCodigo = Field('normal', pattern='^(standard|normal|emergency)$')
+    planned_start: Optional[TextoCodigo] = None
+    planned_end: Optional[TextoCodigo] = None
 
 
 class PromoteToKEDBIn(BaseModel):
-    workaround: Optional[str] = None
+    workaround: Optional[TextoLargo] = None
     review_days: Optional[int] = Field(None, ge=7, le=365)  # sin valor: KEDB_DEFAULT_REVIEW_DAYS de la empresa
     auto_kb: bool = True
 
 
 class ApproveRCAIn(BaseModel):
-    evidence: Optional[str] = None
+    evidence: Optional[TextoLargo] = None
 
 
 class MarkKEDBReviewedIn(BaseModel):
@@ -68,15 +69,15 @@ class WizardStartIn(BaseModel):
 
 class RcaTemplateCreateIn(BaseModel):
     name: str = Field(..., min_length=3, max_length=255)
-    template_type: str = Field(..., pattern="^(five_whys|fishbone|itil_standard|custom)$")
-    steps_json: str = Field(..., description="JSON array of {step, label, prompt} objects")
-    description: Optional[str] = None
+    template_type: str = Field(..., pattern="^(five_whys|fishbone|itil_standard|custom)$", max_length=largo_de_columna("sd_problem_rca_templates.template_type"))
+    steps_json: TextoDocumento = Field(..., description="JSON array of {step, label, prompt} objects")
+    description: Optional[TextoLargo] = None
 
 
 class RcaTemplateUpdateIn(BaseModel):
     name: Optional[str] = Field(None, min_length=3, max_length=255)
-    description: Optional[str] = None
-    steps_json: Optional[str] = None
+    description: Optional[TextoLargo] = None
+    steps_json: Optional[TextoDocumento] = None
     is_active: Optional[bool] = None
 
 

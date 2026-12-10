@@ -83,11 +83,12 @@ def _tables_to_handle():
 
 
 def upgrade() -> None:
-    from app.db.base import Base
 
     bind = op.get_bind()
     # checkfirst=True → idempotente sobre instalaciones que vengan de create_all.
-    Base.metadata.create_all(bind=bind, tables=_tables_to_handle(), checkfirst=True)
+    # PENDIENTE 62 (10-12-2026): con el modelo de hoy, sin las columnas cuya clave ajena llega más tarde.
+    from app.db.crear_desde_modelo import crear_tablas
+    crear_tablas(bind, _tables_to_handle())
 
 
 def downgrade() -> None:

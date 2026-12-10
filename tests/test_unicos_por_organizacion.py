@@ -20,6 +20,9 @@ _IDENTIDAD = "identidad o credencial: tiene que ser única en toda la plataforma
 _DEL_PADRE = "única dentro de su entidad padre, que ya es de una sola organización"
 
 GLOBALES_A_PROPOSITO = {
+    # 10-12-2026 (PENDIENTE 62; migración 279, PENDIENTE 42): `instance_id` es el UUID de una instancia de conector,
+    # que ya es de una sola organización.
+    ("registros_de_conector", ("instance_id", "entidad", "id_externo")): "instance_id es una instancia de conector, ya es de una sola organizacion",
     # `origen_id` es el UUID de la cadena de versiones de un presupuesto, que ya
     # pertenece a una sola organizacion: (origen_id, mes) no puede chocar entre empresas.
     ("budget_closes", ("origen_id", "mes")): "origen_id es un UUID de presupuesto, ya es de una sola organizacion",

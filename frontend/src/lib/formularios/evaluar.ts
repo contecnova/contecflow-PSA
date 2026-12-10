@@ -89,9 +89,12 @@ export interface Evaluacion {
 
 /** Operadores de una regla, en el orden en que se buscan en el objeto. */
 export const OPERADORES = ['equals', 'not_equals', 'in', 'not_in', 'gt', 'gte', 'lt', 'lte', 'answered', 'contains'] as const
-/** Combinadores, en el orden en que se buscan. */
+/** Combinadores, en el orden en que se buscan.
+ *  PENDIENTE 70: sin uso en el frontend; se deja por paridad con `app/services/formularios/evaluar.py`
+ *  (el esquema del servidor valida con estas listas) para que las dos copias se lean y cambien juntas. */
 export const COMBINADORES = ['all', 'any', 'not'] as const
-/** Tipos que se puntúan (con los demás solo se valida el valor). */
+/** Tipos que se puntúan (con los demás solo se valida el valor).
+ *  PENDIENTE 70: sin uso en el frontend; paridad con `PUNTUABLES` de `app/services/formularios/evaluar.py`. */
 export const PUNTUABLES = ['ok_nok_na', 'si_no_na', 'escala', 'opcion_unica', 'opcion_multiple', 'numero', 'muestreo']
 export const UMBRAL_VERDE = 85
 export const UMBRAL_AMBAR = 70

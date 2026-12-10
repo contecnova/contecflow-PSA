@@ -118,22 +118,23 @@ class ClientLoginIn(BaseModel):
 
 # ClientCreateIn vive en app/schemas/client_portal.py (lo usa también client_service).
 from app.schemas.client_portal import ClientCreateIn  # noqa: E402
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
 
 class FeatureRequestIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)
     description: str = Field(..., min_length=8, max_length=2000)
     business_justification: Optional[str] = Field(None, max_length=2000)
-    affected_area: Optional[str] = Field(None, max_length=120)
-    priority: str = Field("medium", pattern="^(low|medium|high|critical)$")
-    project_id: Optional[str] = None  # For multi-project clients: which project this FR belongs to
+    affected_area: Optional[str] = Field(None, max_length=largo_de_columna("feature_requests.affected_area"))
+    priority: TextoCodigo = Field("medium", pattern="^(low|medium|high|critical)$")
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("feature_requests.project_id"))  # For multi-project clients: which project this FR belongs to
 
 class FeatureRequestUpdateIn(BaseModel):
     title: Optional[str] = Field(None, min_length=4, max_length=120)
     description: Optional[str] = Field(None, min_length=8, max_length=2000)
     business_justification: Optional[str] = Field(None, max_length=2000)
-    affected_area: Optional[str] = Field(None, max_length=120)
-    priority: Optional[str] = Field(None, pattern="^(low|medium|high|critical)$")
-    project_id: Optional[str] = None
+    affected_area: Optional[str] = Field(None, max_length=largo_de_columna("feature_requests.affected_area"))
+    priority: Optional[TextoCodigo] = Field(None, pattern="^(low|medium|high|critical)$")
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("feature_requests.project_id"))
 
 class FeatureRequestWithdrawIn(BaseModel):
     reason: Optional[str] = Field(None, max_length=500)
@@ -145,7 +146,7 @@ class FeatureResponseIn(BaseModel):
     estimated_delivery_weeks: Optional[int] = Field(None, ge=0, le=104)
     # 22-11-2026 (docs/FLUJO_DE_DEMANDA.md §1.2): sin `approved`. Ese estado es «lo aprobó
     # el cliente» y solo lo pone el cliente con /decide; el equipo no decide por él.
-    status: str = Field("estimated", pattern="^(estimated|rejected|in_development|done)$")
+    status: TextoCodigo = Field("estimated", pattern="^(estimated|rejected|in_development|done)$")
 
 class ClientApprovalIn(BaseModel):
     approved: bool
@@ -154,7 +155,7 @@ class ClientApprovalIn(BaseModel):
 class UATSessionIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)
     description: Optional[str] = Field(None, max_length=2000)
-    deliverable_id: Optional[str] = None
+    deliverable_id: Optional[str] = Field(None, max_length=largo_de_columna("uat_sessions.deliverable_id"))
     test_environment: EnlaceSeguro = Field(None, max_length=200)
     test_credentials: Optional[str] = Field(None, max_length=200)
     test_guide_url: EnlaceSeguro = Field(None, max_length=200)
@@ -170,30 +171,30 @@ class UATTestCaseIn(BaseModel):
 class UATCaseResultIn(BaseModel):
     """Resultado de un caso de prueba (PENDIENTE 17, 06-12-2026: antes un `dict` libre; el estado podía ser cualquiera)."""
     id: str = Field(..., max_length=36)
-    status: Optional[str] = Field(None, pattern="^(pending|passed|failed|skipped)$")
+    status: Optional[TextoCodigo] = Field(None, pattern="^(pending|passed|failed|skipped)$")
     actual_result: Optional[str] = Field(None, max_length=2000)
     notes: Optional[str] = Field(None, max_length=2000)
 
 
 class UATResultIn(BaseModel):
-    result: str = Field(..., pattern="^(passed|failed|conditional)$")
+    result: TextoCodigo = Field(..., pattern="^(passed|failed|conditional)$")
     notes: Optional[str] = Field(None, max_length=2000)
     test_cases: Optional[List[UATCaseResultIn]] = None
 
 class UATIssueIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)
     description: str = Field(..., min_length=8, max_length=2000)
-    severity: str = Field("medium", pattern="^(low|medium|high|critical)$")
+    severity: str = Field("medium", pattern="^(low|medium|high|critical)$", max_length=largo_de_columna("uat_issues.severity"))
     steps_to_reproduce: Optional[str] = Field(None, max_length=2000)
 
 class MessageIn(BaseModel):
     subject: Optional[str] = Field(None, max_length=120)
     body: str = Field(..., min_length=2, max_length=2000)
-    project_id: Optional[str] = None  # For multi-project clients
-    feature_request_id: Optional[str] = None
-    uat_session_id: Optional[str] = None
-    thread_id: Optional[str] = None
-    parent_id: Optional[str] = None
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("client_messages.project_id"))  # For multi-project clients
+    feature_request_id: Optional[str] = Field(None, max_length=largo_de_columna("client_messages.feature_request_id"))
+    uat_session_id: Optional[str] = Field(None, max_length=largo_de_columna("client_messages.uat_session_id"))
+    thread_id: Optional[str] = Field(None, max_length=largo_de_columna("client_messages.thread_id"))
+    parent_id: Optional[str] = Field(None, max_length=largo_de_columna("client_messages.parent_id"))
     is_internal: bool = False
 
 class SurveyResponseIn(BaseModel):
@@ -749,7 +750,7 @@ def upload_document(
 
 
 class SignDocumentIn(BaseModel):
-    job_title: Optional[str] = None   # confirmación del cargo del firmante
+    job_title: Optional[TextoNombre] = None   # confirmación del cargo del firmante
 
 
 @router.post("/documents/{doc_id}/sign", summary="Cliente firma documento con certificado PDF")
@@ -969,8 +970,8 @@ def save_portal_translations(
 # ── AI Chat (I26) — cookie-auth para el widget flotante del portal ───────────
 
 class _PortalAIChatIn(BaseModel):
-    message: str
-    session_id: Optional[str] = None
+    message: TextoLargo
+    session_id: Optional[TextoId] = None
 
 
 @router.post("/ai-chat", summary="Chat IA del portal (auth por cookie)")
@@ -1004,7 +1005,7 @@ def portal_ai_chat(
 
 class _ValoracionIn(BaseModel):
     helpful: bool
-    comment: Optional[str] = None
+    comment: Optional[TextoLargo] = None
 
 
 @router.post("/ai-chat/messages/{message_id}/feedback", summary="Valorar una respuesta del chat del portal (👍/👎)")

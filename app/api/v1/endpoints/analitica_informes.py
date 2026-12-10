@@ -20,19 +20,21 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services.analitica import informes
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
+from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
+from app.core.topes_de_texto import TextoNombre
 
 router = APIRouter()
 
 
 def _idioma(request: Request) -> str:
-    valor = (request.headers.get("x-idioma") or request.headers.get("accept-language") or IDIOMA_DE_RESPALDO)[:2].lower()
-    return valor if valor in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
+    """El de la petición (`X-Idioma` → `Accept-Language`) entre los de operador; si no, la cadena (PENDIENTE 64)."""
+    return idioma_en_curso(admitidos=IDIOMAS_DE_OPERADOR)
 
 
 class BloqueIn(BaseModel):
     metrica: str = Field(..., min_length=1, max_length=80)
-    dimensiones: list[str] = Field(default_factory=list, max_length=10)
+    dimensiones: list[TextoNombre] = Field(default_factory=list, max_length=10)
     periodo: Literal["sin_periodo", "mes_en_curso", "ultimos_3_meses", "ultimos_12_meses",
                      "proximas_12_semanas"] = "sin_periodo"
     grano: Optional[Literal["day", "week", "month", "quarter", "year"]] = None

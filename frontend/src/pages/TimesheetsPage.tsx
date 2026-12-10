@@ -11,6 +11,7 @@ import PageShell from '../components/layout/PageShell'
 import { Clock, Hourglass, ClipboardList, Search, CircleCheck, Users, Pencil, Trash2, Check, X, MessageSquare } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { fmtHours, fmtCurrency, fmtDate, extractErr } from '../utils/helpers'
+import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { HORAS_MAXIMAS_POR_DIA } from '../utils/umbrales'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAppT } from '../i18n/AppLangContext'
@@ -163,6 +164,8 @@ function WeekLines({ weekStart, onClose }: { weekStart: string; onClose: () => v
 
 function ReviewModal({ timesheet, onClose }: { timesheet: TimesheetItem; onClose: () => void }) {
   const t = useAppT() as T
+  // El coste de las imputaciones se guarda ya en la moneda de la empresa (`cost_service.cost_amount`).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const idCampo = useId()
   const qc = useQueryClient()
   const toast = useToast()
@@ -179,7 +182,7 @@ function ReviewModal({ timesheet, onClose }: { timesheet: TimesheetItem; onClose
           {[
             { label: t('timesheets.horas_totales'), value: fmtHours(timesheet.total_hours) },
             { label: t('timesheets.horas_facturables_corto'), value: fmtHours(timesheet.billable_hours) },
-            { label: t('timesheets.coste'), value: fmtCurrency(timesheet.total_cost) },
+            { label: t('timesheets.coste'), value: fmtCurrency(timesheet.total_cost, monedaEmpresa) },
           ].map(({ label, value }) => (
             <div key={label} className="ts-review-kpi">
               <div className="u-text2-xs-mb4">{label}</div>
@@ -205,6 +208,8 @@ const SHEET_BORDER: Record<string, string> = {
 
 export default function TimesheetsPage() {
   const t = useAppT() as T
+  // El coste de las imputaciones se guarda ya en la moneda de la empresa (`cost_service.cost_amount`).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const { puede } = useAuth()
   const qc = useQueryClient()
@@ -353,7 +358,7 @@ export default function TimesheetsPage() {
                     <div className="ts-sheet-meta">
                       <span>{t('timesheets.total')}: <span className="ts-strong">{fmtHours(ts.total_hours)}</span></span>
                       <span>{t('timesheets.facturables')}: <span className="ts-strong">{fmtHours(ts.billable_hours)}</span></span>
-                      {(ts.total_cost ?? 0) > 0 && <span>{t('timesheets.coste')}: <span className="ts-strong">{fmtCurrency(ts.total_cost)}</span></span>}
+                      {(ts.total_cost ?? 0) > 0 && <span>{t('timesheets.coste')}: <span className="ts-strong">{fmtCurrency(ts.total_cost, monedaEmpresa)}</span></span>}
                     </div>
                     {ts.review_notes && ts.status === 'rejected' && (
                       <Aviso tono="peligro" icono={<MessageSquare size={14} aria-hidden="true" />}>{ts.review_notes}</Aviso>
@@ -468,7 +473,7 @@ export default function TimesheetsPage() {
                           <td>{fmtDate(ts.week_start)}</td>
                           <td className="ts-num">{fmtHours(ts.total_hours)}</td>
                           <td className="ts-num">{fmtHours(ts.billable_hours)}</td>
-                          <td className="ts-num">{fmtCurrency(ts.total_cost)}</td>
+                          <td className="ts-num">{fmtCurrency(ts.total_cost, monedaEmpresa)}</td>
                           <td><StatusBadge status={ts.status} /></td>
                           <td className="ts-td-action">
                             {ts.status === 'submitted' && <Button size="sm" onClick={() => setReviewing(ts)}>{t('timesheets.revisar')}</Button>}

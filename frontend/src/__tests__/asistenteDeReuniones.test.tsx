@@ -21,7 +21,6 @@ const { api, estado, toast } = vi.hoisted(() => {
 vi.mock('../services/api/reuniones', () => ({
   reunionesApi: api,
   ESTADOS_REUNION: ['programada', 'bot_unido', 'grabando', 'procesando', 'esperando_consentimiento', 'lista', 'error'],
-  ORIGENES_REUNION: ['transcript', 'upload', 'recording', 'bot', 'teams', 'zoom', 'meet'],
   ESTADOS_EN_CURSO: ['programada', 'bot_unido', 'grabando', 'procesando'],
 }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => toast }))

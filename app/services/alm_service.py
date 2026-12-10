@@ -239,7 +239,8 @@ _CARGA_PROVEEDOR = (selectinload(Subcontractor.rates), selectinload(Subcontracto
                     selectinload(Subcontractor.workers))
 _CARGA_CONTRATO = (joinedload(ALMContract.vendor), joinedload(ALMContract.owner),
                    selectinload(ALMContract.licenses))
-_CARGA_LICENCIA = (joinedload(ALMLicense.vendor), selectinload(ALMLicense.assignments))
+_CARGA_LICENCIA = (joinedload(ALMLicense.vendor), joinedload(ALMLicense.contract),
+                   selectinload(ALMLicense.assignments))
 _CARGA_ACTIVO = (joinedload(ALMAsset.vendor), joinedload(ALMAsset.assigned_to),
                  joinedload(ALMAsset.ci), selectinload(ALMAsset.installs), selectinload(ALMAsset.assignments))
 
@@ -375,7 +376,7 @@ def coste_anual_vigente(db: Session) -> tuple[float, float]:
         valores = {cid: _en_moneda(c.annual_value, getattr(c, "currency", None)) for cid, c in contratos.items()}
     contratos_total = 0.0
     licencias_en_contrato = 0.0
-    for cid, c in contratos.items():
+    for cid in contratos:
         propias = por_contrato.get(cid, 0.0)
         valor = valores[cid]
         if propias > valor:

@@ -45,6 +45,17 @@ class ProcesoSettingsMixin:
     RLS_REQUIRED: Optional[bool] = Field(
         default=None, description="Abort boot if Postgres RLS is not armed (app role without BYPASSRLS); unset = on in staging/production.")
 
+    # ── Vigía del bucle de eventos (PENDIENTE 67, app/core/vigia_del_bucle.py) ──
+    VIGIA_BUCLE_ACTIVO: bool = Field(default=True, description="Watch each API worker's event loop and log blocks with their stack.")
+    VIGIA_BUCLE_UMBRAL_S: float = Field(default=1.0, description="Event-loop delay (s) that is logged as a WARNING with the blocking stack.")
+    VIGIA_BUCLE_INTERVALO_S: float = Field(default=0.25, description="Heartbeat period (s) of the event-loop watchdog.")
+    VIGIA_BUCLE_VOLCADO_S: float = Field(
+        default=3.0, description="Frozen loop (s) after which faulthandler dumps every thread's stack to stderr "
+                                 "(works with the GIL held); must stay below the uvicorn worker healthcheck. 0 = off.")
+    VIGIA_GC_UMBRAL_S: float = Field(default=0.5, description="Garbage-collector pause (s) logged as a WARNING. 0 = off.")
+    GC_CONGELAR_TRAS_ARRANQUE: bool = Field(
+        default=True, description="gc.freeze() after startup: full collections stop walking the objects loaded at boot.")
+
     # ── Internals and batch caps ─────────────────────────────────────────────
     REDIS_RECONNECT_BACKOFF_SECONDS: float = Field(default=30.0, description="Wait before retrying Redis after a failure.")
     PREDICTIVE_STATS_MAX_TICKETS: int = Field(default=200, description="Tickets analysed per predictive-stats request.")

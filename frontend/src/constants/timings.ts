@@ -8,8 +8,7 @@
 // ── Debounce / throttle ──────────────────────────────────────────────────
 export const SEARCH_DEBOUNCE_MS = 300
 export const INPUT_DEBOUNCE_MS = 150
-// ── Toasts / notifications ──────────────────────────────────────────────
-export const TOAST_DEFAULT_MS = 3000
+// ── Desplegables ────────────────────────────────────────────────────────
 export const DROPDOWN_DELAY_MS = 150
 
 // ── Polling intervals ───────────────────────────────────────────────────
@@ -44,16 +43,15 @@ export const STALE_DEFAULT_MS = 60_000
 export const STALE_REFERENCE_DATA_MS = 2 * 60_000   // listas para selectores
 export const STALE_5_MIN_MS = 5 * 60_000
 export const STALE_10_MIN_MS = 10 * 60_000
-export const STALE_15_MIN_MS = 15 * 60_000
 export const STALE_AI_NARRATIVE_MS = 55 * 60_000    // narrativa IA: justo por debajo de 1h
 export const STALE_1_HOUR_MS = 60 * 60_000
 
 // ── React Query gcTime ──────────────────────────────────────────────────
 export const GC_DEFAULT_MS = 5 * 60_000
 
-// ── Inactivity / session ────────────────────────────────────────────────
-export const IDLE_WARNING_MS = 25 * 60_000   // 25 min — warn user before timeout
-export const IDLE_LOGOUT_MS = 30 * 60_000    // 30 min — auto logout
+// ── Sesión ──────────────────────────────────────────────────────────────
+// PENDIENTE 70: fuera IDLE_WARNING_MS/IDLE_LOGOUT_MS, TOAST_DEFAULT_MS, STALE_15_MIN_MS y
+// RETRY_*_DELAY_MS: sin ningún uso (solo un test que comprobaba su orden).
 export const SESSION_EXPIRED_NOTICE_MS = 4_000
 
 // ── Page sizes (movidos a ./pagination; re-exportados por compatibilidad) ─
@@ -78,9 +76,6 @@ export const TYPING_IDLE_MS = 4_000           // deja de emitir "escribiendo" tr
 export const TYPING_SWEEP_MS = 2_000          // barrido de usuarios que escriben (página de chat)
 export const TYPING_SWEEP_PANEL_MS = 1_500    // barrido en el panel lateral de chat
 
-// ── Retry / backoff ─────────────────────────────────────────────────────
-export const RETRY_INITIAL_DELAY_MS = 1000
-export const RETRY_MAX_DELAY_MS = 30_000
 // ── WebSocket ───────────────────────────────────────────────────────────
 export const WS_RECONNECT_INITIAL_MS = 1000
 export const WS_RECONNECT_MAX_MS = 30_000

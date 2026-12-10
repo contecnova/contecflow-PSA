@@ -25,6 +25,7 @@ en ella durante la actualización se perdería; el diario no).
 """
 from __future__ import annotations
 
+import logging
 import hashlib
 import hmac
 import json
@@ -40,7 +41,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Mapping, Optional
 
-from app.services.actualizaciones import ajustes as aj
+from app.core import actualizaciones_ajustes as aj
 from app.services.actualizaciones import firma as fir
 from app.services.actualizaciones import origen as ori
 from app.services.actualizaciones import versiones as ver
@@ -250,8 +251,9 @@ def ficheros_anteriores(raiz: Path, instalada: dict) -> list[str]:
     """Lo que trajo la versión instalada: lo que apuntó el ejecutor o, en la primera vez, `git ls-files`."""
     if instalada.get("ficheros"):
         return list(instalada["ficheros"])
-    if (Path(raiz) / ".git").exists() and shutil.which("git"):
-        r = subprocess.run(["git", "ls-files", "-z"], cwd=raiz, capture_output=True)
+    git = shutil.which("git")   # ruta completa (S607): no depende del PATH al ejecutar
+    if (Path(raiz) / ".git").exists() and git:
+        r = subprocess.run([git, "ls-files", "-z"], cwd=raiz, capture_output=True)
         if r.returncode == 0:
             return [p for p in r.stdout.decode("utf-8", "replace").split("\0") if p]
     return []
@@ -349,7 +351,11 @@ def _ejecutar(orden: list[str], raiz: Path, timeout: int, que: str) -> str:
 
 
 def _orden_de(texto: str) -> list[str]:
-    return shlex.split(texto, posix=os.name != "nt")
+    if os.name != "nt":
+        return shlex.split(texto)
+    # 10-12-2026 (PENDIENTE 62): en Windows `posix=False` respeta las barras invertidas pero DEJA las comillas
+    # («"C:\…\python.exe"» llegaba tal cual a CreateProcess: WinError 2). Se quitan las de fuera de cada trozo.
+    return [t[1:-1] if len(t) >= 2 and t[0] == t[-1] == '"' else t for t in shlex.split(texto, posix=False)]
 
 
 def migrar(ajustes: Mapping, raiz: Path) -> str:
@@ -394,6 +400,7 @@ def comprobar_salud(ajustes: Mapping) -> str:
                     return f"responde bien al intento {intento}"
                 ultimo = f"HTTP {r.status}, estado {estado}"
         except Exception as e:  # noqa: BLE001 - cualquier fallo de red cuenta como «aún no»
+            logging.getLogger(__name__).debug("actualizar: la salud aún no responde (intento %s)", intento, exc_info=True)
             ultimo = f"{type(e).__name__}: {e}"
         if intento < intentos:
             time.sleep(espera)
@@ -480,6 +487,7 @@ def _volver_atras(diario: Diario, ajustes: Mapping, raiz: Path, trabajo: Path, c
             detalle = accion()
             diario.apuntar(paso, "ok", detalle if isinstance(detalle, str) else "")
         except Exception as e:  # noqa: BLE001 - se sigue deshaciendo lo que se pueda
+            logging.getLogger(__name__).warning("actualizar: fallo al volver atrás en %s", paso, exc_info=True)
             bien = False
             diario.apuntar(paso, "fallo", f"{e}")
     return bien
@@ -512,6 +520,7 @@ def aplicar(raiz: Path, ajustes: Mapping, orden: Mapping) -> dict:
         diario.apuntar(paso, "ok", f"firmado por {firmante}; {len(nuevos)} ficheros", firmante=firmante)
         _modulo_de_copias(modo)  # se carga ya: después el código de la instalación cambia
     except Exception as e:  # noqa: BLE001 - nada tocado todavía: termina sin volver atrás
+        logging.getLogger(__name__).warning("actualizar: paso %s fallido", paso, exc_info=True)
         diario.apuntar(paso, "fallo", str(e))
         return diario.terminar("fallida", paso=paso, motivo=str(e), **datos)
 
@@ -535,6 +544,7 @@ def aplicar(raiz: Path, ajustes: Mapping, orden: Mapping) -> dict:
             diario.apuntar(paso, "inicio")
             diario.apuntar(paso, "ok", accion())
     except Exception as e:  # noqa: BLE001 - vuelta atrás automática
+        logging.getLogger(__name__).warning("actualizar: paso %s fallido", paso, exc_info=True)
         diario.apuntar(paso, "fallo", str(e))
         bien = _volver_atras(diario, ajustes, raiz, trabajo, copia) if copia.get("ficheros") else True
         return diario.terminar("revertida" if bien else "fallida_sin_revertir", paso=paso, motivo=str(e), **datos)

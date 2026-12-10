@@ -54,6 +54,8 @@ from app.api.cookies_de_sesion import current_refresh_jti as _current_refresh_jt
 from app.core.network import extract_client_ip as _client_ip
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoToken, largo_de_columna
+from pydantic import Field
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -381,8 +383,8 @@ def _pedir_eleccion(db: Session, user, organizaciones: list):
 
 
 class EleccionIn(BaseModel):
-    selection_token: str
-    organization_id: str
+    selection_token: TextoToken
+    organization_id: str = Field(max_length=largo_de_columna("mfa_challenges.organization_id"))
 
 
 @router.post("/select-organization", response_model=TokenResponse,
@@ -398,7 +400,7 @@ def select_organization(request: Request, response: Response, payload: EleccionI
 
 
 class CambioIn(BaseModel):
-    organization_id: str
+    organization_id: str = Field(max_length=largo_de_columna("user_sessions.organization_id"))
 
 
 @router.get("/organizations", summary="Mis empresas y la activa")
@@ -599,7 +601,7 @@ def password_reset(request: Request, payload: PasswordResetRequest, db: Session 
 
 
 class _TokenDeRestablecimientoIn(BaseModel):
-    token: str
+    token: TextoToken
 
 
 @router.post("/password/reset/policy", summary="Política de contraseñas para la pantalla de restablecimiento")

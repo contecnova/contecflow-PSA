@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor
 from app.services.demanda.motor import datos_de, flujo_de, registrar
+from app.services.formato_regional import idioma_en_curso
 
 
 def _plantilla(req, config) -> dict:
@@ -72,8 +73,9 @@ def idioma_del_resumen(db: Session, req, actor: Optional[Actor] = None, idioma: 
     return idioma_de_salida(db, user_id=usuario, org_id=getattr(req, "organization_id", None), preferido=idioma)
 
 
-def contenido(db: Session, req, idioma: Optional[str] = "es", config=None) -> dict:
+def contenido(db: Session, req, idioma: Optional[str] = None, config=None) -> dict:
     """Los datos del resumen (lo mismo para el PDF y el PPTX)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandStepState, DemandTransition
     defn = flujo_de(req)
     plantilla = _plantilla(req, config)

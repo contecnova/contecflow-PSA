@@ -84,6 +84,8 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "forms": ("public_form_intake",),
     "formularios": ("audit_template_publication",),
     "gdpr": ("gdpr_request",),
+    # 10-12-2026 (PENDIENTE 62): autoservicio del interesado (04-12-2026); sus solicitudes las tramita `gdpr_request`.
+    "mis-datos-rgpd": ("gdpr_request",),
     "git": ("devops_release", "ticket_to_pr", "product_release"),
     "governance": ("legal_hold_ediscovery", "data_governance_review", "ai_governance"),
     "grc": ("grc_audit", "governance_compliance"),

@@ -17,7 +17,6 @@ export type MetodoConsentimiento = 'self' | 'verbal' | 'written'
 export type RolParticipante = 'organizador' | 'asistente' | 'hablante'
 
 export const ESTADOS_REUNION: EstadoReunion[] = ['programada', 'bot_unido', 'grabando', 'procesando', 'esperando_consentimiento', 'lista', 'error']
-export const ORIGENES_REUNION: OrigenReunion[] = ['transcript', 'upload', 'recording', 'bot', 'teams', 'zoom', 'meet', 'chat_call']
 /** Estados en los que la reunión aún cambia sola: la pantalla refresca cada pocos segundos. */
 export const ESTADOS_EN_CURSO: EstadoReunion[] = ['programada', 'bot_unido', 'grabando', 'procesando']
 

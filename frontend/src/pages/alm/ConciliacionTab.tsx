@@ -20,6 +20,7 @@ import { almExtApi, vendorsApi } from '../../services/api'
 import { almApi } from '../../services/api/alm'
 import type { FacturaDeProveedor } from '../../services/api/alm'
 import { fmtCurrency, fmtDate } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { EstadoAlm, errorAlm, hoyIso } from '../../components/alm/almFases'
 
 const POR_PAGINA = 20
@@ -92,6 +93,7 @@ function NuevaFactura({ factura, onClose }: { factura?: FacturaDeProveedor | nul
 
 function EnlazarGasto({ factura, onClose }: { factura: FacturaDeProveedor; onClose: () => void }) {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const qc = useQueryClient()
   const toast = useToast()
   const { data = [], isLoading } = useQuery({ queryKey: ['alm-invoices', factura.id, 'cand'], queryFn: () => almApi.candidatos(factura.id) })
@@ -110,7 +112,7 @@ function EnlazarGasto({ factura, onClose }: { factura: FacturaDeProveedor; onClo
               <div className="almf-fila__principal">
                 <span className="almf-fila__nombre">{g.code} · {g.description}</span>
                 <span className="almf-fila__meta">
-                  <span className="almf-importe">{fmtCurrency(g.amount, g.currency)}</span>
+                  <span className="almf-importe">{fmtCurrency(g.amount, g.currency || monedaEmpresa)}</span>
                   <span>{fmtDate(g.expense_date)}</span>
                   <span>{t(`expenses.cat_${g.category}`, g.category)}</span>
                   <span>{t(`alm.expense_status_${g.status}`, g.status)}</span>
@@ -153,6 +155,7 @@ function AceptarDiscrepancia({ factura, onClose }: { factura: FacturaDeProveedor
 
 export default function ConciliacionTab() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const qc = useQueryClient()
   const toast = useToast()
   const [estado, setEstado] = useState('')
@@ -203,7 +206,7 @@ export default function ConciliacionTab() {
                 <span className="almf-fila__meta">
                   {p.vendor_name && <span>{p.vendor_name}</span>}
                   <span>{fmtDate(p.period_from)} – {fmtDate(p.period_to)}</span>
-                  {p.expected_amount != null && <span className="almf-importe">{fmtCurrency(p.expected_amount, p.currency)}</span>}
+                  {p.expected_amount != null && <span className="almf-importe">{fmtCurrency(p.expected_amount, p.currency || monedaEmpresa)}</span>}
                 </span>
               </li>
             ))}
@@ -223,10 +226,10 @@ export default function ConciliacionTab() {
                   <span>{fmtDate(f.issue_date)}</span>
                   {f.contract_title && <span>{f.contract_title}</span>}
                   {f.period_from && <span>{fmtDate(f.period_from)} – {fmtDate(f.period_to)}</span>}
-                  <span className="almf-importe">{fmtCurrency(f.amount, f.currency)}</span>
-                  {f.expected_amount != null && <span>{t('alm.invoice_expected', { amount: fmtCurrency(f.expected_amount, f.currency) })}</span>}
+                  <span className="almf-importe">{fmtCurrency(f.amount, f.currency || monedaEmpresa)}</span>
+                  {f.expected_amount != null && <span>{t('alm.invoice_expected', { amount: fmtCurrency(f.expected_amount, f.currency || monedaEmpresa) })}</span>}
                   {f.difference != null && f.difference !== 0 && (
-                    <span className={f.difference > 0 ? 'almf-negativo' : 'almf-positivo'}>{t('alm.invoice_difference', { amount: fmtCurrency(f.difference, f.currency) })}</span>
+                    <span className={f.difference > 0 ? 'almf-negativo' : 'almf-positivo'}>{t('alm.invoice_difference', { amount: fmtCurrency(f.difference, f.currency || monedaEmpresa) })}</span>
                   )}
                   {f.expense && <span>{t('alm.invoice_paid_by', { code: f.expense.code })}</span>}
                 </span>

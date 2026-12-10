@@ -16,7 +16,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { Button, GrupoDeOpciones, Spinner, Switch, Input } from '../ui'
+import { Button, EstadoDeError, GrupoDeOpciones, Spinner, Switch, Input } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { agenteAutonomoApi } from '../../services/api/serviceDeskMercado'
 import type { ConfigDelAgente } from '../../services/api/serviceDeskMercado'
@@ -26,7 +26,7 @@ export default function ConfigAgenteAutonomo() {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data, isLoading } = useQuery({ queryKey: ['sdm-agente-config'], queryFn: agenteAutonomoApi.config })
+  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: ['sdm-agente-config'], queryFn: agenteAutonomoApi.config })
   const [form, setForm] = useState<ConfigDelAgente | null>(null)
   useEffect(() => { if (data) setForm(data) }, [data])
   const guardar = useMutation({
@@ -42,6 +42,8 @@ export default function ConfigAgenteAutonomo() {
     onSuccess: r => { toast.success(t('sd_mercado.pasada_hecha', { n: r.evaluated ?? 0 })); qc.invalidateQueries({ queryKey: ['sdm-agente-log'] }) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !form) return <Spinner />
   const set = (p: Partial<ConfigDelAgente>) => setForm({ ...form, ...p })
   return (

@@ -37,7 +37,7 @@ from app.services.collaboration.workspaces import (
     get_or_create_workspace, list_conversations_for_user,
 )
 from app.core.background import spawn
-from app.core.async_db import run_db
+from app.core.async_db import run_db, run_db_y_soltar
 
 router = APIRouter(tags=["Collaboration"])
 log = logging.getLogger(__name__)
@@ -232,9 +232,14 @@ class _ConexionColab:
         del bucle de eventos. En el pool, `watchdog` y `consumer` podrian usar la
         misma sesion desde dos hilos a la vez (no es thread-safe): el cerrojo
         las pone en fila.
+
+        PENDIENTE 66 (10-12-2026): la sesión vive lo que la conexión; tras cada uso se
+        suelta la transacción. Antes quedaba «idle in transaction» con bloqueos sobre
+        las tablas del chat durante horas (medido: bloqueó una migración y, detrás,
+        toda la aplicación).
         """
         async with self.cerrojo:
-            return await run_db(fn, *args)
+            return await run_db_y_soltar(self.db, fn, *args)
 
     # ── Envío ────────────────────────────────────────────────────────────────
     async def enviar(self, obj: dict) -> None:

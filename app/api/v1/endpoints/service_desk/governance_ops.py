@@ -30,6 +30,8 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.service_desk import governance_compliance_service as svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -44,17 +46,17 @@ _DEFAULT_METRIC_CATALOG = [
 
 
 class EvalRunIn(BaseModel):
-    model_name: str
-    task_type: str
-    dataset_name: str | None = None
-    score: str | None = None
+    model_name: str = Field(max_length=largo_de_columna("sd_ai_evaluation_runs.model_name"))
+    task_type: str = Field(max_length=largo_de_columna("sd_ai_evaluation_runs.task_type"))
+    dataset_name: str | None = Field(None, max_length=largo_de_columna("sd_ai_evaluation_runs.dataset_name"))
+    score: str | None = Field(None, max_length=largo_de_columna("sd_ai_evaluation_runs.score"))
     metrics: dict | None = None
-    notes: str | None = None
+    notes: TextoLargo | None = None
 
 
 class DriftSnapshotIn(BaseModel):
-    model_name: str
-    feature_set: str = "default"
+    model_name: str = Field(max_length=largo_de_columna("sd_ai_drift_snapshots.model_name"))
+    feature_set: str = Field("default", max_length=largo_de_columna("sd_ai_drift_snapshots.feature_set"))
     drift_score: int
     details: dict | None = None
 

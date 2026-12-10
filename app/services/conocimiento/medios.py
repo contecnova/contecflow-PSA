@@ -97,8 +97,7 @@ def encolar_transcripcion(db, org, transcripcion_id: str) -> None:
 
 def extraccion_de(db, org, doc, version):
     """La `Extraccion` de un medio: sus segmentos si está transcrito; si no, la pide y avisa."""
-    from app.services.conocimiento.extraer import Bloque, Extraccion
-    from app.services.conocimiento.indice import TRANSCRIPCION_PENDIENTE
+    from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE, Bloque, Extraccion
     if not activo(db, org):
         return Extraccion(aviso="transcripcion_desactivada")
     aj = ajustes.entero(db, "CONOCIMIENTO_MEDIO_MB_MAX", org, 1)

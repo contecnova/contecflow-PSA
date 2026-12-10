@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Copy, Download, FileLock2, Languages, PlugZap, ShieldCheck, Timer, Trash2, Video } from 'lucide-react'
 import {
   Button, FormField, Input, Section, Segmentado, Select, Spinner, StatusBadge, Switch, UserSelect, Textarea,
+  EstadoDeError,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -82,7 +83,7 @@ export default function ConfigReuniones() {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data: config, isLoading } = useQuery({ queryKey: CLAVES.config, queryFn: reunionesApi.config })
+  const { data: config, isLoading, isError, error, refetch } = useQuery({ queryKey: CLAVES.config, queryFn: reunionesApi.config })
   const [b, setB] = useState<Config | null>(null)
   const [s, setS] = useState<Secretos>(SIN_SECRETOS)
 
@@ -113,6 +114,8 @@ export default function ConfigReuniones() {
     onError: e => toast.error(extractErr(e)),
   })
 
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !b) return <Spinner />
 
   /** Cambia un campo de un bloque del borrador. */

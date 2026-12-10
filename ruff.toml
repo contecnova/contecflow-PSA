@@ -33,3 +33,13 @@ ignore = [
 [lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S108"]
 "app/db/seed_parts/**" = ["S105", "S106"]  # datos de demo
+# PENDIENTE 70 (10-12-2026): S608 en módulos que generan DDL o SQL de mantenimiento con
+# IDENTIFICADORES (tablas, columnas, roles, vistas) sacados de constantes o del catálogo
+# validado: un identificador no puede ir como parámetro ligado; los VALORES sí van ligados.
+# Medido: 12 avisos, todos de este tipo (triggers de inmutabilidad de audit_logs, políticas
+# RLS, rol y vistas de la analítica, almacén DuckDB y columna pgvector).
+"app/db/auditoria_inmutable.py" = ["S608"]
+"app/db/rls.py" = ["S608"]
+"app/services/analitica/catalogo/vistas.py" = ["S608"]
+"app/services/analitica/motor/almacen.py" = ["S608"]
+"app/services/conocimiento/vectores_pg.py" = ["S608"]

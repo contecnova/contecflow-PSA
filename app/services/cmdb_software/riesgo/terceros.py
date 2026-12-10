@@ -170,10 +170,9 @@ def desde_defender(datos, maquinas: Optional[dict] = None) -> list[dict]:
 
 
 def _xml(texto: str):
-    try:
-        from defusedxml import ElementTree as ET
-    except ImportError:  # pragma: no cover - defusedxml está en requirements
-        import xml.etree.ElementTree as ET
+    # PENDIENTE 70 (ruff S314): sin respaldo al ElementTree de la biblioteca estándar
+    # (vulnerable a entidades); defusedxml está en requirements.
+    from defusedxml import ElementTree as ET
     return ET.fromstring(texto)
 
 

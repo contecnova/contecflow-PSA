@@ -62,7 +62,7 @@ class ProveedorAzure(ProveedorDeTraduccion):
             cabeceras["Ocp-Apim-Subscription-Region"] = region
         base = (self.cred.get("endpoint") or "").strip().rstrip("/") or ENDPOINT_GLOBAL
         cuerpo = [{"Text": (_glosario.proteger(t, g, _APERTURA, _CIERRE) if con_marcas else t)}
-                  for t, g in zip(textos, glosarios)]
+                  for t, g in zip(textos, glosarios, strict=False)]
         datos = self.http(self.db, base + RUTA, metrica="translation_azure", headers=cabeceras, json=cuerpo,
                           params=params)
         if not isinstance(datos, list) or len(datos) != len(textos):

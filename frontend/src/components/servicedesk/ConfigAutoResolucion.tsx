@@ -14,7 +14,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { autoResolutionApi } from '../../services/api'
 import type { ConfigDeAutoResolucion } from '../../services/api/tipos-analitica'
-import { Button, Input, Spinner } from '../ui'
+import { Button, EstadoDeError, Input, Spinner } from '../ui'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
@@ -28,7 +28,7 @@ export default function ConfigAutoResolucion() {
   const qc = useQueryClient()
   const [cfgDraft, setCfgDraft] = useState<AutoResolutionConfig | null>(null)
 
-  const { data: config, isLoading } = useQuery<AutoResolutionConfig>({
+  const { data: config, isLoading, isError, error, refetch } = useQuery<AutoResolutionConfig>({
     queryKey: ['sd-auto-resolution-config'],
     queryFn: () => autoResolutionApi.getConfig().then(r => r.data),
   })
@@ -54,6 +54,8 @@ export default function ConfigAutoResolucion() {
   const setNum = (k: keyof ConfigDeAutoResolucion) => (e: { target: { value: string } }) =>
     setCfgDraft(prev => ({ ...prev, [k]: Number(e.target.value) }))
 
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !cfgDraft) return <Spinner />
   return (
     <div className="u-stack-16">

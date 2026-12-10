@@ -27,7 +27,8 @@ import {
 import { ICONO_LICENCIA_DEFECTO, METRICAS } from '../../components/alm/almFases'
 import AsignarModal from '../../components/alm/AsignarModal'
 import FichaLicencia from '../../components/alm/FichaLicencia'
-import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
+import { fmtCurrency, fmtDate, extractErr, fmtSumaPorMoneda } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useFormValidation } from '../../hooks/useFormValidation'
 import { useUmbrales } from '../../hooks/useOrgSettings'
@@ -232,6 +233,7 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
 
 export function LicensesTab() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const umbrales = useUmbrales()
   const toast = useToast()
   const qc = useQueryClient()
@@ -272,7 +274,8 @@ export function LicensesTab() {
   // Solo se conoce la página: los importes se rotulan así cuando hay más de una.
   const sumaDePagina = totalPages > 1
 
-  const totalAnnual = visibles.reduce((s: number, l) => s + (l.annual_cost || 0), 0)
+  // PENDIENTE 70: una cifra por moneda (la del contrato de cada licencia, o la de la empresa).
+  const totalAnnual = fmtSumaPorMoneda(visibles, l => l.annual_cost, l => l.currency || monedaEmpresa)
   const totalSeats  = visibles.reduce((s: number, l) => s + (l.total_seats || 0), 0)
   const usedSeats   = visibles.reduce((s: number, l) => s + (l.used_seats || 0), 0)
 
@@ -294,9 +297,9 @@ export function LicensesTab() {
       {visibles.length > 0 && (
         <div className="ds-card ds-card--compacto alm-summary alm-summary--row">
           <span>{t('alm.licenses_count', { n: total })}</span>
-          {totalAnnual > 0 && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" /><strong className="u-warning">{fmtCurrency(totalAnnual)}</strong>{t('alm.ano')}</span>}
+          {totalAnnual && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" /><strong className="u-warning">{totalAnnual}</strong>{t('alm.ano')}</span>}
           {totalSeats > 0 && <span className="alm-meta-ico"><Key size={14} aria-hidden="true" />{t('alm.licenses_seats_used_of', { used: usedSeats, total: totalSeats })}</span>}
-          {sumaDePagina && (totalAnnual > 0 || totalSeats > 0) && <span className="u-text3">{t('alm.summary_this_page')}</span>}
+          {sumaDePagina && (totalAnnual || totalSeats > 0) && <span className="u-text3">{t('alm.summary_this_page')}</span>}
         </div>
       )}
 
@@ -327,7 +330,7 @@ export function LicensesTab() {
                     </div>
                     <div className="alm-row-item__meta">
                       {lic.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" />{lic.vendor_name}</span>}
-                      {lic.annual_cost && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(lic.annual_cost)}{t('alm.ano')}</span>}
+                      {lic.annual_cost && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(lic.annual_cost, lic.currency || monedaEmpresa)}{t('alm.ano')}</span>}
                       {lic.expiry_date && <span className="alm-meta-ico"><CalendarClock size={14} aria-hidden="true" />{t('alm.licenses_expires_on', { date: fmtDate(lic.expiry_date) })}</span>}
                       <span>{etiquetaDe(t, 'license_type', LICENSE_TYPES, lic.type)}</span>
                       <span>{t(`alm.metric_${lic.metric}`)}</span>

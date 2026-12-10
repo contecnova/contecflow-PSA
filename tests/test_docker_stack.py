@@ -32,21 +32,47 @@ def compose() -> dict:
 
 # ── Un solo fichero de compose ────────────────────────────────────────────────
 
+#: Ficheros de compose que NO definen la aplicación (10-12-2026, PENDIENTE 62). Cada uno con su motivo.
+COMPOSE_PERMITIDOS = {
+    # Sobrecapa del principal (`-f docker-compose.yml -f ...`): añade el anfitrión de agentes (PENDIENTE 46).
+    "deploy/docker-compose.agentes.yml": "sobrecapa",
+    # Emuladores y dobles para los tests marcados `docker` (PENDIENTE 44, 45, 46 y 47); no levantan la aplicación.
+    "tests/docker/docker-compose.yml": "emuladores",
+    "tests/docker/docker-compose.agentes.yml": "emuladores",
+    "tests/docker/docker-compose.gitlab.yml": "emuladores",
+    "tests/docker/docker-compose.proxy-tls.yml": "emuladores",
+}
+_SERVICIOS_DE_LA_APP = {"api", "worker", "beat", "web", "migrate"}
+
+
 def test_solo_existe_un_compose():
     """Antes había dos (docker-compose.dev.yml y deploy/docker-compose.yml).
 
     Dos definiciones de la misma infraestructura es la clase de divergencia que
     dejó al worker apuntando a otra base de datos que la API. Los perfiles
-    resuelven dev vs producción sin duplicar.
+    resuelven dev vs producción sin duplicar. Los demás ficheros solo pueden ser
+    sobrecapas (no construyen ni eligen imagen de la app) o emuladores de tests
+    (no definen la app).
     """
     encontrados = sorted(
         f.relative_to(REPO).as_posix()
         for f in REPO.rglob("docker-compose*.yml")
         if "node_modules" not in f.parts and ".venv" not in f.parts and "venv" not in f.parts
     )
-    assert encontrados == ["docker-compose.yml"], (
-        f"hay más de un fichero de compose: {encontrados}"
+    otros = [f for f in encontrados if f != "docker-compose.yml"]
+    assert "docker-compose.yml" in encontrados
+    assert set(otros) <= set(COMPOSE_PERMITIDOS), (
+        f"fichero de compose nuevo sin motivo en COMPOSE_PERMITIDOS: {sorted(set(otros) - set(COMPOSE_PERMITIDOS))}"
     )
+    for f in otros:
+        servicios = (yaml.safe_load((REPO / f).read_text(encoding="utf-8")).get("services") or {})
+        de_la_app = _SERVICIOS_DE_LA_APP & set(servicios)
+        if COMPOSE_PERMITIDOS[f] == "emuladores":
+            assert not de_la_app, f"{f} define la aplicación ({sorted(de_la_app)}); va en docker-compose.yml"
+        else:
+            for nombre in de_la_app:
+                assert not {"image", "build"} & set(servicios[nombre] or {}), (
+                    f"{f}: la sobrecapa redefine la imagen de `{nombre}`; eso es un segundo compose")
 
 
 # ── Seguridad de red ──────────────────────────────────────────────────────────
@@ -332,9 +358,14 @@ def test_las_urls_internas_no_usan_localhost(compose):
 
     Un `localhost` haría que el contenedor se conectara a sí mismo.
     """
+    # 10-12-2026 (PENDIENTE 62): FRONTEND_URL y BACKEND_URL son la dirección PÚBLICA (la del navegador, por nginx;
+    # `PUBLIC_URL`, 02-12-2026), no una URL interna entre contenedores: en local es localhost:8080 por diseño.
+    publicas = {"FRONTEND_URL", "BACKEND_URL"}
     for nombre in ("api", "worker", "beat", "migrate"):
         env = compose["services"][nombre]["environment"]
         for clave, valor in env.items():
+            if clave in publicas:
+                continue
             if isinstance(valor, str) and ("URL" in clave or "ENDPOINT" in clave):
                 assert "localhost" not in valor and "127.0.0.1" not in valor, (
                     f"{nombre}.{clave} apunta a localhost: {valor}"

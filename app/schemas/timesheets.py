@@ -2,6 +2,8 @@ from datetime import date, datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator
+from app.core.topes_de_texto import TextoLargo
+from app.schemas._dinero import Dinero
 
 
 class TimesheetOut(BaseModel):
@@ -12,7 +14,7 @@ class TimesheetOut(BaseModel):
     status: str = Field(..., description="Estado del timesheet (draft, submitted, approved, rejected)")
     total_hours: float = Field(..., description="Total de horas imputadas en la semana")
     billable_hours: float = Field(..., description="Total de horas facturables en la semana")
-    total_cost: float = Field(..., description="Coste total calculado del timesheet")
+    total_cost: Dinero = Field(..., description="Coste total calculado del timesheet")
     submitted_at: Optional[date] = Field(None, description="Fecha en que se envió el timesheet a revisión")
     reviewed_at: Optional[date] = Field(None, description="Fecha en que se revisó el timesheet")
     review_notes: Optional[str] = Field(None, description="Notas del revisor sobre el timesheet")
@@ -30,7 +32,7 @@ class TimesheetOut(BaseModel):
 
 class TimesheetReview(BaseModel):
     approved: bool = Field(..., description="Indica si el timesheet se aprueba")
-    notes: Optional[str] = Field(None, description="Notas explicativas de la revisión")
+    notes: Optional[TextoLargo] = Field(None, description="Notas explicativas de la revisión")
 
 
 class ImputationLine(BaseModel):
@@ -38,7 +40,7 @@ class ImputationLine(BaseModel):
     date: date
     hours: float = Field(..., description="Horas imputadas en la línea")
     billable_hours: float = Field(..., description="Horas facturables de la línea")
-    cost: float = Field(..., description="Coste calculado de la imputación")
+    cost: Dinero = Field(..., description="Coste calculado de la imputación")
     project_name: str = Field(..., description="Nombre del proyecto imputado")
     project_code: str = Field(..., description="Código del proyecto imputado")
     description: Optional[str] = Field(None, description="Descripción del trabajo imputado")
@@ -47,4 +49,4 @@ class ImputationLine(BaseModel):
 
 
 class TimesheetSendBackPayload(BaseModel):
-    notes: str = Field("", description="Notas explicativas del envío de vuelta al usuario")
+    notes: TextoLargo = Field("", description="Notas explicativas del envío de vuelta al usuario")

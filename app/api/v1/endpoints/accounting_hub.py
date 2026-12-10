@@ -11,7 +11,7 @@ Endpoints:
   POST /accounting/xero/contacts/import — Importarlos como clientes (PENDIENTE 55 [A2]: antes con el GET)
   GET  /accounting/sync-status        — Estado de sincronización
 """
-from fastapi import APIRouter, Depends, Body, Query
+from fastapi import APIRouter, Depends, Body
 from sqlalchemy.orm import Session
 import logging
 

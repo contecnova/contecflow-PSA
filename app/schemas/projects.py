@@ -5,11 +5,13 @@ from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.common_enums import ProjectRisk, ProjectStatus, ProjectType
 from app.schemas.users import UserPublic
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from app.schemas._dinero import Dinero, Tarifa
 
 
 class ProjectPhaseBase(BaseModel):
-    name: str = Field(..., description="Nombre de la fase del proyecto")
-    description: Optional[str] = Field(default=None, description="Descripción de la fase")
+    name: str = Field(..., description="Nombre de la fase del proyecto", max_length=largo_de_columna("project_phases.name"))
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción de la fase")
     order: int = Field(default=0, description="Orden de la fase dentro del proyecto")
     budget_hours: Optional[float] = Field(default=None, description="Horas presupuestadas para la fase")
     start_date: Optional[date] = Field(default=None, description="Fecha de inicio planificada")
@@ -45,35 +47,35 @@ def _retainer_es_facturable(modelo):
 
 
 class ProjectBase(BaseModel):
-    name: str = Field(..., description="Nombre del proyecto")
-    code: Optional[str] = Field(default=None, description="Código identificativo del proyecto")
-    description: Optional[str] = Field(default=None, description="Descripción del proyecto")
+    name: str = Field(..., description="Nombre del proyecto", max_length=largo_de_columna("projects.name"))
+    code: Optional[str] = Field(default=None, description="Código identificativo del proyecto", max_length=largo_de_columna("projects.code"))
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción del proyecto")
     # 19-11-2026: clave del catÃ¡logo `custom_project_types` (editable por empresa), no un enum cerrado.
     project_type: str = Field(default=ProjectType.internal.value, max_length=50, description="Tipo de proyecto (clave del catÃ¡logo de tipos)")
-    client_name: Optional[str] = Field(default=None, description="Nombre del cliente")
-    client_id: Optional[str] = Field(default=None, description="ID del cliente asociado")
-    department: Optional[str] = Field(default=None, description="Departamento responsable")
+    client_name: Optional[str] = Field(default=None, description="Nombre del cliente", max_length=largo_de_columna("projects.client_name"))
+    client_id: Optional[str] = Field(default=None, description="ID del cliente asociado", max_length=largo_de_columna("projects.client_id"))
+    department: Optional[str] = Field(default=None, description="Departamento responsable", max_length=largo_de_columna("projects.department"))
     is_billable: bool = Field(default=False, description="Indica si el proyecto es facturable")
-    billing_rate: Optional[float] = Field(default=None, description="Tarifa horaria de facturación")
+    billing_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria de facturación")
     budget_hours: Optional[float] = Field(default=None, description="Horas presupuestadas")
-    budget_amount: Optional[float] = Field(default=None, description="Importe presupuestado en euros")
+    budget_amount: Optional[Dinero] = Field(default=None, description="Importe presupuestado en euros")
     # 23-11-2026 (A-MP10): importe del contrato en la moneda de la empresa; base
     # de los hitos por % cuando el proyecto no tiene contratos.
-    contract_amount: Optional[float] = Field(default=None, ge=0, description="Importe del contrato (moneda de la empresa)")
+    contract_amount: Optional[Dinero] = Field(default=None, ge=0, description="Importe del contrato (moneda de la empresa)")
     start_date: Optional[date] = Field(default=None, description="Fecha de inicio del proyecto")
     end_date_planned: Optional[date] = Field(default=None, description="Fecha de fin planificada")
-    tags: Optional[str] = Field(default=None, description="Etiquetas separadas por comas")
-    jira_project_key: Optional[str] = Field(default=None, description="Clave del proyecto en Jira")
+    tags: Optional[str] = Field(default=None, description="Etiquetas separadas por comas", max_length=largo_de_columna("projects.tags"))
+    jira_project_key: Optional[str] = Field(default=None, description="Clave del proyecto en Jira", max_length=largo_de_columna("projects.jira_project_key"))
 
 
 class ProjectCreate(ProjectBase):
-    pm_id: Optional[str] = Field(default=None, description="ID del project manager asignado")
+    pm_id: Optional[str] = Field(default=None, description="ID del project manager asignado", max_length=largo_de_columna("projects.pm_id"))
     phases: Optional[List[ProjectPhaseCreate]] = Field(default=[], description="Lista de fases del proyecto")
     # Auditoria 2026-11 (#25): el formulario de alta los mandaba y pydantic los descartaba.
     status: ProjectStatus = Field(default=ProjectStatus.planning, description="Estado inicial del proyecto")
     risk_level: ProjectRisk = Field(default=ProjectRisk.low, description="Nivel de riesgo inicial")
     billing_type: BillingType = Field(default="time_material", description="Modo de facturacion")
-    retainer_amount: Optional[float] = Field(default=None, ge=0, description="Importe mensual del retainer recurrente")
+    retainer_amount: Optional[Dinero] = Field(default=None, ge=0, description="Importe mensual del retainer recurrente")
     retainer_day: Optional[int] = Field(default=None, ge=1, le=28, description="Dia del mes en que se factura el retainer (1-28)")
 
     @model_validator(mode="after")
@@ -82,28 +84,28 @@ class ProjectCreate(ProjectBase):
 
 
 class ProjectUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, description="Nombre del proyecto")
-    description: Optional[str] = Field(default=None, description="Descripción del proyecto")
+    name: Optional[str] = Field(default=None, description="Nombre del proyecto", max_length=largo_de_columna("projects.name"))
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción del proyecto")
     project_type: Optional[str] = Field(default=None, max_length=50, description="Tipo de proyecto (clave del catÃ¡logo de tipos)")
     status: Optional[ProjectStatus] = Field(default=None, description="Estado del proyecto")
     risk_level: Optional[ProjectRisk] = Field(default=None, description="Nivel de riesgo del proyecto")
-    pm_id: Optional[str] = Field(default=None, description="ID del project manager")
-    client_name: Optional[str] = Field(default=None, description="Nombre del cliente")
-    client_id: Optional[str] = Field(default=None, description="ID del cliente")
-    department: Optional[str] = Field(default=None, description="Departamento responsable")
+    pm_id: Optional[str] = Field(default=None, description="ID del project manager", max_length=largo_de_columna("projects.pm_id"))
+    client_name: Optional[str] = Field(default=None, description="Nombre del cliente", max_length=largo_de_columna("projects.client_name"))
+    client_id: Optional[str] = Field(default=None, description="ID del cliente", max_length=largo_de_columna("projects.client_id"))
+    department: Optional[str] = Field(default=None, description="Departamento responsable", max_length=largo_de_columna("projects.department"))
     budget_hours: Optional[float] = Field(default=None, description="Horas presupuestadas")
-    budget_amount: Optional[float] = Field(default=None, description="Importe presupuestado en euros")
-    contract_amount: Optional[float] = Field(default=None, ge=0, description="Importe del contrato (moneda de la empresa)")
-    billing_rate: Optional[float] = Field(default=None, description="Tarifa horaria de facturación")
+    budget_amount: Optional[Dinero] = Field(default=None, description="Importe presupuestado en euros")
+    contract_amount: Optional[Dinero] = Field(default=None, ge=0, description="Importe del contrato (moneda de la empresa)")
+    billing_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria de facturación")
     start_date: Optional[date] = Field(default=None, description="Fecha de inicio del proyecto")
     end_date_planned: Optional[date] = Field(default=None, description="Fecha de fin planificada")
     end_date_real: Optional[date] = Field(default=None, description="Fecha de fin real")
-    tags: Optional[str] = Field(default=None, description="Etiquetas separadas por comas")
-    jira_project_key: Optional[str] = Field(default=None, description="Clave del proyecto en Jira")
+    tags: Optional[str] = Field(default=None, description="Etiquetas separadas por comas", max_length=largo_de_columna("projects.tags"))
+    jira_project_key: Optional[str] = Field(default=None, description="Clave del proyecto en Jira", max_length=largo_de_columna("projects.jira_project_key"))
     # Auditoria 2026-11 (#25): sin ellos la facturacion recurrente no se podia configurar desde la UI.
     is_billable: Optional[bool] = Field(default=None, description="Indica si el proyecto es facturable")
     billing_type: Optional[BillingType] = Field(default=None, description="Modo de facturacion")
-    retainer_amount: Optional[float] = Field(default=None, ge=0, description="Importe mensual del retainer recurrente")
+    retainer_amount: Optional[Dinero] = Field(default=None, ge=0, description="Importe mensual del retainer recurrente")
     retainer_day: Optional[int] = Field(default=None, ge=1, le=28, description="Dia del mes en que se factura el retainer (1-28)")
 
     @model_validator(mode="after")
@@ -122,12 +124,12 @@ class ProjectOut(ProjectBase):
     # Auditoria 2026-11 (#25): el detalle lo leia como en el listado (ProjectSummary).
     pm_name: Optional[str] = Field(default=None, description="Nombre del project manager")
     billing_type: Optional[str] = Field(default=None, description="Modo de facturacion")
-    retainer_amount: Optional[float] = Field(default=None, description="Importe mensual del retainer recurrente")
+    retainer_amount: Optional[Dinero] = Field(default=None, description="Importe mensual del retainer recurrente")
     retainer_day: Optional[int] = Field(default=None, description="Dia del mes en que se factura el retainer")
     phases: List[ProjectPhaseOut] = Field(default=[], description="Lista de fases del proyecto")
     created_at: datetime = Field(..., description="Fecha de creación del proyecto")
     total_hours_spent: Optional[float] = Field(default=None, description="Total de horas imputadas")
-    total_cost_spent: Optional[float] = Field(default=None, description="Coste total imputado")
+    total_cost_spent: Optional[Dinero] = Field(default=None, description="Coste total imputado")
     budget_used_pct: Optional[float] = Field(default=None, description="Porcentaje de presupuesto consumido")
     progress_pct: Optional[float] = Field(default=None, description="Porcentaje de avance del proyecto")
     team_size: int = Field(default=0, description="Tamaño del equipo asignado")
@@ -157,8 +159,8 @@ class ProjectSummary(BaseModel):
     pm_name: Optional[str] = Field(default=None, description="Nombre del project manager")
     client_name: Optional[str] = Field(default=None, description="Nombre del cliente")
     department: Optional[str] = Field(default=None, description="Departamento responsable")
-    budget_amount: Optional[float] = Field(default=None, description="Importe presupuestado en euros")
-    total_cost_spent: Optional[float] = Field(default=0, description="Coste total imputado")
+    budget_amount: Optional[Dinero] = Field(default=None, description="Importe presupuestado en euros")
+    total_cost_spent: Optional[Dinero] = Field(default=0, description="Coste total imputado")
     budget_used_pct: Optional[float] = Field(default=0, description="Porcentaje de presupuesto consumido")
     progress_pct: Optional[float] = Field(default=0, description="Porcentaje de avance del proyecto")
     team_size: int = Field(default=0, description="Tamaño del equipo asignado")

@@ -9,6 +9,7 @@ import json
 import re
 from dataclasses import dataclass
 from typing import Any, Optional
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 #: Identificador de empresa admitido en el SQL reescrito y en el nombre del fichero del almacén.
 _ID_EMPRESA = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -64,9 +65,10 @@ def volcar(valor: Any) -> Optional[str]:
     return json.dumps(valor, ensure_ascii=False, sort_keys=True, default=str)
 
 
-def texto(i18n: Any, idioma: str = "es") -> str:
+def texto(i18n: Any, idioma: Optional[str] = None) -> str:
     """El texto en el idioma pedido, o en castellano, o el primero que haya."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     datos = cargar(i18n, {}) if not isinstance(i18n, dict) else i18n
     if not isinstance(datos, dict):
         return str(datos or "")
-    return str(datos.get(idioma) or datos.get("es") or next(iter(datos.values()), "") or "")
+    return str(datos.get(idioma) or datos.get(IDIOMA_DE_RESPALDO) or next(iter(datos.values()), "") or "")

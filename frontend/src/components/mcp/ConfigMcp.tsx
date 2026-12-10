@@ -17,7 +17,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, KeyRound, Plug, ShieldCheck, Trash2, Wrench } from 'lucide-react'
-import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, EmptyState } from '../ui'
+import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, EmptyState, EstadoDeError } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -287,8 +287,10 @@ function Guia() {
 }
 
 export default function ConfigMcp(): JSX.Element {
-  const { data: estado, isLoading } = useQuery({ queryKey: CLAVES_MCP.estado, queryFn: mcpApi.estado })
+  const { data: estado, isLoading, isError, error, refetch } = useQuery({ queryKey: CLAVES_MCP.estado, queryFn: mcpApi.estado })
   const url = useMemo(() => estado?.url || `${window.location.origin}/api/v1/mcp`, [estado?.url])
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !estado) return <Spinner />
   return (
     <div className="u-stack-20">

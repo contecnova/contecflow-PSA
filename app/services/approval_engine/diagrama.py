@@ -94,7 +94,7 @@ def _desde_pasos(pasos: list) -> dict:
         div, union = f"div-{orden}", f"union-{orden}"
         nodos.append({"id": div, "type": "split", "position": {"x": x, "y": 120}, "data": {}})
         aristas.append({"id": f"e-{previo}-{div}", "source": previo, "target": div})
-        for i, (d, t) in enumerate(zip(datos, tipos)):
+        for i, (d, t) in enumerate(zip(datos, tipos, strict=False)):
             nid = f"paso-{orden}-{i}"
             nodos.append({"id": nid, "type": t, "position": {"x": x + 200, "y": 40 + i * 140}, "data": d})
             aristas += [{"id": f"e-{div}-{nid}", "source": div, "target": nid},

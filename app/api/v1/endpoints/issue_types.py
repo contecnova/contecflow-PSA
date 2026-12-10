@@ -19,6 +19,8 @@ from app.core.responses import APIListResponse, APIResponse
 import app.services.issue_type_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -32,30 +34,30 @@ def _404(msg: str):
 # ════════════════════════════════════════════════════════════════
 
 class IssueTypeIn(BaseModel):
-    name: str
-    value: str
-    icon: Optional[str] = None
-    color: str = "#7a8aaa"
-    description: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("issue_types.name"))
+    value: str = Field(max_length=largo_de_columna("issue_types.value"))
+    icon: Optional[str] = Field(None, max_length=largo_de_columna("issue_types.icon"))
+    color: str = Field("#7a8aaa", max_length=largo_de_columna("issue_types.color"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("issue_types.description"))
     is_subtask: bool = False
     sort_order: int = 0
-    field_keys: Optional[List[str]] = []
+    field_keys: Optional[List[TextoNombre]] = []
 
 
 class EpicDepIn(BaseModel):
-    epic_id: str
-    depends_on_id: str
-    dep_type: str = "finish_to_start"
+    epic_id: str = Field(max_length=largo_de_columna("epic_dependency_meta.epic_id"))
+    depends_on_id: str = Field(max_length=largo_de_columna("epic_dependency_meta.depends_on_id"))
+    dep_type: TextoCodigo = "finish_to_start"
     lag_days: int = 0
 
 
 class FTSIndexIn(BaseModel):
-    entity_type: str
-    entity_id: str
-    project_id: Optional[str] = None
-    title: Optional[str] = None
-    body: Optional[str] = None
-    tags: Optional[str] = None
+    entity_type: str = Field(max_length=largo_de_columna("fts_index.entity_type"))
+    entity_id: str = Field(max_length=largo_de_columna("fts_index.entity_id"))
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("fts_index.project_id"))
+    title: Optional[TextoLargo] = None
+    body: Optional[TextoLargo] = None
+    tags: Optional[TextoLargo] = None
 
 
 # ════════════════════════════════════════════════════════════════

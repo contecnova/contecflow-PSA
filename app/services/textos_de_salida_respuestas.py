@@ -107,6 +107,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "aprob.timeout.auditoria": {"es": "Acción automática por tiempo límite: {accion}", "en": "Automatic action on time limit: {accion}",
                                 "zh": "超时自动操作：{accion}"},
     "aprob.informar.nota": {"es": "{paso}: {n} avisados", "en": "{paso}: {n} notified", "zh": "{paso}：已通知 {n} 人"},
+    "aprob.portal.presupuesto_rechazado": {"es": "El cliente rechazó el presupuesto en el portal", "en": "The client rejected the quote in the portal", "zh": "客户在门户中拒绝了报价"},
     # ── Políticas: validar una política y sus tablas de referencia (politicas/servicio.py) ──
     "pol.validar.elige_dominio": {"es": "elige un dominio", "en": "choose a domain", "zh": "请选择一个领域"},
     "pol.validar.sin_nombre": {"es": "la política necesita nombre", "en": "the policy needs a name", "zh": "策略需要名称"},
@@ -220,6 +221,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     # 09-12-2026: token correcto sin Organization.Read.All (no hace falta para buzón ni calendario).
     "int.prueba.graph_ok_permisos": {"es": "Token verificado ({origen}). Permisos de aplicación del token: {permisos}", "en": "Token verified ({origen}). Application permissions in the token: {permisos}", "zh": "令牌已验证（{origen}）。令牌中的应用程序权限：{permisos}"},
     "int.prueba.graph_incompleto": {"es": "Faltan el inquilino, el id de cliente o el secreto", "en": "The tenant, client id or secret is missing", "zh": "缺少租户、客户端 ID 或密钥"},
+    "int.prueba.graph_sin_permisos": {"es": "MS Graph: sin permisos de aplicación", "en": "MS Graph: no application permissions", "zh": "MS Graph：没有应用程序权限"},
     "int.prueba.slack_sin_url": {"es": "Falta la dirección del webhook", "en": "The webhook address is missing", "zh": "缺少 Webhook 地址"},
     "int.prueba.slack_ok": {"es": "El webhook de Slack responde (HTTP {estado})", "en": "The Slack webhook responds (HTTP {estado})", "zh": "Slack Webhook 已响应（HTTP {estado}）"},
     "int.prueba.teams_formato_ok": {"es": "La dirección del webhook de Teams es válida (HTTPS y host público); no se envía nada al canal", "en": "The Teams webhook address is valid (HTTPS and public host); nothing is posted to the channel", "zh": "Teams Webhook 地址有效（HTTPS 且为公共主机）；不会向频道发送任何内容"},
@@ -652,6 +654,27 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "cumplimiento.no_medido": {"es": "no se pudo medir ({error})", "en": "could not be measured ({error})", "zh": "无法测量（{error}）"},
     # ── Puesta en marcha ──
     "cumplimiento.no_medido_sin": {"es": "no se pudo medir", "en": "could not be measured", "zh": "无法测量"},
+    # PENDIENTE 71 (10-12-2026): evidencia del control `audit_chain` con punto de control.
+    "cumplimiento.cadena.incremental": {
+        "es": "Cadena verificada hasta la fila {seq} ({fecha}) por la verificación completa programada, y tramo nuevo ({n} filas) verificado ahora.",
+        "en": "Chain verified up to row {seq} ({fecha}) by the scheduled full verification, and the new segment ({n} rows) verified now.",
+        "zh": "定时完整校验已验证链至第 {seq} 行（{fecha}），新增区段（{n} 行）已即时校验。"},
+    "cumplimiento.cadena.completa": {
+        "es": "Cadena verificada entera ahora ({n} filas): todavía no hay punto de control de la verificación programada.",
+        "en": "Whole chain verified now ({n} rows): there is no checkpoint from the scheduled verification yet.",
+        "zh": "已即时校验整条链（{n} 行）：尚无定时校验的检查点。"},
+    "cumplimiento.cadena.completa_caducado": {
+        "es": "Cadena verificada entera ahora ({n} filas): la última verificación programada tiene más de {horas} h.",
+        "en": "Whole chain verified now ({n} rows): the last scheduled verification is older than {horas} h.",
+        "zh": "已即时校验整条链（{n} 行）：最近一次定时校验已超过 {horas} 小时。"},
+    "cumplimiento.cadena.completa_no_valido": {
+        "es": "Cadena verificada entera ahora ({n} filas): el punto de control guardado no es válido y no se usa.",
+        "en": "Whole chain verified now ({n} rows): the stored checkpoint is not valid and is not used.",
+        "zh": "已即时校验整条链（{n} 行）：已保存的检查点无效，未予使用。"},
+    "cumplimiento.cadena.ultima_rota": {
+        "es": "La última verificación completa programada ({fecha}) encontró {n} roturas; el punto de control no avanzó.",
+        "en": "The last scheduled full verification ({fecha}) found {n} breaks; the checkpoint did not advance.",
+        "zh": "最近一次定时完整校验（{fecha}）发现 {n} 处断裂；检查点未前移。"},
     # ── Integraciones externas y comandos de Slack (integrations.py) ──
     "int.externa.jira_sin_configurar": {"es": "Jira sin configurar (falta la dirección o el token)", "en": "Jira not configured (the address or token is missing)", "zh": "Jira 未配置（缺少地址或令牌）"},
     "int.externa.sin_conexion": {"es": "No se pudo conectar con {servicio}", "en": "Could not connect to {servicio}", "zh": "无法连接 {servicio}"},

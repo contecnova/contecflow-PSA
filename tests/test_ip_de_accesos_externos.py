@@ -146,4 +146,5 @@ def test_migracion_260_unica_cabeza_autonoma_y_aditiva():
     assert "from app" not in fuente and "drop_table" not in fuente.split("def downgrade")[0]
     hijas = [p for p in (REPO / "alembic" / "versions").glob("*.py")
              if "down_revision = \"260_ip_de_accesos_externos\"" in p.read_text(encoding="utf8")]
-    assert hijas == []
+    # 10-12-2026 (PENDIENTE 62): ya no es la última; la cadena sigue lineal (una sola hija).
+    assert len(hijas) <= 1

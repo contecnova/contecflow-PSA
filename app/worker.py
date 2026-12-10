@@ -452,6 +452,12 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.cierre_caducar",
         "schedule": crontab(minute=35),
     },
+    # PENDIENTE 71 (10-12-2026, docs/DECISIONES.md §11): verificación completa de la cadena de auditoría de cada
+    # empresa que deja el punto de control del informe de cumplimiento (horario por ajuste).
+    "auditoria-verificar-cadena": {
+        "task": "app.worker.auditoria_verificar_cadena",
+        "schedule": crontab(hour=settings.AUDIT_CHAIN_CHECKPOINT_HOUR, minute=settings.AUDIT_CHAIN_CHECKPOINT_MINUTE),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -1148,11 +1154,7 @@ def ticket_pr_sincronizar():
     """
     from app.services.ticket_a_pr import sandbox
     from app.services.ticket_a_pr.servicio import sincronizar_empresa
-    try:
-        if sandbox.disponible()[0]:
-            sandbox.limpiar_huerfanos()
-    except Exception:   # noqa: BLE001 — la limpieza no para la sincronización
-        _worker_logger.warning("ticket_pr: limpieza de restos del agente fallida", exc_info=True)
+    sandbox.limpiar_huerfanos_si_hay_docker()
     return _por_organizacion("ticket_pr_sincronizar", sincronizar_empresa)
 
 
@@ -1266,6 +1268,13 @@ def cierre_caducar():
     """PENDIENTE 54: peticiones de reapertura de periodo sin decidir en CIERRE_REAPERTURA_CADUCA_HORAS, con su rastro."""
     from app.services.cierre_de_periodos import caducar
     return _por_organizacion("cierre_caducar", caducar)
+
+
+@celery_app.task(name="app.worker.auditoria_verificar_cadena")
+def auditoria_verificar_cadena():
+    """PENDIENTE 71: verificación completa de la cadena de auditoría; avanza el punto de control si no hay roturas."""
+    from app.services.punto_de_control_de_la_cadena import verificar_y_avanzar
+    return _por_organizacion("auditoria_verificar_cadena", verificar_y_avanzar)
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

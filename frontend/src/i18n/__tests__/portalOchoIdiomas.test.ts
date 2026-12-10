@@ -1,7 +1,7 @@
 // Portal de clientes en 8 idiomas (16-11-2026).
 //
 // La interfaz de operadores va en es/en/zh (`i18n/langs/*.mjs`); el portal de
-// clientes ofrece 8 (`i18n/portal/*.ts`) y TODO su texto visible tiene que
+// clientes ofrece 8 (`i18n/portal/*.ts`) y todo su texto visible tiene que
 // salir de esos 8 diccionarios. Estos tests fallan si:
 //   1. una clave del portal falta en alguno de los 8 diccionarios (o sobra);
 //   2. el portal usa una clave que no existe en los 8;

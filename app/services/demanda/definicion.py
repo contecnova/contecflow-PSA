@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from typing import Any, Optional
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 FASES_KIND = ("intake", "work", "review", "approval", "gate", "committee")
 MODOS_DE_PASO = ("task", "approval")
@@ -52,10 +53,11 @@ def cargar(texto: Any) -> dict:
     return datos if isinstance(datos, dict) else {}
 
 
-def nombre(valor: Any, idioma: str = "es") -> str:
+def nombre(valor: Any, idioma: Optional[str] = None) -> str:
     """Un nombre que puede venir como texto o como {es, en, zh…}."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     if isinstance(valor, dict):
-        return str(valor.get(idioma) or valor.get("es") or valor.get("en") or next(iter(valor.values()), "") or "")
+        return str(valor.get(idioma) or valor.get(IDIOMA_DE_RESPALDO) or valor.get("en") or next(iter(valor.values()), "") or "")
     return "" if valor is None else str(valor)
 
 

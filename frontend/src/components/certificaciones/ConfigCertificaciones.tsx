@@ -12,7 +12,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bell, FileCheck2, KeyRound, Siren } from 'lucide-react'
-import { Button, Card, Input, SelectRico, Spinner, Switch } from '../ui'
+import { Button, Card, EstadoDeError, Input, SelectRico, Spinner, Switch } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -25,7 +25,7 @@ export default function ConfigCertificaciones() {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data, isLoading } = useQuery({ queryKey: CLAVES_CERT.config, queryFn: certApi.config })
+  const { data, isLoading, isError, error, refetch } = useQuery({ queryKey: CLAVES_CERT.config, queryFn: certApi.config })
   const { data: proyectos = [] } = useListaDeProyectos()
   const [f, setF] = useState<ConfigCert | null>(null)
   useEffect(() => { if (data) setF(data) }, [data])
@@ -34,6 +34,8 @@ export default function ConfigCertificaciones() {
     onSuccess: c => { qc.setQueryData(CLAVES_CERT.config, c); toast.success(t('cert.guardado')) },
     onError: e => toast.error(extractErr(e)),
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !f) return <Spinner />
   const set = <K extends keyof ConfigCert>(k: K, v: ConfigCert[K]) => setF(x => (x ? { ...x, [k]: v } : x))
   const num = (k: keyof ConfigCert, etiqueta: string, max = 3650) => (

@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.services.cuaderno import contenido
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
 
 _CLAVE = re.compile(r"^[a-z][a-z0-9_]{0,59}$")
 
@@ -62,7 +63,8 @@ def _fila_a_dict(t) -> dict:
             "content": contenido.cargar(t.content)}
 
 
-def listar(db: Session, org: Optional[str], idioma: str = "es", solo_activas: bool = False) -> list[dict]:
+def listar(db: Session, org: Optional[str], idioma: Optional[str] = None, solo_activas: bool = False) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.cuaderno import NotebookTemplate
     filas = {t.key: t for t in db.query(NotebookTemplate).filter(NotebookTemplate.organization_id == org)}
     salida = []
@@ -78,7 +80,8 @@ def listar(db: Session, org: Optional[str], idioma: str = "es", solo_activas: bo
     return sorted(salida, key=lambda p: (p["sort_order"], p["name"]))
 
 
-def contenido_de(db: Session, org: Optional[str], clave: str, idioma: str = "es") -> dict:
+def contenido_de(db: Session, org: Optional[str], clave: str, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     for p in listar(db, org, idioma, solo_activas=True):
         if p["key"] == clave:
             return p["content"]

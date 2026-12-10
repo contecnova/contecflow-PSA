@@ -2,11 +2,12 @@ from datetime import date
 from typing import Optional, List
 
 from pydantic import BaseModel, Field
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
 
 
 class ReviewCycleIn(BaseModel):
-    name: str = Field(..., description="Nombre del ciclo de evaluación")
-    description: Optional[str] = Field(None, description="Descripción del ciclo")
+    name: str = Field(..., description="Nombre del ciclo de evaluación", max_length=largo_de_columna("review_cycles.name"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción del ciclo")
     start_date: Optional[date] = Field(None, description="Fecha de inicio del ciclo")
     end_date: Optional[date] = Field(None, description="Fecha de fin del ciclo")
     include_self: bool = Field(True, description="Incluye autoevaluación del sujeto")
@@ -15,7 +16,7 @@ class ReviewCycleIn(BaseModel):
     # Crear el ciclo con las preguntas por defecto (5 dimensiones + 3 textos)
     seed_default_questions: bool = Field(True, description="Crea el ciclo con las preguntas por defecto")
     # O clonar las preguntas de un ciclo previo
-    clone_questions_from_cycle_id: Optional[str] = Field(None, description="ID de ciclo previo desde el que clonar preguntas")
+    clone_questions_from_cycle_id: Optional[TextoId] = Field(None, description="ID de ciclo previo desde el que clonar preguntas")
 
 
 class PerformanceReviewIn(BaseModel):
@@ -32,16 +33,16 @@ class PerformanceReviewIn(BaseModel):
     score_leadership: Optional[float] = Field(None, description="Puntuación de liderazgo (legacy)")
     score_innovation: Optional[float] = Field(None, description="Puntuación de innovación (legacy)")
     score_overall: Optional[float] = Field(None, description="Puntuación global (legacy)")
-    strengths: Optional[str] = Field(None, description="Fortalezas identificadas (legacy)")
-    improvements: Optional[str] = Field(None, description="Áreas de mejora identificadas (legacy)")
-    goals_next: Optional[str] = Field(None, description="Objetivos para el próximo periodo (legacy)")
+    strengths: Optional[TextoLargo] = Field(None, description="Fortalezas identificadas (legacy)")
+    improvements: Optional[TextoLargo] = Field(None, description="Áreas de mejora identificadas (legacy)")
+    goals_next: Optional[TextoLargo] = Field(None, description="Objetivos para el próximo periodo (legacy)")
 
 
 class ReviewQuestionIn(BaseModel):
     key: str = Field(..., min_length=1, max_length=80, description="Clave técnica de la pregunta")
     label: str = Field(..., min_length=1, max_length=300, description="Texto visible de la pregunta")
-    hint: Optional[str] = Field(None, description="Texto de ayuda explicativo")
-    kind: str = Field("rating_5",
+    hint: Optional[TextoLargo] = Field(None, description="Texto de ayuda explicativo")
+    kind: TextoCodigo = Field("rating_5",
         pattern="^(rating_5|rating_10|scale_likert|yes_no|text_short|text_long)$",
         description="Tipo de pregunta y formato de respuesta")
     order: Optional[int] = Field(None, description="Orden de visualización de la pregunta")
@@ -51,9 +52,9 @@ class ReviewQuestionIn(BaseModel):
 
 
 class ReviewQuestionUpdate(BaseModel):
-    label: Optional[str] = Field(None, description="Nuevo texto visible de la pregunta")
-    hint: Optional[str] = Field(None, description="Nuevo texto de ayuda")
-    kind: Optional[str] = Field(None,
+    label: Optional[TextoNombre] = Field(None, description="Nuevo texto visible de la pregunta")
+    hint: Optional[TextoLargo] = Field(None, description="Nuevo texto de ayuda")
+    kind: Optional[TextoCodigo] = Field(None,
         pattern="^(rating_5|rating_10|scale_likert|yes_no|text_short|text_long)$",
         description="Nuevo tipo de pregunta")
     order: Optional[int] = Field(None, description="Nuevo orden de visualización")
@@ -64,11 +65,11 @@ class ReviewQuestionUpdate(BaseModel):
 
 class Campaign360In(BaseModel):
     """Crear campaña 360° con todos sus evaluadores en una sola petición."""
-    subject_id: str = Field(..., description="ID del usuario evaluado en la campaña")
+    subject_id: str = Field(..., description="ID del usuario evaluado en la campaña", max_length=largo_de_columna("review_360_campaigns.subject_id"))
     self_review: bool = Field(True, description="Incluye autoevaluación del sujeto")
-    manager_reviewer_id: Optional[str] = Field(None, description="ID del manager evaluador")
-    peer_reviewer_ids: List[str] = Field(default_factory=list, description="IDs de pares evaluadores")
-    upward_reviewer_ids: List[str] = Field(default_factory=list, description="IDs de subordinados evaluadores")
+    manager_reviewer_id: Optional[TextoId] = Field(None, description="ID del manager evaluador")
+    peer_reviewer_ids: List[TextoId] = Field(default_factory=list, description="IDs de pares evaluadores")
+    upward_reviewer_ids: List[TextoId] = Field(default_factory=list, description="IDs de subordinados evaluadores")
     anonymity_threshold: int = Field(3, ge=1, le=20, description="Umbral mínimo de evaluadores para garantizar anonimato")
     auto_activate: bool = Field(True, description="Activa la campaña automáticamente al crearla")
 
@@ -77,15 +78,15 @@ class Campaign360In(BaseModel):
 
 class DevGoalIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, description="Título del objetivo de desarrollo")
-    description: Optional[str] = Field(None, description="Descripción del objetivo")
+    description: Optional[TextoLargo] = Field(None, description="Descripción del objetivo")
     due_date: Optional[date] = Field(None, description="Fecha objetivo del goal")
     order: Optional[int] = Field(None, description="Orden de visualización del goal")
 
 
 class DevGoalUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=200, description="Nuevo título del goal")
-    description: Optional[str] = Field(None, description="Nueva descripción del goal")
-    status: Optional[str] = Field(None,
+    description: Optional[TextoLargo] = Field(None, description="Nueva descripción del goal")
+    status: Optional[TextoCodigo] = Field(None,
         pattern="^(pending|in_progress|done|blocked|cancelled)$",
         description="Nuevo estado del goal")
     due_date: Optional[date] = Field(None, description="Nueva fecha objetivo")
@@ -94,11 +95,11 @@ class DevGoalUpdate(BaseModel):
 
 
 class DevPlanIn(BaseModel):
-    subject_id: str = Field(..., description="ID del usuario destinatario del plan")
+    subject_id: TextoId = Field(..., description="ID del usuario destinatario del plan")
     title: str = Field(..., min_length=1, max_length=200, description="Título del plan de desarrollo")
-    summary: Optional[str] = Field(None, description="Resumen ejecutivo del plan")
-    campaign_id: Optional[str] = Field(None, description="ID de la campaña 360 relacionada")
-    cycle_id: Optional[str] = Field(None, description="ID del ciclo de evaluación relacionado")
+    summary: Optional[TextoLargo] = Field(None, description="Resumen ejecutivo del plan")
+    campaign_id: Optional[TextoId] = Field(None, description="ID de la campaña 360 relacionada")
+    cycle_id: Optional[TextoId] = Field(None, description="ID del ciclo de evaluación relacionado")
     target_date: Optional[date] = Field(None, description="Fecha objetivo de completitud del plan")
     next_review_at: Optional[date] = Field(None, description="Fecha de la próxima revisión")
     goals: List[DevGoalIn] = Field(default_factory=list, description="Lista de goals del plan")
@@ -106,8 +107,8 @@ class DevPlanIn(BaseModel):
 
 class DevPlanUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=200, description="Nuevo título del plan")
-    summary: Optional[str] = Field(None, description="Nuevo resumen ejecutivo del plan")
-    status: Optional[str] = Field(None,
+    summary: Optional[TextoLargo] = Field(None, description="Nuevo resumen ejecutivo del plan")
+    status: Optional[TextoCodigo] = Field(None,
         pattern="^(draft|active|completed|archived)$",
         description="Nuevo estado del plan")
     target_date: Optional[date] = Field(None, description="Nueva fecha objetivo de completitud")

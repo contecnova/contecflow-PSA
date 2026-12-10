@@ -34,6 +34,7 @@ from typing import Any, Optional
 
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 logger = logging.getLogger("contecflow.analitica.informes")
 
@@ -87,7 +88,7 @@ def _de_sistema(clave: str) -> Optional[dict]:
 
 def _texto(valor: Any, idioma: str) -> str:
     if isinstance(valor, dict):
-        return valor.get(idioma) or valor.get("es") or next(iter(valor.values()), "") or ""
+        return valor.get(idioma) or valor.get(IDIOMA_DE_RESPALDO) or next(iter(valor.values()), "") or ""
     return str(valor or "")
 
 
@@ -138,9 +139,10 @@ def _filas(db: Session, org: str):
                                              ReportDefinition.data_source == FUENTE)
 
 
-def listar(db: Session, usuario, *, idioma: str = "es", org_id: Optional[str] = None) -> list[dict]:
+def listar(db: Session, usuario, *, idioma: Optional[str] = None, org_id: Optional[str] = None) -> list[dict]:
     """Los informes que ve `usuario`: los de sistema (con la personalización de la empresa) y los
     guardados propios o públicos de su empresa."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     org = _org(usuario, org_id)
     filas = _filas(db, org).all()
     personalizadas = {f.clave: f for f in filas if f.is_system and f.clave}
@@ -153,8 +155,9 @@ def listar(db: Session, usuario, *, idioma: str = "es", org_id: Optional[str] = 
     return salida
 
 
-def obtener(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Optional[str] = None) -> dict:
+def obtener(db: Session, usuario, clave: str, *, idioma: Optional[str] = None, org_id: Optional[str] = None) -> dict:
     """Un informe por clave de sistema (o alias antiguo) o por id de informe guardado."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.core.codigos_de_error import error
     org = _org(usuario, org_id)
     sistema = _de_sistema(clave)
@@ -260,7 +263,7 @@ def guardar(db: Session, usuario, datos: dict, *, informe_id: Optional[str] = No
     sistema = _de_sistema(datos.get("clave") or "") if datos.get("clave") else None
     fila, anterior = _fila_a_guardar(db, usuario, org, informe_id, sistema, nombre)
     previa = _definicion(fila)
-    fila.name = nombre or fila.name or (sistema and _texto(sistema.get("nombre"), "es")) or "Informe"
+    fila.name = nombre or fila.name or (sistema and _texto(sistema.get("nombre"), idioma_en_curso())) or "Informe"
     fila.description = (str(datos.get("descripcion") or "")[:500]) or fila.description
     fila.category = categoria
     fila.chart_type = (str(datos.get("grafico") or "") or fila.chart_type or "table")[:30]
@@ -333,10 +336,11 @@ def _codigo(exc: Exception) -> dict:
     return {"code": codigo or "informe_bloque_fallido", "params": params}
 
 
-def ejecutar(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Optional[str] = None,
+def ejecutar(db: Session, usuario, clave: str, *, idioma: Optional[str] = None, org_id: Optional[str] = None,
              canal: Optional[str] = None, hoy: Optional[date] = None) -> dict:
     """Ejecuta cada bloque por el camino gobernado. Un bloque que el motor no sirve (sin certificar,
     sin capacidad…) vuelve con su `error` y el informe sigue con los demás."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica import servicio
     from app.services.analitica.catalogo.fichas import etiquetas_i18n
     informe = obtener(db, usuario, clave, idioma=idioma, org_id=org_id)
@@ -368,10 +372,11 @@ def ejecutar(db: Session, usuario, clave: str, *, idioma: str = "es", org_id: Op
     return {"informe": informe, "bloques": bloques}
 
 
-def tabla(resultado: dict, idioma: str = "es") -> tuple[list[str], list[list]]:
+def tabla(resultado: dict, idioma: Optional[str] = None) -> tuple[list[str], list[list]]:
     """El informe como UNA tabla (exportar y adjuntos): con un bloque, sus columnas; con varios,
     «Métrica» delante y las columnas del bloque más ancho (las calculadas son `etiqueta`/`valor`).
     §18.7: la cabecera es la de negocio (`etiquetas` de la capa legible, en el idioma de quien exporta)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.salida.legible import cabecera as cabecera_de, t
     bloques = [b for b in resultado.get("bloques") or [] if not b.get("error")]
     if not bloques:
@@ -388,9 +393,10 @@ def tabla(resultado: dict, idioma: str = "es") -> tuple[list[str], list[list]]:
     return cabecera, filas
 
 
-def exportar_informe(db: Session, usuario, clave: str, formato: str, *, idioma: str = "es",
+def exportar_informe(db: Session, usuario, clave: str, formato: str, *, idioma: Optional[str] = None,
                      org_id: Optional[str] = None):
     """El informe como fichero (CSV, XLSX o PDF) por el exportador único, auditado (`exportar.informe`)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.salida.exportar import auditar_exportacion, exportar
     from app.services.settings_service import get_runtime_int
     r = ejecutar(db, usuario, clave, idioma=idioma, org_id=org_id)

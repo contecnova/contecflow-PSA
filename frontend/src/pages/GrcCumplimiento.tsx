@@ -17,10 +17,26 @@ import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
+import { medidasLegibles } from '../lib/medidasDelInforme'
+import type { MedidaVista } from '../lib/medidasDelInforme'
 
 const COLOR_VEREDICTO: Record<string, string> = { allow: 'var(--success)', deny: 'var(--danger)', unknown: 'var(--warning)', not_applicable: 'var(--text-3)' }
 
 const COLOR_CONTROL: Record<string, string> = { pass: 'var(--success)', attention: 'var(--danger)', info: 'var(--accent)', not_measurable: 'var(--text-3)' }
+
+/** Lo medido por un control: rótulo traducido y valor legible; los objetos anidados, como sub-lista (nunca claves técnicas ni JSON). */
+function MedidasDelControl({ medidas }: { medidas: MedidaVista[] }) {
+  return (
+    <>
+      {medidas.map((m, i) => (
+        <div key={`${i}-${m.etiqueta}`}>
+          {m.etiqueta}{m.hijos ? '' : `: ${m.valor}`}
+          {m.hijos && <div className="grc-medidas-hijas"><MedidasDelControl medidas={m.hijos} /></div>}
+        </div>
+      ))}
+    </>
+  )
+}
 
 /** Retención por tipo de registro y bloqueo legal (revisión 2026-11). */
 export function RetencionTab() {
@@ -285,7 +301,6 @@ export function InformeDeCumplimientoTab() {
     try { downloadBlob((await grcApi.complianceReportSigned()).data, `compliance-report-${new Date().toISOString().slice(0, 10)}.json`) }
     catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) } finally { setBajando(false) }
   }
-  const valor = (v: unknown): string => v === null || v === undefined ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v)
   return (
     <div>
       <div className="grc-row-21">
@@ -319,7 +334,7 @@ export function InformeDeCumplimientoTab() {
                     <div className="u-text3-xs">{c.source}{/* sin-enum-ok: referencia de la norma (codigo externo) */}</div>
                   </td>
                   <td className="grc-td-11">
-                    {Object.entries(c.measured).map(([k, v]) => <div key={k}>{k}: {valor(v)}</div>)}
+                    <MedidasDelControl medidas={medidasLegibles(t, c.measured)} />
                   </td>
                   <td className="grc-td-12">{c.frameworks.join(' · ') || '—'}</td>
                 </tr>

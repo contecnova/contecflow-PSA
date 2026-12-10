@@ -10,6 +10,7 @@ from sqlalchemy import Column, Date, DateTime, Float, ForeignKey, String, Unique
 from sqlalchemy.sql import func
 
 from app.db.base import Base
+from app.models.money import Money
 
 
 class EvmSnapshot(Base):
@@ -21,10 +22,10 @@ class EvmSnapshot(Base):
     project_id = Column(String(36), ForeignKey("projects.id", ondelete="CASCADE"), nullable=False, index=True)
     snapshot_date = Column(Date, nullable=False, index=True)
     baseline_id = Column(String(36), nullable=True)      # la línea base vigente ese día (sin FK: puede borrarse)
-    bac = Column(Float, nullable=True)
-    pv = Column(Float, nullable=True)
-    ev = Column(Float, nullable=True)
-    ac = Column(Float, nullable=True)
+    bac = Column(Money, nullable=True)
+    pv = Column(Money, nullable=True)
+    ev = Column(Money, nullable=True)
+    ac = Column(Money, nullable=True)
     cpi = Column(Float, nullable=True)
     spi = Column(Float, nullable=True)
     pct_complete = Column(Float, nullable=True)

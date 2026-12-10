@@ -350,3 +350,16 @@ enlaza a Marca.
   - `/settings#esign` ahora lleva a `/settings/esign`.
   - `/settings?tab=integrations` (en Service desk) ahora lleva a
     `/settings/integrations`.
+
+## Vigilante del menú y secciones que no se quedan cargando (10-12-2026, PENDIENTE 66)
+
+- `frontend/src/__tests__/menuDeConfiguracion.test.ts` recorre **todas** las secciones de `SECCIONES_DE_AJUSTES`
+  (77 el 10-12-2026, medidas una a una: todas llevan a su pantalla) y falla si una no tiene destino: fichero o export
+  que no existe, `enlace` sin `<Route>` en `App.tsx`, `rutaAntigua` sin redirección, id de `IDS_ANTIGUOS` que apunta a
+  una sección retirada, o un enlace literal `/settings/<id>` de otra pantalla a una sección que no existe.
+- Una sección que pinta `<Spinner/>` mientras le falta el dato (`if (isLoading || !borrador)`) tiene que pintar
+  `EstadoDeError` con «Reintentar» si la carga falla: si no, se queda «cargando» para siempre. El mismo vigilante lo
+  comprueba (12 secciones corregidas, entre ellas Mi cuaderno).
+- Si **todas** las secciones se quedan cargando a la vez, mirar la base antes que el menú: el 10-12-2026 una migración
+  en caliente esperaba el bloqueo de un WebSocket «idle in transaction» y detrás se encolaron todas las consultas
+  (504). Arreglado en `app/core/async_db.py` (`soltar_transaccion`); ver `docs/CUADERNO.md` §3 y PENDIENTE 66.

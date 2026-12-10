@@ -35,6 +35,7 @@ from app.core.abac_enforce import enforce_abac
 
 router = APIRouter()
 import app.services.cab_service as _svc
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoEmail, TextoLargo, TextoNombre, TextoToken, largo_de_columna
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -54,8 +55,8 @@ def cab_pending_changes(
 
 
 class CABVoteCreate(BaseModel):
-    vote: str  # approve | reject | abstain
-    comment: Optional[str] = None
+    vote: TextoCodigo  # approve | reject | abstain
+    comment: Optional[TextoLargo] = None
 
 
 @router.post("/cab/changes/{cr_id}/vote", summary="Votar en CAB sobre una CR")
@@ -101,13 +102,13 @@ def list_maintenance_windows(
 
 
 class WindowCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("maintenance_windows.name"))
+    description: Optional[TextoLargo] = None
     start_dt: datetime
     end_dt: datetime
-    environment: str = "production"
+    environment: str = Field("production", max_length=largo_de_columna("maintenance_windows.environment"))
     is_recurring: bool = False
-    recurrence: Optional[str] = None
+    recurrence: Optional[str] = Field(None, max_length=largo_de_columna("maintenance_windows.recurrence"))
 
 
 @router.post("/cab/windows", summary="Crear ventana de mantenimiento")
@@ -144,11 +145,11 @@ def schedule_cr_in_window(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class WebhookTriggerCreate(BaseModel):
-    name: str
-    slug: str
-    secret: Optional[str] = None
-    workflow_id: Optional[str] = None
-    rule_id: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("webhooks_entrantes.name"))
+    slug: str = Field(max_length=largo_de_columna("webhooks_entrantes.slug"))
+    secret: Optional[str] = Field(None, max_length=largo_de_columna("webhooks_entrantes.secret"))
+    workflow_id: Optional[str] = Field(None, max_length=largo_de_columna("webhooks_entrantes.workflow_id"))
+    rule_id: Optional[str] = Field(None, max_length=largo_de_columna("webhooks_entrantes.rule_id"))
     field_mapping: Optional[dict] = None
 
 
@@ -286,12 +287,12 @@ def list_email_templates(
 
 
 class EmailTemplateCreate(BaseModel):
-    name: str
-    subject: str
-    body_html: str
-    body_text: Optional[str] = None
-    category: str = "automation"
-    variables: Optional[List[str]] = None
+    name: str = Field(max_length=largo_de_columna("email_templates.name"))
+    subject: str = Field(max_length=largo_de_columna("email_templates.subject"))
+    body_html: TextoDocumento
+    body_text: Optional[TextoLargo] = None
+    category: str = Field("automation", max_length=largo_de_columna("email_templates.category"))
+    variables: Optional[List[TextoNombre]] = None
 
 
 @router.post("/email/templates", summary="Crear plantilla de email")
@@ -304,14 +305,14 @@ def create_email_template(
 
 
 class SendEmailPayload(BaseModel):
-    to: List[str]
-    cc: Optional[List[str]] = None
-    template_id: Optional[str] = None
-    subject: Optional[str] = None
-    body_html: Optional[str] = None
+    to: List[TextoEmail]
+    cc: Optional[List[TextoEmail]] = None
+    template_id: Optional[str] = Field(None, max_length=largo_de_columna("email_logs.template_id"))
+    subject: Optional[str] = Field(None, max_length=largo_de_columna("email_logs.subject"))
+    body_html: Optional[TextoDocumento] = None
     variables: Optional[dict] = None
-    source: str = "manual"
-    source_id: Optional[str] = None
+    source: str = Field("manual", max_length=largo_de_columna("email_logs.source"))
+    source_id: Optional[str] = Field(None, max_length=largo_de_columna("email_logs.source_id"))
 
 
 @router.post("/email/send", summary="Enviar email (con plantilla o ad-hoc)")
@@ -544,10 +545,10 @@ def list_integrations(
 
 
 class IntegrationCreate(BaseModel):
-    integration_type: str
-    name: str
-    access_token: Optional[str] = None
-    refresh_token: Optional[str] = None
+    integration_type: TextoCodigo
+    name: str = Field(max_length=largo_de_columna("integration_configs.name"))
+    access_token: Optional[TextoToken] = None
+    refresh_token: Optional[TextoToken] = None
     config: Optional[dict] = None
 
 

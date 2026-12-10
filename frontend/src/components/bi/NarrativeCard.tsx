@@ -16,8 +16,9 @@ interface NarrativeCardProps {
   style?: React.CSSProperties
 }
 
-export default function NarrativeCard({ lang = 'es', style = {} }: NarrativeCardProps) {
-  const { t } = useAppLang()
+export default function NarrativeCard({ lang: langFuera, style = {} }: NarrativeCardProps) {
+  const { t, lang: langDeLaInterfaz } = useAppLang()
+  const lang = langFuera ?? langDeLaInterfaz   // PENDIENTE 64: sin idioma, el de la interfaz (no 'es' fijo)
   const [expanded, setExpanded] = useState<boolean>(true)
   const [forceRefresh, setForceRefresh] = useState<boolean>(false)
 

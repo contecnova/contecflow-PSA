@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **902 campos de `Settings`**. Medido el 09-12-2026 importando `Settings` (PENDIENTE 55 [A1]: +3 `DB_POOL_RECYCLE`, `DB_APPLICATION_NAME`, `PREDICTIONS_BATCH_MAX`; antes 899; PENDIENTE 55 [A3]: +1 `CSV_SEPARADOR`; antes 898; +6 de otros agentes el mismo día, ya con su fila; PENDIENTE 44 y 46: +9 `TICKET_PR_DOCKER_*`, `TICKET_PR_EGRESS_NETWORK`, `TICKET_PR_EGRESS_PROXY_USER`, `TICKET_PR_ORPHAN_MAX_AGE_MIN`, `TICKET_PR_UPSTREAM_PROXY`, `TICKET_PR_EXTRA_CA_FILE`; antes 883; PENDIENTE 45: +2 `TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`; antes 881; PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **912 campos de `Settings`**. Medido el 10-12-2026 importando `Settings` (PENDIENTE 71: +3 `AUDIT_CHAIN_CHECKPOINT_HOUR`, `AUDIT_CHAIN_CHECKPOINT_MINUTE`, `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS`, y +1 `MAX_TEXT_FIELD_CHARS` de otro agente el mismo día, ya con su fila; antes 908; PENDIENTE 67: +6 `VIGIA_BUCLE_ACTIVO`, `VIGIA_BUCLE_UMBRAL_S`, `VIGIA_BUCLE_INTERVALO_S`, `VIGIA_BUCLE_VOLCADO_S`, `VIGIA_GC_UMBRAL_S`, `GC_CONGELAR_TRAS_ARRANQUE`; antes 902; PENDIENTE 55 [A1]: +3 `DB_POOL_RECYCLE`, `DB_APPLICATION_NAME`, `PREDICTIONS_BATCH_MAX`; antes 899; PENDIENTE 55 [A3]: +1 `CSV_SEPARADOR`; antes 898; +6 de otros agentes el mismo día, ya con su fila; PENDIENTE 44 y 46: +9 `TICKET_PR_DOCKER_*`, `TICKET_PR_EGRESS_NETWORK`, `TICKET_PR_EGRESS_PROXY_USER`, `TICKET_PR_ORPHAN_MAX_AGE_MIN`, `TICKET_PR_UPSTREAM_PROXY`, `TICKET_PR_EXTRA_CA_FILE`; antes 883; PENDIENTE 45: +2 `TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`; antes 881; PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -36,6 +36,9 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `SECRET_KEY` | *(required)* | **Obligatoria.** Clave heredada de JWT y raíz del cifrado a nivel de campo (PBKDF2/HKDF). ≥32 caracteres, ≥10 caracteres distintos, sin marcadores de posición. |
 | `SECRET_KEY_PREVIOUS` | `''` | Claves anteriores separadas por comas, usadas solo para **descifrar** tras una rotación; las rellena `scripts/rotate_keys.sh` (README, «Rotación de claves»). |
 | `AUDIT_CHAIN_KEYS` | `''` (lo crea el setup) | Llavero de la cadena de auditoría: claves HMAC de 32 bytes en base64, separadas por comas; la primera firma las filas nuevas y la exportación (Ed25519), todas verifican. Independiente de `SECRET_KEY`. Rotar: `python scripts/llavero_de_auditoria.py rotar`; no quitar las anteriores. Vacío: se deriva de `SECRET_KEY` (como antes del 06-12-2026). |
+| `AUDIT_CHAIN_CHECKPOINT_HOUR` | `3` | Hora (0-23, `DEFAULT_TIMEZONE`) de la verificación completa programada de la cadena de auditoría de cada empresa (tarea `auditoria_verificar_cadena`), que deja el punto de control del informe de cumplimiento (PENDIENTE 71). Se lee al arrancar el beat. |
+| `AUDIT_CHAIN_CHECKPOINT_MINUTE` | `5` | Minuto (0-59) de esa verificación. |
+| `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS` | `48` | Si la última verificación completa programada tiene más horas que esto (beat parado), el informe de cumplimiento vuelve a verificar la cadena entera en vez de solo el tramo nuevo. `0` = sin límite. |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `15` | TTL del access token; el TTL efectivo es `min(este valor, ACCESS_TOKEN_MAX_MINUTES)`. Sobrescribible en vivo. |
 | `ACCESS_TOKEN_MAX_MINUTES` | `30` | Tope superior del TTL del access token. Sobrescribible en vivo. |
 | `REFRESH_TOKEN_EXPIRE_DAYS` | `30` | TTL del refresh token y de su cookie. Sobrescribible en vivo. |
@@ -129,7 +132,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `PROVEEDORES_AVISO_DOCUMENTO_DIAS` | `30` | Proveedores (rev. 189): días de antelación con que el trabajo diario avisa al responsable interno de que caduca un documento o certificación de un proveedor. En vivo (`proyectos`). |
 | `PROVEEDORES_REVISION_RIESGO_MESES` | `12` | Proveedores (rev. 189): meses hasta la siguiente revisión de riesgo tras una evaluación (la mitad si el riesgo es alto o crítico). En vivo (`proyectos`). |
 | `DEFAULT_TIMEZONE` | `'Europe/Madrid'` | Zona horaria de reserva; también es la **zona horaria de Celery beat y de APScheduler**. |
-| `DEFAULT_LANGUAGE` | `'es'` | Idioma de interfaz de reserva. |
+| `DEFAULT_LANGUAGE` | `'en'` | Idioma de la instalación: último eslabón de la cadena elegido a mano → navegador → empresa → instalación (PENDIENTE 64; de fábrica `en` desde el 10-12-2026). |
 | `DEFAULT_CURRENCY` | `'EUR'` | Moneda de reserva. |
 | `DEFAULT_COUNTRY` | `'ES'` | País por defecto (ISO 3166-1 alfa-2) de clientes y proveedores nuevos; clave en vivo por empresa (19-11-2026). |
 | `SUPPORTED_CURRENCIES` | `'EUR,USD,GBP,PLN,CHF,SEK,DKK,NOK,JPY,CAD,AUD,MXN,BRL'` | Monedas ofrecidas en las pantallas. |
@@ -184,6 +187,7 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `TWILIO_AUTH_TOKEN` | `None` | Token de Twilio. |
 | `OUTBOUND_PRIVATE_HOSTS_ALLOWED` | `""` | Hosts internos (separados por comas) a los que pueden llegar las llamadas salientes aunque resuelvan a una red privada (p. ej. un Jira local). Véase `app/core/outbound_url.py`. |
 | `MAX_REQUEST_BODY_MB` | `110` | Tope duro (MB) del cuerpo de cualquier petición: Content-Length y bytes en streaming, 413 por encima (`app/core/limite_de_cuerpo.py`). Mantener >= MAX_FILE_SIZE_MB más la sobrecarga del formulario. 0 lo desactiva. |
+| `MAX_TEXT_FIELD_CHARS` | `100000` | Máximo de caracteres de un texto libre de entrada que no va a una columna con longitud (descripciones, notas, comentarios: columnas `Text`); 422 por encima (PENDIENTE 68, `app/core/topes_de_texto.py`). Los campos que van a una columna `String(n)` toman `n`; los contenidos enteros (XML, HTML, CSV, base64) los acota `MAX_REQUEST_BODY_MB`. Se lee al arrancar. |
 | `CMDB_DISCOVERY_ALLOW_PLATFORM_CREDENTIALS` | `False` | Permite que el descubrimiento de la CMDB recurra a las credenciales de nube del propio servidor (cadena de boto3, kubeconfig local o del clúster, DefaultAzureCredential, GCP ADC/fichero). Desactivado: solo credenciales explícitas por empresa. |
 | `JWT_KEYRING_CACHE_SECONDS` | `60` | Caché por proceso del llavero de claves JWT; un `kid` desconocido también fuerza la recarga, de modo que una rotación hecha por Celery llega a los workers web. 0 = hasta el reinicio. |
 | `MIGRATION_BACKUP_MODE` | `'destructive'` | Copia de seguridad antes de que `scripts/migrar.py` migre: `destructive` (una revisión pendiente borra o elimina datos), `always` u `off`. Copia del fichero en SQLite; pg_dump si está en el PATH, si no, un aviso. |
@@ -794,6 +798,12 @@ Hasta la segunda auditoría de 2026-11 (hallazgo 16) estas variables se leían c
 | `TENANT_SESION_SIN_CONTEXTO` | `'cerrar'` | Sesión sin tenant, sin superadmin y sin contexto de sistema declarado: `cerrar` (por defecto desde el 23-11-2026: TenantIsolationError + RLS no devuelve filas) \| `avisar` (sin filtro, un WARNING por punto de llamada; solo para localizar un punto sin declarar). Véase docs/seguridad/rutas_anonimas.md. |
 
 | `RLS_REQUIRED` | `None` | Aborta el arranque si el RLS de Postgres no está armado (rol de aplicación sin BYPASSRLS); sin definir = activado en staging/production. |
+| `VIGIA_BUCLE_ACTIVO` | `True` | PENDIENTE 67: vigila el bucle de eventos de cada worker de la API y registra los bloqueos con su pila (`app/core/vigia_del_bucle.py`). |
+| `VIGIA_BUCLE_UMBRAL_S` | `1.0` | Retraso del bucle (s) que se registra como WARNING con la pila de lo que lo bloquea. |
+| `VIGIA_BUCLE_INTERVALO_S` | `0.25` | Periodo (s) del latido del vigía. |
+| `VIGIA_BUCLE_VOLCADO_S` | `3.0` | Bucle parado (s) tras el que `faulthandler` vuelca a stderr la pila de todos los hilos (funciona con el GIL retenido); menor que `API_TIMEOUT_LATIDO_WORKER` del compose. 0 = apagado. |
+| `VIGIA_GC_UMBRAL_S` | `0.5` | Pausa del recolector (s) que se registra como WARNING. 0 = apagado. |
+| `GC_CONGELAR_TRAS_ARRANQUE` | `True` | `gc.freeze()` al acabar el arranque: la recolección completa deja de recorrer lo cargado al arrancar (1,48 s → 0,000 s medidos). |
 | `REDIS_RECONNECT_BACKOFF_SECONDS` | `30.0` | Espera antes de reintentar Redis tras un fallo. |
 | `PREDICTIVE_STATS_MAX_TICKETS` | `200` | Tickets analizados por petición de estadísticas predictivas. |
 | `CHANGE_BATCH_SCORE_MAX` | `100` | Cambios puntuados por pasada de lote del CAB. |
@@ -966,7 +976,7 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 | `CONECTOR_GOOGLE_DRIVE_BASE` | `'https://www.googleapis.com/drive/v3'` | Google Drive API (solo metadatos). |
 | `CONECTOR_SALESFORCE_LOGIN_URL` | `'https://login.salesforce.com'` | Renovación del token de Salesforce (`/services/oauth2/token`); `https://test.salesforce.com` para sandbox. |
 
-**Actualizaciones de la plataforma (`config_groups/actualizaciones_config.py`, 09-12-2026, PENDIENTE 53, docs/DESPLIEGUE.md «Actualizaciones desde Configuración»; defectos en `app/services/actualizaciones/ajustes.py`) — 20 variables**
+**Actualizaciones de la plataforma (`config_groups/actualizaciones_config.py`, 09-12-2026, PENDIENTE 53, docs/DESPLIEGUE.md «Actualizaciones desde Configuración»; defectos en `app/core/actualizaciones_ajustes.py`) — 20 variables**
 
 | Nombre | Defecto | Significado |
 |---|---|---|
@@ -1218,7 +1228,7 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 gru
 | account_security | SECURITY_ALERT_NEW_IP | bool | true | Alertar ante un inicio de sesión desde una IP nueva | en vivo, por empresa (`seguridad_de_cuentas/politica.leer`); solo la escribe `PUT /security/policy` |
 | account_security | ACCESS_REVIEW_INTERVAL_DAYS | int | 90 | Revisión de accesos obligatoria cada N días (0 = desactivado) | en vivo, por empresa (`seguridad_de_cuentas/politica.leer`); solo la escribe `PUT /security/policy` |
 | locale | DEFAULT_TIMEZONE | str | `Europe/Madrid` | Zona horaria por defecto | en vivo (`/org-defaults`, SLA, SD); también muchas lecturas estáticas |
-| locale | DEFAULT_LANGUAGE | str | `es` | Idioma por defecto | en vivo (`/org-defaults`, correo de SD); estático en el resto |
+| locale | DEFAULT_LANGUAGE | str | `en` | Idioma por defecto (de la empresa: eslabón 3 de la cadena del idioma) | en vivo (`/org-defaults`, correo de SD); estático en el resto |
 | locale | DEFAULT_CURRENCY | str | `EUR` | Moneda por defecto | en vivo en `/org-defaults` más 1 punto; `settings.DEFAULT_CURRENCY` estático en ~44 ficheros |
 | locale | DEFAULT_COUNTRY | str | `ES` | País por defecto de clientes y proveedores nuevos (ISO 3166-1 alfa-2) | en vivo; se aplica al insertar mediante `por_empresa.rellenar_altas_por_empresa` (19-11-2026) |
 | locale | SUPPORTED_CURRENCIES | str | `EUR,USD,GBP,PLN,CHF,SEK,DKK,NOK,JPY,CAD,AUD,MXN,BRL` | Monedas ofrecidas en las pantallas (CSV de códigos ISO 4217) | en vivo (`/org-defaults` → todos los selectores de moneda; lista de tipos de cambio) |

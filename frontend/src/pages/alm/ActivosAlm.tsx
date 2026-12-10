@@ -43,7 +43,8 @@ import {
   HandCoins,
 } from 'lucide-react'
 import FichaActivo from '../../components/alm/FichaActivo'
-import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
+import { fmtCurrency, fmtDate, extractErr, fmtSumaPorMoneda } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useFormValidation } from '../../hooks/useFormValidation'
 import { useUmbrales } from '../../hooks/useOrgSettings'
@@ -307,6 +308,8 @@ function ExpiringPanel({ assets, onRenew }: { assets: Asset[]; onRenew: (a: Pick
 
 export function AssetsTab() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
+  const monedaDe = (a: Asset) => a.currency || monedaEmpresa
   const toast = useToast()
   const qc = useQueryClient()
   const [modal, setModal] = useState<Partial<Asset> | null>(null)
@@ -345,8 +348,9 @@ export function AssetsTab() {
   })
 
   // Importes de la página que se ve (el servidor no devuelve sumas).
-  const totalValue     = assets.reduce((s: number, a) => s + (a.purchase_price || 0), 0)
-  const totalBookValue = assets.reduce((s: number, a) => s + (a.book_value || 0), 0)
+  // PENDIENTE 70: una cifra por moneda; cada activo tiene la suya.
+  const totalValue     = fmtSumaPorMoneda(assets, a => a.purchase_price, monedaDe)
+  const totalBookValue = fmtSumaPorMoneda(assets, a => a.book_value, monedaDe)
 
   return (
     <div>
@@ -368,9 +372,9 @@ export function AssetsTab() {
       {assets.length > 0 && (
         <div className="ds-card ds-card--compacto alm-summary alm-summary--row">
           <span>{t('alm.assets_count', { n: total })}</span>
-          {totalValue > 0 && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{t('alm.assets_purchase_value')} <strong className="u-accent">{fmtCurrency(totalValue)}</strong></span>}
-          {totalBookValue > 0 && <span className="alm-meta-ico"><BarChart3 size={14} aria-hidden="true" />{t('alm.assets_book_value')} <strong className="u-success">{fmtCurrency(totalBookValue)}</strong></span>}
-          {totalPages > 1 && (totalValue > 0 || totalBookValue > 0) && <span className="u-text3">{t('alm.summary_this_page')}</span>}
+          {totalValue && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{t('alm.assets_purchase_value')} <strong className="u-accent">{totalValue}</strong></span>}
+          {totalBookValue && <span className="alm-meta-ico"><BarChart3 size={14} aria-hidden="true" />{t('alm.assets_book_value')} <strong className="u-success">{totalBookValue}</strong></span>}
+          {totalPages > 1 && (totalValue || totalBookValue) && <span className="u-text3">{t('alm.summary_this_page')}</span>}
         </div>
       )}
 
@@ -402,7 +406,7 @@ export function AssetsTab() {
                   {a.serial_number    && <span className="alm-meta-ico"><Hash size={14} aria-hidden="true" />{t('alm.assets_serial_short')} {a.serial_number}</span>}
                   {a.asset_tag        && <span className="alm-meta-ico"><Tag size={14} aria-hidden="true" />{t('alm.assets_tag_short')} {a.asset_tag}</span>}
                   {a.warranty_expiry  && <span className={`alm-meta-ico${a.warranty_expired ? ' alm-tone--danger' : ''}`}>{a.warranty_expired && <AlertTriangle size={14} aria-hidden="true" />}{t('alm.garantia')} {fmtDate(a.warranty_expiry)}</span>}
-                  {a.purchase_price   && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(a.purchase_price)} · {t('alm.assets_book_short')} {fmtCurrency(a.book_value || 0)}</span>}
+                  {a.purchase_price   && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(a.purchase_price, monedaDe(a))} · {t('alm.assets_book_short')} {fmtCurrency(a.book_value || 0, monedaDe(a))}</span>}
                   {a.installed_licenses > 0 && <span className="alm-meta-ico"><Package size={14} aria-hidden="true" />{t('alm.assets_installed_licenses', { n: a.installed_licenses })}</span>}
                   {a.ci_id && <span className="alm-meta-ico"><LinkIcon size={14} aria-hidden="true" />{t('alm.assets_label_ci')}: {a.ci_code} · {a.ci_name}</span>}
                   {a.eol_date && <span>{t('alm.expiry_eol')}: {fmtDate(a.eol_date)}</span>}

@@ -506,6 +506,16 @@ RETENCIONES: dict[str, str] = {
         "común encadenada desde que se registró; el ticket y su historial tienen su propia retención y bloqueo",
     "app/services/settings_service/valores_de_negocio.py::retencion_propuesta_del_chat":
         "no borra: lee el ajuste con los meses propuestos para la retención del chat",
+    # 10-12-2026 (PENDIENTE 62): funciones que salieron al partir otras por complejidad (PENDIENTE 61).
+    "app/services/reuniones/trabajos.py::_purgar_audio": "tipo:meetings",
+    "app/services/reuniones/trabajos.py::_purgar_transcripciones": "tipo:meetings",
+    "app/services/bi_gdpr_service.py::_purgar_consentimientos":
+        "no purga por antigüedad: es parte del borrado RGPD que pide el interesado (execute_erasure)",
+    "app/services/certificaciones/programas.py::_retencion":
+        "no borra: mide si hay políticas de retención activas para el control de la certificación",
+    "app/services/documentos/carpetas.py::_retencion": "no borra: valida la retención que se pone a una carpeta",
+    "app/services/settings_service/valores_de_negocio.py::_retencion_del_chat_en_sus_topes":
+        "no borra: valida que los meses de retención del chat queden entre el mínimo y el tope",
 }
 
 

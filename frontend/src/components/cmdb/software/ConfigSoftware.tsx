@@ -20,7 +20,7 @@ import { useToast } from '../../../context/ToastContext'
 import { fmtDateTime } from '../../../utils/helpers'
 import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { ConfigSoftware as Config, ConfigSoftwareIn, Severidad } from '../../../services/api/cmdbSoftware'
-import { Button, Section, Select, Spinner, StatusBadge, Switch, Input } from '../../ui'
+import { Button, EstadoDeError, Section, Select, Spinner, StatusBadge, Switch, Input } from '../../ui'
 import { useErr, useEtiquetaSw } from './comun'
 import { ConexionesDeEscaneo } from './Escaneos'
 import ConfigRiesgo from './riesgo/ConfigRiesgo'
@@ -50,7 +50,7 @@ export default function ConfigSoftware() {
   const toast = useToast()
   const qc = useQueryClient()
   const err = useErr()
-  const { data: config, isLoading } = useQuery({ queryKey: ['sw', 'config'], queryFn: cmdbSoftwareApi.config })
+  const { data: config, isLoading, isError, error, refetch } = useQuery({ queryKey: ['sw', 'config'], queryFn: cmdbSoftwareApi.config })
   const [b, setB] = useState<Borrador | null>(null)
   useEffect(() => { if (config && !b) setB(desde(config)) }, [config, b])
   const guardar = useMutation({
@@ -66,6 +66,8 @@ export default function ConfigSoftware() {
     onSuccess: (r, f) => r.ok ? toast.success(t('sw.cfg_prueba_ok', { fuente: e('fuente', f) })) : toast.error(t('sw.cfg_prueba_mal', { fuente: e('fuente', f), detalle: r.error ?? '' })),
     onError: err,
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !config || !b) return <Spinner />
   const set = <K extends keyof Borrador>(k: K, v: Borrador[K]) => setB({ ...b, [k]: v })
   const quitarSecreto = (k: 'nvd_api_key' | 'ghsa_token') => guardar.mutate({ ...b, [k]: BORRAR })

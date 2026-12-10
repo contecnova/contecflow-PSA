@@ -195,7 +195,7 @@ def test_el_anfitrion_ve_la_misma_version_que_la_api(tmp_path):
     """Sin `VERSION` en el `.env`, el ejecutor del anfitrión tomaba 0.0.0 y la API 23.9.3: la orden aprobada (desde
     = la de la API) no habría casado nunca. Ahora los dos toman `VERSION_DE_FABRICA`."""
     from app.core.config import Settings
-    from app.services.actualizaciones import ajustes as aj
+    from app.core import actualizaciones_ajustes as aj
 
     (tmp_path / ".env").write_text("SECRET_KEY=x\n", encoding="utf-8")
     combinados = aj.combinar({}, tmp_path)

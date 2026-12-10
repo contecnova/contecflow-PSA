@@ -701,7 +701,7 @@ class ALMFacturaProveedor(Base):
     # pending | matched | discrepancy | accepted (discrepancia aceptada con nota)
     status          = Column(String(12), nullable=False, default="pending", index=True)
     expected_amount = Column(Money, nullable=True)
-    difference      = Column(Float, nullable=True)
+    difference      = Column(Money, nullable=True)
     issues          = Column(Text, nullable=True)                # JSON: códigos de discrepancia
     notes           = Column(Text, nullable=True)
     reconciled_by   = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)

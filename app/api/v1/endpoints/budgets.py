@@ -27,6 +27,7 @@ from app.core.deps import requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
+from app.core.topes_de_texto import TextoId, TextoLargo, largo_de_columna
 
 router = APIRouter()
 
@@ -38,47 +39,47 @@ router = APIRouter()
 
 class PresupuestoIn(BaseModel):
     name: Optional[str] = Field(None, max_length=255)
-    ambito: Optional[str] = Field(None, pattern="^(proyecto|proyecto_previsto|departamento|area)$")
+    ambito: Optional[str] = Field(None, pattern="^(proyecto|proyecto_previsto|departamento|area)$", max_length=largo_de_columna("budgets.ambito"))
     department: Optional[str] = Field(None, max_length=100)
     area: Optional[str] = Field(None, max_length=255)
-    project_id: Optional[str] = None
-    cliente_id: Optional[str] = None
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.project_id"))
+    cliente_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.cliente_id"))
     tipo_proyecto: Optional[str] = Field(None, max_length=30)
     periodo_desde: Optional[date] = None
     periodo_hasta: Optional[date] = None
     currency: Optional[str] = Field(None, max_length=3)
-    notes: Optional[str] = None
+    notes: Optional[TextoLargo] = None
     # Revisión 2026-11 (preparar a fondo)
-    area_id: Optional[str] = None
-    padre_id: Optional[str] = None
+    area_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.area_id"))
+    padre_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.padre_id"))
     techo: Optional[float] = Field(None, ge=0)
-    responsable_id: Optional[str] = None
-    campana_id: Optional[str] = None
+    responsable_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.responsable_id"))
+    campana_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.campana_id"))
     escenario: Optional[str] = Field(None, max_length=40)
     supuestos: Optional[dict] = None
-    plantilla_id: Optional[str] = None
-    copiar_de: Optional[str] = None
-    base: Optional[str] = Field(None, pattern="^(plan|real)$")
+    plantilla_id: Optional[TextoId] = None
+    copiar_de: Optional[TextoId] = None
+    base: Optional[TextoLargo] = Field(None, pattern="^(plan|real)$")
     ajuste_pct: Optional[float] = Field(None, ge=-100, le=1000)
 
 
 class PartidaIn(BaseModel):
     tipo: Optional[str] = Field(None, max_length=30)
     descripcion: Optional[str] = Field(None, max_length=500)
-    user_id: Optional[str] = None
+    user_id: Optional[str] = Field(None, max_length=largo_de_columna("budget_lines.user_id"))
     perfil: Optional[str] = Field(None, max_length=120)
     horas: Optional[float] = Field(None, ge=0)
     coste_hora: Optional[float] = Field(None, ge=0)
     importe: Optional[float] = Field(None, ge=0)
     meses: Optional[dict[str, float]] = None
-    sentido: Optional[str] = Field(None, pattern="^(gasto|ingreso)$")
-    naturaleza: Optional[str] = Field(None, pattern="^(opex|capex)$")
+    sentido: Optional[str] = Field(None, pattern="^(gasto|ingreso)$", max_length=largo_de_columna("budget_lines.sentido"))
+    naturaleza: Optional[str] = Field(None, pattern="^(opex|capex)$", max_length=largo_de_columna("budget_lines.naturaleza"))
     vida_meses: Optional[int] = Field(None, ge=1, le=600)
     unidades: Optional[float] = Field(None, ge=0)
     precio_unitario: Optional[float] = Field(None, ge=0)
-    recurrencia: Optional[str] = Field(None, pattern="^(unica|mensual|trimestral|anual)$")
-    mes_desde: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$")
-    mes_hasta: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$")
+    recurrencia: Optional[str] = Field(None, pattern="^(unica|mensual|trimestral|anual)$", max_length=largo_de_columna("budget_lines.recurrencia"))
+    mes_desde: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_lines.mes_desde"))
+    mes_hasta: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_lines.mes_hasta"))
     dedicacion_pct: Optional[float] = Field(None, gt=0, le=100)
     fecha_alta: Optional[date] = None
     pais: Optional[str] = Field(None, min_length=2, max_length=2)
@@ -92,7 +93,7 @@ class DecisionIn(BaseModel):
 
 
 class VinculoIn(BaseModel):
-    project_id: str
+    project_id: str = Field(max_length=largo_de_columna("budgets.project_id"))
 
 
 @router.get("/budgets", summary="Presupuestos (última versión de cada uno) con plan, real y previsión")
@@ -180,15 +181,15 @@ class EscenarioIn(BaseModel):
 
 
 class CompararIn(BaseModel):
-    ids: list[str] = Field(..., min_length=2, max_length=6)
+    ids: list[TextoId] = Field(..., min_length=2, max_length=6)
 
 
 class PlantillaIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=200)
-    ambito: Optional[str] = Field(None, pattern="^(proyecto|proyecto_previsto|departamento|area)$")
+    ambito: Optional[str] = Field(None, pattern="^(proyecto|proyecto_previsto|departamento|area)$", max_length=largo_de_columna("budget_templates.ambito"))
     tipo_proyecto: Optional[str] = Field(None, max_length=30)
     partidas: Optional[list[dict]] = None
-    desde_presupuesto: Optional[str] = None
+    desde_presupuesto: Optional[TextoId] = None
 
 
 class CampanaIn(BaseModel):
@@ -253,11 +254,11 @@ def update_campaign(campaign_id: str, body: CampanaIn, db: Session = Depends(get
 # ── Seguir a fondo (revisión 2026-11) ─────────────────────────────────────────
 
 class MesIn(BaseModel):
-    mes: str = Field(..., pattern=r"^\d{4}-\d{2}$")
+    mes: str = Field(..., pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_closes.mes"))
 
 
 class ExplicacionIn(MesIn):
-    tipo: str = Field(..., max_length=40)
+    tipo: str = Field(..., max_length=largo_de_columna("budget_variance_notes.tipo"))
     explicacion: str = Field(..., max_length=4000)
 
 
@@ -268,24 +269,24 @@ class PrevisionIn(BaseModel):
 
 
 class PedidoIn(BaseModel):
-    tipo: str = Field(..., max_length=40)
+    tipo: str = Field(..., max_length=largo_de_columna("budget_commitments.tipo"))
     descripcion: str = Field(..., max_length=500)
     proveedor: Optional[str] = Field(None, max_length=200)
     referencia: Optional[str] = Field(None, max_length=100)
     importe: float = Field(..., gt=0)
-    mes: str = Field(..., pattern=r"^\d{4}-\d{2}$")
+    mes: str = Field(..., pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_commitments.mes"))
 
 
 class PedidoEstadoIn(BaseModel):
-    estado: str = Field(..., max_length=20)
+    estado: str = Field(..., max_length=largo_de_columna("budget_commitments.estado"))
     fecha_factura: Optional[date] = None
     importe_facturado: Optional[float] = Field(None, ge=0)
 
 
 class TraspasoIn(BaseModel):
-    desde_linea_id: Optional[str] = None
-    hacia_linea_id: Optional[str] = None
-    hacia_tipo: Optional[str] = Field(None, max_length=40)
+    desde_linea_id: Optional[str] = Field(None, max_length=largo_de_columna("budget_transfers.desde_linea_id"))
+    hacia_linea_id: Optional[str] = Field(None, max_length=largo_de_columna("budget_transfers.hacia_linea_id"))
+    hacia_tipo: Optional[str] = Field(None, max_length=largo_de_columna("budget_transfers.hacia_tipo"))
     hacia_descripcion: Optional[str] = Field(None, max_length=500)
     importe: float = Field(..., gt=0)
     motivo: str = Field(..., max_length=2000)

@@ -3,7 +3,7 @@
  * límites y presupuestos, línea de tiempo ordenada por día, horas de una
  * franja, reglas que encajaron y CSV de nómina. Sin React: se prueba aparte.
  */
-import type { EventoHe, FilaResumenHe, LimiteConsumido, PoliticaExplicada } from '../../services/api/horas-extra'
+import type { EventoHe, FilaResumenHe, LimiteConsumido } from '../../services/api/horas-extra'
 
 export type NivelDeConsumo = 'ok' | 'atencion' | 'excedido'
 
@@ -34,11 +34,6 @@ export function pctDeLimite(l: Pick<LimiteConsumido, 'pct' | 'consumo' | 'umbral
 export function pctDePresupuesto(p: { horas: number; restantes: number } | null): number | null {
   if (!p || p.horas <= 0) return null
   return porcentaje(p.horas - p.restantes, p.horas)
-}
-
-/** El límite más apurado de una fila (o null si no hay ninguno). */
-export function peorLimite(limites: LimiteConsumido[]): LimiteConsumido | null {
-  return limites.reduce<LimiteConsumido | null>((peor, l) => (!peor || pctDeLimite(l) > pctDeLimite(peor) ? l : peor), null)
 }
 
 /** El nivel de una fila del resumen: el peor entre sus límites y su presupuesto. */
@@ -96,12 +91,6 @@ export function horasDeFranja(inicio: string | null | undefined, fin: string | n
   let d = m(fin) - m(inicio)
   if (d <= 0) d += 24 * 60
   return Math.round((d / 60) * 100) / 100
-}
-
-/** Las políticas que aplicaron y, de cada una, las reglas que encajaron. */
-export function reglasQueEncajan(explicacion: PoliticaExplicada[] | null | undefined): Array<{ politica: string; reglas: string[] }> {
-  return (explicacion ?? []).filter(p => p.aplica)
-    .map(p => ({ politica: p.politica, reglas: p.reglas.filter(r => r.cumple).map(r => r.regla) }))
 }
 
 /** El CSV común (PENDIENTE 55: separador y coma decimal del idioma). */

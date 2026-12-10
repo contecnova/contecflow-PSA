@@ -248,6 +248,10 @@ def test_EL_HALLAZGO_teams_no_identifica_por_nombre_sino_por_vinculo(db, seed_mu
 def test_el_tenant_declarado_por_la_empresa_manda(db, seed_multitenant, monkeypatch):
     db.add(AppSetting(key="TEAMS_TENANT_ID", value="ten-b", organization_id=ORG_B))
     db.commit()
+    # 10-12-2026 (PENDIENTE 62): desde el 02-12 los ajustes se leen de una foto por empresa (settings_service/runtime);
+    # el alta de empresas de `seed_multitenant` ya la tomó, y escribir la fila a mano no la invalida (el servicio sí).
+    from app.services.settings_service import invalidate_cache
+    invalidate_cache()
     assert _vincular(db, monkeypatch, "outsider-test-id", ORG_B, tenant="ten-ajeno") == (False, "tenant")
     assert db.query(VinculoDeBot).count() == 0
 

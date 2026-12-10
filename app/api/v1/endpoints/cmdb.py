@@ -19,6 +19,8 @@ from app.models.user import User
 import app.services.cmdb_service as svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.topes_de_texto import TextoCodigo, TextoNombre, largo_de_columna
+from pydantic import Field
 
 logger = logging.getLogger(__name__)
 
@@ -31,8 +33,8 @@ sd_router = APIRouter()
 # ══════════════════════════════════════════════════════════════════════════════
 
 class WikiTagIn(BaseModel):
-    name: str
-    color: str = "#7a8aaa"
+    name: str = Field(max_length=largo_de_columna("wiki_spaces.name"))
+    color: TextoCodigo = "#7a8aaa"
 
 
 @router.get("/wiki-tags/{space_id}")
@@ -150,16 +152,16 @@ def agent_dashboard(agent_id: str,
 # ══════════════════════════════════════════════════════════════════════════════
 
 class KanbanConfigIn(BaseModel):
-    swimlane_by: str = "none"
+    swimlane_by: str = Field("none", max_length=largo_de_columna("kanban_configs.swimlane_by"))
     show_subtasks: bool = True
-    card_fields: Optional[List[str]] = ["priority", "assignee", "story_points"]
+    card_fields: Optional[List[TextoNombre]] = ["priority", "assignee", "story_points"]
 
 
 class KanbanColumnIn(BaseModel):
-    status: str
-    label: Optional[str] = None
+    status: str = Field(max_length=largo_de_columna("kanban_columns.status"))
+    label: Optional[str] = Field(None, max_length=largo_de_columna("kanban_columns.label"))
     wip_limit: Optional[int] = None
-    color: Optional[str] = None
+    color: Optional[str] = Field(None, max_length=largo_de_columna("kanban_columns.color"))
     sort_order: int = 0
 
 
@@ -209,11 +211,11 @@ def get_kanban_board(project_id: str, sprint_id: Optional[str] = None,
 # ══════════════════════════════════════════════════════════════════════════════
 
 class SprintPlanIn(BaseModel):
-    name: str
-    project_id: str
-    sprint_id: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("sprint_plans.name"))
+    project_id: str = Field(max_length=largo_de_columna("sprint_plans.project_id"))
+    sprint_id: Optional[str] = Field(None, max_length=largo_de_columna("sprint_plans.sprint_id"))
     team_capacity: Optional[int] = None  # 18-11-2026: sin valor, la capacidad semanal de la empresa (antes 40)
-    priorities: Optional[List[str]] = []
+    priorities: Optional[List[TextoCodigo]] = []
 
 
 @router.post("/sprint-plans/generate")
@@ -257,11 +259,11 @@ class SLACalendarIn(BaseModel):
     el calendario daba igual; ahora una zona o una hora mal escrita romperia el
     calculo de los vencimientos, asi que se rechaza al guardar.
     """
-    name: str
-    timezone: str = settings.DEFAULT_TIMEZONE
-    work_start: str = "09:00"
-    work_end: str = "18:00"
-    work_days: str = "1,2,3,4,5"
+    name: str = Field(max_length=largo_de_columna("sla_calendars.name"))
+    timezone: str = Field(settings.DEFAULT_TIMEZONE, max_length=largo_de_columna("sla_calendars.timezone"))
+    work_start: str = Field("09:00", max_length=largo_de_columna("sla_calendars.work_start"))
+    work_end: str = Field("18:00", max_length=largo_de_columna("sla_calendars.work_end"))
+    work_days: str = Field("1,2,3,4,5", max_length=largo_de_columna("sla_calendars.work_days"))
     # Festivos generales de la empresa (migracion 174): cuentan en todos sus SLA.
     applies_to_all: bool = False
     # D-04 residual (migración 232): los festivos de Ajustes › calendario laboral cuentan por defecto.
@@ -301,10 +303,10 @@ class SLACalendarIn(BaseModel):
 
 
 class SLAHolidayIn(BaseModel):
-    holiday_date: str
-    name: Optional[str] = None
+    holiday_date: str = Field(max_length=largo_de_columna("sla_calendar_holidays.holiday_date"))
+    name: Optional[str] = Field(None, max_length=largo_de_columna("sla_calendar_holidays.name"))
     # Solo para esa politica SLA (migracion 174); vacio: para todas.
-    sla_policy_id: Optional[str] = None
+    sla_policy_id: Optional[str] = Field(None, max_length=largo_de_columna("sla_calendar_holidays.sla_policy_id"))
 
     @field_validator("holiday_date")
     @classmethod

@@ -20,27 +20,28 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.services import branding_service as svc
 from app.core.codigos_de_error import ErrorConCodigo
+from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoLargo, TextoNombre
 
 router = APIRouter()
 
 
 class BrandingUpdate(BaseModel):
-    app_name: Optional[str] = None
-    tagline: Optional[str] = None
+    app_name: Optional[TextoNombre] = None
+    tagline: Optional[TextoNombre] = None
     logo_url: EnlaceSeguro = None
     favicon_url: EnlaceSeguro = None
-    primary_color: Optional[str] = None
-    secondary_color: Optional[str] = None
-    accent_color: Optional[str] = None
-    background_color: Optional[str] = None
-    text_color: Optional[str] = None
-    custom_domain: Optional[str] = None
-    support_email: Optional[str] = None
+    primary_color: Optional[TextoCodigo] = None
+    secondary_color: Optional[TextoCodigo] = None
+    accent_color: Optional[TextoCodigo] = None
+    background_color: Optional[TextoCodigo] = None
+    text_color: Optional[TextoCodigo] = None
+    custom_domain: Optional[TextoNombre] = None
+    support_email: Optional[TextoEmail] = None
     privacy_url: EnlaceSeguro = None
     terms_url: EnlaceSeguro = None
-    welcome_message: Optional[str] = None
+    welcome_message: Optional[TextoLargo] = None
     login_background_url: EnlaceSeguro = None
-    footer_text: Optional[str] = None
+    footer_text: Optional[TextoLargo] = None
     help_url: EnlaceSeguro = None
     hide_powered_by: Optional[bool] = None
     enable_portal: Optional[bool] = None

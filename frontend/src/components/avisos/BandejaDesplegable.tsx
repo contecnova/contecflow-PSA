@@ -14,7 +14,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
-import { BotonConContador, textoDeContador } from '../ui/BotonConContador'
+import { BotonConContador } from '../ui/BotonConContador'
 import { Button, EmptyState, Pulsable, Cargando } from '../ui'
 import { fmtRelative } from '../../utils/helpers'
 import { COLOR_DE_TONO, estiloDeAviso, sinEmojis } from './iconosDeAviso'
@@ -62,9 +62,6 @@ interface Props {
   /** Clase extra para el botón (cada cabecera tiene su tamaño). */
   claseBoton?: string
 }
-
-/** «99+» a partir de 100 (24-11-2026: el del kit, `textoDeContador`). */
-export const textoDelContador = textoDeContador
 
 /** La lista de avisos (la usa el panel y, en el portal, la página completa). */
 export function ListaDeAvisos({ avisos, noLeido, onElegir }: {

@@ -69,6 +69,12 @@ class Imagen:
     segundo: Optional[float] = None
 
 
+#: Aviso de la extracción de un medio aún sin transcribir (lo ponen `medios` y `fuentes/documento`, lo lee `indice`).
+#: Vive aquí y no en `indice` (10-12-2026, PENDIENTE 62): `fuentes/documento` lo leía de `indice`, que importa
+#: `fuentes` al cargarse: un ciclo escondido en un import diferido.
+TRANSCRIPCION_PENDIENTE = "transcripcion_pendiente"
+
+
 @dataclass
 class Extraccion:
     bloques: list[Bloque] = field(default_factory=list)
@@ -136,6 +142,7 @@ def _idiomas_ocr() -> str:
         try:
             instalados = set(pytesseract.get_languages(config=""))
         except Exception:  # noqa: BLE001 — sin la lista, lo pedido
+            logging.getLogger(__name__).info("OCR: tesseract no da su lista de idiomas; se usan los pedidos", exc_info=True)
             instalados = set(pedidos)
         _IDIOMAS_OCR = "+".join([i for i in pedidos if i in instalados] or ["eng"])
     return _IDIOMAS_OCR

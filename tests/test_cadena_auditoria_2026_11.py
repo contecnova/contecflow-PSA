@@ -122,6 +122,9 @@ def test_borrar_un_usuario_no_rompe_la_cadena(db):
 
 
 def test_rotar_secret_key_con_la_anterior_declarada(db, monkeypatch):
+    # 10-12-2026 (PENDIENTE 62): es el caso SIN llavero (claves derivadas de SECRET_KEY). Desde el PENDIENTE 21 el
+    # setup deja `AUDIT_CHAIN_KEYS` en el `.env` y, con llavero, rotar SECRET_KEY ya no rompe nada (es lo buscado).
+    monkeypatch.setattr(settings, "AUDIT_CHAIN_KEYS", "", raising=False)
     _escribir(db, 2)
     viejo = settings.SECRET_KEY
     monkeypatch.setattr(settings, "SECRET_KEY", viejo + "-nuevo")

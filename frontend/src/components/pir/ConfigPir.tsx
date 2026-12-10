@@ -22,7 +22,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, Languages, ListChecks, Pencil, Plus, ShieldCheck, Trash2 } from 'lucide-react'
-import { AccionesDeFila, Aviso, Button, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
+import { AccionesDeFila, Aviso, Button, EstadoDeError, Card, IconButton, Input, Modal, PieDeModal, Segmentado, SelectRico, Spinner, StatusBadge, Switch, Tabla } from '../ui'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -42,7 +42,7 @@ export default function ConfigPir() {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data: config, isLoading } = useQuery({ queryKey: CLAVES_PIR.config, queryFn: () => pirApi.config() })
+  const { data: config, isLoading, isError, error, refetch } = useQuery({ queryKey: CLAVES_PIR.config, queryFn: () => pirApi.config() })
   const { data: proyectos = [] } = useListaDeProyectos()
   const [form, setForm] = useState<Config | null>(null)
   useEffect(() => { if (config) setForm(config) }, [config])
@@ -51,6 +51,8 @@ export default function ConfigPir() {
     onSuccess: c => { qc.setQueryData(CLAVES_PIR.config, c); toast.success(t('pir.guardado')) },
     onError: e => toast.error(extractErr(e)),
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !form) return <Spinner />
   const set = <K extends keyof Config>(k: K, v: Config[K]) => setForm(f => (f ? { ...f, [k]: v } : f))
   const entero = (v: string) => Math.max(0, Math.min(365, Number(v) || 0))

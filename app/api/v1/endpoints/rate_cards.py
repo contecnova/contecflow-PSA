@@ -28,34 +28,36 @@ from app.models.user import User
 import app.services.rate_card_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, largo_de_columna
+from pydantic import Field
 
 router = APIRouter(tags=["rate-cards"])
 
 
 # ── Schemas ────────────────────────────────────────────────────────────────────
 class RateTableIn(BaseModel):
-    name:        str
-    description: Optional[str] = None
-    applies_to:  str = "role"     # role | department | client
+    name:        str = Field(max_length=largo_de_columna("rate_tables.name"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("rate_tables.description"))
+    applies_to:  str = Field("role", max_length=largo_de_columna("rate_tables.applies_to"))     # role | department | client
     is_default:  bool = False
 
 class RateEntryIn(BaseModel):
-    label:         str
+    label:         str = Field(max_length=largo_de_columna("rate_entries.label"))
     cost_rate:     Optional[float] = None
     billing_rate:  Optional[float] = None
     escalation_pct: float = 0.0
-    valid_from:    Optional[str] = None
-    valid_to:      Optional[str] = None
-    notes:         Optional[str] = None
+    valid_from:    Optional[TextoCodigo] = None
+    valid_to:      Optional[TextoCodigo] = None
+    notes:         Optional[str] = Field(None, max_length=largo_de_columna("rate_entries.notes"))
 
 class RateOverrideIn(BaseModel):
-    client_id:    Optional[str] = None
-    project_id:   Optional[str] = None
-    role_label:   str
+    client_id:    Optional[str] = Field(None, max_length=largo_de_columna("rate_overrides.client_id"))
+    project_id:   Optional[str] = Field(None, max_length=largo_de_columna("rate_overrides.project_id"))
+    role_label:   str = Field(max_length=largo_de_columna("rate_overrides.role_label"))
     billing_rate: float
-    valid_from:   Optional[str] = None
-    valid_to:     Optional[str] = None
-    notes:        Optional[str] = None
+    valid_from:   Optional[TextoCodigo] = None
+    valid_to:     Optional[TextoCodigo] = None
+    notes:        Optional[str] = Field(None, max_length=largo_de_columna("rate_overrides.notes"))
 
 
 

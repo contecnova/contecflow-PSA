@@ -12,6 +12,7 @@ borra la fila del cierre: a partir de ahí la guarda deja pasar.
 """
 from __future__ import annotations
 
+import logging
 from datetime import date
 from typing import Iterable, Optional
 
@@ -49,6 +50,7 @@ def _campos_libres(session: Session, org) -> set[str]:
         with session.no_autoflush:
             valor = get_runtime_str(session, "CIERRE_FACTURAS_CAMPOS_LIBRES", org)
     except Exception:
+        logging.getLogger(__name__).debug("periodos_cerrados: CIERRE_FACTURAS_CAMPOS_LIBRES sin ajuste de empresa legible; se usa el de la instalación", exc_info=True)
         valor = None
     valor = valor if valor is not None else settings.CIERRE_FACTURAS_CAMPOS_LIBRES
     return {c.strip() for c in (valor or "").split(",") if c.strip()}

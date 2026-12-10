@@ -104,7 +104,7 @@ def abrir(db: Session, tipo: str, entidad_id: str, resumen: str, solicitante_id:
             db, solicitante, politicas=(evaluacion or {}).get("resultado"), de_confianza=True)
     except Exception:
         # M106 (auditoría 22-11-2026): con `propagar`, el fallo sube y quien llama
-        # deshace TODO el envío (misma transacción): no queda una entidad
+        # deshace todo el envío (misma transacción): no queda una entidad
         # «enviada» sin solicitud de aprobación.
         if propagar:
             raise

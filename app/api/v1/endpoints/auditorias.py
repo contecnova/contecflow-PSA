@@ -65,6 +65,7 @@ router.include_router(_en_campo.router)
 
 # F7 (docs/AUDITORIAS.md §16.4): IA opcional por empresa, siempre como propuesta. También antes de `/{auditoria_id}`.
 from app.api.v1.endpoints import auditorias_ia as _ia  # noqa: E402
+from app.core.topes_de_texto import TextoNombre
 
 router.include_router(_ia.router)
 
@@ -106,7 +107,7 @@ class AuditoriaIn(BaseModel):
     version_id: Optional[str] = Field(None, max_length=36)
     ambito_id: Optional[str] = Field(None, max_length=36)
     auditor_usuario_id: Optional[str] = Field(None, max_length=36)
-    equipo: Optional[list[str]] = Field(None, max_length=50)
+    equipo: Optional[list[TextoNombre]] = Field(None, max_length=50)
     auditado_id: Optional[str] = Field(None, max_length=36)
     responsable_id: Optional[str] = Field(None, max_length=36)
     fecha_prevista: Optional[str] = Field(None, max_length=10)
@@ -127,7 +128,7 @@ class AuditoriaCambioIn(BaseModel):
     titulo: Optional[str] = Field(None, max_length=300)
     ambito_id: Optional[str] = Field(None, max_length=36)
     auditor_usuario_id: Optional[str] = Field(None, max_length=36)
-    equipo: Optional[list[str]] = Field(None, max_length=50)
+    equipo: Optional[list[TextoNombre]] = Field(None, max_length=50)
     auditado_id: Optional[str] = Field(None, max_length=36)
     responsable_id: Optional[str] = Field(None, max_length=36)
     fecha_prevista: Optional[str] = Field(None, max_length=10)

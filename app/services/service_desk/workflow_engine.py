@@ -754,7 +754,7 @@ def _nodo_crear_ticket(n: _Nodo) -> tuple[str, dict, int]:
                                   origen="workflow", tipo=ttype.value, prioridad=priority.value)
     except Exception as exc:
         # El rollback (del punto de guardado, al salir del `with`) no es
-        # opcional. Sin el, un flush fallido deja la sesion en transaccion abortada y TODO lo que viene despues del nodo falla con
+        # opcional. Sin el, un flush fallido deja la sesion en transaccion abortada y todo lo que viene despues del nodo falla con
         # «transaction has been rolled back»: el registro del paso, el avance del
         # run e incluso `_record_error`, que es justo quien tiene que anotar el
         # problema. Un nodo que falla debe dejar el run anotable.

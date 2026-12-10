@@ -509,7 +509,9 @@ _ACCIONES = {
     ActionType.update_field: _accion_update_field,
     ActionType.create_approval: _accion_create_approval,
 }
-assert {a.value for a in ActionType} == {a.value for a in _ACCIONES}
+# Coherencia del catálogo al importar (un `assert` desaparece con `python -O`).
+if {a.value for a in ActionType} != {a.value for a in _ACCIONES}:
+    raise RuntimeError("automatizaciones: cada ActionType necesita su acción en _ACCIONES")
 
 
 def execute_actions(actions: list, context: dict, db: Session) -> list:

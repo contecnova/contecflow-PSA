@@ -41,6 +41,7 @@ from app.services.auditorias.comun import (
     usuario_de_la_empresa,
 )
 from app.services.auditorias.datos import config, siguiente_codigo
+from app.services.formato_regional import idioma as idioma_de  # PENDIENTE 64: empresa → instalación
 
 logger = logging.getLogger("contecflow.auditorias")
 
@@ -594,7 +595,7 @@ def _generar_ocurrencia(db: Session, plan: AudPlan, t, version, prog, dia: date,
                      ventana_hasta=dia + timedelta(days=plan.ventana_dias or 0),
                      auditor_usuario_id=auditor, auditado_id=auditado,
                      responsable_id=(prog.responsable_id if prog and prog.responsable_id else plan.created_by),
-                     estado="asignada" if auditor else "planificada", idioma="es", clave_plan=clave,
+                     estado="asignada" if auditor else "planificada", idioma=idioma_de(db, org_id=org), clave_plan=clave,
                      creado_por=getattr(usuario, "id", None))
     if plan.banco_clave and plan.banco_preguntas:
         a.preguntas_banco = lpa.seleccionar_preguntas(db, plan, version)

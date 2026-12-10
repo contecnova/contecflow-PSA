@@ -742,7 +742,7 @@ class CicloTicket(Adaptador):
         else:
             # Sin transiciones declaradas cualquier estado lleva a cualquier otro: se dibuja el orden
             # de la lista con la marca «libre».
-            for a, b in zip(estados, estados[1:]):
+            for a, b in zip(estados, estados[1:], strict=False):
                 g.arista(a.key, b.key, ficha("bpm_flujos.d_transicion_libre"))
         cierres = [s.key for s in estados if s.base_status in _CIERRE] or [s.key for s in estados[-1:]]
         for k in cierres:

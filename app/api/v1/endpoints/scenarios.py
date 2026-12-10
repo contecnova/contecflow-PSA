@@ -25,6 +25,8 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 import app.services.scenarios_service as _scenarios
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -38,8 +40,8 @@ def list_scenarios(
 
 
 class ScenarioCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("scenario_models.name"))
+    description: Optional[TextoLargo] = None
     base_date: Optional[date] = None
     horizon_weeks: int = 12
     projects: Optional[List[dict]] = None

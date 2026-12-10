@@ -26,7 +26,7 @@ RAIZ = Path(__file__).resolve().parent.parent
 if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
-from app.services.actualizaciones import ajustes as aj  # noqa: E402
+from app.core import actualizaciones_ajustes as aj  # noqa: E402
 from app.services.actualizaciones import ejecutor as eje  # noqa: E402
 
 

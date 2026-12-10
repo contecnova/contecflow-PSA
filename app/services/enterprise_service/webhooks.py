@@ -206,7 +206,7 @@ def update_webhook(hook_id: str, payload, current_user, db: Session) -> dict:
         data["events"] = _json.dumps(data["events"])
     secreto = data.pop("secret", None) if "secret" in data else None
     if secreto:   # vacío = se queda el que hay
-        data["secret"] = "***"
+        data["secret"] = "***"  # noqa: S105 - máscara para el registro, no una contraseña
     # M85 (auditoría 22-11-2026): el cambio queda auditado (sin el secreto).
     antes = {k: (getattr(hook, k, None) if k != "secret" else "***") for k in data}
     for k, v in data.items():

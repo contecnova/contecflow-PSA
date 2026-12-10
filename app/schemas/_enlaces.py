@@ -18,7 +18,12 @@ from __future__ import annotations
 import re
 from typing import Annotated, Optional
 
-from pydantic import AfterValidator
+from pydantic import AfterValidator, StringConstraints
+
+from app.core.topes_de_texto import TOPE_URL
+
+#: PENDIENTE 68: todo enlace con tope de longitud (422 en vez de un 500 de la base).
+_TextoDeEnlace = Annotated[str, StringConstraints(max_length=TOPE_URL)]
 
 _ESQUEMA = re.compile(r"^([a-zA-Z][a-zA-Z0-9+.\-]*):")
 
@@ -37,7 +42,7 @@ def validar_enlace(valor: Optional[str]) -> Optional[str]:
     return limpio
 
 
-EnlaceSeguro = Annotated[Optional[str], AfterValidator(validar_enlace)]
+EnlaceSeguro = Annotated[Optional[_TextoDeEnlace], AfterValidator(validar_enlace)]
 
 
 def validar_url_http(valor: Optional[str]) -> Optional[str]:
@@ -56,5 +61,5 @@ def validar_url_http(valor: Optional[str]) -> Optional[str]:
     return limpio
 
 
-UrlHttp = Annotated[str, AfterValidator(validar_url_http)]
-UrlHttpOpcional = Annotated[Optional[str], AfterValidator(validar_url_http)]
+UrlHttp = Annotated[_TextoDeEnlace, AfterValidator(validar_url_http)]
+UrlHttpOpcional = Annotated[Optional[_TextoDeEnlace], AfterValidator(validar_url_http)]

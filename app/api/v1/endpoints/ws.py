@@ -27,7 +27,8 @@ from app.core.deps import get_current_user
 from app.core.security import verify_client_token
 import app.services.ws_service as _ws_svc
 from app.db.session import publicar_contexto_de_tenant
-from app.core.async_db import run_db
+from app.core.async_db import run_db, run_db_y_soltar, soltar_transaccion
+from sqlalchemy.orm import Session as _Sesion
 from app.core.codigos_de_error import error_http
 
 router = APIRouter(prefix="/ws", tags=["WebSocket"])
@@ -260,11 +261,17 @@ async def _en_sesion(cerrojo: Optional[asyncio.Lock], fn, *args):
     de hilos, el sondeo y `mark_read` podrian usar la MISMA sesion a la vez desde
     dos hilos (una `Session` no es thread-safe): el cerrojo de la conexion los
     pone en fila.
+
+    PENDIENTE 66 (10-12-2026): la sesión es de toda la conexión; tras cada uso se
+    suelta la transacción (`run_db_y_soltar`) para no dejarla «idle in transaction»
+    con sus bloqueos entre sondeos (bloqueaba migraciones y, tras ellas, toda la app).
     """
+    db = args[0] if args and isinstance(args[0], _Sesion) else None
+    llamar = (lambda: run_db_y_soltar(db, fn, *args)) if db is not None else (lambda: run_db(fn, *args))
     if cerrojo is None:
-        return await run_db(fn, *args)
+        return await llamar()
     async with cerrojo:
-        return await run_db(fn, *args)
+        return await llamar()
 
 
 async def _poll_and_send(websocket: WebSocket, user_id: str, db, cerrojo: Optional[asyncio.Lock] = None):
@@ -559,6 +566,7 @@ async def ws_notifications(
                 return
             await run_db(usuario_en_su_organizacion_activa, db, usuario, org_activa)
             publicar_contexto_de_tenant(db, usuario)
+            await run_db(soltar_transaccion, db)   # PENDIENTE 66: sin transacción abierta entre sondeos
 
             await manager.connect(websocket, user_id)
 
@@ -626,6 +634,7 @@ async def ws_portal_notifications(
                 await websocket.close(code=4001, reason=texto("ok.cliente_no_encontrado"))
                 return
             publicar_contexto_de_tenant(db, cliente, es_cliente=True)
+            await run_db(soltar_transaccion, db)   # PENDIENTE 66: sin transacción abierta entre sondeos
 
             manager_key = f"client:{client_id}"
             await manager.connect(websocket, manager_key)
@@ -884,7 +893,9 @@ async def ws_doc_collab(
                 check_document_access(doc, user, required_level=DocumentAccessLevel.editor)
                 puede_editar = True
             except Exception:
+                logging.getLogger(__name__).debug("ws documento: sin permiso de edición; solo lectura", exc_info=True)
                 puede_editar = False   # solo lectura: ve los cambios, no los manda
+            await run_db(soltar_transaccion, db)   # PENDIENTE 66: la sesión ya no se usa; sin bloqueos abiertos
 
             await websocket.accept()
 
@@ -983,6 +994,9 @@ async def ws_notebook_collab(
             permiso = None
             if user and (user.is_superadmin or await run_db(_capacidades.tiene, db, user, "cuaderno.usar")):
                 permiso = await run_db(_permiso_en_pagina_de_cuaderno, db, user, page_id)
+            # PENDIENTE 66: la sesión no se vuelve a usar; sin esto quedaba «idle in transaction»
+            # (con sus bloqueos) mientras la página estuviera abierta.
+            await run_db(soltar_transaccion, db)
             if not permiso:
                 await websocket.close(code=4003, reason=texto("ws.sin_permiso_pagina"))
                 return

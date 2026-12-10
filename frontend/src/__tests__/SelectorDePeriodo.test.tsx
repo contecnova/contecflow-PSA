@@ -19,7 +19,7 @@ import { usePeriodo } from '../hooks/usePeriodo'
 import SelectorDePeriodo from '../components/ui/SelectorDePeriodo'
 import {
   aUrl, deUrl, fechasDe, paramsDeApi, rangoDe, resolverGranularidad, validarPeriodo, formatearTramo,
-  LIMITES_POR_DEFECTO, SIN_HORA, SOLO_MES, type ValorPeriodo,
+  LIMITES_POR_DEFECTO, SIN_HORA, type ValorPeriodo,
 } from '../utils/periodo'
 
 const AHORA = new Date(2026, 10, 16, 10, 30) // 16-11-2026 10:30 local
@@ -54,7 +54,7 @@ describe('utils/periodo', () => {
     expect(resolverGranularidad(d(30), AHORA, 'auto', ['hour', 'day', 'week', 'month'])).toBe('day')
     expect(resolverGranularidad(d(365), AHORA, 'auto', ['hour', 'day', 'week', 'month'])).toBe('week')
     expect(resolverGranularidad(d(1), AHORA, 'auto', SIN_HORA)).toBe('day')
-    expect(resolverGranularidad(d(1), AHORA, 'hour', SOLO_MES)).toBe('month')
+    expect(resolverGranularidad(d(1), AHORA, 'hour', ['month'])).toBe('month')
   })
 
   it('valida como la API: desde > hasta, rango máximo y demasiados puntos', () => {

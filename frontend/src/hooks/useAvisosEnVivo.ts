@@ -25,7 +25,13 @@ export interface MensajeDeAvisos {
   [clave: string]: unknown
 }
 
-type Oyente = (m: MensajeDeAvisos) => void
+/** PENDIENTE 70: `primeroDeLaConexion` marca la foto que el servidor manda nada más abrir el socket
+ *  (`ws.py::_poll_and_send` la envía siempre en la primera vuelta). No es un cambio: quien la recibe
+ *  solo refresca lo que esté caducado; antes invalidaba y pedía otra vez `unread-count` y `/alerts`,
+ *  recién pedidos al cargar (A1 §3: dos peticiones de cada uno por carga completa). */
+export interface DetalleDelMensaje { primeroDeLaConexion: boolean }
+
+type Oyente = (m: MensajeDeAvisos, detalle: DetalleDelMensaje) => void
 
 const MAX_INTENTOS = 5
 const ESPERA_MAX_MS = 30_000
@@ -87,6 +93,7 @@ async function conectar(gen: number) {
     return
   }
   socket = s
+  let primero = true
   s.onopen = () => {
     if (gen !== generacion) { s.close(); return }
     intentos = 0
@@ -95,7 +102,9 @@ async function conectar(gen: number) {
   s.onmessage = (ev: MessageEvent<string>) => {
     let m: MensajeDeAvisos
     try { m = JSON.parse(ev.data) } catch { return }
-    oyentes.forEach(f => { try { f(m) } catch { /* un oyente no tumba a los demás */ } })
+    const detalle: DetalleDelMensaje = { primeroDeLaConexion: primero }
+    primero = false
+    oyentes.forEach(f => { try { f(m, detalle) } catch { /* un oyente no tumba a los demás */ } })
   }
   s.onerror = () => { /* llega onclose */ }
   s.onclose = (ev) => {
@@ -141,7 +150,7 @@ export default function useAvisosEnVivo(activo: boolean, alRecibir?: Oyente): bo
 
   useEffect(() => {
     if (!activo) return undefined
-    const oyente: Oyente = m => ref.current?.(m)
+    const oyente: Oyente = (m, detalle) => ref.current?.(m, detalle)
     oyentes.add(oyente)
     alta()
     return () => {

@@ -26,8 +26,6 @@ export const GRANULARIDADES: Granularidad[] = ['hour', 'day', 'week', 'month']
 export const CON_HORA: Granularidad[] = GRANULARIDADES
 /** Dato por día de calendario (imputaciones, gastos, facturas…). */
 export const SIN_HORA: Granularidad[] = ['day', 'week', 'month']
-/** Dato mensual (presupuestos, cierres). */
-export const SOLO_MES: Granularidad[] = ['month']
 
 /** Orden con el que se ofrecen los accesos rápidos. */
 export const PRESETS: Exclude<ClavePreset, 'custom'>[] = ['hoy', '24h', '7d', '30d', '90d', 'mes', 'trimestre', 'anio']

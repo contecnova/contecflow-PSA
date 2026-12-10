@@ -19,12 +19,13 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.pir import ia as pir_ia, informes, plantillas, servicio
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
 
 router = APIRouter()
 
 
 class ProgramarIn(BaseModel):
-    origen_tipo: str = Field(pattern="^(change|project)$")
+    origen_tipo: str = Field(pattern="^(change|project)$", max_length=largo_de_columna("pir_revisiones.origen_tipo"))
     origen_id: str = Field(min_length=1, max_length=36)
     milestone_id: Optional[str] = Field(None, max_length=36)
     fecha_prevista: Optional[date] = None
@@ -37,16 +38,16 @@ class PirIn(BaseModel):
     titulo: Optional[str] = Field(None, max_length=300)
     fecha_prevista: Optional[date] = None
     responsable_id: Optional[str] = Field(None, max_length=36)
-    participantes: Optional[list[str]] = None
-    objetivos_cumplidos: Optional[str] = None
-    resultado: Optional[str] = None
+    participantes: Optional[list[TextoNombre]] = None
+    objetivos_cumplidos: Optional[str] = Field(None, max_length=largo_de_columna("pir_revisiones.objetivos_cumplidos"))
+    resultado: Optional[str] = Field(None, max_length=largo_de_columna("pir_revisiones.resultado"))
     resumen: Optional[str] = Field(None, max_length=20000)
     criterios: Optional[list[dict[str, Any]]] = None
     preguntas: Optional[list[dict[str, Any]]] = None
     # F7: respuestas en la forma del motor común ({clave: {valor, comentario}}), las del ejecutor común.
     respuestas: Optional[dict[str, Any]] = None
     kpis: Optional[list[dict[str, Any]]] = None
-    incidencias: Optional[list[str]] = None
+    incidencias: Optional[list[TextoLargo]] = None
     hubo_marcha_atras: Optional[bool] = None
     marcha_atras_detalle: Optional[str] = Field(None, max_length=8000)
     beneficios: Optional[list[dict[str, Any]]] = None
@@ -76,20 +77,20 @@ class AccionIn(BaseModel):
 
 
 class AccionCambioIn(BaseModel):
-    estado: Optional[str] = None
+    estado: Optional[str] = Field(None, max_length=largo_de_columna("pir_acciones.estado"))
     responsable_id: Optional[str] = Field(None, max_length=36)
     fecha_limite: Optional[date] = None
 
 
 class LeccionIn(BaseModel):
     titulo: str = Field(min_length=1, max_length=300)
-    tipo: Optional[str] = None
+    tipo: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.tipo"))
     categoria: str = Field(min_length=1, max_length=40)
-    severidad: Optional[str] = None
-    que_paso: str = Field(min_length=1)
-    causa: Optional[str] = None
-    impacto: Optional[str] = None
-    recomendacion: str = Field(min_length=1)
+    severidad: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.severidad"))
+    que_paso: TextoLargo = Field(min_length=1)
+    causa: Optional[TextoLargo] = None
+    impacto: Optional[TextoLargo] = None
+    recomendacion: TextoLargo = Field(min_length=1)
     etiquetas: Optional[str] = Field(None, max_length=500)
     enviar_a_revision: bool = False
 
@@ -99,8 +100,8 @@ class ConfigIn(BaseModel):
     dias_proyecto: Optional[int] = Field(None, ge=0, le=365)
     aviso_dias_antes: Optional[int] = Field(None, ge=0, le=365)
     segregacion: Optional[bool] = None
-    momento_cambio: Optional[str] = None
-    momento_proyecto: Optional[str] = None
+    momento_cambio: Optional[str] = Field(None, max_length=largo_de_columna("pir_configuracion.momento_cambio"))
+    momento_proyecto: Optional[str] = Field(None, max_length=largo_de_columna("pir_configuracion.momento_proyecto"))
     obligatorio_normal: Optional[bool] = None
     obligatorio_emergencia: Optional[bool] = None
     obligatorio_estandar: Optional[bool] = None
@@ -111,7 +112,7 @@ class ConfigIn(BaseModel):
 
 class PlantillaIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=200)
-    ambito: Optional[str] = Field(None, pattern="^(change|project)$")
+    ambito: Optional[str] = Field(None, pattern="^(change|project)$", max_length=largo_de_columna("pir_plantillas.ambito"))
     tipo: Optional[str] = Field(None, max_length=50)
     obligatorio: Optional[bool] = None
     dias: Optional[int] = Field(None, ge=0, le=365)
@@ -125,7 +126,7 @@ class PlantillaIn(BaseModel):
 class TraducirPlantillaIn(BaseModel):
     formulario: dict[str, Any]
     origen: Optional[str] = Field(None, max_length=5)
-    idiomas: Optional[list[str]] = Field(None, max_length=10)
+    idiomas: Optional[list[TextoCodigo]] = Field(None, max_length=10)
     usar_servicio: bool = False
 
 

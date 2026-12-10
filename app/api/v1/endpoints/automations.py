@@ -12,6 +12,8 @@ from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 import app.services.automations_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -31,26 +33,26 @@ def test_trigger(
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
 class RuleCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    project_id: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("automation_rules.name"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.description"))
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.project_id"))
     is_global: bool = False   # se ignora: global es «sin proyecto»
     is_active: bool = True
-    trigger_type: str
+    trigger_type: str = Field(max_length=largo_de_columna("automation_rules.trigger_type"))
     trigger_conditions: Optional[dict] = None
     actions: List[dict]
-    schedule_cron: Optional[str] = None   # disparador «scheduled»: cron de cinco campos
+    schedule_cron: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.schedule_cron"))   # disparador «scheduled»: cron de cinco campos
 
 
 class RuleUpdate(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
-    project_id: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.name"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.description"))
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.project_id"))
     is_active: Optional[bool] = None
-    trigger_type: Optional[str] = None
+    trigger_type: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.trigger_type"))
     trigger_conditions: Optional[dict] = None
     actions: Optional[List[dict]] = None
-    schedule_cron: Optional[str] = None
+    schedule_cron: Optional[str] = Field(None, max_length=largo_de_columna("automation_rules.schedule_cron"))
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────

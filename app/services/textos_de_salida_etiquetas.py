@@ -26,7 +26,7 @@ def _grupo(prefijo: str, filas) -> dict[str, dict[str, str]]:
 
 def _grupo_portal(prefijo: str, filas) -> dict[str, dict[str, str]]:
     idiomas = ("es", "en", "zh", "fr", "de", "it", "pt", "pl")
-    return {f"{prefijo}.{fila[0]}": dict(zip(idiomas, fila[1:])) for fila in filas}
+    return {f"{prefijo}.{fila[0]}": dict(zip(idiomas, fila[1:], strict=False)) for fila in filas}
 
 
 TEXTOS_ETIQUETAS: dict[str, dict[str, str]] = {

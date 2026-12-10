@@ -58,6 +58,15 @@ def normalizar(codigo: Optional[str]) -> Optional[str]:
     return corto if corto in IDIOMAS else None
 
 
+from app.core.config import settings  # noqa: E402 (capa baja: solo ajustes)
+
+#: PENDIENTE 64 (10-12-2026): el idioma de la instalacion (`DEFAULT_LANGUAGE`, de fabrica `en`), unica
+#: constante de respaldo del backend. El literal vive solo en `app/core/config.py`. Vive aqui (sin
+#: dependencias) y no en `formato_regional`, que lee ajustes: asi `textos_de_salida` la toma sin ciclo.
+IDIOMA_DE_RESPALDO: str = (normalizar(settings.DEFAULT_LANGUAGE)
+                           or type(settings).model_fields["DEFAULT_LANGUAGE"].default)
+
+
 # ── Deteccion por sistema de escritura ───────────────────────────────────────
 
 _ESCRITURAS = (

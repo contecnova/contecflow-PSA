@@ -17,6 +17,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services import bi_smart_alerts_service as svc
 from app.core.codigos_de_error import desde_valor, error_http
+from app.core.topes_de_texto import TextoCodigo, TextoNombre
 
 router = APIRouter()
 
@@ -27,30 +28,30 @@ class AlertRuleIn(BaseModel):
     condition: str = Field(..., min_length=1, max_length=40)
     threshold: Optional[float] = None
     trend_periods: int = Field(3, ge=2, le=24)
-    severity: str = Field("warning", pattern="^(info|warning|critical)$")
+    severity: TextoCodigo = Field("warning", pattern="^(info|warning|critical)$")
     cooldown_minutes: int = Field(60, ge=5, le=10080)
     enabled: bool = True
-    correlated_metrics: list[str] = Field(default_factory=list)
-    notification_channels: list[str] = Field(default_factory=lambda: ["ui"])
+    correlated_metrics: list[TextoNombre] = Field(default_factory=list)
+    notification_channels: list[TextoCodigo] = Field(default_factory=lambda: ["ui"])
 
 
 class AlertRulePatchIn(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=200)
     threshold: Optional[float] = None
     trend_periods: Optional[int] = Field(None, ge=2, le=24)
-    severity: Optional[str] = None
+    severity: Optional[TextoCodigo] = None
     cooldown_minutes: Optional[int] = Field(None, ge=5, le=10080)
     enabled: Optional[bool] = None
-    correlated_metrics: Optional[list[str]] = None
-    notification_channels: Optional[list[str]] = None
+    correlated_metrics: Optional[list[TextoNombre]] = None
+    notification_channels: Optional[list[TextoCodigo]] = None
 
 
 class CustomMetricIn(BaseModel):
     label: str = Field(..., min_length=2, max_length=100)
     description: str = Field("", max_length=255)
     operand_a: str = Field(..., min_length=1, max_length=80)
-    operator: str = Field("+", pattern=r"^[+\-*/]$")
-    operand_b_type: str = Field("constant", pattern="^(metric|constant)$")
+    operator: TextoCodigo = Field("+", pattern=r"^[+\-*/]$")
+    operand_b_type: TextoCodigo = Field("constant", pattern="^(metric|constant)$")
     operand_b: str = Field("0", max_length=80)
     scale: float = Field(1.0)
 

@@ -62,6 +62,7 @@ from app.schemas.collaboration import (
 from app.services.collaboration import portal as svc
 from app.services.collaboration import portal_chat as chat
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import TextoCodigo, largo_de_columna
 
 router = APIRouter()
 
@@ -183,8 +184,8 @@ class _EdicionIn(BaseModel):
 
 
 class _LlamadaIn(BaseModel):
-    conversation_id: Optional[str] = None
-    kind: Optional[str] = None
+    conversation_id: Optional[str] = Field(None, max_length=largo_de_columna("collaboration_conversation_members.conversation_id"))
+    kind: Optional[TextoCodigo] = None
 
 
 def _serializar(db: Session, msg) -> MessageOut:

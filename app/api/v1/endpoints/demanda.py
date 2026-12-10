@@ -27,7 +27,8 @@ from app.services.demanda import definicion as D
 from app.services.demanda.acceso import de_usuario, puede_gestionar
 from app.services.demanda.motor import decidir as decidir_paso
 from app.core.codigos_de_error import error
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
+from app.core.topes_de_texto import TextoCodigo, TextoId, largo_de_columna
 
 router = APIRouter()
 
@@ -36,9 +37,8 @@ router = APIRouter()
 
 
 def idioma_de(request: Request) -> str:
-    """Idioma de la petición (Accept-Language), «es» por defecto."""
-    cab = (request.headers.get("accept-language") or IDIOMA_DE_RESPALDO).split(",")[0].strip().lower()
-    return (cab[:2] or IDIOMA_DE_RESPALDO) if cab else IDIOMA_DE_RESPALDO
+    """Idioma de la petición (`X-Idioma` → `Accept-Language`); sin él, el de la instalación (PENDIENTE 64)."""
+    return idioma_en_curso()
 
 
 def _ip(request: Request) -> Optional[str]:
@@ -54,15 +54,15 @@ def _descarga(contenido: bytes, nombre: str, mime: str) -> Response:
 # ── Esquemas ─────────────────────────────────────────────────────────────────
 
 class TipoIn(BaseModel):
-    key: Optional[str] = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,59}$")
+    key: Optional[str] = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,59}$", max_length=largo_de_columna("demand_request_types.key"))
     name: Optional[str] = Field(default=None, max_length=200)
     name_i18n: Optional[dict[str, str]] = None
     description: Optional[str] = Field(default=None, max_length=2000)
-    channels: Optional[list[str]] = None
-    scopes: Optional[list[str]] = None
+    channels: Optional[list[TextoCodigo]] = None
+    scopes: Optional[list[TextoCodigo]] = None
     requires_project: Optional[bool] = None
     allows_standalone: Optional[bool] = None
-    flow_id: Optional[str] = None
+    flow_id: Optional[str] = Field(None, max_length=largo_de_columna("demand_request_types.flow_id"))
     sort_order: Optional[int] = None
     is_active: Optional[bool] = None
 
@@ -87,11 +87,11 @@ class SimularIn(BaseModel):
 class ExpedienteIn(BaseModel):
     type_key: str = Field(..., max_length=60)
     title: str = Field(..., min_length=3, max_length=255)
-    project_id: Optional[str] = None
-    scope_kind: Optional[str] = Field(default=None, pattern="^(project|service|asset|none)$")
-    scope_ref_id: Optional[str] = None
-    client_id: Optional[str] = None
-    requester_user_id: Optional[str] = None
+    project_id: Optional[TextoId] = None
+    scope_kind: Optional[TextoCodigo] = Field(default=None, pattern="^(project|service|asset|none)$")
+    scope_ref_id: Optional[TextoId] = None
+    client_id: Optional[TextoId] = None
+    requester_user_id: Optional[TextoId] = None
     data: dict[str, Any] = Field(default_factory=dict)
     submit: bool = False
 
@@ -127,9 +127,9 @@ class ComiteIn(BaseModel):
 
 
 class EjecutarIn(BaseModel):
-    mode: str = Field(..., pattern="^(backlog|new_project|portfolio)$")
+    mode: TextoCodigo = Field(..., pattern="^(backlog|new_project|portfolio)$")
     name: Optional[str] = Field(default=None, max_length=255)
-    pm_id: Optional[str] = None
+    pm_id: Optional[TextoId] = None
 
 
 # ── Configuración ────────────────────────────────────────────────────────────

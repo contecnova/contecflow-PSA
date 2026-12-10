@@ -44,6 +44,9 @@ import {
 import RESPALDO_EN from 'virtual:i18n-respaldo-en'
 import RESPALDO_ES from 'virtual:i18n-respaldo-es'
 import { deepMergeTranslations } from './translationRuntime.mjs'
+import { IDIOMA_DE_RESPALDO, resolverIdioma, type EslabonesDeIdioma } from './cadenaDeIdioma'
+
+export { IDIOMA_DE_RESPALDO }
 
 /** Un módulo de traducción: claves a texto, con anidamiento arbitrario. */
 export type ModuloDeTraduccion = Record<string, unknown>
@@ -62,13 +65,8 @@ const CODIGOS: readonly string[] = APP_LANGUAGES.map((l) => l.code)
 const cargadores = CARGADORES_DE_IDIOMA as Record<string, () => Promise<{ default: unknown }>>
 const mezclados = new Map<string, DiccionarioDeIdioma>()
 
-/**
- * Idioma que se MUESTRA cuando no hay preferencia del usuario, ni de la
- * empresa, ni un idioma del navegador que se ofrezca (incidencia 5 de usuarios,
- * 23-11-2026): inglés. No confundir con el idioma FUENTE de las traducciones,
- * que sigue siendo el castellano (`es.mjs`, chunk inicial y último respaldo).
- */
-export const IDIOMA_DE_RESPALDO = 'en'
+// `IDIOMA_DE_RESPALDO` (el de la instalación de fábrica, `en`) vive en `./cadenaDeIdioma` desde el
+// PENDIENTE 64. No confundir con el idioma FUENTE de las traducciones, el castellano (último respaldo).
 
 /** El código si se ofrece; si no, el de respaldo (inglés). */
 export function idiomaSoportado(code: string | null | undefined): string {
@@ -76,16 +74,16 @@ export function idiomaSoportado(code: string | null | undefined): string {
 }
 
 /**
- * Orden de resolución del idioma de la interfaz cuando el usuario y la empresa
- * no han elegido: el del navegador si se ofrece; si no, inglés.
+ * La cadena única (PENDIENTE 64) con los idiomas de operador: elegido a mano → navegador → empresa →
+ * instalación. Sin eslabones (pantallas sin sesión), el del navegador si se ofrece y, si no, el de respaldo.
  */
+export function idiomaDeOperador(eslabones: EslabonesDeIdioma = {}): string {
+  return resolverIdioma(eslabones, CODIGOS)
+}
+
+/** El del navegador si se ofrece; si no, el de respaldo (la cadena sin elección ni empresa). */
 export function idiomaDelNavegador(): string {
-  const preferidos = [...(globalThis.navigator?.languages ?? []), globalThis.navigator?.language]
-  for (const l of preferidos) {
-    const code = (l || '').slice(0, 2).toLowerCase()
-    if (code && CODIGOS.includes(code)) return code
-  }
-  return IDIOMA_DE_RESPALDO
+  return idiomaDeOperador()
 }
 
 /**
@@ -164,11 +162,6 @@ export async function cargarCastellano(): Promise<DiccionarioDeIdioma> {
     return respaldoCastellano()
   }
   return APP_TRANSLATIONS.es
-}
-
-/** Igual, resolviendo antes el idioma del navegador. */
-export function loadAutoLanguage(): Promise<DiccionarioDeIdioma> {
-  return loadLanguage(idiomaDelNavegador())
 }
 
 /** Claves planas de un diccionario. */

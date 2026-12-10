@@ -331,7 +331,7 @@ def filtrar(ctx: Contexto, tipo: str, id_: str) -> Subconjunto:
         amb = ctx.inst_ambitos.get(iid)
         return amb is not None and id_ in amb[campo]
     cis_del_ambito = set()
-    for iid, amb in ctx.inst_ambitos.items():
+    for amb in ctx.inst_ambitos.values():
         if id_ in amb[campo]:
             cis_del_ambito |= amb["cis"]
     if tipo == "machine":
@@ -667,7 +667,7 @@ def eventos(db: Session, org, tipo: Optional[str], id_: Optional[str], clase: Op
                       "product_name": prod.name if prod else None,
                       "detail": {"risk": h.r, "kev": h.kev, "attempts": h.intentos, "status": h.f.status},
                       "occurred_at": h.f.first_seen_at.isoformat() if h.f.first_seen_at else None})
-    for clase_x, lista, factor in (("config", sub.deriva, "configuration"), ("eol", sub.eol, "eol")):
+    for lista, factor in ((sub.deriva, "configuration"), (sub.eol, "eol")):
         for iid, pts, det in lista:
             i = ctx.instancias.get(iid)
             prod = ctx.prods.get(i.product_id) if i else None

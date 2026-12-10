@@ -21,6 +21,7 @@ from app.models.user import User
 from app.services import bi_anomaly_service as svc
 from sqlalchemy.orm import Session
 from app.core.codigos_de_error import ErrorConCodigo, desde_valor, error_http
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoNombre
 
 router = APIRouter()
 
@@ -28,14 +29,14 @@ router = APIRouter()
 class AnomalyDetectIn(BaseModel):
     values: list[float] = Field(default_factory=list, min_length=0, max_length=500)
     contamination: float = Field(0.1, ge=0.01, le=0.5)
-    method: str = Field("auto", description="auto | isolation_forest | zscore")
-    metric: str | None = None
+    method: TextoCodigo = Field("auto", description="auto | isolation_forest | zscore")
+    metric: TextoNombre | None = None
     data_points: list[float] | None = None
 
 
 class ClientFeaturesIn(BaseModel):
-    client_id: str
-    client_name: str = ""
+    client_id: TextoId
+    client_name: TextoNombre = ""
     tickets_last_30d: float = 0
     response_time_avg_h: float = 0
     nps_score: float = 7
@@ -47,8 +48,8 @@ class ClientFeaturesIn(BaseModel):
 
 class ChurnPredictIn(BaseModel):
     clients: list[ClientFeaturesIn] = Field(default_factory=list, min_length=0, max_length=200)
-    client_id: str | None = None
-    client_name: str = ""
+    client_id: TextoId | None = None
+    client_name: TextoNombre = ""
     features: dict[str, Any] | None = None
 
 

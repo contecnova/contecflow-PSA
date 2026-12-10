@@ -7,13 +7,14 @@ lo necesita también y los servicios no importan `app.api` (arquitectura C4).
 from typing import List, Optional
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
+from app.core.topes_de_texto import TextoId, largo_de_columna
 
 
 
 class ClientCreateIn(BaseModel):
-    project_id: Optional[str] = None        # Legacy single-project (also added to M2M)
-    project_ids: Optional[List[str]] = None # Multi-project access list
-    client_org_id: Optional[str] = None     # Empresa cliente (entidad Client)
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("client_users.project_id"))        # Legacy single-project (also added to M2M)
+    project_ids: Optional[List[TextoId]] = None # Multi-project access list
+    client_org_id: Optional[str] = Field(None, max_length=largo_de_columna("client_users.client_org_id"))     # Empresa cliente (entidad Client)
     full_name: str = Field(..., min_length=2, max_length=100)
     email: EmailStr = Field(..., max_length=120)
     job_title: Optional[str] = Field(None, max_length=80)

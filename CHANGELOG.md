@@ -6,6 +6,393 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 
 
+## 10-12-2026 — PENDIENTE 62: segunda pasada de la suite completa
+
+Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repetidos solos fallaban igual). Frontend: 1 477 pasan y 5 fallan, arreglados.
+
+- **SSO (14 tests):** el tope del PENDIENTE 68 dejó `SSOCallbackIn.state` en 100 caracteres (`TextoCodigo`) y el `state` de
+  OIDC es un token firmado: toda entrada por SSO daba 422. Ahora `TextoToken`. Ningún otro token tenía un tope corto.
+- **Ciclo de imports (PENDIENTE 64):** `textos_de_salida` tomaba `IDIOMA_DE_RESPALDO` de `formato_regional`, que lee
+  ajustes, y los ajustes cargan `textos_de_salida`. La constante vive ahora en `traduccion/idiomas.py` (sin dependencias);
+  `formato_regional` la reexporta.
+- **Catálogo BPM:** `lineales.test.ts` esperaba 86 procesos lineales; el PENDIENTE 63 añadió `sso_federated_access` sin
+  recontar. Ahora 87, con su motivo.
+- **Vigilantes de diseño lentos:** `guiaLoQueQuedaACero` y `kitTarjetasSinRelleno` recorren todo `src/` y no cabían en
+  los 5 s por defecto; llevan 60 s, como los demás vigilantes que leen ficheros.
+- **vitest en Windows:** lanzado desde Git Bash, los 157 ficheros fallaban al cargar («reading 'config'») sin ejecutar un
+  test; desde PowerShell pasan. No es un fallo del código: anotado en el README.
+- **ruff:** el vigilante usa el ruff del proyecto (`sys.executable -m ruff`), no el primero del PATH.
+- **PostgreSQL desde cero no migraba** (medido con `./setup.sh test-postgres`; roto desde finales de noviembre): la 080
+  decidía a qué tablas añadir `organization_id` con los modelos de hoy, y 37 tablas retiradas después se quedaban sin
+  la columna (la 170 fallaba con `uq_alm_renewal_alert_once`); la lista de la 080 es ahora la medida contra los
+  modelos del commit que la creó. La 089 y la 189 creaban tablas con el modelo de hoy, que ya tiene claves ajenas a
+  tablas posteriores (`supplier_risk_assessments.auditoria_id` → `aud_auditorias`): ahora usan
+  `app/db/crear_desde_modelo.py`, que aplaza esas columnas (las añade la migración que trae su destino).
+- **Migración 311** (`paridad_del_esquema_en_postgresql`): cierra las 31 diferencias reales que la paridad medía en
+  PostgreSQL (10 claves con otro `ondelete`, 8 claves ajenas que faltaban, un defecto y un índice único que el
+  modelo declara como restricción). Solo PostgreSQL.
+- **`scripts/test_postgres.py`:** lee la salida de alembic en UTF-8; en Windows se leía en cp1252, el error real
+  se perdía y solo salía «'NoneType' object is not subscriptable».
+- **Docker en Windows:** lanzado desde Git Bash, compose pasaba el contexto como `c:\...` y el Dockerfile como
+  `C:\...`; `bake` lo tomaba por un fichero de fuera y pedía permisos. El setup ya trabaja con la ruta real
+  (`resolve()`): no se concede ningún permiso.
+- **Imagen sin dependencias:** en `deploy/Dockerfile.backend`, `pip install ...; rm -f /tmp/ca.pem` devolvía el código
+  del `rm`: con un corte de red, pip fallaba y salía igualmente una imagen de 2,4 GB SIN paquetes (la migración caía
+  con «cannot import name 'command' from 'alembic'»). Los tres pasos con secreto llevan ahora `set -e` (también el
+  del paquete de CAs, que con `certifi` roto dejaba un `ca.pem` vacío y rompía el TLS en ejecución).
+
+### Avisos al actualizar
+
+- La **311** pone a NULL, antes de crear sus claves ajenas, las referencias de `clients` (departamento, área, centro
+  de coste, empresa del grupo, responsable, tabla de tarifas), `client_nps.respondent_user_id` y
+  `uat_sessions.internal_signed_by` que apuntan a filas que ya no existen. Deshacer no las recupera.
+- `ai_meeting_user_prefs.bot_for_my_calendar` pasa a valer `true` por defecto en la base (ya lo hacía la aplicación);
+  las filas existentes no cambian.
+- **Tope de consultas por ruta (`test_tope_de_consultas_por_ruta.py`):** no era el idioma ni los ajustes: eran
+  siembras de primera visita escritas fila a fila. `GET /grc/permissions` 145 → 13 (las casillas globales sin ruta se
+  borraban con un DELETE cada una, 133; ahora uno por ids en `grc_service.ensure_matrix_covers_all_modules`);
+  `GET /certificaciones/catalogo/controles` 448 → 36 (un `flush` por control: los controles y sus correspondencias van
+  en lote); `GET /auditorias/catalogo` 200 → 28 (tipos con un SAVEPOINT por fila y biblioteca de formularios con un
+  `flush` por plantilla, versión y sección y dos consultas por versión al publicar: ahora por capas en lote y
+  `esquema.publicar_varias`/`contenidos`, la misma huella). `GET /grc/compliance-report` (137, sin bucle: ~60 controles
+  de ~20 módulos) y `GET /governance/compliance/controls/status`
+  (138, la misma medida) quedan en `TOPES_PROPIOS` con 150 y su medida.
+
+## 10-12-2026 — PENDIENTE 69: dinero en decimal, nunca en coma flotante
+
+Auditoría 55 [A3] §4. Detalle, lista medida y criterio en
+[docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md) §15.
+
+- **Columnas:** las 14 de dinero que seguían en `Float` (de 254 `Float`; las otras 240 son horas, porcentajes,
+  puntuaciones, probabilidades, cantidades o segundos) pasan a `Money` (NUMERIC(18, 2), la convención de las 108 que
+  ya eran `Numeric`): valor ganado (`evm_snapshots.bac/pv/ev/ac`), techo de presupuesto y salario de vacante,
+  mínimo comprometido, tope de gastos, créditos, bonus, ajustes y diferencia de subcontrata, diferencia de la
+  conciliación de facturas ALM y ahorro estimado de licencias.
+- **Esquemas:** los 88 campos de dinero (de 243 `float`) pasan a `Dinero`/`Tarifa` (`app/schemas/_dinero.py`, con
+  la precisión de `Money`/`Rate`): se leen como decimal exacto, se redondean a la escala de su columna, y NaN,
+  infinito o un importe que no cabe dan **422** en vez de guardarse o dar un 500.
+- Vigilante `tests/test_dinero_sin_float.py` (columna `Float` o campo `float` con nombre de dinero; excepciones con
+  motivo).
+
+### Avisos al actualizar
+
+- **Migración `310_dinero_en_decimal`** (`alembic upgrade head`; la hace `setup`): reescribe 7 tablas pequeñas en
+  PostgreSQL (`ALTER COLUMN ... TYPE NUMERIC(18, 2)`, bloqueo exclusivo breve) y redondea esos valores a céntimos.
+  `downgrade` las devuelve a `DOUBLE PRECISION` (el redondeo no se deshace).
+- **La API sigue devolviendo los importes como número JSON**, no como texto: ningún cliente cambia. Sí cambian dos
+  cosas que eran errores: un importe con más decimales que su columna se redondea (mitad hacia arriba; antes lo
+  redondeaba PostgreSQL en silencio y SQLite no), y `NaN`/`Infinity` o un importe de más de 16 cifras enteras dan 422.
+  Las tarifas por hora, precios unitarios, IVA y tipos de cambio admiten 6 decimales, como su columna.
+
+## 10-12-2026 — PENDIENTE 70: importes con su moneda y deuda menor a cero
+
+Deuda que dejó la auditoría 55 (A4 §4.3, A3 §1, A1 §3). Todo medido antes y después; detalle en la fila 70 de
+[docs/auditoria/PENDIENTE.md](docs/auditoria/PENDIENTE.md).
+
+- **Cada importe con SU moneda.** `fmtCurrency(n, moneda)` exige ahora la moneda (antes era opcional y sin ella la
+  cifra salía sin símbolo: **69 llamadas** de 107 en pipeline, cambios, ALM, rentabilidad, proyectos, partes de horas,
+  informes y clientes). La moneda es la del registro y, si el dato no la trae, la de la empresa resuelta de forma
+  explícita en la pantalla (`fila.currency || useFormatoMoneda().moneda`). **Después: 0** sin moneda (105 llamadas).
+  También se corrigieron las que pasaban la moneda del registro sin respaldo (podía llegar `null`) en activos,
+  conciliación, costes, uso de licencias y recursos técnicos.
+  - Las **sumas de varias filas** (valor de compra y contable de activos, cuota anual de contratos y licencias) ya no
+    mezclan monedas: `fmtSumaPorMoneda` (kit, `utils/helpers.ts`) da una cifra por moneda («1.200 € · 300 US$»).
+  - El servidor manda la moneda donde faltaba: **licencias** (`currency`: la de su contrato, como ya la convertía
+    `coste_anual_vigente`; sin contrato, `null` = la de la empresa), **renovaciones**, y **licencias y contratos de la
+    ficha de cliente**. Ingresos (ASC 606): el valor del contrato, las entradas del diario y las obligaciones van con
+    la moneda del contrato, no con la de la empresa.
+  - Vigilantes: el tipo (`tsc`) y `frontend/src/__tests__/importesConMoneda.test.ts`, que recorre `src/` y falla con
+    una llamada sin moneda, con una fija (`'EUR'`), vacía o con la del registro sin respaldo. El test que fijaba «sin
+    moneda no hay símbolo» (`formatearMonedaDecimales.test.ts`) pasa a exigir el símbolo.
+- **ruff en `app`: 47 → 0** (la auditoría midió 78/81 el 09-12; quitados al final el F401 de `endpoints/reuniones.py` y el
+  F811 de `schemas/proveedores.py`, y 34 B905 `zip()` sin `strict=` → `strict=False`, mismo comportamiento; el vigilante usa
+  el ruff del proyecto, `sys.executable -m ruff`, no el primero del PATH): asserts de coherencia de
+  catálogo que desaparecían con `python -O` → `RuntimeError`; asserts de tipo del compilador de métricas → el error
+  del compilador; lambdas asignadas → funciones; variables de bucle sin uso; cierre que leía la variable del bucle
+  (resumen de avisos); `ContextVar` con `{}` mutable por defecto; `git` por ruta completa; **XML de documentos subidos
+  con `defusedxml`** (antes `xml.etree` de la biblioteca estándar, vulnerable a entidades) y sin respaldo inseguro en
+  el análisis de terceros de CMDB; **descarga de actualizaciones solo por `http(s)`** (esquema comprobado antes de
+  abrir la URL); imports sin uso. `S608` (SQL con identificadores) en los 5 módulos que generan DDL/SQL de
+  mantenimiento con nombres de constantes o del catálogo validado va en `ruff.toml` con su motivo; 5 `noqa` sueltos con
+  el suyo en la línea. Vigilante `tests/test_deuda_menor_p70.py::test_ruff_sin_avisos_en_app`.
+- **TODO/FIXME/XXX**: el recuento de la auditoría (`grep "TODO\|FIXME\|XXX"`: 106) eran todos falsos positivos
+  (`METODOS…`, `TODOS`, el «TODO» castellano en mayúsculas y el prefijo `"TODO"` de valores de ejemplo de
+  `config.py`). Marcas reales en comentarios: **0**; 11 «TODO» castellanos de comentarios pasan a minúscula. Vigilante
+  `tests/test_deuda_menor_p70.py` (busca la marca tras `#`, `//` o `/*`).
+- **Exports del frontend sin uso**: 5 sin ningún uso y 19 que solo usaban tests → fuera `QueryKeysFactory`,
+  `loadAutoLanguage`, `TipoDeColumnaBi`, `textoDelContador` (alias), `peorLimite`, `reglasQueEncajan`, `loadColor`,
+  `SOLO_MES`, `ORIGENES_REUNION` y 6 constantes de `timings.ts` (con sus tests, que probaban código muerto);
+  `IDIOMA_FUENTE` pasa a ser el último respaldo del traductor del portal (antes `'es'` escrito a mano). Quedan 8, con
+  motivo escrito: 2 de paridad con el backend (`COMBINADORES`, `PUNTUABLES`), 2 listas que los tests vigilan en los 8
+  idiomas (errores del conocimiento del portal, fuentes del índice) y 4 `_reiniciar…` de estado de módulo para tests.
+- **`unread-count` y `/alerts` una sola vez al cargar** (antes dos): la foto que el WebSocket de avisos manda nada más
+  conectar ya no invalida lo recién pedido; solo refresca lo caducado y no cancela una petición en vuelo. Un cambio de
+  verdad sí vuelve a pedirlos. Test en `CampanaDeAvisos.test.tsx` (y `useAvisosEnVivo.test.tsx` marca el primer
+  mensaje de cada conexión).
+
+GRC: sin datos personales, retención, bloqueo legal ni privilegios nuevos; sin escrituras nuevas (lo del servidor es
+lectura: la moneda que ya estaba en la fila). Seguridad: XML con `defusedxml` y esquema de URL comprobado. Sin
+migración.
+
+## 10-12-2026 — PENDIENTE 68: todos los textos de entrada con tope de longitud
+
+Auditoría 55 [A3] §4. De los 2.702 campos de texto de los cuerpos de petición (817 esquemas), **1.755 no tenían
+`max_length`**: un texto más largo que su columna `String(n)` llegaba a PostgreSQL y la API respondía **500** («value
+too long») sin decir qué campo. Ahora todos tienen tope y responden **422** con el código `validacion`
+(`longitud_maxima`, campo y máximo), como cualquier otro error de entrada. Detalle en
+[docs/seguridad/entrada_y_salida.md](docs/seguridad/entrada_y_salida.md) §14.
+
+- **El tope sale de la columna** en los 861 campos que van a una `String(n)`: `largo_de_columna("tabla.columna")`
+  (`app/core/topes_de_texto.py`); si la columna cambia, el tope cambia con ella.
+- **Textos sin columna con longitud**: prosa (`Text`) con el ajuste nuevo `MAX_TEXT_FIELD_CHARS` (100.000 por
+  defecto); contenidos enteros (XML, HTML, CSV, base64) acotados por `MAX_REQUEST_BODY_MB`.
+- **Campos que no van a columna** (ids, códigos, nombres, correos, URL, búsquedas, secretos, tokens, elementos de
+  listas): tipos con nombre (`TextoId`, `TextoCodigo`, `TextoNombre`…), cada tope en una sola constante.
+- **9 topes que ya existían superaban su columna** (presupuestos, accesos de auditores externos, nombre de llave
+  WebAuthn, área de una petición de mejora del portal, URL del avatar): ajustados a la columna.
+- **Vigilante** `tests/test_esquemas_con_max_length.py`: ningún campo nuevo sin tope ni con un tope mayor que su
+  columna; y tres pruebas de 422 en lugar de 500.
+
+### Avisos al actualizar
+
+- **Integraciones y clientes de la API** que mandaban textos más largos que la columna de destino: antes, en
+  PostgreSQL, ya fallaban con 500; ahora reciben **422** con el campo y el máximo (`params.errores[].max`). Los que
+  mandaban textos libres de más de 100.000 caracteres a campos `Text` (descripciones, notas, comentarios), que antes se
+  guardaban, ahora reciben 422: sube `MAX_TEXT_FIELD_CHARS` si hace falta (se lee al arrancar).
+- **Topes que bajan** a la longitud real de la columna: `UserUpdate.avatar_url` 1.000 → 500, nombre de llave WebAuthn
+  120 → 100, `affected_area` de peticiones de mejora 120 → 100, idioma del acceso de auditor externo 10 → 5, tipos y
+  estados de compromisos, traspasos y explicaciones de presupuesto 40/20 → 30/12. Por encima, antes era un 500.
+- Ajuste nuevo en `.env.example` y docs/REFERENCIA_DE_AJUSTES.md: `MAX_TEXT_FIELD_CHARS`. Sin migración.
+
+## 10-12-2026 — PENDIENTE 71: informe de cumplimiento con punto de control de la cadena
+
+Decisión del usuario (docs/DECISIONES.md §11). El informe de cumplimiento (`/grc/compliance-report`,
+`/governance/compliance/controls/status` y Certificaciones) verificaba la cadena HMAC `audit_logs` ENTERA en cada
+apertura (coste lineal, ~35 µs por fila).
+
+- **Verificación completa programada:** tarea nueva del beat `auditoria-verificar-cadena`
+  (`auditoria_verificar_cadena`, empresa a empresa), a diario a `AUDIT_CHAIN_CHECKPOINT_HOUR`:`AUDIT_CHAIN_CHECKPOINT_MINUTE`
+  (por defecto 03:05, `DEFAULT_TIMEZONE`). Verifica la cadena entera y, sin roturas, guarda el **punto de control**
+  (`audit_chain_checkpoints`, migración 309: última `seq`, su huella, fecha, resultado de la última verificación y firma
+  HMAC con el llavero). Con roturas, o si la cadena es más corta que el punto guardado (truncamiento), el punto **no
+  avanza** y se avisa a los administradores (alerta de seguridad, es/en/zh). Deja `VERIFY audit_chain` en la cadena.
+- **El informe** verifica solo el tramo nuevo desde el punto, enlazándolo con la huella guardada y comprobando que la
+  fila del punto sigue ahí; la evidencia dice «cadena verificada hasta la fila X (fecha) por la verificación completa
+  programada, y tramo nuevo (N filas) verificado ahora» (es/en/zh). En «atención» si la última verificación completa
+  encontró roturas. Sin punto de control, con su firma inválida o con la última verificación completa de hace más de
+  `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS` (48 h), verifica entera como antes.
+- **Medido:** SQLite, 60.067 filas en la cadena de una empresa y 500 nuevas tras el punto, en esta máquina compartida con otros agentes (dos pasadas, mínimo de 3 y 2 repeticiones): verificación de la cadena del informe **5,0 s → 0,063 s** y **13,8 s → 0,141 s**; informe completo (`generar`) **9,2 s → 1,45 s** y **18,2 s → 3,6 s**. La verificación completa programada (beat) tarda lo que antes el informe (12,4-14,1 s), una vez por noche y fuera de la petición.
+- Campos nuevos en `measured` del control `audit_chain`: `rows_verified_now`, `mode` (`incremental`/`full`),
+  `checkpoint` y `evidence`; `rows_checked` sigue siendo las filas cubiertas por la verificación.
+- **Pantalla del informe (GRC, «Informe de cumplimiento»):** la columna «Medido» ya no pinta el nombre técnico del campo ni JSON en bruto (`rows_checked`, `checkpoint`…). Formateador nuevo `frontend/src/lib/medidasDelInforme.ts`: cada medida con su rótulo traducido (`grc.medido_<clave>`, 253 claves nuevas en es/en/zh), Sí/No, fechas con el formato regional, porcentajes, cantidades e importes con el formateador de números y de moneda, listas unidas, objetos anidados (cabeza de la cadena, punto de control, cuentas con privilegios) como sub-lista, `mode` con su texto y `evidence` tal cual. Claves de las 65 medidas de los controles: 212 distintas (más los códigos y días que se traducen como valor). Vigilantes: `tests/test_medidas_del_informe_con_rotulo.py` (las claves que produce el servidor, por AST de los controles y por `generar`, tienen rótulo en los tres idiomas) y `frontend/src/lib/medidasDelInforme.test.ts`.
+
+### Avisos al actualizar
+
+- Migración **309** (aditiva). Hasta la primera verificación programada el informe sigue verificando la cadena entera.
+  Si el beat no corre (`ENABLE_CELERY_BEAT`/planificador integrado), el informe vuelve a verificar entera pasadas 48 h.
+
+## 10-12-2026 — La API ya no se queda parada: bucle de eventos bloqueado
+
+PENDIENTE 67. En el Docker local uvicorn mató dos workers de la API (04:18:01 y 04:20:15 UTC, «Child process [N]
+died») y nginx dio 502 a la petición en curso (`/portal/conversations/team/{id}/messages`) y cortó sus WebSocket.
+
+- **Qué lo mata (medido con uvicorn 0.54 en el contenedor):** el padre manda un latido a cada worker y lo mata si no
+  contesta en 5 s; lo contesta un **hilo** del worker. Un bucle bloqueado por E/S (consulta síncrona, `time.sleep` de
+  8 s) suelta el GIL y **no** lo mata (200 a los 8 s); retener el GIL 5 s **sí** (`Child process died`, igual que el
+  incidente). Lo que más retiene el GIL en esta aplicación: la recolección completa del GC sobre los ~4,5 millones de
+  objetos que deja el arranque, **1,48-1,96 s en reposo** (huecos de GIL de 1,82 s medidos importando la app). En el
+  incidente: sin OOM (`node_vmstat_oom_kill` 0, 9 GB libres), PostgreSQL vio cerrarse la conexión del worker en el
+  mismo instante del `kill` (no fue un fallo previo del proceso) y el raspado de Prometheus de las 04:17:56 tardó 5,7 s
+  y falló (worker sin responder ~5 s sin ninguna petición HTTP en curso). Además, a las 05:30:18 un worker murió a los
+  5 s de lanzarse, mientras importaba la app (60-100 s aquí).
+- **Arreglos:** `gc.freeze()` al acabar el arranque de cada worker (recolección completa **1,48 s → 0,000 s**; con
+  600.000 objetos nuevos, 0,055 s); `--timeout-worker-healthcheck` de 5 a **30 s** en el compose
+  (`API_TIMEOUT_LATIDO_WORKER`); el planificador de mensajes programados de colaboración hacía 6 consultas/`commit` **en
+  el bucle** cada 30 s en cada worker (con la base bloqueada por la migración, el bucle entero esperaba): ahora la base
+  va al pool de hilos y solo la publicación en el bus queda en el bucle (reproducido: bucle parado 0,57 s con una
+  consulta de 0,6 s → < 0,3 s). Las 24 rutas `async def` con base síncrona que la auditoría 55 dejó «aceptadas» están
+  revisadas: todas usan ya la sesión en el pool de hilos.
+- **Detector permanente** (`app/core/vigia_del_bucle.py`): latido del bucle con aviso `bucle de eventos bloqueado X s
+  … lo bloquea:` y la pila del hilo del bucle tomada mientras sigue parado; volcado de `faulthandler` a stderr de todos
+  los hilos si sigue parado 3 s (funciona con el GIL retenido, antes de que uvicorn mate al worker); aviso de pausas
+  del GC > 0,5 s. Y el `[pid]` en cada línea de log para cruzarla con `Child process [pid] died`.
+- **Ajustes nuevos** (`.env.example`, docs/REFERENCIA_DE_AJUSTES.md, docs/DESPLIEGUE.md §K): `VIGIA_BUCLE_ACTIVO`,
+  `VIGIA_BUCLE_UMBRAL_S`, `VIGIA_BUCLE_INTERVALO_S`, `VIGIA_BUCLE_VOLCADO_S`, `VIGIA_GC_UMBRAL_S`,
+  `GC_CONGELAR_TRAS_ARRANQUE`, y en el compose `API_TIMEOUT_LATIDO_WORKER`.
+- **Vigilantes** (`tests/test_bucle_de_eventos_p67.py`): ninguna `async def` de `app/` llama a la sesión síncrona ni le
+  pasa la sesión a código síncrono sin `run_db`, y las rutas `async def` con `get_db` solo la usan en el pool de hilos.
+
+### Avisos al actualizar
+
+- El plazo del latido (30 s) aplica al **recrear** el servicio `api` (`docker compose --profile app up -d api`).
+- Las líneas de log de la API llevan ahora `[pid]` tras el nivel: `HH:MM:SS [INFO] [123] contecflow: …`. Si algún
+  filtro externo parseaba el formato anterior, hay que ajustarlo.
+
+## 10-12-2026 — Asistente del portal: consultas deterministas y menos búsquedas de proveedor de IA
+
+PENDIENTE 62. El vigilante `tests/test_rendimiento_punto_41.py::…[portal_asistente]` daba 39 consultas (techo 38) en
+la suite completa y 38 aislado.
+
+- **La consulta 39, medida** (volcado de SQL de las dos pasadas): `SELECT conocimiento_fragmentos.id, .embedding,
+  .modelo_vector …`, la búsqueda por vector del índice común (`conocimiento/buscar.py::_por_vector`) que hace la base
+  de conocimiento del asistente. Solo aparece si el proceso tiene cargado el modelo local de texto para imágenes
+  (`vectores._modelo_de_imagen`, caché por proceso `_MODELOS_DE_IMAGEN`; `CONOCIMIENTO_IMAGEN_VECTORES` viene activo):
+  con él la consulta lleva vector y se busca también por similitud. Con el modelo real cargado: 33 consultas; sin él:
+  32 (con el código nuevo). Dependía del orden porque el modelo se carga una vez por proceso y queda.
+- **Deterministas:** el test quita el modelo de imágenes él mismo (además de `tests/conftest.py`) y la fixture `db`
+  vacía también la caché de credenciales de integración (60 s), que pasaba de un test al siguiente del mismo proceso
+  (una clave de IA guardada por un test podía convertir «sin proveedor» en «proveedor de credencial» en el siguiente).
+  Se sigue midiendo en caliente (la primera petición calienta las cachés de ajustes, como en uso real).
+- **Menos consultas reales (`app/services/ai_provider_service`):** sin proveedor, cada llamada a la IA consultaba
+  `ai_providers` 6 veces (por defecto y por estado, de la empresa y global, y otra vez las dos para el respaldo) y
+  `app_settings` 2 (ruta por función de la empresa y global). Ahora `proveedores_disponibles` trae los de la empresa y
+  los globales en **una** consulta, una vez por llamada (`call_ai`), y se reutiliza para el proveedor por defecto y para
+  el respaldo; `rutas_por_modulo` lee empresa y global en una. Mismo orden de elección que antes (por defecto; si no,
+  activos primero, más antiguo, id; respaldo por `priority`), sin imponer proveedor; el superadministrador sin empresa
+  sigue como estaba. Asistente del portal: **38 → 32** consultas (techo del vigilante bajado a 32).
+- De paso: `MEDIR41_VOLCADO` escribía el volcado sin `encoding="utf-8"` y en Windows tiraba dos casos
+  (`portal_catalogo`, `ia_oracle`) con `UnicodeEncodeError`; solo afectaba al volcado opcional, no a las cifras.
+
+## 10-12-2026 — Configuración: menú que no llevaba a ningún sitio y Mi cuaderno colgado
+
+PENDIENTE 66. Medido en el Docker local (registros de `contecflow-api`, `contecflow-web` y `pg_stat_activity`).
+
+- **Causa medida:** las 77 entradas del menú de Configuración apuntan a pantallas que existen (comprobado una a una).
+  Lo que se colgaba era la base: desde las 04:28:39 UTC una `alembic upgrade head` lanzada desde el equipo esperaba el
+  bloqueo de `collaboration_workspaces`, que tenían cogido dos conexiones de la propia API «idle in transaction» (el
+  WebSocket del chat desde las 04:20 y el de notificaciones). Detrás de la migración se encolaron todas las consultas a
+  `app_settings` y demás: `GET /notebook/config`, `/overtime/config`, `/settings/runtime/locale`… acabaron en 504
+  y la base llegó a «too many clients». Es la misma fuga que PENDIENTE 62 anotó el 06-12 (migración 268 esperando).
+- **Arreglo (backend):** los WebSocket de larga vida (notificaciones, portal, chat, cuaderno, documentos y paneles BI
+  en colaboración) sueltan la transacción tras el saludo y tras cada sondeo o mensaje (`soltar_transaccion` y
+  `run_db_y_soltar` en `app/core/async_db.py`; commit sin caducar lo cargado). Ya no queda ninguna sesión «idle in
+  transaction» entre sondeos, así que una migración en caliente no bloquea la aplicación.
+- **Arreglo (frontend):** 12 secciones de Configuración (Mi cuaderno, Puesta en marcha, Agente autónomo,
+  Autorresolución, Agente de voz, PIR, CMDB de software, Reuniones, MCP, Del ticket al PR, Seguridad de cuentas y
+  Certificaciones) se quedaban «cargando» para siempre si la carga fallaba; ahora enseñan el error con «Reintentar»
+  (`EstadoDeError` del kit).
+- **Vigilantes:** `frontend/src/__tests__/menuDeConfiguracion.test.ts` recorre TODAS las entradas del menú (ruta en el
+  router, fichero y export, enlaces a herramientas, rutas e ids antiguos, enlaces `/settings/<id>` del resto de
+  pantallas) y que ninguna se quede cargando sin fin; `tests/test_ws_sin_transaccion_abierta.py` comprueba que los
+  WebSocket sueltan la transacción.
+- **502 de `/portal/conversations/team/{id}/messages`:** no es del endpoint. A las 04:20:15 uvicorn mató el proceso
+  que lo atendía porque no respondió a su latido en 5 s (`Child process [11] died`; antes, a las 04:18:01, el [10]);
+  nginx devolvió 502 a la petición que estaba en curso. Ver PENDIENTE 66 para lo que queda por medir.
+- **Avisos al actualizar:** ninguno. No hay migración ni cambio de ajustes.
+
+## 10-12-2026 — PENDIENTE 64: un solo orden para elegir el idioma
+
+Decisión del usuario (docs/DECISIONES.md §9): «si por localización está en España pero el navegador está en inglés,
+pues en inglés; pero siempre damos la posibilidad de que el operador ponga el idioma que quiera».
+
+- **Una sola cadena, igual en el servidor, la aplicación y el portal:** (1) el idioma que la persona eligió a mano
+  (siempre manda; se cambia en Perfil › Idioma o en el selector y se guarda en su perfil) → (2) el de su navegador, si
+  es de los que se ofrecen → (3) el de la empresa (Configuración › General, grupo `locale`) → (4) `DEFAULT_LANGUAGE`
+  de la instalación. Antes la empresa iba delante del navegador y el servidor caía al castellano.
+- **Backend:** `formato_regional.resolver_idioma` / `idioma_en_curso` / `idioma_de_quien_pide`; una sola constante
+  `IDIOMA_DE_RESPALDO` que sale de `DEFAULT_LANGUAGE`. 50 parámetros `idioma="es"` (analítica, demanda, PIR,
+  certificaciones, cuaderno, auditorías) pasan a seguir la cadena. `Accept-Language` se lee por preferencia (`q`):
+  vale el primer idioma admitido, no solo el primero.
+- **API:** `GET /users/me/preferences` y la ficha del portal (`/portal/auth/me`, entrada) devuelven `language` = solo lo
+  elegido a mano (`null` si nada) y, aparte, `idioma_de_la_empresa` e `idioma_de_la_instalacion`. `PATCH
+  /users/me/preferences` normaliza el idioma (`pt-BR` → `pt`), con vacío vuelve al automático y rechaza (422) lo que
+  no es un idioma.
+- **Frontend:** `frontend/src/i18n/cadenaDeIdioma.ts` (constante y `resolverIdioma`), usado por operadores (es/en/zh)
+  y portal (8 idiomas); fuera los respaldos `'es'` sueltos (helpers, cliente HTTP, auditorías, formulario de entrada,
+  BI). Vigilantes ampliados: `tests/test_sin_hardcode.py` (backend y frontend).
+
+### Avisos al actualizar
+- **El idioma de fábrica pasa a inglés** (`DEFAULT_LANGUAGE=en`). Quien quiera castellano por defecto pone
+  `DEFAULT_LANGUAGE=es` en su `.env` o fija el idioma de su empresa en Configuración › General. A las personas que ya
+  eligieron idioma no les cambia nada; a las que no, les sale el de su navegador.
+- Integraciones que leían `language` de `/users/me/preferences` o de la ficha del portal como «idioma efectivo»: ahora
+  es solo lo elegido; el efectivo se calcula con la cadena (o se lee `idioma_de_la_empresa`).
+
+## 10-12-2026 — PENDIENTE 62: vigilantes al día tras las fusiones (arquitectura y calidad)
+
+Medido con cada vigilante tras fusionar PENDIENTE 33, 42, 44, 46, 50, 53, 54, 55, 61 y el autoservicio RGPD.
+
+- **Migraciones (arreglo): `alembic upgrade head` vuelve a funcionar en SQLite.** La 080 añadía `organization_id` a
+  las tablas de los modelos actuales; al retirar `task_types` y `vacation_policies` (271, PENDIENTE 33) dejaron de
+  recibirla y la 125 creaba `uq_task_types_org_value` sobre una columna inexistente. La 080 incluye ahora esas dos
+  tablas retiradas (lista fija `_RETIRADAS_CON_ORGANIZACION`). PostgreSQL ya las tenía: no cambia nada allí.
+  Después la 274 fallaba en SQLite («error in view ana_v_auditorias»): `batch_alter_table` rehace la tabla y SQLite
+  revisaba la vista del motor analítico al renombrar; `alembic/env.py` activa `PRAGMA legacy_alter_table` solo en
+  SQLite. Probado 275 → cabeza → 275 → cabeza. El test de paridad fija también `DATABASE_MIGRATIONS_URL`: con ella
+  en el `.env`, la subida «sobre SQLite» iba a la base PostgreSQL local.
+- **Destructivas:** `280_procesos_bpm_siempre_de_una_empresa` (borra las plantillas BPM globales tras copiarlas) y
+  `306_retirar_rules_json_del_disenador` (quita una columna) marcadas en `alembic/NAMING_CONVENTION.md`: el setup hace
+  la copia previa.
+- **Capas:** los valores por defecto de las actualizaciones pasan de `app/services/actualizaciones/ajustes.py` a
+  `app/core/actualizaciones_ajustes.py` (`app/core/config.py` importaba un servicio al cargarse). `scripts/actualizar.py`
+  la importa del sitio nuevo; sigue siendo solo biblioteca estándar. `TRANSCRIPCION_PENDIENTE` vive en
+  `conocimiento/extraer.py` (rompe el ciclo `fuentes/documento` → `indice` → `fuentes`).
+- **Worker:** la limpieza de restos del agente de «Del ticket al PR» va a `sandbox.limpiar_huerfanos_si_hay_docker`
+  (el worker solo envuelve servicios y no traga errores).
+- **Errores sin rastro:** 12 `except Exception` que tragaban el error ahora dejan log con traza (sesión, periodos
+  cerrados, WS de documentos, ejecutor de actualizaciones, auditoría in situ, Entra, cifrado, conectores, OCR). El
+  vigilante reconoce los 4 delegados que siempre registran o lanzan (`metrica_fallida`, `_fallo` de OLAP y los dos
+  eventos de fallo de la pregunta analítica), y lo comprueba en un test propio.
+- **Textos es/en/zh:** «MS Graph: sin permisos de aplicación» (`int.prueba.graph_sin_permisos`) y la nota de
+  presupuesto rechazado en el portal (`aprob.portal.presupuesto_rechazado`) pasan al catálogo. Exceptuados con
+  motivo: los prompts de visión y del PIR y el diario del ejecutor del anfitrión (no tiene catálogo).
+- **GRC/BPM:** `/mis-datos-rgpd` enlazado al proceso `gdpr_request` (`procesos_de_modulo.py`, docs/BPM.md,
+  INVENTARIO_GRC_BPM.md). Seis funciones nacidas al trocear por complejidad (PENDIENTE 61) quedan en
+  `bloqueo_legal.RETENCIONES`: las dos purgas de reuniones con `tipo:meetings`; las otras 4 no borran por antigüedad.
+- **Vigilantes portables y cupos con motivo:** rutas con `as_posix()` en los vigilantes del estado de ticket y de la
+  IA que propone respuestas (fallaban solo en Windows); `registros_de_conector` único por instancia de conector (ya de
+  una sola empresa); `sandbox.py` 7 → 13 esperas de la CLI de Docker local; ficha de proyecto 9 → 10 consultas (el
+  catálogo de clasificación del PENDIENTE 54, una por petición, no crece con los datos).
+
+## 10-12-2026 — PENDIENTE 62: vigilantes al día tras las fusiones (funcional)
+
+Fallos que se repetían en la suite completa; medido test a test. Lo que era del código se corrige en el código.
+
+- **Actualizaciones en Windows** (PENDIENTE 53): el origen `file:///C:/…` daba la ruta `\C:\…` (WinError 123); ahora
+  `url2pathname`. Y las órdenes `ACTUALIZACIONES_CMD_MIGRAR`/`_REINICIO` con comillas (`"C:\…\python.exe" …`) llegaban
+  con las comillas a `CreateProcess` (WinError 2) y la actualización quedaba `fallida_sin_revertir`; se quitan.
+- **Motor de políticas**: el importe se convierte con los tipos de cambio de la empresa EVALUADA (y los globales), no
+  los de la sesión; desde una tarea o una sesión sin empresa quedaba «indeterminado» aunque la empresa tuviera su tipo.
+- **IA agnóstica**: un proveedor que no está en el catálogo ya no «soporta herramientas» (se trataba como OpenAI).
+- **Ajustes por empresa**: con el id de empresa como número (no texto) se leía el valor global en lugar del de la
+  empresa (la foto de ajustes se guarda por texto). Se normaliza a texto.
+- **Pruebas sin servicios de la máquina**: la suite ya no usa el Redis del `.env` local (`REDIS_URL` vacío en
+  `tests/conftest.py`; la presencia y el chat en vivo iban a un Redis compartido entre procesos) ni carga el modelo
+  local de imágenes de verdad (doble en `tests/conftest.py`): el chat en vivo pasa de ~70 s a 3,7 s y desaparece la
+  consulta a huggingface.co.
+- Tests al día con motivo: fecha fija ya pasada en ausencias (ahora el lunes que viene), cadena de auditoría sin
+  llavero (`AUDIT_CHAIN_KEYS` vacío en ese caso), Whisper de pega portable (Python; `.bat` en Windows) y Data Explorer
+  sin redirección (retirada en el PENDIENTE 33).
+- Entorno: faltaba `pyvmomi` en el `.venv` local aunque está en `requirements.lock`; `setup` lo instala al cambiar el
+  lock. Sin avisos al actualizar.
+
+## 10-12-2026 — PENDIENTE 62: vigilantes al día tras las fusiones (rutas y privilegios)
+
+Medido con cada vigilante tras fusionar PENDIENTE 37, 51, 53, 54, 55, 63 y el autoservicio RGPD. Nada se abre: lo nuevo
+se clasifica con su motivo y lo que estaba mal en el código se corrige.
+
+- **Arreglo de código: `GET /api/v1/sd/assignment/stats` vuelve.** La retirada de rutas obsoletas (PENDIENTE 33,
+  08-12) debía quitar solo el alias `/sd/incidents/assign/stats` (docs/integraciones/RUTAS_OBSOLETAS.md da esta como
+  su sustituta), pero se llevó también la buena y el panel de asignación del service desk recibía 404.
+- **ABAC:** `/api/v1/pam`, `/cifrado`, `/clasificacion`, `/cierre` (PENDIENTE 54) y `/mis-datos-rgpd` quedan exentos
+  con motivo (capacidad propia por ruta, SoD en el servicio o solo lo propio), en `app/core/abac_registry.py`.
+- **Rutas sin sesión (PUBLIC_ROUTES y docs/seguridad/rutas_anonimas.md):** cierre SSO de la app y las 4 del SSO del
+  portal (PENDIENTE 63), las 2 de la copia sin conexión del auditor externo (PENDIENTE 37) y el aviso firmado del
+  egress de LiveKit (PENDIENTE 51). Rutas anónimas: 119 → 124 (las 5 del SSO).
+- **Guardas de rol:** el detector reconoce la guarda ya construida en una constante (`Depends(_LECTOR)` con
+  `_LECTOR = requiere_capacidad("documentos.ver")`): 14 escrituras de `/documents` que contaba como «sin sujeto» son
+  guardadas (con guarda 1609 → 1643). `POST /users/me/confirmar-correo` y `POST /mis-datos-rgpd/solicitudes`, revisadas
+  con motivo (lo propio). Reparto medido: acotada al propio usuario 81, portal 56, sin sujeto 83.
+- **Revisión de privilegios (`scripts/revision_de_privilegios.py`):** la búsqueda de SoD ya no entra en la guarda de
+  capacidad (desde PENDIENTE 54 mira las elevaciones con `E.user_id == user.id` y hacía pasar por «con SoD» a toda
+  ruta con `requiere_capacidad`); reconoce `pedida_por_user_id` (reaperturas de periodo, con su 409). Fuera la
+  entrada de `rotation-status` (ya exige `integraciones.administrar`, PENDIENTE 55 [A2]); dentro `confirmar-correo`.
+- **Salidas sin el guardia:** `actualizaciones/origen.py` (origen fijado en `.env`, paquete firmado) y
+  `actualizaciones/ejecutor.py` (salud de la propia instalación), revisadas en docs/seguridad/entrada_y_salida.md.
+- **Tests desfasados por cambios legítimos:** CSV regional (PENDIENTE 55 [A3]) en las exportaciones; SoD del rechazo
+  RGPD (PENDIENTE 59); solicitante real en `create_dsr` y quien tramita (`actor`) en `resolve_dsr`; regla de facturas evaluada por rol declarado (PENDIENTE 6);
+  `alcance_de` con sesión (PENDIENTE 7b); caché de ajustes por empresa invalidada tras escribir la fila a mano.
+
 ## 10-12-2026 — Prueba de conexión de la grabación en el servidor y aviso de motor analítico ocupado
 
 - **Probar la conexión de `livekit_egress`.** Configuración › Integraciones tenía el proveedor sin prueba («Esta

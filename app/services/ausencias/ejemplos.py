@@ -47,8 +47,11 @@ def _idioma(db: Session, usuario) -> str:
     return idioma_de_salida(db, org_id=getattr(usuario, "organization_id", None))
 
 
-def politica_de_ejemplo(idioma: str = "es") -> dict:
-    """El documento de la política (formato de `politicas.servicio.crear`), en `idioma`."""
+def politica_de_ejemplo(idioma: str | None = None) -> dict:
+    """El documento de la política (formato de `politicas.servicio.crear`), en `idioma` (sin él, el de la petición
+    y si no hay, el de la instalación: PENDIENTE 64)."""
+    from app.services.formato_regional import idioma_en_curso
+    idioma = idioma_en_curso(idioma)
     return {
         "dominio": "ausencias", "nombre": _t("politica", idioma), "prioridad": 200, "activa": True,
         "descripcion": _t("politica_desc", idioma),

@@ -22,6 +22,7 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.auditorias import escalado, lpa, planificacion
+from app.core.topes_de_texto import TextoId, TextoNombre
 
 router = APIRouter()
 
@@ -54,13 +55,13 @@ class PlanIn(BaseModel):
     tipo: Optional[str] = Field(None, max_length=60)
     plantilla_id: Optional[str] = Field(None, max_length=36)
     programa_id: Optional[str] = Field(None, max_length=36)
-    ambito_ids: Optional[list[str]] = Field(None, max_length=500)
+    ambito_ids: Optional[list[TextoId]] = Field(None, max_length=500)
     rrule: Optional[str] = Field(None, max_length=500)
     ventana_dias: Optional[int] = Field(None, ge=0, le=366)
     aviso_dias: Optional[int] = Field(None, ge=0, le=90)
     antelacion_dias: Optional[int] = Field(None, ge=0, le=366)
     nivel_lpa: Optional[int] = Field(None, ge=1, le=20)
-    auditores: Optional[list[str]] = Field(None, max_length=100)
+    auditores: Optional[list[TextoNombre]] = Field(None, max_length=100)
     estrategia: Optional[str] = Field(None, max_length=15)
     banco_clave: Optional[str] = Field(None, max_length=80)
     banco_preguntas: Optional[int] = Field(None, ge=1, le=50)

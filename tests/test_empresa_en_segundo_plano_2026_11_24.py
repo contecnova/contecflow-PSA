@@ -184,7 +184,7 @@ def test_huecos_de_cupo_sin_empresa_cortan_con_codigo(db):
 
 def test_el_planificador_de_mensajes_trabaja_en_la_empresa_de_cada_mensaje():
     from app.services.collaboration import _scheduler
-    fuente = inspect.getsource(_scheduler._tick)
+    fuente = inspect.getsource(_scheduler._recoger_y_entregar)   # PENDIENTE 67: la parte de la base salió de `_tick`
     assert "con_empresa(db, msg.organization_id)" in fuente
 
 

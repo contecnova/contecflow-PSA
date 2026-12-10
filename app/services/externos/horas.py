@@ -52,7 +52,8 @@ def partes_netos(db: Session, filas) -> list[tuple]:
     filas = list(filas)
     if not filas:
         return []
-    parte = (lambda f: f[0] if isinstance(f, tuple) else f)
+    def parte(f):
+        return f[0] if isinstance(f, tuple) else f
     wids = {parte(f).worker_id for f in filas if parte(f).worker_id}
     usuario_de = dict(db.query(W.id, W.user_id).filter(W.id.in_(wids), W.user_id.isnot(None)).all()) if wids else {}
     claves = {(usuario_de[parte(f).worker_id], parte(f).project_id, parte(f).log_date)

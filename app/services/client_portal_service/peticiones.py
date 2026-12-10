@@ -397,6 +397,7 @@ def _apply_client_fr_rejection(fr, db: Session) -> None:
 
 def _cancelar_aprobacion_pendiente(cr, db: Session) -> None:
     from app.services.approval_engine._base import log_financial_approval_event
+    from app.services.textos_de_salida import texto
     for req in (db.query(ApprovalRequest)
                 .filter(ApprovalRequest.entity_type == "change_request", ApprovalRequest.entity_id == cr.id,
                         ApprovalRequest.status == "pending").all()):
@@ -404,7 +405,7 @@ def _cancelar_aprobacion_pendiente(cr, db: Session) -> None:
         req.completed_at = datetime.now(timezone.utc)
         log_financial_approval_event(db=db, request_id=req.id, entity_type=req.entity_type,
                                      entity_id=req.entity_id, action="cancelled", actor_user_id=None,
-                                     step_order=req.current_step, note="El cliente rechazó el presupuesto en el portal",
+                                     step_order=req.current_step, note=texto("aprob.portal.presupuesto_rechazado"),
                                      organization_id=getattr(cr, "organization_id", None))
 
 

@@ -6,7 +6,7 @@ import { PRODUCT_FULL_NAME, PRODUCT_NAME } from '../../constants/brand'
 import React, { type CSSProperties, createContext, useContext, useState, useEffect, useId } from 'react'
 import { type AxiosResponse } from 'axios'
 import { useQuery } from '@tanstack/react-query'
-import { PORTAL_TRANSLATIONS as T, PORTAL_LANGUAGES as LANGUAGES } from '../../i18n/portalTranslations'
+import { PORTAL_TRANSLATIONS as T, PORTAL_LANGUAGES as LANGUAGES, IDIOMA_FUENTE } from '../../i18n/portalTranslations'
 import { STATUS_CFG } from '../../constants/sharedStatus'
 import { useIdleTimeout } from '../../hooks/useIdleTimeout'
 import { crearClienteDeApi, desenvolverSobre } from '../../services/api/clienteBase'
@@ -52,7 +52,11 @@ export interface ClienteDelPortal {
   email?: string
   name?: string
   full_name?: string
-  language?: string
+  /** Solo el idioma que eligió a mano (`null` si no eligió). PENDIENTE 64. */
+  language?: string | null
+  /** Eslabones (3) y (4) de la cadena del idioma: su empresa y la instalación. */
+  idioma_de_la_empresa?: string | null
+  idioma_de_la_instalacion?: string | null
   organization_name?: string
   company?: string
   project_id?: string | number | null
@@ -132,8 +136,9 @@ export type TraductorDelPortal = (key: string, vars?: VariablesDelPortal) => str
 /** Texto de `key` en `lang` con las personalizaciones del administrador; sin hooks. */
 export function textoDelPortal(lang: string, key: string, custom: TraduccionesDelPortal = {}): string {
   if (custom[lang]?.[key]) return custom[lang][key]
-  if (custom['es']?.[key] && !TRADUCCIONES[lang]?.[key]) return custom['es'][key]
-  return TRADUCCIONES[lang]?.[key] || TRADUCCIONES['es']?.[key] || key
+  // PENDIENTE 70: el último respaldo es el idioma fuente de los textos (antes 'es' escrito aquí).
+  if (custom[IDIOMA_FUENTE]?.[key] && !TRADUCCIONES[lang]?.[key]) return custom[IDIOMA_FUENTE][key]
+  return TRADUCCIONES[lang]?.[key] || TRADUCCIONES[IDIOMA_FUENTE]?.[key] || key
 }
 
 /** Traductor del portal de clientes: lee los diccionarios `i18n/portal/*` (8
@@ -216,6 +221,8 @@ function _pickClientUiFields(client: ClienteDelPortal | null) {
     name,
     full_name,
     language,
+    idioma_de_la_empresa,
+    idioma_de_la_instalacion,
     organization_name,
     company,
     project_id,
@@ -235,6 +242,8 @@ function _pickClientUiFields(client: ClienteDelPortal | null) {
     name,
     full_name: full_name || name,
     language,
+    idioma_de_la_empresa,
+    idioma_de_la_instalacion,
     organization_name,
     company,
     project_id,

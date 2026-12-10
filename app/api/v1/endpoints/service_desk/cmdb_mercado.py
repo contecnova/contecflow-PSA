@@ -19,6 +19,7 @@ from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services.service_desk import cmdb_clases_propias as clases
+from app.core.topes_de_texto import largo_de_columna
 
 router = APIRouter(prefix="/cmdb", tags=["Service Desk - CMDB"])
 
@@ -26,7 +27,7 @@ router = APIRouter(prefix="/cmdb", tags=["Service Desk - CMDB"])
 class ClaseIn(BaseModel):
     key: str = Field(..., min_length=2, max_length=50, pattern=r"^[a-z0-9_]+$")
     label: str = Field(..., min_length=1, max_length=100)
-    base_type: str
+    base_type: str = Field(max_length=largo_de_columna("sd_ci_classes.base_type"))
     description: Optional[str] = Field(None, max_length=2000)
     is_active: bool = True
     sort_order: int = Field(0, ge=0, le=10000)

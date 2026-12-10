@@ -1,7 +1,7 @@
 """
 Sistema de actualizaciones de la plataforma (PENDIENTE 53, docs/DECISIONES.md §4).
 
-Los valores por defecto viven en `app/services/actualizaciones/ajustes.py` (una sola lista), porque también los usa
+Los valores por defecto viven en `app/core/actualizaciones_ajustes.py` (una sola lista), porque también los usa
 `scripts/actualizar.py` en el anfitrión sin la aplicación. Documentados en `.env.example`,
 docs/REFERENCIA_DE_AJUSTES.md y docs/DESPLIEGUE.md («Actualizaciones desde Configuración»). Son de la instalación,
 no de una empresa: solo el `.env` (no hay edición en caliente).
@@ -10,7 +10,7 @@ NOTE: This is a *mixin* — see `app.core.config_groups` package docstring.
 """
 from pydantic import Field
 
-from app.services.actualizaciones.ajustes import DEFECTOS as _D
+from app.core.actualizaciones_ajustes import DEFECTOS as _D
 
 
 class ActualizacionesSettingsMixin:

@@ -53,7 +53,8 @@ interface PortalClientUser {
   [k: string]: unknown
 }
 interface ClientAuthValue { client: PortalClientUser | null; [k: string]: unknown }
-type ChangeLangFn = (lang: string) => void
+/** `recordar` (por defecto): es una elección a mano y se guarda en este navegador (`portal_lang`). */
+type ChangeLangFn = (lang: string, recordar?: boolean) => void
 interface PortalListItem {
   status?: string
   requires_signature?: boolean
@@ -232,7 +233,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
     phone: client?.phone || '',
     job_title: client?.job_title || '',
   })
-  const [pendingLang, setPendingLang] = useState(client?.language || idiomaInicialDelPortal())
+  const [pendingLang, setPendingLang] = useState<string>(() => idiomaInicialDelPortal(client))
   const [pwdForm, setPwdForm] = useState({ current: '', new_pwd: '', confirm: '' })
   const [pwdError, setPwdError] = useState('')
   const camposPerfil = useErroresDeCampo()
@@ -484,10 +485,11 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
 
 // ── Root ─────────────────────────────────────────────────────────────────────
 export default function PortalClientePage() {
-  // Incidencia 5 (23-11-2026): usuario > empresa > navegador > inglés.
-  const [lang, setLang] = useState<string>(idiomaInicialDelPortal)
-  const changeLang: ChangeLangFn = (l) => {
+  // PENDIENTE 64: elegido a mano > navegador > empresa > instalación (`idiomaInicialDelPortal`).
+  const [lang, setLang] = useState<string>(() => idiomaInicialDelPortal())
+  const changeLang: ChangeLangFn = (l, recordar = true) => {
     setLang(l)
+    if (!recordar) return
     try { localStorage.setItem('portal_lang', l) } catch { /* accesorio: sin almacenamiento, el idioma no se recuerda entre visitas */ }
   }
   // Fechas y números en el idioma del cliente, no en el del operador que haya
@@ -514,11 +516,12 @@ function PortalClienteInner({ changeLang, currentLang }: { changeLang: ChangeLan
   const _toast = useToast()
   useEffect(() => { aplicarTemaDelPortal(temaGuardadoDelPortal()) }, [])
   const { client } = (useClientAuth() ?? { client: null }) as ClientAuthValue
-  // Revisión 2026-11: el idioma guardado en la ficha del cliente manda al
-  // entrar; antes solo se miraba este navegador y en otro salía en español.
-  const idiomaDeLaFicha = (client as { language?: string } | null)?.language
+  // Revisión 2026-11 y PENDIENTE 64: al entrar se rehace la cadena con la ficha (lo que eligió a mano
+  // manda; si no eligió, su navegador, su empresa y la instalación). Solo se recuerda lo elegido a mano.
+  const ficha = client as { language?: string | null; idioma_de_la_empresa?: string | null; idioma_de_la_instalacion?: string | null } | null
+  const idiomaDeLaFicha = ficha ? idiomaInicialDelPortal(ficha) : null
   useEffect(() => {
-    if (idiomaDeLaFicha && idiomaDeLaFicha !== currentLang) changeLang(idiomaDeLaFicha)
+    if (idiomaDeLaFicha && idiomaDeLaFicha !== currentLang) changeLang(idiomaDeLaFicha, idiomaDeLaFicha === ficha?.language)
   }, [idiomaDeLaFicha])  // eslint-disable-line react-hooks/exhaustive-deps
   // 23-11-2026: con la contraseña generada por el sistema, primero se cambia
   // (el servidor responde 403 `portal_cambio_de_contrasena_obligatorio` al resto).

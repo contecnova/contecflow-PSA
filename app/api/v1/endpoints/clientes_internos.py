@@ -25,6 +25,7 @@ from app.services.clientes_internos import gobierno as G
 from app.services.clientes_internos import paneles
 from app.services.clientes_internos import unidades as U
 from app.services.clientes_internos.presupuesto import estado as estado_de_presupuesto
+from app.core.topes_de_texto import largo_de_columna
 
 router = APIRouter()
 
@@ -33,13 +34,13 @@ GESTIONAR = "interno.gestionar"
 
 
 class RolIn(BaseModel):
-    user_id: str
+    user_id: str = Field(max_length=largo_de_columna("internal_client_roles.user_id"))
     role: str = Field(..., max_length=20)
 
 
 class GenerarIn(BaseModel):
-    client_id: str
-    period: str = Field(..., pattern=r"^\d{4}-\d{2}$")
+    client_id: str = Field(max_length=largo_de_columna("internal_charges.client_id"))
+    period: str = Field(..., pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("internal_charges.period"))
 
 
 class NotaIn(BaseModel):
@@ -51,32 +52,32 @@ class ServicioIn(BaseModel):
     description: Optional[str] = Field(default=None, max_length=4000)
     monthly_amount: Optional[float] = Field(default=None, ge=0)
     currency: Optional[str] = Field(default=None, max_length=3)
-    criterion: Optional[str] = None
+    criterion: Optional[str] = Field(None, max_length=largo_de_columna("internal_shared_costs.criterion"))
     fixed_shares: Optional[dict[str, float]] = None
     is_active: Optional[bool] = None
 
 
 class AdopcionIn(BaseModel):
-    kind: Optional[str] = None
+    kind: Optional[str] = Field(None, max_length=largo_de_columna("internal_adoption_items.kind"))
     title: Optional[str] = Field(default=None, max_length=200)
     due_date: Optional[date] = None
-    status: Optional[str] = None
+    status: Optional[str] = Field(None, max_length=largo_de_columna("internal_adoption_items.status"))
     target_users: Optional[int] = Field(default=None, ge=0)
     reached_users: Optional[int] = Field(default=None, ge=0)
-    project_id: Optional[str] = None
-    course_id: Optional[str] = None
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("internal_adoption_items.project_id"))
+    course_id: Optional[str] = Field(None, max_length=largo_de_columna("internal_adoption_items.course_id"))
 
 
 class BeneficioIn(BaseModel):
     name: Optional[str] = Field(default=None, max_length=200)
-    kind: Optional[str] = None
+    kind: Optional[str] = Field(None, max_length=largo_de_columna("project_benefits.kind"))
     unit: Optional[str] = Field(default=None, max_length=30)
     baseline: Optional[float] = None
     target: Optional[float] = None
     actual: Optional[float] = None
     target_date: Optional[date] = None
     measured_at: Optional[date] = None
-    owner_id: Optional[str] = None
+    owner_id: Optional[str] = Field(None, max_length=largo_de_columna("project_benefits.owner_id"))
     notes: Optional[str] = Field(default=None, max_length=4000)
 
 

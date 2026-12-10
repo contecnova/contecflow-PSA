@@ -86,9 +86,9 @@ function isTestEnvironment(): boolean {
 
 export function AppLangProvider({ children }: { children?: ReactNode }) {
   const [lang, setLangState] = useState<string>(() => {
-    // Incidencia 5 (23-11-2026): el último idioma resuelto (preferencia del
-    // usuario o de la empresa, que sincroniza useUserPreferences); si no hay,
-    // el del navegador si se ofrece y, si no, inglés.
+    // El último idioma resuelto con la cadena (PENDIENTE 64: elegido a mano > navegador > empresa >
+    // instalación, que sincroniza useUserPreferences); si no hay, el del navegador si se ofrece y, si no,
+    // el de respaldo.
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored && APP_LANGUAGES.some(l => l.code === stored)) return stored
     return idiomaDelNavegador()

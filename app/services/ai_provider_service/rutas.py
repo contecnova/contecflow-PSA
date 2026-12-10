@@ -45,14 +45,15 @@ _CLAVE_RUTAS = "ai_routing"
 
 def rutas_por_modulo(db: Session, organization_id) -> dict:
     """{modulo: {"provider_id", "model"}} de la empresa (o las globales)."""
+    from sqlalchemy import or_
     from app.models.settings import AppSetting
-    fila = None
-    if organization_id:
-        fila = db.query(AppSetting).filter(AppSetting.key == _CLAVE_RUTAS,
-                                           AppSetting.organization_id == organization_id).first()
-    if fila is None:
-        fila = db.query(AppSetting).filter(AppSetting.key == _CLAVE_RUTAS,
-                                           AppSetting.organization_id.is_(None)).first()
+    # 10-12-2026: la de la empresa y la global en UNA consulta (antes dos en cada llamada a la IA sin ruta propia);
+    # gana la de la empresa, como antes.
+    q = db.query(AppSetting.organization_id, AppSetting.value).filter(AppSetting.key == _CLAVE_RUTAS)
+    q = q.filter(or_(AppSetting.organization_id == organization_id, AppSetting.organization_id.is_(None))) \
+        if organization_id else q.filter(AppSetting.organization_id.is_(None))
+    filas = q.all()
+    fila = next((f for f in filas if f.organization_id is not None), None) or next(iter(filas), None)
     try:
         datos = json.loads(fila.value) if fila and fila.value else {}
     except ValueError:

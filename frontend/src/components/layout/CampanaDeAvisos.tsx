@@ -21,7 +21,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { queryKeys } from '../../constants/queryKeys'
 import { NOTIFICATIONS_POLL_MS, POLL_DEFAULT_MS, STALE_LIVE_MS, STALE_SHORT_MS } from '../../constants/timings'
-import useAvisosEnVivo, { type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
+import useAvisosEnVivo, { type DetalleDelMensaje, type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
 import BandejaDesplegable, { type AvisoDeLaBandeja } from '../avisos/BandejaDesplegable'
 
 /** Cuántos avisos enseña el panel. */
@@ -33,11 +33,16 @@ const MENSAJES_DE_AVISOS = new Set(['notifications', 'notification_push'])
 /** Prefijo de los ids de alerta en la lista (los avisos y las alertas se mezclan). */
 const ALERTA = 'alert_'
 
-/** Las claves de consulta que dependen de los avisos (campana, pestaña, bandeja). */
-export function refrescarAvisos(qc: ReturnType<typeof useQueryClient>) {
-  qc.invalidateQueries({ queryKey: queryKeys.notifications.all() })
-  qc.invalidateQueries({ queryKey: ['notifications-page'] })
-  qc.invalidateQueries({ queryKey: [...CLAVE_ALERTAS] })
+/** Las claves de consulta que dependen de los avisos (campana, pestaña, bandeja).
+ *  `soloCaducadas` (PENDIENTE 70): con la foto inicial del WebSocket solo se piden otra vez las que ya
+ *  han caducado; las que se acaban de pedir al cargar la página no se repiten. */
+export function refrescarAvisos(qc: ReturnType<typeof useQueryClient>, soloCaducadas = false) {
+  // Con la foto inicial, además, la petición de la carga que siga en vuelo no se cancela ni se repite.
+  const filtro = soloCaducadas ? { stale: true } : {}
+  const opciones = soloCaducadas ? { cancelRefetch: false } : undefined
+  qc.invalidateQueries({ queryKey: queryKeys.notifications.all(), ...filtro }, opciones)
+  qc.invalidateQueries({ queryKey: ['notifications-page'], ...filtro }, opciones)
+  qc.invalidateQueries({ queryKey: [...CLAVE_ALERTAS], ...filtro }, opciones)
 }
 
 /**
@@ -73,8 +78,8 @@ export default function CampanaDeAvisos({ activo = true }: { activo?: boolean })
   const navigate = useNavigate()
   const [verLista, setVerLista] = useState(false)
 
-  const alRecibir = useCallback((m: MensajeDeAvisos) => {
-    if (m.type && MENSAJES_DE_AVISOS.has(m.type)) refrescarAvisos(qc)
+  const alRecibir = useCallback((m: MensajeDeAvisos, detalle: DetalleDelMensaje) => {
+    if (m.type && MENSAJES_DE_AVISOS.has(m.type)) refrescarAvisos(qc, detalle.primeroDeLaConexion)
   }, [qc])
   const enVivo = useAvisosEnVivo(activo, alRecibir)
 

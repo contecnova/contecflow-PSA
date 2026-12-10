@@ -144,7 +144,7 @@ def _al_idioma_del_cliente(db: Session, cliente, textos: list[str], idioma: Opti
     if not destino or not textos:
         return textos
     resultados = traducir(db, cliente.organization_id, textos, destino, canal="portal_assistant")
-    return [r.texto if r.estado == TRADUCIDO else t for t, r in zip(textos, resultados)]
+    return [r.texto if r.estado == TRADUCIDO else t for t, r in zip(textos, resultados, strict=False)]
 
 
 def idioma_de_la_respuesta(cliente, pedido: Optional[str]) -> str:
@@ -186,7 +186,7 @@ def interpretar(db: Session, cliente, mensaje: str, idioma: Optional[str] = None
     respuesta["language"] = idioma
     tickets = (respuesta.get("result") or {}).get("tickets") or []
     if tickets:
-        for t, titulo in zip(tickets, _al_idioma_del_cliente(db, cliente, [t["title"] for t in tickets], idioma)):
+        for t, titulo in zip(tickets, _al_idioma_del_cliente(db, cliente, [t["title"] for t in tickets], idioma), strict=False):
             t["title"] = titulo
     params = (respuesta.get("action") or {}).get("params") or {}
     if params.get("service_name"):

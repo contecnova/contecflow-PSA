@@ -967,6 +967,12 @@ campos con icono y filas de filtros».
   `11/02/2026` en inglés y `2026/11/02` en chino. `fmtNumber` y `fmtCurrency`
   también: `1.234.567,5` en español y `1,234,567.5` en inglés; la moneda es la
   que se pase, el idioma sólo cambia cómo se escribe.
+- **Importes (PENDIENTE 70):** `fmtCurrency(n, moneda)` exige la moneda: la del
+  registro y, si el dato no la trae, la de la empresa, escrita en la pantalla
+  (`fila.currency || useFormatoMoneda().moneda`); nunca una fija ni ninguna. Una
+  suma de varias filas no mezcla monedas: `fmtSumaPorMoneda(filas, importe,
+  moneda)` da una cifra por moneda. Vigilante:
+  `src/__tests__/importesConMoneda.test.ts`.
 - **Formatear a mano:** si hace falta un formato propio, el locale es
   `localeActivo()` de `utils/helpers`, nunca `'es-ES'`:
   `d.toLocaleDateString(localeActivo(), { month: 'short' })`. Con el `lang` del

@@ -167,7 +167,7 @@ def parsear_xml(xml: bytes):
     parser = etree.XMLParser(resolve_entities=False, no_network=True, load_dtd=False,
                              dtd_validation=False, huge_tree=False, remove_pis=True)
     try:
-        return etree.fromstring(xml, parser)
+        return etree.fromstring(xml, parser)  # noqa: S320 - parser endurecido arriba (sin entidades, DTD ni red) y DTD rechazada antes
     except etree.XMLSyntaxError as exc:
         raise ErrorSaml("saml_xml_no_valido", "Respuesta SAML mal formada") from exc
 

@@ -174,7 +174,7 @@ def _traducir_lote(db, org_id, prov, lote, textos, destino, fuente, glosarios, u
 
 def _anotar_lote(db, org_id, prov, lote, salida, textos, destino, fuente, claves, resultados):
     """Resultado y caché de cada texto traducido (si ya estaba en el destino, se guarda el original)."""
-    for i, t in zip(lote, salida):
+    for i, t in zip(lote, salida, strict=False):
         origen_real = t.origen or fuente
         mismo = origen_real == destino
         texto = textos[i] if mismo else t.texto

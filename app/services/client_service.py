@@ -23,7 +23,7 @@ from app.services.textos_de_salida import texto
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
 from app.core.config import settings
 from app.models.user import User
-from app.models.alm import ALMLicense
+from app.models.alm import ALMContract, ALMLicense
 from app.models.billing_reports import Invoice
 from app.models.client_portal import ClientUser
 from app.models.clients import Client, ClientStatus
@@ -945,14 +945,18 @@ def list_client_licenses(cid: str, db: Session) -> list:
     ).all()
     result = []
     licencias = _por_id(db, ALMLicense, [ll.license_id for ll in links])
+    # PENDIENTE 70: la cuota de una licencia va en la moneda de su contrato (None = la de la empresa).
+    contratos = _por_id(db, ALMContract, [lic.contract_id for lic in licencias.values()])
     for ll in links:
         lic = licencias.get(ll.license_id)
         if lic:
+            contrato = contratos.get(lic.contract_id)
             result.append({
                 "link_id": ll.id, "license_id": lic.id, "name": lic.name,
                 "status": lic.status,
                 "expiry_date": str(lic.expiry_date) if lic.expiry_date else None,
                 "total_seats": lic.total_seats, "annual_cost": lic.annual_cost,
+                "currency": contrato.currency if contrato else None,
                 "notes": ll.notes, "linked_at": str(ll.linked_at),
             })
     return result
@@ -1013,7 +1017,7 @@ def list_client_contracts(cid: str, db: Session) -> list:
                 "link_id": cl.id, "contract_id": con.id,
                 "title": getattr(con, 'title', None) or con.client_name,
                 "reference": getattr(con, 'reference', None),
-                "status": con.status, "total_amount": con.total_amount,
+                "status": con.status, "total_amount": con.total_amount, "currency": con.currency,
                 "start_date": str(con.start_date) if con.start_date else None,
                 "end_date": str(con.end_date) if con.end_date else None,
                 "linked_at": str(cl.linked_at),
@@ -1027,7 +1031,7 @@ def list_client_contracts(cid: str, db: Session) -> list:
             "link_id": None, "contract_id": con.id,
             "title": getattr(con, 'title', None) or con.client_name,
             "reference": getattr(con, 'reference', None),
-            "status": con.status, "total_amount": con.total_amount,
+            "status": con.status, "total_amount": con.total_amount, "currency": con.currency,
             "start_date": str(con.start_date) if con.start_date else None,
             "end_date": str(con.end_date) if con.end_date else None,
             "linked_at": str(con.created_at) if con.created_at else None,

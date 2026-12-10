@@ -28,15 +28,16 @@ from app.services.service_desk.cmdb_3d_service import (
     get_asset_impact,
     list_asset_links,
 )
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo
 
 router = APIRouter(tags=["Service Desk - CMDB 3D"])
 
 
 class AssetLinkIn(BaseModel):
-    asset_id: str
-    ci_id: str
-    link_type: str = Field("physical_to_logical", description="physical_to_logical | logical_to_logical | virtual")
-    notes: Optional[str] = None
+    asset_id: TextoId
+    ci_id: TextoId
+    link_type: TextoCodigo = Field("physical_to_logical", description="physical_to_logical | logical_to_logical | virtual")
+    notes: Optional[TextoLargo] = None
 
 
 @router.get("/cmdb/3d-graph", summary="Datos del grafo 3D de dependencias CMDB")

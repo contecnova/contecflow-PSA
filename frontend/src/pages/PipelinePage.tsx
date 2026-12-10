@@ -27,6 +27,7 @@ import {
 } from '../hooks/usePipeline'
 import { useToast } from '../context/ToastContext'
 import { extractErr, fmtCurrency, fmtDate, fmtDateTime, fmtPct } from '../utils/helpers'
+import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { pipelineApi } from '../services/api'
 import type { Oportunidad, OportunidadConvertida, Propuesta } from '../services/api/tipos-personas'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -157,6 +158,8 @@ function ProposalStatusBadge({ status }: { status: string }) {
 function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: Opp; onClose: () => void; stageLabels: Record<string, string>; onUpdate: () => void }) {
   const idCampo = useId()
   const t = useAppT()
+  // Las oportunidades no tienen moneda propia: importes en la de la empresa.
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const [convertResult, setConvertResult] = useState<OportunidadConvertida | null>(null)
   const [showProposal, setShowProposal] = useState(false)
@@ -267,13 +270,13 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
               { label: t('pagina_pipe.cliente'), value: opp.client_name || '—' },
               { label: t('pagina_pipe.codigo'), value: opp.code || '—' },
               { label: t('pagina_pipe.responsable'), value: opp.owner_name || '—' },
-              { label: t('pagina_pipe.valor_esperado'), value: fmtCurrency(opp.expected_revenue) },
+              { label: t('pagina_pipe.valor_esperado'), value: fmtCurrency(opp.expected_revenue, monedaEmpresa) },
               { label: t('pagina_pipe.probabilidad'), value: fmtPct(opp.probability) },
-              { label: t('pagina_pipe.ponderado'), value: fmtCurrency(opp.weighted_revenue) },
+              { label: t('pagina_pipe.ponderado'), value: fmtCurrency(opp.weighted_revenue, monedaEmpresa) },
               { label: t('pagina_pipe.etapa'), value: stageLabels[opp.stage || ''] || opp.stage },
               { label: t('pagina_pipe.cierre_estimado'), value: fmtDate(opp.expected_close_date) },
               { label: t('pagina_pipe.tipo_contrato'), value: opp.contract_type ? t(`pipeline.contrato_${opp.contract_type}`) : '—' },
-              { label: t('pagina_pipe.tarifa_h'), value: opp.hourly_rate != null ? fmtCurrency(opp.hourly_rate) : '—' },
+              { label: t('pagina_pipe.tarifa_h'), value: opp.hourly_rate != null ? fmtCurrency(opp.hourly_rate, monedaEmpresa) : '—' },
               { label: t('pagina_pipe.inicio_previsto'), value: fmtDate(opp.expected_start_date || undefined) },
             ].map(({ label, value }) => (
               <div key={label}>
@@ -403,6 +406,8 @@ function OpportunityDetailModal({ opp, onClose, stageLabels, onUpdate }: { opp: 
 export default function PipelinePage() {
   const idCampo = useId()
   const t = useAppT()
+  // Las oportunidades no tienen moneda propia: importes en la de la empresa.
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [ownerFilter, setOwnerFilter] = useState('')
@@ -560,14 +565,14 @@ export default function PipelinePage() {
 
       <div className="u-stack-16">
       <div className="ds-grid-stats">
-        <KpiCard icon={<Wallet />} label={t('pipeline.total_pipeline')} value={fmtCurrency(summary.openValue)} sub={t('pagina_pipe.valor_abierto_sub')} />
-        <KpiCard icon={<Scale />} label={t('pipeline.weighted_value')} value={fmtCurrency(summary.weightedValue)} />
+        <KpiCard icon={<Wallet />} label={t('pipeline.total_pipeline')} value={fmtCurrency(summary.openValue, monedaEmpresa)} sub={t('pagina_pipe.valor_abierto_sub')} />
+        <KpiCard icon={<Scale />} label={t('pipeline.weighted_value')} value={fmtCurrency(summary.weightedValue, monedaEmpresa)} />
         <KpiCard icon={<Briefcase />} label={t('pagina_pipe.oportunidades_abiertas')} value={summary.openCount} sub={t('pagina_pipe.totales', { length: filtered.length })} />
         <div className="pipe-kpi-ayuda" title={t('pagina_pipe.win_rate_ayuda')}>
           <KpiCard icon={<Trophy />} label={t('pagina_pipe.win_rate')} value={fmtPct(summary.winRate)}
             sub={t('pagina_pipe.win_rate_sub', { won: summary.wonCount, lost: summary.lostCount })} />
         </div>
-        <KpiCard icon={<Ban />} label={t('pagina_pipe.sin_decision')} value={fmtCurrency(summary.cancelledValue)}
+        <KpiCard icon={<Ban />} label={t('pagina_pipe.sin_decision')} value={fmtCurrency(summary.cancelledValue, monedaEmpresa)}
           sub={t('pagina_pipe.sin_decision_sub', { n: summary.cancelledCount })} />
       </div>
 
@@ -635,9 +640,9 @@ export default function PipelinePage() {
               { key: 'stage', label: t('pagina_pipe.etapa'), render: (_v, o) => (
                 <StatusBadge color={STAGE_COLORS[o.stage || 'lead']} caps={false}>{stageLabels[o.stage || 'lead'] || o.stage}</StatusBadge>
               ) },
-              { key: 'expected_revenue', label: t('pagina_pipe.valor'), render: (_v, o) => fmtCurrency(o.expected_revenue) },
+              { key: 'expected_revenue', label: t('pagina_pipe.valor'), render: (_v, o) => fmtCurrency(o.expected_revenue, monedaEmpresa) },
               { key: 'probability', label: t('pagina_pipe.probabilidad'), render: (_v, o) => fmtPct(o.probability) },
-              { key: 'weighted_revenue', label: t('pagina_pipe.ponderado'), render: (_v, o) => fmtCurrency(o.weighted_revenue) },
+              { key: 'weighted_revenue', label: t('pagina_pipe.ponderado'), render: (_v, o) => fmtCurrency(o.weighted_revenue, monedaEmpresa) },
               { key: 'expected_close_date', label: t('pagina_pipe.cierre'), render: (_v, o) => fmtDate(o.expected_close_date) },
               { key: 'owner_name', label: t('pagina_pipe.responsable'), render: (_v, o) => o.owner_name || t('pagina_pipe.sin_asignar') },
               { key: 'acciones', label: '', sortable: false, render: (_v, o) => (
@@ -659,7 +664,7 @@ export default function PipelinePage() {
                   <div className="u-min0">
                     <div className="pipe-columna__titulo">{stageLabels[stage] || stage}</div>
                     <div className="pipe-columna__meta">
-                      {opportunities.length}{' '}{t('pagina_pipe.oportunidad_es')}{' '}{fmtCurrency(totalStageRevenue)}
+                      {opportunities.length}{' '}{t('pagina_pipe.oportunidad_es')}{' '}{fmtCurrency(totalStageRevenue, monedaEmpresa)}
                     </div>
                   </div>
                   <StatusBadge color={STAGE_COLORS[stage]} caps={false}>{opportunities.length}</StatusBadge>
@@ -688,9 +693,9 @@ export default function PipelinePage() {
                         </div>
 
                         <dl className="pipe-op__datos">
-                          <div><dt>{t('pagina_pipe.valor')}</dt><dd>{fmtCurrency(opportunity.expected_revenue)}</dd></div>
+                          <div><dt>{t('pagina_pipe.valor')}</dt><dd>{fmtCurrency(opportunity.expected_revenue, monedaEmpresa)}</dd></div>
                           <div><dt>{t('pagina_pipe.probabilidad')}</dt><dd>{fmtPct(opportunity.probability)}</dd></div>
-                          <div><dt>{t('pagina_pipe.ponderado')}</dt><dd>{fmtCurrency(opportunity.weighted_revenue)}</dd></div>
+                          <div><dt>{t('pagina_pipe.ponderado')}</dt><dd>{fmtCurrency(opportunity.weighted_revenue, monedaEmpresa)}</dd></div>
                           <div><dt>{t('pagina_pipe.cierre')}</dt><dd>{fmtDate(opportunity.expected_close_date)}</dd></div>
                         </dl>
 

@@ -13,6 +13,7 @@ from app.models.user import User
 from app.services.service_desk import cab_workflow_service as svc
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.core.codigos_de_error import desde_valor
+from app.core.topes_de_texto import TextoLargo
 
 router = APIRouter()
 
@@ -20,7 +21,7 @@ router = APIRouter()
 class CABStartIn(BaseModel):
     manager_user_id: Optional[str] = Field(None, max_length=120)
     # Vacio: los miembros de la cola CAB de la organizacion (SD_CAB_GROUP_ID).
-    cab_members: Optional[list[str]] = None
+    cab_members: Optional[list[TextoLargo]] = None
     quorum: Optional[int] = Field(None, ge=1)
 
 

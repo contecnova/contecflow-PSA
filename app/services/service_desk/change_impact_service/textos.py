@@ -135,7 +135,7 @@ def traducir_anterior(db, datos: dict, idioma: Optional[str], org_id: Optional[s
             resultados = traducir(db, org_id, [d[k] for d, k in sitios], idioma,
                                   canal=CANAL_DE_TRADUCCION, user_id=user_id)
             traducidos = 0
-            for (d, k), r in zip(sitios, resultados):
+            for (d, k), r in zip(sitios, resultados, strict=False):
                 if r.estado == TRADUCIDO and r.texto:
                     d[k] = r.texto
                     traducidos += 1
@@ -188,7 +188,7 @@ def _clave_de_cache(clave_del_plan: Optional[str], destino: str, originales: lis
 
 
 def _aplicar(sitios: list, traducidos: list) -> None:
-    for (d, k), t in zip(sitios, traducidos):
+    for (d, k), t in zip(sitios, traducidos, strict=False):
         if isinstance(t, str) and t.strip():
             d[k] = t
 

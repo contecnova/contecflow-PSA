@@ -61,6 +61,9 @@ def _foto(db: Session, org_id: Optional[str]) -> dict:
 
 def _read_raw(db: Session, key: str, org_id: Optional[str]) -> Optional[str]:
     """Resolve a setting key with org-then-global precedence. Cached for TTL (foto por empresa)."""
+    # 10-12-2026 (PENDIENTE 62): el id de empresa, siempre como texto. Con un 1 (entero) la consulta casaba ('1' en
+    # la base) pero la búsqueda en la foto, por (clave, 1), no: se leía el global y no el de la empresa.
+    org_id = str(org_id) if org_id else None
     foto = _foto(db, org_id)
     if org_id and (key, org_id) in foto:
         return foto[(key, org_id)]

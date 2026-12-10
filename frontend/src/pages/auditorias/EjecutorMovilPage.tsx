@@ -26,7 +26,7 @@ import {
 } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
-import { extractErr, fmtDate } from '../../utils/helpers'
+import { extractErr, fmtDate, idiomaActivo } from '../../utils/helpers'
 import { evaluar } from '../../lib/formularios/evaluar'
 import type { PreguntaDef, Respuesta, Respuestas } from '../../lib/formularios/evaluar'
 import { urlDeEvidencia, urlDeImagen } from '../../services/api/auditorias'
@@ -111,7 +111,7 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
   const t = useAppT()
   const toast = useToast()
   const id = paquete.auditoria.id
-  const idioma = paquete.auditoria.idioma || 'es'
+  const idioma = paquete.auditoria.idioma || idiomaActivo()   // PENDIENTE 64: sin idioma propio, el de la interfaz
   const definicion = paquete.definicion
   const politica = paquete.politica
   const [trabajo, setTrabajo] = useState<TrabajoLocal>(inicial)

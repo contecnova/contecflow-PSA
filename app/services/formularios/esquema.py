@@ -58,20 +58,29 @@ ALIAS = {"clasificacion": "clasificacion_hallazgo", "control": "control_clave_co
 
 def contenido(db: Session, version: FrmVersion) -> dict:
     """El contenido de una versión, ordenado y estable (lo que se firma con la huella)."""
-    secciones = (db.query(FrmSeccion).filter(FrmSeccion.organization_id == version.organization_id,
-                                             FrmSeccion.version_id == version.id)
+    return contenidos(db, [version])[version.id]
+
+
+def contenidos(db: Session, versiones: list[FrmVersion]) -> dict[str, dict]:
+    """`contenido` de varias versiones de una empresa con dos consultas (10-12-2026: la siembra de la biblioteca
+    publicaba sus plantillas con dos consultas por versión). {version_id: contenido}."""
+    if not versiones:
+        return {}
+    org, ids = versiones[0].organization_id, [v.id for v in versiones]
+    secciones = (db.query(FrmSeccion).filter(FrmSeccion.organization_id == org, FrmSeccion.version_id.in_(ids))
                  .order_by(FrmSeccion.orden, FrmSeccion.clave).all())
-    preguntas = (db.query(FrmPregunta).filter(FrmPregunta.organization_id == version.organization_id,
-                                              FrmPregunta.version_id == version.id)
+    preguntas = (db.query(FrmPregunta).filter(FrmPregunta.organization_id == org, FrmPregunta.version_id.in_(ids))
                  .order_by(FrmPregunta.orden, FrmPregunta.clave).all())
-    por_seccion: dict[Optional[str], list] = {}
+    por_seccion: dict[tuple, list] = {}
     for p in preguntas:
         # F7: `extra` solo cuando lo hay, para que la huella de las versiones publicadas antes no cambie.
-        por_seccion.setdefault(p.seccion_id, []).append({k: getattr(p, k) for k in CAMPOS_PREGUNTA
-                                                         if k != "extra" or getattr(p, "extra", None) is not None})
-    return {"secciones": [{**{k: getattr(s, k) for k in CAMPOS_SECCION}, "preguntas": por_seccion.get(s.id, [])}
-                          for s in secciones],
-            "sin_seccion": por_seccion.get(None, [])}
+        por_seccion.setdefault((p.version_id, p.seccion_id), []).append(
+            {k: getattr(p, k) for k in CAMPOS_PREGUNTA if k != "extra" or getattr(p, "extra", None) is not None})
+    por_version: dict[str, list] = {i: [] for i in ids}
+    for s in secciones:
+        por_version[s.version_id].append({**{k: getattr(s, k) for k in CAMPOS_SECCION},
+                                          "preguntas": por_seccion.get((s.version_id, s.id), [])})
+    return {i: {"secciones": por_version[i], "sin_seccion": por_seccion.get((i, None), [])} for i in ids}
 
 
 def huella(datos: dict) -> str:
@@ -86,13 +95,22 @@ def exigir_editable(version: FrmVersion) -> None:
 
 def publicar(db: Session, version: FrmVersion, usuario_id: Optional[str] = None) -> str:
     """Congela la versión: huella del contenido, estado `publicada`, quién y cuándo. Devuelve la huella."""
-    exigir_editable(version)
+    return publicar_varias(db, [version], usuario_id)[0]
+
+
+def publicar_varias(db: Session, versiones: list[FrmVersion], usuario_id: Optional[str] = None) -> list[str]:
+    """`publicar` de varias versiones de una empresa con las mismas dos consultas (`contenidos`). Sus huellas."""
+    for v in versiones:
+        exigir_editable(v)
     db.flush()
-    version.huella = huella(contenido(db, version))
-    version.estado = "publicada"
-    version.publicada_por = usuario_id
-    version.publicada_en = datetime.now(timezone.utc)
-    return version.huella
+    por_id = contenidos(db, versiones)
+    ahora = datetime.now(timezone.utc)
+    for v in versiones:
+        v.huella = huella(por_id[v.id])
+        v.estado = "publicada"
+        v.publicada_por = usuario_id
+        v.publicada_en = ahora
+    return [v.huella for v in versiones]
 
 
 def intacta(db: Session, version: FrmVersion) -> bool:

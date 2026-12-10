@@ -75,11 +75,24 @@ def capacidad_de_constante(nombre: str, *funciones) -> str | None:
     return None
 
 
+#: `Depends(_LECTOR)` con `_LECTOR = requiere_capacidad("documentos.ver")` en el módulo (10-12-2026, PENDIENTE 62):
+#: la guarda ya construida y guardada en una constante. Cuenta sólo si el nombre resuelve, en los globales del
+#: módulo, a una instancia de `RequiereCapacidad` (la misma que devuelve `requiere_capacidad`).
+GUARDA_EN_DEPENDS = re.compile(r"\bDepends\(\s*([A-Za-z_]\w*)\s*\)")
+
+
+def _es_guarda_construida(nombre: str, *funciones) -> bool:
+    from app.core.deps import RequiereCapacidad
+    return any(isinstance(getattr(fn, "__globals__", {}).get(nombre), RequiereCapacidad) for fn in funciones)
+
+
 def tiene_guarda(fuente: str, *funciones) -> bool:
-    """¿Lleva la firma una guarda de rol, en literal o por constante del módulo?"""
+    """¿Lleva la firma una guarda de rol, en literal, por constante del módulo o ya construida en una constante?"""
     if GUARDA.search(fuente):
         return True
-    return any(capacidad_de_constante(n, *funciones) for n in GUARDA_CONSTANTE.findall(fuente))
+    if any(capacidad_de_constante(n, *funciones) for n in GUARDA_CONSTANTE.findall(fuente)):
+        return True
+    return any(_es_guarda_construida(n, *funciones) for n in GUARDA_EN_DEPENDS.findall(fuente))
 
 
 PORTAL = re.compile(r"get_current_client|get_current_portal_user|portal_user")
@@ -106,6 +119,13 @@ EXENTAS_REVISADAS = {
     # esa misma función con `current_user`) y devuelve la URL de SLO de su IdP.
     "POST /api/v1/auth/saml/{config_id}/logout": "cerrar la sesión propia (la de current_user) y obtener la URL de SLO del IdP",
     "PUT /api/v1/users/me/notification-preferences": "elegir los propios avisos (solo toca las preferencias del usuario de la sesion)",
+    # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 55 [A2] y el autoservicio RGPD del 04-12-2026).
+    "POST /api/v1/users/me/confirmar-correo": (
+        "confirmar el cambio del correo propio: exige el token del enlace enviado al buzón nuevo y la sesión de la "
+        "misma persona (cambio_de_correo.confirmar con current_user); cierra sus demás sesiones"),
+    "POST /api/v1/mis-datos-rgpd/solicitudes": (
+        "derecho RGPD sobre uno mismo: el sujeto sale de la sesión, nunca del cuerpo (rgpd_autoservicio.pedir con "
+        "current_user); una abierta por tipo, 5/min; la tramita el administrador"),
     "PATCH /api/v1/users/{user_id}": (
         "el endpoint ya distingue perfil propio de ficha ajena; lo prueban los "
         "cuatro tests de test_user_update_authorization"),
@@ -204,7 +224,11 @@ EXENCIONES_ESPERADAS = {
     # 95 medido el 2026-11-23 (prueba global): la de arriba no se veía acotada (el
     # servicio no recibía `current_user.id` desde la ruta) y el 94 se había puesto sin
     # medir; ahora la ruta pasa `current_user.id` a `mfa.revocar_dispositivo`.
-    "acotada al propio usuario": 95,  # +1 medido, tarea #25 (rev. 167): rutas nuevas de /absences que `_acota_por_propiedad` ve acotadas al usuario (vista previa y adjuntar documento; POST /absences/my va en EXENTAS_REVISADAS); 2026-11 un solo TOTP: -4 rutas /mfa/* (setup, verify, validate, disable) retiradas, +2 /auth/mfa/setup y verify-setup (antes en EXENTAS_REVISADAS);  # +1 2026-11: cambio de empresa en la sesión; +2: reservar y liberar un documento (decide el permiso del documento, como el resto de /documents); +1 auditoria 2026-11 #22: change-password (antes en EXENTAS_REVISADAS) revoca las sesiones de `current_user.id` y el detector ya la ve acotada
+    # 81 desde el 10-12-2026 (PENDIENTE 62, MEDIDO con _clasificar): -14 rutas de escritura de /documents (PENDIENTE
+    # 2–33) que pasaron de `get_current_user` acotado a `Depends(_LECTOR)` con `_LECTOR = requiere_capacidad(
+    # "documentos.ver")`; el detector ya reconoce la guarda construida en una constante (GUARDA_EN_DEPENDS) y
+    # cuentan como guardadas.
+    "acotada al propio usuario": 81,  # antes 95; +1 medido, tarea #25 (rev. 167): rutas nuevas de /absences que `_acota_por_propiedad` ve acotadas al usuario (vista previa y adjuntar documento; POST /absences/my va en EXENTAS_REVISADAS); 2026-11 un solo TOTP: -4 rutas /mfa/* (setup, verify, validate, disable) retiradas, +2 /auth/mfa/setup y verify-setup (antes en EXENTAS_REVISADAS);  # +1 2026-11: cambio de empresa en la sesión; +2: reservar y liberar un documento (decide el permiso del documento, como el resto de /documents); +1 auditoria 2026-11 #22: change-password (antes en EXENTAS_REVISADAS) revoca las sesiones de `current_user.id` y el detector ya la ve acotada
     "superficie: API key": 6,  # 2026-11: fuera POST /bookings/api-keys/verify (oraculo)
     # 20 desde 2026-11-09: fuera la copia de /clients/{cid}/portal-users (POST y
     # PATCH) que no exigía el máximo de usuarios del portal.
@@ -220,7 +244,7 @@ EXENCIONES_ESPERADAS = {
     # (siempre 403 `portal_llamada_solo_operador`), aceptar, rechazar y colgar (8); y en
     # /portal/collaboration/ adjuntos, editar y borrar el propio mensaje, llamar (siempre 403),
     # aceptar, rechazar y colgar (7). Todas acotadas al cliente participante (404/403 si no lo es).
-    "superficie: portal de cliente": 53,  # 01-12-2026: MEDIDO en la prueba general (53); los recuentos de debajo desde 28 se pusieron leyendo ficheros, sin ejecutar (las 6 de autoevaluaciones están en la lista medida); 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): +6 de /portal/autoevaluaciones/{auditoria_id}/ (empezar, respuestas, evidencias, quitar evidencia, firmas, enviar) con la sesión del cliente del portal y acotadas a su empresa cliente (404 si no); contadas leyendo el fichero, sin ejecutar; antes 43; antes 28 (+1: valorar una respuesta del chat del portal, 2026-11)
+    "superficie: portal de cliente": 56,  # 10-12-2026 (PENDIENTE 62, MEDIDO con _clasificar): +2 POST /portal/autoevaluaciones/{auditoria_id}/sin-conexion/copias y …/copias/{copia_id}/ficheros (PENDIENTE 37, sesión del cliente del portal y su empresa cliente) y +1 POST /portal/mis-datos-rgpd/solicitudes (autoservicio RGPD del contacto, el sujeto sale de la sesión); antes 53; 01-12-2026: MEDIDO en la prueba general (53); los recuentos de debajo desde 28 se pusieron leyendo ficheros, sin ejecutar (las 6 de autoevaluaciones están en la lista medida); 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): +6 de /portal/autoevaluaciones/{auditoria_id}/ (empezar, respuestas, evidencias, quitar evidencia, firmas, enviar) con la sesión del cliente del portal y acotadas a su empresa cliente (404 si no); contadas leyendo el fichero, sin ejecutar; antes 43; antes 28 (+1: valorar una respuesta del chat del portal, 2026-11)
     # 38 desde 2026-11-02: POST /sd/events/{source} autentica el token de la
     # organizacion y POST /sd/kb/{id}/deflected exige `lector_de_la_kb`
     # (cliente del portal o usuario); el clasificador no reconoce ninguno.
@@ -249,7 +273,7 @@ EXENCIONES_ESPERADAS = {
     # /policy y /reset: límite por minuto, token de un solo uso y misma respuesta exista
     # o no la cuenta) y SAML (POST /auth/saml/callback, firma de la aserción del IdP, y
     # /auth/saml/canjear, ticket de un solo uso emitido tras validarla).
-    "superficie: sin sujeto autenticado": 79,  # 01-12-2026 (cierre, 3r): MEDIDO, 79 = 85 - 6 rutas que SÍ tenían guarda, `requiere_capacidad(CONSTANTE)`, y ahora se reconocen (`tiene_guarda` resuelve la constante con los globales del módulo) y se sondean en test_guardas_deniegan: POST /conocimiento/preguntar, /conocimiento/preguntas/{id}/valorar, /conocimiento/reindexar y /conocimiento/documentos/{id}/reindexar, POST /certificaciones/programas/contecflow y /certificaciones/contecflow/avisos-seguridad; las 8 del auditor externo están en la lista medida; 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): +8 del enlace del auditor externo (/auditorias/externo/{token}/codigo y /codigo/verificar, y en /auditorias/{auditoria_id}/ empezar, respuestas, evidencias, quitar evidencia, firmas y enviar): credencial = token (huella en aud_accesos) y, si se exige, la sesión del código por correo; límite por IP e intentos; contadas leyendo el fichero, sin ejecutar; antes 71; 24-11-2026: +9 rutas del cliente del portal en el chat en vivo (/sd/channels/livechat/{id}/…: adjuntos, editar, borrar, reacciones, aceptar/rechazar/colgar llamada), con la sesión del portal; antes 62; +1 elegir empresa tras la contraseña; +1 decidir desde el correo; +1 webhook de Stripe (firma); +1 POST /client-errors (solo log)
+    "superficie: sin sujeto autenticado": 83,  # 10-12-2026 (PENDIENTE 62, MEDIDO con _clasificar): +1 POST /portal/auth/sso/{config_id}/callback (PENDIENTE 63 [M4]: state de un solo uso, PKCE, firma JWKS), +2 POST /auditorias/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias y …/ficheros (PENDIENTE 37, token del auditor externo) y +1 POST /webhooks/livekit-egress/{org_id} (PENDIENTE 51, firma JWT de LiveKit de la empresa); el 97 que dio la primera medida incluía las 14 de /documents con `Depends(_LECTOR)`, que sí tienen guarda; antes 79; 01-12-2026 (cierre, 3r): MEDIDO, 79 = 85 - 6 rutas que SÍ tenían guarda, `requiere_capacidad(CONSTANTE)`, y ahora se reconocen (`tiene_guarda` resuelve la constante con los globales del módulo) y se sondean en test_guardas_deniegan: POST /conocimiento/preguntar, /conocimiento/preguntas/{id}/valorar, /conocimiento/reindexar y /conocimiento/documentos/{id}/reindexar, POST /certificaciones/programas/contecflow y /certificaciones/contecflow/avisos-seguridad; las 8 del auditor externo están en la lista medida; 30-11-2026 (Auditorías F5, docs/AUDITORIAS.md §14): +8 del enlace del auditor externo (/auditorias/externo/{token}/codigo y /codigo/verificar, y en /auditorias/{auditoria_id}/ empezar, respuestas, evidencias, quitar evidencia, firmas y enviar): credencial = token (huella en aud_accesos) y, si se exige, la sesión del código por correo; límite por IP e intentos; contadas leyendo el fichero, sin ejecutar; antes 71; 24-11-2026: +9 rutas del cliente del portal en el chat en vivo (/sd/channels/livechat/{id}/…: adjuntos, editar, borrar, reacciones, aceptar/rechazar/colgar llamada), con la sesión del portal; antes 62; +1 elegir empresa tras la contraseña; +1 decidir desde el correo; +1 webhook de Stripe (firma); +1 POST /client-errors (solo log)
 }
 
 #: Rutas de escritura que sí llevan guarda de rol. Sólo puede subir.
@@ -259,7 +283,9 @@ EXENCIONES_ESPERADAS = {
 # había subido aquí, más las rutas nuevas del día (seguridad de cuentas, cambios estándar).
 # 1609 desde 2026-12-01 (cierre, 3r): MEDIDO con `_clasificar`, incluidas las 6 de
 # `requiere_capacidad(CONSTANTE)` (/conocimiento/* y /certificaciones/…contecflow…).
-CON_GUARDA_MINIMO = 1609
+# 1643 desde el 10-12-2026 (PENDIENTE 62): MEDIDO con `_clasificar`, incluidas las 14 de /documents con la
+# guarda construida en una constante (`Depends(_LECTOR)`) y las rutas nuevas de PENDIENTE 54 y 63.
+CON_GUARDA_MINIMO = 1643
 
 
 def _desenvolver(fn):

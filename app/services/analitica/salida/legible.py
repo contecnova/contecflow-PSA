@@ -33,7 +33,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any, Optional
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 logger = logging.getLogger("contecflow.analitica")
 
@@ -93,7 +93,7 @@ def t(idioma: str, clave: str, **datos: Any) -> str:
 @dataclass
 class Catalogo:
     """Etiquetas de negocio de la empresa en un idioma (sale de `analitica_entidades/columnas/metricas`)."""
-    idioma: str = "es"
+    idioma: str = field(default_factory=idioma_en_curso)  # PENDIENTE 64: sin idioma, la cadena
     #: clave de entidad -> {"etiqueta", "vista"}
     entidades: dict = field(default_factory=dict)
     #: (entidad, columna) -> {"etiqueta", "unidad", "value_map": {código: etiqueta}}
@@ -207,8 +207,9 @@ def catalogo(db, org: str, idioma: str, esquema=None, metricas: Optional[list] =
     return cat
 
 
-def catalogo_desde_semilla(idioma: str = "es", metricas: Optional[list] = None) -> Catalogo:
+def catalogo_desde_semilla(idioma: Optional[str] = None, metricas: Optional[list] = None) -> Catalogo:
     """El catálogo de la semilla de producto tal cual (sin base de datos: ensayo y pruebas)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.ajustes import texto
     from app.services.analitica.catalogo.esquema import desde_semilla
     from app.services.analitica.catalogo.vistas import nombre_de_vista, semilla

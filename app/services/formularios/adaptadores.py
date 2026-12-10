@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import re
 from typing import Any, Iterable, Optional
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 CLAVE = re.compile(r"^[a-z][a-z0-9_]{0,79}$")
 
@@ -540,12 +540,13 @@ def pir_desde_editor(definicion: dict) -> dict:
         {"clave": "preguntas", "orden": 1, "titulos": dict(SECCIONES["pir_preguntas"]), "preguntas": partes["pregunta"]}]}
 
 
-def pir_combinada(actual: Optional[dict], criterios: Iterable, preguntas: Iterable, idioma: str = "es") -> dict:
+def pir_combinada(actual: Optional[dict], criterios: Iterable, preguntas: Iterable, idioma: Optional[str] = None) -> dict:
     """Cierre de F7: el cuestionario propio de una PIR cuando se le añaden o quitan criterios o preguntas
     (`PATCH /pir/{id}` con `criterios`/`preguntas`, forma `{clave, texto}`). Lo que ya estaba y no cambió de
     texto se conserva TAL CUAL (traducciones, ayudas, obligatoriedad); lo nuevo se escribe en `idioma`.
     Sin definición actual es `pir_definicion`. No está en la copia congelada de la migración 242.
     """
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     nueva = pir_definicion(criterios, preguntas, idioma)
     if not actual:
         return nueva
@@ -569,7 +570,7 @@ def pir_combinada(actual: Optional[dict], criterios: Iterable, preguntas: Iterab
                 filas.append((dict(p), False))
         filas_por_seccion.append(filas)
     usadas = set(reservadas)
-    for s, filas in zip(nueva["secciones"], filas_por_seccion):
+    for s, filas in zip(nueva["secciones"], filas_por_seccion, strict=False):
         salida = []
         for fila, conservada in filas:
             if not conservada:

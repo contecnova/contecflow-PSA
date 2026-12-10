@@ -19,6 +19,7 @@ from app.services.portal_conversation_service import adjuntos as _adjuntos
 from app.services.portal_conversation_service import ajustes as _ajustes_chat
 from app.services.portal_conversation_service import interaccion as _interaccion
 from app.services.portal_conversation_service import llamadas as _llamadas
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
 
 
 router = APIRouter(prefix="/conversations", tags=["Portal Conversations"])
@@ -26,27 +27,27 @@ router = APIRouter(prefix="/conversations", tags=["Portal Conversations"])
 
 class ConversationCreateIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
-    topic_type: str = "general"
-    project_id: Optional[str] = None
-    client_org_id: Optional[str] = None
-    source_resource_type: Optional[str] = None
-    source_resource_id: Optional[str] = None
-    visibility_policy_key: Optional[str] = None
-    internal_user_ids: List[str] = Field(default_factory=list)
-    client_user_ids: List[str] = Field(default_factory=list)
+    topic_type: str = Field("general", max_length=largo_de_columna("portal_conversations.topic_type"))
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversations.project_id"))
+    client_org_id: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversations.client_org_id"))
+    source_resource_type: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversations.source_resource_type"))
+    source_resource_id: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversations.source_resource_id"))
+    visibility_policy_key: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversations.visibility_policy_key"))
+    internal_user_ids: List[TextoId] = Field(default_factory=list)
+    client_user_ids: List[TextoId] = Field(default_factory=list)
 
 
 class ConversationMessageIn(BaseModel):
-    body: str = Field(..., min_length=1)
-    parent_message_id: Optional[str] = None
-    message_type: str = "text"
+    body: TextoLargo = Field(..., min_length=1)
+    parent_message_id: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversation_messages.parent_message_id"))
+    message_type: TextoCodigo = "text"
     is_internal_note: bool = False
 
 
 class ParticipantAssignIn(BaseModel):
-    internal_user_ids: List[str] = Field(default_factory=list)
-    client_user_ids: List[str] = Field(default_factory=list)
-    role_in_conversation: str = "agent"
+    internal_user_ids: List[TextoId] = Field(default_factory=list)
+    client_user_ids: List[TextoId] = Field(default_factory=list)
+    role_in_conversation: TextoCodigo = "agent"
 
 
 class PolicyUpdateIn(BaseModel):
@@ -55,19 +56,19 @@ class PolicyUpdateIn(BaseModel):
     requires_team_message_approval: Optional[bool] = None
     redact_sensitive_content: Optional[bool] = None
     allow_legacy_federation: Optional[bool] = None
-    assignment_mode: Optional[str] = None
-    default_group_id: Optional[str] = None
-    default_role_key: Optional[str] = None
+    assignment_mode: Optional[TextoCodigo] = None
+    default_group_id: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversation_policies.default_group_id"))
+    default_role_key: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversation_policies.default_role_key"))
     first_response_hours: Optional[int] = None
     escalation_hours: Optional[int] = None
-    approval_role_key: Optional[str] = None
-    approval_user_id: Optional[str] = None
-    sensitive_keywords: Optional[List[str]] = None
+    approval_role_key: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversation_policies.approval_role_key"))
+    approval_user_id: Optional[str] = Field(None, max_length=largo_de_columna("portal_conversation_policies.approval_user_id"))
+    sensitive_keywords: Optional[List[TextoNombre]] = None
 
 
 class ReviewDecisionIn(BaseModel):
-    decision: str = Field(..., pattern="^(approved|rejected)$")
-    note: Optional[str] = None
+    decision: TextoCodigo = Field(..., pattern="^(approved|rejected)$")
+    note: Optional[TextoLargo] = None
 
 
 class MessageEditIn(BaseModel):
@@ -79,7 +80,7 @@ class ReactionIn(BaseModel):
 
 
 class CallStartIn(BaseModel):
-    kind: str = Field("audio", pattern="^(audio|video)$")
+    kind: str = Field("audio", pattern="^(audio|video)$", max_length=largo_de_columna("portal_conversation_calls.kind"))
 
 
 def _no_encontrada(fn, *args):

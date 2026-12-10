@@ -160,14 +160,16 @@ def test_un_empleado_no_guarda_informes(client, dev_token):
 
 # ── Identidad de sistema ─────────────────────────────────────────────────────
 
-def test_la_identidad_de_sistema_no_es_una_persona_y_tiene_lo_minimo():
+def test_la_identidad_de_sistema_no_es_una_persona_y_tiene_lo_minimo(db):
+    # 10-12-2026 (PENDIENTE 62): desde PENDIENTE 7b `alcance_de` consulta en la base las personas excluidas del
+    # tratamiento RGPD (`rgpd_tratamiento.ids_excluidos`), así que necesita sesión; las capacidades siguen sin ella.
     from app.services.analitica.gobierno.alcance import alcance_de, capacidades
     from app.services.analitica.gobierno.sistema import CAPACIDADES_DE_SISTEMA, identidad_de_sistema
     ident = identidad_de_sistema(ORG, "alertas")
     assert ident.id is None and not ident.is_superadmin and ident.es_sistema
     assert ident.organization_id == ORG and ident.full_name == "Sistema · alertas"
     assert capacidades(None, ident) == set(CAPACIDADES_DE_SISTEMA) == {"analitica.metricas", "analitica.ver"}
-    assert alcance_de(None, ident, capacidades(None, ident)).total
+    assert alcance_de(db, ident, capacidades(None, ident)).total
     for prohibida in ("analitica.catalogo", "costes.ver", "analitica.datos_personales", "analitica.auditar"):
         assert prohibida not in CAPACIDADES_DE_SISTEMA
 

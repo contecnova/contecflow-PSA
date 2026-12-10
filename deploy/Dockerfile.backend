@@ -59,7 +59,10 @@ RUN set -e; paquetes=""; \
 # verificadas; `scripts/bloquear_dependencias.py`). Un paquete distinto del bloqueado no se instala.
 COPY requirements.lock ./
 # CAs del equipo (secreto de build, puede venir vacío): se suman a las de pip, nunca las sustituyen.
+# 10-12-2026 (PENDIENTE 62): `set -e`. Con `pip install ...; rm -f ...` un pip fallido (sin red) acababa con el
+# código del `rm` (0) y salía una imagen SIN dependencias («cannot import name 'command' from 'alembic'»).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    set -e; \
     if [ -s /run/secrets/ca_equipo ]; then \
       cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
       export PIP_CERT=/tmp/ca.pem; \
@@ -72,6 +75,7 @@ ARG CON_EXTRAS_DOCUMENTOS=1
 COPY requirements-documentos.lock ./
 # Mismo secreto `ca_equipo` y `PIP_CERT` que el `pip install` de arriba (proxy corporativo, DESPLIEGUE §G).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
+    set -e; \
     if [ "$CON_EXTRAS_DOCUMENTOS" = "1" ]; then \
       if [ -s /run/secrets/ca_equipo ]; then \
         cat "$(python -c 'import pip._vendor.certifi as c; print(c.where())')" /run/secrets/ca_equipo > /tmp/ca.pem; \
@@ -84,7 +88,7 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
 # certifi + las del equipo (si vienen); sin secreto, solo las de certifi: nada cambia fuera de un proxy.
 # La imagen de producción se construye en CI, sin las CAs del equipo de desarrollo (DESPLIEGUE §G).
 RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=false \
-    mkdir -p /etc/ssl/contecflow; \
+    set -e; mkdir -p /etc/ssl/contecflow; \
     cat "$(python -c 'import certifi; print(certifi.where())')" > /etc/ssl/contecflow/ca.pem; \
     if [ -s /run/secrets/ca_equipo ]; then cat /run/secrets/ca_equipo >> /etc/ssl/contecflow/ca.pem; fi
 ENV SSL_CERT_FILE=/etc/ssl/contecflow/ca.pem \

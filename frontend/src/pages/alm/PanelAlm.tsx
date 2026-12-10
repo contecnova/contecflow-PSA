@@ -25,6 +25,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { fmtCurrency, fmtDate } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useUmbrales } from '../../hooks/useOrgSettings'
 import { POLL_DEFAULT_MS } from '../../constants/timings'
@@ -33,6 +34,8 @@ import { KPI, SectionTitle, tonoPorDias } from './compartidoAlm'
 // ── Dashboard ALM ─────────────────────────────────────────────────────────────
 export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void }) {
   const t = useAppT()
+  // El servidor convierte las cuotas a la moneda de la empresa (`coste_anual_vigente`).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const umbrales = useUmbrales()
   const { data: dash, isLoading } = useQuery({
     queryKey: ['alm-dashboard'],
@@ -57,8 +60,8 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
         <KPI icon={<Monitor size={16} />} label={t('alm.dashboard_assets_inventory')} value={kpis.total_assets ?? 0}
           sub={`${kpis.assets_in_use ?? 0} ${t('alm.dashboard_in_use')}`} />
         <KPI icon={<Building2 size={16} />} label={t('alm.dashboard_vendors_active')} value={kpis.total_vendors ?? 0} />
-        <KPI icon={<Coins size={16} />} label={t('alm.dashboard_license_annual_cost')} value={fmtCurrency(kpis.annual_license_cost ?? 0)} sub={t('alm.dashboard_license_cost_scope')} />
-        <KPI icon={<BarChart3 size={16} />} label={t('alm.dashboard_total_annual_cost')} value={fmtCurrency(kpis.total_annual_cost ?? 0)} sub={t('alm.dashboard_total_cost_scope')} />
+        <KPI icon={<Coins size={16} />} label={t('alm.dashboard_license_annual_cost')} value={fmtCurrency(kpis.annual_license_cost ?? 0, monedaEmpresa)} sub={t('alm.dashboard_license_cost_scope')} />
+        <KPI icon={<BarChart3 size={16} />} label={t('alm.dashboard_total_annual_cost')} value={fmtCurrency(kpis.total_annual_cost ?? 0, monedaEmpresa)} sub={t('alm.dashboard_total_cost_scope')} />
         <KPI icon={<UserPlus size={16} />} label={t('alm.dashboard_pending_approvals')} value={kpis.pending_approvals ?? 0}
           alert={(kpis.pending_approvals ?? 0) > 0} onClick={() => onNavigate('assignments')} />
         <KPI icon={<HandCoins size={16} />} label={t('alm.dashboard_loans_overdue')} value={kpis.loans_overdue ?? 0}

@@ -26,6 +26,7 @@ from app.db.session import get_db
 from app.models.client_portal import ClientUser
 from app.services.demanda import config, entrada
 from app.services.demanda.acceso import de_cliente
+from app.core.topes_de_texto import TextoCodigo, TextoId
 
 router = APIRouter()
 CANAL = "client_portal"
@@ -34,8 +35,8 @@ CANAL = "client_portal"
 class NuevaIn(BaseModel):
     type_key: str = Field(..., max_length=60)
     title: str = Field(..., min_length=3, max_length=255)
-    project_id: Optional[str] = None
-    scope_kind: Optional[str] = Field(default=None, pattern="^(project|service|asset|none)$")
+    project_id: Optional[TextoId] = None
+    scope_kind: Optional[TextoCodigo] = Field(default=None, pattern="^(project|service|asset|none)$")
     data: dict[str, Any] = Field(default_factory=dict)
     submit: bool = False
 

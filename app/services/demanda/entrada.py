@@ -31,10 +31,12 @@ from app.services.demanda import config, consultas, documentos, expediente, seri
 from app.services.demanda import definicion as D
 from app.services.demanda.acceso import Actor
 from app.services.demanda.motor import flujo_de, jload
+from app.services.formato_regional import idioma_en_curso
 
 
-def tipos_del_canal(db: Session, canal: str, org_id: Optional[str], idioma: str = "es") -> list[dict]:
+def tipos_del_canal(db: Session, canal: str, org_id: Optional[str], idioma: Optional[str] = None) -> list[dict]:
     """Tipos activos ofrecidos en el canal, con los campos que rellena el solicitante."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandFlow, DemandRequestType
     salida = []
     for t in db.query(DemandRequestType).filter(DemandRequestType.organization_id == org_id,
@@ -94,7 +96,8 @@ def crear_expediente(db: Session, actor: Actor, canal: str, datos: dict, *, org_
     return expediente.crear(db, actor, canal, datos, org_id=org_id, proyectos_permitidos=proyectos_permitidos)
 
 
-def listar_propios(db: Session, actor: Actor, idioma: str = "es") -> list[dict]:
+def listar_propios(db: Session, actor: Actor, idioma: Optional[str] = None) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     return consultas.listar_del_solicitante(db, actor, idioma)
 
 
@@ -172,9 +175,10 @@ def _rellenar(db: Session, canal: str, org_id: Optional[str], datos: dict) -> di
 
 
 def crear(db: Session, solicitante, datos: dict, canal: Optional[str] = None, *, org_id: Optional[str] = None,
-          proyectos_permitidos: Optional[list] = None, idioma: str = "es") -> dict:
+          proyectos_permitidos: Optional[list] = None, idioma: Optional[str] = None) -> dict:
     """Alta por un canal. Intenta enviarla; si faltan datos obligatorios queda en borrador.
     Devuelve el resumen del expediente (id, code, title, status, created_at…)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     actor = _actor(solicitante)
     canal = canal or CANAL_DE_SOLICITANTE.get(getattr(solicitante, "kind", ""), "operator")
     org_id = org_id or actor.organization_id
@@ -194,8 +198,9 @@ def crear(db: Session, solicitante, datos: dict, canal: Optional[str] = None, *,
     return serializacion.resumen(db, req, idioma)
 
 
-def listar(db: Session, solicitante, idioma: str = "es") -> list[dict]:
+def listar(db: Session, solicitante, idioma: Optional[str] = None) -> list[dict]:
     """Las solicitudes de quien pide (y, con `client_id`, solo las de ese cliente o unidad)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     filas = consultas.listar_del_solicitante(db, _actor(solicitante), idioma)
     cliente = getattr(solicitante, "client_id", None)
     if cliente and getattr(solicitante, "kind", "") != "client_user":
@@ -205,7 +210,8 @@ def listar(db: Session, solicitante, idioma: str = "es") -> list[dict]:
     return filas
 
 
-def detalle(db: Session, actor: Actor, req_id: str, idioma: str = "es") -> dict:
+def detalle(db: Session, actor: Actor, req_id: str, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     return serializacion.detalle(db, obtener_propio(db, actor, req_id), actor, idioma)
 
 

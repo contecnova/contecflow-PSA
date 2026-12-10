@@ -15,7 +15,7 @@ import { Aviso, Button, Card, EmptyState, KpiCard, StatusBadge } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
-import { extractErr } from '../../utils/helpers'
+import { extractErr, idiomaActivo } from '../../utils/helpers'
 import { evaluar } from '../../lib/formularios/evaluar'
 import type { Respuesta, Respuestas } from '../../lib/formularios/evaluar'
 import { CLAVES_AUD, audApi, urlDeEvidencia, urlDeImagen } from '../../services/api/auditorias'
@@ -53,7 +53,7 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
   const toast = useToast()
   const qc = useQueryClient()
   const { pedirTexto } = useConfirm()
-  const idioma = ficha.idioma || 'es'
+  const idioma = ficha.idioma || idiomaActivo()   // PENDIENTE 64: sin idioma propio, el de la interfaz
   const definicion = useMemo(() => ficha.definicion ?? { secciones: [] }, [ficha.definicion])
   const [respuestas, setRespuestas] = useState<Local>(() => iniciales(ficha))
   const [pendientes, setPendientes] = useState<Set<string>>(new Set())

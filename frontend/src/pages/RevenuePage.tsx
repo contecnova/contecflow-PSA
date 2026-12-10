@@ -84,7 +84,7 @@ const ENTRIES_PAGE_SIZE = DEFAULT_PAGE_SIZE
 const periodo = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`
 
 // ── Obligations panel (per-contract) ─────────────────────────────────────────
-function ObligationsPanel({ contractId, onClose, currency }: { contractId: string; onClose: () => void; currency?: string }) {
+function ObligationsPanel({ contractId, onClose, currency }: { contractId: string; onClose: () => void; currency: string }) {
   const idCampo = useId()
   const t = useAppT()
   const toast = useToast()
@@ -189,7 +189,8 @@ function ObligationsPanel({ contractId, onClose, currency }: { contractId: strin
   )
 }
 
-function fmtEur(n: number | null | undefined, currency?: string) {
+// PENDIENTE 70: la moneda es la del contrato o de la entrada; la de la empresa solo si no traen.
+function fmtEur(n: number | null | undefined, currency: string) {
   if (!n && n !== 0) return '—'
   return fmtCurrency(n, currency)
 }
@@ -447,7 +448,7 @@ export default function RevenuePage() {
                             {!c.is_active && <span className="rev-tag rev-tag--muted">{t('revenue_page.inactivo')}</span>}
                           </div>
                           <dl className="rev-contract__facts">
-                            <div><dt className="rev-fact__label">{t('revenue_page.valor_contrato')}</dt><dd className="rev-fact__value rev-fact__value--strong">{fmt(c.contract_value)}</dd></div>
+                            <div><dt className="rev-fact__label">{t('revenue_page.valor_contrato')}</dt><dd className="rev-fact__value rev-fact__value--strong">{fmtEur(c.contract_value, c.currency || currency)}</dd></div>
                             <div><dt className="rev-fact__label">{t('revenue_page.moneda')}</dt><dd className="rev-fact__value">{c.currency}</dd></div>
                             <div><dt className="rev-fact__label">{t('revenue_page.inicio')}</dt><dd className="rev-fact__value">{c.start_date ? fmtDate(c.start_date) : '—'}</dd></div>
                             <div><dt className="rev-fact__label">{t('revenue_page.fin')}</dt><dd className="rev-fact__value">
@@ -530,10 +531,10 @@ export default function RevenuePage() {
                             <span className="u-xs rev-metodo">{mCfg.icon} {mCfg.label}</span>
                           </td>
                           <td className="rev-amount--recognized">
-                            {fmt(esDiferido ? 0 : e.amount)}
+                            {fmtEur(esDiferido ? 0 : e.amount, e.currency || currency)}
                           </td>
                           <td className="rev-amount--deferred">
-                            {fmt(esDiferido ? e.amount : 0)}
+                            {fmtEur(esDiferido ? e.amount : 0, e.currency || currency)}
                           </td>
                           <td>
                             {isReversed
@@ -666,7 +667,7 @@ export default function RevenuePage() {
       )}
 
       {/* ── Modal obligaciones ── */}
-      {obligationsFor && <ObligationsPanel contractId={obligationsFor} currency={currency} onClose={() => setObligationsFor(null)} />}
+      {obligationsFor && <ObligationsPanel contractId={obligationsFor} currency={contracts.find(c => c.id === obligationsFor)?.currency || currency} onClose={() => setObligationsFor(null)} />}
     </PageShell>
   )
 }

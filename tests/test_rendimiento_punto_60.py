@@ -95,7 +95,10 @@ def medir(client, ruta, cabeceras):
 #: lo medido tras el arreglo (con el código de antes: tareas, imputaciones y documentos crecían con los datos).
 RUTAS = [
     ("proyectos", "/api/v1/projects?page_size=50", 11),
-    ("ficha_de_proyecto", "/api/v1/projects/{proyecto}", 9),
+    # 10-12-2026 (PENDIENTE 62): 9 → 10. La consulta nueva es el catálogo de niveles de clasificación de la empresa
+    # (PENDIENTE 54: marca de clasificación y registro de lecturas de prototipo), una por petición (memo en la sesión,
+    # `clasificacion._por_clave`); medido igual con 2 y con 8: no crece con los datos.
+    ("ficha_de_proyecto", "/api/v1/projects/{proyecto}", 10),
     ("tareas", "/api/v1/tasks?project_id={proyecto}&page_size=50", 15),
     ("imputaciones", "/api/v1/imputations?page_size=50", 17),
     ("documentos", "/api/v1/documents?page_size=50", 16),

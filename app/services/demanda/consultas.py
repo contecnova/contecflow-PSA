@@ -15,6 +15,7 @@ from app.services.demanda.acceso import Actor
 from app.services.demanda.motor import (ABIERTOS, acciones_posibles, ahora, estado_del_plazo, estados_de_la_ronda,
                                         flujo_de, horas_efectivas)
 from app.services.demanda.serializacion import resumen
+from app.services.formato_regional import idioma_en_curso
 
 
 def pendiente_para(db: Session, req, actor: Actor) -> bool:
@@ -29,7 +30,8 @@ def pendiente_para(db: Session, req, actor: Actor) -> bool:
 
 def listar(db: Session, actor: Actor, org_id: Optional[str], *, estado: Optional[str] = None,
            fase: Optional[str] = None, tipo: Optional[str] = None, para_mi: bool = False, q: Optional[str] = None,
-           idioma: str = "es", limite: int = 500) -> list[dict]:
+           idioma: Optional[str] = None, limite: int = 500) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandRequest
     consulta = db.query(DemandRequest).filter(DemandRequest.organization_id == org_id)
     if estado == "open":
@@ -52,7 +54,8 @@ def listar(db: Session, actor: Actor, org_id: Optional[str], *, estado: Optional
     return [resumen(db, r, idioma, cache) for r in filas]
 
 
-def listar_del_solicitante(db: Session, actor: Actor, idioma: str = "es") -> list[dict]:
+def listar_del_solicitante(db: Session, actor: Actor, idioma: Optional[str] = None) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandRequest
     consulta = db.query(DemandRequest)
     if actor.kind == "client":
@@ -63,7 +66,8 @@ def listar_del_solicitante(db: Session, actor: Actor, idioma: str = "es") -> lis
     return [resumen(db, r, idioma, cache) for r in consulta.order_by(DemandRequest.created_at.desc()).limit(500)]
 
 
-def metricas(db: Session, actor: Actor, org_id: Optional[str], idioma: str = "es") -> dict:
+def metricas(db: Session, actor: Actor, org_id: Optional[str], idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandRequest, DemandTransition
     filas = db.query(DemandRequest).filter(DemandRequest.organization_id == org_id).all()
     abiertos = [r for r in filas if r.status in ABIERTOS]

@@ -253,7 +253,7 @@ def _clase(p: dict, fila: Optional[FrmPregunta]) -> str:
 
 
 def guardar_formulario(db: Session, ciclo, preguntas_: list, usuario_id: Optional[str] = None) -> None:
-    """Escribe TODO el cuestionario del ciclo desde el constructor común (en su borrador). Quien llama ha
+    """Escribe todo el cuestionario del ciclo desde el constructor común (en su borrador). Quien llama ha
     comprobado que el ciclo está en borrador. Las preguntas que traen `id` de una pregunta del borrador
     la conservan (mismo id: las respuestas ya dadas siguen casando); las que faltan se quitan."""
     from app.core.codigos_de_error import error
@@ -282,7 +282,7 @@ def guardar_formulario(db: Session, ciclo, preguntas_: list, usuario_id: Optiona
             f.clave = f"z{uuid.uuid4().hex[:20]}"
     db.flush()
     lengua = _idioma(db, ciclo)
-    for i, (p, fid) in enumerate(zip(limpia, pedidas)):
+    for i, (p, fid) in enumerate(zip(limpia, pedidas, strict=False)):
         fila = existentes.get(fid) if fid else None
         extra = (fila.extra or {}) if fila is not None else {}
         # La clave del módulo (`key`, la de las respuestas de siempre): la de antes si la del motor no cambió.

@@ -26,6 +26,7 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.services import cartera_service as svc
 from app.core.codigos_de_error import error
+from app.core.topes_de_texto import TextoId, largo_de_columna
 
 router = APIRouter()
 
@@ -43,7 +44,7 @@ class FaseIn(BaseModel):
     name: Optional[str] = Field(default=None, min_length=1, max_length=120)
     description: Optional[str] = Field(default=None, max_length=2000)
     sort_order: Optional[int] = None
-    workflow_id: Optional[str] = None
+    workflow_id: Optional[str] = Field(None, max_length=largo_de_columna("portfolio_gates.workflow_id"))
     min_score: Optional[float] = Field(default=None, ge=0, le=100)
     is_active: Optional[bool] = None
 
@@ -56,10 +57,10 @@ class RolPedido(BaseModel):
 class PropuestaIn(BaseModel):
     title: Optional[str] = Field(default=None, min_length=1, max_length=255)
     description: Optional[str] = Field(default=None, max_length=10000)
-    portfolio_id: Optional[str] = None
-    sponsor_id: Optional[str] = None
-    client_id: Optional[str] = None
-    template_id: Optional[str] = None
+    portfolio_id: Optional[str] = Field(None, max_length=largo_de_columna("portfolio_proposals.portfolio_id"))
+    sponsor_id: Optional[str] = Field(None, max_length=largo_de_columna("portfolio_proposals.sponsor_id"))
+    client_id: Optional[str] = Field(None, max_length=largo_de_columna("portfolio_proposals.client_id"))
+    template_id: Optional[str] = Field(None, max_length=largo_de_columna("portfolio_proposals.template_id"))
     estimated_budget: Optional[float] = Field(default=None, ge=0)
     estimated_hours: Optional[float] = Field(default=None, ge=0)
     wanted_start: Optional[date] = None
@@ -75,7 +76,7 @@ class DecisionIn(BaseModel):
 
 class ConvertirIn(BaseModel):
     name: Optional[str] = Field(default=None, max_length=255)
-    pm_id: Optional[str] = None
+    pm_id: Optional[TextoId] = None
 
 
 # ── Configuración ────────────────────────────────────────────────────────────

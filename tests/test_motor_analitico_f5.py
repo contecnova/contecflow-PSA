@@ -287,9 +287,12 @@ def test_la_migracion_lee_las_capacidades_de_la_semilla():
 
 # ── Data Explorer retirado (D7) ───────────────────────────────────────────────
 
-def test_el_data_explorer_se_retiro_y_redirige():
+def test_el_data_explorer_se_retiro_y_ya_no_redirige():
+    """10-12-2026 (PENDIENTE 62): la redirección `/data-explorer` → `/preguntar` duró una versión y el PENDIENTE 33
+    (08-12-2026, 2277b89e) la retiró junto con su marca `DATA_EXPLORER_RETIRADO`; ahora se comprueba que no vuelva."""
     front = RAIZ / "frontend/src"
     assert not (front / "pages/DataExplorerPage.tsx").exists()
     rutas = (front / "pages/analitica/rutas.ts").read_text(encoding="utf-8")
-    assert "export const DATA_EXPLORER_RETIRADO = true" in rutas
+    assert "'/data-explorer':" not in rutas and "DATA_EXPLORER_RETIRADO" not in rutas
+    assert "desde: '/data-explorer'" not in (front / "rutasAntiguas.ts").read_text(encoding="utf-8")
     assert "'/data-explorer'" not in (front / "components/layout/menuLateral.tsx").read_text(encoding="utf-8")

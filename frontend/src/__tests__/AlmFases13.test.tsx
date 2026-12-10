@@ -124,7 +124,7 @@ describe('RenovacionesTab', () => {
   const r: Renovacion = {
     entity_type: 'contract', id: 'c1', name: 'Enterprise Agreement', vendor_name: 'Microsoft', renewal_date: '2026-12-31',
     notice_days: 30, notice_deadline: '2026-12-01', days_to_renewal: 45, days_to_deadline: 15, auto_renew: true,
-    annual_cost: 18600, total_seats: null, billing_cycle: 'annual', owner_id: null, decision: null, usage: null,
+    annual_cost: 18600, currency: 'USD', total_seats: null, billing_cycle: 'annual', owner_id: null, decision: null, usage: null,
   }
   beforeEach(() => Object.values(http).forEach(f => f.mockReset()))
 
@@ -133,6 +133,8 @@ describe('RenovacionesTab', () => {
     http.post.mockResolvedValue({ data: r })
     envolver(<RenovacionesTab />)
     expect(await screen.findByText('Enterprise Agreement')).toBeInTheDocument()
+    // PENDIENTE 70: la cuota sale con la moneda del contrato (USD), no sin símbolo ni con la de la empresa.
+    expect(screen.getByText(/18.?600/).textContent).toMatch(/\$/)
     fireEvent.click(screen.getByRole('button', { name: 'alm.decision_take' }))
     fireEvent.click(screen.getByRole('radio', { name: 'alm.decision_cancel' }))
     fireEvent.change(screen.getByLabelText(/alm.reason/), { target: { value: 'No se usa' } })

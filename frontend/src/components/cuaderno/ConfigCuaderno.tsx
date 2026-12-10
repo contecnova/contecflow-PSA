@@ -18,7 +18,7 @@ import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { TableKit } from '@tiptap/extension-table'
 import { FileText, Lock, Plus, ShieldAlert, Tag, Trash2, UserMinus } from 'lucide-react'
 import {
-  Button, Etiqueta as EtiquetaUi, FormField, IconButton, Input, Modal, PieDeModal, Section, Select, Spinner, Switch, Textarea, UserSelect,
+  Button, EstadoDeError, Etiqueta as EtiquetaUi, FormField, IconButton, Input, Modal, PieDeModal, Section, Select, Spinner, Switch, Textarea, UserSelect,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -118,7 +118,7 @@ export default function ConfigCuaderno() {
   const toast = useToast()
   const qc = useQueryClient()
   const { puede } = useAuth()
-  const { data: config, isLoading } = useQuery({ queryKey: CLAVES_CUADERNO.config, queryFn: cuadernoApi.config })
+  const { data: config, isLoading, isError, error, refetch } = useQuery({ queryKey: CLAVES_CUADERNO.config, queryFn: cuadernoApi.config })
   const { data: plantillas = [] } = useQuery({ queryKey: ['cuaderno', 'config', 'plantillas'], queryFn: cuadernoApi.todasLasPlantillas })
   const [b, setB] = useState<Config | null>(null)
   const [editando, setEditando] = useState<Plantilla | null | 'nueva'>(null)
@@ -133,6 +133,9 @@ export default function ConfigCuaderno() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['cuaderno', 'config', 'plantillas'] }); void qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.plantillas }) },
     onError: e => toast.error(extractErr(e)),
   })
+  // PENDIENTE 66 (10-12-2026): si la carga falla (medido: 504 con la base bloqueada) se decía «cargando» para
+  // siempre; ahora se ve el error con «Reintentar».
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !b) return <Spinner />
   const tag = (i: number, c: Partial<Config['tags'][number]>) => setB(x => (x ? { ...x, tags: x.tags.map((e, j) => (j === i ? { ...e, ...c } : e)) } : x))
 

@@ -858,7 +858,7 @@ def leer_varios(ficheros: list[tuple[str, bytes]]) -> Resultado:
     poms = {n: c.decode("utf-8-sig", errors="replace") for n, c in lote
             if n.replace("\\", "/").rsplit("/", 1)[-1].lower() == "pom.xml" or n.lower().endswith(".pom")}
     formatos_usados, componentes, ignorados, raiz = [], [], [], {}
-    for nombre, texto in poms.items():
+    for texto in poms.values():
         r = pom_xml(texto, poms)
         formatos_usados.append(r.formato)
         componentes += r.componentes

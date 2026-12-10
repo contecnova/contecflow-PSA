@@ -207,7 +207,9 @@ _BARRIDOS = {
     "budget_threshold": _barrer_presupuesto,
     "timesheet_not_submitted": _barrer_partes,
 }
-assert set(_BARRIDOS) == {k for k, d in CATALOGO_DISPARADORES.items() if d.get("scan")}
+# Coherencia del catálogo al importar (un `assert` desaparece con `python -O`).
+if set(_BARRIDOS) != {k for k, d in CATALOGO_DISPARADORES.items() if d.get("scan")}:
+    raise RuntimeError("automatizaciones: cada disparador con `scan` necesita su barrido")
 
 
 def escanear(db: Session, org_id: Optional[str] = None) -> dict:

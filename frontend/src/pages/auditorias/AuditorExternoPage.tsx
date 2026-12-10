@@ -12,6 +12,7 @@ import { ArrowLeft, KeyRound, Mail, ShieldCheck } from 'lucide-react'
 import { Aviso, Button, Card, Cargando, EmptyState, Input, Page, StatusBadge, Tabla } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
+import { resolverIdioma } from '../../i18n/cadenaDeIdioma'
 import { enlaceApi, fijarSesionExterna } from '../../services/api/auditoriasExternos'
 import type { ResumenExterno } from '../../services/api/auditoriasExternos'
 import EjecutorExterno from '../../components/auditorias/EjecutorExterno'
@@ -71,7 +72,7 @@ export default function AuditorExternoPage(): JSX.Element {
           : <Tabla<ResumenExterno> etiqueta={t('aud.ext_titulo')} filas={lista} onFila={f => setElegida(f.id)}
               columnas={[
                 { key: 'codigo', label: t('aud.codigo'), cabeceraDeFila: true },
-                { key: 'tipo_nombres', label: t('aud.tipo'), render: (_v, f) => textoEn(f.tipo_nombres, data.idioma ?? 'es') },
+                { key: 'tipo_nombres', label: t('aud.tipo'), render: (_v, f) => textoEn(f.tipo_nombres, data.idioma ?? resolverIdioma()) },
                 { key: 'fecha_prevista', label: t('aud.fecha_prevista'), render: (_v, f) => fmtDate(f.fecha_prevista) },
                 { key: 'estado', label: t('aud.estado'), render: (_v, f) => <StatusBadge kind="neutral" caps={false}>{t(`aud.estado_${f.estado}`)}</StatusBadge> },
               ]} />}

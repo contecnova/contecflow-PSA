@@ -34,6 +34,8 @@ from app.core.paginacion import Paginacion, lista_paginada, paginacion
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoLargo, largo_de_columna
+from pydantic import Field
 
 router = APIRouter(prefix="/forms", tags=["Public Forms"])
 log = logging.getLogger(__name__)
@@ -42,16 +44,16 @@ log = logging.getLogger(__name__)
 # ── Pydantic schemas ───────────────────────────────────────────────────────────
 
 class FormCreateIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    form_type: str = "ticket"          # ticket | task
+    name: str = Field(max_length=largo_de_columna("public_forms.name"))
+    description: Optional[TextoLargo] = None
+    form_type: str = Field("ticket", max_length=largo_de_columna("public_forms.form_type"))          # ticket | task
     is_active: bool = True
-    target_project_id: Optional[str] = None
-    target_group_id: Optional[str] = None
-    default_priority: str = "medium"
-    default_category: Optional[str] = None
-    success_message: Optional[str] = None
-    notify_emails: list[str] = []
+    target_project_id: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.target_project_id"))
+    target_group_id: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.target_group_id"))
+    default_priority: str = Field("medium", max_length=largo_de_columna("public_forms.default_priority"))
+    default_category: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.default_category"))
+    success_message: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.success_message"))
+    notify_emails: list[TextoEmail] = []
     # F7: campos adicionales (`[{id, label, type, required, options, visible_when}]`) en el motor común.
     fields: Optional[list[dict]] = None
     # F7: o la definición del motor común (`{secciones: [...]}`) que hace el editor común de la pantalla.
@@ -59,15 +61,15 @@ class FormCreateIn(BaseModel):
 
 
 class FormUpdateIn(BaseModel):
-    name: Optional[str] = None
-    description: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.name"))
+    description: Optional[TextoLargo] = None
     is_active: Optional[bool] = None
-    target_project_id: Optional[str] = None
-    target_group_id: Optional[str] = None
-    default_priority: Optional[str] = None
-    default_category: Optional[str] = None
-    success_message: Optional[str] = None
-    notify_emails: Optional[list[str]] = None
+    target_project_id: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.target_project_id"))
+    target_group_id: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.target_group_id"))
+    default_priority: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.default_priority"))
+    default_category: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.default_category"))
+    success_message: Optional[str] = Field(None, max_length=largo_de_columna("public_forms.success_message"))
+    notify_emails: Optional[list[TextoEmail]] = None
     fields: Optional[list[dict]] = None
     # F7: o la definición del motor común (`{secciones: [...]}`) que hace el editor común de la pantalla.
     formulario: Optional[dict] = None
@@ -76,18 +78,18 @@ class FormUpdateIn(BaseModel):
 class TraducirCamposIn(BaseModel):
     """Cierre de F7 (docs/AUDITORIAS.md §16.8): propuesta de traducción de los campos adicionales."""
     formulario: dict
-    origen: Optional[str] = None
-    idiomas: Optional[list[str]] = None
+    origen: Optional[TextoCodigo] = None
+    idiomas: Optional[list[TextoCodigo]] = None
     usar_servicio: bool = False
 
 
 class SubmitFormIn(BaseModel):
-    submitter_name: Optional[str] = None
+    submitter_name: Optional[str] = Field(None, max_length=largo_de_columna("public_form_submissions.submitter_name"))
     submitter_email: Optional[EmailStr] = None
-    subject: str
-    description: Optional[str] = None
-    priority: Optional[str] = None
-    category: Optional[str] = None
+    subject: str = Field(max_length=largo_de_columna("public_form_submissions.subject"))
+    description: Optional[TextoLargo] = None
+    priority: Optional[str] = Field(None, max_length=largo_de_columna("public_form_submissions.priority"))
+    category: Optional[str] = Field(None, max_length=largo_de_columna("public_form_submissions.category"))
     extra_fields: dict = {}
 
 

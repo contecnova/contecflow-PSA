@@ -38,6 +38,7 @@ from app.models.user import User
 from app.services.service_desk import canal_slack, canal_whatsapp, conversaciones
 # 24-11-2026: chat en vivo completo (docs/portal/CHAT_DEL_PORTAL.md §10).
 from app.services.service_desk import chat_en_vivo as _vivo
+from app.core.topes_de_texto import largo_de_columna
 
 router = APIRouter(prefix="/channels", tags=["Service Desk - Canales"])
 
@@ -57,7 +58,7 @@ class ReaccionIn(BaseModel):
 
 
 class LlamadaIn(BaseModel):
-    kind: str = Field("audio", pattern="^(audio|video)$")
+    kind: str = Field("audio", pattern="^(audio|video)$", max_length=largo_de_columna("sd_channel_calls.kind"))
 
 
 class RespuestaIn(MensajeIn):

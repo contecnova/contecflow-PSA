@@ -41,7 +41,7 @@ _SYNC_LOG_KEY_TPL = "bi.etl.sync_log.{connector}.{org}"
 #: Ajustes de la organización que sincroniza. Los fija el servicio (que tiene
 #: la sesión y lee los valores de Admin) con ``ajustes(...)``; aquí sólo se
 #: leen. Sin fijar, valen los de ``Settings``.
-_AJUSTES: ContextVar[Dict[str, Any]] = ContextVar("bi_etl_ajustes", default={})
+_AJUSTES: ContextVar[Optional[Dict[str, Any]]] = ContextVar("bi_etl_ajustes", default=None)
 
 
 @contextmanager
@@ -54,7 +54,7 @@ def ajustes(**valores: Any):
 
 
 def _ajuste(clave: str) -> Any:
-    return _AJUSTES.get().get(clave, getattr(settings, clave))
+    return (_AJUSTES.get() or {}).get(clave, getattr(settings, clave))
 
 
 def _tam() -> int:

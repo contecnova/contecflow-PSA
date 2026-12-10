@@ -10,7 +10,7 @@ import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT, useAppLang } from '../i18n/AppLangContext'
 import NarrativeCard from '../components/bi/NarrativeCard'
 import useMediaQuery from '../hooks/useMediaQuery'
-import { localeActivo } from '../utils/helpers'
+import { idiomaActivo, localeActivo } from '../utils/helpers'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { STALE_LIVE_MS } from '../constants/timings'
@@ -24,12 +24,12 @@ function getLocale(lang: string) {
   return localeActivo(lang || undefined)
 }
 
-function fmtNum(v: unknown, lang = 'es') {
+function fmtNum(v: unknown, lang = idiomaActivo()) {
   if (v == null || Number.isNaN(Number(v))) return '—'
   return new Intl.NumberFormat(getLocale(lang), { maximumFractionDigits: 1 }).format(Number(v))
 }
 
-function fmtPct(v: unknown, lang = 'es') {
+function fmtPct(v: unknown, lang = idiomaActivo()) {
   if (v == null || Number.isNaN(Number(v))) return '—'
   return `${new Intl.NumberFormat(getLocale(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Number(v))}%`
 }

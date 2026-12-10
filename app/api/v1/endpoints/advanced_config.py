@@ -11,6 +11,8 @@ from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 import app.services.advanced_config_service as _svc
 from app.core.codigos_de_error import desde_valor
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -20,26 +22,26 @@ DEFAULT_MODULES = _svc.DEFAULT_MODULES
 # ── Pydantic schemas ──────────────────────────────────────────────────────────
 
 class CustomRoleUpdate(BaseModel):
-    name: Optional[str] = None
-    display_name: Optional[str] = None
-    description: Optional[str] = None
-    color: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("custom_roles.name"))
+    display_name: Optional[TextoNombre] = None
+    description: Optional[str] = Field(None, max_length=largo_de_columna("custom_roles.description"))
+    color: Optional[str] = Field(None, max_length=largo_de_columna("custom_roles.color"))
     # Auditoria 2026-11: faltaba, y la pantalla lo enviaba: se descartaba.
     module_access: Optional[dict] = None
     permissions: Optional[dict] = None
     is_active: Optional[bool] = None
 
 class CustomRoleIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    color: str = "#7a8aaa"
+    name: str = Field(max_length=largo_de_columna("custom_roles.name"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("custom_roles.description"))
+    color: str = Field("#7a8aaa", max_length=largo_de_columna("custom_roles.color"))
     module_access: Optional[dict] = None
     permissions: Optional[dict] = None
 
 class AlertConfigUpdate(BaseModel):
     is_enabled: Optional[bool] = None
     threshold_value: Optional[float] = None
-    severity: Optional[str] = None
+    severity: Optional[str] = Field(None, max_length=largo_de_columna("alert_configs.severity"))
     notify_admin: Optional[bool] = None
     notify_pm: Optional[bool] = None
     notify_hr: Optional[bool] = None
@@ -47,43 +49,43 @@ class AlertConfigUpdate(BaseModel):
     notify_email: Optional[bool] = None
 
 class OfficeIn(BaseModel):
-    name: str
-    country: Optional[str] = None
-    city: Optional[str] = None
-    timezone: Optional[str] = None  # 18-11-2026: sin valor, la zona de la empresa (lo pone el servicio)
+    name: str = Field(max_length=largo_de_columna("offices.name"))
+    country: Optional[str] = Field(None, max_length=largo_de_columna("offices.country"))
+    city: Optional[str] = Field(None, max_length=largo_de_columna("offices.city"))
+    timezone: Optional[str] = Field(None, max_length=largo_de_columna("offices.timezone"))  # 18-11-2026: sin valor, la zona de la empresa (lo pone el servicio)
 
 class NumberingIn(BaseModel):
-    prefix: str = ""
-    suffix: str = ""
-    separator: str = "-"
+    prefix: str = Field("", max_length=largo_de_columna("numbering_sequences.prefix"))
+    suffix: str = Field("", max_length=largo_de_columna("numbering_sequences.suffix"))
+    separator: str = Field("-", max_length=largo_de_columna("numbering_sequences.separator"))
     include_year: bool = False
     padding: int = 4
     reset_yearly: bool = False
 
 class CustomFieldIn(BaseModel):
-    entity: str
-    name: str
-    field_key: str
-    field_type: str
+    entity: str = Field(max_length=largo_de_columna("custom_fields.entity"))
+    name: str = Field(max_length=largo_de_columna("custom_fields.name"))
+    field_key: str = Field(max_length=largo_de_columna("custom_fields.field_key"))
+    field_type: str = Field(max_length=largo_de_columna("custom_fields.field_type"))
     options: Optional[list] = None
     is_required: bool = False
-    placeholder: Optional[str] = None
-    default_value: Optional[str] = None
+    placeholder: Optional[str] = Field(None, max_length=largo_de_columna("custom_fields.placeholder"))
+    default_value: Optional[str] = Field(None, max_length=largo_de_columna("custom_fields.default_value"))
     visible_to_roles: Optional[list] = None
     sort_order: int = 0
 
 class TemplatePhaseIn(BaseModel):
-    name: str
-    description: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("template_phases.name"))
+    description: Optional[TextoLargo] = None
     order: int = 0
     estimated_weeks: Optional[int] = None
     estimated_hours: Optional[float] = None
     tasks: Optional[list] = []
 
 class TemplateIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    project_type: Optional[str] = None
+    name: TextoNombre
+    description: Optional[TextoLargo] = None
+    project_type: Optional[TextoCodigo] = None
     estimated_weeks: Optional[int] = None
     estimated_hours: Optional[float] = None
     phases: Optional[List[TemplatePhaseIn]] = []

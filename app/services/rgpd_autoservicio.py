@@ -182,8 +182,10 @@ def _avisar_a_administradores(db: Session, org, tipo: GDPRRequestType) -> None:
     try:
         from app.services.notifications import notify_role
         from app.services.textos_de_salida import texto
-        notify_role(db, "admin", "system", texto("rgpd.aviso.titulo", "es"),
-                    texto("rgpd.aviso.nueva", "es", tipo=tipo.value), resource="gdpr_request",
+        from app.services.formato_regional import IDIOMA_DE_RESPALDO
+        # Respaldo en el idioma de la instalación; cada administrador lo recibe en el suyo (`aviso`).
+        notify_role(db, "admin", "system", texto("rgpd.aviso.titulo", IDIOMA_DE_RESPALDO),
+                    texto("rgpd.aviso.nueva", IDIOMA_DE_RESPALDO, tipo=tipo.value), resource="gdpr_request",
                     action_url="/settings/enterprise?tab=gdpr", organization_id=org,
                     aviso={"titulo": "rgpd.aviso.titulo", "cuerpo": "rgpd.aviso.nueva", "params": {"tipo": tipo.value}})
     except Exception:

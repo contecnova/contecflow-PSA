@@ -182,6 +182,8 @@ export interface Renovacion {
   days_to_deadline: number | null
   auto_renew: boolean
   annual_cost: number | null
+  /** La del contrato; null en licencias (= la de la empresa). */
+  currency: string | null
   total_seats: number | null
   billing_cycle: string | null
   owner_id: string | null

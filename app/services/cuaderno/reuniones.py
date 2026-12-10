@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.services.audit import audit_log
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
 
 
 def _p(texto: str) -> dict:
@@ -37,7 +38,8 @@ _TITULOS = {
 }
 
 
-def documento(reunion, idioma: str = "es") -> dict:
+def documento(reunion, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.reuniones.consultas import _json
     t = _TITULOS.get(idioma, _TITULOS[IDIOMA_DE_RESPALDO])
     contenido: list = []

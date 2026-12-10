@@ -179,6 +179,7 @@ obligatorio o si se queda en el valor de desarrollo. Las variables marcadas
 
 | Variable | ¿Obligatoria? | De dónde sale el valor y qué hacer |
 |---|---|---|
+| `API_TIMEOUT_LATIDO_WORKER`, `VIGIA_BUCLE_*`, `VIGIA_GC_UMBRAL_S`, `GC_CONGELAR_TRAS_ARRANQUE` (10-12-2026) | No (defecto correcto). | Latido de los workers de uvicorn (30 s) y vigía del bucle de eventos. Ver [§K](#k-workers-de-la-api-que-mueren-latido-de-uvicorn-y-vigía-del-bucle-10-12-2026-pendiente-67). El nuevo plazo aplica al recrear `api` (`docker compose --profile app up -d api`). |
 | `INBOUND_EMAIL_SECRET` | **Sí** en staging/producción (vacía o de menos de 24 caracteres → no arranca). Lo mismo vale para `WEBHOOK_SECRET`. | Genérala: `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Configura la pasarela de correo (Mailgun, SendGrid o Postmark) para que haga `POST /api/v1/sd/inbound-email` con la cabecera `X-Contecflow-Email-Secret: <valor>`, o `POST /api/v1/sd/multichannel/inbound/email` con `X-Inbound-Secret: <valor>` (o el campo `token` del cuerpo). Los dos usan el mismo secreto. Una organización puede tener su propio secreto con la credencial `webhooks.inbound_email_secret` (Configuración → Integraciones, o `PUT /api/v1/settings/integrations/webhooks/inbound_email_secret`). La organización se reconoce por su `SD_INBOUND_ADDRESS`. Si no hay secreto, la respuesta es 403. |
 | `METRICS_AUTH_TOKEN` | Solo si `METRICS_ENABLED=1`. | Genera un valor aleatorio y ponlo como `bearer_token` en el scrape de Prometheus. Si no hay token y el entorno no es `development`/`test`/`testing`, `/metrics` devuelve 401. Es un ajuste de plataforma: el superadmin también puede cambiarlo en caliente (grupo `observability`), y ese valor tiene prioridad sobre el del entorno. |
 | `STRIPE_WEBHOOK_SECRET` | Solo si se cobra con Stripe. | En Stripe, ve a Developers → Webhooks → *Add endpoint*. Pon la URL `https://<dominio>/api/v1/invoices/stripe/webhook` y elige los eventos `checkout.session.completed` y `checkout.session.async_payment_succeeded` (son los únicos que aplica `payments_service`). Copia el *Signing secret* (`whsec_…`). También se puede guardar como credencial `stripe.webhook_secret`. Sin secreto, el webhook responde 503. Si la firma no cuadra o tiene más de 300 s, responde 400. Para crear los enlaces de pago hace falta `STRIPE_SECRET_KEY`. |
@@ -449,6 +450,9 @@ dueño del esquema (`DATABASE_MIGRATIONS_URL`, o `DATABASE_URL` si no está).
 | 267 `historial_de_flujos_sin_variables` | PENDIENTE 19: en `workflow_executions.steps_log` los pasos de Terraform y Ansible guardaban la orden con los valores de `-var` y `--extra-vars` (credenciales) en claro; se sustituyen por `***` en la orden y, si aparecen, en `stdout`/`stderr`. **Cambia datos** (sin vuelta atrás: los valores no se guardan). | Rápida. |
 | 284 `almacen_s3_por_empresa` | PENDIENTE 52 ([ALMACENAMIENTO.md](ALMACENAMIENTO.md)): crea `almacenes_de_empresa` (modo `plataforma`/`propio`, cifrado en reposo y última prueba de conexión) y `almacen_migraciones` (migraciones de ficheros entre destinos con progreso y cursor). **Aditiva**: hasta que una empresa configure su destino, todo sigue en la plataforma. Deshacer: borra las dos tablas (antes, migrar de vuelta a la plataforma lo que esté en destinos propios). | Inmediata. |
 | 308 `sso_entra_id_app_y_portal` | PENDIENTE 63 [M4] ([integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md)): en `sso_configs` añade `ambito` (`app` por defecto: las configuraciones existentes no cambian), `entra_tenant_ids`, `oidc_client_certificate`, `confiar_mfa_del_idp` y `asignacion_de_clientes`; en `client_users`, `sso_subject` y `sso_config_id`. Sin datos que mover. **Ojo**: un proveedor Azure AD `common`/`organizations` sin `entra_tenant_ids` deja de admitir entradas. Deshacer real: quita las columnas. Idempotente. | Rápida (tablas pequeñas). |
+| 309 `punto_de_control_de_la_cadena` | PENDIENTE 71 (DECISIONES §11): tabla nueva `audit_chain_checkpoints` (una fila por empresa: hasta qué `seq` y con qué huella quedó verificada entera la cadena `audit_logs` por la verificación programada, resultado de la última y firma HMAC con el llavero). **Aditiva.** Deshacer: borra la tabla (el informe de cumplimiento vuelve a verificar la cadena entera hasta la siguiente verificación programada). | Rápida: tabla nueva. |
+| 310 `dinero_en_decimal` | PENDIENTE 69: las 14 columnas de dinero que seguían en coma flotante pasan a `NUMERIC(18, 2)` (`Money`), redondeadas a céntimos: `evm_snapshots.bac/pv/ev/ac`, `budgets.techo`, `budget_lines.salario_anual`, `supplier_contracts.committed_minimum/expenses_cap`, `supplier_statements.credits/bonus/adjustments/difference`, `alm_facturas_proveedor.difference`, `alm_uso_ajustes.ahorro_estimado`. PostgreSQL: un `ALTER TABLE ... ALTER COLUMN ... TYPE NUMERIC(18, 2) USING round(col::numeric, 2)` por tabla (reescribe la tabla con bloqueo exclusivo); SQLite: `batch_alter_table`. Deshacer: vuelven a `DOUBLE PRECISION` (el redondeo a céntimos no se deshace). Idempotente. | Rápida: tablas de instantáneas, presupuestos y subcontrata (la mayor, `evm_snapshots`: un punto por proyecto y día). |
+| 311 `paridad_del_esquema_en_postgresql` | PENDIENTE 62: cierra las 31 diferencias reales entre migraciones y modelos medidas en PostgreSQL. 10 claves ajenas se rehacen con el `ondelete` del modelo (9 de empresa → `CASCADE`, `alm_license_assignments.assigned_by` → `SET NULL`); se crean 8 que faltaban, todas `SET NULL` (`clients.department_id/area_id/cost_center_id/group_organization_id/business_owner_id/internal_rate_table_id`, `client_nps.respondent_user_id`, `uat_sessions.internal_signed_by`), poniendo antes a NULL las referencias a filas que ya no existen; `ai_meeting_user_prefs.bot_for_my_calendar` con defecto `true` (como el modelo); `uq_documentos_transcripciones_org_version` de índice único a restricción única. Solo PostgreSQL (en SQLite no hace nada). Idempotente; deshacer lo deja como estaba (las referencias puestas a NULL no vuelven). | Rápida: cada clave ajena valida su tabla una vez (`clients`, `client_nps`, `uat_sessions`, tablas de seguridad y ABAC). |
 
 **Destructivas desde la 214** (borran o reescriben tablas: haz la copia de seguridad antes y lee su
 fila): `216_retira_conector_ext` (irreversible), `218_retira_ask_data`, `223_retira_gestor_externo`
@@ -875,7 +879,7 @@ registra en el log; la pantalla de Actualizaciones sí muestra el error.
 
 **Versión instalada.** `ACTUALIZACIONES_DIR/instalada.json` (versión, ficheros e historial) tras la primera
 actualización; antes, `VERSION` del `.env` o la de fábrica (`VERSION_DE_FABRICA` en
-`app/services/actualizaciones/ajustes.py`, la misma para la API y para el anfitrión).
+`app/core/actualizaciones_ajustes.py`, la misma para la API y para el anfitrión).
 
 **Auditoría.** Cada consulta (`ACTUALIZACION_CONSULTA`, también si falla), propuesta, aprobación, rechazo, paso y
 resultado queda en la **cadena HMAC de la plataforma** (`audit_logs` sin empresa, recurso
@@ -969,3 +973,36 @@ Cada fase borra su contenedor, su red y sus volúmenes al acabar. Lo que quede d
 sincronización periódica (cada 5 min) cuando pasa `TICKET_PR_ORPHAN_MAX_AGE_MIN` (300 min; nunca menos de 245). A mano:
 `docker -H … ps -a --filter label=contecflow.ticket_pr=1`.
 
+
+## K. Workers de la API que «mueren»: latido de uvicorn y vigía del bucle (10-12-2026, PENDIENTE 67)
+
+**Síntoma.** En el log de `api`: `Waiting for child process [N]` / `Child process [N] died`; nginx da 502
+(`upstream prematurely closed connection`) a lo que atendía ese worker y cierra sus WebSocket.
+
+**Mecanismo (medido con uvicorn 0.54 en el contenedor).** El proceso padre manda un latido a cada worker y lo mata si
+no contesta en `--timeout-worker-healthcheck` segundos (uvicorn trae 5). El latido lo contesta un **hilo** del worker:
+
+- un bucle de eventos bloqueado por E/S (consulta síncrona, `time.sleep`) **no** mata al worker (suelta el GIL;
+  probado: 8 s dormido → 200), pero congela todas sus peticiones y WebSockets;
+- un worker que **retiene el GIL** más que el plazo **sí** muere (probado: regex de 5 s → `Child process died`). En
+  esta aplicación lo que más retiene el GIL es la recolección completa del GC: 1,5-2,0 s en reposo sobre los ~4,5
+  millones de objetos que deja el arranque;
+- un worker recién lanzado tampoco contesta mientras arranca (importar la app tarda 60-100 s en el Docker local; uno
+  murió a los 5 s del arranque de las 05:30:18).
+
+**Lo que hay ahora.**
+
+| Qué | Dónde | Ajuste |
+|---|---|---|
+| Plazo del latido: 30 s (antes 5) | `docker-compose.yml`, servicio `api` | `API_TIMEOUT_LATIDO_WORKER` |
+| `gc.freeze()` al acabar el arranque (recolección completa 1,48 s → 0,000 s; 0,055 s con 600.000 objetos nuevos) | `app/main.py` → `app/core/vigia_del_bucle.py` | `GC_CONGELAR_TRAS_ARRANQUE` |
+| Aviso `bucle de eventos bloqueado X s … lo bloquea:` con la pila del hilo del bucle mientras sigue parado, y `recuperado tras X s` | `app/core/vigia_del_bucle.py` | `VIGIA_BUCLE_ACTIVO`, `VIGIA_BUCLE_UMBRAL_S` (1 s), `VIGIA_BUCLE_INTERVALO_S` |
+| Volcado de `faulthandler` a stderr (pila de todos los hilos, funciona con el GIL retenido) si el bucle sigue parado | ídem | `VIGIA_BUCLE_VOLCADO_S` (3 s; **menor** que `API_TIMEOUT_LATIDO_WORKER`) |
+| Aviso `pausa del recolector (GC) de X s` | ídem | `VIGIA_GC_UMBRAL_S` (0,5 s) |
+| El pid de cada línea de log (`[pid]`), para cruzarlo con `Child process [N] died` | `app/main.py` | — |
+
+**Si vuelve a pasar.** `docker logs contecflow-api 2>&1 | grep -E "died|bucle de eventos|pausa del recolector|Thread 0x"`:
+el volcado (`Thread 0x… (most recent call first)`) y el aviso llevan la pila de lo que bloqueó, y el `[pid]` dice qué
+worker era. No subir `API_TIMEOUT_LATIDO_WORKER` para esconder un bloqueo: arreglar lo que diga la pila (una
+consulta síncrona en `async def` va al pool de hilos con `run_db`, `app/core/async_db.py`; vigilante
+`tests/test_bucle_de_eventos_p67.py`).

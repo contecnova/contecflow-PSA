@@ -37,6 +37,8 @@ from app.services import esign_service
 from app.core.errores import ErrorDeDominio
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.topes_de_texto import TextoId, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -73,16 +75,16 @@ def _set_esign_setting(db: Session, sujeto, key: str, value: str) -> None:
 # sobre daba 422 con un documento real y leerlo, 500 al validar la respuesta.
 
 class SignerIn(BaseModel):
-    name:          str
-    email:         str
+    name:          str = Field(max_length=largo_de_columna("esign_signers.name"))
+    email:         str = Field(max_length=largo_de_columna("esign_signers.email"))
     routing_order: int = 1
-    user_id:       Optional[str] = None
+    user_id:       Optional[str] = Field(None, max_length=largo_de_columna("esign_signers.user_id"))
 
 
 class EnvelopeCreate(BaseModel):
-    document_id:  str
-    subject:      str
-    message:      Optional[str] = None
+    document_id:  str = Field(max_length=largo_de_columna("esign_envelopes.document_id"))
+    subject:      str = Field(max_length=largo_de_columna("esign_envelopes.subject"))
+    message:      Optional[TextoLargo] = None
     provider:     ESignProvider = ESignProvider.manual
     signers:      List[SignerIn]
     expires_days: int = 7
@@ -226,12 +228,12 @@ def esign_stats(
 # ── E-firma provider configuration ───────────────────────────────────────────
 
 class ESignConfigIn(BaseModel):
-    docusign_integration_key: Optional[str] = None
-    docusign_secret_key:      Optional[str] = None
-    docusign_account_id:      Optional[str] = None
+    docusign_integration_key: Optional[TextoSecreto] = None
+    docusign_secret_key:      Optional[TextoSecreto] = None
+    docusign_account_id:      Optional[TextoId] = None
     docusign_base_url:        UrlHttpOpcional = None
-    adobe_sign_client_id:     Optional[str] = None
-    adobe_sign_client_secret: Optional[str] = None
+    adobe_sign_client_id:     Optional[TextoNombre] = None
+    adobe_sign_client_secret: Optional[TextoSecreto] = None
     adobe_sign_base_url:      UrlHttpOpcional = None
 
 

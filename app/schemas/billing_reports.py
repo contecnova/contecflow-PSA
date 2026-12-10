@@ -4,6 +4,8 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.config import settings
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoEmail, TextoLargo, TextoNombre, largo_de_columna
+from app.schemas._dinero import Dinero, Tarifa
 
 
 # ── Invoice output schemas (replaces _invoice_out dict) ───────────────────────
@@ -16,9 +18,9 @@ class InvoiceLineOut(BaseModel):
     description: str = Field(..., description="Descripción del concepto facturado")
     quantity: float = Field(..., description="Cantidad facturada")
     unit: Optional[str] = Field(default=None, description="Unidad de medida (horas, días, etc.)")
-    unit_price: float = Field(..., description="Precio unitario en euros")
+    unit_price: Dinero = Field(..., description="Precio unitario en euros")
     discount_pct: float = Field(..., description="Porcentaje de descuento aplicado")
-    amount: float = Field(..., description="Importe total de la línea en euros")
+    amount: Dinero = Field(..., description="Importe total de la línea en euros")
     source_type: Optional[str] = Field(default=None, description="Tipo de origen del concepto (imputación, milestone...)")
     source_ids: Optional[str] = Field(default=None, description="JSON con los ids de origen (imputaciones si es timesheet): la edición del borrador lo reenvía")
 
@@ -36,10 +38,10 @@ class InvoiceOut(BaseModel):
     client_email: Optional[str] = Field(default=None, description="Email de contacto del cliente")
     client_vat: Optional[str] = Field(default=None, description="NIF/CIF del cliente")
     client_address: Optional[str] = Field(default=None, description="Dirección postal del cliente")
-    subtotal: Optional[float] = Field(default=None, description="Subtotal de la factura en euros")
-    tax_rate: Optional[float] = Field(default=None, description="Tipo impositivo aplicado")
-    tax_amount: Optional[float] = Field(default=None, description="Importe de impuestos en euros")
-    total: Optional[float] = Field(default=None, description="Importe total de la factura en euros")
+    subtotal: Optional[Dinero] = Field(default=None, description="Subtotal de la factura en euros")
+    tax_rate: Optional[Tarifa] = Field(default=None, description="Tipo impositivo aplicado")
+    tax_amount: Optional[Dinero] = Field(default=None, description="Importe de impuestos en euros")
+    total: Optional[Dinero] = Field(default=None, description="Importe total de la factura en euros")
     currency: Optional[str] = Field(default=None, description="Moneda de la factura")
     issue_date: Optional[date] = Field(default=None, description="Fecha de emisión de la factura")
     due_date: Optional[date] = Field(default=None, description="Fecha de vencimiento de la factura")
@@ -61,18 +63,18 @@ class OkResponse(BaseModel):
 
 class InvoiceStatusOut(BaseModel):
     count: int = Field(..., description="Número de facturas en este estado")
-    total: float = Field(..., description="Importe total agregado en euros")
+    total: Dinero = Field(..., description="Importe total agregado en euros")
 
 
 class InvoiceSummaryOut(BaseModel):
     by_status: Dict[str, InvoiceStatusOut] = Field(..., description="Agregación de facturas por estado")
     currency: str = Field(default_factory=lambda: settings.DEFAULT_CURRENCY, description="Moneda de los totales: la de la empresa (DEFAULT_CURRENCY)")
-    total_invoiced: float = Field(..., description="Importe total facturado, en `currency`")
-    total_paid: float = Field(..., description="Importe total cobrado, en `currency`")
-    total_pending: float = Field(..., description="Importe pendiente de cobro, en `currency`")
+    total_invoiced: Dinero = Field(..., description="Importe total facturado, en `currency`")
+    total_paid: Dinero = Field(..., description="Importe total cobrado, en `currency`")
+    total_pending: Dinero = Field(..., description="Importe pendiente de cobro, en `currency`")
     overdue_count: int = Field(..., description="Número de facturas vencidas")
-    overdue_amount: float = Field(..., description="Importe vencido total, en `currency`")
-    sin_tipo_de_cambio: Dict[str, float] = Field(default_factory=dict,
+    overdue_amount: Dinero = Field(..., description="Importe vencido total, en `currency`")
+    sin_tipo_de_cambio: Dict[str, Dinero] = Field(default_factory=dict,
                                                  description="Importes sin tipo de cambio a `currency`, por moneda: no se suman")
 
 
@@ -312,7 +314,7 @@ class SmartMatchCandidateOut(BaseModel):
     role: Optional[str] = None
     department: Optional[str] = None
     job_title: Optional[str] = None
-    hourly_rate: float
+    hourly_rate: Tarifa
     weekly_capacity: float
     active_tasks: int
     matched_skills: List[str] = []
@@ -333,38 +335,38 @@ class SmartMatchOut(BaseModel):
 # ── Report ─────────────────────────────────────────────────────────────────────
 
 class InvoiceCreate(BaseModel):
-    project_id: Optional[str] = Field(default=None, description="ID del proyecto a facturar")
-    contract_id: Optional[str] = Field(default=None, description="ID del contrato asociado a la factura")
-    client_name: Optional[str] = Field(default=None, description="Nombre del cliente facturado")
-    client_address: Optional[str] = Field(default=None, description="Dirección postal del cliente")
-    client_vat: Optional[str] = Field(default=None, description="NIF/CIF del cliente")
-    client_email: Optional[str] = Field(default=None, description="Email de contacto del cliente")
+    project_id: Optional[str] = Field(default=None, description="ID del proyecto a facturar", max_length=largo_de_columna("invoices.project_id"))
+    contract_id: Optional[str] = Field(default=None, description="ID del contrato asociado a la factura", max_length=largo_de_columna("invoices.contract_id"))
+    client_name: Optional[str] = Field(default=None, description="Nombre del cliente facturado", max_length=largo_de_columna("invoices.client_name"))
+    client_address: Optional[TextoLargo] = Field(default=None, description="Dirección postal del cliente")
+    client_vat: Optional[str] = Field(default=None, description="NIF/CIF del cliente", max_length=largo_de_columna("invoices.client_vat"))
+    client_email: Optional[str] = Field(default=None, description="Email de contacto del cliente", max_length=largo_de_columna("invoices.client_email"))
     issue_date: date = Field(..., description="Fecha de emisión de la factura")
     due_date: Optional[date] = Field(default=None, description="Fecha de vencimiento de la factura")
     # 18-11-2026: sin valor, el servicio pone el IVA y la moneda de la empresa (antes, los globales del entorno).
-    tax_rate: Optional[float] = Field(default=None, description="Tipo impositivo aplicado; sin él, el de la empresa")
-    currency: Optional[str] = Field(default=None, description="Moneda de la factura; sin ella, la del proyecto o la de la empresa")
-    notes: Optional[str] = Field(default=None, description="Notas internas de la factura")
-    po_reference: Optional[str] = Field(default=None, description="Referencia de la orden de compra del cliente")
+    tax_rate: Optional[Tarifa] = Field(default=None, description="Tipo impositivo aplicado; sin él, el de la empresa")
+    currency: Optional[str] = Field(default=None, description="Moneda de la factura; sin ella, la del proyecto o la de la empresa", max_length=largo_de_columna("invoices.currency"))
+    notes: Optional[TextoLargo] = Field(default=None, description="Notas internas de la factura")
+    po_reference: Optional[str] = Field(default=None, description="Referencia de la orden de compra del cliente", max_length=largo_de_columna("invoices.po_reference"))
     period_from: Optional[date] = Field(default=None, description="Inicio del periodo facturado")
     period_to: Optional[date] = Field(default=None, description="Fin del periodo facturado")
     lines: List[dict] = Field(default=[], description="Líneas de la factura")
 
 
 class WorkflowCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    project_id: Optional[str] = None
+    name: str = Field(max_length=largo_de_columna("automation_workflows.name"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("automation_workflows.description"))
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("automation_workflows.project_id"))
     is_global: bool = False
-    trigger_type: str
+    trigger_type: str = Field(max_length=largo_de_columna("automation_workflows.trigger_type"))
     trigger_conditions: Optional[dict] = None
     steps: List[dict] = []
 
 
 class TemplateCreate(BaseModel):
-    name: str
-    description: Optional[str] = None
-    project_type: Optional[str] = None
+    name: TextoNombre
+    description: Optional[TextoLargo] = None
+    project_type: Optional[TextoCodigo] = None
     estimated_weeks: Optional[int] = None
     estimated_hours: Optional[float] = None
     phases: List[dict] = []
@@ -377,16 +379,16 @@ class TemplateCreate(BaseModel):
 
 
 class ScheduledReportCreate(BaseModel):
-    name: str
-    metric: Optional[str] = "hours_by_month"
-    frequency: str = "weekly"
-    recipients: List[str] = []
+    name: str = Field(max_length=largo_de_columna("scheduled_reports.name"))
+    metric: Optional[str] = Field("hours_by_month", max_length=largo_de_columna("scheduled_reports.metric"))
+    frequency: str = Field("weekly", max_length=largo_de_columna("scheduled_reports.frequency"))
+    recipients: List[TextoEmail] = []
     include_pdf: bool = True
-    filters_json: Optional[str] = "{}"
+    filters_json: Optional[TextoDocumento] = "{}"
     # Revisión 2026-11: el alta los ignoraba; sólo los aceptaba la edición.
-    report_type: Optional[str] = "custom"
+    report_type: Optional[str] = Field("custom", max_length=largo_de_columna("scheduled_reports.report_type"))
     include_narrative: bool = False
     day_of_week: Optional[int] = Field(None, ge=0, le=6)
     day_of_month: Optional[int] = Field(None, ge=1, le=31)
     send_hour: Optional[int] = Field(None, ge=0, le=23)
-    recipients_extra: List[str] = []
+    recipients_extra: List[TextoEmail] = []

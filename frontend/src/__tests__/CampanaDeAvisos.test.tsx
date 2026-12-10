@@ -16,14 +16,14 @@ const h = vi.hoisted(() => ({
   http: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
   alerts: { list: vi.fn(), read: vi.fn() },
   mentions: { mentions: vi.fn() },
-  ws: { oyente: null as null | ((m: unknown) => void), enVivo: false },
+  ws: { oyente: null as null | ((m: unknown, d: { primeroDeLaConexion: boolean }) => void), enVivo: false },
   veAlertas: false,
 }))
 
 vi.mock('../services/api/_core', () => ({ default: h.http, alertsApi: h.alerts }))
 vi.mock('../services/api', () => ({ default: h.http, alertsApi: h.alerts, mentionsApi: h.mentions }))
 vi.mock('../hooks/useAvisosEnVivo', () => ({
-  default: (_activo: boolean, cb?: (m: unknown) => void) => { h.ws.oyente = cb ?? null; return h.ws.enVivo },
+  default: (_activo: boolean, cb?: (m: unknown, d: { primeroDeLaConexion: boolean }) => void) => { h.ws.oyente = cb ?? null; return h.ws.enVivo },
 }))
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, loading: false, puede: () => h.veAlertas }),
@@ -37,7 +37,7 @@ vi.mock('../i18n/AppLangContext', () => {
 import CampanaDeAvisos from '../components/layout/CampanaDeAvisos'
 import NotificationsPage from '../pages/NotificationsPage'
 import useNotificationBadges from '../hooks/useNotificationBadges'
-import { textoDelContador } from '../components/avisos/BandejaDesplegable'
+import { textoDeContador } from '../components/ui/BotonConContador'
 
 const no404 = () => Promise.reject({ response: { status: 404 } })
 
@@ -131,7 +131,7 @@ describe('contador', () => {
     envolver(<CampanaDeAvisos />)
     await waitFor(() => expect(within(campana()).getByText('99+')).toBeInTheDocument())
     expect(campana()).toHaveAccessibleName('campana.sin_leer_otros|150')
-    expect(textoDelContador(99)).toBe('99')
+    expect(textoDeContador(99)).toBe('99')
   })
 
   it('un mensaje de avisos por el WebSocket vuelve a pedir el contador', async () => {
@@ -139,8 +139,26 @@ describe('contador', () => {
     envolver(<CampanaDeAvisos />)
     await waitFor(() => expect(h.http.get).toHaveBeenCalledTimes(1))
     servidor({ contador: 2 })
-    act(() => h.ws.oyente?.({ type: 'notifications', count: 2 }))
+    act(() => h.ws.oyente?.({ type: 'notifications', count: 2 }, { primeroDeLaConexion: false }))
     await waitFor(() => expect(campana()).toHaveAccessibleName('campana.sin_leer_otros|2'))
+  })
+
+  it('la foto inicial del WebSocket no repite unread-count ni /alerts recién pedidos (PENDIENTE 70)', async () => {
+    h.veAlertas = true
+    servidor({ contador: 1 })
+    envolver(<CampanaDeAvisos />)
+    await waitFor(() => expect(campana()).toHaveAccessibleName('campana.sin_leer_uno|1'))
+    const contador = () => h.http.get.mock.calls.filter(c => c[0] === '/enterprise/notifications/unread-count').length
+    expect(contador()).toBe(1)
+    expect(h.alerts.list).toHaveBeenCalledTimes(1)
+    act(() => h.ws.oyente?.({ type: 'notifications', count: 1 }, { primeroDeLaConexion: true }))
+    await new Promise(r => setTimeout(r, 50))
+    expect(contador()).toBe(1)
+    expect(h.alerts.list).toHaveBeenCalledTimes(1)
+    // Un cambio de verdad (no la foto inicial) sí vuelve a pedir los dos.
+    act(() => h.ws.oyente?.({ type: 'notifications', count: 2 }, { primeroDeLaConexion: false }))
+    await waitFor(() => expect(contador()).toBe(2))
+    await waitFor(() => expect(h.alerts.list).toHaveBeenCalledTimes(2))
   })
 })
 

@@ -264,7 +264,7 @@ def _politica_de_bloqueo(org_id: Optional[str] = None) -> tuple[int, int, int]:
         _fijar_contexto(db, org_id, "política de login global")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
         try:
             valor = tuple(max(1, get_runtime_int(db, k, org_id) or v) for k, v in zip(
-                ("LOGIN_MAX_ATTEMPTS", "LOGIN_ATTEMPT_WINDOW_SECONDS", "LOGIN_LOCKOUT_SECONDS"), valor))
+                ("LOGIN_MAX_ATTEMPTS", "LOGIN_ATTEMPT_WINDOW_SECONDS", "LOGIN_LOCKOUT_SECONDS"), valor, strict=False))
         finally:
             db.close()
     except Exception:

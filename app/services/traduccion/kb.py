@@ -85,12 +85,12 @@ def generar(db: Session, usuario, article_id: str, idiomas: Optional[list[str]] 
     for destino in destinos:
         rs = traducir(db, a.organization_id, [t for _, t in campos], destino, canal="kb", origen=origen,
                       user_id=usuario.id)
-        utiles = [r for (_, t), r in zip(campos, rs) if t.strip()]
+        utiles = [r for (_, t), r in zip(campos, rs, strict=False) if t.strip()]
         if not utiles or any(r.estado != TRADUCIDO for r in utiles):
             motivo = next((r.motivo for r in rs if r.estado != TRADUCIDO and r.motivo), "provider_error")
             fallos.append({"language": destino, "reason": motivo})
             continue
-        textos = {campo: (r.texto if r.estado == TRADUCIDO else t) for (campo, t), r in zip(campos, rs)}
+        textos = {campo: (r.texto if r.estado == TRADUCIDO else t) for (campo, t), r in zip(campos, rs, strict=False)}
         v = db.query(KBArticleTranslation).filter(KBArticleTranslation.article_id == a.id,
                                                   KBArticleTranslation.language == destino).first()
         if v is None:

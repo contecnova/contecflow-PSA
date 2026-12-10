@@ -15,7 +15,8 @@ from sqlalchemy.orm import Session
 from app.models.ai_providers import AIProvider
 from app.services.ai_provider_service.catalogo import PROVIDER_CATALOG
 from app.services.ai_provider_service.clientes import call_provider
-from app.services.ai_provider_service.resolucion import _disponible, get_default_provider
+from app.services.ai_provider_service.resolucion import (
+    _disponible, get_default_provider, orden_estable, por_ambito, proveedores_disponibles)
 from app.services.ai_provider_service.rutas import rutas_por_modulo
 from app.services.ai_provider_service.gobernanza import (
     _aplicar_guardrail_de_entrada,
@@ -39,6 +40,8 @@ def _try_fallback_providers(
     max_tokens: int,
     is_superadmin: bool,
     organization_id,
+    disponibles: list | None = None,
+    excluir=None,
 ) -> "tuple[AIProvider | None, dict | None]":
     """
     Try any available provider as fallback (provider-agnostic).
@@ -51,25 +54,20 @@ def _try_fallback_providers(
     actualizaba sus propios contadores aqui dentro, asi que los agregados por
     proveedor y `AIUsageLog` discrepaban justo para el trafico de respaldo — el
     coste contado en el proveedor y las filas del log sin poder agruparse por el.
-    """
-    # Get all available active providers
-    query = db.query(AIProvider).filter(
-        _disponible(db),
-        AIProvider.is_active == True,  # audit #36 soft-delete
-    )
 
-    # Orden de respaldo configurable (`priority`), estable por fecha.
-    query = query.order_by(AIProvider.priority.asc(), AIProvider.created_at.asc())
-    if organization_id:
-        # Try org-specific first, then shared
-        org_providers = query.filter(AIProvider.organization_id == organization_id).all()
-        shared_providers = query.filter(AIProvider.organization_id.is_(None)).all()
-        all_providers = org_providers + shared_providers
-    else:
-        # M44 (auditoría 22-11-2026): sin empresa (job, superadmin) solo los
-        # proveedores de plataforma; antes se probaban los de TODAS las empresas
-        # (con sus claves y su gasto).
-        all_providers = query.filter(AIProvider.organization_id.is_(None)).all()
+    10-12-2026: `disponibles` es la lista de `proveedores_disponibles` que `call_ai` ya pidió para el proveedor por
+    defecto (una consulta para todo, antes dos más aquí); `excluir` es el primario que acaba de fallar.
+    """
+    lista = disponibles if disponibles is not None else proveedores_disponibles(db, organization_id)
+    # Los de la empresa primero y luego los globales; dentro, el orden de respaldo configurable (`priority`),
+    # estable por fecha. M44 (auditoría 22-11-2026): sin empresa (job, superadmin) solo los de plataforma
+    # (`proveedores_disponibles` no trae los de otras empresas).
+    propios, globales = por_ambito(lista, organization_id)
+
+    def _clave(p):
+        return (p.priority if p.priority is not None else 0,) + orden_estable(p)
+
+    all_providers = [p for p in sorted(propios, key=_clave) + sorted(globales, key=_clave) if p is not excluir]
 
     # Try each provider in order
     for provider in all_providers:
@@ -168,14 +166,19 @@ def _try_fallback_providers(
 # llamada solo desde aqui, asi que el cambio de contrato esta contenido.
 
 
-def _seleccionar_proveedor(db: Session, provider_id, is_superadmin: bool, organization_id):
+def _seleccionar_proveedor(db: Session, provider_id, is_superadmin: bool, organization_id, disponibles=None):
     """El proveedor primario: el pedido explicitamente, o el de la organizacion.
 
     El filtro por `organization_id` cuando no es superadmin es lo que impide que
     un identificador adivinado sirva para usar el proveedor —y la clave— de otro
     cliente.
+
+    `disponibles` (de `call_ai`): devuelve la lista de `proveedores_disponibles`, pedida una vez por llamada.
     """
     if not provider_id:
+        if disponibles is not None and not is_superadmin:
+            return get_default_provider(db, is_superadmin=False, organization_id=organization_id,
+                                        disponibles=disponibles())
         return get_default_provider(
             db, is_superadmin=is_superadmin, organization_id=organization_id
         )
@@ -242,8 +245,30 @@ def es_aviso_de_ia(texto) -> bool:
     return isinstance(texto, str) and texto.lstrip().startswith("⚠️")
 
 
+class _DisponiblesDeLaLlamada:
+    """`proveedores_disponibles` pedida como mucho una vez por llamada a `call_ai` (10-12-2026).
+
+    Vive lo que dura la llamada: no se guarda en la sesión, así que un proveedor creado o editado después se ve en
+    la siguiente sin invalidar nada. Perezosa: con un proveedor explícito que responde no se consulta.
+    """
+
+    def __init__(self, db: Session, organization_id):
+        self._db, self._org, self._lista = db, organization_id, None
+
+    def __call__(self) -> list:
+        if self._lista is None:
+            self._lista = proveedores_disponibles(self._db, self._org)
+        return self._lista
+
+
+def _lista_para_el_respaldo(disponibles, excluir) -> dict:
+    """Los argumentos de `_try_fallback_providers` para reutilizar la lista de la llamada (sin ella, como antes)."""
+    return {"disponibles": disponibles(), "excluir": excluir} if disponibles is not None else {}
+
+
 def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_tokens,
-                         is_superadmin: bool, organization_id, con_respaldo: bool = True, temperature=None):
+                         is_superadmin: bool, organization_id, con_respaldo: bool = True, temperature=None,
+                         disponibles=None):
     """Llama al primario y, si falla, a cualquier otro disponible.
 
     Devuelve `(proveedor_que_respondio, resultado, error)`. El proveedor
@@ -286,7 +311,8 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
             if not con_respaldo:
                 return None, vacio, error_msg
             respaldo, result = _try_fallback_providers(
-                db, messages, system, max_tokens, is_superadmin, organization_id
+                db, messages, system, max_tokens, is_superadmin, organization_id,
+                **_lista_para_el_respaldo(disponibles, p),
             )
             if result:
                 return respaldo, result, None
@@ -307,7 +333,8 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
         return p, result, None
 
     respaldo, result = _try_fallback_providers(
-        db, messages, system, max_tokens, is_superadmin, organization_id
+        db, messages, system, max_tokens, is_superadmin, organization_id,
+        **_lista_para_el_respaldo(disponibles, None),
     )
     if result:
         return respaldo, result, None
@@ -396,12 +423,13 @@ def call_ai(
                         AIProvider.id == elegido.id, _disponible(db)).first()):
                 provider_id = elegido.id
         model = model or ruta.get("model")
-    p = _seleccionar_proveedor(db, provider_id, is_superadmin, organization_id)
+    disponibles = _DisponiblesDeLaLlamada(db, organization_id)
+    p = _seleccionar_proveedor(db, provider_id, is_superadmin, organization_id, disponibles)
 
     t0 = time.time()
     p, result, error_msg = _llamar_con_respaldo(
         db, p, messages, system, model, max_tokens, is_superadmin, organization_id,
-        con_respaldo=respaldo, temperature=temperature,
+        con_respaldo=respaldo, temperature=temperature, disponibles=disponibles,
     )
     latency = int((time.time() - t0) * 1000)
 

@@ -5,6 +5,7 @@ Support for timers, retroactive blocking, and alerts.
 from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, date
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
 
 
 # ── Timer Schemas ──────────────────────────────────────────────────────────
@@ -27,14 +28,14 @@ class TimerSessionOut(BaseModel):
 
 
 class TimerStartPayload(BaseModel):
-    task_id: Optional[str] = Field(None, description="ID de la tarea para la que se inicia el timer")
-    project_id: str = Field(..., description="ID del proyecto para el que se inicia el timer")
+    task_id: Optional[str] = Field(None, description="ID de la tarea para la que se inicia el timer", max_length=largo_de_columna("timer_sessions.task_id"))
+    project_id: str = Field(..., description="ID del proyecto para el que se inicia el timer", max_length=largo_de_columna("timer_sessions.project_id"))
 
 
 class TimerStopPayload(BaseModel):
-    description: Optional[str] = Field(None, description="Descripción del trabajo realizado durante el timer")
+    description: Optional[TextoLargo] = Field(None, description="Descripción del trabajo realizado durante el timer")
     is_billable: bool = Field(True, description="Indica si las horas serán facturables")
-    task_id: Optional[str] = Field(None, description="ID de la tarea final a la que imputar el tiempo")
+    task_id: Optional[str] = Field(None, description="ID de la tarea final a la que imputar el tiempo", max_length=largo_de_columna("imputations.task_id"))
     force_duplicate: bool = Field(False, description="Fuerza la creación aunque ya exista una imputación similar")
     # M31 (auditoría 22-11-2026): un cronómetro olvidado se para indicando las horas reales.
     hours: Optional[float] = Field(None, gt=0, le=24, description="Horas reales a imputar (como mucho, las medidas)")

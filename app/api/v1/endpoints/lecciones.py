@@ -13,59 +13,60 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.services import lecciones as svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
 
 router = APIRouter()
 
 
 class LeccionIn(BaseModel):
     titulo: Optional[str] = Field(None, max_length=300)
-    tipo: Optional[str] = None
+    tipo: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.tipo"))
     categoria: Optional[str] = Field(None, max_length=40)
-    severidad: Optional[str] = None
-    que_paso: Optional[str] = None
-    causa: Optional[str] = None
-    impacto: Optional[str] = None
-    recomendacion: Optional[str] = None
+    severidad: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.severidad"))
+    que_paso: Optional[TextoLargo] = None
+    causa: Optional[TextoLargo] = None
+    impacto: Optional[TextoLargo] = None
+    recomendacion: Optional[TextoLargo] = None
     etiquetas: Optional[str] = Field(None, max_length=500)
-    proyecto_id: Optional[str] = None
-    cliente_id: Optional[str] = None
+    proyecto_id: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.proyecto_id"))
+    cliente_id: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.cliente_id"))
     tipo_proyecto: Optional[str] = Field(None, max_length=30)
-    servicio_id: Optional[str] = None
-    ci_id: Optional[str] = None
-    origen_tipo: Optional[str] = None
+    servicio_id: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.servicio_id"))
+    ci_id: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.ci_id"))
+    origen_tipo: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.origen_tipo"))
     origen_id: Optional[str] = Field(None, max_length=64)
     enviar_a_revision: bool = False
 
 
 class EstadoIn(BaseModel):
-    estado: str
+    estado: str = Field(max_length=largo_de_columna("lecciones.estado"))
 
 
 class ValoracionIn(BaseModel):
-    contexto_tipo: str = Field(pattern="^(project|ticket|nuevo_proyecto)$")
+    contexto_tipo: str = Field(pattern="^(project|ticket|nuevo_proyecto)$", max_length=largo_de_columna("leccion_usos.contexto_tipo"))
     contexto_id: Optional[str] = Field(None, max_length=64)
-    valor: str = Field(pattern="^(util|aplicada|no_aplica)$")
+    valor: str = Field(pattern="^(util|aplicada|no_aplica)$", max_length=largo_de_columna("leccion_usos.valor"))
     nota: Optional[str] = Field(None, max_length=500)
 
 
 class NuevoProyectoIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=255)
     descripcion: Optional[str] = Field(None, max_length=4000)
-    cliente_id: Optional[str] = None
-    tipo_proyecto: Optional[str] = None
+    cliente_id: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.cliente_id"))
+    tipo_proyecto: Optional[str] = Field(None, max_length=largo_de_columna("lecciones.tipo_proyecto"))
     etiquetas: Optional[str] = Field(None, max_length=500)
 
 
 class AccionIn(BaseModel):
     descripcion: str = Field(min_length=3, max_length=4000)
-    responsable_id: Optional[str] = None
+    responsable_id: Optional[str] = Field(None, max_length=largo_de_columna("leccion_acciones.responsable_id"))
     fecha_limite: Optional[date] = None
 
 
 class AccionCambioIn(BaseModel):
-    estado: Optional[str] = None
+    estado: Optional[str] = Field(None, max_length=largo_de_columna("leccion_acciones.estado"))
     resultado: Optional[str] = Field(None, max_length=4000)
-    responsable_id: Optional[str] = None
+    responsable_id: Optional[str] = Field(None, max_length=largo_de_columna("leccion_acciones.responsable_id"))
     fecha_limite: Optional[date] = None
 
 

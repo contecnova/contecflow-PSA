@@ -93,8 +93,7 @@ def _filtrar_con_sesion(request: Request, org: str, cuerpo: bytes, donde: str) -
         fuera = set(rt.ids_excluidos(db, org, rt.ANALITICA))
         limpio, n = filtrar_cuerpo(cuerpo, fuera)
         if limpio is not None:
-            rt.registrar_exclusion(db, org, rt.ANALITICA, donde, n, unidad="filas")
-            db.commit()
+            rt.registrar_exclusion_y_confirmar(db, org, rt.ANALITICA, donde, n, unidad="filas")
         return limpio
     finally:
         generador.close()

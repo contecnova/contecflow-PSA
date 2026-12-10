@@ -38,6 +38,7 @@ from app.services.service_desk.change_impact_service import plan_guardado
 from app.core.deps import requiere_capacidad
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.tenancy import org_scoped_or_404
+from app.core.topes_de_texto import TextoCodigo, TextoId
 
 
 def _idioma(db: Session, current_user: User) -> str:
@@ -59,9 +60,9 @@ def _cambio_propio(db: Session, change_id: str, current_user: User) -> None:
 
 class WhatIfIn(BaseModel):
     downtime_minutes: Optional[int] = Field(None, ge=0, le=14400, description="Override downtime in minutes")
-    change_type: Optional[str] = Field(None, pattern="^(standard|normal|emergency)$", description="Override change type")
-    extra_ci_ids: list[str] = Field(default_factory=list, description="Additional CI IDs to add to affected set")
-    remove_ci_ids: list[str] = Field(default_factory=list, description="CI IDs to remove from affected set")
+    change_type: Optional[TextoCodigo] = Field(None, pattern="^(standard|normal|emergency)$", description="Override change type")
+    extra_ci_ids: list[TextoId] = Field(default_factory=list, description="Additional CI IDs to add to affected set")
+    remove_ci_ids: list[TextoId] = Field(default_factory=list, description="CI IDs to remove from affected set")
     scheduled_hour_utc: Optional[int] = Field(None, ge=0, le=23, description="Evaluate specific hour for window (0-23)")
     scheduled_dow: Optional[int] = Field(None, ge=0, le=6, description="Evaluate specific day-of-week (0=Monday)")
 

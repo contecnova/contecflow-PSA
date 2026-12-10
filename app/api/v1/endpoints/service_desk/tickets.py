@@ -55,6 +55,7 @@ from app.services.service_desk.semantic_feedback_service import (
     enqueue_profile_refresh, enqueue_reassign_feedback, enqueue_routing_outcome, enqueue_cierre_semantico,
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
 
@@ -246,7 +247,7 @@ def add_client_comment(
 
 
 class AprobacionIn(BaseModel):
-    decision: str = Field(..., pattern="^(approved|rejected)$")
+    decision: TextoCodigo = Field(..., pattern="^(approved|rejected)$")
     comment: Optional[str] = Field(None, max_length=4000)
 
 

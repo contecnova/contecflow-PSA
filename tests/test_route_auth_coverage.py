@@ -78,6 +78,15 @@ PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     ("GET", "/api/v1/auth/sso/providers"): "lista de IdP para pintar el botón de login",
     ("POST", "/api/v1/auth/sso/{config_id}/callback"): "callback del IdP",
     ("POST", "/api/v1/portal/auth/login"): "emite el token de portal",
+    # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 63 [M4]: SSO con Entra ID u otro OIDC en la app y el portal).
+    # El cierre devuelve solo la URL pública `end_session_endpoint` del IdP; `post_logout_redirect_uri` tiene que ser
+    # un origen permitido (400 si no) y lleva límite SSO_RATE_LIMIT. Las del portal repiten los controles de la app
+    # (state firmado de un solo uso, PKCE, nonce, JWKS) con proveedores de ámbito «portal» y la cookie del portal.
+    ("GET", "/api/v1/auth/sso/{config_id}/logout"): "URL de cierre del IdP (sin secretos); redirect solo a orígenes permitidos; límite SSO",
+    ("GET", "/api/v1/portal/auth/sso/providers"): "lista de IdP del portal para pintar el botón de login (por dominio)",
+    ("GET", "/api/v1/portal/auth/sso/{config_id}/authorize"): "redirección al IdP del portal (state firmado, PKCE, nonce)",
+    ("POST", "/api/v1/portal/auth/sso/{config_id}/callback"): "callback del IdP del portal: state de un solo uso, PKCE, firma JWKS, aud/iss/tid",
+    ("GET", "/api/v1/portal/auth/sso/{config_id}/logout"): "URL de cierre del IdP del portal; redirect solo a orígenes permitidos; límite SSO",
     ("POST", "/api/v1/portal/auth/logout"): "revoca sesión de portal",
     # ── OAuth2 como proveedor (developer portal) ─────────────────────────────
     ("POST", "/api/v1/developer/token"): "token endpoint OAuth2: autentica por client_credentials",
@@ -121,6 +130,9 @@ PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/webhooks/meetings/recall/{org_id}"): "firma Svix (webhook-signature) del proveedor de bots",
     ("POST", "/api/v1/webhooks/meetings/zoom/{org_id}"): "firma x-zm-signature de Zoom (HMAC, ventana de 5 min)",
     ("POST", "/api/v1/webhooks/meetings/teams/{org_id}"): "clientState de Microsoft Graph (compare_digest)",
+    # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 51): aviso del egress de LiveKit, JWT HS256 verificado con
+    # las credenciales de la empresa del {org_id} (401 `portal_grabacion_firma_no_valida`); idempotente por id externo.
+    ("POST", "/api/v1/webhooks/livekit-egress/{org_id}"): "firma JWT HS256 de LiveKit con la clave de esa empresa (401 si no cuadra)",
     # ── Enlaces de capacidad: el token de la URL ES la credencial ────────────
     ("GET", "/api/v1/forms/public/{token}"): "formulario público por token",
     ("POST", "/api/v1/forms/public/{token}/submit"): "envío de formulario público por token",
@@ -154,6 +166,10 @@ PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/firmas"): _ENLACE_AUDITORIAS,
     ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/enviar"): _ENLACE_AUDITORIAS,
     ("GET", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/imagenes/{document_id}"): _ENLACE_AUDITORIAS,
+    # 10-12-2026 (PENDIENTE 62, tras fusionar PENDIENTE 37): copia de lo hecho sin conexión por el auditor externo;
+    # mismo token + sesión del código, alcance de la auditoría (auditoria_del_alcance) y límite por IP.
+    ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias"): _ENLACE_AUDITORIAS,
+    ("POST", "/api/v1/auditorias/externo/{token}/auditorias/{auditoria_id}/sin-conexion/copias/{copia_id}/ficheros"): _ENLACE_AUDITORIAS,
     # El chat IA del portal ya NO está aquí: desde la auditoría 2026-08 §6 exige
     # Depends(get_current_portal_client) y tiene rate limit, así que lo cubre el
     # camino normal de este test.

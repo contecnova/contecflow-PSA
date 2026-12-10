@@ -269,7 +269,7 @@ def _comprobar_funcion(exp, nodo) -> None:
 
 
 def _comprobar_nodos(exp, raiz) -> None:
-    """Recorre TODO el árbol: operaciones denegadas, comentarios y funciones, por ese orden en cada nodo."""
+    """Recorre todo el árbol: operaciones denegadas, comentarios y funciones, por ese orden en cada nodo."""
     denegados = _tipos_denegados(exp)
     for nodo in raiz.walk():
         nodo = nodo[0] if isinstance(nodo, tuple) else nodo

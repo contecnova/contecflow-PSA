@@ -133,6 +133,11 @@ EXCEPCIONES: dict[str, str] = {
                                       "para el auditor técnico)",
     # Prompts del modelo de IA.
     "app/services/cuaderno/ia.py": "instrucciones del modelo de IA (prompt)",
+    # 10-12-2026 (punto 62 de la lista): prompts nuevos (visión, punto 50; PIR con IA, 09-12-2026) y el ejecutor de
+    # actualizaciones del anfitrión (punto 53), que corre sin la aplicación ni su catálogo de textos.
+    "app/services/conocimiento/vision.py": "instrucción del modelo de visión (prompt)",
+    "app/services/pir/ia.py": "contexto del prompt del modelo de IA (el cambio o proyecto de origen)",
+    "app/services/actualizaciones/ejecutor.py": "diario técnico del ejecutor del anfitrión (solo biblioteca estándar, sin catálogo de textos)",
     "app/services/analitica/pregunta/verificacion.py": "fallos explicados al modelo de IA (prompt)",
 }
 #: (fichero, comienzo del literal) -> motivo.

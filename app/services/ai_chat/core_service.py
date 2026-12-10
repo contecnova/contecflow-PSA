@@ -123,7 +123,7 @@ def citas_del_indice(db: Session, user, mensaje: str) -> dict:
             return vacio
         citas = [r.cita(n, aj.extracto) for n, r in enumerate(resultados, start=1)]
         bloques = "\n\n".join(f"[{c['n']}] «{c.get('titulo') or c['fuente']}»\n{r.texto[:1200]}"
-                               for c, r in zip(citas, resultados))
+                               for c, r in zip(citas, resultados, strict=False))
         prompt = ("\n\nFRAGMENTOS DEL ÍNDICE COMÚN (documentos, wiki, lecciones, cuaderno) que la persona puede "
                   "leer. Si los usas, cita su número entre corchetes, p. ej. [1]. No inventes números:\n\n" + bloques)
         return {"prompt": prompt, "citas": citas}

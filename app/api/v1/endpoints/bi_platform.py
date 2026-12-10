@@ -18,6 +18,7 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.services import bi_platform_service as svc
 from app.core.codigos_de_error import error_http, desde_valor
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
 
@@ -42,8 +43,8 @@ class AccessAuditIn(BaseModel):
 class FieldSensitivityIn(BaseModel):
     dataset_id: str = Field(..., min_length=1, max_length=120)
     field_name: str = Field(..., min_length=1, max_length=120)
-    sensitivity_level: str = Field(..., pattern="^(public|internal|confidential|restricted)$")
-    pii_types: Optional[list[str]] = Field(default_factory=list)
+    sensitivity_level: TextoCodigo = Field(..., pattern="^(public|internal|confidential|restricted)$")
+    pii_types: Optional[list[TextoCodigo]] = Field(default_factory=list)
     requires_approval: bool = False
 
 

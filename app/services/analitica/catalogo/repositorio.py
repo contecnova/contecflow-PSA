@@ -22,6 +22,7 @@ from app.models.analitica import (
 )
 from app.services.analitica.ajustes import cargar, texto, volcar
 from app.services.analitica.catalogo.esquema import Columna, Entidad, Esquema, Relacion
+from app.services.formato_regional import idioma_en_curso
 
 _RANGO = {s: i for i, s in enumerate(SENSIBILIDADES)}
 
@@ -72,7 +73,8 @@ def esquema_de(db: Session, org: str) -> Esquema:
 
 # ── Serialización ─────────────────────────────────────────────────────────────
 
-def serializar_entidad(e: AnaliticaEntidad, columnas: Optional[list] = None, idioma: str = "es") -> dict:
+def serializar_entidad(e: AnaliticaEntidad, columnas: Optional[list] = None, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     datos = {"id": e.id, "clave": e.clave, "vista": e.vista, "etiqueta": texto(e.etiqueta_i18n, idioma),
              "etiqueta_i18n": cargar(e.etiqueta_i18n, {}), "descripcion": texto(e.descripcion_i18n, idioma),
              "descripcion_i18n": cargar(e.descripcion_i18n, {}), "columna_fecha": e.columna_fecha,
@@ -84,7 +86,8 @@ def serializar_entidad(e: AnaliticaEntidad, columnas: Optional[list] = None, idi
     return datos
 
 
-def serializar_columna(c: AnaliticaColumna, idioma: str = "es") -> dict:
+def serializar_columna(c: AnaliticaColumna, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     return {"id": c.id, "columna": c.columna, "tipo": c.tipo, "etiqueta": texto(c.etiqueta_i18n, idioma),
             "etiqueta_i18n": cargar(c.etiqueta_i18n, {}), "descripcion_i18n": cargar(c.descripcion_i18n, {}),
             "value_map": cargar(c.value_map, {}), "unidad": c.unidad, "sinonimos": cargar(c.sinonimos, []),
@@ -92,7 +95,8 @@ def serializar_columna(c: AnaliticaColumna, idioma: str = "es") -> dict:
             "origen": c.origen}
 
 
-def listar_entidades(db: Session, org: str, idioma: str = "es", con_columnas: bool = True) -> list[dict]:
+def listar_entidades(db: Session, org: str, idioma: Optional[str] = None, con_columnas: bool = True) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.catalogo.semilla import asegurar
     asegurar(db, org)
     entidades = (db.query(AnaliticaEntidad).filter(AnaliticaEntidad.organization_id == org)
@@ -217,13 +221,15 @@ def editar_columna(db: Session, usuario, org: str, clave: str, columna: str, dat
 
 # ── Glosario ─────────────────────────────────────────────────────────────────
 
-def serializar_termino(g: AnaliticaGlosario, idioma: str = "es") -> dict:
+def serializar_termino(g: AnaliticaGlosario, idioma: Optional[str] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     return {"id": g.id, "termino": g.termino, "definicion": texto(g.definicion_i18n, idioma),
             "definicion_i18n": cargar(g.definicion_i18n, {}), "alias": cargar(g.alias, []),
             "entidad_id": g.entidad_id, "metrica_clave": g.metrica_clave, "origen": g.origen}
 
 
-def listar_glosario(db: Session, org: str, idioma: str = "es") -> list[dict]:
+def listar_glosario(db: Session, org: str, idioma: Optional[str] = None) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     return [serializar_termino(g, idioma) for g in db.query(AnaliticaGlosario)
             .filter(AnaliticaGlosario.organization_id == org).order_by(AnaliticaGlosario.termino)]
 

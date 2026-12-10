@@ -214,4 +214,4 @@ _EXTERNOS = {
         "<p>{marca} 请您在 {fecha} 前完成自我评估 <b>{ref}</b>。</p><p><a href=\"{url}\">打开门户</a></p>"),
 }
 for _clave, _textos in _EXTERNOS.items():
-    TEXTOS_AUDITORIAS[_clave] = dict(zip(_IDIOMAS_DEL_PORTAL, _textos))
+    TEXTOS_AUDITORIAS[_clave] = dict(zip(_IDIOMAS_DEL_PORTAL, _textos, strict=False))

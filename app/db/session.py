@@ -338,6 +338,7 @@ def _modelos_de_tablas_planas(statement) -> list:
         clave = None if clave is None else clave.key
         hash(clave)
     except Exception:  # noqa: BLE001 — sentencia sin clave de caché: se recorre siempre
+        logging.getLogger(__name__).debug("session: sentencia sin clave de caché; se recorre sin memo", exc_info=True)
         clave = None
     if clave is not None and clave in _PLANAS_POR_CLAVE:
         return _PLANAS_POR_CLAVE[clave]

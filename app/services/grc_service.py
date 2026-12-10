@@ -157,8 +157,9 @@ def ensure_matrix_covers_all_modules(db: Session, default_matrix: dict, fastapi_
     por_modulo = discover_module_actions(fastapi_app)
     roles = list(default_matrix.keys())
     with sin_filtro_de_tenant(db):
-        existentes = {(r.role, r.module, r.action) for r in
-                      _globales(db).with_entities(RolePermission.role, RolePermission.module, RolePermission.action)}
+        ids_por_celda = {(r.role, r.module, r.action): r.id for r in _globales(db).with_entities(
+            RolePermission.id, RolePermission.role, RolePermission.module, RolePermission.action)}
+        existentes = set(ids_por_celda)
         nuevas = []
         for modulo, acciones in por_modulo.items():
             for rol in roles:
@@ -177,9 +178,11 @@ def ensure_matrix_covers_all_modules(db: Session, default_matrix: dict, fastapi_
         # excepciones de una empresa no se tocan (la ruta las filtra al leer).
         muertas = [(r, m, a) for (r, m, a) in existentes
                    if r not in roles or a not in por_modulo.get(m, ())]
-        for r, m, a in muertas:
-            _globales(db).filter(RolePermission.role == r, RolePermission.module == m,
-                                 RolePermission.action == a).delete(synchronize_session=False)
+        # 10-12-2026: un solo DELETE por ids (antes uno por casilla: 133 consultas al abrir la matriz recién
+        # sembrada, `GET /grc/permissions` con 145 consultas en tests/test_tope_de_consultas_por_ruta.py).
+        ids_muertas = [ids_por_celda[c] for c in muertas]
+        for i in range(0, len(ids_muertas), 500):   # trozos: tope de parámetros de SQLite
+            _globales(db).filter(RolePermission.id.in_(ids_muertas[i:i + 500])).delete(synchronize_session=False)
         if nuevas or muertas:
             # PENDIENTE 55 [A2]: la sincronización de la matriz global deja rastro en la cadena (antes, ninguno).
             from app.services.audit import audit_log

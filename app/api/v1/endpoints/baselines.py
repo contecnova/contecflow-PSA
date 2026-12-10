@@ -25,13 +25,14 @@ from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services import baselines_service as svc
+from app.core.topes_de_texto import TextoLargo
 
 router = APIRouter()
 
 
 class BaselineCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=100)
-    description: Optional[str] = None
+    description: Optional[TextoLargo] = None
     is_initial: bool = False
     # Rev. 173: la primera de un proyecto es la vigente; las demás, si se pide.
     make_current: Optional[bool] = None

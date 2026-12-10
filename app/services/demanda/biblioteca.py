@@ -27,6 +27,7 @@ from app.core.codigos_de_error import error
 from app.services.demanda import definicion as D
 from app.services.demanda.plantillas import _campo, _opcion, _t
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
 
 FORMATO = "contecflow-demand-flow/v1"
 
@@ -279,7 +280,8 @@ PLANTILLAS: dict[str, tuple[dict, dict, Optional[Callable]]] = {
 }
 
 
-def listar(idioma: str = "es") -> list[dict]:
+def listar(idioma: Optional[str] = None) -> list[dict]:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     return [{"key": k, "name": D.nombre(n, idioma), "description": D.nombre(d, idioma), "name_i18n": n}
             for k, (n, d, _c) in PLANTILLAS.items()]
 

@@ -6,14 +6,16 @@ from pydantic import BaseModel, Field, field_validator
 from app.schemas.projects import ProjectSummary
 from app.schemas.tasks import TaskOut
 from app.schemas.users import UserPublic
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from app.schemas._dinero import Dinero
 
 
 class ImputationCreate(BaseModel):
-    task_id: Optional[str] = Field(default=None, description="ID de la tarea asociada a la imputación")
-    project_id: str = Field(..., description="ID del proyecto al que se imputan las horas")
+    task_id: Optional[str] = Field(default=None, description="ID de la tarea asociada a la imputación", max_length=largo_de_columna("imputations.task_id"))
+    project_id: str = Field(..., description="ID del proyecto al que se imputan las horas", max_length=largo_de_columna("imputations.project_id"))
     date: _date = Field(..., description="Fecha de la imputación")
     hours: float = Field(..., gt=0, le=24, description="Horas imputadas (mayor que 0 y máximo 24)")
-    description: Optional[str] = Field(default=None, description="Descripción del trabajo imputado")
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción del trabajo imputado")
     is_billable: bool = Field(default=False, description="Indica si la imputación es facturable")
     force_duplicate: bool = Field(default=False, description="Fuerza la creación aunque ya exista una imputación similar")
 
@@ -25,7 +27,7 @@ class ImputationCreate(BaseModel):
 
 class ImputationUpdate(BaseModel):
     hours: Optional[float] = Field(None, gt=0, le=24, description="Horas (debe ser positivo, max 24)")
-    description: Optional[str] = Field(default=None, description="Descripción del trabajo imputado")
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción del trabajo imputado")
     is_billable: Optional[bool] = Field(default=None, description="Indica si la imputación es facturable")
 
 
@@ -36,7 +38,7 @@ class ImputationOut(BaseModel):
     project: Optional[ProjectSummary] = Field(default=None, description="Resumen del proyecto asociado")
     date: _date = Field(..., description="Fecha de la imputación")
     hours: float = Field(..., description="Horas imputadas")
-    cost_amount: Optional[float] = Field(default=None, description="Coste calculado de la imputación en euros")
+    cost_amount: Optional[Dinero] = Field(default=None, description="Coste calculado de la imputación en euros")
     description: Optional[str] = Field(default=None, description="Descripción del trabajo imputado")
     is_billable: bool = Field(..., description="Indica si la imputación es facturable")
     is_approved: bool = Field(..., description="Indica si la imputación ha sido aprobada")

@@ -13,7 +13,7 @@ Núcleo del determinismo (docs/MOTOR_ANALITICO.md §4):
   desarrollo), así que el número es el mismo en los dos motores del enrutador (D1).
 
 El SQL compilado referencia las vistas `ana_v_*` SIN filtro de empresa: lo añade
-`sql/politica.py`, por la que pasa TODO SQL antes de ejecutarse (compilado o libre).
+`sql/politica.py`, por la que pasa todo SQL antes de ejecutarse (compilado o libre).
 
 Ids nunca al usuario (30-11-2026): una dimensión que es un id técnico (el `id` de su entidad
 o el origen de una relación n:1, p. ej. `proyecto_id`) se AGRUPA por el id (dos proyectos con
@@ -34,6 +34,7 @@ from typing import Any, Optional
 
 from app.services.analitica.catalogo.esquema import Esquema
 from app.services.analitica.metricas.modelo import DefinicionMetrica, MetricQuery
+from app.services.formato_regional import idioma_en_curso
 
 _LIMITE_POR_DEFECTO = 1000
 
@@ -210,11 +211,11 @@ class _Compilacion:
         ref = (referencia or "").strip()
         ent_clave, _, col = ref.rpartition(".")
         ent = self.esquema.entidad(ent_clave) if ent_clave else self.base
-        _check(ent is not None, f"{que} '{referencia}': la entidad '{ent_clave}' no existe")
-        assert ent is not None
+        if ent is None:
+            raise _fallo(f"{que} '{referencia}': la entidad '{ent_clave}' no existe")
         columna = ent.columna(col)
-        _check(columna is not None, f"{que} '{referencia}': la entidad '{ent.clave}' no tiene la columna '{col}'")
-        assert columna is not None
+        if columna is None:
+            raise _fallo(f"{que} '{referencia}': la entidad '{ent.clave}' no tiene la columna '{col}'")
         if ent.clave != self.base.clave:
             self._exigir_camino(ent, referencia, que)
             self._unir_despues(ent.clave)
@@ -240,9 +241,8 @@ class _Proyeccion:
 def _base_de(definicion: DefinicionMetrica, esquema: Esquema):
     _check(definicion.tipo == "declarativa", f"la métrica '{definicion.clave}' es calculada: no se compila")
     base = esquema.entidad(definicion.entidad_base or "")
-    _check(base is not None and base.activa,
-           f"la entidad base '{definicion.entidad_base}' de '{definicion.clave}' no existe o está inactiva")
-    assert base is not None
+    if base is None or not base.activa:
+        raise _fallo(f"la entidad base '{definicion.entidad_base}' de '{definicion.clave}' no existe o está inactiva")
     return base
 
 
@@ -456,8 +456,9 @@ def compilar(definicion: DefinicionMetrica, consulta: MetricQuery, esquema: Esqu
                          uniones=describir(saltos_hechos), ventana=ventana)
 
 
-def catalogo_para_prompt(metricas: list, idioma: str = "es") -> str:
+def catalogo_para_prompt(metricas: list, idioma: Optional[str] = None) -> str:
     """Lo que el modelo puede ELEGIR (F2): nombre, para qué sirve y dimensiones. Nunca la expresión."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.analitica.ajustes import cargar, texto
     lineas = ["## Métricas disponibles (elige UNA por su clave; el sistema compone el SQL)"]
     for m in sorted(metricas, key=lambda x: x.clave):

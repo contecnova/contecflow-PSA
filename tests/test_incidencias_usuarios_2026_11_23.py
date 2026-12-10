@@ -80,11 +80,13 @@ def test_5_la_fila_de_preferencias_no_congela_el_castellano(db):
 
 
 def test_5_constantes_del_frontend():
+    # PENDIENTE 64: el literal vive solo en `cadenaDeIdioma.ts`; el portal y la aplicación lo toman de ahí.
     portal = (FRONT / "i18n" / "portalTranslations.ts").read_text(encoding="utf-8")
-    assert "export const IDIOMA_POR_DEFECTO: PortalLangCode = 'en'" in portal
+    assert "export const IDIOMA_POR_DEFECTO = IDIOMA_DE_RESPALDO as PortalLangCode" in portal
     assert "export const IDIOMA_FUENTE: PortalLangCode = 'es'" in portal
     app = (FRONT / "i18n" / "appTranslations.ts").read_text(encoding="utf-8")
-    assert "export const IDIOMA_DE_RESPALDO = 'en'" in app
+    assert "export { IDIOMA_DE_RESPALDO }" in app
+    assert "export const IDIOMA_DE_RESPALDO = 'en'" in (FRONT / "i18n" / "cadenaDeIdioma.ts").read_text(encoding="utf-8")
 
 
 # ── 7: el portal identifica al cliente con TENANT_SESION_SIN_CONTEXTO=cerrar ─

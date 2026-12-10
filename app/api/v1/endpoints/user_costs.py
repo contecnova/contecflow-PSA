@@ -33,27 +33,29 @@ from app.models.user import User
 from app.core.responses import APIListResponse, APIResponse
 import app.services.cost_service as svc
 from app.services.presets_de_pais import actualizar_preset_de_pais
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
+from pydantic import Field
 
 router = APIRouter(tags=["User Costs"])
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 class CountryPresetIn(BaseModel):
-    country_code: str
-    country_name: str
-    currency: Optional[str] = None  # 18-11-2026: sin valor, la moneda de la empresa
+    country_code: str = Field(max_length=largo_de_columna("country_employer_costs.country_code"))
+    country_name: str = Field(max_length=largo_de_columna("country_employer_costs.country_name"))
+    currency: Optional[str] = Field(None, max_length=largo_de_columna("country_employer_costs.currency"))  # 18-11-2026: sin valor, la moneda de la empresa
     # Sin valor: los por defecto de la empresa (`costes_por_defecto`).
     employer_cost_pct: Optional[float] = None
     productive_hours_year: Optional[float] = None
-    notes: Optional[str] = None
+    notes: Optional[TextoLargo] = None
 
 
 class CountryPresetUpdate(BaseModel):
-    country_name: Optional[str] = None
-    currency: Optional[str] = None
+    country_name: Optional[TextoNombre] = None
+    currency: Optional[TextoCodigo] = None
     employer_cost_pct: Optional[float] = None
     productive_hours_year: Optional[float] = None
-    notes: Optional[str] = None
+    notes: Optional[TextoLargo] = None
 
 
 class ProfileIn(BaseModel):
@@ -62,9 +64,9 @@ class ProfileIn(BaseModel):
     employer_cost_pct: Optional[float] = None
     extra_annual_costs: float = 0.0
     productive_hours_year: Optional[float] = None
-    country_code: Optional[str] = None
-    currency: Optional[str] = None  # 18-11-2026: sin valor, la moneda de la empresa (create_profile)
-    notes: Optional[str] = None
+    country_code: Optional[str] = Field(None, max_length=largo_de_columna("user_cost_profiles.country_code"))
+    currency: Optional[str] = Field(None, max_length=largo_de_columna("user_cost_profiles.currency"))  # 18-11-2026: sin valor, la moneda de la empresa (create_profile)
+    notes: Optional[TextoLargo] = None
 
 
 class ProfileUpdate(BaseModel):
@@ -74,9 +76,9 @@ class ProfileUpdate(BaseModel):
     employer_cost_pct: Optional[float] = None
     extra_annual_costs: Optional[float] = None
     productive_hours_year: Optional[float] = None
-    country_code: Optional[str] = None
-    currency: Optional[str] = None
-    notes: Optional[str] = None
+    country_code: Optional[str] = Field(None, max_length=largo_de_columna("user_cost_profiles.country_code"))
+    currency: Optional[str] = Field(None, max_length=largo_de_columna("user_cost_profiles.currency"))
+    notes: Optional[TextoLargo] = None
 
 
 class PreviewIn(BaseModel):

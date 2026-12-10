@@ -29,14 +29,16 @@ from app.services.analitica.gobierno import auditoria
 from app.services.analitica.gobierno.alcance import capacidades
 from app.services.analitica.metricas import gobierno
 from app.services.analitica.metricas.modelo import MetricQuery
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
+from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
 
 router = APIRouter()
 
 
 def _idioma(request: Request) -> str:
-    valor = (request.headers.get("x-idioma") or request.headers.get("accept-language") or IDIOMA_DE_RESPALDO)[:2].lower()
-    return valor if valor in ("es", "en", "zh") else IDIOMA_DE_RESPALDO
+    """El de la petición (`X-Idioma` → `Accept-Language`) entre los de operador; si no, la cadena (PENDIENTE 64)."""
+    return idioma_en_curso(admitidos=IDIOMAS_DE_OPERADOR)
 
 
 def _org(org_id: Optional[str] = Query(None, max_length=64),
@@ -75,7 +77,7 @@ class MetricaIn(BaseModel):
     categoria: Optional[str] = Field(None, max_length=60)
     expresion: Optional[str] = Field(None, max_length=4000)
     entidad_base: Optional[str] = Field(None, max_length=60)
-    dimensiones: Optional[list[str]] = None
+    dimensiones: Optional[list[TextoNombre]] = None
     filtros_defecto: Optional[dict[str, Any]] = None
     grano: Optional[str] = Field(None, max_length=20)
     grafico_defecto: Optional[str] = Field(None, max_length=30)
@@ -94,7 +96,7 @@ class ColumnaIn(BaseModel):
     descripcion_i18n: Optional[dict[str, str]] = None
     value_map: Optional[dict[str, Any]] = None
     unidad: Optional[str] = Field(None, max_length=30)
-    sinonimos: Optional[list[str]] = None
+    sinonimos: Optional[list[TextoNombre]] = None
     sensibilidad: Optional[Literal["publica", "interna", "personal", "salarial"]] = None
     capacidad_requerida: Optional[str] = Field(None, max_length=80)
     visible: Optional[bool] = None
@@ -103,7 +105,7 @@ class ColumnaIn(BaseModel):
 class TerminoIn(BaseModel):
     termino: Optional[str] = Field(None, max_length=200)
     definicion_i18n: Optional[dict[str, str]] = None
-    alias: Optional[list[str]] = None
+    alias: Optional[list[TextoCodigo]] = None
     entidad: Optional[str] = Field(None, max_length=60)
     metrica_clave: Optional[str] = Field(None, max_length=80)
 
@@ -329,7 +331,7 @@ class PreguntaIn(BaseModel):
     pregunta: str = Field(min_length=1, max_length=4000)
     conversacion_id: Optional[str] = Field(None, max_length=36)
     #: Opciones elegidas tras una aclaración (se pegan a la pregunta y se vuelve a planificar).
-    aclaraciones: list[str] = Field(default_factory=list, max_length=6)
+    aclaraciones: list[TextoLargo] = Field(default_factory=list, max_length=6)
     #: 29-11-2026: «contesta igual» — no pedir aclaración; responder con la interpretación más probable.
     sin_aclarar: bool = False
     canal: Literal["pantalla", "api"] = "pantalla"

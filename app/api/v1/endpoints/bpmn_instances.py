@@ -33,6 +33,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services import bpmn_engine as motor
 from app.services import bpmn_gobierno
+from app.core.topes_de_texto import TextoId
 
 procesos = APIRouter(tags=["BPMN Processes"])
 router = APIRouter(tags=["BPMN Instances"])
@@ -51,7 +52,7 @@ class Completar(Variables):
     flow_id: Optional[str] = Field(None, max_length=120)
     # 23-11-2026: decision de una compuerta inclusiva (varias salidas) y error
     # de negocio que captura el borde de error de la tarea.
-    flow_ids: Optional[list[str]] = Field(None, max_length=50)
+    flow_ids: Optional[list[TextoId]] = Field(None, max_length=50)
     error_code: Optional[str] = Field(None, max_length=120)
 
 

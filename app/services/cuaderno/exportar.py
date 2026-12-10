@@ -98,7 +98,7 @@ def generar(paginas: list, titulo: str, formato: str, etiquetas: Optional[dict] 
     if formato == "pdf":
         return contenido.a_pdf(docs, titulo, idioma, etiquetas, marca)
     partes = [f"# {titulo}\n"] if len(paginas) > 1 else []
-    for (p, nivel), (_, doc) in zip(paginas, docs):
+    for (p, nivel), (_, doc) in zip(paginas, docs, strict=False):
         cabecera = "#" * min(6, (2 if len(paginas) > 1 else 1) + nivel)
         fecha = (p.updated_at or p.created_at)
         partes.append(f"{cabecera} {p.title or '—'}\n\n" + (f"_{fecha:%Y-%m-%d %H:%M}_\n\n" if fecha else "")

@@ -249,6 +249,18 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # ABAC del prefijo de su ruta REST equivalente (`mcp_herramientas.aplicar_abac`)
     # y el de recurso que llame su endpoint (tareas).
     "/api/v1/mcp": "Herramientas ejecutadas como el dueño de la credencial con el ABAC de su ruta REST equivalente; gobierno del módulo mcp y MCP_WRITE_MODE",
+    # 10-12-2026 (PENDIENTE 62, decisión que faltaba tras fusionar PENDIENTE 54 y el autoservicio RGPD):
+    # módulos de plataforma con capacidad propia por ruta y sin recurso ABAC por fila.
+    "/api/v1/pam": "Capacidades pam.pedir (lo propio) y pam.aprobar (por rol, nunca elevada; SoD en el servicio); "
+                   "acotado a la empresa; auditado en app/services/pam.py",
+    "/api/v1/cifrado": "Solo cifrado.administrar (admin de la empresa); claves de la propia empresa, sin recurso de "
+                       "negocio por fila; auditado en el servicio",
+    "/api/v1/clasificacion": "Capacidades clasificacion.administrar/asignar por ruta; asignar exige ver el proyecto o el "
+                             "ticket (su propia visibilidad); catálogo de la empresa; auditado",
+    "/api/v1/cierre": "Capacidades cierre.gestionar y cierre.aprobar (SoD: quien pide no aprueba); periodos de la "
+                      "propia empresa; auditado en app/services/cierre_de_periodos.py",
+    "/api/v1/mis-datos-rgpd": "Autoservicio del interesado: el sujeto sale de la sesión, nunca del cuerpo; solo lo "
+                              "propio; la tramitación sigue en /api/v1/gdpr (ABAC gdpr)",
     # Autenticación: ABAC evalúa a un usuario ya autenticado, no puede gobernar el
     # propio flujo de login.
     "/api/v1/auth":            "flujo de autenticación",

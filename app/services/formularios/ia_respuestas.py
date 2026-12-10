@@ -37,6 +37,7 @@ from typing import Any, Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger(__name__)
 
@@ -76,7 +77,7 @@ def huella(valor: Any, comentario: Optional[str] = None) -> str:
 
 def _texto(textos: Any, idioma: str) -> str:
     if isinstance(textos, dict):
-        return str(textos.get(idioma) or textos.get("es") or next(iter(textos.values()), "") or "")
+        return str(textos.get(idioma) or textos.get(IDIOMA_DE_RESPALDO) or next(iter(textos.values()), "") or "")
     return str(textos or "")
 
 

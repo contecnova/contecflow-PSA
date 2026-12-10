@@ -27,6 +27,7 @@ from app.core.abac_enforce import enforce_abac
 from app.services import bi_collaboration_service as svc
 from app.core.codigos_de_error import desde_valor, error_http
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, largo_de_columna
 
 router = APIRouter()
 
@@ -64,7 +65,7 @@ class DashboardVersionCreateIn(BaseModel):
 class DashboardShareIn(BaseModel):
     target_user_id: str = Field(..., min_length=1, max_length=120)
     target_user_name: str = Field(..., min_length=1, max_length=200)
-    permission: str = Field(..., pattern="^(view|edit|admin)$")
+    permission: str = Field(..., pattern="^(view|edit|admin)$", max_length=largo_de_columna("dashboard_shares.permission"))
 
 
 class CachePolicyIn(BaseModel):
@@ -73,7 +74,7 @@ class CachePolicyIn(BaseModel):
 
 class ReactionIn(BaseModel):
     target_id: str = Field(..., min_length=1, max_length=120)
-    target_type: str = Field("comment", pattern="^(comment|widget|dashboard)$")
+    target_type: TextoCodigo = Field("comment", pattern="^(comment|widget|dashboard)$")
     emoji: str = Field(..., min_length=1, max_length=10)
 
 
@@ -506,7 +507,9 @@ async def dashboard_updates_ws(websocket: WebSocket, dashboard_key: str, token: 
         # Auditoria 2026-08 (hallazgo 22): sesion creada a mano sin contexto de
         # tenant. Ver `publicar_contexto_de_tenant`.
         publicar_contexto_de_tenant(db, user)
-        policy = await run_db(svc.get_cache_policy, db, organization_id=org_id)
+        # PENDIENTE 66: sesión de toda la conexión; se suelta la transacción tras cada uso.
+        from app.core.async_db import run_db_y_soltar
+        policy = await run_db_y_soltar(db, svc.get_cache_policy, db, organization_id=org_id)
         interval = int(policy.get('critical_refresh_seconds', 10))
         interval = max(5, min(10, interval))
 
@@ -514,8 +517,8 @@ async def dashboard_updates_ws(websocket: WebSocket, dashboard_key: str, token: 
             while True:
                 # Offload the per-tick ORM snapshot to the threadpool so the WS
                 # poll never blocks the event loop.
-                snapshot = await run_db(
-                    svc.dashboard_update_snapshot,
+                snapshot = await run_db_y_soltar(
+                    db, svc.dashboard_update_snapshot,
                     db, organization_id=org_id, dashboard_key=dashboard_key,
                 )
                 await websocket.send_text(json.dumps(snapshot, ensure_ascii=False))

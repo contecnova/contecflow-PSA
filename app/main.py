@@ -22,7 +22,8 @@ _log_level_name = (settings.LOG_LEVEL or "INFO").upper()
 _log_level = getattr(logging, _log_level_name, logging.INFO)
 logging.basicConfig(
     level=_log_level,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    # PENDIENTE 67: el pid identifica el worker; uvicorn avisa «Child process [pid] died».
+    format="%(asctime)s [%(levelname)s] [%(process)d] %(name)s: %(message)s",
     datefmt="%H:%M:%S",
     force=True,
 )
@@ -598,6 +599,34 @@ def _sincronizar_en_arranque(modulo: str, funcion: str, motivo: str, aviso_hecho
         logger.warning(aviso_fallo, exc_info=True)
 
 
+def _arrancar_vigia_del_bucle(_is_testing):
+    """PENDIENTE 67 (10-12-2026): congela el montón del arranque y vigila el bucle de este worker.
+
+    Medido en el Docker: uvicorn mató dos workers (04:18 y 04:20) que retuvieron el GIL más de 5 s;
+    la recolección completa del GC sobre lo cargado al arrancar costaba 1,5-2 s y tras `gc.freeze()`
+    0,000 s. El vigía deja rastro (pila incluida) de cualquier bloqueo futuro del bucle. Fuera de la
+    suite de pruebas: el TestClient monta y desmonta el lifespan en cada fixture.
+    """
+    from types import SimpleNamespace
+    sin_vigia = SimpleNamespace(parar=lambda: None)
+    if _is_testing:
+        return sin_vigia
+    from app.core import vigia_del_bucle as _vigia
+    try:
+        if settings.GC_CONGELAR_TRAS_ARRANQUE:
+            congelado = _vigia.congelar_montón()
+            logger.info("   🧊 GC: %s objetos del arranque congelados en %.2f s", congelado["congelados"],
+                        congelado["segundos"])
+        if not settings.VIGIA_BUCLE_ACTIVO:
+            return sin_vigia
+        vigia = _vigia.VigiaDelBucle.desde_ajustes()
+        vigia.arrancar()
+        return vigia
+    except Exception as _exc:  # noqa: BLE001 - el vigía nunca impide arrancar
+        logger.warning("Vigía del bucle no inicializado: %s", _exc)
+        return sin_vigia
+
+
 def _parar_planificador_de_colaboracion() -> None:
     """Detiene el planificador de colaboracion que levanto el arranque."""
     try:
@@ -731,8 +760,12 @@ async def lifespan(_app: FastAPI):
         from app.services.semantic_engine_service import precargar_en_segundo_plano
         precargar_en_segundo_plano()
 
+    # PENDIENTE 67: lo último del arranque (congela lo ya cargado) y lo primero al apagar.
+    _vigia_del_bucle = _arrancar_vigia_del_bucle(_is_testing)
+
     yield
 
+    _vigia_del_bucle.parar()
     _parar_planificador_de_colaboracion()
 
     logger.info("🛑 Apagando Contecflow PSA...")

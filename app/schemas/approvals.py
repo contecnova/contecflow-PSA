@@ -4,6 +4,8 @@ import logging
 from typing import Optional, Any, List
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
+from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from app.schemas._dinero import Dinero
 
 
 _logger = logging.getLogger(__name__)
@@ -13,8 +15,8 @@ _logger = logging.getLogger(__name__)
 
 class AutoApprovalRuleConditions(BaseModel):
     """Conditions evaluated by ``approval_engine._check_auto_approval``."""
-    amount_lt: Optional[float] = Field(None, description="Importe debe ser menor que este umbral")
-    amount_gt: Optional[float] = Field(None, description="Importe debe ser mayor que este umbral")
+    amount_lt: Optional[Dinero] = Field(None, description="Importe debe ser menor que este umbral")
+    amount_gt: Optional[Dinero] = Field(None, description="Importe debe ser mayor que este umbral")
     department: Optional[str] = Field(None, description="Departamento al que se aplica la regla")
     category: Optional[str] = Field(None, description="Categoría a la que se aplica la regla")
 
@@ -84,15 +86,15 @@ def parse_auto_approval_rules(raw: Optional[str]) -> List[dict]:
 
 
 class WorkflowIn(BaseModel):
-    name: str = Field(..., description="Nombre del workflow de aprobación")
-    description: Optional[str] = Field(None, description="Descripción detallada del workflow")
-    entity_type: str = Field(..., description="Tipo de entidad sobre la que aplica el workflow")
+    name: str = Field(..., description="Nombre del workflow de aprobación", max_length=largo_de_columna("approval_workflows.name"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción detallada del workflow")
+    entity_type: str = Field(..., description="Tipo de entidad sobre la que aplica el workflow", max_length=largo_de_columna("approval_workflows.entity_type"))
     is_default: bool = Field(False, description="Indica si es el workflow por defecto para el tipo de entidad")
-    trigger_conditions: Optional[str] = Field("{}", description="Condiciones JSON que activan el workflow")
+    trigger_conditions: Optional[TextoLargo] = Field("{}", description="Condiciones JSON que activan el workflow")
     # v2 enterprise
-    chain_on_approval_workflow_id: Optional[str] = Field(None, description="Workflow encadenado a ejecutar tras la aprobación")
+    chain_on_approval_workflow_id: Optional[str] = Field(None, description="Workflow encadenado a ejecutar tras la aprobación", max_length=largo_de_columna("approval_workflows.chain_on_approval_workflow_id"))
     sla_block_on_breach: bool = Field(False, description="Bloquea la entidad si se incumple el SLA")
-    auto_approval_rules: Optional[str] = Field(None, description="Reglas JSON de auto-aprobación")
+    auto_approval_rules: Optional[TextoLargo] = Field(None, description="Reglas JSON de auto-aprobación")
 
     @field_validator("auto_approval_rules", mode="before")
     @classmethod
@@ -108,20 +110,20 @@ class WorkflowIn(BaseModel):
 
 class StepIn(BaseModel):
     step_order: int = Field(..., description="Orden secuencial del paso dentro del workflow")
-    name: str = Field(..., description="Nombre descriptivo del paso de aprobación")
-    approver_type: str = Field(..., description="Tipo de aprobador (user, role, group, department)")
-    approver_role: Optional[str] = Field(None, description="Rol del aprobador si aplica")
-    approver_user_id: Optional[str] = Field(None, description="ID del usuario aprobador específico")
-    approver_department: Optional[str] = Field(None, description="Departamento aprobador si aplica")
+    name: str = Field(..., description="Nombre descriptivo del paso de aprobación", max_length=largo_de_columna("approval_steps.name"))
+    approver_type: str = Field(..., description="Tipo de aprobador (user, role, group, department)", max_length=largo_de_columna("approval_steps.approver_type"))
+    approver_role: Optional[str] = Field(None, description="Rol del aprobador si aplica", max_length=largo_de_columna("approval_steps.approver_role"))
+    approver_user_id: Optional[str] = Field(None, description="ID del usuario aprobador específico", max_length=largo_de_columna("approval_steps.approver_user_id"))
+    approver_department: Optional[str] = Field(None, description="Departamento aprobador si aplica", max_length=largo_de_columna("approval_steps.approver_department"))
     is_optional: bool = Field(False, description="Indica si el paso puede omitirse")
     timeout_hours: int = Field(72, description="Horas hasta que se considera vencido el paso")
-    on_timeout: str = Field("escalate", description="Acción al vencer el SLA (escalate, auto_approve, reject)")
-    escalate_to_user_id: Optional[str] = Field(None, description="Usuario al que se escala en caso de timeout")
+    on_timeout: str = Field("escalate", description="Acción al vencer el SLA (escalate, auto_approve, reject)", max_length=largo_de_columna("approval_steps.on_timeout"))
+    escalate_to_user_id: Optional[str] = Field(None, description="Usuario al que se escala en caso de timeout", max_length=largo_de_columna("approval_steps.escalate_to_user_id"))
     # v2 enterprise
-    approver_group_id: Optional[str] = Field(None, description="ID del grupo de aprobadores")
+    approver_group_id: Optional[str] = Field(None, description="ID del grupo de aprobadores", max_length=largo_de_columna("approval_steps.approver_group_id"))
     parallel_quorum: bool = Field(False, description="Aprobación paralela con quorum requerido")
     required_approvals: int = Field(1, description="Número de aprobaciones requeridas para avanzar")
-    step_condition: Optional[str] = Field(None, description="Condición JSON que debe cumplirse para activar el paso")
+    step_condition: Optional[TextoLargo] = Field(None, description="Condición JSON que debe cumplirse para activar el paso")
     requires_attachment: bool = Field(False, description="Indica si la decisión requiere adjuntar evidencia")
     reminder_hours: Optional[int] = Field(None, description="Horas tras las que se envía recordatorio")
 
@@ -144,15 +146,15 @@ class StepIn(BaseModel):
 
 
 class ApprovalRequestIn(BaseModel):
-    workflow_id: Optional[str] = Field(None, description="ID del workflow a ejecutar (opcional si hay default)")
-    entity_type: str = Field(..., description="Tipo de entidad para la que se solicita aprobación")
-    entity_id: str = Field(..., description="ID de la entidad sometida a aprobación")
-    entity_summary: Optional[str] = Field(None, description="Resumen legible de la entidad para el aprobador")
+    workflow_id: Optional[str] = Field(None, description="ID del workflow a ejecutar (opcional si hay default)", max_length=largo_de_columna("approval_requests.workflow_id"))
+    entity_type: str = Field(..., description="Tipo de entidad para la que se solicita aprobación", max_length=largo_de_columna("approval_requests.entity_type"))
+    entity_id: str = Field(..., description="ID de la entidad sometida a aprobación", max_length=largo_de_columna("approval_requests.entity_id"))
+    entity_summary: Optional[str] = Field(None, description="Resumen legible de la entidad para el aprobador", max_length=largo_de_columna("approval_requests.entity_summary"))
     context: Optional[Any] = Field(None, description="Contexto adicional usado por las reglas de auto-aprobación")
 
 
 class DecisionIn(BaseModel):
-    decision: str = Field(..., description="Decisión del aprobador (approve, reject, delegate)")
-    note: Optional[str] = Field(None, description="Comentario o justificación de la decisión")
-    delegate_to: Optional[str] = Field(None, description="ID del usuario al que se delega la decisión")
+    decision: str = Field(..., description="Decisión del aprobador (approve, reject, delegate)", max_length=largo_de_columna("approval_decisions.decision"))
+    note: Optional[TextoLargo] = Field(None, description="Comentario o justificación de la decisión")
+    delegate_to: Optional[str] = Field(None, description="ID del usuario al que se delega la decisión", max_length=largo_de_columna("approval_decisions.delegate_to"))
     attachment_url: EnlaceSeguro = Field(None, description="URL del documento adjunto como evidencia")

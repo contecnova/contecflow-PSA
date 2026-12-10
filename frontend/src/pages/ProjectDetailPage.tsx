@@ -10,6 +10,7 @@ import SelectorDeClasificacion from '../components/clasificacion/SelectorDeClasi
 import type { MarcaDeClasificacionDatos } from '../components/ui'
 import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
 import { extractErr, fmtDate, fmtCurrency } from '../utils/helpers'
+import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 // 16-11-2026 (pasada de diseño): vacíos de miembros/riesgos y «proyecto no
@@ -84,6 +85,8 @@ function MetaItem({ label, value }: { label: string; value?: string | number | n
 
 function OverviewTab({ project }: { project: Project }) {
   const t = useAppT()
+  // El presupuesto se da en la moneda de la empresa (el formulario la pide con su símbolo).
+  const monedaEmpresa = useFormatoMoneda().moneda
   const tono = useTono()
   const budgetPct = project.budget_used_pct ?? 0
   // 19-11-2026: umbrales de la empresa (useUmbrales), no cortes propios.
@@ -109,7 +112,7 @@ function OverviewTab({ project }: { project: Project }) {
         <MetaItem label={t('project_detail.meta_start')} value={project.start_date ? fmtDate(project.start_date) : null} />
         <MetaItem label={t('project_detail.meta_end_planned')} value={project.end_date_planned ? fmtDate(project.end_date_planned) : null} />
         {project.budget_amount && (
-          <MetaItem label={t('project_detail.meta_budget')} value={fmtCurrency(project.budget_amount)} />
+          <MetaItem label={t('project_detail.meta_budget')} value={fmtCurrency(project.budget_amount, monedaEmpresa)} />
         )}
         <MetaItem label={t('project_detail.meta_team')} value={project.team_size ? `${project.team_size} ${t('project_detail.people')}` : null} />
       </div>
@@ -123,7 +126,7 @@ function OverviewTab({ project }: { project: Project }) {
           </div>
           <LoadBar value={Math.min(budgetPct, 100)} color={budgetColor} />
           <div className="pd-text-muted-xs">
-            {t('project_detail.total')}: {fmtCurrency(project.budget_amount)}
+            {t('project_detail.total')}: {fmtCurrency(project.budget_amount, monedaEmpresa)}
           </div>
         </div>
       )}

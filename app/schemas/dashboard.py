@@ -3,10 +3,12 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 
+from app.schemas._dinero import Dinero
+
 
 class DashboardKPIs(BaseModel):
-    total_budget: float = Field(..., description="Presupuesto total agregado de todos los proyectos")
-    total_spent: float = Field(..., description="Coste total gastado hasta la fecha")
+    total_budget: Dinero = Field(..., description="Presupuesto total agregado de todos los proyectos")
+    total_spent: Dinero = Field(..., description="Coste total gastado hasta la fecha")
     budget_used_pct: float = Field(..., description="Porcentaje de presupuesto consumido")
     projects_active: int = Field(..., description="Número de proyectos activos")
     projects_at_risk: int = Field(..., description="Proyectos en estado de riesgo")

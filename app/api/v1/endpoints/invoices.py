@@ -15,6 +15,7 @@ from app.services import billing_reports_service
 from app.services.psa_flows import build_invoice_preview_from_timesheets_flow
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoLargo
 
 router = APIRouter(tags=["Invoices"])
 
@@ -85,14 +86,14 @@ class LineaDeFacturaIn(BaseModel):
 
 class EdicionDeFacturaIn(BaseModel):
     client_name: Optional[str] = Field(None, max_length=255)
-    client_address: Optional[str] = None
+    client_address: Optional[TextoLargo] = None
     client_vat: Optional[str] = Field(None, max_length=50)
     client_email: Optional[str] = Field(None, max_length=255)
     issue_date: Optional[date] = None
     due_date: Optional[date] = None
     tax_rate: Optional[float] = Field(None, ge=0, le=100)
     currency: Optional[str] = Field(None, max_length=3)
-    notes: Optional[str] = None
+    notes: Optional[TextoLargo] = None
     po_reference: Optional[str] = Field(None, max_length=100)
     period_from: Optional[date] = None
     period_to: Optional[date] = None

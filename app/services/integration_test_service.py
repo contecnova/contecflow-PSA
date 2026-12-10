@@ -121,7 +121,7 @@ def _test_ms_graph(cfg: dict, db: Session) -> dict:
         return {"ok": False, "detail": texto("int.prueba.graph_incompleto"), "verificado": "nada"}
     if r.get("sin_permisos"):
         # Token bueno pero sin ningún permiso de aplicación: añadidos como «Delegado» o sin consentimiento.
-        return {"ok": False, "detail": "MS Graph: sin permisos de aplicación", "code": "graph_sin_permisos_de_aplicacion",
+        return {"ok": False, "detail": texto("int.prueba.graph_sin_permisos"), "code": "graph_sin_permisos_de_aplicacion",
                 "params": {}, "verificado": "token", "permisos": []}
     motivo = r.get("error") or f"HTTP {r.get('status')}"
     # 30-11-2026: «MS Graph: HTTP 403» no decía qué hacer. Con token y 401/403 las credenciales
@@ -401,6 +401,7 @@ def _probar_livekit_egress(cfg: dict, db: Session) -> dict:
     try:
         info = cli._llamar("ListEgress", {})
     except Exception as exc:  # noqa: BLE001 - la prueba nunca da 500; el código lo pone _err
+        logger.warning("_probar_livekit_egress: el servidor LiveKit fallo", exc_info=True)
         return _err(exc, "LiveKit")
     n = len(info.get("items") or [])
     try:

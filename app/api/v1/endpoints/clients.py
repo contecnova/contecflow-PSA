@@ -22,6 +22,7 @@ from app.services.client_service import (
 )
 import app.services.client_service as _svc
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoId
 
 router = APIRouter()
 
@@ -118,7 +119,7 @@ class AccesoAlPortalIn(BaseModel):
     must_change_password: Optional[bool] = None
     send_access: Optional[bool] = None
     language: Optional[str] = Field(None, min_length=2, max_length=10)
-    project_ids: Optional[List[str]] = None
+    project_ids: Optional[List[TextoId]] = None
 
 
 @router.post("/{cid}/contacts/{contact_id}/portal-access")

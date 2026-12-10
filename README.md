@@ -737,7 +737,7 @@ Lo mínimo que hay que revisar en cada despliegue. Los defectos son los del cód
 | `SUPERADMIN_PASSWORD` | obligatoria | Su contraseña. Se vuelve a aplicar en cada siembra. 16 caracteres o más fuera de los entornos locales |
 | `DEFAULT_USER_PASSWORD` | obligatoria | Contraseña de los usuarios de demostración de la siembra. No la reutilices en producción |
 | `ENABLE_APSCHEDULER`, `ENABLE_CELERY_BEAT` | `true`, `false` | Qué planificador corre. Nunca los dos ([§13](#13-monitorización-y-tareas-programadas)) |
-| `DEFAULT_TIMEZONE`, `DEFAULT_LANGUAGE`, `DEFAULT_CURRENCY` | `Europe/Madrid`, `es`, `EUR` | Valores por defecto de empresa. La zona es también la de los planificadores |
+| `DEFAULT_TIMEZONE`, `DEFAULT_LANGUAGE`, `DEFAULT_CURRENCY` | `Europe/Madrid`, `en`, `EUR` | Valores por defecto de empresa. La zona es también la de los planificadores. `DEFAULT_LANGUAGE` es el último eslabón de la cadena del idioma (elegido a mano → navegador → empresa → instalación, [§17.9](#179-idiomas)); de fábrica `en` desde el 10-12-2026: para castellano, `es` |
 
 **Correo**
 
@@ -2295,6 +2295,8 @@ regla técnica: [docs/BPM.md](docs/BPM.md) §13.
 | Frontend | `cd frontend && npm test` (Vitest), `npm run typecheck`, `npm run lint`, `npm run check:i18n` |
 | Todo junto | `./scripts/ci_local.sh` (gates bloqueantes e informativos: ruff, pip-audit, pytest, tsc, vitest, build, eslint, npm audit, i18n…), `--fast` sin pytest ni cobertura, `--info` solo informativos; `make audit` |
 
+**vitest en Windows** (10-12-2026): lanzarlo desde PowerShell o `cmd` con la ruta tal cual (`C:\...`). Desde Git Bash, o desde una carpeta abierta como `c:\...`, vitest carga dos copias de sí mismo y **todos** los ficheros fallan al cargar con «Cannot read properties of undefined (reading 'config')» sin ejecutar un solo test: no es un fallo del código.
+
 El proyecto no usa CI/CD remoto: los gates se pasan en local con `scripts/ci_local.sh` antes de publicar.
 
 ### 16.6 Calidad a mano: PostgreSQL, cobertura y stylelint
@@ -2317,7 +2319,7 @@ Tres comandos que **solo se ejecutan a mano**: no hay hooks de commit o push ni 
 4. ejecuta pytest con esas variables: sin argumentos, `tests/ -n auto --dist loadfile` (cada fichero en un worker: las pruebas de RLS siembran ids fijos y las de pgvector rehacen su base); con argumentos, se pasan tal cual. `--sin-migrar` se salta Alembic cuando no hacen falta las de RLS;
 5. para y borra el contenedor (`docker rm -f -v` por su nombre) al terminar, también si falla o con Ctrl+C. Sale con el código de pytest (3 si la base no llega a arrancar).
 
-**`cobertura`.** Backend con `pytest-cov` (`--cov=app --cov-branch`, por defecto `tests/ -n auto`) y frontend con `@vitest/coverage-v8` (`npm run test:coverage`, todo `src/`). Todo queda en `cobertura/` (en `.gitignore`): `backend/html/index.html`, `backend/informe.txt`, `frontend/index.html`, `frontend/informe.txt` (fichero a fichero) y `resumen.txt`, que también se imprime: líneas cubiertas por módulo (`app/services`, `src/pages`…; `--profundidad 3` baja un nivel). Sale con el código de los tests, nunca por un porcentaje. `make test-coverage` y `make quality-coverage-75` siguen como estaban.
+**`cobertura`.** Backend con `pytest-cov` (`--cov=app --cov-branch`, por defecto `tests/ -n auto`) y frontend con `@vitest/coverage-v8` (`npm run test:coverage`, todo `src/`). Todo queda en `cobertura/` (en `.gitignore`): `backend/html/index.html`, `backend/informe.txt`, `frontend/index.html`, `frontend/informe.txt` (fichero a fichero) y `resumen.txt`, que también se imprime: líneas cubiertas por módulo (`app/services`, `src/pages`…; `--profundidad 3` baja un nivel). Sale con el código de los tests, nunca por un porcentaje. **Solo informe** (DECISIONES §10, 10-12-2026): cada medida se compara con la anterior (`cobertura/ultima_medida.json`) y se imprime, y se guarda en `cobertura/cambios.txt`, qué bajó (total y fichero a fichero) y la cobertura de cada fichero **nuevo** (añadido en git desde la medida anterior o aún sin añadir); no hay mínimo fijo: quien opera decide qué hacer con cada línea. `make test-coverage` y `make quality-coverage-75` siguen como estaban.
 
 **`lint-css`.** `stylelint` con `stylelint-config-standard` y la configuración de `frontend/stylelint.config.mjs`, donde cada cambio respecto al estándar está justificado: se apagan solo las reglas de espacios en blanco (el proyecto escribe reglas compactas en una línea) y `no-descending-specificity` (73 avisos por el patrón de `:focus-visible` agrupado; reordenar movería la cascada); `selector-class-pattern` se adapta al BEM en kebab-case del proyecto y `keyframes-name-pattern` admite lowerCamelCase. Las reglas propias del kit (mayúsculas forzadas, letra monoespaciada, colores literales, altos fijos, `.ds-input`, botones de icono) **no se duplican en stylelint**: siguen en `frontend/scripts/kit/comprobarCss.mjs`, porque tienen cupos por fichero que solo pueden encoger (`kit-pendientes.json`) y stylelint no tiene ese trinquete. Se comprueban con `node scripts/kit_pendientes.mjs --comprobar` y `src/__tests__/kitCssSinRestos.test.ts`.
 
@@ -2510,9 +2512,17 @@ La guía de diseño, con el contraste medido de cada tema, está en [docs/GUIA_D
 1. **Perfil › Idioma**, elige el idioma y pulsa **Guardar idioma**.
 2. Se guarda en el servidor (te sigue en otros equipos) y en el navegador. La navegación cambia al instante; el contenido de las páginas se traduce según se carga.
 
-**Qué idioma se usa si no has elegido ninguno.** El último usado en ese navegador; si no hay, el del navegador si es uno de los tres; si no, inglés. El idioma por defecto de la empresa se fija en **Configuración › Empresa y marca › General**.
+**Qué idioma se usa (una sola cadena, igual en la aplicación, el portal y el servidor; 10-12-2026).**
+1. El que **elegiste a mano** en Perfil › Idioma: siempre manda y siempre lo puedes cambiar.
+2. Si no elegiste, el de tu **navegador**, si es uno de los que se ofrecen (por ejemplo: la empresa está en España
+   pero tu navegador en inglés → inglés).
+3. Si tampoco, el **de la empresa** (**Configuración › Empresa y marca › General**, idioma por defecto).
+4. Y si no, el **de la instalación** (`DEFAULT_LANGUAGE`, de fábrica inglés).
 
-**Idioma de correos, PDF y textos generados.** Lo que genera el servidor (correos, respuestas de la IA, documentos) sale en este orden de preferencia: el idioma explícito del destinatario (por ejemplo, el del cliente o del ticket), tu preferencia, el idioma de la empresa, el idioma por defecto de la instalación y, en último lugar, español.
+**Idioma de correos, PDF y textos generados.** Lo que el servidor genera para ti mientras usas la aplicación sale en
+el idioma de tu interfaz. Lo que escribe a otra persona (avisos, correos) sale en el idioma explícito del
+destinatario (por ejemplo, el del cliente o del ticket) o en el de su cadena: lo que eligió, el de su empresa y el de
+la instalación (el navegador de quien escribe no cuenta).
 
 **Fechas.** Siguen el idioma de la interfaz: `02/11/2026` en español, `11/02/2026` en inglés, `2026/11/02` en chino.
 
@@ -3853,8 +3863,10 @@ en [docs/seguridad/politicas_de_cuenta.md](docs/seguridad/politicas_de_cuenta.md
 ### 29.4 Idiomas del portal
 
 El portal está en ocho idiomas: español, inglés, francés, alemán, italiano, portugués, polaco y chino. El idioma se
-elige así: la preferencia del usuario del portal, si no el idioma por defecto del portal de su cliente (ficha →
-Portal → Configuración), si no el de la empresa proveedora, y si no el del navegador (o inglés). Las traducciones
+elige con la misma cadena que la aplicación ([§17.9](#179-idiomas)) con sus ocho idiomas: el que eligió a mano el
+usuario del portal (Mi perfil, el selector o el enlace de un correo), si no el de su navegador, si no el idioma por
+defecto del portal de su cliente (ficha → Portal → Configuración) o el de la empresa proveedora, y si no el de la
+instalación (`DEFAULT_LANGUAGE`). Las traducciones
 del contenido (artículos de la base de conocimiento, por ejemplo) se revisan en *Configuración → Portal de clientes
 → Traducciones del portal*.
 

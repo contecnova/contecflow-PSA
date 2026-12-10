@@ -39,7 +39,7 @@ def sanitize_legacy_ticket_statuses(db: Session, org_id: Optional[str] = None) -
         try:
             with db.begin_nested():
                 result = db.execute(
-                    text("UPDATE sd_tickets SET status = :canonical WHERE status::text = :legacy" + filtro),
+                    text("UPDATE sd_tickets SET status = :canonical WHERE status::text = :legacy" + filtro),  # noqa: S608 - `filtro` es constante; valores ligados
                     {"canonical": canonical, "legacy": legacy, "org": org_id},
                 )
             updated_rows += int(result.rowcount or 0)

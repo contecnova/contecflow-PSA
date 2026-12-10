@@ -32,6 +32,7 @@ from app.models.user import User
 from app.services.traduccion import ajustes, glosario, kb, mensajes, salida, servicio
 from app.services.traduccion import versiones_del_portal as versiones
 from app.services.traduccion.idiomas import IDIOMAS, IDIOMAS_DE_OPERADOR, IDIOMAS_DEL_PORTAL, normalizar
+from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
 
@@ -59,7 +60,7 @@ class TextoIn(BaseModel):
 
 
 class VistaPreviaIn(BaseModel):
-    context_type: str = Field(..., pattern="^(ticket|conversation)$")
+    context_type: TextoCodigo = Field(..., pattern="^(ticket|conversation)$")
     context_id: str = Field(..., max_length=36)
     text: str = Field(..., min_length=1, max_length=MAX_TEXTO)
     target_language: Optional[str] = Field(None, max_length=16)
@@ -74,13 +75,13 @@ class TerminoIn(BaseModel):
 
 
 class PruebaIn(BaseModel):
-    provider: Optional[str] = Field(None, pattern="^(ai|deepl|azure)$")
+    provider: Optional[TextoCodigo] = Field(None, pattern="^(ai|deepl|azure)$")
     target_language: str = Field(..., max_length=16)
     text: str = Field(..., min_length=1, max_length=2000)
 
 
 class GenerarIn(BaseModel):
-    languages: Optional[list[str]] = Field(None, max_length=len(IDIOMAS_DEL_PORTAL))
+    languages: Optional[list[TextoCodigo]] = Field(None, max_length=len(IDIOMAS_DEL_PORTAL))
 
 
 class VersionIn(BaseModel):

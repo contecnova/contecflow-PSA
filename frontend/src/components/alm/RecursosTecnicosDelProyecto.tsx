@@ -18,12 +18,14 @@ import { SIN_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { fmtCurrency, fmtDate } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import DateInput from '../ui/DateInput'
 import { Estado, etiqueta, mensajeDeError } from './almComun'
 import './almIntegracion.css'
 
 export default function RecursosTecnicosDelProyecto({ projectId }: { projectId: string }) {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   // Periodo libre (16-11-2026): antes dos <input type="date"> propios. El coste es
   // por día de calendario: sin hora. Prefijo para no chocar con otros selectores de la ficha.
   const periodo = usePeriodo({ defecto: '30d', granularidades: SIN_HORA, prefijo: 'rt_' })
@@ -42,7 +44,7 @@ export default function RecursosTecnicosDelProyecto({ projectId }: { projectId: 
     </div>
   }
   const d = q.data as RecursosDelProyecto
-  const moneda = d.coste?.moneda ?? undefined
+  const moneda = d.coste?.moneda || monedaEmpresa
   const vacio = !d.bolsas.length && !d.asignaciones.length && d.equipo.every(p => !p.licencias.length && !p.equipos.length)
   return (
     <div className="almint-lista">
@@ -100,11 +102,12 @@ function TablaDeAsignaciones({ filas, gestionar, projectId, titular }: { filas: 
 
 function TablaDeCoste({ filas }: { filas: CosteAgrupado[] }) {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   return <DataTable<CosteAgrupado> data={filas} columns={[
     { key: 'resource_name', label: t('almint.col_recurso') },
     { key: 'kind', label: t('almint.col_tipo_coste'), render: (_v, f) => etiqueta(t, 'tipo_coste', f.kind) },
     { key: 'days', label: t('almint.col_dias') },
-    { key: 'amount', label: t('almint.col_importe'), render: (_v, f) => fmtCurrency(f.amount, f.currency) },
+    { key: 'amount', label: t('almint.col_importe'), render: (_v, f) => fmtCurrency(f.amount, f.currency || monedaEmpresa) },
   ]} />
 }
 

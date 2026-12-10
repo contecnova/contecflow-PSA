@@ -20,6 +20,7 @@ from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.auditorias import ambitos, in_situ
+from app.core.topes_de_texto import TextoNombre
 
 router = APIRouter()
 
@@ -54,7 +55,7 @@ class InSituIn(BaseModel):
     fecha_prevista: Optional[str] = Field(None, max_length=10)
     ventana_hasta: Optional[str] = Field(None, max_length=10)
     auditor_usuario_id: Optional[str] = Field(None, max_length=36)
-    equipo: Optional[list[str]] = Field(None, max_length=50)
+    equipo: Optional[list[TextoNombre]] = Field(None, max_length=50)
 
 
 @router.get("/ambitos", summary="Ámbitos auditados (árbol), con o sin los inactivos")

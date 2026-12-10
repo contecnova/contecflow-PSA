@@ -6,6 +6,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 #: Recurso de `audit_log` del módulo (el detalle va en `resource_name` y en los metadatos).
 RECURSO = "auditorias"
@@ -44,10 +45,11 @@ def auditar_sistema(db: Session, org: str, accion: str, que: str, id_: Optional[
               user_name="sistema")
 
 
-def texto(nombres: Optional[dict], idioma: str = "es") -> str:
+def texto(nombres: Optional[dict], idioma: Optional[str] = None) -> str:
     """El texto en el idioma pedido, si no en castellano, si no el primero que haya."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     nombres = nombres or {}
-    return nombres.get(idioma) or nombres.get("es") or next(iter(nombres.values()), "")
+    return nombres.get(idioma) or nombres.get(IDIOMA_DE_RESPALDO) or next(iter(nombres.values()), "")
 
 
 # ── F2: utilidades de ejecución, SoD y avisos (docs/AUDITORIAS.md §11) ───────

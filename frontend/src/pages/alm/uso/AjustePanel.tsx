@@ -114,7 +114,7 @@ export default function AjustePanel() {
       render: (_v, p) => p.servicios_usados.length ? p.servicios_usados.map(s => etiquetaCodigo(t, 'alm_uso.servicio', s)).join(', ') : t('alm_uso.ninguno') },
     { key: 'ultimo_uso', label: t('alm_uso.ultimo_uso'), render: (_v, p) => fmtDate(p.ultimo_uso) },
     { key: 'ahorro_anual', label: t('alm_uso.ahorro_anual'),
-      render: (_v, p) => p.ahorro_anual == null ? t('alm_uso.sin_coste') : fmtCurrency(p.ahorro_anual, p.moneda) },
+      render: (_v, p) => p.ahorro_anual == null ? t('alm_uso.sin_coste') : fmtCurrency(p.ahorro_anual, p.moneda || moneda) },
     { key: 'acciones', label: t('alm_uso.acciones'), sortable: false, render: (_v, p) => (
       <div className="almu-acciones">
         <Button size="sm" icon={<Check />} onClick={() => aceptar(p)}>{t('alm_uso.aceptar')}</Button>

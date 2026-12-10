@@ -273,6 +273,9 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
 - **Limitación del tratamiento** (proceso `gdpr_request`, tipo `restriction`): desde el PENDIENTE 7b (09-12-2026),
   la limitación que crea el proceso se aplica de verdad. La persona queda fuera de la analítica, la IA y la grabación
   hasta que se levanta ([docs/seguridad/rgpd_tratamiento.md](seguridad/rgpd_tratamiento.md)).
+- **Autoservicio del interesado** (`/mis-datos-rgpd` y `/portal/mis-datos-rgpd`, 04-12-2026): las solicitudes que
+  abre la propia persona entran en el mismo proceso `gdpr_request`; la tramitación sigue siendo del administrador
+  (enlazado en `app/core/procesos_de_modulo.py` el 10-12-2026, PENDIENTE 62).
 - **Segregación de funciones**: con `BPMN_SEGREGACION_DE_FUNCIONES` activo,
   quien creó o publicó la versión que corre no completa decisiones, tareas de
   aprobación ni aprobaciones `bpmn_step` en sus instancias (403, auditado). El
@@ -847,6 +850,13 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
 - Sin procesos nuevos ni pasos cambiados. El aviso de versión nueva del proceso de actualizaciones enlaza a
   Configuración solo a quien puede abrir la sección (`AvisoDeConfiguracion`). Detalle:
   [auditoria/55_TESTING_Y_USABILIDAD.md](auditoria/55_TESTING_Y_USABILIDAD.md).
+
+## 22. Verificación programada de la cadena de auditoría (10-12-2026, PENDIENTE 71)
+
+- Tarea de control nueva, sin proceso de negocio: cada día (`AUDIT_CHAIN_CHECKPOINT_HOUR`:`AUDIT_CHAIN_CHECKPOINT_MINUTE`)
+  verificar la cadena entera de cada empresa → sin roturas, avanzar el punto de control → con roturas, no avanzar y
+  avisar a los administradores (`security_alert`) → `VERIFY audit_chain` en la cadena. El informe de cumplimiento
+  verifica solo el tramo nuevo desde ese punto. Detalle: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_BPM.md) §7.16.
 
 ## Sin ids a la vista (30-11-2026)
 

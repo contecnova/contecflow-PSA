@@ -44,7 +44,7 @@ class SupplierContract(Base):
     auto_renew = Column(Boolean, default=False, nullable=False, server_default="0")
     notice_days = Column(Integer, nullable=True)
     currency = Column(String(3), nullable=True)
-    committed_minimum = Column(Float, nullable=True)          # minimo comprometido por periodo
+    committed_minimum = Column(Money, nullable=True)          # minimo comprometido por periodo
     minimum_period = Column(String(20), nullable=True)        # monthly|quarterly|annual
     total_cap = Column(Money, nullable=True)                  # tope total del contrato
     po_number = Column(String(100), nullable=True)
@@ -54,7 +54,7 @@ class SupplierContract(Base):
     cost_center_id = Column(String(36), ForeignKey("alm_cost_centers.id", ondelete="SET NULL"), nullable=True, index=True)
     payment_terms_days = Column(Integer, nullable=True)
     expenses_rebillable = Column(Boolean, default=False, nullable=False, server_default="0")
-    expenses_cap = Column(Float, nullable=True)
+    expenses_cap = Column(Money, nullable=True)
     internal_owner_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     document_url = Column(String(1000), nullable=True)
     notes = Column(Text, nullable=True)
@@ -240,16 +240,16 @@ class SupplierStatement(Base):
     currency = Column(String(3), nullable=True)
     lines = Column(JSON, nullable=True)              # detalle calculado
     subtotal = Column(Money, nullable=False, default=0)
-    credits = Column(Float, nullable=False, default=0)
-    bonus = Column(Float, nullable=False, default=0)
-    adjustments = Column(Float, nullable=False, default=0)   # minimo comprometido / tope
+    credits = Column(Money, nullable=False, default=0)
+    bonus = Column(Money, nullable=False, default=0)
+    adjustments = Column(Money, nullable=False, default=0)   # minimo comprometido / tope
     expected_amount = Column(Money, nullable=False, default=0)
     status = Column(String(20), nullable=False, default="closed")  # closed|reconciled|pending_approval|disputed|approved
     # Migracion 191: solicitud del motor de aprobaciones (tipo `supplier_statement`).
     approval_request_id = Column(String(36), nullable=True, index=True)
     invoice_id = Column(String(36), ForeignKey("subcontractor_invoices.id", ondelete="SET NULL"), nullable=True, index=True)
     invoice_amount = Column(Money, nullable=True)    # en moneda del contrato
-    difference = Column(Float, nullable=True)
+    difference = Column(Money, nullable=True)
     difference_pct = Column(Float, nullable=True)
     dispute_reason = Column(Text, nullable=True)
     closed_by = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)

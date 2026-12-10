@@ -92,10 +92,19 @@ def test_sod_check_dice_que_reglas_no_puede_evaluar(client, db, admin_token):
     with sin_filtro_de_tenant(db):
         facturas = db.query(SodRule).filter(SodRule.organization_id == "1", SodRule.module_a == "invoices",
                                             SodRule.action_b == "aprobar").first()
+    # 10-12-2026 (PENDIENTE 62): desde PENDIENTE 6 (04-12-2026) la regla de facturas sembrada declara su rol en
+    # conflicto (`roles_conflict = ["pm"]`) y se evalúa por declaración; la que no tiene ni casilla en la matriz
+    # ni rol declarado sigue saliendo como no evaluable (esta, creada aquí).
+    db.add(SodRule(id="regla-ne-16", organization_id="1", module_a="invoices", action_a="crear",
+                   module_b="invoices", action_b="aprobar", risk="high"))
+    db.commit()
     data = client.get("/api/v1/grc/sod-check", headers=h).json()["data"]
     assert facturas is not None
     # «aprobar» facturas no es una casilla de la matriz: antes no salía nada y parecía «sin conflictos».
-    assert facturas.id in data["not_evaluable_rule_ids"]
+    assert "regla-ne-16" in data["not_evaluable_rule_ids"]
+    assert facturas.id not in data["not_evaluable_rule_ids"]
+    assert any(v["rule_id"] == facturas.id and v["conflicting_role"] == "pm" and v["source"] == "declared"
+               for v in data["violations"])
 
 
 def test_resolver_dos_veces_una_violacion_da_409(client, db, admin_token):
@@ -243,9 +252,15 @@ def test_EL_HALLAZGO_acceso_entrega_una_copia_descargable(client, admin_token):
     assert client.post(f"{_RGPD}/{rid}/process", headers=h).status_code == 409
 
 
-def test_rgpd_se_puede_rechazar_con_motivo(client, admin_token):
+def test_rgpd_se_puede_rechazar_con_motivo(client, db, admin_token):
     h = auth(admin_token)
     rid = client.post(_RGPD, headers=h, json={"request_type": "rectification", "subject_email": "x@y.z"}).json()["data"]["id"]
+    # 10-12-2026 (PENDIENTE 62): desde PENDIENTE 59 nadie rechaza la solicitud que registró él mismo (SoD, 403
+    # `sod_no_puedes_aprobar_lo_tuyo`): la registró otra persona de la empresa y la tramita el admin.
+    assert client.post(f"{_RGPD}/{rid}/reject", headers=h, json={"reason": "Lo mío"}).status_code == 403
+    with sin_filtro_de_tenant(db):
+        db.get(GDPRRequest, rid).requestor_id = "pm-test-id"
+        db.commit()
     assert client.post(f"{_RGPD}/{rid}/reject", headers=h, json={"reason": ""}).status_code == 422
     r = client.post(f"{_RGPD}/{rid}/reject", headers=h, json={"reason": "Identidad no acreditada"})
     assert r.status_code == 200 and r.json()["data"]["status"] == "rejected"
@@ -268,7 +283,7 @@ def test_EL_HALLAZGO_el_informe_cuenta_las_solicitudes_vencidas_de_bi(db):
     from app.models.cab import GDPRRequest
     from app.services import bi_gdpr_service as g
     from app.services import informe_de_cumplimiento as informe
-    dsr = g.create_dsr(db, subject_id="sujeto-16", request_type="access", org_id="1", requester_user_id="admin")
+    dsr = g.create_dsr(db, subject_id="sujeto-16", request_type="access", org_id="1", requester_user_id="admin-test-id")
     fila = db.get(GDPRRequest, dsr["id"])
     fila.created_at = datetime.now(timezone.utc) - timedelta(days=400)
     db.commit()

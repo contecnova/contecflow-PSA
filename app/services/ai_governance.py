@@ -385,7 +385,7 @@ class AIGuardrailEngine:
             self._carga_fallida = False
         except Exception as exc:
             # Auditoría 22-11-2026 (A8): antes, sin poder leer las políticas, la
-            # lista quedaba vacía y TODO pasaba sin guardarraíles (fail-open).
+            # lista quedaba vacía y todo pasaba sin guardarraíles (fail-open).
             # Ahora se marca y `evaluate` bloquea (fail-closed) y no se cachea.
             logger.error("Could not load guardrail policies (fail-closed): %s", exc)
             self._policies_cache = []

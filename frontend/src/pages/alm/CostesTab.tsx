@@ -16,12 +16,14 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { almApi } from '../../services/api/alm'
 import type { Agrupacion, LineaDeCoste } from '../../services/api/alm'
 import { fmtCurrency } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { errorAlm, textoDeTitular } from '../../components/alm/almFases'
 
 const AGRUPACIONES: Agrupacion[] = ['holder', 'project', 'cost_center', 'client', 'resource', 'kind']
 
 export default function CostesTab() {
   const t = useAppT()
+  const monedaEmpresa = useFormatoMoneda().moneda
   // Periodo libre (16-11-2026): antes dos campos de fecha propios (mes en curso por defecto).
   // Coste por día de calendario: sin hora; no es serie, sin agrupación.
   const periodo = usePeriodo({ defecto: 'mes', granularidades: SIN_HORA, prefijo: 'cost_' })
@@ -41,7 +43,7 @@ export default function CostesTab() {
     return ep ? t(`periodo_err.${ep.motivo}`, ep.params) : errorAlm(t, e)
   }
   const r = costes.data
-  const moneda = r?.currency
+  const moneda = r?.currency || monedaEmpresa
   const nombreDeGrupo = (clave: string, nombre: string | null) => {
     if (nombre) return nombre
     if (clave === 'idle') return t('alm.cost_idle')
@@ -58,7 +60,7 @@ export default function CostesTab() {
     { key: 'cost_center_name', label: t('alm.charge_cost_center'), render: (_v, l) => l.cost_center_name ?? '—' },
     { key: 'client_name', label: t('alm.charge_client'), render: (_v, l) => l.client_name ?? '—' },
     { key: 'days', label: t('alm.days') },
-    { key: 'amount', label: t('alm.amount'), render: (_v, l) => <span className="almf-importe">{fmtCurrency(l.amount, l.currency)}</span> },
+    { key: 'amount', label: t('alm.amount'), render: (_v, l) => <span className="almf-importe">{fmtCurrency(l.amount, l.currency || moneda)}</span> },
   ]
   return (
     <div>
@@ -111,13 +113,13 @@ export default function CostesTab() {
                   {refa.data.clients.map(c => (
                     <div key={c.client_id} className="ds-card ds-card--compacto almf-grupo">
                       <span className="almf-grupo__nombre">{c.client_name ?? t('legible.elemento_no_disponible')}</span>
-                      <strong className="almf-importe">{fmtCurrency(c.amount_to_bill, refa.data?.currency)}</strong>
-                      <span className="almf-grupo__sub">{t('alm.cost_rebill_cost', { amount: fmtCurrency(c.cost, refa.data?.currency), n: c.lines.length })}</span>
+                      <strong className="almf-importe">{fmtCurrency(c.amount_to_bill, refa.data?.currency || moneda)}</strong>
+                      <span className="almf-grupo__sub">{t('alm.cost_rebill_cost', { amount: fmtCurrency(c.cost, refa.data?.currency || moneda), n: c.lines.length })}</span>
                     </div>
                   ))}
                   <div className="ds-card ds-card--compacto almf-grupo">
                     <span className="almf-grupo__nombre">{t('alm.cost_rebill_total')}</span>
-                    <strong className="almf-importe">{fmtCurrency(refa.data.total_to_bill, refa.data.currency)}</strong>
+                    <strong className="almf-importe">{fmtCurrency(refa.data.total_to_bill, refa.data.currency || moneda)}</strong>
                   </div>
                 </div>
               )}

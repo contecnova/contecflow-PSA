@@ -54,6 +54,7 @@ from app.services.approval_engine import (
 from app.schemas.approvals import WorkflowIn, StepIn, ApprovalRequestIn, DecisionIn
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoToken
 
 logger = logging.getLogger(__name__)
 
@@ -501,9 +502,9 @@ def delete_group(
 # ── Revision 2026-11: decidir desde el enlace del correo (sin sesión) ────────
 
 class DecisionPorCorreoIn(BaseModel):
-    token: str
-    decision: str
-    note: Optional[str] = None
+    token: TextoToken
+    decision: TextoCodigo
+    note: Optional[TextoLargo] = None
 
 
 @router.get("/email-decision", summary="Resumen de la solicitud del enlace del correo (público)")
@@ -523,9 +524,9 @@ def email_decision(request: Request, payload: DecisionPorCorreoIn, db: Session =
 # ── Revision 2026-11: fuera de la oficina ────────────────────────────────────
 
 class FueraDeLaOficinaIn(BaseModel):
-    delegate_id: Optional[str] = None
-    away_from: Optional[str] = None
-    away_until: Optional[str] = None
+    delegate_id: Optional[TextoId] = None
+    away_from: Optional[TextoCodigo] = None
+    away_until: Optional[TextoCodigo] = None
 
 
 @router.get("/out-of-office", summary="Mi ausencia y a quién delego las aprobaciones")

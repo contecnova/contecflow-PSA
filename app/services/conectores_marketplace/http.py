@@ -30,6 +30,7 @@ def mensaje_de_fuente(resp) -> str:
     try:
         cuerpo = resp.json()
     except Exception:  # noqa: BLE001 - cuerpo que no es JSON
+        logging.getLogger(__name__).debug("conector: el cuerpo de la respuesta no es JSON", exc_info=True)
         return str(getattr(resp, "text", "") or "")[:300]
     if isinstance(cuerpo, list) and cuerpo and isinstance(cuerpo[0], dict):
         cuerpo = cuerpo[0]                       # Salesforce: [{"message", "errorCode"}]

@@ -109,11 +109,13 @@ def clasificar(nombre, nif, personas: list, asignaciones_sin_persona: int) -> tu
 def _crear_tablas(con) -> None:
     from app.models import proveedores, settings as _s  # noqa: F401  (registra los modelos)
     from app.db.base import Base
-    for nombre in ("custom_supplier_service_types", "custom_supplier_billing_units") + TABLAS:
-        # 01-12-2026: una tabla retirada después (p. ej. `supplier_documents`, migración 257) ya no está en
-        # los modelos; en una cadena desde cero no se crea aquí para borrarla luego.
-        if nombre in Base.metadata.tables:
-            Base.metadata.tables[nombre].create(con, checkfirst=True)
+    from app.db.crear_desde_modelo import crear_tablas
+    # 01-12-2026: una tabla retirada después (p. ej. `supplier_documents`, migración 257) ya no está en
+    # los modelos; en una cadena desde cero no se crea aquí para borrarla luego.
+    # PENDIENTE 62 (10-12-2026): sin las columnas cuya clave ajena llega más tarde (`auditoria_id`, la 236).
+    crear_tablas(con, [Base.metadata.tables[n] for n in ("custom_supplier_service_types",
+                                                          "custom_supplier_billing_units") + TABLAS
+                       if n in Base.metadata.tables])
 
 
 def _sembrar(con, tabla: str, valores) -> None:

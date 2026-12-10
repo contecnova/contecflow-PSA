@@ -7,6 +7,7 @@ import { useToast } from '../../context/ToastContext'
 import { clientExtApi, clientsApi, contractsApi, type ClientContact, type Contract, licensesApi } from '../../services/api'
 import { Button, Spinner, EmptyState, Modal, PieDeModal, IconButton, Select, Checkbox, useErroresDeCampo, Input } from '../../components/ui'
 import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
+import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { CredencialesDelPortal } from './PortalUsersTab'
@@ -280,6 +281,7 @@ export function ContactsTab({ cid }: { cid: string }) {
 export function LicensesTab({ cid }: { cid: string }) {
   const idCampo = useId()
   const { t: traducir } = useAppLang()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const qc = useQueryClient()
   const [showLink, setShowLink] = useState(false)
@@ -320,7 +322,7 @@ export function LicensesTab({ cid }: { cid: string }) {
             <div className="u-text2-sm">
               {l.total_seats && traducir('clientstabs.n_puestos', { n: l.total_seats })}
               {l.expiry_date && ` · ${traducir('clientstabs.vence', { fecha: fmtDate(l.expiry_date) })}`}
-              {l.annual_cost && ` · ${traducir('clientstabs.importe_anual', { importe: fmtCurrency(l.annual_cost) })}`}
+              {l.annual_cost && ` · ${traducir('clientstabs.importe_anual', { importe: fmtCurrency(l.annual_cost, l.currency || monedaEmpresa) })}`}
             </div>
             {l.notes && <div className="clpata-box-9">{l.notes}</div>}
           </div>
@@ -354,6 +356,7 @@ export function LicensesTab({ cid }: { cid: string }) {
 export function ContractsTab({ cid }: { cid: string }) {
   const idCampo = useId()
   const { t: traducir } = useAppLang()
+  const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
   const qc = useQueryClient()
   const [showLink, setShowLink] = useState(false)
@@ -392,7 +395,7 @@ export function ContractsTab({ cid }: { cid: string }) {
             <div className="u-md-700">{c.title}</div>
             <div className="u-text2-sm">
               {c.reference && `${traducir('clientstabs.ref', { ref: c.reference })} · `}
-              {c.total_amount && `${fmtCurrency(c.total_amount)} · `}
+              {c.total_amount && `${fmtCurrency(c.total_amount, c.currency || monedaEmpresa)} · `}
               {c.start_date && `${fmtDate(c.start_date)} – ${c.end_date ? fmtDate(c.end_date) : '…'}`}
             </div>
           </div>

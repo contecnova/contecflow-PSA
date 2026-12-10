@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
+from app.core.topes_de_texto import TextoCodigo
 
 FilterOp = Literal["eq", "ne", "lt", "lte", "gt", "gte", "in", "not_in", "between", "is_null"]
 Granularity = Literal["day", "week", "month", "quarter", "year"]
@@ -44,7 +45,7 @@ class TimeWindow(_SinNulos):
 
 class MetricQuery(_SinNulos):
     metric: str = Field(max_length=80)
-    dimensions: list[str] = Field(default_factory=list, max_length=10)
+    dimensions: list[TextoCodigo] = Field(default_factory=list, max_length=10)
     filters: list[MetricFilter] = Field(default_factory=list, max_length=20)
     time: Optional[TimeWindow] = None
     order_by: Optional[str] = Field(None, max_length=200)

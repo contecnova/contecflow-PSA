@@ -13,14 +13,17 @@ punto 62.
 | A4 — Testing y usabilidad/diseño | [`55_TESTING_Y_USABILIDAD.md`](55_TESTING_Y_USABILIDAD.md) | pytest 8.919 → 8.377 tests, CPU 8.281 → 2.857 s, reloj 57 → 26 min, tests de 10 s o más 192 → 14, sin perder cobertura de lo tocado; vitest 154 ficheros y 1.373 tests; 189 pantallas recorridas con Playwright (0 UUID, 0 claves sin resolver, 0 errores de consola o 5xx); etiquetas y cabeceras del kit; cobertura backend 78 %, frontend 16,1 % |
 | A5 — Service worker | [`55_SERVICE_WORKER.md`](55_SERVICE_WORKER.md) | Un solo SW (el del chat colgaba 30 s la navegación), sin 503 falsos «Sin conexión», `sw.js` sin caché de un año |
 
-## Lo que queda abierto, con medida
+## Lo que queda abierto, con medida (actualizado 10-12-2026)
 
-- **Decisiones del usuario** (propuestas medidas, pendientes de confirmar): idioma por defecto
-  ([`../DECISIONES.md`](../DECISIONES.md) §9, A3) y umbral de cobertura (§10, A4).
-- **Esquemas sin `max_length` (1.149) y dinero en `float` (80)**: plan por dominios en
-  [`55_CALIDAD_Y_DEUDA.md`](55_CALIDAD_Y_DEUDA.md) §4; cambio masivo que necesita la suite completa del 62.
-- **Fallos ajenos vistos** (vigilantes y tests de otros puntos en curso): cada informe los lista; A4 midió 61 en la
-  suite por lotes (`55_TESTING_Y_USABILIDAD.md` §7). Se resuelven en la prueba general (62).
-- **Aceptado con motivo** (no se cambia): A1 §3 (informe de cumplimiento que verifica la cadena entera, exportación
-  SIEM, 24 endpoints `async` con base síncrona…), A4 §4.3 (65 importes con `fmtCurrency` sin moneda del dato; migas
-  recortadas en la barra superior).
+Lo que la auditoría dejó abierto o «aceptado» se resuelve entero (orden del usuario, 10-12-2026: nada a medias):
+
+| Hallazgo | Origen | Dónde se resuelve |
+|---|---|---|
+| Decisiones de idioma por defecto y umbral de cobertura | A3, A4 | **Decididas** el 10-12 ([`../DECISIONES.md`](../DECISIONES.md) §9 y §10); PENDIENTE 64 (idioma) y 65 (cobertura, hecho) |
+| 24 endpoints `async` con base síncrona (bloquean el bucle de eventos) | A1 §3 | PENDIENTE 67 (junto al parón de 5 s de uvicorn) |
+| Esquemas sin `max_length` (1.149) | A3 §4 | PENDIENTE 68 |
+| Dinero en `float` (80 campos, 89 columnas) | A3 §4 | PENDIENTE 69 |
+| 65 importes sin moneda, ruff 78, 105 TODO, 34 exports sin uso, `unread-count`/`alerts` dobles | A4 §4.3, A3 §1, A1 §3 | PENDIENTE 70 |
+| Informe de cumplimiento que verifica la cadena entera | A1 §3 | **Decidido** el 10-12 (DECISIONES §11): PENDIENTE 71 |
+| Fallos ajenos vistos (61 en la suite por lotes) | A4 §7 | PENDIENTE 62: corregidos el 10-12 (rutas y privilegios, arquitectura y calidad, funcional) |
+| Migas recortadas en la barra superior; memoria de 827 MB por proceso | A4 §4.3, A1 §3 | Aceptados con motivo (diseño decidido en el 48; la memoria es la declaración de 3.241 rutas) |

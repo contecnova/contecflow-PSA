@@ -24,7 +24,9 @@ Lo que detecta: una fila cambiada (huella), una fila borrada del medio (hueco en
 `seq` o `prev_hash` que no casa) y una fila inventada (no se puede firmar sin la
 clave). Lo que NO detecta solo: que se borren las últimas filas. Para eso está
 la exportación firmada: guarda la cabeza (`seq` y huella), y la verificación
-puede comprobar que esa cabeza sigue en la cadena (`cabeza_esperada`).
+puede comprobar que esa cabeza sigue en la cadena (`cabeza_esperada`). El punto de control
+de la verificación programada (PENDIENTE 71, `app/services/punto_de_control_de_la_cadena.py`)
+es otra cabeza guardada: `verificar(..., desde=punto)` recorre solo el tramo posterior.
 
 `user_id` no entra en la huella: la clave ajena es `ON DELETE SET NULL` y borrar
 un usuario lo cambia legítimamente. Su nombre (`user_name`) sí entra.
@@ -212,8 +214,11 @@ def olvidar_cabezas(sesion) -> None:
 
 # ── Verificar ─────────────────────────────────────────────────────────────────
 
-def _filas(db, org) -> Iterable:
+def _filas(db, org, desde_seq: int = 0) -> Iterable:
     """La cadena en su orden: primero las filas sin encadenar (por fecha), luego por `seq`.
+
+    `desde_seq` (PENDIENTE 71): solo las encadenadas con `seq` mayor (el tramo tras un punto de control); las
+    filas sin encadenar salen siempre, estén donde estén.
 
     PENDIENTE 60 (caso 10): solo las columnas que se usan (tuplas, sin objetos del ORM) y en dos
     consultas en vez de un `ORDER BY seq NULLS FIRST`, que el índice `(organization_id, seq)` no sirve:
@@ -229,36 +234,72 @@ def _filas(db, org) -> Iterable:
         sin_encadenar = db.query(*columnas).filter(de_la_empresa, AuditLog.seq.is_(None))
         yield from sin_encadenar.order_by(AuditLog.created_at, AuditLog.id).yield_per(1000)
         encadenadas = db.query(*columnas).filter(de_la_empresa, AuditLog.seq.isnot(None))
+        if desde_seq:
+            encadenadas = encadenadas.filter(AuditLog.seq > desde_seq)
         yield from encadenadas.order_by(AuditLog.seq, AuditLog.created_at, AuditLog.id).yield_per(1000)
 
 
-def verificar(db, org, cabeza_esperada: Optional[dict] = None, ultimas: Optional[deque] = None) -> dict:
+def _comprobar_punto_de_partida(db, org, desde: dict, disponibles: dict) -> Optional[dict]:
+    """La fila del punto de control sigue ahí, con la huella guardada y su HMAC bueno; si no, la rotura.
+
+    Una cadena más corta que el punto de control (borrado del final) o una fila del punto cambiada se ven aquí:
+    el punto de control no puede tapar un truncamiento.
+    """
+    s, h = int(desde["seq"]), desde.get("entry_hash")
+    f = _fila_en(db, org, s)
+    if f is None:
+        return {"id": None, "seq": s, "reason": "checkpoint_missing"}
+    clave = disponibles.get(f.chain_key_id or "")
+    if f.entry_hash != h or clave is None or not hmac.compare_digest(
+            huella(clave, _fila_de(f), f.seq, f.prev_hash or ""), f.entry_hash or ""):
+        return {"id": f.id, "seq": s, "reason": "checkpoint_mismatch"}
+    return None
+
+
+def _roturas_de_la_fila(f, esperado: int, anterior: str, disponibles: dict) -> list[dict]:
+    """Lo que falla en una fila: sin encadenar, hueco, enlace con la anterior, clave o huella."""
+    if f.seq is None:
+        return [{"id": f.id, "seq": None, "reason": "unchained"}]
+    salida = []
+    if f.seq != esperado:
+        salida.append({"id": f.id, "seq": f.seq, "reason": "seq_gap", "expected_seq": esperado})
+    elif f.prev_hash != anterior:
+        salida.append({"id": f.id, "seq": f.seq, "reason": "prev_mismatch"})
+    clave = disponibles.get(f.chain_key_id or "")
+    if clave is None:
+        salida.append({"id": f.id, "seq": f.seq, "reason": "unknown_key"})
+    elif not hmac.compare_digest(huella(clave, _fila_de(f), f.seq, f.prev_hash or ""), f.entry_hash or ""):
+        salida.append({"id": f.id, "seq": f.seq, "reason": "hash_mismatch"})
+    return salida
+
+
+def verificar(db, org, cabeza_esperada: Optional[dict] = None, ultimas: Optional[deque] = None,
+              desde: Optional[dict] = None) -> dict:
     """Recorre TODA la cadena de la empresa y dice cuántas filas miró y dónde se rompe.
 
     `cabeza_esperada` ({seq, entry_hash}, de una exportación anterior) comprueba
     además que esa fila sigue ahí, que es lo que delata un borrado del final.
     `ultimas` (una `deque` con `maxlen`): se queda con las últimas filas de la misma pasada (la exportación).
+    `desde` ({seq, entry_hash}, PENDIENTE 71): punto de control ya verificado entero; solo se recorre el tramo
+    posterior, enlazándolo con esa huella, y antes se comprueba que la fila del punto sigue ahí y casa
+    (`checkpoint_missing` / `checkpoint_mismatch`). `rows_checked` cuenta solo las filas recorridas ahora.
     """
     disponibles = claves()
     recorridas, esperado, anterior = 0, 1, CERO
     roturas: list[dict] = []
-    for f in _filas(db, org):
+    desde_seq = int(desde["seq"]) if desde and desde.get("seq") else 0
+    if desde_seq:
+        rotura = _comprobar_punto_de_partida(db, org, desde, disponibles)
+        if rotura:
+            roturas.append(rotura)
+        esperado, anterior = desde_seq + 1, desde.get("entry_hash") or CERO
+    for f in _filas(db, org, desde_seq):
         recorridas += 1
         if ultimas is not None:
             ultimas.append(f)
-        if f.seq is None:
-            roturas.append({"id": f.id, "seq": None, "reason": "unchained"})
-            continue
-        if f.seq != esperado:
-            roturas.append({"id": f.id, "seq": f.seq, "reason": "seq_gap", "expected_seq": esperado})
-        elif f.prev_hash != anterior:
-            roturas.append({"id": f.id, "seq": f.seq, "reason": "prev_mismatch"})
-        clave = disponibles.get(f.chain_key_id or "")
-        if clave is None:
-            roturas.append({"id": f.id, "seq": f.seq, "reason": "unknown_key"})
-        elif not hmac.compare_digest(huella(clave, _fila_de(f), f.seq, f.prev_hash or ""), f.entry_hash or ""):
-            roturas.append({"id": f.id, "seq": f.seq, "reason": "hash_mismatch"})
-        esperado, anterior = f.seq + 1, f.entry_hash
+        roturas.extend(_roturas_de_la_fila(f, esperado, anterior, disponibles))
+        if f.seq is not None:
+            esperado, anterior = f.seq + 1, f.entry_hash
     cabeza = {"seq": esperado - 1, "entry_hash": anterior if esperado > 1 else None}
     resultado = {"organization_id": org, "rows_checked": recorridas, "ok": not roturas,
                  "breaks": roturas[:100], "breaks_total": len(roturas), "head": cabeza,

@@ -80,7 +80,7 @@ def parsear_rampa(texto: str) -> list[int]:
         raise _no_valido("CHANGE_CANARY_RAMP_PCT", texto, esperado)
     if any(not (1 <= p <= 100) for p in rampa) or rampa[-1] != 100:
         raise _no_valido("CHANGE_CANARY_RAMP_PCT", texto, esperado)
-    if any(b <= a for a, b in zip(rampa, rampa[1:])):
+    if any(b <= a for a, b in zip(rampa, rampa[1:], strict=False)):
         raise _no_valido("CHANGE_CANARY_RAMP_PCT", texto, esperado)
     return rampa
 

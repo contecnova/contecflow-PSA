@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.common_enums import TaskPriority, TaskStatus
 from app.schemas.users import UserPublic
+from app.core.topes_de_texto import TextoDocumento, TextoId, TextoLargo, largo_de_columna
 
 
 #: Restricciones de fecha del planificador (app/services/planificador/cpm.py):
@@ -13,15 +14,15 @@ RestriccionDeFecha = Literal["snet", "mso", "fnlt", "mfo"]
 
 
 class TaskBase(BaseModel):
-    title: str = Field(..., description="Título de la tarea")
-    description: Optional[str] = Field(default=None, description="Descripción detallada de la tarea")
-    project_id: str = Field(..., description="ID del proyecto al que pertenece la tarea")
-    phase_id: Optional[str] = Field(default=None, description="ID de la fase del proyecto a la que pertenece la tarea")
-    parent_task_id: Optional[str] = Field(default=None, description="ID de la tarea padre (para subtareas)")
-    assignee_id: Optional[str] = Field(default=None, description="ID del usuario asignado a la tarea")
+    title: str = Field(..., description="Título de la tarea", max_length=largo_de_columna("tasks.title"))
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción detallada de la tarea")
+    project_id: str = Field(..., description="ID del proyecto al que pertenece la tarea", max_length=largo_de_columna("tasks.project_id"))
+    phase_id: Optional[str] = Field(default=None, description="ID de la fase del proyecto a la que pertenece la tarea", max_length=largo_de_columna("tasks.phase_id"))
+    parent_task_id: Optional[str] = Field(default=None, description="ID de la tarea padre (para subtareas)", max_length=largo_de_columna("tasks.parent_task_id"))
+    assignee_id: Optional[str] = Field(default=None, description="ID del usuario asignado a la tarea", max_length=largo_de_columna("tasks.assignee_id"))
     # Migracion 189: externalizada a una empresa (excluyente con assignee_id).
-    supplier_id: Optional[str] = Field(default=None, description="Empresa de outsourcing a la que se externaliza")
-    supplier_work_package_id: Optional[str] = Field(default=None, description="Paquete de trabajo del proveedor")
+    supplier_id: Optional[str] = Field(default=None, description="Empresa de outsourcing a la que se externaliza", max_length=largo_de_columna("tasks.supplier_id"))
+    supplier_work_package_id: Optional[str] = Field(default=None, description="Paquete de trabajo del proveedor", max_length=largo_de_columna("tasks.supplier_work_package_id"))
     status: TaskStatus = Field(default=TaskStatus.todo, description="Estado actual de la tarea")
     priority: TaskPriority = Field(default=TaskPriority.medium, description="Prioridad de la tarea")
     estimated_hours: Optional[float] = Field(None, gt=0, description="Horas estimadas (debe ser positivo)")
@@ -29,7 +30,7 @@ class TaskBase(BaseModel):
     start_date: Optional[date] = Field(default=None, description="Fecha de inicio planificada de la tarea")
     due_date: Optional[date] = Field(default=None, description="Fecha límite de la tarea")
     # Auditoria 2026-11: la columna existia y ningun esquema la exponia.
-    issue_type: Optional[str] = Field(default=None, description="Tipo de incidencia (catalogo /issue-types del proyecto)")
+    issue_type: Optional[str] = Field(default=None, description="Tipo de incidencia (catalogo /issue-types del proyecto)", max_length=largo_de_columna("tasks.issue_type"))
     # Rev. 173 (planificador)
     progress_pct: Optional[float] = Field(default=None, ge=0, le=100, description="Avance real declarado (0-100)")
     constraint_type: Optional[RestriccionDeFecha] = Field(default=None, description="snet, mso, fnlt o mfo")
@@ -41,12 +42,12 @@ class TaskCreate(TaskBase):
 
 
 class TaskUpdate(BaseModel):
-    title: Optional[str] = Field(default=None, description="Título de la tarea")
-    description: Optional[str] = Field(default=None, description="Descripción detallada de la tarea")
-    phase_id: Optional[str] = Field(default=None, description="ID de la fase del proyecto a la que pertenece la tarea")
-    assignee_id: Optional[str] = Field(default=None, description="ID del usuario asignado a la tarea")
-    supplier_id: Optional[str] = Field(default=None, description="Empresa de outsourcing (excluyente con assignee_id)")
-    supplier_work_package_id: Optional[str] = Field(default=None, description="Paquete de trabajo del proveedor")
+    title: Optional[str] = Field(default=None, description="Título de la tarea", max_length=largo_de_columna("tasks.title"))
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción detallada de la tarea")
+    phase_id: Optional[str] = Field(default=None, description="ID de la fase del proyecto a la que pertenece la tarea", max_length=largo_de_columna("tasks.phase_id"))
+    assignee_id: Optional[str] = Field(default=None, description="ID del usuario asignado a la tarea", max_length=largo_de_columna("tasks.assignee_id"))
+    supplier_id: Optional[str] = Field(default=None, description="Empresa de outsourcing (excluyente con assignee_id)", max_length=largo_de_columna("tasks.supplier_id"))
+    supplier_work_package_id: Optional[str] = Field(default=None, description="Paquete de trabajo del proveedor", max_length=largo_de_columna("tasks.supplier_work_package_id"))
     status: Optional[TaskStatus] = Field(default=None, description="Estado actual de la tarea")
     priority: Optional[TaskPriority] = Field(default=None, description="Prioridad de la tarea")
     estimated_hours: Optional[float] = Field(None, gt=0, description="Horas estimadas (debe ser positivo)")
@@ -54,9 +55,9 @@ class TaskUpdate(BaseModel):
     # la edicion la descartaba en silencio.
     start_date: Optional[date] = Field(default=None, description="Fecha de inicio planificada de la tarea")
     due_date: Optional[date] = Field(default=None, description="Fecha límite de la tarea")
-    blocked_reason: Optional[str] = Field(default=None, description="Motivo por el cual la tarea está bloqueada")
-    tags: Optional[str] = Field(default=None, description="Etiquetas asociadas a la tarea")
-    issue_type: Optional[str] = Field(default=None, description="Tipo de incidencia (catalogo /issue-types del proyecto)")
+    blocked_reason: Optional[TextoLargo] = Field(default=None, description="Motivo por el cual la tarea está bloqueada")
+    tags: Optional[str] = Field(default=None, description="Etiquetas asociadas a la tarea", max_length=largo_de_columna("tasks.tags"))
+    issue_type: Optional[str] = Field(default=None, description="Tipo de incidencia (catalogo /issue-types del proyecto)", max_length=largo_de_columna("tasks.issue_type"))
     move_reason: Optional[str] = Field(None, max_length=500, description="Motivo del movimiento (para trazabilidad)")
     progress_pct: Optional[float] = Field(default=None, ge=0, le=100, description="Avance real declarado (0-100)")
     constraint_type: Optional[RestriccionDeFecha] = Field(default=None, description="snet, mso, fnlt o mfo")
@@ -64,14 +65,14 @@ class TaskUpdate(BaseModel):
 
 
 class BulkTaskUpdatePayload(BaseModel):
-    task_ids: List[str] = Field(..., min_length=1, max_length=200, description="Lista de IDs de tareas a actualizar")
+    task_ids: List[TextoId] = Field(..., min_length=1, max_length=200, description="Lista de IDs de tareas a actualizar")
     status: Optional[TaskStatus] = Field(default=None, description="Nuevo estado a aplicar a las tareas")
-    assignee_id: Optional[str] = Field(default=None, description="Nuevo asignado a aplicar a las tareas")
+    assignee_id: Optional[str] = Field(default=None, description="Nuevo asignado a aplicar a las tareas", max_length=largo_de_columna("tasks.assignee_id"))
     priority: Optional[TaskPriority] = Field(default=None, description="Nueva prioridad a aplicar a las tareas")
 
 
 class TaskCommentCreate(BaseModel):
-    content: str = Field(..., description="Contenido del comentario")
+    content: TextoDocumento = Field(..., description="Contenido del comentario")
 
 
 class TaskCommentOut(BaseModel):

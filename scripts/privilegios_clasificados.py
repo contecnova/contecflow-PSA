@@ -97,6 +97,9 @@ ESCRITURAS_SIN_CAPACIDAD: dict[str, str] = {
         "Perfil y preferencias propios: solo el usuario de la sesión",
     "PATCH /users/me/preferences":
         "Perfil y preferencias propios: solo el usuario de la sesión",
+    "POST /users/me/confirmar-correo":
+        "Confirmar el cambio del correo propio (PENDIENTE 55 [A2]; clasificada el 10-12-2026, PENDIENTE 62): token del "
+        "enlace enviado al buzón nuevo y sesión de la misma persona; cierra sus demás sesiones",
     "PATCH /users/{user_id}":
         "Ficha de usuario: `_autorizar_edicion` (admin todo; el resto solo su ficha y campos autoeditables) + `ensure_same_org_user_access`",
     "POST /absences/my":
@@ -291,8 +294,6 @@ LECTURAS_SENSIBLES_ABIERTAS: dict[str, str] = {
         "Metadatos del catálogo de datos (linaje, clasificación de campos), sin datos; sus escrituras piden `bi.administrar`",
     "GET /bookings/api-keys":
         "Claves de API propias (filtradas por el usuario de la sesión)",
-    "GET /collaboration/integrations/security/rotation-status":
-        "Fechas de la última rotación de secretos de integración, sin secretos (aviso de vencimiento)",
     "GET /internal-portal/units/{cid}/cost":
         "Coste de su propia unidad para el cliente interno (`interno.portal`, el servicio acota a sus unidades)",
     "GET /mis-datos-rgpd/solicitudes":

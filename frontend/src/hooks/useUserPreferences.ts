@@ -9,7 +9,7 @@ import { useAuth } from '../context/AuthContext'
 import { applyAccent, applyDensity } from '../utils/appearance'
 import { ELEGIDO_KEY } from '../i18n/AppLangContext'
 // Con extensión: sin ella Vite resuelve a `appTranslations.mjs`, que no la exporta.
-import { idiomaDelNavegador } from '../i18n/appTranslations.ts'
+import { idiomaDeOperador } from '../i18n/appTranslations.ts'
 import { PREFERENCES_SAVE_DEBOUNCE_MS, STALE_5_MIN_MS } from '../constants/timings'
 
 export type ThemeMode = 'freight' | 'dark' | 'light' | 'high-contrast' | 'midnight' | 'slate' | 'system' | string
@@ -20,8 +20,11 @@ export interface UserPreferences {
   accent_color: string | null  // vacío: el acento del tema
   theme_mode: ThemeMode
   sidebar_collapsed: boolean
-  /** `null`: ni el usuario ni la empresa eligieron (incidencia 5: navegador o inglés). */
+  /** Solo el idioma que el usuario eligió a mano; `null` si no eligió (PENDIENTE 64). */
   language: string | null
+  /** Eslabones (3) y (4) de la cadena del idioma que manda el servidor: su empresa y la instalación. */
+  idioma_de_la_empresa?: string | null
+  idioma_de_la_instalacion?: string | null
   ui_density: UIDensity
   extra: unknown
   [extra: string]: unknown
@@ -76,9 +79,9 @@ export function useUserPreferences(): UseUserPreferencesResult {
       localStorage.removeItem(ELEGIDO_KEY)
       if (elegido !== prefs.language) saveMutation({ language: elegido })
     } else if (prefs !== DEFAULTS) {
-      // Incidencia 5 (23-11-2026): preferencia del usuario > idioma de la
-      // empresa (los dos vienen en `prefs.language`) > navegador > inglés.
-      const lang = prefs.language || idiomaDelNavegador()
+      // PENDIENTE 64 (DECISIONES §9): elegido a mano > navegador > empresa > instalación.
+      const lang = idiomaDeOperador({ elegido: prefs.language, empresa: prefs.idioma_de_la_empresa,
+        instalacion: prefs.idioma_de_la_instalacion })
       localStorage.setItem('contecflow_operator_lang', lang)
       window.dispatchEvent(new CustomEvent('contecflow-lang-sync', { detail: { lang } }))
     }

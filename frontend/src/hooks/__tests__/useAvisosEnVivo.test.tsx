@@ -32,7 +32,7 @@ beforeEach(() => {
 })
 
 function Uso({ id, log }: { id: string; log: string[] }) {
-  const vivo = useAvisosEnVivo(true, m => log.push(`${id}:${String(m.type)}`))
+  const vivo = useAvisosEnVivo(true, (m, d) => log.push(`${id}:${String(m.type)}${d.primeroDeLaConexion ? ':primero' : ''}`))
   return <span data-testid={id}>{vivo ? 'si' : 'no'}</span>
 }
 
@@ -47,6 +47,10 @@ describe('useAvisosEnVivo', () => {
     expect(getByTestId('campana')).toHaveTextContent('si')
     expect(getByTestId('bandeja')).toHaveTextContent('si')
     act(() => SocketDoble.creados[0].onmessage?.({ data: JSON.stringify({ type: 'notifications', count: 1 }) }))
+    expect(log.sort()).toEqual(['bandeja:notifications:primero', 'campana:notifications:primero'])
+    // PENDIENTE 70: solo el primer mensaje de la conexión es la foto inicial.
+    log.length = 0
+    act(() => SocketDoble.creados[0].onmessage?.({ data: JSON.stringify({ type: 'notifications', count: 2 }) }))
     expect(log.sort()).toEqual(['bandeja:notifications', 'campana:notifications'])
     const s = SocketDoble.creados[0]
     unmount()

@@ -12,6 +12,11 @@ Deja todo en `cobertura/` (ignorada por git):
     cobertura/frontend/coverage-summary.json
     cobertura/frontend/informe.txt        texto, un fichero por línea
     cobertura/resumen.txt                 resumen por módulo de los dos
+    cobertura/ultima_medida.json          la medida anterior (para comparar)
+
+Solo informe (DECISIONES §10, decidido por el usuario el 10-12-2026): no hay mínimo fijo. Tras cada medida se
+compara con la anterior y se enseña qué bajó (totales, módulos y ficheros) y la cobertura de cada fichero NUEVO
+(añadido en git desde la medida anterior); quien opera decide qué hacer. Nunca sale con error por un porcentaje.
 
 Módulo = las dos primeras carpetas de la ruta (`app/services`, `src/pages`…);
 `--profundidad 3` baja un nivel más.
@@ -136,6 +141,77 @@ def resumen(profundidad: int) -> None:
     print(texto)
 
 
+ULTIMA = SALIDA / "ultima_medida.json"
+
+
+def _commit_actual() -> str:
+    r = subprocess.run(["git", "rev-parse", "HEAD"], cwd=RAIZ, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
+def _ficheros_nuevos(desde: str) -> set[str]:
+    """Ficheros añadidos en git desde `desde` (más los que aún no están en git), con / como separador."""
+    nuevos: set[str] = set()
+    if desde:
+        r = subprocess.run(["git", "diff", "--name-only", "--diff-filter=A", desde, "HEAD"], cwd=RAIZ,
+                           capture_output=True, text=True)
+        nuevos |= {x.strip() for x in r.stdout.splitlines() if x.strip()}
+    r = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], cwd=RAIZ, capture_output=True, text=True)
+    nuevos |= {x.strip() for x in r.stdout.splitlines() if x.strip()}
+    return nuevos
+
+
+def _medida_actual() -> dict:
+    medida: dict = {"commit": _commit_actual()}
+    if (BACK / "coverage.json").exists():
+        medida["backend"] = {k: list(v) for k, v in ficheros_backend().items()}
+    if (FRONT / "coverage-summary.json").exists():
+        medida["frontend"] = {k: list(v) for k, v in ficheros_frontend().items()}
+    return medida
+
+
+def comparar(anterior: dict, actual: dict, nuevos: set[str]) -> list[str]:
+    """Lo que bajó desde la medida anterior y la cobertura de los ficheros nuevos. Sin juicio: solo cifras."""
+    lineas: list[str] = []
+    for lado, prefijo in (("backend", ""), ("frontend", "frontend/")):
+        antes, ahora = anterior.get(lado) or {}, actual.get(lado) or {}
+        if not ahora:
+            continue
+        tot = lambda d: _pct(sum(c for c, _ in d.values()), sum(t for _, t in d.values()))  # noqa: E731
+        if antes and tot(ahora) < tot(antes) - 0.05:
+            lineas.append(f"[{lado}] total: {tot(antes):.1f}% -> {tot(ahora):.1f}% (BAJA)")
+        for ruta, (c, t) in sorted(ahora.items()):
+            if ruta in antes:
+                ca, ta = antes[ruta]
+                if t and ta and _pct(c, t) < _pct(ca, ta) - 0.05:
+                    lineas.append(f"[{lado}] {ruta}: {_pct(ca, ta):.1f}% -> {_pct(c, t):.1f}% (BAJA)")
+            elif prefijo + ruta in nuevos or ruta in nuevos:
+                lineas.append(f"[{lado}] NUEVO {ruta}: {_pct(c, t):.1f}% ({c}/{t} líneas)")
+    return lineas
+
+
+def informe_de_cambios() -> None:
+    """Compara con `ultima_medida.json`, lo enseña y guarda la medida actual como la última."""
+    actual = _medida_actual()
+    if not (actual.get("backend") or actual.get("frontend")):
+        return
+    try:
+        anterior = json.loads(ULTIMA.read_text(encoding="utf-8")) if ULTIMA.exists() else {}
+    except (OSError, ValueError):
+        anterior = {}
+    if anterior:
+        cambios = comparar(anterior, actual, _ficheros_nuevos(anterior.get("commit", "")))
+        print("== Cambios desde la última medida ==")
+        print("\n".join(cambios) if cambios else "Nada ha bajado y no hay ficheros nuevos.")
+        if cambios:
+            print("Solo informe (DECISIONES §10): no hay mínimo fijo; decide qué hacer con cada línea.")
+        (SALIDA / "cambios.txt").write_text("\n".join(cambios) + "\n", encoding="utf-8")
+    else:
+        print("[cobertura] primera medida guardada; la próxima se comparará con esta.")
+    SALIDA.mkdir(exist_ok=True)
+    ULTIMA.write_text(json.dumps(actual), encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(allow_abbrev=False, description="Cobertura de backend y frontend (sin umbrales).",
                                 epilog="Lo que no reconoce se pasa a pytest.")
@@ -148,6 +224,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.solo in (None, "frontend"):
         codigo = frontend() or codigo
     resumen(a.profundidad)
+    informe_de_cambios()
     return codigo
 
 

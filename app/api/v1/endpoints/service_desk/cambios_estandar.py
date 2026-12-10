@@ -19,6 +19,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.service_desk import cambios_estandar_service as svc
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
+from app.core.topes_de_texto import TextoCodigo, TextoId, largo_de_columna
 
 router = APIRouter(tags=["Service Desk - Cambios estándar"])
 
@@ -29,10 +30,10 @@ class ModeloEstandarIn(BaseModel):
     procedure: str = Field(..., min_length=3, max_length=20000)
     rollback_plan: Optional[str] = Field(None, max_length=20000)
     test_plan: Optional[str] = Field(None, max_length=20000)
-    max_risk: str = Field("low", pattern="^(low|medium|high|critical)$")
-    applies_to_ci_ids: List[str] = Field(default_factory=list, max_length=500)
-    applies_to_ci_types: List[str] = Field(default_factory=list, max_length=50)
-    applies_to_service_ids: List[str] = Field(default_factory=list, max_length=500)
+    max_risk: str = Field("low", pattern="^(low|medium|high|critical)$", max_length=largo_de_columna("sd_standard_change_models.max_risk"))
+    applies_to_ci_ids: List[TextoId] = Field(default_factory=list, max_length=500)
+    applies_to_ci_types: List[TextoCodigo] = Field(default_factory=list, max_length=50)
+    applies_to_service_ids: List[TextoId] = Field(default_factory=list, max_length=500)
     review_interval_days: Optional[int] = Field(None, ge=1, le=3650)
 
 
@@ -42,10 +43,10 @@ class ModeloEstandarUpdate(BaseModel):
     procedure: Optional[str] = Field(None, min_length=3, max_length=20000)
     rollback_plan: Optional[str] = Field(None, max_length=20000)
     test_plan: Optional[str] = Field(None, max_length=20000)
-    max_risk: Optional[str] = Field(None, pattern="^(low|medium|high|critical)$")
-    applies_to_ci_ids: Optional[List[str]] = Field(None, max_length=500)
-    applies_to_ci_types: Optional[List[str]] = Field(None, max_length=50)
-    applies_to_service_ids: Optional[List[str]] = Field(None, max_length=500)
+    max_risk: Optional[str] = Field(None, pattern="^(low|medium|high|critical)$", max_length=largo_de_columna("sd_standard_change_models.max_risk"))
+    applies_to_ci_ids: Optional[List[TextoId]] = Field(None, max_length=500)
+    applies_to_ci_types: Optional[List[TextoCodigo]] = Field(None, max_length=50)
+    applies_to_service_ids: Optional[List[TextoId]] = Field(None, max_length=500)
     review_interval_days: Optional[int] = Field(None, ge=1, le=3650)
 
 

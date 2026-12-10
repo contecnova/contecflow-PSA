@@ -59,17 +59,19 @@ def _org(user: User) -> Optional[str]:
 
 
 from app.services.cmdb.parser import config_sin_secretos, load_config as cargar_config_del_proveedor  # noqa: E402
+from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
+from pydantic import Field
 
 class DiscoveryProviderIn(BaseModel):
-    name: str
-    provider_type: str  # aws|azure|gcp|kubernetes|vsphere
+    name: str = Field(max_length=largo_de_columna("cmdb_discovery_providers.name"))
+    provider_type: str = Field(max_length=largo_de_columna("cmdb_discovery_providers.provider_type"))  # aws|azure|gcp|kubernetes|vsphere
     config: dict | None = None
     is_active: bool = True
     scan_interval_minutes: int = 60
 
 
 class DiscoveryProviderPatch(BaseModel):
-    name: Optional[str] = None
+    name: Optional[str] = Field(None, max_length=largo_de_columna("cmdb_discovery_providers.name"))
     config: Optional[dict] = None
     is_active: Optional[bool] = None
     scan_interval_minutes: Optional[int] = None
@@ -485,32 +487,32 @@ from app.services.service_desk.cmdb_discovery_service import (
 
 
 class AgentRegisterIn(BaseModel):
-    name: str
-    description: Optional[str] = None
-    os_type: Optional[str] = None   # windows | linux
+    name: TextoNombre
+    description: Optional[TextoLargo] = None
+    os_type: Optional[TextoCodigo] = None   # windows | linux
 
 
 class AgentCheckinIn(BaseModel):
     """Payload sent by the lightweight on-premise agent at each check-in."""
-    os_type: Optional[str] = None           # windows | linux
-    hostname: Optional[str] = None
-    fqdn: Optional[str] = None
-    ip_address: Optional[str] = None
-    os_version: Optional[str] = None
-    kernel_version: Optional[str] = None    # Linux only
+    os_type: Optional[TextoCodigo] = None           # windows | linux
+    hostname: Optional[str] = Field(None, max_length=largo_de_columna("sd_configuration_items.hostname"))
+    fqdn: Optional[TextoNombre] = None
+    ip_address: Optional[str] = Field(None, max_length=largo_de_columna("sd_configuration_items.ip_address"))
+    os_version: Optional[TextoCodigo] = None
+    kernel_version: Optional[TextoCodigo] = None    # Linux only
     cpu_count: Optional[int] = None
     memory_mb: Optional[int] = None
     disk_gb: Optional[int] = None
     uptime_seconds: Optional[int] = None
     interfaces: list[dict] = []
-    services: list[str] = []
+    services: list[TextoNombre] = []
     tags: dict = {}
     # Licencias y hardware — fase 2 (16-11-2026): inventario para ALM
     # (`app/services/alm_uso/inventario.py`). Todo opcional: un agente antiguo sigue valiendo.
-    serial_number: Optional[str] = None
-    manufacturer: Optional[str] = None
-    model: Optional[str] = None
-    primary_user: Optional[str] = None      # correo de quien usa el equipo
+    serial_number: Optional[TextoCodigo] = None
+    manufacturer: Optional[TextoNombre] = None
+    model: Optional[TextoCodigo] = None
+    primary_user: Optional[TextoNombre] = None      # correo de quien usa el equipo
     software: Optional[list[dict]] = None   # [{name, version, publisher, last_used_at}]
     software_complete: Optional[bool] = None  # la lista es todo lo instalado (por defecto, sí)
     # CMDB de software (19-11-2026): {complete, instances: [{name, version, category, purl, cpe,
@@ -608,16 +610,16 @@ def rotate_agent(
 # ── SNMP Network Scan endpoint ────────────────────────────────────────────────
 
 class SNMPScanIn(BaseModel):
-    hosts: list[str]
-    community: str = "public"
+    hosts: list[TextoNombre]
+    community: TextoCodigo = "public"
     port: int = 161
     timeout: int = 2
     retries: int = 1
-    version: str = "v2c"
+    version: TextoCodigo = "v2c"
     scan_interfaces: bool = True
-    v3_user: Optional[str] = None
-    v3_auth_key: Optional[str] = None
-    v3_priv_key: Optional[str] = None
+    v3_user: Optional[TextoCodigo] = None
+    v3_auth_key: Optional[TextoSecreto] = None
+    v3_priv_key: Optional[TextoSecreto] = None
 
 
 @router.post("/cmdb/snmp-scan", summary="Escaneo SNMP de red con descubrimiento de interfaces (admin)")

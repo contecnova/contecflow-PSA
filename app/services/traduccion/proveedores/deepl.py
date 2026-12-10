@@ -70,7 +70,7 @@ class ProveedorDeepL(ProveedorDeTraduccion):
             raise ErrorDeTraduccion("unsupported_language")
         con_marcas = any(glosarios)
         cuerpo = {"text": [(_glosario.proteger(t, g, _APERTURA, _CIERRE) if con_marcas else t)
-                           for t, g in zip(textos, glosarios)],
+                           for t, g in zip(textos, glosarios, strict=False)],
                   "target_lang": DESTINOS[destino]}
         if _origen(origen):
             cuerpo["source_lang"] = _origen(origen)

@@ -19,6 +19,7 @@ El enlace queda en `origen_auditoria_id`; las dos fichas se enlazan entre sí (c
 """
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import Optional
 
@@ -27,6 +28,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.auditorias import ORIGEN_MODULO, AudAuditoria, AudTipo
 from app.services.auditorias import catalogo
+from app.services.formato_regional import IDIOMA_DE_RESPALDO
 from app.services.auditorias.comun import auditar, auditar_sistema, avisar, org_de, propio
 from app.services.auditorias.datos import config, siguiente_codigo
 from app.services.auditorias.nucleo import fecha, hoy, iso
@@ -87,7 +89,7 @@ def _nueva(db: Session, origen: AudAuditoria, t: AudTipo, datos: dict, creado_po
     return AudAuditoria(organization_id=org, origen=ORIGEN_MODULO, codigo=siguiente_codigo(db, AudAuditoria, org, "AUD"),
                         tipo=t.clave, version_id=version_id, estado="planificada", titulo=titulo,
                         ambito_id=origen.ambito_id, responsable_id=origen.responsable_id or creado_por,
-                        creado_por=creado_por, idioma=origen.idioma or "es", fecha_prevista=prevista,
+                        creado_por=creado_por, idioma=origen.idioma or IDIOMA_DE_RESPALDO, fecha_prevista=prevista,
                         origen_auditoria_id=origen.id)
 
 
@@ -125,6 +127,7 @@ def si_hace_falta(db: Session, origen: AudAuditoria) -> Optional[AudAuditoria]:
     try:
         t = _tipo(db, origen.organization_id, FAMILIA_DEL_DESTINO[origen.ejecutor_externo], None)
     except Exception:  # noqa: BLE001 - sin tipo de la familia: el envío sigue; queda constancia
+        logging.getLogger(__name__).info("auditoria in situ: sin tipo de la familia; no se crea", exc_info=True)
         auditar_sistema(db, origen.organization_id, "SKIP", "auditoria_in_situ", origen.id, origen.codigo,
                         despues={"motivo": "aud_tipo_desconocido"})
         return None

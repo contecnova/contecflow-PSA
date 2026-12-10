@@ -34,6 +34,7 @@ from app.models.certificaciones import CertAplicabilidad, CertControl, CertContr
 from app.services.certificaciones import catalogo, expresiones, traduccion
 from app.services.certificaciones import programas as prog
 from app.services.certificaciones.comun import auditar, config, fecha, hoy, org_de
+from app.services.formato_regional import idioma_en_curso
 
 _PROBABILIDAD = {"baja": "low", "media": "medium", "alta": "high"}
 _IMPACTO = {"bajo": "minor", "medio": "moderate", "alto": "major", "critico": "critical"}
@@ -155,7 +156,8 @@ def _rol(rol: Optional[str], idioma: str) -> str:
     return rol if nombre == f"cert.generacion.rol.{rol}" else nombre
 
 
-def _descripcion(t: dict, controles: dict, idioma: str = "es") -> str:
+def _descripcion(t: dict, controles: dict, idioma: Optional[str] = None) -> str:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     raci = t.get("raci") or {}
     lineas = [f"R: {_rol(raci.get('R'), idioma)} · A: {_rol(raci.get('A'), idioma)}",
               f"C: {', '.join(_rol(r, idioma) for r in raci.get('C') or []) or '—'} · "
@@ -167,8 +169,9 @@ def _descripcion(t: dict, controles: dict, idioma: str = "es") -> str:
     return "\n".join(lineas)
 
 
-def datos_de_proyecto(plantilla: dict, params: dict, nombre: str, idioma: str = "es") -> dict:
+def datos_de_proyecto(plantilla: dict, params: dict, nombre: str, idioma: Optional[str] = None) -> dict:
     """El cuerpo de `plantillas_de_proyecto.crear` con solo lo que aplica."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     fases, deps = tareas_que_aplican(plantilla, params)
     controles = catalogo.cargar()["controles"]
     phases = []
@@ -260,12 +263,13 @@ def _crear_documentos(db: Session, usuario, org: str, p: dict, datos: dict, nomb
     return documentos
 
 
-def generar(db: Session, usuario, datos: dict, idioma: str = "es") -> dict:
+def generar(db: Session, usuario, datos: dict, idioma: Optional[str] = None) -> dict:
     """Programa, proyecto, declaración, enlaces tarea↔control y documentos desde una plantilla.
 
     `idioma` (24-11-2026): fases, tareas, riesgos, documentos y sus textos se crean en el idioma
     de quien genera (catálogo `app/data/certificaciones/i18n/`; castellano si falta).
     """
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.advanced_config import ProjectTemplate
     from app.services import plantillas_de_proyecto
 

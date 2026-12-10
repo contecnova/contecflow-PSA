@@ -2,7 +2,7 @@ from pydantic_settings import BaseSettings
 from pydantic import AliasChoices, Field, ValidationInfo, field_validator, model_validator
 from typing import ClassVar, List, Optional
 from app.core.entornos_admitidos import ALIAS_DE_ENTORNO
-from app.services.actualizaciones.ajustes import VERSION_DE_FABRICA
+from app.core.actualizaciones_ajustes import VERSION_DE_FABRICA
 
 from app.core.config_groups import (
     AISettingsMixin,
@@ -88,6 +88,13 @@ class Settings(
     # SECRET_KEY ya no deja filas `unknown_key`. El setup la crea si falta e incluye la clave que se usaba hasta
     # ahora (derivada de SECRET_KEY) para que lo ya firmado siga verificando. Vacía: se deriva de SECRET_KEY.
     AUDIT_CHAIN_KEYS: str = Field(default="", env="AUDIT_CHAIN_KEYS")
+    # PENDIENTE 71 (10-12-2026, docs/DECISIONES.md §11): verificación completa programada de la cadena (beat, cada
+    # día a esta hora:minuto de DEFAULT_TIMEZONE) que deja el punto de control; el informe de cumplimiento verifica
+    # solo el tramo nuevo. Si la última verificación completa tiene más de MAX_AGE horas (beat parado), el informe
+    # vuelve a verificar la cadena entera (0 = sin límite).
+    AUDIT_CHAIN_CHECKPOINT_HOUR: int = Field(default=3, ge=0, le=23, env="AUDIT_CHAIN_CHECKPOINT_HOUR")
+    AUDIT_CHAIN_CHECKPOINT_MINUTE: int = Field(default=5, ge=0, le=59, env="AUDIT_CHAIN_CHECKPOINT_MINUTE")
+    AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS: int = Field(default=48, ge=0, env="AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS")
     ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=15, env="ACCESS_TOKEN_EXPIRE_MINUTES")
     # Vida de los tokens del portal de desarrolladores (client_credentials).
     DEVELOPER_TOKEN_TTL_MINUTES: int = Field(default=60, env="DEVELOPER_TOKEN_TTL_MINUTES")
@@ -478,7 +485,9 @@ class Settings(
 
     # ── Locale / Internationalisation ─────────────────────────────────────────
     DEFAULT_TIMEZONE: str = Field(default="Europe/Madrid", env="DEFAULT_TIMEZONE")
-    DEFAULT_LANGUAGE: str = Field(default="es", env="DEFAULT_LANGUAGE")
+    # PENDIENTE 64 (10-12-2026, DECISIONES §9): idioma de la instalación, último eslabón de la cadena
+    # elegido a mano → navegador → empresa → este. De fábrica, inglés (antes castellano).
+    DEFAULT_LANGUAGE: str = Field(default="en", env="DEFAULT_LANGUAGE")
     DEFAULT_CURRENCY: str = Field(default="EUR", env="DEFAULT_CURRENCY")
     # 19-11-2026: país (ISO 3166-1 alfa-2) por defecto de las altas de clientes y
     # proveedores. Antes "ES" fijo en los modelos; ahora es ajuste por empresa

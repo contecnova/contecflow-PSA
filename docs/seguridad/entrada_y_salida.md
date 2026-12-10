@@ -58,11 +58,13 @@ Medido el 23-11-2026 con `rg "httpx\.(get|post|…)\(|urlopen\("`: quedan 19 fic
   - `stt/google_stt` y `stt/openai_stt`;
   - `reuniones/conectores` (Zoom y Google Meet);
   - `buzones` (Graph; el IMAP sale por `Imap4SslFijado`, §10).
+  - `actualizaciones/origen` (PENDIENTE 53; anotado el 10-12-2026, PENDIENTE 62): el origen de versiones que fija la plataforma en `.env` (`ACTUALIZACIONES_ORIGEN`), nunca una empresa; el paquete se verifica con firma SSHSIG y huella. Solo biblioteca estándar porque el actualizador corre también con la aplicación parada.
 - **Host acotado:**
   - `teams_bot`: el `serviceUrl` debe coincidir con el del token firmado y estar en `TEAMS_BOT_ALLOWED_SERVICE_HOSTS`;
   - `canal_slack`: el `response_url` solo puede ser `hooks.slack.com`;
   - `recall` y `azure_stt`: la región se valida como etiqueta DNS.
   - `conocimiento/medios` (01-12-2026): el servidor de transcripción **local** de la empresa (`CONOCIMIENTO_STT_URL_LOCAL` o la dirección de un proveedor local del Hub de IA). Solo se llama si la dirección es literalmente local (`localhost`, bucle, privada o enlace local, sin resolver nombres), que es justo lo que el guardia prohíbe. La clasificación de IP es la del guardia (`outbound_url.es_ip_de_red_local`), no una copia.
+  - `actualizaciones/ejecutor` (PENDIENTE 53; anotado el 10-12-2026, PENDIENTE 62): la salud de la **propia** instalación tras actualizar (`ACTUALIZACIONES_URL_SALUD` o `BACKEND_URL/health`), un host local que el guardia rechaza por diseño; solo lo lanza el superadmin.
 - **Ya validado:** `cab_service/integraciones` (GHES por `cliente_httpx`; el `httpx` que queda es Google Calendar, host fijo) y `conectores/anfitrion` (su `httpx` es la salida segura).
 - `core/outbound_url`: el propio guardia.
 
@@ -166,6 +168,7 @@ Están en `app/core/config_groups/seguridad_salida_config.py`, docs/REFERENCIA_D
 - `MIGRATION_BACKUP_DIR`
 - `REDIS_PASSWORD`
 - `M365_PLATFORM_CREDENTIALS_ENABLED` (23-11-2026, §11)
+- `MAX_TEXT_FIELD_CHARS` (10-12-2026, §14)
 
 Cambia el valor por defecto de `GEOIP_LOOKUP_ENABLED`, que ahora es `false`.
 
@@ -252,7 +255,7 @@ Base medida para la auditoría final (PENDIENTE 25 y 55). Estado a 23-11-2026; l
 6. **Datos de negocio y personales en blobs JSON de `AppSetting`:** voz, aprovisionamiento con secretos, despliegues, formularios, campos dinámicos, snapshots y cuotas. No tienen esquema ni integridad referencial, quedan fuera de retención y supresión, y las escrituras se pisan. — ⏸ pendiente: migración (ver A-MOD3 en §3.2, con las tablas propuestas). Las cuotas (`traffic_control`) siguen en `AppSetting` pero ya en sesión propia con `FOR UPDATE` (no se pisan ni confirman la sesión del llamante).
 7. **Gobernanza de IA desigual.** Solo `ai_suggest` pasa `user_id` a `call_ai`. El resto pierde guardrails y redacción de datos personales sin que se note. Arreglo: hacer `user_id` (o un usuario de sistema) obligatorio en `call_ai`. — ✅ 23-11-2026 (otro agente, C-SD2): `call_ai` sin usuario aplica las políticas de la empresa con `SujetoDeSistema` (guardarraíles y redacción); RCA, catálogo y riesgo pasan el usuario.
 8. **Commits dentro de servicios auxiliares** (`traffic_control`, `security_observability.record`, `teams_bot`, `reglas_sla`, `status_compat`), incluso en GET. Rompen la atomicidad del llamante. — ✅ 23-11-2026: `traffic_control.consume_quota` y `security_observability.emit` en sesión propia (no confirman la del llamante); `reglas_sla` y `status_compat`, otro agente (service_desk). ⏸ `teams_bot.respuesta_de_la_base`: su commit es el fin de la petición del webhook del bot (hace de endpoint), se deja.
-9. **Dinero en float de punta a punta:** 89 columnas `Float`, 98 campos de esquema `float`, y `round(...,2)` repartido por el código, sin `Decimal`. — ⏸ pendiente: migración por dominios (A-MOD2; plan y test de detección en §3.2).
+9. **Dinero en float de punta a punta:** 89 columnas `Float`, 98 campos de esquema `float`, y `round(...,2)` repartido por el código, sin `Decimal`. — ✅ 10-12-2026 (PENDIENTE 69): recontado, 14 columnas de dinero en `Float` → `Money` (migración 310) y 88 campos de esquema → `Dinero`/`Tarifa`, con vigilante; ver §15.
 10. **Excepciones silenciadas:** 101 `except Exception` solo en m–p. `metrics` y `olap` devuelven `[]`/`{}` sin distinguir «sin datos» de «error». — 🟡 parcial 23-11-2026: el PDF BI distingue «error de OLAP» (503 `informe_bi_sin_datos`) de «sin datos». ⏸ `metrics` y `olap` siguen devolviendo `[]`/`{}`: cambiarlo afecta a todos los paneles (decidir el contrato `{datos, error}` con frontend).
 
 **Sin verificar**
@@ -262,3 +265,106 @@ Base medida para la auditoría final (PENDIENTE 25 y 55). Estado a 23-11-2026; l
 - Si hay tickets con `organization_id` NULL en producción. ⏸ sin verificar (dato de producción; M-MOD1 describe la cuarentena).
 - Si `PRAGMA foreign_keys` está activo en SQLite. ⏸ sin verificar.
 - Si `baja_de_empresa_service.purgar` cubre las 353 FK a `organizations` sin `ondelete`. ⏸ sin verificar (A-MOD1 describe la migración `ondelete`).
+
+## 14. Tope de longitud de todo texto de entrada (PENDIENTE 68, auditoría 55 [A3], 10-12-2026)
+
+**Problema.** Medido recorriendo los cuerpos de petición de todas las rutas (`APIRoute.dependant.body_params`, con
+los esquemas anidados): 817 esquemas, 2.702 campos `str` (incluidos los elementos de las listas de texto) y **1.755
+sin `max_length`** (1.717 escalares o listas sin ningún tope y 38 listas cuyo `Field(max_length=N)` limitaba el número
+de elementos, no el texto de cada uno). Un texto más largo que su columna `String(n)` llegaba a PostgreSQL y salía un
+**500** («value too long for type character varying»), sin decir qué campo. SQLite (la suite) no comprueba la
+longitud, así que ningún test lo veía. El tope del cuerpo (§2, `MAX_REQUEST_BODY_MB`) evita el agotamiento, no esto.
+
+**Criterio** (`app/core/topes_de_texto.py`, un solo sitio):
+
+| Clase | Cuándo | Tope | Campos |
+|---|---|---|---|
+| a | el campo va a una columna `String(n)` | `max_length=largo_de_columna("tabla.columna")`: sale de la propia columna (si cambia la columna, cambia el tope; si la columna no existe o no tiene longitud, la aplicación no arranca) | 861 |
+| b | va a una columna sin longitud (`Text`, `JSON`) o a una `Enum`/fecha guardada desde texto | `TextoLargo` (`MAX_TEXT_FIELD_CHARS`, 100.000 por defecto); `TextoDocumento` para contenidos enteros (XML de BPMN, HTML, CSV, transcripciones, imágenes en base64), acotado por `MAX_REQUEST_BODY_MB`; `TextoCodigo` para `Enum` y fechas en texto | 322 |
+| c | no va a ninguna columna | su tipo anotado: `TextoId` (64), `TextoCodigo` (100), `TextoNombre` (255), `TextoEmail` (320), `TextoUrl` (2.048), `TextoBusqueda` (1.000), `TextoSecreto` (4.096), `TextoToken` (16.384); listas de texto con el tipo en el elemento (`list[TextoId]`) | 505 + 38 listas |
+
+Los enlaces (`EnlaceSeguro`, `UrlHttp`, `UrlHttpOpcional` de `app/schemas/_enlaces.py`) llevan `TextoUrl` dentro.
+Los topes de la clase c son reglas del producto (constantes con nombre en el módulo, no ajustes); `TextoLargo` y
+`TextoDocumento` salen de `Settings` y se leen al arrancar.
+
+**Cómo se derivó el destino de cada campo** (generador de una vez, sobre `model_fields` ↔ `__table__`): 1) modelo
+con el mismo nombre que el esquema sin sufijos (`RiskIn` → `Risk`); 2) si no, los modelos que alcanza cada ruta que
+usa el esquema (siguiendo las funciones que llama hasta tres niveles), el que más campos del esquema tiene como
+columnas; con varios candidatos, la columna más corta. Revisado a mano lo dudoso: 4 ambiguos, 18 correspondencias
+débiles (2 descartadas: guardaban en JSON, no en la columna homónima) y los nombres de las clases b/c.
+
+**Topes que ya había y superaban la columna** (eran 500 igual): `ExplicacionIn.tipo`, `PedidoIn.tipo`,
+`PedidoEstadoIn.estado`, `TraspasoIn.hacia_tipo` (presupuestos), `AccesoIn.idioma` (auditores externos, 10 → 5),
+`WebAuthnRegisterFinishIn.name` (120 → 100), `FeatureRequestIn/UpdateIn.affected_area` (120 → 100) y
+`UserUpdate.avatar_url` (1.000 → 500): pasan a `largo_de_columna`. Tres que el generador señaló eran falsos positivos
+(el campo no va a la columna homónima) y se dejan: `MotivoIn.motivo` de PIR y de auditorías sin conexión, y
+`ConvertirIn.name` de cartera (va a `projects.name`).
+
+**Respuesta.** 422 con el contrato de siempre (`code: validacion`, `params.errores[]` con `campo`,
+`tipo: longitud_maxima` y `max`), traducido en la interfaz y sin devolver el valor enviado.
+
+**Vigilante** `tests/test_esquemas_con_max_length.py`: falla si un campo `str` de un cuerpo de petición (o el
+elemento de una lista de `str`) no tiene `max_length`, o si su tope supera la columna `String(n)` del modelo homónimo
+(la correspondencia segura, más de 300 campos comprobados); excepciones: ninguna. Más tres pruebas de 422 (una por
+clase): título de riesgo más largo que `risks.title`, descripción de riesgo más larga que `MAX_TEXT_FIELD_CHARS`, id
+de `tasks/bulk-update` más largo que `TextoId`. Tests de lo tocado (10-12-2026, `-n 2`, SQLite): 235 ficheros, 2.762 passed,
+8 skipped, 0 fallos.
+
+**Fuera de alcance, medido:** los parámetros de consulta (`Query`) no son esquemas y no entran; en `app/schemas` quedan
+436 campos `str` sin tope en clases que no son cuerpo de ninguna ruta (respuestas, y 6 esquemas de entrada sin ningún
+uso: `AutomationRuleCreate/Update`, `SLAScheduleCreate`, `CapacityPlanIn`, `ExportRequest`, `StaffingQuery`).
+
+**Auditoría, RGPD y privilegios:** sin cambios (no hay rutas, permisos ni datos nuevos; el 422 no registra el valor).
+
+## 15. Dinero en decimal, nunca en coma flotante (PENDIENTE 69, auditoría 55 [A3], 10-12-2026)
+
+**Problema (recontado).** El 09-12 se contaron 89 columnas `Float` y 80 campos `float` de dinero, pero 108 columnas ya
+estaban en `Money`/`Rate` (`app/models/money.py`, NUMERIC(18, 2) y NUMERIC(18, 6), migración 200). Medido sobre
+`Base.metadata` y los `model_fields` de todas las clases de `app/schemas`:
+
+- **Columnas:** 254 `Float`; **14 de dinero**: `evm_snapshots.bac/pv/ev/ac` (valor ganado en importe),
+  `budgets.techo`, `budget_lines.salario_anual`, `supplier_contracts.committed_minimum/expenses_cap`,
+  `supplier_statements.credits/bonus/adjustments/difference`, `alm_facturas_proveedor.difference`,
+  `alm_uso_ajustes.ahorro_estimado`. Las otras 240 no son dinero: horas (`*_hours`, `horas`, `total_hours`),
+  porcentajes (`*_pct`), puntuaciones (`*score*`, `nota`, `puntos`), probabilidades (`*_prob`, `probability`),
+  confianzas, pesos y umbrales, cantidades y unidades (`quantity`, `unidades`, `included_units`,
+  `absences.amount` = días u horas), segundos y minutos, días de vacaciones, puntos de historia, coordenadas de
+  tiempo de transcripciones, `project_benefits.baseline/target/actual` (indicador con su `unit`, no siempre dinero),
+  `okr_*`, `notifications.valor/umbral`, `tabla_de_referencia_filas.valor` (genéricos).
+- **Esquemas:** 243 `float`; **88 de dinero** (85 por nombre + `ContractIn/ContractUpdate.monthly_retainer` y
+  `InvoiceSummaryOut.sin_tipo_de_cambio`); 4 falsos positivos por nombre que se quedan `float`:
+  `AgentPerformanceOut.total_mttr` (horas), `SmartMatchScoresOut.cost` (puntuación 0-1),
+  `ProductivityStats.completion_rate` (%), `HealthSnapshotCreate.budget_component` (ratio). Quedan 155 `float`.
+
+**Convención (una sola definición).** Columnas: `Money` (importes) y `Rate` (tarifas por hora, precios unitarios con
+más decimales, tipos de cambio, IVA), las de siempre. Esquemas: `Dinero` y `Tarifa` de `app/schemas/_dinero.py`, que
+toman precisión y escala de `Money`/`Rate` (ningún número repetido). Cada campo usa la escala de la columna que
+recibe: 63 `Dinero` y 25 `Tarifa` (`hourly_rate`, `cost_rate`, `sell_rate`, `billing_rate`, `tax_rate`, el tipo de
+cambio, y `unit_price`/`overage_price`/`Tramo.price` de subcontrata).
+
+**Qué hacen.** El valor se lee como `Decimal` (un JSON `0.1` es exactamente 0,1; también vale el texto «12.50»), se
+rechaza NaN e infinito (antes un `float` los aceptaba y PostgreSQL guarda `NaN` en un NUMERIC), se redondea a la
+escala de la columna (mitad hacia arriba) y se rechaza con 422 lo que no cabe (`NUMERIC(18, 2)`: 16 cifras enteras)
+en vez de un 500. El servicio recibe un `float` con ese valor ya redondeado: la capa Python sigue en `float`, igual
+que `Money(asdecimal=False)`, así que ningún servicio mezcla `float` y `Decimal` (`TypeError`) ni hubo que tocar las
+sumas y conversiones de moneda (`get_fx_rate`/`convertir` siguen igual); la base guarda y suma el importe exacto.
+Un `float` representa sin error importes de hasta 15 cifras significativas (9,9 billones con céntimos).
+
+**API y frontend.** Al serializar sale **número JSON**, no texto (`PlainSerializer(float)`): la forma de la API no
+cambia y el frontend no se toca (medido: `model_dump_json()` → `{"importe":0.3}`). Sí cambia el valor en dos casos
+que eran errores: importes con más decimales de los de su columna salen y se guardan redondeados (`12.345` →
+`12.35`), y un valor no finito da 422. El OpenAPI de entrada declara `number | string` (lo que admite `Decimal`).
+
+**Migración `310_dinero_en_decimal`.** PostgreSQL: `ALTER TABLE ... ALTER COLUMN ... TYPE NUMERIC(18, 2) USING
+round(col::numeric, 2)` (una sentencia por tabla). SQLite: redondeo y `batch_alter_table` (ninguna vista `ana_v_*`
+usa estas tablas; `env.py` ya pone `legacy_alter_table`). Deshacer: vuelven a `DOUBLE PRECISION`/`Float`. Probada
+ida y vuelta en SQLite (base nueva: `upgrade head` → `downgrade -1` → `upgrade head`, tipos comprobados).
+
+**Vigilante.** `tests/test_dinero_sin_float.py`: falla con una columna `Float` o un campo `float` de esquema cuyo
+nombre es de dinero (patrones en inglés y castellano), con excepciones nombradas y su motivo
+(`absences.amount`, `project_risk_scores.budget_risk`, `security_metric_snapshots.auth_failure_rate` y los 3
+campos de esquema de arriba; `budget_component` lo excluye el patrón `_component`); una excepción que el patrón
+ya no marca o que ya no existe también falla. Más una prueba del redondeo, los 422 y el número JSON.
+
+**Auditoría, RGPD y privilegios:** sin cambios (no hay rutas, permisos ni datos nuevos).
+

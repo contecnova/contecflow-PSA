@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app.models.formularios import (
     EVIDENCIAS, TIPOS_DE_PREGUNTA, USOS, FrmBanco, FrmPlantilla, FrmPregunta, FrmSeccion, FrmVersion,
 )
+from app.models.formularios import _id as _id_nuevo
 from app.services.formularios import esquema
 
 logger = logging.getLogger("contecflow.formularios")
@@ -149,22 +150,33 @@ def _pregunta(org: str, p: dict, orden: int, **dest) -> FrmPregunta:
         **dest)
 
 
-def _nueva_version(db: Session, org: str, plantilla: FrmPlantilla, datos: dict, numero: int) -> FrmVersion:
-    v = FrmVersion(organization_id=org, plantilla_id=plantilla.id, numero=numero, estado="borrador",
-                   idiomas=list(IDIOMAS), notas_cambio="semilla")
-    db.add(v)
+def _nuevas_versiones(db: Session, org: str, pendientes: list[tuple]) -> list[FrmVersion]:
+    """Las versiones de semilla de `pendientes` [(plantilla, datos, número)], publicadas.
+
+    10-12-2026: por capas y en lote (plantillas, versiones, secciones, preguntas: un volcado cada una) y publicadas
+    juntas (`esquema.publicar_varias`). Antes un `flush` por plantilla, versión y sección y dos consultas por versión
+    al publicar: 200 consultas en la primera visita a `GET /auditorias/catalogo`.
+    """
+    if not pendientes:
+        return []
+    db.flush()   # las plantillas nuevas, antes que sus versiones
+    versiones = [FrmVersion(id=_id_nuevo(), organization_id=org, plantilla_id=p.id, numero=numero, estado="borrador",
+                            idiomas=list(IDIOMAS), notas_cambio="semilla") for p, _datos, numero in pendientes]
+    db.add_all(versiones)
     db.flush()
-    for i, s in enumerate(datos.get("secciones") or []):
-        sec = FrmSeccion(organization_id=org, version_id=v.id, clave=s["clave"], orden=i, titulos=dict(s["titulos"]),
-                         descripciones=s.get("descripciones"), peso=float(s.get("peso", 1.0)),
-                         visible_si=s.get("visible_si"))
-        db.add(sec)
-        db.flush()
-        for j, p in enumerate(s.get("preguntas") or []):
-            db.add(_pregunta(org, p, j, version_id=v.id, seccion_id=sec.id))
+    preguntas = []
+    for v, (_p, datos, _n) in zip(versiones, pendientes):
+        for i, s in enumerate(datos.get("secciones") or []):
+            sec = FrmSeccion(id=_id_nuevo(), organization_id=org, version_id=v.id, clave=s["clave"], orden=i,
+                             titulos=dict(s["titulos"]), descripciones=s.get("descripciones"),
+                             peso=float(s.get("peso", 1.0)), visible_si=s.get("visible_si"))
+            db.add(sec)
+            preguntas += [_pregunta(org, p, j, version_id=v.id, seccion_id=sec.id)
+                          for j, p in enumerate(s.get("preguntas") or [])]
     db.flush()
-    esquema.publicar(db, v)
-    return v
+    db.add_all(preguntas)
+    esquema.publicar_varias(db, versiones)
+    return versiones
 
 
 def _bancos(db: Session, org: str, datos: dict) -> int:
@@ -189,18 +201,19 @@ def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None) -> dict:
     """Siembra idempotente de la biblioteca en la empresa `org` (no confirma)."""
     contenido = contenido or cargar()
     informe = {"creadas": 0, "actualizadas": 0, "sin_cambios": 0, "editadas_respetadas": 0, "bancos": 0}
+    hay = {p.clave: p for p in db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org,
+                                                             FrmPlantilla.clave.in_(list(contenido["plantillas"])))}
+    pendientes: list[tuple] = []   # (plantilla, datos, número de la versión nueva)
     for clave, datos in contenido["plantillas"].items():
         firma = huella_semilla(datos)
-        p = db.query(FrmPlantilla).filter(FrmPlantilla.organization_id == org, FrmPlantilla.clave == clave).first()
+        p = hay.get(clave)
         if p is None:
-            p = FrmPlantilla(organization_id=org, clave=clave, nombres=dict(datos["nombres"]),
+            p = FrmPlantilla(id=_id_nuevo(), organization_id=org, clave=clave, nombres=dict(datos["nombres"]),
                              descripciones=datos.get("descripciones"), uso=datos.get("uso", "auditoria"),
                              familia=datos.get("familia"), estado="publicada", sembrada=True, editada=False,
                              huella_semilla=firma)
             db.add(p)
-            db.flush()
-            v = _nueva_version(db, org, p, datos, 1)
-            p.version_vigente = v.numero
+            pendientes.append((p, datos, 1))
             informe["creadas"] += 1
         elif p.huella_semilla == firma:
             informe["sin_cambios"] += 1
@@ -209,10 +222,13 @@ def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None) -> dict:
         else:
             ultimo = max((n for (n,) in db.query(FrmVersion.numero).filter(
                 FrmVersion.organization_id == org, FrmVersion.plantilla_id == p.id)), default=0)
-            v = _nueva_version(db, org, p, datos, ultimo + 1)
-            p.version_vigente, p.huella_semilla = v.numero, firma
+            pendientes.append((p, datos, ultimo + 1))
+            p.huella_semilla = firma
             p.nombres, p.descripciones = dict(datos["nombres"]), datos.get("descripciones")
             informe["actualizadas"] += 1
+    for (p, _datos, _n), v in zip(pendientes, _nuevas_versiones(db, org, pendientes)):
+        p.version_vigente = v.numero
+    for datos in contenido["plantillas"].values():
         informe["bancos"] += _bancos(db, org, datos)
     db.flush()
     return informe

@@ -8,21 +8,35 @@ from __future__ import annotations
 import os
 import stat
 import subprocess
+import sys
 
 import pytest
 
 
 def _binario(carpeta, nombre: str) -> str:
-    """Un «whisper» de pega: busca el audio y escribe su .txt donde lo dejaría cada CLI."""
-    ruta = os.path.join(carpeta, nombre)
-    with open(ruta, "w") as f:
-        f.write("""#!/bin/sh
-if [ "$1" = "-m" ]; then   # whisper.cpp: -m M -l L -otxt -of SALIDA -f AUDIO
-  echo "hola desde whisper.cpp" > "$7.txt"
-else                       # openai-whisper: AUDIO --model M --language L --output_format txt --output_dir D
-  base=$(basename "$1"); echo "hola desde openai-whisper" > "$9/${base%.*}.txt"
-fi
+    """Un «whisper» de pega: busca el audio y escribe su .txt donde lo dejaría cada CLI.
+
+    10-12-2026 (PENDIENTE 62): era un guion `#!/bin/sh`, que Windows no ejecuta (WinError 193); ahora el falso es
+    Python (portable) y en Windows se lanza con un `.bat` del mismo nombre (el tipo de CLI se deduce del nombre).
+    """
+    guion = os.path.join(carpeta, nombre + "_falso.py")
+    with open(guion, "w", encoding="utf-8") as f:
+        f.write(f"""#!{sys.executable}
+import os, sys
+a = sys.argv[1:]
+if a[0] == "-m":   # whisper.cpp: -m M -l L -otxt -of SALIDA -np -f AUDIO
+    open(a[6] + ".txt", "w").write("hola desde whisper.cpp")
+else:              # openai-whisper: AUDIO --model M --language L --output_format txt --output_dir D
+    base = os.path.splitext(os.path.basename(a[0]))[0]
+    open(os.path.join(a[8], base + ".txt"), "w").write("hola desde openai-whisper")
 """)
+    if os.name == "nt":
+        ruta = os.path.join(carpeta, nombre + ".bat")
+        with open(ruta, "w") as f:
+            f.write(f'@"{sys.executable}" "{guion}" %*\n')
+        return ruta
+    ruta = os.path.join(carpeta, nombre)
+    os.replace(guion, ruta)
     os.chmod(ruta, os.stat(ruta).st_mode | stat.S_IEXEC)
     return ruta
 

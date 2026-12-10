@@ -18,12 +18,13 @@ from typing import Optional
 from sqlalchemy import func
 
 from app.services.analitica.ajustes import ajuste
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import resolver_idioma
+from app.services.traduccion.idiomas import IDIOMAS_DE_OPERADOR
 
 #: Módulo de IA del motor (`MODULOS_DE_IA`): ruta de proveedor, interruptor y registro de uso.
 MODULO_IA = "analitica"
 #: Idiomas obligatorios de la respuesta (operadores es/en/zh).
-IDIOMAS = ("es", "en", "zh")
+IDIOMAS = IDIOMAS_DE_OPERADOR
 
 
 @dataclass(frozen=True)
@@ -50,8 +51,9 @@ def ajustes_pregunta(db, org: str) -> AjustesPregunta:
 
 
 def idioma_valido(idioma: Optional[str]) -> str:
-    valor = (idioma or IDIOMA_DE_RESPALDO)[:2].lower()
-    return valor if valor in IDIOMAS else IDIOMA_DE_RESPALDO
+    """`idioma` si es de operador; si no, la cadena (petición → instalación), PENDIENTE 64."""
+    from app.core.idioma_de_la_peticion import actual
+    return resolver_idioma(idioma, actual(), admitidos=IDIOMAS)
 
 
 def preguntas_ultimo_minuto(db, org: str, user_id: str) -> int:

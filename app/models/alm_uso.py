@@ -26,7 +26,7 @@ equipo, y lo que se decide con ello. Todo por empresa (`organization_id`).
 """
 import uuid
 
-from sqlalchemy import (Boolean, Column, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text,
+from sqlalchemy import (Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text,
                         UniqueConstraint)
 from sqlalchemy.sql import func
 
@@ -187,7 +187,7 @@ class ALMUsoAjusteDecision(Base):
     decision = Column(String(15), nullable=False)          # aceptada | descartada
     nueva_asignacion_id = Column(String(36), ForeignKey("alm_license_assignments.id", ondelete="SET NULL"),
                                  nullable=True)
-    ahorro_estimado = Column(Float, nullable=True)
+    ahorro_estimado = Column(Money, nullable=True)
     motivo = Column(String(500), nullable=True)
     decidido_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     decidido_at = Column(DateTime(timezone=True), server_default=func.now())

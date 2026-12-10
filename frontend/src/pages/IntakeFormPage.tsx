@@ -16,6 +16,7 @@ import { apiPublica } from '../services/api/clienteBase'
 import './IntakeFormPage.css'
 import { Pulsable, Select, Textarea, Input, Cargando } from '../components/ui'
 import { extractErr } from '../utils/helpers'
+import { resolverIdioma } from '../i18n/cadenaDeIdioma'
 import RellenarFormulario, { useEvaluacion } from '../components/formularios/RellenarFormulario'
 import type { Definicion, Respuesta, Respuestas } from '../lib/formularios/evaluar'
 import { valoresDeCampos } from '../lib/formularios/modulos'
@@ -138,7 +139,7 @@ export default function IntakeFormPage(): JSX.Element {
             </Select>
 
           <RellenarFormulario definicion={definicion} respuestas={respuestas} onChange={responder}
-            idioma={form.idioma ?? 'es'} mostrarErrores={intentado} />
+            idioma={form.idioma ?? resolverIdioma()} mostrarErrores={intentado} />
 
           {isError && (
             <div className="intake-card">

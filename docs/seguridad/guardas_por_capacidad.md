@@ -254,6 +254,11 @@ propia). Por clave única (sin el prefijo de versión):
 | Lecturas de tema sensible con audiencia que incluye empleado o subcontratado (o solo sesión) | 55; 32 justificadas (lo propio, metadatos, control en el cuerpo) y **23 huecos** |
 | Aprobaciones (último segmento: aprobar, rechazar, decidir, revisar, firmar, aceptar, confirmar, certificar) | 70; 40 alcanzan la regla «quien pide no aprueba» (`exigir_que_no_sea_suyo`, `exigir_segregacion` o la comparación en línea); 23 sin solicitante interno (decide un tercero, la IA o el sistema, o firma la propia persona) y **7 huecos** |
 
+**Ajuste del 10-12-2026 (PENDIENTE 62).** La búsqueda de SoD ya no recorre la guarda de capacidad: desde PENDIENTE 54
+`requiere_capacidad` mira las elevaciones activas (`pam._activas_de`, con `E.user_id == user.id`) y esa línea hacía pasar
+por «con SoD» a toda aprobación con capacidad. Se reconoce `pedida_por_user_id` (reaperturas de periodo, 409
+`cierre_sod_misma_persona`). Medido: 76 aprobaciones, ninguna sin clasificar ni sobrante.
+
 **Huecos medidos** (cambian quién puede ver o aprobar algo). **Cerrados el 09-12-2026** por decisión del usuario
 (`docs/DECISIONES.md` §7), tal como se recomendaba; ver «Segunda parte» debajo:
 

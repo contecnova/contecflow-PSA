@@ -172,6 +172,10 @@ class LicenseSerializer(ModelSerializer):
             status = "unassigned"
         return {
             'vendor_name': obj.vendor.name if obj.vendor else None,
+            # PENDIENTE 70: la licencia no tiene moneda propia; su cuota va en la
+            # del contrato (como la convierte `alm_service.coste_anual_vigente`).
+            # Sin contrato, None: la pantalla pone la de la empresa.
+            'currency': obj.contract.currency if obj.contract_id and obj.contract else None,
             'status': status,
             'used_seats': used,
             'available_seats': avail,

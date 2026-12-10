@@ -27,6 +27,8 @@ from app.core.codigos_de_error import desde_valor, error_http
 from app.schemas.auth_payloads import (
     SlackTestIn, SlackNotifyIn,
 )
+from app.core.topes_de_texto import TextoNombre, TextoSecreto, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -40,12 +42,12 @@ def get_slack_config(
 
 
 class SlackConfigCreate(BaseModel):
-    platform: str = "slack"
-    workspace_name: Optional[str] = None
-    bot_token: Optional[str] = None
+    platform: str = Field("slack", max_length=largo_de_columna("slack_configs.platform"))
+    workspace_name: Optional[str] = Field(None, max_length=largo_de_columna("slack_configs.workspace_name"))
+    bot_token: Optional[TextoSecreto] = None
     webhook_url: UrlHttpOpcional = None
-    default_channel: str = "#contecflow-alerts"
-    subscriptions: Optional[List[str]] = None
+    default_channel: str = Field("#contecflow-alerts", max_length=largo_de_columna("slack_configs.default_channel"))
+    subscriptions: Optional[List[TextoNombre]] = None
 
 
 @router.post("/slack/config", summary="Crear/actualizar configuración Slack")

@@ -45,10 +45,10 @@ def clasificacion_efectiva(db, doc) -> str:
 def _con_fotogramas(db, org, version, extraccion):
     """PENDIENTE 50: a un vídeo ya transcrito se le añaden sus fotogramas (visión y vectores de imagen, con su segundo).
     Solo si la visión o los vectores de imagen están activos y el medio no pasa del tamaño de los medios."""
-    from app.services.conocimiento import ajustes, indice, vectores, vision
-    from app.services.conocimiento.extraer import es_video
+    from app.services.conocimiento import ajustes, vectores, vision
+    from app.services.conocimiento.extraer import TRANSCRIPCION_PENDIENTE, es_video
     from app.services.s3_service import file_storage
-    if extraccion.aviso == indice.TRANSCRIPCION_PENDIENTE or not es_video(version.file_name or "", version.file_mime_type):
+    if extraccion.aviso == TRANSCRIPCION_PENDIENTE or not es_video(version.file_name or "", version.file_mime_type):
         return extraccion
     if not (ajustes.booleano(db, "CONOCIMIENTO_VISION", org) or vectores.vectores_de_imagen_activos(db, org)):
         return extraccion

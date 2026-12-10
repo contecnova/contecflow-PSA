@@ -62,6 +62,9 @@ def test_alembic_upgrade_head_crea_todas_las_tablas_de_los_modelos():
 
         env = dict(os.environ)
         env["DATABASE_URL"] = url
+        # 10-12-2026 (PENDIENTE 62): `alembic/env.py` prefiere DATABASE_MIGRATIONS_URL; si el `.env` la trae (rol
+        # dueño del esquema en Postgres), la subida iba a la base local y no a este SQLite.
+        env["DATABASE_MIGRATIONS_URL"] = url
         # La configuración valida SECRET_KEY por longitud y entropía al importar.
         env.setdefault("SECRET_KEY", "parity-test-secret-2f9c41ab7de6035849bc12ef")
         env.setdefault("CLIENT_PORTAL_SECRET", "parity-test-portal-8a13cd52be97640f2e1b")

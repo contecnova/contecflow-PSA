@@ -45,8 +45,8 @@ export default function CumplimientoPanel() {
     { key: 'posicion', label: t('alm_uso.posicion'), render: (_v, f) => f.posicion == null ? '—' : (f.posicion > 0 ? `+${f.posicion}` : String(f.posicion)) },
     { key: 'estado', label: t('alm_uso.estado_col'), render: (_v, f) => <Estado codigo={f.estado} catalogo="alm_uso.posicion_estado" /> },
     { key: 'exposicion', label: t('alm_uso.importe'), render: (_v, f) =>
-      f.exposicion != null ? <span className="u-danger">{fmtCurrency(f.exposicion, f.moneda)}</span>
-        : f.coste_ocioso != null ? <span className="u-warning">{fmtCurrency(f.coste_ocioso, f.moneda)}</span> : '—' },
+      f.exposicion != null ? <span className="u-danger">{fmtCurrency(f.exposicion, f.moneda || moneda)}</span>
+        : f.coste_ocioso != null ? <span className="u-warning">{fmtCurrency(f.coste_ocioso, f.moneda || moneda)}</span> : '—' },
     { key: 'incidencias', label: t('alm_uso.incidencias'), sortable: false, render: (_v, f) => f.incidencias.length
       ? <div className="almu-notas">{f.incidencias.map(i => <span key={i} className="u-warning">{etiquetaCodigo(t, 'alm_uso.incidencia', i)}</span>)}</div>
       : '—' },

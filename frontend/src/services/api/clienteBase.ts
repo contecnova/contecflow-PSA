@@ -11,6 +11,7 @@
  */
 import axios, { type AxiosInstance, type AxiosResponse, type CreateAxiosDefaults } from 'axios'
 import { API_BASE_URL } from './urls'
+import { resolverIdioma } from '../../i18n/cadenaDeIdioma'
 
 /** Límite de espera de una petición normal (las de IA lo amplían en `_core`). */
 export const TIMEOUT_API_MS = 30_000
@@ -39,9 +40,9 @@ function leerCookie(nombre: string): string | null {
  */
 export function idiomaDeLaInterfaz(): string {
   try {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem('contecflow_operator_lang')) || 'es'
+    return (typeof localStorage !== 'undefined' && localStorage.getItem('contecflow_operator_lang')) || resolverIdioma()
   } catch {
-    return 'es'
+    return resolverIdioma()   // PENDIENTE 64: sin idioma resuelto, la cadena (navegador → respaldo)
   }
 }
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 from typing import Optional
 
 from app.services.analitica.metricas.modelo import MetricQuery, TimeWindow
+from app.services.formato_regional import idioma_en_curso
 
 MAX_CONTRIBUCIONES = 15
 _NO_ADITIVAS = ("AVG(", "/", "PERCENTILE", "MEDIAN")
@@ -40,7 +41,7 @@ def _etiqueta_comun(etiquetas: list) -> str:
         return etiquetas[0]
     partes = [str(e).split(" · ") for e in etiquetas]
     comun = []
-    for trozos in zip(*partes):
+    for trozos in zip(*partes, strict=False):
         if len(set(trozos)) != 1:
             break
         comun.append(trozos[0])
@@ -49,7 +50,8 @@ def _etiqueta_comun(etiquetas: list) -> str:
 
 def explicar(db, usuario, clave: str, periodo_a: dict, periodo_b: dict, *, dimension: Optional[str] = None,
              org_id: Optional[str] = None, canal: str = "api", pregunta: Optional[str] = None,
-             conversacion_id: Optional[str] = None, idioma: str = "es", preferencia: str = "auto") -> dict:
+             conversacion_id: Optional[str] = None, idioma: Optional[str] = None, preferencia: str = "auto") -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.core.codigos_de_error import error
     from app.services.analitica import servicio
     from app.services.analitica.ajustes import cargar

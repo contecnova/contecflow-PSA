@@ -73,7 +73,7 @@ def localizar(db: Session, org_id: Optional[str], elementos: list[dict], campos:
         logger.exception("contenido del portal: no se pudo traducir; se sirve el original")
         db.rollback()
         return elementos
-    for (d, c), r in zip(huecos, resultados):
+    for (d, c), r in zip(huecos, resultados, strict=False):
         if r.estado == TRADUCIDO and r.texto:
             # El original se conserva para que el portal ofrezca «Ver original».
             d.setdefault(CAMPO_ORIGINAL, {})[c] = d[c]

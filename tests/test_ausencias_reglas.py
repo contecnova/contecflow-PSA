@@ -27,7 +27,9 @@ from app.services.politicas import motor, servicio
 from tests.conftest import HASH_DE_PRUEBA, auth
 
 ORG = "1"
-LUNES = date(2026, 12, 7)
+#: 10-12-2026 (PENDIENTE 62): era `date(2026, 12, 7)`; al pasar ese lunes, cancelar daba «ausencia ya iniciada» y
+#: sembrar el cupo no contaba las previas (solo cuenta las que no han pasado). Ahora, siempre el lunes que viene.
+LUNES = date.today() + timedelta(days=7 - date.today().weekday())
 
 
 @pytest.fixture

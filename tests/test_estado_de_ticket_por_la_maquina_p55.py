@@ -18,8 +18,9 @@ PERMITIDAS = {
 
 
 def test_ninguna_escritura_directa_del_estado_de_un_ticket():
-    sitios = [f"{p.relative_to(RAIZ)}:{n}" for p in (RAIZ / "app").rglob("*.py")
-              if str(p.relative_to(RAIZ)) not in PERMITIDAS and "models" not in p.parts
+    # 10-12-2026 (PENDIENTE 62): `as_posix()`; con `str()` en Windows la ruta llevaba «\\» y no casaba con PERMITIDAS.
+    sitios = [f"{p.relative_to(RAIZ).as_posix()}:{n}" for p in (RAIZ / "app").rglob("*.py")
+              if p.relative_to(RAIZ).as_posix() not in PERMITIDAS and "models" not in p.parts
               for n, linea in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
               if _ESCRITURA.search(linea) and not linea.lstrip().startswith("#")]
     assert sitios == [], "usa cambiar_estado_por_automatismo: " + ", ".join(sitios)

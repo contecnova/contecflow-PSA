@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 from app.core.codigos_de_error import error
 from app.models.pir import PirConfiguracion, PirPlantilla
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import idioma_en_curso
 
 AMBITOS = ("change", "project")
 TIPOS_DE_CAMBIO = ("standard", "normal", "emergency")
@@ -101,9 +102,10 @@ def _en(fila: tuple, idioma: str) -> dict:
     return {"clave": fila[0], "texto": fila[i]}
 
 
-def de_fabrica(ambito: str, idioma: str = "es") -> dict:
+def de_fabrica(ambito: str, idioma: Optional[str] = None) -> dict:
     """Criterios y preguntas de fábrica del ámbito, en el idioma pedido. Cierre de F7: también `formulario`, la
     definición para el constructor común con los textos en los tres idiomas (es/en/zh)."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.services.formularios import adaptadores
     criterios = _CRITERIOS_CAMBIO if ambito == "change" else _CRITERIOS_PROYECTO
     preguntas = _PREGUNTAS + ((_PREGUNTA_RIESGOS,) if ambito == "project" else ())
@@ -390,9 +392,10 @@ def traducir_formulario(db: Session, usuario, datos: dict, *, origen: Optional[s
                                destinos=destinos, usar_servicio=usar_servicio, org=org, que="pir_plantilla")
 
 
-def resolver(db: Session, org: Optional[str], ambito: str, tipo: Optional[str], idioma: str = "es") -> dict:
+def resolver(db: Session, org: Optional[str], ambito: str, tipo: Optional[str], idioma: Optional[str] = None) -> dict:
     """`{plantilla_id, version_id, criterios, preguntas, obligatorio, dias}` para una PIR nueva. `version_id`:
     la versión vigente del motor de la plantilla (cierre de F7), si la plantilla tiene cuestionario propio."""
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     c = config(db, org)
     base = db.query(PirPlantilla).filter(PirPlantilla.organization_id == org, PirPlantilla.ambito == ambito,
                                          PirPlantilla.activo.is_(True))

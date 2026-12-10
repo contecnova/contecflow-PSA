@@ -534,7 +534,10 @@ def test_migracion_300_cabeza_unica():
             revisiones.add(r.group(1))
         if d:
             bajadas.update(re.findall(r"[\"']([^\"']+)[\"']", d.group(1)))
-    assert revisiones - bajadas == {"300_ticket_a_pr_gitlab_y_repos_grandes"}
+    # 10-12-2026 (PENDIENTE 62): la 300 dejó de ser la última (301-308 cuelgan detrás); lo que se vigila es que
+    # está en la cadena y que sigue habiendo una sola cabeza (test_alembic_schema_parity::test_hay_una_sola_cabeza).
+    assert "300_ticket_a_pr_gitlab_y_repos_grandes" in revisiones
+    assert len(revisiones - bajadas) == 1
 
 
 def _aplicar_300(url: str, pasos: tuple[str, ...], monkeypatch) -> list[set]:

@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoLargo, TextoSecreto, TextoToken, TextoUrl, largo_de_columna
 
 
 class _Base(BaseModel):
@@ -29,9 +30,9 @@ class _Base(BaseModel):
 # ── auth_core ─────────────────────────────────────────────────────────────────
 
 class ChangePasswordIn(_Base):
-    current_password: Optional[str] = Field(None, description="Contraseña actual del usuario")
-    new_password: Optional[str] = Field(None, description="Nueva contraseña a establecer")
-    mfa_challenge_token: Optional[str] = Field(None, description="Token de reto MFA si el flujo lo requiere")
+    current_password: Optional[TextoSecreto] = Field(None, description="Contraseña actual del usuario")
+    new_password: Optional[TextoSecreto] = Field(None, description="Nueva contraseña a establecer")
+    mfa_challenge_token: Optional[TextoToken] = Field(None, description="Token de reto MFA si el flujo lo requiere")
     mfa_code: Optional[str] = Field(None, max_length=12, description="Código TOTP actual (alternativa al reto MFA)")
 
 
@@ -54,53 +55,53 @@ class MfaCodeIn(_Base):
 
 class MfaValidateIn(_Base):
     code: Optional[str] = Field(default=None, max_length=12, description="Código TOTP a validar")
-    mfa_challenge_token: Optional[str] = Field(None, description="Token de reto MFA emitido en el login")
+    mfa_challenge_token: Optional[TextoToken] = Field(None, description="Token de reto MFA emitido en el login")
     remember_device: bool = Field(default=False, description="Recordar este dispositivo (si la empresa lo permite: MFA_REMEMBER_DEVICE_DAYS)")
 
 
 class WebAuthnRegisterFinishIn(_Base):
-    webauthn_challenge_token: Optional[str] = Field(None, description="Token de reto WebAuthn emitido al iniciar el registro")
+    webauthn_challenge_token: Optional[TextoToken] = Field(None, description="Token de reto WebAuthn emitido al iniciar el registro")
     # `credential` es el payload PublicKeyCredential del browser; lo dejamos
     # como dict porque su estructura la valida `webauthn` más abajo.
     credential: Optional[Dict[str, Any]] = Field(None, description="PublicKeyCredential serializado por el navegador")
-    name: Optional[str] = Field(default=None, max_length=120, description="Nombre amigable para la credencial")
+    name: Optional[str] = Field(default=None, max_length=largo_de_columna("webauthn_credentials.name"), description="Nombre amigable para la credencial")
 
 
 class WebAuthnAuthStartIn(_Base):
-    mfa_challenge_token: Optional[str] = Field(None, description="Token de reto MFA emitido en el login")
+    mfa_challenge_token: Optional[TextoToken] = Field(None, description="Token de reto MFA emitido en el login")
 
 
 class WebAuthnAuthFinishIn(_Base):
-    mfa_challenge_token: Optional[str] = Field(None, description="Token de reto MFA emitido en el login")
-    webauthn_challenge_token: Optional[str] = Field(None, description="Token de reto WebAuthn emitido al iniciar la autenticación")
+    mfa_challenge_token: Optional[TextoToken] = Field(None, description="Token de reto MFA emitido en el login")
+    webauthn_challenge_token: Optional[TextoToken] = Field(None, description="Token de reto WebAuthn emitido al iniciar la autenticación")
     credential: Optional[Dict[str, Any]] = Field(None, description="PublicKeyCredential de respuesta del autenticador")
 
 
 # ── auth_sso ──────────────────────────────────────────────────────────────────
 
 class SSOCallbackIn(_Base):
-    code: Optional[str] = Field(None, description="Authorization code devuelto por el IdP")
-    state: Optional[str] = Field(None, description="Parámetro state para prevenir CSRF")
-    redirect_uri: Optional[str] = Field(None, description="URI de redirección registrada en el IdP")
+    code: Optional[TextoToken] = Field(None, description="Authorization code devuelto por el IdP")
+    state: Optional[TextoToken] = Field(None, description="Parámetro state para prevenir CSRF (token firmado, no un código)")
+    redirect_uri: Optional[TextoUrl] = Field(None, description="URI de redirección registrada en el IdP")
 
 
 # ── endpoints/mfa.py (orgs, slack, budgets, estimates, pdf) ───────────────────
 
 class AssignUserOrgIn(_Base):
-    user_id: Optional[str] = Field(None, description="ID del usuario a asignar a la organización")
+    user_id: Optional[str] = Field(None, description="ID del usuario a asignar a la organización", max_length=largo_de_columna("audit_logs.user_id"))
 
 
 class SlackTestIn(_Base):
-    config_id: Optional[str] = Field(None, description="ID de la configuración de Slack a probar")
-    channel: Optional[str] = Field(None, description="Canal de Slack destino para el test")
-    message: Optional[str] = Field(None, description="Mensaje de prueba a enviar")
+    config_id: Optional[str] = Field(None, description="ID de la configuración de Slack a probar", max_length=largo_de_columna("slack_notification_logs.config_id"))
+    channel: Optional[str] = Field(None, description="Canal de Slack destino para el test", max_length=largo_de_columna("slack_notification_logs.channel"))
+    message: Optional[TextoLargo] = Field(None, description="Mensaje de prueba a enviar")
 
 
 class SlackNotifyIn(_Base):
-    channel: Optional[str] = Field(None, description="Canal de Slack destino")
-    message: Optional[str] = Field(None, description="Mensaje a notificar")
-    event_type: Optional[str] = Field(None, description="Tipo de evento que origina la notificación")
-    source_id: Optional[str] = Field(None, description="ID de la entidad origen del evento")
+    channel: Optional[str] = Field(None, description="Canal de Slack destino", max_length=largo_de_columna("slack_notification_logs.channel"))
+    message: Optional[TextoLargo] = Field(None, description="Mensaje a notificar")
+    event_type: Optional[str] = Field(None, description="Tipo de evento que origina la notificación", max_length=largo_de_columna("slack_notification_logs.event_type"))
+    source_id: Optional[str] = Field(None, description="ID de la entidad origen del evento", max_length=largo_de_columna("slack_notification_logs.source_id"))
 
 
 class AcceptFlagIn(_Base):
@@ -113,8 +114,8 @@ class AcceptFlagIn(_Base):
 
 
 class ExportPdfIn(_Base):
-    source_id: Optional[str] = Field(None, description="ID del recurso a exportar a PDF")
-    export_type: Optional[str] = Field(None, description="Tipo de exportación PDF solicitada")
+    source_id: Optional[str] = Field(None, description="ID del recurso a exportar a PDF", max_length=largo_de_columna("pdf_export_jobs.source_id"))
+    export_type: Optional[str] = Field(None, description="Tipo de exportación PDF solicitada", max_length=largo_de_columna("pdf_export_jobs.export_type"))
     company_name: Optional[str] = Field(default=None, max_length=200, description="Nombre de la empresa para la cabecera del PDF")
     primary_color: Optional[str] = Field(default=None, max_length=20, description="Color primario en formato hex para el PDF")
-    logo_b64: Optional[str] = Field(None, description="Logotipo de la empresa codificado en base64")
+    logo_b64: Optional[TextoDocumento] = Field(None, description="Logotipo de la empresa codificado en base64")

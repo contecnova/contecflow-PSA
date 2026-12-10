@@ -10,7 +10,7 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Circle, Settings2 } from 'lucide-react'
-import { Button, Spinner } from '../../components/ui'
+import { Button, EstadoDeError, Spinner } from '../../components/ui'
 import { useNavigate } from 'react-router-dom'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { settingsApi } from '../../services/api'
@@ -23,10 +23,12 @@ type Lista = { items: Punto[]; required_done: number; required_total: number; re
 export default function PuestaEnMarchaSection() {
   const { t } = useAppLang()
   const navigate = useNavigate()
-  const { data, isLoading } = useQuery<Lista>({
+  const { data, isLoading, isError, error, refetch } = useQuery<Lista>({
     queryKey: ['setup-checklist'],
     queryFn: () => settingsApi.setupChecklist().then(r => r.data as Lista),
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   if (isLoading || !data) return <Spinner />
   const fila = (p: Punto) => (
     <div key={p.id} className="puenmase-row-1">

@@ -38,6 +38,8 @@ from app.services import jira_service
 from app.services.jira_service import JIRA_PRIORITY_MAP
 from app.core.codigos_de_error import error_http
 from app.services.textos_de_salida import texto
+from app.core.topes_de_texto import TextoCodigo, TextoSecreto, TextoUrl, largo_de_columna
+from pydantic import Field
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["Jira Integration"])
@@ -45,10 +47,10 @@ router = APIRouter(tags=["Jira Integration"])
 # ── schemas ────────────────────────────────────────────────────────────────────
 
 class JiraConfigIn(BaseModel):
-    jira_url:         str
-    jira_email:       str
-    jira_api_token:   str
-    jira_project_key: str
+    jira_url:         TextoUrl
+    jira_email:       str = Field(max_length=largo_de_columna("sd_jira_configs.jira_email"))
+    jira_api_token:   TextoSecreto
+    jira_project_key: str = Field(max_length=largo_de_columna("sd_jira_configs.jira_project_key"))
 
     @field_validator("jira_url")
     @classmethod
@@ -57,17 +59,17 @@ class JiraConfigIn(BaseModel):
 
 
 class JiraSyncIn(BaseModel):
-    project_key:    Optional[str] = None
-    project_id:     Optional[str] = None
+    project_key:    Optional[TextoCodigo] = None
+    project_id:     Optional[str] = Field(None, max_length=largo_de_columna("tasks.project_id"))
     max_results:    int = 100
     since_days:     int = 30
     dry_run:        bool = False
 
 
 class JiraPushIn(BaseModel):
-    project_id:       str
-    jira_project_key: Optional[str] = None
-    statuses:         List[str] = ["todo", "backlog", "in_progress", "in_review"]
+    project_id:       str = Field(max_length=largo_de_columna("tasks.project_id"))
+    jira_project_key: Optional[str] = Field(None, max_length=largo_de_columna("sd_jira_configs.jira_project_key"))
+    statuses:         List[TextoCodigo] = ["todo", "backlog", "in_progress", "in_review"]
     dry_run:          bool = False
 
 

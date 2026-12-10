@@ -16,7 +16,7 @@ import type { ConfigDelAgenteDeVoz } from '../../services/api/tipos-analitica'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
-import { Button, IconButton, Select, Textarea, Input, Chip, Cargando, EmptyState } from '../ui'
+import { Button, IconButton, Select, Textarea, Input, Chip, Cargando, EmptyState, EstadoDeError } from '../ui'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
@@ -36,7 +36,7 @@ export default function ConfigAgenteDeVoz() {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data: config } = useQuery({
+  const { data: config, isError, error, refetch } = useQuery({
     queryKey: ['voice-config'],
     queryFn: () => voiceAgentApi.getConfig().then(r => r.data),
   })
@@ -48,6 +48,8 @@ export default function ConfigAgenteDeVoz() {
     },
     onError: (e: unknown) => toast.error(extractErr(e, t('voiceagent.error_guardar'))),
   })
+  // PENDIENTE 66: si la carga falla se ve el error con «Reintentar» (antes, «cargando» para siempre).
+  if (isError) return <EstadoDeError error={error} onReintentar={() => { void refetch() }} />
   return <ConfigEditor config={config} onSave={draft => guardar.mutate(draft)} saving={guardar.isPending} />
 }
 

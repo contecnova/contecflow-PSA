@@ -14,7 +14,7 @@ from app.core.errores import ErrorDeDominio
 
 from app.services.approval_engine._base import _WORKFLOW_TEMPLATES, _matches_conditions, _parse_trigger_conditions, find_default_workflow, serialize_workflow
 from app.core.codigos_de_error import error
-from app.services.formato_regional import IDIOMA_DE_RESPALDO
+from app.services.formato_regional import IDIOMA_DE_RESPALDO, idioma_en_curso
 
 def list_workflow_templates() -> list[dict]:
     return _WORKFLOW_TEMPLATES
@@ -340,9 +340,9 @@ def _resolve_step_approver_preview(db: Session, step: ApprovalStep, context: dic
         if u:
             return u.full_name
         from app.core.capacidades import ETIQUETAS_DE_ROL
-        from app.core.idioma_de_la_peticion import actual
         et = ETIQUETAS_DE_ROL.get(step.approver_role) or {}
-        return texto("aprob.vista.sin_activo", quien=et.get(actual() or IDIOMA_DE_RESPALDO) or et.get("es") or step.approver_role)
+        quien = et.get(idioma_en_curso()) or et.get(IDIOMA_DE_RESPALDO) or next(iter(et.values()), None)
+        return texto("aprob.vista.sin_activo", quien=quien or step.approver_role)
     if step.approver_type == "manager":
         requester_id = context.get("requested_by_user_id")
         if not requester_id:

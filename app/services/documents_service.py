@@ -726,7 +726,9 @@ _MAX_BYTES_XML = 20 * 1024 * 1024
 
 
 def _texto_de_xml(xml: bytes) -> str:
-    import xml.etree.ElementTree as ET
+    # PENDIENTE 70 (ruff S314): el XML viene de un documento subido; defusedxml
+    # rechaza entidades y DTD (bomba de expansión, XXE). Está en requirements.
+    from defusedxml import ElementTree as ET
     partes: list[str] = []
 
     def recorrer(e) -> None:

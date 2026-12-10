@@ -33,6 +33,7 @@ from app.models.user import User
 from app.services.transaccion import confirmar
 from app.services.ticket_a_pr import config as _config
 from app.services.ticket_a_pr import servicio as _svc
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
 
 router = APIRouter()
 
@@ -162,21 +163,21 @@ def ver_config(db: Session = Depends(get_db), current_user: User = Depends(requi
 
 class ConfigIn(BaseModel):
     enabled: Optional[bool] = None
-    engine: Optional[str] = None
-    engine_image: Optional[str] = None
-    engine_version: Optional[str] = None
-    proxy_image: Optional[str] = None
-    ai_provider_id: Optional[str] = None
-    model: Optional[str] = None
-    protected_paths: Optional[list[str]] = None
+    engine: Optional[str] = Field(None, max_length=largo_de_columna("ticket_pr_runs.engine"))
+    engine_image: Optional[str] = Field(None, max_length=largo_de_columna("ticket_pr_runs.engine_image"))
+    engine_version: Optional[TextoCodigo] = None
+    proxy_image: Optional[TextoNombre] = None
+    ai_provider_id: Optional[str] = Field(None, max_length=largo_de_columna("ticket_pr_runs.ai_provider_id"))
+    model: Optional[str] = Field(None, max_length=largo_de_columna("ticket_pr_runs.model"))
+    protected_paths: Optional[list[TextoNombre]] = None
     run_tests: Optional[bool] = None
     block_on_test_failure: Optional[bool] = None
-    extra_egress_hosts: Optional[list[str]] = None
-    bash_allow: Optional[list[str]] = None
+    extra_egress_hosts: Optional[list[TextoNombre]] = None
+    bash_allow: Optional[list[TextoNombre]] = None
     plan_requires_other_person: Optional[bool] = None
-    change_type: Optional[str] = None
-    standard_model_id: Optional[str] = None
-    download_mode: Optional[str] = None          # PENDIENTE 45: archive | partial_clone
+    change_type: Optional[TextoCodigo] = None
+    standard_model_id: Optional[TextoId] = None
+    download_mode: Optional[TextoCodigo] = None          # PENDIENTE 45: archive | partial_clone
     templates: Optional[dict] = None
     limits: Optional[dict] = None
 
@@ -210,13 +211,13 @@ def repos(project_id: Optional[str] = Query(None, max_length=36), db: Session = 
 
 class RepoIn(BaseModel):
     project_id: str = Field(..., max_length=36)
-    provider: str = Field(..., pattern=r"^(github|gitlab)$")
+    provider: str = Field(..., pattern=r"^(github|gitlab)$", max_length=largo_de_columna("ticket_pr_repos.provider"))
     repo_full_name: str = Field(..., max_length=256)
     default_branch: str = Field("main", max_length=200)
     test_command: Optional[str] = Field(None, max_length=500)
     # PENDIENTE 45: repositorios grandes (vacío: lo de la empresa / todo el árbol).
     download_mode: Optional[str] = Field(None, max_length=20)
-    sparse_paths: Optional[list[str]] = Field(None, max_length=100)
+    sparse_paths: Optional[list[TextoLargo]] = Field(None, max_length=100)
 
 
 @router.post("/repos", summary="Permitir un repositorio para un proyecto (auditado)")
@@ -232,7 +233,7 @@ class RepoPatch(BaseModel):
     default_branch: Optional[str] = Field(None, max_length=200)
     test_command: Optional[str] = Field(None, max_length=500)
     download_mode: Optional[str] = Field(None, max_length=20)
-    sparse_paths: Optional[list[str]] = Field(None, max_length=100)
+    sparse_paths: Optional[list[TextoLargo]] = Field(None, max_length=100)
     is_active: Optional[bool] = None
 
 

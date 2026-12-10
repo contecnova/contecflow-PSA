@@ -6,7 +6,9 @@ texto tiene una clave y sus datos (`texto(clave, idioma, **params)`):
 
 * Los textos de operador estan en es/en/zh (los idiomas de la interfaz); los
   que llegan al cliente, ademas en los 8 del portal.
-* Lo que falte en un idioma cae al castellano (el texto de siempre: respaldo).
+* Lo que falte en un idioma cae al de la instalacion (`IDIOMA_DE_RESPALDO`,
+  `DEFAULT_LANGUAGE`) y, si tampoco esta, al primero que haya (el castellano
+  con que se escribe el catalogo). PENDIENTE 64.
 * El idioma lo decide quien llama con `formato_regional.idioma_de_salida`
   (el del destinatario del aviso, el del cliente, el de la empresa...).
 
@@ -26,7 +28,7 @@ from typing import Optional
 
 logger = logging.getLogger(__name__)
 
-IDIOMA_DE_RESPALDO = "es"
+from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO  # noqa: E402,F401 (PENDIENTE 64: una sola constante, sin ciclo)
 
 #: clave -> idioma -> plantilla (`str.format` con los datos).
 TEXTOS: dict[str, dict[str, str]] = {
@@ -591,7 +593,7 @@ for _clave, ((_p_es, _p_en, _p_zh), (_a_es, _a_en, _a_zh)) in _PREGUNTAS_EVALUAC
 
 
 def texto(clave: str, idioma: Optional[str] = None, /, **params) -> str:
-    """El texto `clave` en `idioma` (castellano si no lo hay) con sus datos.
+    """El texto `clave` en `idioma` (si no lo hay, el de la instalacion) con sus datos.
 
     01-12-2026: `clave` e `idioma` solo por posición, así un dato de la plantilla puede llamarse
     `clave` o `idioma` (`{clave}` de una métrica o de un tipo de ausencia) sin chocar.
@@ -602,7 +604,7 @@ def texto(clave: str, idioma: Optional[str] = None, /, **params) -> str:
 
     30-11-2026: sin `idioma`, el de la petición en curso (`X-Idioma` de la
     interfaz, `app/core/idioma_de_la_peticion.py`); fuera de una petición, el de
-    respaldo. Para escribir a OTRA persona, `texto_para` (su idioma).
+    la instalación (`DEFAULT_LANGUAGE`, PENDIENTE 64). Para escribir a OTRA persona, `texto_para` (su idioma).
     """
     from app.services.traduccion.idiomas import normalizar
     if idioma is None:
@@ -612,7 +614,8 @@ def texto(clave: str, idioma: Optional[str] = None, /, **params) -> str:
     if not variantes:
         logger.warning("textos_de_salida: clave desconocida %r", clave)
         return clave
-    plantilla = variantes.get(normalizar(idioma) or "") or variantes.get(IDIOMA_DE_RESPALDO) or clave
+    plantilla = (variantes.get(normalizar(idioma) or "") or variantes.get(IDIOMA_DE_RESPALDO)
+                 or next((v for v in variantes.values() if v), None) or clave)
     try:
         return plantilla.format(**params) if params else plantilla
     except (KeyError, IndexError):

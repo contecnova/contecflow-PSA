@@ -55,6 +55,8 @@ from app.services.activity_service import (
     simulate_project_payload,
     get_new_notifications,
 )
+from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoId, TextoLargo, largo_de_columna
+from pydantic import Field
 
 router = APIRouter()
 
@@ -73,10 +75,10 @@ router = APIRouter()
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class ParseMentionIn(BaseModel):
-    content: str
-    entity_type: str
-    entity_id: str
-    action_url: EnlaceSeguro = None
+    content: TextoDocumento
+    entity_type: str = Field(max_length=largo_de_columna("mentions.entity_type"))
+    entity_id: str = Field(max_length=largo_de_columna("mentions.entity_id"))
+    action_url: EnlaceSeguro = Field(None, max_length=largo_de_columna("notifications.action_url"))
 
 
 @router.post("/mentions/parse", summary="Parsear @menciones en un texto y enviar notificaciones", tags=["Mentions"])
@@ -156,18 +158,18 @@ def portfolio_health(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class RecurringTaskIn(BaseModel):
-    project_id: str
-    title: str
-    description: Optional[str] = None
-    priority: str = "medium"
-    assignee_id: Optional[str] = None
+    project_id: str = Field(max_length=largo_de_columna("recurring_tasks.project_id"))
+    title: str = Field(max_length=largo_de_columna("recurring_tasks.title"))
+    description: Optional[TextoLargo] = None
+    priority: str = Field("medium", max_length=largo_de_columna("recurring_tasks.priority"))
+    assignee_id: Optional[str] = Field(None, max_length=largo_de_columna("recurring_tasks.assignee_id"))
     estimated_hours: Optional[float] = None
     story_points: Optional[int] = None
-    freq: str = "weekly"
+    freq: TextoCodigo = "weekly"
     interval_days: int = 7
     weekday_mask: Optional[int] = None
-    start_date: str
-    end_date: Optional[str] = None
+    start_date: TextoCodigo
+    end_date: Optional[TextoCodigo] = None
     due_offset_days: int = 0
     is_active: bool = True
 
@@ -308,12 +310,12 @@ async def sse_stream(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class DemandLineIn(BaseModel):
-    opportunity_id: str
-    role_or_skill: str
+    opportunity_id: str = Field(max_length=largo_de_columna("resource_demand_forecasts.opportunity_id"))
+    role_or_skill: str = Field(max_length=largo_de_columna("resource_demand_forecasts.role_or_skill"))
     hours_required: float
-    start_date: Optional[str] = None
-    end_date: Optional[str] = None
-    notes: Optional[str] = None
+    start_date: Optional[TextoCodigo] = None
+    end_date: Optional[TextoCodigo] = None
+    notes: Optional[str] = Field(None, max_length=largo_de_columna("resource_demand_forecasts.notes"))
 
 
 @router.get("/pipeline/resource-demand", summary="Demanda de recursos del pipeline (ponderada por probabilidad)", tags=["Resource Demand"])
@@ -355,7 +357,7 @@ def delete_demand_line(
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class VendorScoreIn(BaseModel):
-    period: str
+    period: str = Field(max_length=largo_de_columna("vendor_scores.period"))
     sla_score: Optional[float] = None
     quality_score: Optional[float] = None
     support_score: Optional[float] = None
@@ -363,7 +365,7 @@ class VendorScoreIn(BaseModel):
     innovation_score: Optional[float] = None
     compliance_score: Optional[float] = None
     incidents_count: int = 0
-    notes: Optional[str] = None
+    notes: Optional[TextoLargo] = None
 
 
 @router.get("/alm/vendors/{vendor_id}/scorecard", summary="Scorecard de rendimiento del proveedor", tags=["Vendor Scorecard"])
@@ -400,11 +402,11 @@ def vendor_scorecard_ranking(
 
 class SimulationIn(BaseModel):
     add_resources: Optional[List[dict]] = None
-    remove_resource_ids: Optional[List[str]] = None
+    remove_resource_ids: Optional[List[TextoId]] = None
     delay_days: Optional[int] = None
     compress_pct: Optional[float] = None
-    defer_task_ids: Optional[List[str]] = None
-    cut_task_ids: Optional[List[str]] = None
+    defer_task_ids: Optional[List[TextoId]] = None
+    cut_task_ids: Optional[List[TextoId]] = None
 
 
 @router.post("/projects/{project_id}/simulate", summary="Simulación what-if de impacto en el proyecto", tags=["What-If Simulation"])

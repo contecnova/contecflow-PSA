@@ -165,6 +165,13 @@ Las herramientas `search_notebook` y `get_notebook_page` leen solo páginas viva
 de cuadernos propios compartidos así, y cada lectura queda en `audit_log`
 (`MCP_TOOL_READ`, canal `mcp`).
 
+### Configuración que no carga (10-12-2026, PENDIENTE 66)
+
+Si `GET /notebook/config` falla, Configuración › Mi cuaderno enseña el error con «Reintentar» (antes se quedaba
+«cargando» para siempre). El WebSocket de edición simultánea (`/ws/notebook/{page_id}`) suelta la transacción de su
+sesión tras comprobar el permiso: antes la dejaba abierta mientras la página estuviera abierta y una migración en
+caliente esperaba ese bloqueo, con toda la aplicación detrás (medido: `/notebook/config` 504).
+
 ## 3. GRC
 
 - **Auditoría** (`audit_logs`): crear cuaderno, sección y página; mandar a la

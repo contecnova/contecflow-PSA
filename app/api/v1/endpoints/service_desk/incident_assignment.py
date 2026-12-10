@@ -19,27 +19,29 @@ from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services.service_desk.incident_assignment_service import (
+    get_assignment_stats,
     recommend_assignment,
 )
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre
 
 router = APIRouter(tags=["Service Desk - ML Assignment"])
 
 
 class CandidateAgentIn(BaseModel):
-    user_id: str
-    name: str = ""
+    user_id: TextoId
+    name: TextoNombre = ""
     active_tickets: int = 0
     capacity: int = 10
-    specializations: list[str] = Field(default_factory=list)
+    specializations: list[TextoNombre] = Field(default_factory=list)
     is_on_call: bool = False
-    group_id: Optional[str] = None
+    group_id: Optional[TextoId] = None
 
 
 class AssignmentRequestIn(BaseModel):
     title: str = Field(default="", max_length=500)
-    description: str = ""
-    priority: str = "p3_medium"
-    ticket_type: str = "incident"
+    description: TextoLargo = ""
+    priority: TextoCodigo = "p3_medium"
+    ticket_type: TextoCodigo = "incident"
     candidate_agents: list[CandidateAgentIn] = Field(default_factory=list, max_length=50)
 
 
@@ -73,3 +75,15 @@ def recommend_ticket_assignment(
     ))
 
 
+# 10-12-2026 (PENDIENTE 62): la retirada de PENDIENTE 33 (08-12-2026) debía quitar solo el alias obsoleto
+# `/incidents/assign/stats` (docs/integraciones/RUTAS_OBSOLETAS.md lo da como sustituto de ESTA ruta), pero se llevó
+# también la ruta buena y el panel de asignación del service desk (`IncidentAssignmentPanel`) recibía 404.
+@router.get("/assignment/stats", summary="Estadísticas del motor de asignación ML")
+@limiter.limit("60/minute")
+def assignment_stats(
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    org_id = getattr(current_user, "organization_id", None)
+    return APIResponse.ok(data=get_assignment_stats(db, org_id=org_id))

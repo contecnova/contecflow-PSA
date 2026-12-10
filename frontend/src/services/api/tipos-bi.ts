@@ -12,12 +12,10 @@
  * desenvueltos por el interceptor de _core.ts: `res.data` es el payload. Los
  * `{items, count}` dentro de `data` no son APIListResponse: `ListaConCuenta`.
  */
-// ── Tipos de columna (los usa el Query Builder) ───────────────────────────────
 // 30-11-2026 (D4): el constructor de entidades (`/reports/*`), los presets de `/bi/reports/v2/*` y los
 // de `/bi/intelligence/reports/*` se retiraron: hay un solo generador de informes sobre las métricas del
-// motor (`informesApi` en `analitica.ts`, `/analitica/informes`).
-
-export type TipoDeColumnaBi = 'str' | 'int' | 'float' | 'bool' | 'date'
+// motor (`informesApi` en `analitica.ts`, `/analitica/informes`). PENDIENTE 70: fuera también el tipo de
+// columna que solo usaba aquel constructor (`TipoDeColumnaBi`, sin ningún uso).
 
 // ── BI Intelligence (bi_intelligence_service) ────────────────────────────────
 

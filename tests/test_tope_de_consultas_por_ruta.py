@@ -14,7 +14,14 @@ from app.core.config import settings
 from tests.conftest import auth, engine
 
 #: Rutas con tope propio y su motivo. Vacía de partida: cada entrada necesita justificación.
-TOPES_PROPIOS: dict[str, int] = {}
+TOPES_PROPIOS: dict[str, int] = {
+    # 10-12-2026: informe de cumplimiento firmable (solo admin, a petición): mide en el momento ~60 controles de ~20
+    # módulos, una o dos consultas cada uno. Medido: 137 consultas con la empresa vacía, sin ninguna sentencia en bucle
+    # (las repetidas, ≤4 cada una, son módulos distintos que leen lo mismo: CMDB de software y su índice de riesgo).
+    "/api/v1/grc/compliance-report": 150,
+    # La misma medida (`informe_de_cumplimiento.generar`) cruzada con las evidencias de un marco: 138 medidas.
+    "/api/v1/governance/compliance/controls/status": 150,
+}
 
 #: Rutas que no se llaman: abren flujos largos o de red (no son pantallas).
 SIN_LLAMAR = (

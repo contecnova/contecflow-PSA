@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest'
 import { conDefectos, estadoDeCarga, tonoDe, UMBRALES_POR_DEFECTO } from './umbrales'
-import { loadColor } from './helpers'
 
 describe('tonoDe', () => {
   it('más es peor: corta por encima del umbral (presupuesto 70/90)', () => {
@@ -42,18 +41,11 @@ describe('tonoDe', () => {
   })
 })
 
-describe('estadoDeCarga y loadColor', () => {
+describe('estadoDeCarga', () => {
   it('cuatro bandas con UMBRAL_CARGA_* y RESOURCE_UNDERUSE_PCT', () => {
     expect(estadoDeCarga(101)).toBe('sobrecargado')
     expect(estadoDeCarga(90)).toBe('alto')
     expect(estadoDeCarga(50)).toBe('ocupado')
     expect(estadoDeCarga(49)).toBe('disponible')
-  })
-
-  it('loadColor delega en la misma regla', () => {
-    expect(loadColor(110)).toBe('var(--danger)')
-    expect(loadColor(90)).toBe('var(--warning)')
-    expect(loadColor(70)).toBe('var(--success)')
-    expect(loadColor(90, conDefectos({ carga: { aviso: 95, critico: 120, mayor_peor: true } }))).toBe('var(--success)')
   })
 })

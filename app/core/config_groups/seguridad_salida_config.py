@@ -21,6 +21,12 @@ class SeguridadSalidaSettingsMixin:
         description="Hard cap (MB) on any request body, checked by Content-Length and by counting streamed bytes "
                     "(413 above it). Keep it >= MAX_FILE_SIZE_MB plus form overhead; nginx has its own "
                     "client_max_body_size. 0 disables the check.")
+    MAX_TEXT_FIELD_CHARS: int = Field(
+        default=100_000, ge=1,
+        description="Max characters of a free-text input field with no column length behind it (descriptions, "
+                    "notes, comments, messages: Text columns), 422 above it (PENDIENTE 68, "
+                    "app/core/topes_de_texto.py). Fields that go to a String(n) column take n; whole contents "
+                    "(XML, HTML, CSV, base64) are bounded by MAX_REQUEST_BODY_MB. Read at start-up.")
     CMDB_DISCOVERY_ALLOW_PLATFORM_CREDENTIALS: bool = Field(
         default=False,
         description="Let CMDB discovery fall back to the SERVER's own cloud credentials (boto3 default chain, "

@@ -49,14 +49,15 @@ from app.services.service_desk.workflow_designer_service import (
 )
 from app.services.service_desk import workflow_engine as engine
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import largo_de_columna
 
 router = APIRouter()
 
 
 class BlueprintCreateIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
-    process_type: str = Field(..., pattern="^(ticket|change|approval)$")
-    description: Optional[str] = None
+    process_type: str = Field(..., pattern="^(ticket|change|approval)$", max_length=largo_de_columna("sd_workflow_blueprints.process_type"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("sd_workflow_blueprints.description"))
     graph: dict
 
 

@@ -285,7 +285,11 @@ def evaluar(db: Session, dominio_clave: str, entidad=None, *, contexto: Optional
     ctx = contexto if contexto is not None else dominio.contexto(db, entidad)
     org = organization_id or getattr(entidad, "organization_id", None) or (db.info or {}).get("organization_id")
     politicas, tablas = publicadas(db, org, dominio.clave)
-    salida = evaluar_con(db, dominio, politicas, tablas, ctx)
+    # 10-12-2026 (PENDIENTE 62): los tipos de cambio, los de la empresa evaluada (y los globales), no los de la
+    # sesión: desde una tarea o una sesión sin empresa solo se veían los globales y el importe quedaba indeterminado.
+    from app.services.currency_rates_service import tipos_de_la_empresa
+    with tipos_de_la_empresa(org):
+        salida = evaluar_con(db, dominio, politicas, tablas, ctx)
     salida["contexto"] = _limpio(ctx)
     return salida
 
