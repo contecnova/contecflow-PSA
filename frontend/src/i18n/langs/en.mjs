@@ -8554,6 +8554,7 @@ const en = {
     alm_proveedor_uso_sin_clave: "A usage provider needs a key",
     almacenamiento_no_disponible: "The storage service is temporarily unavailable. Please try again in a few minutes",
     almacenamiento_rechaza_archivo: "The storage system rejected the file",
+    analitica_ocupada: "The analytics engine is at its maximum of concurrent queries; try again in a few seconds",
     analitica_cambio_no_aditivo: "This metric is not additive: the explanation of the change is approximate",
     analitica_campo_no_valido: "The analytics field «{campo}» is not valid",
     analitica_clave_existente: "An item with the key «{clave}» already exists",

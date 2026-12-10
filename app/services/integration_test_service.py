@@ -388,6 +388,33 @@ def _probar_almacen(cfg: dict, db: Session) -> dict:
             "detail": f"{fallo['paso']}: {fallo.get('detalle', '')}" if fallo else r["codigo"]}
 
 
+def _probar_livekit_egress(cfg: dict, db: Session) -> dict:
+    """10-12-2026: grabación del chat del portal (`livekit_egress`). Dos pasos de verdad con las
+    credenciales de ESA empresa: lista los egress del servidor LiveKit (twirp `ListEgress` con el
+    token firmado) y comprueba el almacén S3 intermedio (`head_bucket`). Nada se graba ni se escribe."""
+    from app.services.portal_conversation_service import egress
+    conf = egress.config(db, _org_de_la_prueba.get())
+    if not conf.completa:
+        return {"ok": False, "code": "portal_grabacion_servidor_sin_configurar", "params": {},
+                "detail": texto("int.prueba.egress_incompleto"), "verificado": "nada"}
+    cli = egress.ClienteEgress(db, conf)
+    try:
+        info = cli._llamar("ListEgress", {})
+    except Exception as exc:  # noqa: BLE001 - la prueba nunca da 500; el código lo pone _err
+        return _err(exc, "LiveKit")
+    n = len(info.get("items") or [])
+    try:
+        if conf.s3_endpoint:
+            from app.core.outbound_url import validate_outbound_url
+            validate_outbound_url(conf.s3_endpoint, "s3_endpoint")
+        cli._s3().head_bucket(Bucket=conf.s3_bucket)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("_probar_livekit_egress: el almacen intermedio fallo", exc_info=True)
+        return _err(exc, "S3")
+    return {"ok": True, "detail": texto("int.prueba.egress_ok", n=n, bucket=conf.s3_bucket),
+            "verificado": "credencial_y_uso"}
+
+
 #: Lo que demuestra una prueba que sale bien, cuando la sonda no lo dice.
 _VERIFICA: dict[str, str] = {
     "smtp": "credencial", "aws_s3": "credencial_y_uso", "ms_graph": "credencial_y_uso",
@@ -433,6 +460,8 @@ _PROBES: dict[str, Callable[[dict, Session], dict]] = {
     "alm_jamf":             _probar_alm("jamf"),
     # «Del ticket al PR» (23-11-2026): Docker, imágenes fijadas, credencial Git y modelo.
     "ticket_pr":            _probar_ticket_pr,
+    # 10-12-2026: grabación del chat del portal (servidor LiveKit + S3 intermedio).
+    "livekit_egress":       _probar_livekit_egress,
 }
 
 

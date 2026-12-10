@@ -6586,6 +6586,7 @@ const es = {
     alm_proveedor_uso_sin_clave: "Un proveedor de uso necesita una clave",
     almacenamiento_no_disponible: "El servicio de almacenamiento no está disponible temporalmente. Inténtalo de nuevo en unos minutos",
     almacenamiento_rechaza_archivo: "El sistema de almacenamiento ha rechazado el archivo",
+    analitica_ocupada: "El motor analítico está al máximo de consultas a la vez; inténtalo en unos segundos",
     analitica_cambio_no_aditivo: "Esta métrica no es sumable: la explicación del cambio es aproximada",
     analitica_campo_no_valido: "El dato «{campo}» del motor analítico no es válido",
     analitica_clave_existente: "Ya existe un elemento con la clave «{clave}»",

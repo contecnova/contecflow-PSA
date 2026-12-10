@@ -245,6 +245,8 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "int.prueba.whatsapp_ok": {"es": "Número {numero} accesible", "en": "Number {numero} reachable", "zh": "号码 {numero} 可访问"},
     "int.prueba.sin_token_ingesta": {"es": "Falta el token de recepción", "en": "The ingest token is missing", "zh": "缺少接收令牌"},
     "int.prueba.token_ingesta_ok": {"es": "Token cargado; se verifica con el primer evento recibido", "en": "Token loaded; it is verified with the first event received", "zh": "令牌已加载；将在收到第一个事件时验证"},
+    "int.prueba.egress_incompleto": {"es": "Faltan datos del servidor de grabación: dirección, clave y secreto de LiveKit, bucket y claves del almacén intermedio", "en": "Recording server data is missing: LiveKit address, key and secret, bucket and intermediate storage keys", "zh": "缺少录制服务器数据：LiveKit 地址、密钥和密文、存储桶及中间存储密钥"},
+    "int.prueba.egress_ok": {"es": "Servidor de grabación accesible ({n} grabaciones en curso o recientes) y almacén intermedio accesible ({bucket})", "en": "Recording server reachable ({n} active or recent recordings) and intermediate storage reachable ({bucket})", "zh": "录制服务器可访问（{n} 个进行中或最近的录制），中间存储可访问（{bucket}）"},
     "int.prueba.desconocida": {"es": "Integración desconocida: {proveedor}", "en": "Unknown integration: {proveedor}", "zh": "未知的集成：{proveedor}"},
     "int.prueba.sin_prueba": {"es": "Esta integración no tiene prueba: {proveedor}", "en": "This integration has no test: {proveedor}", "zh": "该集成没有测试：{proveedor}"},
     # ── Diseñador de workflows del service desk: nodos, plantillas y validación (workflow_designer_service.py) ──

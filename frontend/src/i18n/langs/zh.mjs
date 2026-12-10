@@ -8551,6 +8551,7 @@ const zh = {
     alm_proveedor_uso_sin_clave: "使用量提供商需要一个键",
     almacenamiento_no_disponible: "存储服务暂时不可用，请几分钟后重试",
     almacenamiento_rechaza_archivo: "存储系统拒绝了该文件",
+    analitica_ocupada: "分析引擎的并发查询已达上限，请几秒后重试",
     analitica_cambio_no_aditivo: "该指标不可加总：变化解释为近似值",
     analitica_campo_no_valido: "分析字段「{campo}」无效",
     analitica_clave_existente: "已存在键为「{clave}」的项目",

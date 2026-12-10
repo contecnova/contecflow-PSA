@@ -424,6 +424,8 @@ del consentimiento de §12 no cambian.
 respaldo de la fila global**): `api_url` (vacía: `LIVEKIT_URL` con `wss` → `https`), `api_key` y `api_secret` (vacías:
 las del LiveKit de la plataforma, donde están las salas) y el S3 intermedio donde el egress deja el fichero
 (`s3_bucket`, `s3_region`, `s3_endpoint`, `s3_access_key`, `s3_secret_key`, `s3_prefix`, `s3_force_path_style`).
+**Probar la conexión** (10-12-2026): Configuración › Integraciones › `livekit_egress` › Probar lista los egress del
+servidor (`ListEgress`) y hace `head_bucket` del S3 intermedio; no graba ni escribe nada.
 Nada de esto está en el código. Peticiones con la guardia SSRF (`outbound_url.cliente_httpx`; un LiveKit interno se
 declara en `OUTBOUND_PRIVATE_HOSTS_ALLOWED`).
 

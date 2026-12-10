@@ -6,6 +6,15 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 
 
+## 10-12-2026 — Prueba de conexión de la grabación en el servidor y aviso de motor analítico ocupado
+
+- **Probar la conexión de `livekit_egress`.** Configuración › Integraciones tenía el proveedor sin prueba («Esta
+  integración no tiene prueba»). Ahora lista los egress del LiveKit de la empresa (`ListEgress`, JWT firmado) y comprueba
+  el S3 intermedio (`head_bucket`); sin credenciales completas, `portal_grabacion_servidor_sin_configurar`. No graba ni
+  escribe nada. Detalle: [docs/integraciones/pruebas_de_conexion.md](docs/integraciones/pruebas_de_conexion.md).
+- **`analitica_ocupada` vuelve al catálogo de errores** (se borró por error el 08-12): el motor analítico al máximo de
+  consultas a la vez enseña su texto en es/en/zh en lugar del código.
+
 ## 09-12-2026 — PENDIENTE 63 [M4]: entrar con Entra ID (Azure AD) en la aplicación y en el portal
 
 Guía para el administrador de Entra y detalle medido: [docs/integraciones/SSO_ENTRA_ID.md](docs/integraciones/SSO_ENTRA_ID.md).
