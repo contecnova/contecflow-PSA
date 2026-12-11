@@ -91,7 +91,14 @@ def test_accessibility_wcag_baseline(page):
     for route in A11Y_ROUTES:
         page.goto(f"{BASE_URL}{route}")
         page.wait_for_load_state("domcontentloaded")
-        page.wait_for_timeout(1200)
+        # 10-12-2026 (PENDIENTE 62): se espera a que la pantalla pinte su <main> (hasta 10 s) y no 1,2 s fijos: con
+        # la máquina cargada `/tasks` tardaba 1,34 s y salía «missing-main-landmark» sin faltarle. Este test mide
+        # accesibilidad; el tiempo de pintado se mide aparte (PENDIENTE 72).
+        try:
+            page.locator("main, [role='main']").first.wait_for(state="attached", timeout=10000)
+        except Exception:  # noqa: BLE001 - si no llega, lo cuenta `_collect_critical_a11y_issues`
+            pass
+        page.wait_for_timeout(300)
 
         issues = _collect_critical_a11y_issues(page)
         if issues:

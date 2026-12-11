@@ -162,12 +162,23 @@ def test_del_ticket_al_pr_configuracion(page, vigilante):
 
 @pytest.mark.parametrize("idioma", ["en", "zh", "es"])
 def test_recorrido_en_cada_idioma(page, vigilante, idioma):
-    """Los títulos de todos los módulos nuevos cambian de idioma (en, zh y vuelta a es)."""
+    """Los títulos de todos los módulos nuevos cambian de idioma (en, zh y es). Al acabar se vuelve al idioma que
+    tenía el usuario.
+
+    10-12-2026 (PENDIENTE 62): pytest no ejecuta los tres casos seguidos (entre `[en]` y `[zh]` corre, p. ej., el
+    recorrido de temas); sin restaurar, el inglés del primer caso se quedaba guardado y los tests de detrás
+    buscaban títulos en castellano sobre una interfaz en inglés (8 fallos en cadena)."""
     abrir(page, "/work-dashboard", vigilante)
-    cambiar_idioma(page, idioma)
-    for ruta, clave in PANTALLAS:
-        abrir(page, ruta, vigilante, espera_ms=500)
-        _titulo_visible(page, clave, idioma)
+    prefs = api(page, "GET", "/users/me/preferences")["datos"] or {}
+    original = (prefs.get("data") or prefs).get("language") or "es"   # el guardado, no el de la pestaña
+    try:
+        cambiar_idioma(page, idioma)
+        for ruta, clave in PANTALLAS:
+            abrir(page, ruta, vigilante, espera_ms=500)
+            _titulo_visible(page, clave, idioma)
+    finally:
+        abrir(page, "/work-dashboard", vigilante)
+        cambiar_idioma(page, original)
     vigilante.comprobar()
 
 

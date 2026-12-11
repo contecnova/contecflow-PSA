@@ -19,6 +19,7 @@ import datetime
 import ipaddress
 import json
 import ssl
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -134,7 +135,10 @@ def doble(tmp_path, monkeypatch):
         return {k: x for k, x in v.items() if not k.startswith("_")}
 
     srv = ThreadingHTTPServer(("127.0.0.1", 0), Manejador)
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    # En Windows setup.bat instala pip-system-certs, que cambia ssl.SSLContext por el de truststore: ese pide
+    # certificado al cliente también en el lado servidor. El doble usa la clase original de la biblioteca.
+    clase = getattr(sys.modules[ssl.SSLContext.__module__], "_original_SSLContext", ssl.SSLContext)
+    ctx = clase(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(tmp_path / "srv.pem", tmp_path / "srv.key")
     srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
     base = f"https://127.0.0.1:{srv.server_address[1]}"

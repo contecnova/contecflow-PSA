@@ -40,14 +40,14 @@ Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repet
   del `rm`: con un corte de red, pip fallaba y salía igualmente una imagen de 2,4 GB SIN paquetes (la migración caía
   con «cannot import name 'command' from 'alembic'»). Los tres pasos con secreto llevan ahora `set -e` (también el
   del paquete de CAs, que con `certifi` roto dejaba un `ca.pem` vacío y rompía el TLS en ejecución).
-
-### Avisos al actualizar
-
-- La **311** pone a NULL, antes de crear sus claves ajenas, las referencias de `clients` (departamento, área, centro
-  de coste, empresa del grupo, responsable, tabla de tarifas), `client_nps.respondent_user_id` y
-  `uat_sessions.internal_signed_by` que apuntan a filas que ya no existen. Deshacer no las recupera.
-- `ai_meeting_user_prefs.bot_for_my_calendar` pasa a valer `true` por defecto en la base (ya lo hacía la aplicación);
-  las filas existentes no cambian.
+- **Idioma pisado por una elección vieja** (visto con los E2E): la marca «elegido a mano sin llegar al servidor»
+  (`contecflow_lang_elegido`) solo se borraba al volver a cargar las preferencias; con la pestaña cerrada antes, la
+  siguiente pestaña sobrescribía el idioma del servidor con ese valor viejo (la persona veía otro idioma del que
+  tenía guardado, también tras cambiarlo en otro equipo). Se borra en cuanto el servidor confirma el guardado
+  (`useUserPreferences`); test `idiomaElegidoSinMarcaColgada.test.tsx`.
+- **E2E en Windows:** el conftest leía los diccionarios con `import('C:\\...')`, que Node no acepta (32 de 35
+  fallos): URL `file:///` y salida en UTF-8. El test de accesibilidad espera al `<main>` (hasta 10 s) en vez de
+  1,2 s fijos; el tiempo de pintado va al PENDIENTE 72 (`/tasks`: 1,34 s hasta el `<main>`).
 - **Tope de consultas por ruta (`test_tope_de_consultas_por_ruta.py`):** no era el idioma ni los ajustes: eran
   siembras de primera visita escritas fila a fila. `GET /grc/permissions` 145 → 13 (las casillas globales sin ruta se
   borraban con un DELETE cada una, 133; ahora uno por ids en `grc_service.ensure_matrix_covers_all_modules`);
@@ -57,6 +57,20 @@ Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repet
   `esquema.publicar_varias`/`contenidos`, la misma huella). `GET /grc/compliance-report` (137, sin bucle: ~60 controles
   de ~20 módulos) y `GET /governance/compliance/controls/status`
   (138, la misma medida) quedan en `TOPES_PROPIOS` con 150 y su medida.
+- **Conectores de nube con su SDK real:** en el venv local faltaban `azure-identity`, `azure-mgmt-compute`,
+  `google-cloud-compute` y `kubernetes` (están en `requirements.lock`; el venv no se había sincronizado) y sus tests se
+  saltaban sin avisar. Con ellos, 4 fallaban: el doble HTTPS de Azure creaba su contexto TLS con `ssl.SSLContext`, que
+  en Windows `pip-system-certs` (lo instala `setup.bat`) cambia por el de truststore, que pide certificado al cliente
+  también en el lado servidor; el doble usa ahora la clase original. El de GCP suponía un orden entre zonas que la API
+  no garantiza (`items` es un mapa): compara ordenado. 11/11.
+
+### Avisos al actualizar
+
+- La **311** pone a NULL, antes de crear sus claves ajenas, las referencias de `clients` (departamento, área, centro
+  de coste, empresa del grupo, responsable, tabla de tarifas), `client_nps.respondent_user_id` y
+  `uat_sessions.internal_signed_by` que apuntan a filas que ya no existen. Deshacer no las recupera.
+- `ai_meeting_user_prefs.bot_for_my_calendar` pasa a valer `true` por defecto en la base (ya lo hacía la aplicación);
+  las filas existentes no cambian.
 
 ## 10-12-2026 — PENDIENTE 69: dinero en decimal, nunca en coma flotante
 

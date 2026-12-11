@@ -288,14 +288,15 @@ def api(page: Page, metodo: str, ruta: str, cuerpo=None) -> dict:
 # aquí solo). Se leen una vez con Node (el mismo que construye el frontend).
 _DICCIONARIOS = Path(__file__).resolve().parents[1] / "frontend" / "src" / "i18n" / "langs"
 _JS_VOLCAR = """const salida = {};
-for (const l of ['es', 'en', 'zh']) salida[l] = (await import(process.argv[1] + '/' + l + '.mjs')).default;
+for (const l of ['es', 'en', 'zh']) salida[l] = (await import(new URL(l + '.mjs', process.argv[1] + '/'))).default;
 process.stdout.write(JSON.stringify(salida));"""
 
 
 @functools.lru_cache(maxsize=1)
 def _diccionarios() -> dict:
-    r = subprocess.run(["node", "--input-type=module", "-e", _JS_VOLCAR, str(_DICCIONARIOS)],
-                       capture_output=True, text=True, timeout=120, check=True)
+    # 10-12-2026: URL `file:///` (en Windows `import()` no acepta `C:\\...`) y UTF-8 (hay chino; no cp1252).
+    r = subprocess.run(["node", "--input-type=module", "-e", _JS_VOLCAR, _DICCIONARIOS.resolve().as_uri()],
+                       capture_output=True, text=True, encoding="utf-8", timeout=120, check=True)
     return json.loads(r.stdout)
 
 
@@ -362,8 +363,9 @@ _PORTAL = _DICCIONARIOS.parent / "portal"
 @functools.lru_cache(maxsize=8)
 def _diccionario_portal(idioma: str) -> dict:
     js = "const m = await import(process.argv[1]); process.stdout.write(JSON.stringify(m.default));"
-    r = subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", js, str(_PORTAL / f"{idioma}.ts")],
-                       capture_output=True, text=True, timeout=120, check=True)
+    r = subprocess.run(["node", "--no-warnings", "--input-type=module", "-e", js,
+                        (_PORTAL / f"{idioma}.ts").resolve().as_uri()],
+                       capture_output=True, text=True, encoding="utf-8", timeout=120, check=True)
     return json.loads(r.stdout)
 
 

@@ -62,7 +62,14 @@ export function useUserPreferences(): UseUserPreferencesResult {
 
   const { mutate: saveMutation } = useMutation({
     mutationFn: (patch: Partial<UserPreferences>) => api.patch('/users/me/preferences', patch),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['user-preferences'] }),
+    onSuccess: (_respuesta, patch) => {
+      // 10-12-2026 (PENDIENTE 62, visto con los E2E): la marca de «elegido a mano sin llegar al servidor» se
+      // borraba solo al volver a cargar las preferencias. Si la pestaña se cerraba antes, quedaba colgada y la
+      // siguiente pestaña PISABA el idioma del servidor con ese valor viejo (p. ej. elegido luego en otro equipo).
+      // Llegó al servidor: se borra ya.
+      if (patch.language && localStorage.getItem(ELEGIDO_KEY) === patch.language) localStorage.removeItem(ELEGIDO_KEY)
+      qc.invalidateQueries({ queryKey: ['user-preferences'] })
+    },
   })
 
   // Aplicar accent_color, theme_mode, ui_density al DOM y sincronizar idioma

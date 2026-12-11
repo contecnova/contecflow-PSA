@@ -134,7 +134,9 @@ def test_descubre_todas_las_paginas_y_reintenta_el_429(doble, monkeypatch, sin_e
     from app.services.cmdb import discovery
     monkeypatch.setattr(settings, "CONECTOR_TAM_PAGINA", 2)
     cis = discovery.discover_gcp(doble["conf"])
-    assert [c["name"] for c in cis] == [f"vm-{n}" for n in range(1, 6)]
+    # `items` es un mapa por zona (protobuf `map`): la API no garantiza el orden entre zonas de una página.
+    assert sorted(c["name"] for c in cis) == [f"vm-{n}" for n in range(1, 6)]
+    cis.sort(key=lambda c: c["name"])
     paginas = [q for p, q, _ in doble["peticiones"] if p.endswith("/aggregated/instances")]
     assert len(paginas) == 4  # el 429 y 3 páginas de 2
     assert paginas[1]["maxResults"] == ["2"]
