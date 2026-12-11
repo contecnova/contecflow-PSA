@@ -19,7 +19,7 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
-from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoLargo, TextoSecreto, TextoToken, TextoUrl, largo_de_columna
+from app.core.topes_de_texto import TextoDocumento, TextoLargo, TextoSecreto, TextoToken, TextoUrl, largo_de_columna
 
 
 class _Base(BaseModel):

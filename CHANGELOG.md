@@ -37,6 +37,13 @@ Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repet
   cuatro caminos (`cliente_httpx`, su versión asíncrona, `abrir`/`peticion` y `conexion_fijada`). Test nuevo
   `test_el_proxy_local_solo_exime_su_propio_puerto`; la salida real por el proxy sigue dando 200. Sin avisos al
   actualizar: quien llame a `comprobar_conexion` sin puerto ya no tiene exención de proxy (más estricto).
+- **Suite completa en PostgreSQL (11-12, agente 62-1)**, `scripts/test_postgres.py tests/ -n 4 --dist loadfile`:
+  1.ª pasada 8 459 pasan, 2 fallan, 4 errores, 36 saltados (950 s); 2.ª 8 466 pasan, 1 falla, 35 saltados (950 s);
+  tras los arreglos, afectados y vigilantes en PostgreSQL 1 248 pasan. Del entorno, no del código: ruff sin instalar
+  (`requirements-release.lock`, lo instala `setup`) y `alpine` con 429 de Docker Hub (bajado del espejo público).
+- **ruff en `app/` (11-12, agente 62-1):** `test_ruff_sin_avisos_en_app` fallaba por un `TextoCodigo` importado sin
+  usar (arreglo de SSO) y dos `zip` sin `strict` (siembra en lote de `formularios/biblioteca.py`); las dos listas
+  salen 1:1 de `pendientes`, así que `strict=True`, que además lo vigila.
 - **SSO (14 tests):** el tope del PENDIENTE 68 dejó `SSOCallbackIn.state` en 100 caracteres (`TextoCodigo`) y el `state` de
   OIDC es un token firmado: toda entrada por SSO daba 422. Ahora `TextoToken`. Ningún otro token tenía un tope corto.
 - **Ciclo de imports (PENDIENTE 64):** `textos_de_salida` tomaba `IDIOMA_DE_RESPALDO` de `formato_regional`, que lee

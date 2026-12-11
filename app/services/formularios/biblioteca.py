@@ -165,7 +165,7 @@ def _nuevas_versiones(db: Session, org: str, pendientes: list[tuple]) -> list[Fr
     db.add_all(versiones)
     db.flush()
     preguntas = []
-    for v, (_p, datos, _n) in zip(versiones, pendientes):
+    for v, (_p, datos, _n) in zip(versiones, pendientes, strict=True):
         for i, s in enumerate(datos.get("secciones") or []):
             sec = FrmSeccion(id=_id_nuevo(), organization_id=org, version_id=v.id, clave=s["clave"], orden=i,
                              titulos=dict(s["titulos"]), descripciones=s.get("descripciones"),
@@ -226,7 +226,7 @@ def sembrar(db: Session, org: str, *, contenido: Optional[dict] = None) -> dict:
             p.huella_semilla = firma
             p.nombres, p.descripciones = dict(datos["nombres"]), datos.get("descripciones")
             informe["actualizadas"] += 1
-    for (p, _datos, _n), v in zip(pendientes, _nuevas_versiones(db, org, pendientes)):
+    for (p, _datos, _n), v in zip(pendientes, _nuevas_versiones(db, org, pendientes), strict=True):
         p.version_vigente = v.numero
     for datos in contenido["plantillas"].values():
         informe["bancos"] += _bancos(db, org, datos)
