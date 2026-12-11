@@ -175,6 +175,8 @@ def test_almacen_de_confianza_del_agente_en_volumen_de_solo_lectura(tmp_path):
     for var in sandbox.VARIABLES_CA:
         assert f"{var}={sandbox.RUTA_CA}/{sandbox.FICHERO_CA}" in orden
     assert ["volume", "rm", "-f", nombres["ca"]] in sandbox.ordenes_de_limpieza(nombres)
+    # PENDIENTE 62 (11-12-2026): sin `-v` quedaban los volúmenes anónimos del VOLUME de squid.
+    assert ["rm", "-f", "-v", nombres["proxy"]] in sandbox.ordenes_de_limpieza(nombres)
     crear, rellenar = sandbox.ordenes_de_ca(nombres, "busybox:1")
     assert crear[:2] == ["volume", "create"] and "none" in rellenar
     pem = tmp_path / "ca.pem"
@@ -272,7 +274,7 @@ def test_limpiar_restos_respeta_la_edad_minima(ajustes, monkeypatch):
         ("network", "inspect"): (0, viejo), ("volume", "inspect"): (0, joven)})
     # Pedir 0 minutos no borra nada en marcha: el mínimo es el BUILD más largo admitido + 5.
     assert sandbox.limpiar_huerfanos(0) == {"contenedores": 1, "redes": 1, "volumenes": 0}
-    assert ["rm", "-f", "c1"] in llamadas and ["rm", "-f", "c2"] not in llamadas
+    assert ["rm", "-f", "-v", "c1"] in llamadas and ["rm", "-f", "-v", "c2"] not in llamadas
     assert RANGOS["build_timeout_min"][1] + 5 < 10 * 60
 
 

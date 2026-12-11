@@ -88,8 +88,12 @@ Necesita el GitLab CE de arriba preparado. Detalle: [TICKET_A_PR.md §14](../../
 ```bash
 tests/docker/preparar_proxy_tls.sh     # PKI de pruebas, doble del motor, mitmproxy + «internet» + modelo, GitLab unido
 .venv/bin/python -m pytest -m docker tests/docker/test_ticket_a_pr_proxy_tls_docker.py -s -p no:cacheprovider
+docker network disconnect contecflow-pruebas-internet contecflow-gitlab-pruebas   # si GitLab sigue arriba
 docker compose -f tests/docker/docker-compose.proxy-tls.yml down -v && rm -rf tests/docker/salida/proxy_tls
 ```
+
+- `preparar_proxy_tls.sh` une el GitLab a la red `contecflow-pruebas-internet`; sin el `disconnect`, el `down -v`
+  del proxy no puede borrarla y queda colgada (medido el 11-12-2026).
 
 - `mitmproxy` (127.0.0.1:18080, `PROXY_TLS_PUERTO`) es el proxy corporativo: abre el TLS y lo firma con su CA
   («corporativa»). El «internet» (`borde`, nginx) sirve `git.prueba.test` (GitLab) y `api.modelo.prueba.test` (modelo
@@ -117,3 +121,33 @@ docker compose -f tests/docker/docker-compose.agentes.yml down -v
 - El test hace de worker: copia el certificado de cliente del demonio y le carga las imágenes fijadas (no comparte
   imágenes con tu Docker).
 - Resultado del 09-12-2026: 4/4 en 12,5 s (lo medido dentro del agente, en TICKET_A_PR.md §15).
+
+## Resultado del 11-12-2026 (PENDIENTE 62, Linux, Docker 29.9.3, 4 CPU, 16 GB)
+
+Venv con `pip install --require-hashes -r requirements.lock` (+ `requirements-release.txt` para ruff). Ningún test
+saltado por falta de emulador:
+
+| Fichero | Resultado |
+|---|---|
+| `test_alertmanager_docker.py` | 1/1 |
+| `test_imap_greenmail_docker.py` | 2/2 |
+| `test_ssh_openssh_docker.py` | 3/3 |
+| `test_k8s_k3s_docker.py` | 3/3 |
+| `test_vsphere_vcsim_docker.py` | 4/4 |
+| `test_stt_whisper_docker.py` | 7/7 (imagen del espejo: `ghcr.io` bloqueado por el proxy del entorno) |
+| `test_recuperacion_dr_docker.py` | 2/2, APTO, RTO 0,144 min (590 tablas, cadena de 25 filas sin roturas) |
+| `test_intrusion_docker.py` | 2/2 |
+| compose principal + DR + intrusión | **24/24 en 54 s** |
+| `test_ticket_a_pr_gitlab_docker.py` | 2/2 (GitLab responde en 130 s) |
+| `test_ticket_a_pr_proxy_tls_docker.py` | 3/3, sale el MR !1 por mitmproxy |
+| `test_anfitrion_agentes_docker.py` | 4/4 |
+| los tres de «del ticket al PR» juntos | **9/9 en 39,6 s** |
+
+- Arreglado: la limpieza del sandbox dejaba 2 volúmenes anónimos de squid por ejecución (`rm -f -v`;
+  [TICKET_A_PR.md §16](../../docs/integraciones/TICKET_A_PR.md)).
+- `pytest -m red_publica tests` con los compose arriba: 0 saltados por emulador (los 3 ficheros de Docker solo
+  aparecían ahí como salto de módulo; arriba se recogen y sus tests son `docker`). Los 4 de APIs públicas (BCE, NVD,
+  OSV, EPSS) se saltan en este entorno porque su proxy de red rechaza esos hosts (403); en Windows el 11-12 pasan.
+- Al acabar: 0 contenedores, 0 volúmenes, sin redes de pruebas; `.env.gitlab-pruebas` y `salida/proxy_tls` borrados.
+- `test_alertmanager_docker.py` reescribe `muestras/alertmanager_webhook.json` en cada pasada (nombre y fecha de la
+  alerta): no subir ese cambio si no cambia la forma.

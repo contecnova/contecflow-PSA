@@ -6,6 +6,19 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 
 
+## 11-12-2026 — PENDIENTE 62: emuladores de Docker y «del ticket al PR» real
+
+Emuladores de `tests/docker` (24/24), GitLab CE, proxy con inspección TLS y anfitrión de agentes (9/9): ninguno
+saltado por falta de emulador. Detalle por fichero en [tests/docker/README.md](tests/docker/README.md).
+
+- **Volúmenes huérfanos del sandbox del agente:** cada ejecución «del ticket al PR» dejaba 2 volúmenes anónimos en el
+  anfitrión Docker (la imagen del proxy de salida, `ubuntu/squid`, declara `VOLUME`, y la limpieza hacía `docker rm -f`
+  sin `-v`). Ahora `rm -f -v` en la limpieza y en la purga de restos; medido: de 6 volúmenes tras la prueba a 0.
+  Avisos al actualizar: los ya acumulados no se borran solos; en el anfitrión de agentes,
+  `docker volume prune` (solo anónimos sin usar).
+- **README de los emuladores:** desconectar GitLab de `contecflow-pruebas-internet` antes del `down -v` del proxy
+  TLS; si no, la red queda colgada.
+
 ## 10-12-2026 — PENDIENTE 62: segunda pasada de la suite completa
 
 Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repetidos solos fallaban igual). Frontend: 1 477 pasan y 5 fallan, arreglados.

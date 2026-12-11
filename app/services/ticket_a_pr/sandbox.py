@@ -372,7 +372,9 @@ def ordenes_de_ca(nombres: dict, helper: str) -> list[list[str]]:
 
 
 def ordenes_de_limpieza(nombres: dict) -> list[list[str]]:
-    return [["rm", "-f", nombres["agente"]], ["rm", "-f", nombres["proxy"]],
+    """`rm -f -v`: la imagen del proxy (squid) declara `VOLUME /var/log/squid /var/spool/squid` y sin `-v` cada
+    ejecución dejaba 2 volúmenes anónimos en el anfitrión (medido el 11-12-2026, PENDIENTE 62)."""
+    return [["rm", "-f", "-v", nombres["agente"]], ["rm", "-f", "-v", nombres["proxy"]],
             ["network", "rm", nombres["red"]], ["volume", "rm", "-f", nombres["volumen"]],
             ["volume", "rm", "-f", nombres["ca"]]]
 
@@ -429,7 +431,7 @@ def limpiar_huerfanos(max_edad_min: Optional[int] = None) -> dict:
     ahora = time.time()
     borrados = {"contenedores": 0, "redes": 0, "volumenes": 0}
     for tipo, listar, formato, borrar in (
-            ("contenedores", ["ps", "-aq", "--filter", f"label={ETIQUETA}"], "{{.Created}}", ["rm", "-f"]),
+            ("contenedores", ["ps", "-aq", "--filter", f"label={ETIQUETA}"], "{{.Created}}", ["rm", "-f", "-v"]),
             ("redes", ["network", "ls", "-q", "--filter", f"label={ETIQUETA}"], "{{.Created}}", ["network", "rm"]),
             ("volumenes", ["volume", "ls", "-q", "--filter", f"label={ETIQUETA}"], "{{.CreatedAt}}",
              ["volume", "rm", "-f"])):

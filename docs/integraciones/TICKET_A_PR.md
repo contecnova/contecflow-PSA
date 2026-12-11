@@ -328,3 +328,20 @@ solo lectura, `memory.max` 268 435 456 y `pids.max` 64; el árbol cambiado vuelv
 el demonio dedicado necesita `privileged` (es un Docker dentro de Docker): por eso va aparte, sin la red de la
 aplicación; para más aislamiento, en otra máquina (DESPLIEGUE §J.3). RGPD: nada nuevo.
 
+## 16. Prueba real «del ticket al PR» repetida (PENDIENTE 62, 11-12-2026)
+
+Repetida en Linux (entorno del agente, Docker 29.9.3, 4 CPU, 16 GB) con GitLab CE 17.11.7 levantado solo
+(`preparar_gitlab.sh`: responde en 130 s) y después, para la pasada final, los tres compose a la vez:
+
+- `test_ticket_a_pr_gitlab_docker.py` **2/2** (18,4 s): MR en borrador creado; el merge da **405** con borrador y
+  estado `contecflow/cab` pendiente y **200** con `success` sin borrador; archivo 24,1 MB en 0,96 s; clonado parcial
+  con rutas `src` 0,54 MB en 0,50 s (árbol entero 24,5 MB).
+- `test_ticket_a_pr_proxy_tls_docker.py` **3/3** (15,7 s): los dos fallos con `ticket_pr_tls_no_confiable` (servidor
+  y agente) y, con la CA, **sale el MR !1** por mitmproxy (2 llamadas al modelo y 9 a GitLab vistas descifradas).
+- `test_anfitrion_agentes_docker.py` **4/4** (17,6 s), con las mismas medidas de §15.
+- Los tres juntos: **9/9 en 39,6 s**.
+
+**Fallo encontrado y arreglado:** cada ejecución dejaba **2 volúmenes anónimos** en el anfitrión de los agentes
+(medido: 6 tras los 3 tests del proxy TLS). La imagen del proxy de salida (`ubuntu/squid`) declara
+`VOLUME /var/log/squid /var/spool/squid` y la limpieza hacía `docker rm -f` sin `-v`. Ahora `rm -f -v` en la
+limpieza (`ordenes_de_limpieza`) y en la purga de restos; medido después: 0 volúmenes nuevos.
