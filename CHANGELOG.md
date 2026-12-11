@@ -10,6 +10,11 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repetidos solos fallaban igual). Frontend: 1 477 pasan y 5 fallan, arreglados.
 
+- **`scripts/test_postgres.py` en un clon limpio (11-12, agente 62-1):** sin `.env` la configuración cierra por
+  defecto en `production` y `alembic upgrade head` no arrancaba (orígenes localhost, `SUPERADMIN_*` y
+  `DEFAULT_USER_PASSWORD` obligatorios): salía con 3 antes de correr un test. Solo funcionaba donde `setup` ya había
+  dejado un `.env`. El script pone ahora, si faltan, `ENVIRONMENT=development` y esos tres valores (clave aleatoria),
+  lo mismo que `tests/conftest.py`. Medido: migra en 47 s y `test_rls_postgres.py` 5/5.
 - **SSO (14 tests):** el tope del PENDIENTE 68 dejó `SSOCallbackIn.state` en 100 caracteres (`TextoCodigo`) y el `state` de
   OIDC es un token firmado: toda entrada por SSO daba 422. Ahora `TextoToken`. Ningún otro token tenía un tope corto.
 - **Ciclo de imports (PENDIENTE 64):** `textos_de_salida` tomaba `IDIOMA_DE_RESPALDO` de `formato_regional`, que lee

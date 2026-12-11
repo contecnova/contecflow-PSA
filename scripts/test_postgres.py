@@ -109,8 +109,17 @@ def _entorno_app(url_dueno: str, **extra: str) -> dict:
         TESTING="1",
         PYTHONUTF8="1",
     )
+    # Sin `.env` (clon limpio, CI) la configuración cierra por defecto en production y
+    # alembic no arranca (orígenes localhost, secretos obligatorios). Lo mismo que
+    # `tests/conftest.py`: la suite se escribió contra development (PENDIENTE 62, 11-12).
+    env.setdefault("ENVIRONMENT", "development")
     env.setdefault("SECRET_KEY", "test-postgres-secret-" + secrets.token_hex(16))
     env.setdefault("CLIENT_PORTAL_SECRET", "test-postgres-portal-" + secrets.token_hex(16))
+    # Obligatorios sin valor por defecto (los pone el `.env` de setup o el conftest); la clave, aleatoria.
+    clave = f"Pr{secrets.token_urlsafe(20)}#9x"
+    env.setdefault("SUPERADMIN_EMAIL", "admin@contecflow.test")
+    env.setdefault("SUPERADMIN_PASSWORD", clave)
+    env.setdefault("DEFAULT_USER_PASSWORD", clave)
     env.update(extra)
     return env
 
