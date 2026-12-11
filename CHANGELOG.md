@@ -23,8 +23,10 @@ saltado por falta de emulador. Detalle por fichero en [tests/docker/README.md](t
 
 ## 11-12-2026 — PENDIENTE 62 (parte 3): entrada con Entra ID de extremo a extremo y tanda E2E
 
-Keycloak con claims tipo Entra (`scripts/e2e_sso_entra/levantar.sh`) y la app de `./setup.sh dev`: los 5 E2E de
-SSO en verde (31,4 s). La tanda completa sacó dos fallos de los propios tests, arreglados:
+Keycloak con claims tipo Entra (`scripts/e2e_sso_entra/levantar.sh`): los 5 E2E de SSO en verde con `./setup.sh dev`
+(31,4 s) y con la pila Docker del setup (25,1 s, 25,3 s y 25,4 s). **Toda la tanda E2E contra la pila Docker: 63 pasan,
+0 fallan, 0 saltados** (674 s; en Windows sin emulador eran 58 y 5 saltados). Fallos encontrados, todos en las
+pruebas y el emulador, no en la app, y arreglados:
 
 - **SSO en la tanda completa:** `test_e2e_sso_entra_id.py` abría su propio `sync_playwright()`; con el de
   pytest-playwright ya abierto en la sesión fallaba el montaje de los 4 tests de navegador («Sync API inside the
@@ -34,6 +36,15 @@ SSO en verde (31,4 s). La tanda completa sacó dos fallos de los propios tests, 
   tope. `main.tsx` solo registra el SW en una compilación de producción, así que contra Vite en modo dev la prueba
   se quedaba parada (medido: más de 20 min, cortada a mano). Ahora espera como mucho 30 s y falla diciendo la causa
   (32 s); se pasa contra la web construida (`./setup.sh demo`).
+- **`sub` del emulador inestable:** Keycloak daba a cada usuario un id nuevo al recrearse; ese id es el `sub` del
+  token y la app lo guarda al vincular la cuenta, así que tras recrear el emulador la entrada era 403
+  `sso_identidad_distinta` (la app rechaza bien; en Entra el `sub` es estable). El realm lleva ahora `id` fijo por
+  usuario; medido: 5/5 antes y después de recrearlo.
+- **La API en Docker no llegaba al emulador:** en su contenedor `localhost:8443` es ella misma. `levantar.sh docker`
+  lanza un reenvío (`scripts/e2e_sso_entra/relevo.py`) en el espacio de red de `contecflow-api` hacia el puerto que
+  el emulador publica en el anfitrión y comprueba el discovery desde la API; `parar` lo quita. La confianza en el
+  certificado va por las CAs del equipo (`SSL_CERT_FILE=…/.trabajo/ca.pem` al exportarlas; construir sin caché).
+  Procedimiento en `docs/integraciones/SSO_ENTRA_ID.md`.
 
 Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repetidos solos fallaban igual). Frontend: 1 477 pasan y 5 fallan, arreglados.
 

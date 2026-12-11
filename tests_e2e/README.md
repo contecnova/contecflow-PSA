@@ -69,6 +69,17 @@ python -m pytest -c tests_e2e/pytest.ini --rootdir tests_e2e tests_e2e
 Ver la fila 48 de [`docs/auditoria/PENDIENTE.md`](../docs/auditoria/PENDIENTE.md) y el `CHANGELOG.md` («Pruebas de
 extremo a extremo al día»): pasadas, fallos encontrados en la aplicación y en el setup, y lo que se arregló.
 
+## Resultado del 11-12-2026 (PENDIENTE 62, parte 3)
+
+Linux, Docker local, pila Docker del setup (web construida en :8080) y Keycloak con claims tipo Entra
+(`scripts/e2e_sso_entra/levantar.sh`; cómo llega la API en contenedor al emulador: [docs/integraciones/SSO_ENTRA_ID.md](../docs/integraciones/SSO_ENTRA_ID.md)):
+**63 pasan, 0 fallan, 0 saltados** (674 s; el 11-12 en Windows sin emulador: 58 y 5 saltados, los de SSO).
+
+- `test_e2e_service_worker.py` necesita la **web construida** (`./setup.sh demo`): `main.tsx` solo registra el SW en
+  producción. Contra `./setup.sh dev` falla en ~30 s diciendo la causa (antes se colgaba sin límite).
+- `test_e2e_sso_entra_id.py` usa el navegador de la sesión (`browser`); `E2E_CHROMIUM` lo aplica el conftest a todos.
+- Pasos lentos medidos: todas las pantallas 175 s, menú lateral 169 s, service worker 41 s.
+
 ## En un entorno sin acceso a Docker Hub
 
 Si Docker Hub responde `429 Too Many Requests`, el setup lo dice (DESPLIEGUE §G): `docker login` o un espejo en el

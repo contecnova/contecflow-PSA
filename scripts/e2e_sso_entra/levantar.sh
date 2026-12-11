@@ -3,7 +3,11 @@
 # del PENDIENTE 63 [M4]. Keycloak en Docker con HTTPS (certificado propio para `localhost`), sin cuentas ni servidores
 # externos (docs/DECISIONES.md §8). Uso:
 #   scripts/e2e_sso_entra/levantar.sh            # arranca y deja las variables en $TRABAJO/e2e.env
-#   scripts/e2e_sso_entra/levantar.sh parar      # para y borra el contenedor
+#   scripts/e2e_sso_entra/levantar.sh parar      # para y borra el contenedor (y el reenvío de `docker`)
+#   scripts/e2e_sso_entra/levantar.sh docker     # con la pila Docker en marcha: la API (contenedor) llega al emulador
+# Los usuarios del realm llevan `id` fijo: es el `sub` del token y la app lo guarda al vincular la cuenta; sin él,
+# cada recreación del emulador daba otro `sub` y la entrada siguiente era 403 `sso_identidad_distinta` (en Entra el
+# `sub` es estable). 11-12-2026, PENDIENTE 62.
 # Variables: KEYCLOAK_IMAGE (por defecto quay.io/keycloak/keycloak:26.0), KC_PUERTO (8443), FRONTEND (http://localhost:3000)
 set -euo pipefail
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -13,7 +17,21 @@ IMAGEN="${KEYCLOAK_IMAGE:-quay.io/keycloak/keycloak:26.0}"
 PUERTO="${KC_PUERTO:-8443}"
 FRONTEND="${FRONTEND:-http://localhost:3000}"
 
-if [ "${1:-}" = "parar" ]; then docker rm -f "$NOMBRE" >/dev/null 2>&1 || true; exit 0; fi
+RELEVO=contecflow-e2e-kc-relevo
+if [ "${1:-}" = "parar" ]; then docker rm -f "$RELEVO" "$NOMBRE" >/dev/null 2>&1 || true; exit 0; fi
+# Pila Docker (11-12-2026, PENDIENTE 62): en el contenedor de la API `localhost:8443` es el propio contenedor. Un
+# reenvío en SU espacio de red lleva ese puerto al que el emulador publica en el anfitrión (pasarela de la red del
+# compose), así la API usa las mismas URL que el navegador. Se repite si se recrea la API.
+if [ "${1:-}" = "docker" ]; then
+  PASARELA=$(docker inspect contecflow-api -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{end}}')
+  docker rm -f "$RELEVO" >/dev/null 2>&1 || true
+  docker run -d --name "$RELEVO" --network container:contecflow-api --entrypoint python \
+    -v "$DIR/relevo.py:/relevo.py:ro" contecflow-api:local /relevo.py 127.0.0.1 "$PUERTO" "$PASARELA" "$PUERTO" >/dev/null
+  sleep 1
+  docker exec contecflow-api python -c "import httpx; httpx.get('https://localhost:$PUERTO/realms/contoso/.well-known/openid-configuration').raise_for_status()" \
+    && echo "La API llega al emulador por https://localhost:$PUERTO (reenvío a $PASARELA:$PUERTO)"
+  exit $?
+fi
 
 mkdir -p "$TRABAJO"
 aleatorio() { python3 -c "import secrets; print(secrets.token_urlsafe(24))"; }

@@ -168,3 +168,32 @@ de sesión se comprueba así: la app guarda el proveedor (`cf_sso_sesion`), `POS
 la URL de `/auth/sso/{id}/logout` cierra la del proveedor y la entrada siguiente vuelve a pedir la contraseña. El
 rechazo de `aud` ajena se prueba con un id_token real del emulador (otra aplicación del mismo inquilino) contra la
 validación del backend con las claves reales (JWKS); el navegador no puede forzar esa sustitución.
+
+Medido el 11-12-2026 (PENDIENTE 62, parte 3; Linux, Docker local, Keycloak 26.0 de Docker Hub —`quay.io` no era
+accesible: `KEYCLOAK_IMAGE=keycloak/keycloak:26.0`—, Chromium de Playwright 1.63):
+
+- Con `./setup.sh dev` (web en :3000): **5 de 5** (31,4 s).
+- Con la pila Docker del setup (web construida en :8080), que es la que necesita la tanda E2E completa (el service
+  worker solo se registra en una compilación de producción): **5 de 5**, dos veces seguidas recreando el emulador
+  entre ellas (25,1 s y 25,3 s), y **toda la tanda E2E 63 de 63, ninguno saltado** (674 s).
+
+Contra la pila Docker, el backend está en un contenedor y `localhost:8443` es el propio contenedor. Cómo llega al
+emulador sin tocar el código ni el `.env` (las URL del proveedor siguen siendo `https://localhost:8443`, las mismas
+que ve el navegador):
+
+```bash
+FRONTEND=http://localhost:8080 KEYCLOAK_IMAGE=keycloak/keycloak:26.0 scripts/e2e_sso_entra/levantar.sh
+# .env: FRONTEND_URL=http://localhost:8080 (y las dos variables de arriba)
+# Confianza: la imagen añade las CAs del equipo (deploy/ca/equipo.pem, se exportan de SSL_CERT_FILE) a su paquete;
+# exportarlas con SSL_CERT_FILE=…/.trabajo/ca.pem y construir sin caché (los secretos de build no cuentan en ella).
+SSL_CERT_FILE=$PWD/scripts/e2e_sso_entra/.trabajo/ca.pem ./setup.sh demo
+# Reenvío (scripts/e2e_sso_entra/relevo.py) dentro del espacio de red de la API: su localhost:8443 → el puerto que
+# el emulador publica en el anfitrión (pasarela de la red del compose). Comprueba el discovery desde la API.
+scripts/e2e_sso_entra/levantar.sh docker
+# … pytest con BASE_URL=http://localhost:8080 …
+scripts/e2e_sso_entra/levantar.sh parar; ./setup.sh stop
+```
+
+Si se recrea la API, se repite `levantar.sh docker`. Los usuarios del emulador llevan `id` fijo: es el `sub` que la
+app guarda al vincular la cuenta (en Entra es estable); antes, cada recreación del emulador daba otro `sub` y la
+siguiente entrada era 403 `sso_identidad_distinta` (rechazo correcto de la app, fallo del emulador).

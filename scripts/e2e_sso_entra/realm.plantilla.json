@@ -136,6 +136,7 @@
   ],
   "users": [
     {
+      "id": "00000000-0000-4000-8000-00000000a1a1",
       "username": "ana",
       "email": "ana@contoso.com",
       "emailVerified": true,
@@ -159,6 +160,7 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-00000000b1b1",
       "username": "operario",
       "email": "operario@contoso.com",
       "emailVerified": true,
@@ -185,6 +187,7 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-00000000c1c1",
       "username": "intrusa",
       "email": "intrusa@fabrikam.com",
       "emailVerified": true,
@@ -208,6 +211,7 @@
       ]
     },
     {
+      "id": "00000000-0000-4000-8000-00000000d1d1",
       "username": "ajeno",
       "email": "ajeno@contoso.com",
       "emailVerified": true,
