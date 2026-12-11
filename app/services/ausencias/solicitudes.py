@@ -55,8 +55,12 @@ def _ahora() -> datetime:
 
 
 def evento(db: Session, a: Absence, tipo: str, actor_id: Optional[str] = None, **datos) -> None:
+    # Migración 312: el siguiente número de la ausencia (la consulta vuelca antes los eventos aún sin guardar).
+    from sqlalchemy import func
+    orden = (db.query(func.max(EventoDeAusencia.orden)).filter(EventoDeAusencia.absence_id == a.id).scalar() or 0) + 1
     db.add(EventoDeAusencia(id=str(uuid.uuid4()), organization_id=a.organization_id, absence_id=a.id, tipo=tipo,
-                            actor_id=actor_id, datos=json.dumps(datos, ensure_ascii=False, default=str) if datos else None))
+                            actor_id=actor_id, orden=orden,
+                            datos=json.dumps(datos, ensure_ascii=False, default=str) if datos else None))
 
 
 def avisar(db: Session, user_ids, titulo: str, cuerpo, a: Absence, **datos) -> None:
@@ -581,7 +585,7 @@ def _ampliacion_pendiente(db: Session, a: Absence) -> Optional[dict]:
     """Los datos de una ampliación aún sin decidir (la última `ampliada` pendiente
     sin una `aprobada`, `ampliacion_rechazada` o `cancelada` después), o None."""
     eventos = db.query(EventoDeAusencia).filter(EventoDeAusencia.absence_id == a.id) \
-        .order_by(EventoDeAusencia.created_at.desc(), EventoDeAusencia.id.desc()).all()
+        .order_by(EventoDeAusencia.orden.desc()).all()
     for e in eventos:
         if e.tipo in ("aprobada", "ampliacion_rechazada", "cancelada"):
             return None
@@ -723,7 +727,7 @@ def _tras_promover(db: Session, a: Absence, actor) -> None:
     from app.services.politicas import ejecutar_avisos
     from app.services.textos_de_salida import texto_para
     ultimo = db.query(EventoDeAusencia).filter(EventoDeAusencia.absence_id == a.id, EventoDeAusencia.tipo == "en_espera") \
-        .order_by(EventoDeAusencia.created_at.desc()).first()
+        .order_by(EventoDeAusencia.orden.desc()).first()
     momento = (json.loads(ultimo.datos or "{}") if ultimo else {}).get("momento") or "solicitud"
     ev = evaluar(db, a)
     evento(db, a, "promovida", getattr(actor, "id", None), momento=momento)

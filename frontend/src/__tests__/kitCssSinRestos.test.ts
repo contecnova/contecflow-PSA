@@ -54,7 +54,7 @@ describe('comprobación de CSS del kit', () => {
       }
     }
     expect(fallos).toEqual([])
-  })
+  }, 60_000)  // recorre todas las hojas de src/ en disco (OneDrive): más de 5 s en una máquina cargada
 })
 
 describe('comprobación CSS botonDeIcono (23-11-2026)', () => {

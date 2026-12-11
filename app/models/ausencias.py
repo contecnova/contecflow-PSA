@@ -287,6 +287,11 @@ class EventoDeAusencia(Base):
     actor_id = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     datos = Column(Text, nullable=True)                         # JSON
     created_at = Column(DateTime(timezone=True), server_default=func.now(), index=True)
+    # Migración 312: 1, 2, 3… por ausencia. `created_at` no ordena: en PostgreSQL es la hora de inicio de la
+    # transacción (todos los eventos de una transacción la comparten) y en SQLite va al segundo.
+    orden = Column(Integer, nullable=False, server_default="0")
+
+    __table_args__ = (Index("ix_eventos_de_ausencia_absence_orden", "absence_id", "orden"),)
 
 
 class AccesoEspecialAusencias(Base):

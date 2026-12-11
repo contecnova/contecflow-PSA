@@ -125,6 +125,10 @@ export default defineConfig(({ mode }) => {
       include: ['src/**/*.test.{js,jsx,ts,tsx}'],
       setupFiles: ['./src/vitest.setup.ts'],
       globals: true,
+      // PENDIENTE 62 (10 y 11-12-2026): los vigilantes leen cientos de ficheros de `src/` en disco y, con toda la tanda
+      // en paralelo, superaban los 5 s por defecto sin fallar de verdad (medido: `kitCssSinRestos` 5 073 ms en la
+      // tanda, ~1 s solo). Un límite común en vez de ir subiéndolo test a test; un test colgado sigue fallando.
+      testTimeout: 30_000,
     },
   }
 })

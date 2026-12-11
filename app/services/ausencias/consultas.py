@@ -68,7 +68,7 @@ def _explicacion(db: Session, usuario, a: Absence) -> Optional[dict]:
 def detalle(db: Session, usuario, a: Absence) -> dict:
     from app.services.absence_service import serialize_absence
     eventos = db.query(EventoDeAusencia).filter(EventoDeAusencia.absence_id == a.id) \
-        .order_by(EventoDeAusencia.created_at, EventoDeAusencia.id).all()
+        .order_by(EventoDeAusencia.orden).all()
     nombres = _nombres(db, [e.actor_id for e in eventos])
     privado = serialize_absence(a, usuario, db)["private"]
     return {

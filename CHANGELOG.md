@@ -4,6 +4,33 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 12-12-2026 — PENDIENTE 62 cerrado: suite completa sobre el código final
+
+Tras los cambios del 72 (que tocan el filtro de empresa) se repitió todo sobre el código final:
+
+| Tanda | Resultado |
+|---|---|
+| Backend en SQLite (`-n 6`) | 8 473 pasan, 2 fallan, 39 saltados (25 min); los 2, arreglados y confirmados |
+| Frontend (vitest) | 1 487 / 1 487 (una primera pasada: 1 fallo por tiempo, arreglado) |
+| PostgreSQL, lo afectado (aislamiento, RLS, ausencias, paridad con la 312, alertas, rutas) | 661 / 661 |
+| PostgreSQL completo, emuladores, GitLab, ticket→PR, E2E con Entra ID | ver los bloques de los agentes 62-1, 62-2 y 62-3 de abajo |
+
+- **Ausencias: rechazar una ampliación podía rechazar la ausencia entera** (test que fallaba 1 de cada 3 veces, también
+  con el código anterior). Los eventos se ordenaban por `created_at` y, a igualdad, por un `uuid4` al azar; en
+  PostgreSQL `now()` es la hora de inicio de la transacción (todos los eventos de una transacción la comparten) y en
+  SQLite va al segundo. Si la aprobación y la ampliación compartían marca, `_ampliacion_pendiente` podía ver primero la
+  aprobación y el rechazo dejaba la ausencia rechazada en vez de volver al fin anterior; la línea de tiempo de la ficha
+  podía salir desordenada. **Migración 312** (`orden_de_los_eventos_de_ausencia`): `orden` 1, 2, 3… por ausencia,
+  numerando los existentes con el orden de siempre; todo ordena por él. 8 de 8 seguidas en verde.
+- `docs/REFERENCIA_DE_AJUSTES.md`: fila de `RUTAS_RESUELTAS_EN_CACHE` (913 campos).
+- vitest: `testTimeout` común de 30 s (`vite.config.js`); los vigilantes que leen cientos de ficheros pasaban de 5 s
+  con la tanda en paralelo sin fallar de verdad.
+
+### Avisos al actualizar
+
+- La **312** añade `eventos_de_ausencia.orden` y lo rellena (una pasada por la tabla); sin pérdida de datos. Deshacer
+  quita la columna.
+
 ## 11-12-2026 — PENDIENTE 72 (primera parte): la experiencia lenta, medida y la mitad del coste fijo fuera
 
 Medido en Docker local con la máquina sin pruebas ni agentes (`scripts/medir_experiencia.py`, nuevo: por pantalla,

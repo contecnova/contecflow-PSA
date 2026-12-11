@@ -824,6 +824,16 @@ clave ajena llega más tarde). La 311 cierra las 31 diferencias reales de esquem
 - **BPM:** sin procesos nuevos ni cambiados. `bot_for_my_calendar` con defecto `true` aplica la decisión del
   19-11-2026 (proceso del asistente de reuniones sin cambios).
 
+## 7.20 Orden de la línea de tiempo de las ausencias (PENDIENTE 62, 12-12-2026; migración 312)
+
+- **Proceso:** ausencias (pedir, aprobar, ampliar, rechazar la ampliación, lista de espera). La decisión sobre una
+  ampliación dependía del orden de los eventos, que podía salir al azar: un rechazo de la ampliación podía dejar la
+  ausencia entera rechazada. Ahora cada evento tiene su número de orden por ausencia.
+- **Auditoría:** la línea de tiempo (`eventos_de_ausencia`) conserva todos los eventos; solo gana un orden fiable. Sin
+  cambios en la cadena HMAC.
+- **RGPD y retención:** sin datos personales nuevos; misma retención que la ausencia (se borra con ella, `CASCADE`).
+- **Privilegios:** sin cambios.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
