@@ -436,7 +436,14 @@ def run_alert_engine(db: Session) -> dict:
 
 def get_alerts_query(db: Session, resolved: bool, severity, current_user: User):
     """Return a filtered, ordered Alert query scoped to the current user's permissions."""
-    q = db.query(Alert).filter(Alert.is_resolved == resolved)
+    # PENDIENTE 72 (11-12-2026): `AlertOut.user` (UserPublic, con sus empresas) y `project` se cargaban uno a uno:
+    # 3 consultas por alerta (usuario, pertenencias, empresas). Medido: 29 consultas por página con 5 alertas.
+    from sqlalchemy.orm import selectinload
+    q = db.query(Alert).filter(Alert.is_resolved == resolved).options(
+        selectinload(Alert.user).selectinload(User.organizations),
+        selectinload(Alert.user).selectinload(User.organization_memberships),
+        selectinload(Alert.project),
+    )
 
     if current_user.role in (UserRole.employee, UserRole.subcontractor):
         q = q.filter(Alert.user_id == current_user.id)

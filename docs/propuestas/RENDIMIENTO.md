@@ -135,3 +135,30 @@ los usan `TaskOut` en muchas rutas de una tarea o de listas (kanban, sprint, ép
 en los dos listados medidos se anulan con `lazyload` y se sustituyen por la suma en lote. `Document.versions` y
 `permissions` siguen con `selectin`: el listado los usa (versión vigente, número de versiones) y son 1 consulta por
 página. La verificación de la cadena sigue leyendo la cadena entera: es su función; cuesta ~19 µs por fila en Python.
+
+## Punto 72 (11-12-2026): experiencia lenta en el navegador
+
+**Cómo se mide** (repetible): pila Docker del setup arriba, sin pruebas ni agentes, y
+`BASE_URL=http://localhost:8080 ADMIN_USER=admin ADMIN_PASS=… E2E_ORG=contecflow-demo python scripts/medir_experiencia.py
+--repeticiones 3 --json salida.json`. Abre cada pantalla en frío dentro de la sesión y apunta el tiempo hasta ver el
+`<main>` con contenido, el LCP, las peticiones a la API (p50/p95/máx y las 3 más lentas) y el JavaScript.
+
+**Qué se encontró** (16 pantallas):
+1. Cada pantalla abierta en frío lanza ~20 peticiones (marco: avisos, menciones, cronómetro, aprobaciones, menú,
+   preferencias, marca, actualizaciones… y las suyas). Solas tardan 30-70 ms; juntas, 300-500 ms: se encolaban por CPU
+   fija por petición con el GIL tomado (perfil: dos recorridos de todas las rutas y el registro de modelos rehecho en
+   cada sentencia).
+2. Cascada de arranque: JS → `auth/me` (~400 ms) → código de la pantalla → sus datos.
+3. El menú compilaba expresiones regulares en cada render (`matchPath` por entrada y patrón).
+4. N+1 en `GET /alerts` (usuario, pertenencias y empresas por alerta).
+5. JavaScript: 2,4 MB sin comprimir por carga (gzip activo: ~0,8 MB por la red), de ellos 1,25 MB el diccionario del
+   idioma y 632 KB el `index`; compilarlo es ~0,9 s de CPU del navegador en cada carga completa. La navegación dentro
+   de la aplicación ya era rápida (40-500 ms por pantalla).
+
+**Resultado** (mediana de 16 pantallas): contenido 1 493 → 1 184 ms, LCP 1 572 → 1 208 ms, peticiones p50 364 → 239
+ms y p95 734 → 467 ms. Detalle en CHANGELOG 11-12-2026.
+
+**Queda** (siguiente parte del 72): el peso del JavaScript de arranque (diccionario por módulos o en JSON, `index`),
+aplazar las peticiones del marco que no hacen falta para pintar, la memoria de la API (3,1 GB con 4 procesos) y el
+superadmin (anota cada lectura con un UPDATE: solo le afecta a él).
+

@@ -8,7 +8,7 @@ Para migrar datos de SQLite a PostgreSQL:
   python -m app.db.migrate_to_pg
 """
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Mapper, sessionmaker, Session
 from typing import Generator, Optional
 from app.core.config import settings
 from app.db import contexto_de_tenant as _ctx
@@ -114,6 +114,33 @@ def _tenant_filter_for_model(query, model, org_id):
     )
 
 
+# PENDIENTE 72 (11-12-2026): lo que se deduce del registro de modelos se calculaba en CADA sentencia
+# (`Base.registry.mappers` crea un conjunto con los ~1 000 cada vez): medido 3,7 ms por SELECT en `execute`, ~80 ms de
+# `GET /alerts`. Se calcula una vez y se olvida cuando SQLAlchemy construye un modelo nuevo (evento de abajo).
+_REGISTRO: dict = {}
+
+
+def _olvidar_registro(*_args) -> None:
+    _REGISTRO.clear()
+
+
+event.listen(Mapper, "after_mapper_constructed", _olvidar_registro)
+
+
+def _tabla_a_clase():
+    """`{tabla: clase}` de todos los modelos (memorizado), o None si no hay registro."""
+    mapa = _REGISTRO.get("tabla_a_clase")
+    if mapa is None:
+        try:
+            from app.db.base import Base
+            mapa = {mapper.persist_selectable: mapper.class_ for mapper in Base.registry.mappers}
+        except Exception:
+            logger.debug("_tabla_a_clase: sin registro", exc_info=True)
+            return None
+        _REGISTRO["tabla_a_clase"] = mapa
+    return mapa
+
+
 def _extract_models_from_select(stmt):
     """Return ORM model classes referenced by a SA 2.0 Select statement.
 
@@ -133,14 +160,8 @@ def _extract_models_from_select(stmt):
     if not froms:
         return models
 
-    try:
-        from app.db.base import Base
-        table_to_class = {
-            mapper.persist_selectable: mapper.class_
-            for mapper in Base.registry.mappers
-        }
-    except Exception:
-        logger.debug("_extract_models_from_select: excepcion ignorada", exc_info=True)
+    table_to_class = _tabla_a_clase()
+    if table_to_class is None:
         return models
 
     for from_clause in froms:
@@ -752,6 +773,41 @@ def _toca(model, tablas: Optional[set]) -> bool:
     return any(getattr(t, "name", None) in tablas for t in model.__mapper__.tables)
 
 
+# PENDIENTE 72 (11-12-2026): `_criterios_de_empresa` recorría los ~1 000 modelos (y `hasattr` de cada uno) en CADA
+# sentencia para quedarse con los de sus tablas: ~1 ms por sentencia, unas 4 por petición, con el GIL tomado. Índice
+# tabla → modelos, en el orden del registro, que se olvida al construirse un modelo nuevo (`_REGISTRO`).
+def _indice_de_modelos() -> dict:
+    """`{"empresa": {tabla: [(pos, modelo)]}, "org_id": {...}}`, memorizado como `_tabla_a_clase`."""
+    indice = _REGISTRO.get("indice")
+    if indice is None:
+        empresa: dict = {}
+        org_id: dict = {}
+        for destino, modelos in ((empresa, _iter_tenant_scoped_models()), (org_id, _iter_org_id_models())):
+            for pos, cls in enumerate(modelos):
+                for t in cls.__mapper__.tables:
+                    nombre = getattr(t, "name", None)
+                    if nombre:
+                        destino.setdefault(nombre, []).append((pos, cls))
+        indice = {"empresa": empresa, "org_id": org_id}
+        if empresa or org_id:
+            _REGISTRO["indice"] = indice
+    return indice
+
+
+def _modelos_que_toca(tablas: Optional[set], clase: str, todos) -> list:
+    """Los modelos (`clase`: «empresa» u «org_id») de las tablas de la sentencia, en el orden del registro.
+
+    Mismo resultado que `[m for m in todos() if _toca(m, tablas)]`."""
+    indice = _indice_de_modelos() if tablas is not None else {}
+    if not (indice.get("empresa") or indice.get("org_id")):
+        return [m for m in todos() if _toca(m, tablas)]
+    vistos = {}
+    for nombre in tablas:
+        for pos, cls in indice[clase].get(nombre, ()):
+            vistos[pos] = cls
+    return [vistos[p] for p in sorted(vistos)]
+
+
 def _modelos_de_empresa_de(execute_state) -> list:
     """Modelos con columna de empresa que toca la sentencia (ORM o Core)."""
     modelos = []
@@ -857,16 +913,13 @@ if _TENANT_AUTO_FILTER_GLOBAL:
         """
         criteria_options = []
         tablas = _tablas_de_la_sentencia(statement)
-        for model in _iter_tenant_scoped_models():
-            if _toca(model, tablas):
-                criteria_options.append(_criterio_de_modelo(model, org_id, es_masivo))
+        for model in _modelos_que_toca(tablas, "empresa", _iter_tenant_scoped_models):
+            criteria_options.append(_criterio_de_modelo(model, org_id, es_masivo))
         # Revision multitenant 2026-11b: los modelos con `org_id` (seguridad,
         # ABAC, guardarrailes de IA: 11) solo los filtraban `query()` y
         # `execute()`; esta capa —la que cubre lo que se cuela por las otras
         # dos— los ignoraba. Misma regla, estricta.
-        for model in _iter_org_id_models():
-            if not _toca(model, tablas):
-                continue
+        for model in _modelos_que_toca(tablas, "org_id", _iter_org_id_models):
             criteria_options.append(
                 _with_loader_criteria(
                     model,

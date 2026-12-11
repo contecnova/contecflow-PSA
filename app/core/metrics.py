@@ -366,6 +366,10 @@ def setup_metrics(app: FastAPI) -> bool:
     try:
         inst = _build_instrumentator()
         inst.instrument(app)
+        # PENDIENTE 72: su middleware recorría todas las rutas en cada petición; este recuerda la plantilla.
+        from app.core.rutas_resueltas import usar_en_metricas
+        if not usar_en_metricas(app):
+            logger.warning("Métricas: no se encontró el middleware del instrumentador para recordar rutas")
     except Exception as exc:  # pragma: no cover
         logger.error("Prometheus instrumentation failed: %s", exc, exc_info=True)
         return False

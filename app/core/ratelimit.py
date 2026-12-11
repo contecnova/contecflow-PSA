@@ -10,7 +10,8 @@ Import `limiter` into any router file that needs per-endpoint limits:
     def login(request: Request, ...):
         ...
 
-The middleware is registered in app/main.py: `SlowAPIMiddleware` applies
+The middleware is registered in app/main.py: `SlowAPIMiddleware` (as `LimiteConRutasRecordadas`, which
+remembers the resolved route, app/core/rutas_resueltas.py) applies
 `RATE_LIMIT_DEFAULT` to every route without its own `@limiter.limit`.
 """
 import logging

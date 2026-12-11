@@ -144,5 +144,8 @@ export function withRouteBoundary<P extends object>(
     )
   }
   Wrapped.displayName = `withRouteBoundary(${section || PageComponent.displayName || PageComponent.name || 'Component'})`
+  // PENDIENTE 72: si la pantalla se puede precargar (utils/pantallaPerezosa), el envoltorio también.
+  const precargar = (PageComponent as { precargar?: () => void }).precargar
+  if (precargar) (Wrapped as unknown as { precargar: () => void }).precargar = precargar
   return Wrapped
 }

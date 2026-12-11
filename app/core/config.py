@@ -953,6 +953,10 @@ class Settings(
 
     # ── Rate limiting ─────────────────────────────────────────────────────────
     RATE_LIMIT_DEFAULT: str = Field(default="200/minute", env="RATE_LIMIT_DEFAULT")
+    # PENDIENTE 72: rutas ya resueltas (método + ruta concreta) que recuerda cada proceso para el límite de
+    # peticiones y las métricas, que recorrían todas las rutas en cada petición. Acotado: las rutas con ids
+    # son una entrada por recurso; al llenarse se olvidan las menos usadas.
+    RUTAS_RESUELTAS_EN_CACHE: int = Field(default=4096, env="RUTAS_RESUELTAS_EN_CACHE")
 
     # ── Celery task timeouts ──────────────────────────────────────────────────
     CELERY_AGENT_TASK_TIME_LIMIT: int = Field(default=300, env="CELERY_AGENT_TASK_TIME_LIMIT")

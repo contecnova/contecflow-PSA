@@ -855,8 +855,9 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 # Revisión 2026-11: sin este middleware `RATE_LIMIT_DEFAULT` no se aplicaba a
 # nada; sólo limitaban las rutas con su propio `@limiter.limit` (117 de ~2.000).
-from slowapi.middleware import SlowAPIMiddleware  # noqa: E402
-app.add_middleware(SlowAPIMiddleware)
+# PENDIENTE 72: el mismo middleware, pero recordando qué ruta casa (antes recorría todas en cada petición).
+from app.core.rutas_resueltas import LimiteConRutasRecordadas  # noqa: E402
+app.add_middleware(LimiteConRutasRecordadas)
 
 
 # Revisión 2026-11: tope diario de gasto en IA de la empresa (AI_DAILY_BUDGET_USD).

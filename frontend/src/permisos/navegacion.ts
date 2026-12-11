@@ -115,8 +115,19 @@ export const RUTAS: RutaDeclarada[] = [
 /** La declaración de una ruta concreta (`/projects/7/analytics`), o undefined si no está declarada. */
 export function rutaDeclarada(ruta: string): RutaDeclarada | undefined {
   const limpia = ruta.split(/[?#]/)[0]
-  return RUTAS.find(r => matchPath({ path: r.patron, end: true }, limpia))
+  // PENDIENTE 72 (11-12-2026): el menú pregunta por cada entrada en cada render y `matchPath` compila una
+  // expresión regular por patrón y llamada: medido ~215 ms de CPU del enrutador al abrir `/tasks`. `RUTAS` es fija,
+  // así que la respuesta por ruta también; se recuerda (las rutas distintas son las del menú y las visitadas).
+  if (RESUELTAS.has(limpia)) return RESUELTAS.get(limpia)
+  const r = RUTAS.find(d => matchPath({ path: d.patron, end: true }, limpia))
+  // Las rutas con ids (`/projects/7/analytics`) son una entrada cada una: tope para una sesión muy larga.
+  if (RESUELTAS.size >= RESUELTAS_MAXIMO) RESUELTAS.clear()
+  RESUELTAS.set(limpia, r)
+  return r
 }
+
+const RESUELTAS = new Map<string, RutaDeclarada | undefined>()
+const RESUELTAS_MAXIMO = 2000
 
 type Puede = (capacidad: Capacidad) => boolean
 

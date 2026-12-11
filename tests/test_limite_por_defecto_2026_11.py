@@ -22,7 +22,8 @@ def _peticion(cabeceras=(), ip="203.0.113.7"):
 
 
 def test_el_middleware_esta_puesto():
-    assert any(m.cls is SlowAPIMiddleware for m in app.user_middleware)
+    # PENDIENTE 72: es una subclase que recuerda la ruta resuelta (app/core/rutas_resueltas.py).
+    assert any(isinstance(m.cls, type) and issubclass(m.cls, SlowAPIMiddleware) for m in app.user_middleware)
 
 
 def test_con_sesion_cuenta_el_usuario_y_sin_ella_la_ip(monkeypatch):

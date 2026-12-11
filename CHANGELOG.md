@@ -4,6 +4,39 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 11-12-2026 — PENDIENTE 72 (primera parte): la experiencia lenta, medida y la mitad del coste fijo fuera
+
+Medido en Docker local con la máquina sin pruebas ni agentes (`scripts/medir_experiencia.py`, nuevo: por pantalla,
+tiempo hasta ver el contenido, LCP, peticiones con p50/p95, JS y bloqueo; mismo login que los E2E), 16 pantallas, 3
+tomas cada una, mediana. Detalle y método en [docs/propuestas/RENDIMIENTO.md](docs/propuestas/RENDIMIENTO.md) §72.
+
+| | Antes | Después |
+|---|---|---|
+| Hasta ver el contenido (mediana de pantallas) | 1 493 ms | 1 184 ms (−21 %) |
+| LCP (mediana) | 1 572 ms | 1 208 ms (−23 %) |
+| `/tasks` · `/projects` (las peores) | 2 677 · 2 544 ms | 1 177 · 1 102 ms |
+| Peticiones al abrir: p50 · p95 | 364 · 734 ms | 239 · 467 ms |
+
+- **Coste fijo de cada petición (CPU con el GIL tomado: por eso las ~20 peticiones de una pantalla se encolaban).**
+  - El límite de peticiones (`slowapi`) y las métricas (`prometheus_fastapi_instrumentator`) recorrían, cada uno,
+    todas las rutas de la API (~1 170) en cada petición: ~12 ms. Ahora se recuerda su resultado por método y ruta
+    (`app/core/rutas_resueltas.py`, caché LRU acotada por `RUTAS_RESUELTAS_EN_CACHE`, 4 096); un test compara, ruta a
+    ruta, que da lo mismo que cada biblioteca.
+  - El filtro de empresa recalculaba en cada sentencia lo que se deduce del registro de modelos (`Base.registry.mappers`
+    crea un conjunto con los ~1 000 modelos cada vez): 3,7 ms por SELECT. Ahora `tabla → modelo` y el índice tabla →
+    modelos se calculan una vez y se olvidan al construirse un modelo nuevo (evento `after_mapper_constructed`); test de
+    equivalencia sobre todas las tablas.
+  - Medido con cProfile en el contenedor: una petición trivial pasa de 45 a 14 ms; `GET /alerts` de 125 a 61 ms.
+- **`GET /alerts`:** cargaba el usuario (con sus empresas) y el proyecto de cada alerta uno a uno (3 consultas por
+  alerta); ahora en lote: 29 → 17 consultas fijas.
+- **Arranque del navegador:** el código de la pantalla empezaba a bajar después de comprobar la sesión. Las 116
+  pantallas son ahora precargables (`utils/pantallaPerezosa.ts`) y `ProtectedRoute` pide la que va a pintar mientras
+  espera `auth/me`.
+- **Menú:** `puedeAbrir` compilaba una expresión regular por patrón y entrada del menú en cada render (~215 ms de CPU del
+  enrutador al abrir `/tasks`); se recuerda la respuesta por ruta (`permisos/navegacion.ts`): ~114 ms.
+- Al pasar los vigilantes: 3 avisos de ruff del 10-12 (import sin uso en `auth_payloads.py`, `zip` sin `strict` en
+  `formularios/biblioteca.py`, ahora `strict=True`: una versión por plantilla).
+
 
 
 ## 11-12-2026 — PENDIENTE 62: emuladores de Docker y «del ticket al PR» real
