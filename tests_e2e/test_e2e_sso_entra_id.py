@@ -16,7 +16,7 @@ Comprueba en un navegador real (Playwright):
      claves reales del emulador).
 
 Variables: BASE_URL (frontend), SUPERADMIN_PASSWORD (o ADMIN_PASS), E2E_SSO_ENV (por defecto
-scripts/e2e_sso_entra/.trabajo/e2e.env), E2E_CHROMIUM (ejecutable de Chromium si el de Playwright no está).
+scripts/e2e_sso_entra/.trabajo/e2e.env), E2E_CHROMIUM (ejecutable de Chromium si el de Playwright no está; lo aplica el conftest).
 Sin el emulador levantado, se salta.
 """
 from __future__ import annotations
@@ -124,19 +124,12 @@ def _elegir(api: Api, org_id: str) -> None:
 
 # ── Navegador ────────────────────────────────────────────────────────────────
 
-@pytest.fixture(scope="module")
-def navegador():
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
-        b = p.chromium.launch(executable_path=os.getenv("E2E_CHROMIUM") or None)
-        yield b
-        b.close()
-
-
 @pytest.fixture
-def pagina(navegador):
+def pagina(browser):
+    # El navegador de la sesión de pytest-playwright: un `sync_playwright()` propio fallaba en la tanda completa
+    # («Sync API inside the asyncio loop»: ya hay uno abierto en la sesión). 11-12-2026, PENDIENTE 62.
     # El certificado del emulador es propio (como el de un proxy corporativo): el navegador lo acepta en la prueba.
-    ctx = navegador.new_context(ignore_https_errors=True, locale="es-ES", service_workers="block")
+    ctx = browser.new_context(ignore_https_errors=True, locale="es-ES", service_workers="block")
     page = ctx.new_page()
     respuestas = []
     page.on("response", lambda r: respuestas.append((r.status, r.url)) if "/sso/" in r.url else None)

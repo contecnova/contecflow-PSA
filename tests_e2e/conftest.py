@@ -138,6 +138,14 @@ def _try_login(page: Page) -> bool:
 
 
 @pytest.fixture(scope="session")
+def browser_type_launch_args(browser_type_launch_args):
+    """`E2E_CHROMIUM`: ejecutable de Chromium si el de Playwright no está (antes solo en el test de SSO, que abría
+    su propio Playwright y chocaba con el de la sesión al ir en la tanda completa; 11-12-2026, PENDIENTE 62)."""
+    ruta = os.getenv("E2E_CHROMIUM")
+    return {**browser_type_launch_args, "executable_path": ruta} if ruta else browser_type_launch_args
+
+
+@pytest.fixture(scope="session")
 def browser_context_args(browser_context_args):
     return {
         **browser_context_args,

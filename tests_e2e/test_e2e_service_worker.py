@@ -28,6 +28,8 @@ _JS_SCRIPTS_DEL_REGISTRO = """async () => {
   if (!reg) return [];
   return [...new Set([reg.active, reg.waiting, reg.installing].filter(Boolean).map(w => new URL(w.scriptURL).pathname))];
 }"""
+# Lo que esperaba `navigator.serviceWorker.ready`, pero sin colgarse: el registro '/' tiene un SW activo.
+_JS_SW_ACTIVO = "async () => { const r = await navigator.serviceWorker.getRegistration('/'); return !!(r && r.active) }"
 _JS_CONTROLADOR = "navigator.serviceWorker.controller ? new URL(navigator.serviceWorker.controller.scriptURL).pathname : null"
 
 
@@ -46,7 +48,15 @@ def test_service_worker_activo_no_cuelga_navegaciones(browser):
         login = contexto.new_page()
         assert _try_login(login), "E2E: el login no funciona"
         _elegir_empresa_si_superadmin(login)
-        login.evaluate("navigator.serviceWorker.ready.then(() => true)")
+        # Con tope: `main.tsx` solo registra el SW en una compilación de producción (`import.meta.env.PROD`); contra
+        # Vite en modo dev (`./setup.sh dev`) `serviceWorker.ready` no se resuelve nunca y la prueba se colgaba sin
+        # límite (11-12-2026, PENDIENTE 62). Se pasa contra la web construida (`./setup.sh demo`).
+        fin = time.monotonic() + LIMITE_S * 2
+        while not login.evaluate(_JS_SW_ACTIVO):
+            if time.monotonic() > fin:
+                pytest.fail(f"Sin service worker activo en {LIMITE_S * 2:.0f} s: la web no es una compilación de "
+                            "producción (Vite en modo dev no lo registra); pásala contra `./setup.sh demo`")
+            login.wait_for_timeout(500)
 
         lentas: list[str] = []
         recorrido = contexto.new_page()
