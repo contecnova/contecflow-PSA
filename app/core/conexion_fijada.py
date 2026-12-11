@@ -53,7 +53,7 @@ def socket_fijado(host: str, ip: Optional[str], port: int, timeout, source_addre
     else:
         sock = socket.create_connection(destino, timeout, source_address)
     try:
-        comprobar_conexion(host, sock.getpeername()[0])
+        comprobar_conexion(host, sock.getpeername()[0], port)
     except BaseException:
         sock.close()
         raise

@@ -54,7 +54,7 @@ def test_la_ruta_del_webhook_esta_montada(client):
 def test_conexion_a_ip_interna_bloqueada_tras_resolver(monkeypatch):
     """DNS rebinding: el nombre valido acaba conectando a una IP interna."""
     from app.core import outbound_url as ou
-    monkeypatch.setattr(ou, "_hosts_de_proxy", lambda: set())
+    monkeypatch.setattr(ou, "_destinos_de_proxy", lambda: set())
     with pytest.raises(ou.ConexionBloqueada):
         ou.comprobar_conexion("api.ejemplo.com", "10.0.0.5")
     ou.comprobar_conexion("api.ejemplo.com", "93.184.216.34")

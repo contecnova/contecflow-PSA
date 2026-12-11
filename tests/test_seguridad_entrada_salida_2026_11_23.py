@@ -267,3 +267,21 @@ def test_la_copia_previa_detecta_las_destructivas_y_copia_sqlite(tmp_path):
     from sqlalchemy.engine import make_url
     copia = c._copia_sqlite(make_url(f"sqlite:///{base}"), str(tmp_path / "copias"), "rev")
     assert sqlite3.connect(copia).execute("select x from t").fetchone() == (1,)
+
+
+def test_el_proxy_local_solo_exime_su_propio_puerto(monkeypatch):
+    """PENDIENTE 62 (11-12-2026): con el proxy en 127.0.0.1 se eximía cualquier puerto de loopback, y `NO_PROXY`
+    entraba como «proxy». La exención es por destino exacto (host y puerto)."""
+    from app.core import outbound_url
+    for var in ("HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
+    monkeypatch.setenv("https_proxy", "http://127.0.0.1:3128")
+    monkeypatch.setenv("NO_PROXY", "localhost,127.0.0.1,10.0.0.0/8")
+    monkeypatch.setenv("no_proxy", "localhost,127.0.0.1,10.0.0.0/8")
+    assert ("127.0.0.1", 3128) in outbound_url._destinos_de_proxy()
+    assert not any("," in h for h, _ in outbound_url._destinos_de_proxy())
+    outbound_url.comprobar_conexion("127.0.0.1", "127.0.0.1", 3128)  # el proxy: legítimo
+    for puerto in (8000, None):
+        with pytest.raises(outbound_url.ConexionBloqueada):
+            outbound_url.comprobar_conexion("127.0.0.1", "127.0.0.1", puerto)

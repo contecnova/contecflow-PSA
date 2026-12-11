@@ -23,7 +23,7 @@ El guardia:
 
 - **Rechaza** todo lo que no sea una IP global: privadas, loopback, link-local (metadatos de nube), CGN 100.64/10, reservadas, multicast, NAT64 o IPv4-mapeadas con IP interna. También `localhost`, `*.local`, `*.internal`, los nombres de metadatos y las URL con usuario y contraseña.
 - **Permite** los hosts internos legítimos (un Jira on-premise, un SMTP o un IMAP de la casa) solo si están declarados en `OUTBOUND_PRIVATE_HOSTS_ALLOWED`.
-- **Cierra el DNS rebinding.** `cliente_httpx()`, `cliente_httpx_async()`, `peticion()` y `abrir()` validan la URL de cada petición y de cada redirección. Además comprueban la IP a la que el socket se ha conectado de verdad (`comprobar_conexion`) antes de enviar un byte. Si es interna lanzan `ConexionBloqueada` (no es un `OSError`, para que no se confunda con un destino caído).
+- **Cierra el DNS rebinding.** `cliente_httpx()`, `cliente_httpx_async()`, `peticion()` y `abrir()` validan la URL de cada petición y de cada redirección. Además comprueban la IP a la que el socket se ha conectado de verdad (`comprobar_conexion`) antes de enviar un byte. Si es interna lanzan `ConexionBloqueada` (no es un `OSError`, para que no se confunda con un destino caído). La única excepción es el proxy de salida del entorno (`HTTPS_PROXY`, `HTTP_PROXY`, `ALL_PROXY`), y por **destino exacto**, host y puerto (`_destinos_de_proxy`): desde el 11-12-2026 un proxy en `127.0.0.1:3128` ya no exime el resto de puertos de loopback, y las listas `NO_PROXY` no cuentan como proxy.
 - **Fija el origen al paginar.** Con `mismo_origen(base, siguiente)`, un `next` o un `@odata.nextLink` de la respuesta no puede llevarse el token a otro host.
 - **Valida hosts sin URL** (SMTP, IMAP) con `validar_host_saliente(host)`.
 

@@ -216,14 +216,28 @@ def mismo_origen(base: str, siguiente: str) -> bool:
 
 # ── Peticiones: redirecciones y DNS rebinding (auditoría 2026-11) ────────────
 
-def _hosts_de_proxy() -> set[str]:
-    """Los proxies de salida configurados: conectar con ellos es legítimo."""
-    hosts = set()
-    for valor in urllib.request.getproxies().values():
-        h = urlparse(valor if "://" in valor else f"http://{valor}").hostname
-        if h:
-            hosts.add(h.lower())
-    return hosts
+_PUERTO_POR_ESQUEMA = {"http": 80, "https": 443, "socks4": 1080, "socks5": 1080, "socks5h": 1080}
+
+
+def _destinos_de_proxy() -> set[tuple[str, int]]:
+    """Los proxies de salida configurados (host y puerto): conectar con ellos es legítimo.
+
+    Por destino exacto, no por host: con un proxy local (`HTTPS_PROXY=http://127.0.0.1:3128`) eximir el host dejaba
+    pasar cualquier puerto de loopback (medido 11-12-2026, PENDIENTE 62). Las listas de exclusión (`NO_PROXY` y
+    `*_NO_PROXY`, que `getproxies()` devuelve como `no`/`…_no`) no son proxies y se ignoran.
+    """
+    destinos = set()
+    for clave, valor in urllib.request.getproxies().items():
+        if clave == "no" or clave.endswith("_no") or not valor or "," in valor:
+            continue
+        try:
+            p = urlparse(valor if "://" in valor else f"http://{valor}")
+            puerto = p.port or _PUERTO_POR_ESQUEMA.get(p.scheme.lower())
+        except ValueError:
+            continue
+        if p.hostname and puerto:
+            destinos.add((p.hostname.lower(), puerto))
+    return destinos
 
 
 #: Lo que dicen OpenSSL/Python, Node/Bun, Go, curl y git cuando el certificado no lo firma una CA de
@@ -263,10 +277,10 @@ class ConexionBloqueada(RuntimeError):
     """
 
 
-def comprobar_conexion(host: str, peer_ip: str) -> None:
-    """Tras conectar: la IP real no puede ser interna salvo host permitido o proxy."""
+def comprobar_conexion(host: str, peer_ip: str, puerto: int | None = None) -> None:
+    """Tras conectar: la IP real no puede ser interna salvo host permitido o proxy (host y `puerto` exactos)."""
     host = (host or "").lower()
-    if host in _hosts_privados_permitidos() or host in _hosts_de_proxy():
+    if host in _hosts_privados_permitidos() or (puerto is not None and (host, puerto) in _destinos_de_proxy()):
         return
     try:
         ip = ipaddress.ip_address(peer_ip.split("%", 1)[0])
@@ -279,13 +293,13 @@ def comprobar_conexion(host: str, peer_ip: str) -> None:
 class _ConexionHTTP(http.client.HTTPConnection):
     def connect(self):
         super().connect()
-        comprobar_conexion(self.host, self.sock.getpeername()[0])
+        comprobar_conexion(self.host, self.sock.getpeername()[0], self.port)
 
 
 class _ConexionHTTPS(http.client.HTTPSConnection):
     def connect(self):
         super().connect()
-        comprobar_conexion(self.host, self.sock.getpeername()[0])
+        comprobar_conexion(self.host, self.sock.getpeername()[0], self.port)
 
 
 class _ManejadorHTTP(urllib.request.HTTPHandler):
@@ -335,7 +349,7 @@ def _montajes_de_proxy(transporte, kwargs) -> None:
     siempre pasa el suyo: detrás de un proxy corporativo las salidas iban directas y fallaban
     (PENDIENTE 44, medido 09-12-2026). Se montan aquí, uno por patrón, con el mismo transporte, así
     que la validación de cada petición, de cada redirección y de la IP final (la del proxy, que es
-    legítima: `_hosts_de_proxy`) sigue igual. Si quien llama da su transporte o sus montajes, o
+    legítima: `_destinos_de_proxy`) sigue igual. Si quien llama da su transporte o sus montajes, o
     `trust_env=False`, no se toca nada.
     """
     if "transport" in kwargs or "mounts" in kwargs or not kwargs.get("trust_env", True):
@@ -362,7 +376,7 @@ def cliente_httpx(**kwargs):
             peer = flujo.get_extra_info("server_addr")
             if peer:
                 try:
-                    comprobar_conexion(host, peer[0])
+                    comprobar_conexion(host, peer[0], port)
                 except ConexionBloqueada:
                     flujo.close()
                     raise
@@ -397,7 +411,7 @@ def cliente_httpx_async(**kwargs):
             peer = flujo.get_extra_info("server_addr")
             if peer:
                 try:
-                    comprobar_conexion(host, peer[0])
+                    comprobar_conexion(host, peer[0], port)
                 except ConexionBloqueada:
                     await flujo.aclose()
                     raise

@@ -28,6 +28,15 @@ Backend: 8 443 pasan y 16 fallan, todos reales y arreglados (los mismos 16 repet
   `DEFAULT_USER_PASSWORD` obligatorios): salía con 3 antes de correr un test. Solo funcionaba donde `setup` ya había
   dejado un `.env`. El script pone ahora, si faltan, `ENVIRONMENT=development` y esos tres valores (clave aleatoria),
   lo mismo que `tests/conftest.py`. Medido: migra en 47 s y `test_rls_postgres.py` 5/5.
+- **Guardia de salidas con un proxy local (11-12, agente 62-1):** `comprobar_conexion` eximía de la comprobación de
+  IP conectada a cualquier conexión cuyo host fuera el de un proxy del entorno, en cualquier puerto, y
+  `_hosts_de_proxy` metía como «proxies» las listas `NO_PROXY` (`'localhost,127.0.0.1,'`) y variables `*_proxy` que no
+  lo son. Con el proxy en `127.0.0.1` (este entorno; también cntlm/px en un puesto), toda conexión a loopback pasaba:
+  `test_la_ip_conectada_se_comprueba_aunque_la_url_haya_pasado` fallaba siempre aquí (ReadTimeout en vez de
+  `ConexionBloqueada`). Ahora la exención es por destino exacto, host **y** puerto (`_destinos_de_proxy`), en los
+  cuatro caminos (`cliente_httpx`, su versión asíncrona, `abrir`/`peticion` y `conexion_fijada`). Test nuevo
+  `test_el_proxy_local_solo_exime_su_propio_puerto`; la salida real por el proxy sigue dando 200. Sin avisos al
+  actualizar: quien llame a `comprobar_conexion` sin puerto ya no tiene exención de proxy (más estricto).
 - **SSO (14 tests):** el tope del PENDIENTE 68 dejó `SSOCallbackIn.state` en 100 caracteres (`TextoCodigo`) y el `state` de
   OIDC es un token firmado: toda entrada por SSO daba 422. Ahora `TextoToken`. Ningún otro token tenía un tope corto.
 - **Ciclo de imports (PENDIENTE 64):** `textos_de_salida` tomaba `IDIOMA_DE_RESPALDO` de `formato_regional`, que lee
