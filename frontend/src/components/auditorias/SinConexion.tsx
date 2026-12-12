@@ -263,7 +263,7 @@ function Configuracion() {
     <Card>
       <div className="u-stack-12">
         <strong>{t('aud.sc_configuracion')}</strong>
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           {num('dias_copia_local', 1, 90)}
           {num('dias_descarga', 0, 60)}
           {num('fotos_max', 0, 100)}

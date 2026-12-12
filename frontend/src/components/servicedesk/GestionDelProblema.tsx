@@ -172,7 +172,7 @@ function CrearCambio({ problema, esAdmin }: { problema: SdProblema; esAdmin: boo
   return (
     <div className="u-stack-12">
       <div className="u-text2-xs">{t('sd_mercado.cambio_desde_problema_desc')}</div>
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Select label={t('sd_mercado.tipo_cambio')} placeholder={false} value={tipo} onChange={e => setTipo(e.target.value)}>
             {['standard', 'normal', 'emergency'].map(x => <option key={x} value={x}>{etiquetaSd('chg_type', x)}</option>)}
           </Select>
@@ -217,7 +217,7 @@ function Kedb({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean })
       {esAdmin ? (
         <>
           <Textarea label={t('sd_mercado.solucion_temporal')} rows={3} value={workaround} onChange={e => setWorkaround(e.target.value)} />
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <Input label={t('sd_mercado.dias_revision')} type="number" min={7} max={365} value={dias} placeholder={t('sd_mercado.dias_revision_defecto')} onChange={e => setDias(e.target.value)} />
             <Checkbox className="u-row-center-8" checked={!!autoKb} onChange={setAutoKb} label={t('sd_mercado.crear_articulo_kb')} />
           </div>

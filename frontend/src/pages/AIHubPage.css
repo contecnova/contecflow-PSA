@@ -201,8 +201,10 @@
 .aih-routing-grid {
   display: grid; grid-template-columns: minmax(220px, 1.4fr) 1fr 1fr; gap: var(--space-2); align-items: center;
 }
+/* En estrecho: el nombre ocupa su fila y proveedor y modelo van debajo, uno al lado del otro. */
 @media (width <= 900px) {
   .aih-routing-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .aih-routing-nombre { grid-column: 1 / -1; margin-top: var(--space-2); }
 }
 .aih-routing-foot { margin-top: var(--space-4); }
 

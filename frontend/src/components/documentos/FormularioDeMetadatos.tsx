@@ -39,7 +39,7 @@ export default function FormularioDeMetadatos({ tipo, valores, onCambiar, soloLe
   if (!campos.length) return <p className="doc-ayuda">{t('documentos.tipo_sin_campos')}</p>
   const poner = (clave: string, v: unknown) => onCambiar({ ...valores, [clave]: v })
   return (
-    <div className="doc-rejilla-2">
+    <div className="ui-rejilla-campos">
       {campos.map(c => <Campo key={c.clave} campo={c} etiqueta={textoEnIdioma(c.etiquetas, lang, c.clave)}
         valor={valores[c.clave]} onCambiar={v => poner(c.clave, v)} soloLectura={soloLectura} />)}
     </div>
@@ -59,7 +59,7 @@ function Campo({ campo, etiqueta, valor, onCambiar, soloLectura }: {
   switch (campo.tipo) {
     case 'texto_largo':
       return <Textarea label={etiqueta} required={requerido} value={texto} disabled={soloLectura} rows={3}
-        onChange={e => onCambiar(e.target.value)} className="doc-rejilla-2__ancho" />
+        onChange={e => onCambiar(e.target.value)} className="ui-rejilla-campos__ancho" />
     case 'numero':
       return <Input label={etiqueta} required={requerido} type="number" value={texto} disabled={soloLectura}
         onChange={e => onCambiar(e.target.value === '' ? '' : e.target.value)} />

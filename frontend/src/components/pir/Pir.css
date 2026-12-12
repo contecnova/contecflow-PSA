@@ -73,12 +73,6 @@
   font-weight: 600;
 }
 
-.pir-rejilla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--space-3);
-}
-
 .pir-criterio {
   display: grid;
   grid-template-columns: minmax(180px, 2fr) auto minmax(160px, 2fr);
@@ -86,6 +80,7 @@
   align-items: center;
 }
 
+/* Fila repetida de lista editable (KPI, beneficios, satisfacción) con papelera al final: `end` deja la papelera a la altura de las cajas. */
 .pir-fila-editable {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));

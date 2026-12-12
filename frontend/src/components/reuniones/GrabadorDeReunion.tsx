@@ -262,9 +262,9 @@ export default function GrabadorDeReunion({ onClose, onCreada }: Props) {
       onClose={preparando ? onClose : () => undefined}>
       {preparando ? (
         <div className="reu-form">
-          <Input className="u-col-full" label={t('reuniones.campo.titulo')} value={titulo}
+          <Input label={t('reuniones.campo.titulo')} value={titulo}
             onChange={e => setTitulo(e.target.value)} placeholder={t('reuniones.grabador.titulo_por_defecto')} />
-          <div className="u-col-full reu-campo">
+          <div className="reu-campo">
             <span className="reu-campo__etiqueta">{t('reuniones.grabador.fuente')}</span>
             <Segmentado aria-label={t('reuniones.grabador.fuente')} valor={fuente} onChange={v => setFuente(v as Fuente)}
               opciones={[
@@ -274,7 +274,7 @@ export default function GrabadorDeReunion({ onClose, onCreada }: Props) {
             <span className="u-text3-xs">{fuente === 'tab' ? t('reuniones.grabador.pestana_ayuda') : t('reuniones.grabador.microfono_ayuda')}</span>
           </div>
 
-          <div className="u-col-full reu-participantes-alta">
+          <div className="reu-participantes-alta">
             <span className="reu-campo__etiqueta">{t('reuniones.grabador.participantes_opcional')}</span>
             {participantes.map((p, i) => (
               <div key={i} className="reu-fila-participante">
@@ -294,12 +294,12 @@ export default function GrabadorDeReunion({ onClose, onCreada }: Props) {
             </div>
           </div>
 
-          <div className="u-col-full ds-card ds-card--compacto reu-aviso reu-aviso--warning" role="note">
+          <div className="ds-card ds-card--compacto reu-aviso reu-aviso--warning" role="note">
             <p className="reu-aviso__texto">{t('reuniones.grabador.aviso_texto')}</p>
             <Checkbox checked={avisado} onChange={setAvisado} label={t('reuniones.grabador.he_avisado')} data-testid="aviso-grabacion" />
           </div>
 
-          <div className="u-col-full reu-botonera">
+          <div className="reu-botonera">
             <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
             <Button icon={<Mic />} onClick={() => { void empezar() }} disabled={!avisado} loading={empezando}>
               {t('reuniones.grabador.empezar')}

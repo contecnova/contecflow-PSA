@@ -64,7 +64,7 @@ export function EditorDeCondicion({ valor, onChange }: { valor: CondicionSimple;
   const depts = useDepartamentos()
   const num = (v: string) => (v === '' ? undefined : Number(v))
   return (
-    <div className="apr-condicion">
+    <div className="ui-rejilla-campos">
       <Input label={t('aprob.importe_mayor_que')} id={`${id}-gt`} type="number" min={0} step="0.01" value={valor.amount_gt ?? ''} onChange={e => onChange({ ...valor, amount_gt: num(e.target.value) })} />
       <Input label={t('aprob.importe_menor_que')} id={`${id}-lt`} type="number" min={0} step="0.01" value={valor.amount_lt ?? ''} onChange={e => onChange({ ...valor, amount_lt: num(e.target.value) })} />
       <Select label={t('aprob.departamento')} placeholder={false} id={`${id}-dep`} value={valor.department ?? ''}

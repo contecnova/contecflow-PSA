@@ -323,7 +323,7 @@ export function PestanaEnlaces({ documentoId, puedeEditar }: { documentoId: stri
         <Card tamano="compacto">
           <div className="u-stack-8">
             <h3 className="doc-subtitulo">{t('documentos.nuevo_enlace')}</h3>
-            <div className="doc-rejilla-2">
+            <div className="ui-rejilla-campos">
               <SelectRico label={t('documentos.ficha')} valor={clase}
                 onChange={v => { setEntidad(v); setBusqueda(''); setEntidadId('') }}
                 opciones={clases.map(x => ({ valor: x.entidad, etiqueta: t(`documentos.entidad_${x.entidad}`) }))} />

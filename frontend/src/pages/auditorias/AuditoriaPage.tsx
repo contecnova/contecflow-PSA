@@ -243,7 +243,7 @@ function Revisar({ a, onClose }: { a: FichaAud; onClose: () => void }) {
         <RevisionConIa auditoriaId={a.id} />
         {propuestos.length === 0 && <EmptyState compacto icon={<ClipboardCheck />} title={t('aud.sin_propuestos')} />}
         {propuestos.map(h => (
-          <div key={h.pregunta} className="aud-rejilla">
+          <div key={h.pregunta} className="ui-rejilla-campos">
             <Checkbox label={`${h.pregunta}${h.critica ? ` · ${t('frm.critica')}` : ''}`} checked={decisiones[h.pregunta]?.aceptar !== false}
               onChange={m => setDecisiones(x => ({ ...x, [h.pregunta]: { ...x[h.pregunta], aceptar: m } }))} />
             <Select label={t('aud.clasificacion')} value={decisiones[h.pregunta]?.clasificacion ?? h.clasificacion} placeholder={false}

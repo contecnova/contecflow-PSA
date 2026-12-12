@@ -122,7 +122,7 @@ function ProveedorModal({ inicial, onClose, onSaved }: { inicial: ProveedorDeDes
   return (
     <Modal open size="lg" onClose={onClose} title={inicial ? t('sd_mercado.proveedor_editar') : t('sd_mercado.proveedor_nuevo')}>
       <div className="u-stack-12">
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Input label={t('sd_mercado.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
           <Select label={t('sd_mercado.tipo')} placeholder={false} value={tipo} disabled={!!inicial} onChange={e => setTipo(e.target.value)}>
               {TIPOS_DE_PROVEEDOR.map(x => <option key={x} value={x}>{etiquetaCodigo(t, 'sd_mercado.proveedor', x)}</option>)}
@@ -130,7 +130,7 @@ function ProveedorModal({ inicial, onClose, onSaved }: { inicial: ProveedorDeDes
           <Input label={t('sd_mercado.intervalo_min')} type="number" min={5} value={intervalo} onChange={e => setIntervalo(Number(e.target.value) || 60)} />
         </div>
         <div className="ds-eyebrow">{t('sd_mercado.configuracion')}</div>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           {campos.map(k => (
             <Input key={k} label={k} type={esSecreto(k) ? 'password' : 'text'} autoComplete="off" value={config[k] ?? ''} onChange={e => setConfig({ ...config, [k]: e.target.value })} />
           ))}
@@ -271,7 +271,7 @@ export function ClasesPropiasTab() {
       {editando && (
         <Modal open onClose={() => setEditando(null)} title={editando.id ? t('sd_mercado.clase_editar') : t('sd_mercado.clase_nueva')}>
           <div className="u-stack-12">
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               <Input label={t('sd_mercado.clave')} value={editando.key} disabled={!!editando.id} onChange={e => setEditando({ ...editando, key: e.target.value.toLowerCase() })} />
               <Input label={t('sd_mercado.nombre')} value={editando.label} onChange={e => setEditando({ ...editando, label: e.target.value })} />
               <Select label={t('sd_mercado.clase_base_label')} placeholder={false} value={editando.base_type} onChange={e => setEditando({ ...editando, base_type: e.target.value })}>

@@ -154,7 +154,7 @@ function ModalRegla({ regla, onClose }: { regla: ReglaEscalado | null; onClose: 
   return (
     <Modal open size="lg" title={regla ? textoEn(regla.nombres, lang) || regla.clave : t('aud.esc_nueva_regla')} onClose={onClose} cambiosSinGuardar={completo}>
       <div className="u-stack-12">
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.esc_clave')} value={d.clave} required disabled={!!regla} maxLength={60} hint={t('aud.esc_clave_ayuda')}
             onChange={e => set('clave', e.target.value.toLowerCase())} />
           {(['es', 'en', 'zh'] as const).map(i => <Input key={i} label={`${t('aud.pl_nombre')} (${i.toUpperCase()})`} value={d[i]} required maxLength={200}

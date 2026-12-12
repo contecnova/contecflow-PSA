@@ -94,7 +94,7 @@ export default function SubidaDeDocumento({ carpetas, carpetaInicial, ficha, onC
       <div className="u-stack-12">
         <SelectorDeFichero fichero={fichero} etiqueta={t('documentos.elegir_fichero')}
           onFichero={f => { setFichero(f); if (f && !titulo) setTitulo(f.name.replace(/\.[^.]+$/, '')) }} />
-        <div className="doc-rejilla-2">
+        <div className="ui-rejilla-campos">
           <Input label={t('documentos.titulo')} required value={titulo} maxLength={255} onChange={e => setTitulo(e.target.value)} />
           <Select label={t('documentos.carpeta')} value={carpetaId} onChange={e => setCarpetaId(e.target.value)}
             placeholder={ficha ? t('documentos.carpeta_de_la_ficha') : t('documentos.carpeta_por_defecto')} options={opciones} />

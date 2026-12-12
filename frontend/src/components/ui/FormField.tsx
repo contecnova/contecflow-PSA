@@ -39,7 +39,7 @@ export default function FormField({ label, required, error, hint, children, styl
   } as Partial<typeof child.props>)
 
   return (
-    <div style={style}>
+    <div className="ui-form-field" style={style}>
       {label && (
         <label htmlFor={id} className="ui-form-field-etiqueta">
           {label}

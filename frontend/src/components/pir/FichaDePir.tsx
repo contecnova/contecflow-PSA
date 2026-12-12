@@ -139,15 +139,14 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         {/* Datos */}
         <section className="pir-bloque" aria-labelledby={`${id}-datos`}>
           <h3 id={`${id}-datos`} className="pir-bloque__titulo"><ClipboardList size={16} aria-hidden />{t('pir.datos')}</h3>
-          <div className="pir-rejilla">
+          <div className="ui-rejilla-campos">
             <div className="u-stack-6"><span className="pir-apagado">{t('pir.obligatoria')}</span>
               <span>{pir.obligatorio ? t('pir.si') : t('pir.no')}</span></div>
             <div className="u-stack-6"><span className="pir-apagado">{t('pir.motivo_label')}</span>
               <span>{t(`pir.motivo_${pir.motivo}`)}</span></div>
             {gestiona && editable ? (
               <>
-                <div className="u-stack-6">
-                  <DateInput label={t('pir.fecha_prevista')} value={form.fecha_prevista} onChange={e => set('fecha_prevista', e.target.value)} /></div>
+                <DateInput label={t('pir.fecha_prevista')} value={form.fecha_prevista} onChange={e => set('fecha_prevista', e.target.value)} />
                 <SelectRico label={t('pir.responsable')} valor={form.responsable_id} onChange={v => set('responsable_id', v)}
                   opciones={opcionesUsuario} />
               </>
@@ -190,7 +189,7 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         {/* Resultado */}
         <section className="pir-bloque" aria-labelledby={`${id}-res`}>
           <h3 id={`${id}-res`} className="pir-bloque__titulo"><CheckCircle2 size={16} aria-hidden />{t('pir.resultado_global')}</h3>
-          <div className="pir-rejilla">
+          <div className="ui-rejilla-campos">
             <div className="u-stack-6"><span className="pir-apagado">{t('pir.objetivos_cumplidos')}</span>
               <Segmentado aria-label={t('pir.objetivos_cumplidos')} valor={form.objetivos_cumplidos ?? ''}
                 onChange={v => editable && set('objetivos_cumplidos', v as CumplimientoPir)}
@@ -445,17 +444,18 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
           ))}
         </ul>
       )}
-      {puede && pir.estado !== 'descartado' && (
-        <div className="pir-fila-editable">
+      {puede && pir.estado !== 'descartado' && (<>
+        <div className="ui-rejilla-campos">
           <Input label={t('pir.accion_descripcion')} value={nueva.descripcion} onChange={e => setNueva(n => ({ ...n, descripcion: e.target.value }))} />
           <SelectRico label={t('pir.responsable')} valor={nueva.responsable_id} onChange={v => setNueva(n => ({ ...n, responsable_id: v }))}
             opciones={[{ valor: '', etiqueta: t('pir.sin_responsable') }, ...opcionesUsuario]} />
-          <div className="u-stack-6">
-            <DateInput label={t('pir.fecha_limite')} value={nueva.fecha_limite} onChange={e => setNueva(n => ({ ...n, fecha_limite: e.target.value }))} /></div>
+          <DateInput label={t('pir.fecha_limite')} value={nueva.fecha_limite} onChange={e => setNueva(n => ({ ...n, fecha_limite: e.target.value }))} />
+        </div>
+        <div className="pir-acciones-pie">
           <Button icon={<Plus />} disabled={nueva.descripcion.trim().length < 3} loading={crear.isPending}
             onClick={() => crear.mutate()}>{t('pir.anadir_accion')}</Button>
         </div>
-      )}
+      </>)}
     </section>
   )
 }
@@ -484,7 +484,7 @@ function Lecciones({ pir, onHecho }: { pir: PirDetalle; onHecho: () => void }) {
         <div><Button variant="ghost" size="sm" icon={<Plus />} onClick={() => setAbierta(true)}>{t('pir.anadir_leccion')}</Button></div>
       ) : (
         <div className="u-stack-8">
-          <div className="pir-rejilla">
+          <div className="ui-rejilla-campos">
             <Input label={t('pir.leccion_titulo')} value={f.titulo} onChange={e => setF(x => ({ ...x, titulo: e.target.value }))} />
             <SelectRico label={t('pir.leccion_categoria')} valor={f.categoria || categorias[0] || ''} onChange={v => setF(x => ({ ...x, categoria: v }))}
               opciones={categorias.map(c => ({ valor: c, etiqueta: c }))} />

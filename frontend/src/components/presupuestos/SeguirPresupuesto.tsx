@@ -92,10 +92,12 @@ export function ControlDelPresupuesto({ p, dinero, accion, ocupado }: { p: Ficha
               </div>
               {manual?.tipo === x.tipo && (
                 <div className="segupres-rejilla2">
+                  <div className="ui-rejilla-campos">
                   {restantes.map(m => (
                     <Input key={m} label={m} aria-label={`${x.tipo} ${m}`} type="number" min={0} step="any" value={manual.meses[m] ?? ''} onChange={e => setManual(v => v && ({ ...v, meses: { ...v.meses, [m]: e.target.value } }))} />
                   ))}
-                  <div className="u-row-6">
+                  </div>
+                  <div className="u-actions-8">
                     <Button size="sm" loading={ocupado === `prev-${x.tipo}`} onClick={() => accion(`prev-${x.tipo}`, () => presupuestosApi.prevision(p.id, x.tipo, 'manual',
                       Object.fromEntries(Object.entries(manual.meses).map(([k, v]) => [k, Number(v || 0)])))).then(() => setManual(null))}>{t('pres.guardar')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => setManual(null)}>{t('pres.cancelar')}</Button>
@@ -230,8 +232,8 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
       <div className="segupres-caja">
         <div className="u-sm-700">{t('pres.pedidos')}</div>
         <div className="segupres-box-10">{t('pres.pedidos_ayuda')}</div>
-        {p.puedo_gestionar && (
-          <div className="segupres-rejilla">
+        {p.puedo_gestionar && (<>
+          <div className="ui-rejilla-campos">
             <Select label={t('pres.tipo')} aria-label={t('pres.tipo')} value={ped.tipo} onChange={e => setPed(v => ({ ...v, tipo: e.target.value }))} placeholder={false}>
                 {p.tipos.map(tp => <option key={tp} value={tp}>{t(`pres.tipo_${tp}`, tp)}</option>)}</Select>
             <Input label={t('pres.descripcion')} aria-label={t('pres.descripcion')} value={ped.descripcion} onChange={e => setPed(v => ({ ...v, descripcion: e.target.value }))} />
@@ -239,10 +241,10 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
             <Input label={t('pres.referencia')} aria-label={t('pres.referencia')} value={ped.referencia} onChange={e => setPed(v => ({ ...v, referencia: e.target.value }))} />
             <Input label={t('pres.importe')} aria-label={t('pres.importe')} type="number" min={0} step="any" value={ped.importe} onChange={e => setPed(v => ({ ...v, importe: e.target.value }))} />
             <Input label={t('pres.mes')} type="month" value={ped.mes} min={p.periodo_desde.slice(0, 7)} max={p.periodo_hasta.slice(0, 7)} onChange={e => setPed(v => ({ ...v, mes: e.target.value }))} />
-            <div><Button size="sm" disabled={!ped.descripcion.trim() || !(Number(ped.importe) > 0) || !ped.mes} loading={ocupado === 'pedido'}
-              onClick={() => hacer('pedido', () => presupuestosApi.crearPedido(p.id, { ...ped, importe: Number(ped.importe), proveedor: ped.proveedor || null, referencia: ped.referencia || null }), () => setPed(vacioP))}>{t('pres.comprometer')}</Button></div>
           </div>
-        )}
+          <div className="u-actions-8"><Button size="sm" disabled={!ped.descripcion.trim() || !(Number(ped.importe) > 0) || !ped.mes} loading={ocupado === 'pedido'}
+              onClick={() => hacer('pedido', () => presupuestosApi.crearPedido(p.id, { ...ped, importe: Number(ped.importe), proveedor: ped.proveedor || null, referencia: ped.referencia || null }), () => setPed(vacioP))}>{t('pres.comprometer')}</Button></div>
+        </>)}
         <div className="segupres-lista2">
           {p.pedidos.length === 0 && <EmptyState compacto title={t('pres.sin_pedidos')} />}
           {p.pedidos.map(x => (
@@ -259,9 +261,11 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
               </span>}
               {factura?.id === x.id && (
                 <div className="segupres-rejilla3">
+                  <div className="ui-rejilla-campos">
                   <DateInput label={t('pres.fecha_factura')} aria-label={t('pres.fecha_factura')} value={factura.fecha} onChange={e => setFactura(v => v && ({ ...v, fecha: e.target.value }))} />
                   <Input label={t('pres.importe_facturado')} aria-label={t('pres.importe_facturado')} type="number" min={0} step="any" value={factura.importe} onChange={e => setFactura(v => v && ({ ...v, importe: e.target.value }))} />
-                  <div className="u-row-6">
+                  </div>
+                  <div className="u-actions-8">
                     <Button size="sm" disabled={!factura.fecha} loading={ocupado === `fact-${x.id}`}
                       onClick={() => hacer(`fact-${x.id}`, () => presupuestosApi.estadoDePedido(x.id, { estado: 'facturado', fecha_factura: factura.fecha, importe_facturado: Number(factura.importe || 0) }), () => setFactura(null))}>{t('pres.guardar')}</Button>
                     <Button size="sm" variant="ghost" onClick={() => setFactura(null)}>{t('pres.cancelar')}</Button>
@@ -275,8 +279,8 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
       <div className="segupres-caja">
         <div className="u-sm-700">{t('pres.traspasos')}</div>
         <div className="segupres-box-10">{t('pres.traspasos_ayuda')}</div>
-        {p.puedo_gestionar && (
-          <div className="segupres-rejilla">
+        {p.puedo_gestionar && (<>
+          <div className="ui-rejilla-campos">
             <Select label={t('pres.desde_partida')} aria-label={t('pres.desde_partida')} value={tr.desde} onChange={e => setTr(v => ({ ...v, desde: e.target.value }))} placeholder={t('pres.ampliacion')}>
                 {gastos.map(l => <option key={l.id} value={l.id}>{l.descripcion}</option>)}</Select>
             <Select label={t('pres.hacia_partida')} aria-label={t('pres.hacia_partida')} value={tr.hacia} onChange={e => setTr(v => ({ ...v, hacia: e.target.value }))} placeholder={t('pres.partida_nueva')}>
@@ -285,12 +289,12 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
                 {p.tipos.map(tp => <option key={tp} value={tp}>{t(`pres.tipo_${tp}`, tp)}</option>)}</Select>}
             <Input label={t('pres.importe')} aria-label={`${t('pres.importe')} · ${t('pres.traspasos')}`} type="number" min={0} step="any" value={tr.importe} onChange={e => setTr(v => ({ ...v, importe: e.target.value }))} />
             <Input label={t('pres.motivo')} aria-label={`${t('pres.motivo')} · ${t('pres.traspasos')}`} value={tr.motivo} onChange={e => setTr(v => ({ ...v, motivo: e.target.value }))} />
-            <div><Button size="sm" disabled={!(Number(tr.importe) > 0) || !tr.motivo.trim()} loading={ocupado === 'traspaso'}
+          </div>
+          <div className="u-actions-8"><Button size="sm" disabled={!(Number(tr.importe) > 0) || !tr.motivo.trim()} loading={ocupado === 'traspaso'}
               onClick={() => hacer('traspaso', () => presupuestosApi.pedirTraspaso(p.id, {
                 desde_linea_id: tr.desde || null, hacia_linea_id: tr.hacia || null, hacia_tipo: tr.hacia ? null : tr.hacia_tipo,
                 importe: Number(tr.importe), motivo: tr.motivo }), () => setTr(vacioT))}>{t('pres.pedir_traspaso')}</Button></div>
-          </div>
-        )}
+        </>)}
         <div className="segupres-lista2">
           {p.traspasos.length === 0 && <EmptyState compacto title={t('pres.sin_traspasos')} />}
           {p.traspasos.map(x => (

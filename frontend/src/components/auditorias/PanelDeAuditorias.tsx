@@ -72,7 +72,7 @@ export default function PanelDeAuditorias() {
           metrica={{ clave: 'escalados_auditoria_abiertos', origen: 'auditorias/escalados_abiertos' }}
           tono={v => ({ warning: v != null && v > 0 })} />
       </div>
-      <div className="aud-rejilla">
+      <div className="ds-grid-cards">
         <Card>
           <div className="u-stack-8">
             <strong>{t('aud.por_estado')}</strong>

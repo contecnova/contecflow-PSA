@@ -171,7 +171,7 @@ function ModalDesdeNorma({ onClose, onHecho }: { onClose: () => void; onHecho: (
           opciones={normas.map(n => ({ valor: n.clave, etiqueta: n.nombre, descripcion: t('frm.n_controles', { n: n.controles }) }))} />
         <Input label={t('frm.clave')} value={clave} maxLength={80}
           error={clave && !CLAVE_VALIDA.test(clave) ? t('frm.clave_no_valida') : undefined} onChange={e => setClave(e.target.value)} />
-        <div className="frm-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('frm.tipo_de_las_preguntas')} value={tipo} placeholder={false} onChange={e => setTipo(e.target.value)}
             options={['ok_nok_na', 'si_no_na', 'escala'].map(x => ({ value: x, label: t(`frm.tipo_${x}`) }))} />
           <Select label={t('frm.evidencia')} value={evidencia} placeholder={false} onChange={e => setEvidencia(e.target.value)}

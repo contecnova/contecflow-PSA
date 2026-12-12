@@ -1,13 +1,12 @@
 /* Asistente de reuniones (19-11-2026): piezas del detalle, grabador, modales y
    configuración. Solo tokens de index.css. */
 
-/* Formularios de los modales */
+/* Formularios de una columna de los modales; los de varias columnas usan `.ui-rejilla-campos`. */
 .reu-form {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
 }
-.reu-form--una { grid-template-columns: minmax(0, 1fr); }
 .reu-campo {
   display: flex;
   flex-direction: column;
@@ -333,12 +332,7 @@
   border-bottom: 1px solid var(--surface-4);
 }
 .reu-config__bloque:last-child { border-bottom: none; }
-.reu-config__campos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
-  gap: var(--space-3) var(--space-4);
-  margin-top: var(--space-3);
-}
+.reu-config__campos { margin-top: var(--space-3); }
 .reu-config__copiar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

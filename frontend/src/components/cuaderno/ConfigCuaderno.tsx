@@ -60,7 +60,7 @@ function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; o
   return (
     <Modal open onClose={onClose} title={nueva ? t('cuaderno.nueva_plantilla') : t('cuaderno.editar_plantilla')} size="lg">
       <div className="cdn-form">
-        <div className="cdn-form__fila">
+        <div className="ui-rejilla-campos">
           <Input label={t('cuaderno.plantilla_clave')} value={clave} onChange={e => setClave(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
             disabled={!nueva} maxLength={60} hint={t('cuaderno.plantilla_clave_ayuda')} required />
           <Input label={t('cuaderno.plantilla_nombre')} value={nombre} onChange={e => setNombre(e.target.value)} maxLength={200} required />
@@ -95,7 +95,7 @@ function AccesoExcepcional() {
   return (
     <div className="cdn-form">
       <p className="cdn-ayuda">{t('cuaderno.excepcional_ayuda')}</p>
-      <div className="cdn-form__fila">
+      <div className="ui-rejilla-campos">
         <FormField label={t('cuaderno.excepcional_persona')}><UserSelect value={persona} onChange={id => setPersona(id)} /></FormField>
         <Input label={t('cuaderno.excepcional_bloqueo')} value={bloqueo} onChange={e => setBloqueo(e.target.value.trim())} maxLength={36} />
         <Input label={t('cuaderno.excepcional_rgpd')} value={rgpd} onChange={e => setRgpd(e.target.value.trim())} maxLength={36} />
@@ -143,7 +143,7 @@ export default function ConfigCuaderno() {
     <div className="cdn-config">
       <Section title={<span className="cdn-seccion"><UserMinus size={16} />{t('cuaderno.config_general')}</span>} subtitle={t('cuaderno.config_general_d')}>
         <div className="cdn-form">
-          <div className="cdn-form__fila">
+          <div className="ui-rejilla-campos">
             <Select label={t('cuaderno.config_baja')} value={b.offboarding} placeholder={false}
               onChange={e => setB({ ...b, offboarding: e.target.value as Config['offboarding'] })}
               options={(['transfer', 'trash', 'keep'] as const).map(v => ({ value: v, label: t(`cuaderno.baja_${v}`) }))} hint={t('cuaderno.config_baja_ayuda')} />

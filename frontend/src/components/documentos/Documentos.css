@@ -164,15 +164,7 @@
 .doc-icono--comprimido { color: var(--purple); }
 
 /* ── Formularios ──────────────────────────────────────────────────────────── */
-.doc-rejilla-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-3);
-  align-items: end;
-}
-.doc-rejilla-2__ancho {
-  grid-column: 1 / -1;
-}
+/* La rejilla de campos es la del kit: `.ui-rejilla-campos` (ui/index.css). */
 .doc-fila-campo {
   display: flex;
   align-items: flex-end;

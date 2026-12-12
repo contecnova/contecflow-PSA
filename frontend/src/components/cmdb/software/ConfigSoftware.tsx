@@ -90,7 +90,7 @@ export default function ConfigSoftware() {
                     {f === 'ghsa' && config.ghsa_token_set && <StatusBadge kind="success" caps={false}>{t('sw.cfg_token_puesto')}</StatusBadge>}
                   </div>
                   <div className="u-text3-xs">{t(`sw.cfg_fuente_${f}_d`)}</div>
-                  <div className="sdm-form">
+                  <div className="ui-rejilla-campos">
                     <Input label={t('sw.cfg_direccion')} value={url} placeholder={config[`${f}_url_effective` as keyof Config] as string} onChange={ev => set(`${f}_url` as keyof Borrador, (ev.target.value || null) as never)} inputClassName="u-mono" />
                     {f === 'nvd' && (
                       <Input label={t('sw.cfg_clave_nvd')} type="password" autoComplete="off" value={b.nvd_api_key} placeholder={config.nvd_api_key_set ? t('sw.cfg_puesta_no_cambia') : t('sw.cfg_opcional')} onChange={ev => set('nvd_api_key', ev.target.value)} />
@@ -117,7 +117,7 @@ export default function ConfigSoftware() {
       <Section title={t('sw.cfg_sincronizacion')} subtitle={t('sw.cfg_sincronizacion_desc')}>
         <div className="u-stack-12">
           <Switch checked={!!b.auto_sync} onChange={v => set('auto_sync', v)} label={t('sw.cfg_auto_sync')} />
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             {(['max_queries', 'timeout_seconds'] as const).map(k => (
               <Input key={k} label={t(`sw.cfg_${k}`)} type="number" min={1} value={b[k] ?? ''} onChange={ev => set(k, Number(ev.target.value) || 0)} />
             ))}
@@ -127,7 +127,7 @@ export default function ConfigSoftware() {
       </Section>
 
       <Section title={t('sw.cfg_plazos')} subtitle={t('sw.cfg_plazos_desc')}>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           {NUMEROS.filter(k => k.startsWith('sla_') || k === 'exception_max_days' || k === 'eol_warning_days').map(k => (
             <Input key={k} label={t(`sw.cfg_${k}`)} type="number" min={1} value={b[k] ?? ''} onChange={ev => set(k, Number(ev.target.value) || 0)} />
           ))}
@@ -135,7 +135,7 @@ export default function ConfigSoftware() {
       </Section>
 
       <Section title={t('sw.cfg_licencias')} subtitle={t('sw.cfg_licencias_desc')}>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Input label={t('sw.cfg_licencias_permitidas')} value={b.licenses_allowed ?? ''} placeholder="MIT, Apache-2.0, BSD-3-Clause" onChange={ev => set('licenses_allowed', ev.target.value || null)} inputClassName="u-mono" />
           <Input label={t('sw.cfg_licencias_prohibidas')} value={b.licenses_denied ?? ''} placeholder="AGPL-3.0-only, SSPL-1.0" onChange={ev => set('licenses_denied', ev.target.value || null)} inputClassName="u-mono" />
         </div>

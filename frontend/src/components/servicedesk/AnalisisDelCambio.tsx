@@ -196,7 +196,7 @@ function Simulacion({ cambio }: { cambio: CambioMin }) {
   return (
     <div className="u-stack-12">
       <div className="u-text2-xs">{t('sd_mercado.simulacion_desc')}</div>
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Input label={t('sd_mercado.parada_min')} type="number" min={0} value={f.downtime} onChange={e => setF({ ...f, downtime: e.target.value })} />
         <Select label={t('sd_mercado.tipo_cambio')} placeholder={false} value={f.tipo} onChange={e => setF({ ...f, tipo: e.target.value })}>
             <option value="">{t('sd_mercado.sin_cambiar')}</option>
@@ -258,7 +258,7 @@ function Aprobacion({ cambio }: { cambio: CambioMin }) {
       {esResponsable && (
         <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><CalendarClock size={14} aria-hidden="true" />{t('sd_mercado.reunion_cab')}</div>
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <DateInput label={t('sd_mercado.cuando')} withTime value={reunion.cuando} onChange={e => setReunion({ ...reunion, cuando: e.target.value })} />
           </div>
           <Textarea label={t('sd_mercado.agenda')} rows={2} value={reunion.agenda} onChange={e => setReunion({ ...reunion, agenda: e.target.value })} />

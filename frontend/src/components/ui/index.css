@@ -605,6 +605,79 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
    cada pantalla lo hacía con su clase; el paso de campos al kit dejó algunas sin ella). */
 .ui-field :is(input, textarea)[aria-invalid="true"] { border-color: var(--danger-border); }
 
+/* REJILLA DE CAMPOS (12-12-2026): la pieza del kit para formularios en columnas.
+   Cada campo ocupa cuatro filas de la rejilla —etiqueta, control, ayuda, error— y las comparte con
+   sus vecinos (`subgrid`), así que en una misma fila las etiquetas, las cajas y las ayudas quedan a
+   la misma altura aunque una etiqueta ocupe dos líneas o un campo no tenga ayuda. Antes cada
+   pantalla alineaba por abajo (`align-items: end`) y bastaba una ayuda de distinta longitud para
+   que nada cuadrara. Los interruptores entran igual: su título va en la fila de las etiquetas, el
+   interruptor en la de los controles y su ayuda en la de las ayudas. */
+.ui-rejilla-campos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--ancho-min-campo, 220px), 100%), 1fr));
+  column-gap: var(--space-4);
+  /* El hueco ENTRE filas de campos lo pone el margen de cada campo: el de la rejilla se repetiría
+     entre etiqueta, control, ayuda y error, que son filas de la misma rejilla. */
+  row-gap: 0;
+  align-items: start;
+}
+.ui-rejilla-campos > * { margin-bottom: var(--space-4); }
+.ui-rejilla-campos__ancho { grid-column: 1 / -1; }
+.ui-rejilla-campos > .ui-field {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-1-5);
+  min-width: 0;
+}
+.ui-rejilla-campos > .ui-field > label { align-self: end; }
+.ui-rejilla-campos > .ui-switch {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: var(--space-1-5);
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.ui-rejilla-campos > .ui-switch > .ui-casilla__texto { display: contents; }
+.ui-rejilla-campos > .ui-switch .ui-casilla__titulo {
+  grid-row: 1; grid-column: 1 / -1; align-self: end;
+  font-size: var(--text-xs); font-weight: 600; color: var(--text-2);
+  text-transform: uppercase; letter-spacing: 0.07em;
+}
+.ui-rejilla-campos > .ui-switch > .ui-switch__control { grid-row: 2; grid-column: 1; }
+.ui-rejilla-campos > .ui-switch .ui-casilla__ayuda { grid-row: 3; grid-column: 1 / -1; align-self: start; }
+/* FormField (etiqueta + control propio, p. ej. UserSelect): las mismas cuatro filas. Lleva etiqueta,
+   control y ayuda O error (nunca los dos), así que la cuarta fila queda vacía. */
+.ui-rejilla-campos > .ui-form-field {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-1-5);
+  min-width: 0;
+}
+.ui-rejilla-campos > .ui-form-field > .ui-form-field-etiqueta { margin-bottom: 0; align-self: end; }
+.ui-rejilla-campos > .ui-form-field > .uiformfiel-row-1 { margin-top: 0; }
+/* Casilla de verificación: casilla y título en la fila de los controles (centrados con las cajas),
+   su ayuda en la de las ayudas; la fila de las etiquetas queda vacía. */
+.ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  grid-template-columns: auto minmax(0, 1fr);
+  row-gap: var(--space-1-5);
+  column-gap: var(--space-2);
+  align-items: center;
+}
+.ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) > .ui-casilla__texto { display: contents; }
+.ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) > .ui-casilla__control { grid-row: 2; grid-column: 1; margin: 0; }
+.ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) .ui-casilla__titulo { grid-row: 2; grid-column: 2; }
+.ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) .ui-casilla__ayuda { grid-row: 3; grid-column: 1 / -1; align-self: start; }
+/* Lo que no es un campo (un bloque propio, un botón) ocupa el alto del campo y empieza arriba. */
+.ui-rejilla-campos > :not(.ui-field, .ui-switch, .ui-form-field, .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola)) { grid-row: span 4; align-self: start; }
+.ui-rejilla-campos > .ui-rejilla-campos__ancho:not(.ui-field, .ui-switch, .ui-form-field, .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola)) { grid-row: auto; }
+
 /* Pie de diálogo (24-11-2026, paso 3): pieza única de los botones de Modal y PortalModal.
    Secundario («Cancelar») a la izquierda del principal, todo alineado a la derecha. */
 .modal-pie {

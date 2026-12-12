@@ -65,7 +65,7 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
         )}
         <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head">{t('sd_mercado.plantilla_nueva')}</div>
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <Input label={t('sd_mercado.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
             <Input label={t('sd_mercado.descripcion')} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
           </div>

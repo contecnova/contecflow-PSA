@@ -43,12 +43,13 @@ export default function Plan({ ambito }: { ambito: Ambito }) {
       <Section title={t('swr.plan')} subtitle={t('swr.plan_desc')}
         actions={<Button size="sm" variant="secondary" icon={<ListOrdered />} onClick={() => setVerEventos(true)}>{t('swr.ver_eventos')}</Button>}>
         <div className="u-stack-12">
-          <form className="sdm-form" onSubmit={ev => { ev.preventDefault(); if (valido) setAplicado(Number(objetivo)) }}>
-            <Input label={t('swr.objetivo')} type="number" min={0} max={100} value={objetivo} placeholder={p ? String(Math.round(p.target)) : ''} onChange={ev => setObjetivo(ev.target.value)} />
-            <div><Button type="submit" icon={<Target />} disabled={!valido} loading={plan.isFetching}>{t('swr.calcular_plan')}</Button></div>
+          {/* 12-12-2026: rejilla del kit y el botón en el pie, así la ayuda vuelve dentro del campo sin desalinear nada. */}
+          <form onSubmit={ev => { ev.preventDefault(); if (valido) setAplicado(Number(objetivo)) }}>
+            <div className="ui-rejilla-campos">
+              <Input label={t('swr.objetivo')} type="number" min={0} max={100} value={objetivo} placeholder={p ? String(Math.round(p.target)) : ''} hint={t('swr.objetivo_ayuda')} onChange={ev => setObjetivo(ev.target.value)} />
+            </div>
+            <div className="u-actions-8"><Button type="submit" icon={<Target />} disabled={!valido} loading={plan.isFetching}>{t('swr.calcular_plan')}</Button></div>
           </form>
-          {/* La ayuda va bajo la fila: dentro del campo lo alargaba y «Calcular» quedaba desalineado (24-11-2026). */}
-          <p className="u-text3-xs">{t('swr.objetivo_ayuda')}</p>
           {plan.isLoading ? <Spinner /> : p && <>
             <div className="sw-aviso">
               {t('swr.plan_de_a', { de: Math.round(p.current), a: Math.round(p.target) })}{' '}

@@ -174,7 +174,11 @@ export function RoutingTab({ providers }: { providers: AiProvider[] }) {
           const etiqueta = t(claveModulo) !== claveModulo ? t(claveModulo) : m.label
           return (
             <Fragment key={m.key}>
-              <Select label={etiqueta} placeholder={false} id={`ruta-${m.key}`} value={ruta.provider_id || ''} onChange={e => cambiar(m.key, 'provider_id', e.target.value)}>
+              {/* Tres columnas por función —nombre, proveedor, modelo— y el nombre como celda propia:
+                  dentro del desplegable dejaba DOS piezas por función en una rejilla de tres, y las
+                  funciones se mezclaban entre filas. */}
+              <label htmlFor={`ruta-${m.key}`} className="uiinde-estiloetiqueta aih-routing-nombre">{etiqueta}</label>
+              <Select aria-label={etiqueta} placeholder={false} id={`ruta-${m.key}`} value={ruta.provider_id || ''} onChange={e => cambiar(m.key, 'provider_id', e.target.value)}>
                 <option value="">{t('aihub.routing_default')}</option>
                 {providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
               </Select>

@@ -177,7 +177,7 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
                 {vinculos.filter(([, v]) => v).map(([k]) => <StatusBadge key={k} kind="success" caps={false}>{t('sw.ya_tiene', { tipo: e('remedio', k) })}</StatusBadge>)}
               </div>
               {cerrado ? <div className="u-text3-xs">{t('sw.hallazgo_cerrado')}</div> : <>
-                <div className="sdm-form">
+                <div className="ui-rejilla-campos">
                   <Select label={t('sw.remediar_con')} placeholder={false} value={remedio} onChange={ev => setRemedio(ev.target.value as Remedio)}>
                       {REMEDIOS.map(r => <option key={r} value={r}>{e('remedio', r)}</option>)}
                     </Select>
@@ -189,7 +189,7 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
                   )}
                 </div>
                 {remedio === 'change' && (
-                  <div className="sdm-form">
+                  <div className="ui-rejilla-campos">
                     <Textarea label={t('sw.plan_implantacion')} rows={3} value={plan} onChange={ev => setPlan(ev.target.value)} />
                     <Textarea label={t('sw.plan_vuelta_atras')} rows={3} value={vuelta} onChange={ev => setVuelta(ev.target.value)} />
                   </div>

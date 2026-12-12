@@ -76,7 +76,7 @@ export function ModalActivarAsistente({ textoAviso, cargando, onActivar, onClose
   const [avisado, setAvisado] = useState(false)
   return (
     <Modal open title={t('reuniones.llamada.activar_titulo')} subtitle={t('reuniones.llamada.activar_subtitulo')} onClose={onClose}>
-      <div className="reu-form reu-form--una">
+      <div className="reu-form">
         <div className="ds-card ds-card--compacto reu-aviso reu-aviso--warning" role="note">
           <p className="reu-aviso__texto">{textoAviso || t('reuniones.grabador.aviso_texto')}</p>
           <Checkbox checked={avisado} onChange={setAvisado} label={t('reuniones.grabador.he_avisado')} />

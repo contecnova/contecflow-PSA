@@ -85,7 +85,7 @@ function NuevaAuditoria({ onClose, onHecha }: { onClose: () => void; onHecha: (i
   return (
     <Modal open title={t('aud.nueva')} onClose={onClose} size="lg" cambiosSinGuardar={!!d.tipo}>
       <div className="u-stack-12">
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('aud.tipo')} value={d.tipo} required placeholder={t('aud.elige_tipo')} onChange={e => set('tipo', e.target.value)}
             options={(catalogo?.tipos ?? []).map(x => ({ value: x.clave, label: textoEn(x.nombres, lang) || x.clave }))} />
           <Select label={t('aud.plantilla')} value={d.plantilla_id} placeholder={t('aud.plantilla_del_tipo')}
@@ -93,7 +93,7 @@ function NuevaAuditoria({ onClose, onHecha }: { onClose: () => void; onHecha: (i
             options={(catalogo?.plantillas ?? []).map(p => ({ value: p.id, label: `${textoEn(p.nombres, lang) || p.clave} · v${p.version_vigente ?? '—'}` }))} />
         </div>
         <Input label={t('aud.titulo_col')} value={d.titulo} maxLength={300} onChange={e => set('titulo', e.target.value)} />
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <SelectRico label={t('aud.ambito')} valor={d.ambito_id} onChange={v => set('ambito_id', v)} opciones={[
             { valor: '', etiqueta: t('aud.sin_ambito') },
             ...(catalogo?.ambitos ?? []).map(a => ({ valor: a.id, etiqueta: `${'· '.repeat(a.profundidad)}${a.nombre}` }))]} />

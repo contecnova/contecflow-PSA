@@ -145,17 +145,17 @@ export default function ConfigReuniones() {
   return (
     <div className="reu-config" data-testid="config-reuniones">
       <Bloque icono={<ShieldCheck size={16} aria-hidden />} titulo={t('reuniones.config.consentimiento')} descripcion={t('reuniones.config.consentimiento_d')}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Switch checked={b.consent.notice_required} onChange={v => set('consent', { notice_required: v })}
             label={t('reuniones.config.aviso_obligatorio')} ayuda={t('reuniones.config.aviso_obligatorio_d')} />
           <Switch checked={b.consent.require_consent} onChange={v => set('consent', { require_consent: v })}
             label={t('reuniones.config.exigir_consentimiento')} ayuda={t('reuniones.config.exigir_consentimiento_d')} />
-          <div className="u-col-full">
+          <div className="ui-rejilla-campos__ancho">
             <FormField label={t('reuniones.config.texto_aviso')} hint={t('reuniones.config.texto_aviso_d')}>
               <Textarea rows={3} value={b.consent.notice_text} onChange={e => set('consent', { notice_text: e.target.value })} inputClassName="reu-textarea" />
             </FormField>
           </div>
-          <div className="u-col-full">
+          <div className="ui-rejilla-campos__ancho">
             <FormField label={t('reuniones.config.mensaje_bot')} hint={t('reuniones.config.mensaje_bot_d')}>
               <Textarea rows={3} value={b.consent.bot_message} onChange={e => set('consent', { bot_message: e.target.value })} inputClassName="reu-textarea" />
             </FormField>
@@ -164,7 +164,7 @@ export default function ConfigReuniones() {
       </Bloque>
 
       <Bloque icono={<Timer size={16} aria-hidden />} titulo={t('reuniones.config.retencion')} descripcion={t('reuniones.config.retencion_d')}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Input type="number" min={1} label={t('reuniones.config.dias_audio')} value={b.retention.audio_days}
             onChange={e => set('retention', { audio_days: Number(e.target.value) || 1 })} hint={t('reuniones.config.dias_audio_d')} />
           <Input type="number" min={1} label={t('reuniones.config.dias_transcripcion')} value={b.retention.transcript_days}
@@ -173,7 +173,7 @@ export default function ConfigReuniones() {
       </Bloque>
 
       <Bloque icono={<Languages size={16} aria-hidden />} titulo={t('reuniones.config.traduccion')} descripcion={t('reuniones.config.traduccion_d')}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Switch checked={b.translation.per_person} onChange={v => set('translation', { per_person: v })}
             label={t('reuniones.config.traduccion_por_persona')} ayuda={t('reuniones.config.traduccion_por_persona_d')} />
           <Switch checked={b.linking.auto} onChange={v => set('linking', { auto: v })}
@@ -182,13 +182,13 @@ export default function ConfigReuniones() {
       </Bloque>
 
       <Bloque icono={<FileLock2 size={16} aria-hidden />} titulo={t('reuniones.config.transcripcion')} descripcion={t('reuniones.config.transcripcion_d')}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Switch checked={b.transcription.allow_external_stt} onChange={v => set('transcription', { allow_external_stt: v })}
             label={t('reuniones.config.stt_externo')} ayuda={t('reuniones.config.stt_externo_d')} />
           <Input label={t('reuniones.config.stt_contrato')} value={b.transcription.external_stt_contract}
             onChange={e => set('transcription', { external_stt_contract: e.target.value })}
             error={sttSinContrato ? t('reuniones.config.stt_contrato_falta') : undefined} />
-          <div className="u-col-full u-text3-xs">
+          <div className="ui-rejilla-campos__ancho u-text3-xs">
             {t('reuniones.config.stt_proveedores', { lista: b.transcription.stt_providers.join(', ') || '—' })}
             {' · '}
             {t('reuniones.config.stt_efectivo', { proveedor: b.transcription.stt_effective ?? t('reuniones.config.stt_ninguno') })}
@@ -198,13 +198,13 @@ export default function ConfigReuniones() {
 
       <Bloque icono={<Video size={16} aria-hidden />} titulo={t('reuniones.plataforma.teams')} descripcion={t('reuniones.config.teams_d')}
         acciones={botonProbar('teams', b.teams.enabled)}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Switch checked={b.teams.enabled} onChange={v => set('teams', { enabled: v })} label={t('reuniones.config.activo')} />
           <Input label={t('reuniones.config.tenant_id')} value={b.teams.tenant_id} onChange={e => set('teams', { tenant_id: e.target.value })} />
           <Input label={t('reuniones.config.client_id')} value={b.teams.client_id} onChange={e => set('teams', { client_id: e.target.value })} />
           <Input type="password" label={t('reuniones.config.client_secret')} value={s.teams_client_secret}
             onChange={e => setSecreto('teams_client_secret', e.target.value)} placeholder={puesto(b.teams.secret_set)} hint={t('reuniones.config.secreto_ayuda')} />
-          <div className="u-col-full reu-campo">
+          <div className="ui-rejilla-campos__ancho reu-campo">
             <span className="reu-campo__etiqueta">{t('reuniones.config.teams_modo')}</span>
             <Segmentado aria-label={t('reuniones.config.teams_modo')} valor={b.teams.mode} onChange={v => set('teams', { mode: v as Config['teams']['mode'] })}
               opciones={[
@@ -217,8 +217,8 @@ export default function ConfigReuniones() {
             <>
               <Input type="password" label={t('reuniones.config.client_state')} value={s.teams_client_state}
                 onChange={e => setSecreto('teams_client_state', e.target.value)} placeholder={puesto(b.teams.client_state_set)} hint={t('reuniones.config.secreto_ayuda')} />
-              <div className="u-col-full">{urlWebhook(b.teams.webhook_url)}</div>
-              <div className="u-col-full reu-botonera">
+              <div className="ui-rejilla-campos__ancho">{urlWebhook(b.teams.webhook_url)}</div>
+              <div className="ui-rejilla-campos__ancho reu-botonera">
                 <span className="u-text3-xs">
                   {b.teams.subscription_id
                     ? t('reuniones.config.teams_suscripcion_vence', { fecha: fmtDateTime(b.teams.subscription_expires_at) })
@@ -235,7 +235,7 @@ export default function ConfigReuniones() {
 
       <Bloque icono={<Video size={16} aria-hidden />} titulo={t('reuniones.plataforma.zoom')} descripcion={t('reuniones.config.zoom_d')}
         acciones={botonProbar('zoom', b.zoom.enabled)}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Switch checked={b.zoom.enabled} onChange={v => set('zoom', { enabled: v })} label={t('reuniones.config.activo')} />
           <Input label={t('reuniones.config.account_id')} value={b.zoom.account_id} onChange={e => set('zoom', { account_id: e.target.value })} />
           <Input label={t('reuniones.config.client_id')} value={b.zoom.client_id} onChange={e => set('zoom', { client_id: e.target.value })} />
@@ -243,17 +243,17 @@ export default function ConfigReuniones() {
             onChange={e => setSecreto('zoom_client_secret', e.target.value)} placeholder={puesto(b.zoom.secret_set)} hint={t('reuniones.config.secreto_ayuda')} />
           <Input type="password" label={t('reuniones.config.webhook_secret')} value={s.zoom_webhook_secret}
             onChange={e => setSecreto('zoom_webhook_secret', e.target.value)} placeholder={puesto(b.zoom.webhook_secret_set)} hint={t('reuniones.config.secreto_ayuda')} />
-          <div className="u-col-full">{urlWebhook(b.zoom.webhook_url)}</div>
+          <div className="ui-rejilla-campos__ancho">{urlWebhook(b.zoom.webhook_url)}</div>
         </div>
       </Bloque>
 
       <Bloque icono={<Video size={16} aria-hidden />} titulo={t('reuniones.plataforma.meet')} descripcion={t('reuniones.config.meet_d')}
         acciones={botonProbar('meet', b.meet.enabled)}>
-        <div className="reu-config__campos">
+        <div className="ui-rejilla-campos reu-config__campos">
           <Switch checked={b.meet.enabled} onChange={v => set('meet', { enabled: v })} label={t('reuniones.config.activo')} />
           <Input type="email" label={t('reuniones.config.cuenta_servicio')} value={b.meet.service_account_email}
             onChange={e => set('meet', { service_account_email: e.target.value })} />
-          <div className="u-col-full">
+          <div className="ui-rejilla-campos__ancho">
             <FormField label={t('reuniones.config.clave_json')} hint={b.meet.key_set ? t('reuniones.config.secreto_puesto') : t('reuniones.config.clave_json_d')}>
               <Textarea rows={4} autoComplete="off" spellCheck={false} value={s.meet_service_account_key} onChange={e => setSecreto('meet_service_account_key', e.target.value)} inputClassName="reu-textarea reu-secreto" />
             </FormField>
@@ -263,12 +263,12 @@ export default function ConfigReuniones() {
 
       <Bloque icono={<Bot size={16} aria-hidden />} titulo={t('reuniones.config.bot')} descripcion={t('reuniones.config.bot_d')}
         acciones={botonProbar('bots', b.bots.enabled)}>
-        <div className="reu-config__campos">
-          <Input className="u-col-full" label={t('reuniones.config.contrato')} value={b.bots.contract_reference}
+        <div className="ui-rejilla-campos reu-config__campos">
+          <Input className="ui-rejilla-campos__ancho" label={t('reuniones.config.contrato')} value={b.bots.contract_reference}
             onChange={e => set('bots', { contract_reference: e.target.value, ...(e.target.value.trim() ? {} : { enabled: false }) })}
             hint={t('reuniones.config.contrato_d')} />
           {b.bots.contract_accepted_at && (
-            <div className="u-col-full u-text3-xs">
+            <div className="ui-rejilla-campos__ancho u-text3-xs">
               {t('reuniones.config.contrato_aceptado', { quien: b.bots.contract_accepted_by ?? '—', fecha: fmtDateTime(b.bots.contract_accepted_at) })}
             </div>
           )}
@@ -283,7 +283,7 @@ export default function ConfigReuniones() {
             onChange={e => setSecreto('bots_api_key', e.target.value)} placeholder={puesto(b.bots.api_key_set)} hint={t('reuniones.config.secreto_ayuda')} />
           <Input type="password" label={t('reuniones.config.webhook_secret')} value={s.bots_webhook_secret}
             onChange={e => setSecreto('bots_webhook_secret', e.target.value)} placeholder={puesto(b.bots.webhook_secret_set)} hint={t('reuniones.config.secreto_ayuda')} />
-          <div className="u-col-full">{urlWebhook(b.bots.webhook_url)}</div>
+          <div className="ui-rejilla-campos__ancho">{urlWebhook(b.bots.webhook_url)}</div>
         </div>
       </Bloque>
 
@@ -324,15 +324,15 @@ function RgpdPorPersona() {
 
   return (
     <Bloque icono={<ShieldCheck size={16} aria-hidden />} titulo={t('reuniones.rgpd.titulo')} descripcion={t('reuniones.rgpd.descripcion')}>
-      <div className="reu-config__campos">
-        <div className="u-col-full">
+      <div className="ui-rejilla-campos reu-config__campos">
+        <div className="ui-rejilla-campos__ancho">
           <Segmentado aria-label={t('reuniones.rgpd.buscar_por')} valor={por} onChange={v => setPor(v as 'email' | 'user')}
             opciones={[{ valor: 'email', etiqueta: t('reuniones.rgpd.por_correo') }, { valor: 'user', etiqueta: t('reuniones.rgpd.por_usuario') }]} />
         </div>
         {por === 'email'
           ? <Input type="email" label={t('reuniones.campo.correo')} value={correo} onChange={e => setCorreo(e.target.value)} />
           : <FormField label={t('reuniones.rgpd.persona')}><UserSelect value={usuario} onChange={id => setUsuario(id)} /></FormField>}
-        <div className="u-col-full reu-botonera">
+        <div className="ui-rejilla-campos__ancho reu-botonera">
           <Button variant="secondary" icon={<Download />} disabled={!hayQuien} loading={copia.isPending} onClick={() => copia.mutate()}>
             {t('reuniones.rgpd.descargar_copia')}
           </Button>
@@ -342,7 +342,7 @@ function RgpdPorPersona() {
           </Button>
         </div>
         {informe != null && (
-          <div className="u-col-full">
+          <div className="ui-rejilla-campos__ancho">
             <StatusBadge kind="success" caps={false}>{t('reuniones.rgpd.informe')}</StatusBadge>
             <pre className="reu-informe">{JSON.stringify(informe, null, 2)}</pre>
           </div>

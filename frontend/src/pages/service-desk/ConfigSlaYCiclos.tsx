@@ -117,13 +117,13 @@ function FormRegla({ inicial, servicios, clientes, contratos, politicas, onCance
   const valida = r.name.trim().length >= 2 && (r.response_hours != null || r.resolution_hours != null)
   return (
     <div className="u-stack-12">
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Input label={t('sd_mercado.nombre')} value={r.name} onChange={e => setR({ ...r, name: e.target.value })} />
         <Input label={t('sd_mercado.orden')} type="number" min={0} value={r.sort_order} onChange={e => setR({ ...r, sort_order: Number(e.target.value) || 0 })} />
         <Checkbox className="u-row-center-8" checked={!!r.is_active} onChange={v => setR({ ...r, is_active: v })} label={t('sd_mercado.activo')} />
       </div>
       <div className="ds-eyebrow">{t('sd_mercado.condiciones')}</div>
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         {lista('service_item_id', servicios, t('sd_mercado.servicio'))}
         <Select label={t('sd_mercado.tipo')} placeholder={false} value={r.ticket_type || ''} onChange={sel('ticket_type')}>
             <option value="">{t('sd_mercado.cualquiera')}</option>
@@ -137,7 +137,7 @@ function FormRegla({ inicial, servicios, clientes, contratos, politicas, onCance
           </Select>
       </div>
       <div className="ds-eyebrow">{t('sd_mercado.objetivos')}</div>
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Input label={t('sd_mercado.horas_respuesta')} type="number" min={0} step={0.25} value={r.response_hours ?? ''} onChange={num('response_hours')} />
         <Input label={t('sd_mercado.horas_resolucion')} type="number" min={0} step={0.25} value={r.resolution_hours ?? ''} onChange={num('resolution_hours')} />
         {lista('sla_policy_id', politicas, t('sd_mercado.calendario_de_politica'))}
@@ -176,7 +176,7 @@ function OlaPorPrioridad({ esAdmin }: { esAdmin: boolean }) {
               {(colas.data ?? []).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           {ola.data && <div className="u-text3-xs">{t('sd_mercado.ola_por_defecto', { h: ola.data.default_hours ?? '—' })}</div>}
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             {PRIORIDADES.map(p => (
               <Input key={p} label={<>{etiquetaCodigo(t, 'estado', p)}(h)</>} type="number" min={0} step={0.25} disabled={!esAdmin} value={objetivos[p] ?? ''} placeholder={ola.data?.default_hours != null ? String(ola.data.default_hours) : ''} onChange={e => setObjetivos({ ...objetivos, [p]: e.target.value })} />
             ))}
@@ -253,7 +253,7 @@ function EditorDeCiclo({ inicial, onCancel, onSave, guardando }: { inicial: Cicl
   const valido = c.name.trim().length >= 2 && c.states.length > 0 && c.states.every(s => /^[a-z0-9_]+$/.test(s.key) && s.label.trim()) && new Set(claves).size === claves.length
   return (
     <div className="u-stack-12">
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Input label={t('sd_mercado.nombre')} value={c.name} onChange={e => setC({ ...c, name: e.target.value })} />
         <Checkbox className="u-row-center-8" checked={!!c.is_active} onChange={v => setC({ ...c, is_active: v })} label={t('sd_mercado.activo')} />
         <Checkbox className="u-row-center-8" checked={!!c.restrict_transitions} onChange={v => setC({ ...c, restrict_transitions: v })} label={t('sd_mercado.transiciones_restringidas')} />

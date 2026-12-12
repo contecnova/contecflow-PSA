@@ -117,7 +117,7 @@ function ModalNivel({ nivel, niveles, onClose }: { nivel: NivelLpa | null; nivel
   return (
     <Modal open title={nivel ? `${t('aud.lpa_nivel')} ${nivel.nivel}` : t('aud.lpa_nuevo_nivel')} onClose={onClose} size="lg" cambiosSinGuardar={completo}>
       <div className="u-stack-12">
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.lpa_nivel')} type="number" min={1} max={20} value={d.nivel} disabled={!!nivel} onChange={e => set('nivel', e.target.value)} />
           {IDIOMAS.map(i => <Input key={i} label={`${t('aud.pl_nombre')} (${i.toUpperCase()})`} value={d[i]} required maxLength={200} onChange={e => set(i, e.target.value)} />)}
           <Select label={t('aud.lpa_rol')} value={d.rol} placeholder={t('aud.lpa_sin_rol')} onChange={e => set('rol', e.target.value)}

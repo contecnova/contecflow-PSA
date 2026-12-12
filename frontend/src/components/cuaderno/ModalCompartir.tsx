@@ -69,7 +69,7 @@ export default function ModalCompartir({ cuaderno, seccionId, permitido, onClose
           <>
             <Segmentado aria-label={t('cuaderno.compartir_con')} valor={tipo} onChange={v => { setTipo(v as Destino); setDestino('') }}
               opciones={tipos.map(x => ({ valor: x, etiqueta: t(`cuaderno.destino_${x}`) }))} />
-            <div className="cdn-form__fila">
+            <div className="ui-rejilla-campos">
               <FormField label={t(`cuaderno.destino_${tipo}`)}>
                 {tipo === 'user'
                   ? <UserSelect value={destino} onChange={id => setDestino(id)} filterFn={u => u.id !== user?.id} />

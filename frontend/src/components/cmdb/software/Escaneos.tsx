@@ -138,7 +138,7 @@ function ConexionModal({ inicial, onClose, onSaved }: { inicial: ConexionDeEscan
     const texto = ayuda(`sw.ayuda_campo.${k}`)
     const pie = texto ? <span className="u-text3-xs">{texto}</span> : null
     if (BOOLEANOS.has(k)) {
-      return <div key={k} className="sdm-field"><Checkbox checked={!!config[k]} onChange={v => setConfig({ ...config, [k]: v })} label={etiqueta(k)} ayuda={texto || undefined} /></div>
+      return <Checkbox key={k} checked={!!config[k]} onChange={v => setConfig({ ...config, [k]: v })} label={etiqueta(k)} ayuda={texto || undefined} />
     }
     if (secreto) {
       return (
@@ -153,44 +153,38 @@ function ConexionModal({ inicial, onClose, onSaved }: { inicial: ConexionDeEscan
     }
     if (ENUMERADOS[k]) {
       return (
-        <div key={k} className="sdm-field">
-          <Select label={etiqueta(k)} placeholder={false} value={String(config[k] ?? '')} onChange={ev => setConfig({ ...config, [k]: ev.target.value || null })}>
-            <option value="">{t('sw.esc_por_defecto')}</option>{opciones(k)}
-          </Select>{pie}</div>
+        <Select key={k} label={etiqueta(k)} hint={texto || undefined} placeholder={false} value={String(config[k] ?? '')} onChange={ev => setConfig({ ...config, [k]: ev.target.value || null })}>
+          <option value="">{t('sw.esc_por_defecto')}</option>{opciones(k)}
+        </Select>
       )
     }
     if (NUMEROS.has(k)) {
       return (
-        <div key={k} className="sdm-field">
-          <Input label={etiqueta(k)} type="number" min={1} value={config[k] == null ? '' : String(config[k])} onChange={ev => setConfig({ ...config, [k]: ev.target.value === '' ? null : Number(ev.target.value) })} />{pie}</div>
+        <Input key={k} label={etiqueta(k)} hint={texto || undefined} type="number" min={1} value={config[k] == null ? '' : String(config[k])} onChange={ev => setConfig({ ...config, [k]: ev.target.value === '' ? null : Number(ev.target.value) })} />
       )
     }
     if (TEXTOS_LARGOS.has(k)) {
       return (
-        <div key={k} className="sdm-field sw-campo-ancho">
-          <Textarea label={etiqueta(k)} rows={k === 'hosts' ? 2 : 3} value={config[k] == null ? '' : Array.isArray(config[k]) ? (config[k] as unknown[]).join(', ') : String(config[k])} onChange={ev => setConfig({ ...config, [k]: ev.target.value })} inputClassName="u-mono" />{pie}</div>
+        <Textarea key={k} className="ui-rejilla-campos__ancho" label={etiqueta(k)} hint={texto || undefined} rows={k === 'hosts' ? 2 : 3} value={config[k] == null ? '' : Array.isArray(config[k]) ? (config[k] as unknown[]).join(', ') : String(config[k])} onChange={ev => setConfig({ ...config, [k]: ev.target.value })} inputClassName="u-mono" />
       )
     }
     return (
-      <div key={k} className="sdm-field">
-        <Input label={etiqueta(k)} value={config[k] == null ? '' : String(config[k])} onChange={ev => setConfig({ ...config, [k]: ev.target.value })} inputClassName="u-mono" />{pie}</div>
+      <Input key={k} label={etiqueta(k)} hint={texto || undefined} value={config[k] == null ? '' : String(config[k])} onChange={ev => setConfig({ ...config, [k]: ev.target.value })} inputClassName="u-mono" />
     )
   }
   return (
     <Modal open size="lg" onClose={onClose} title={inicial ? t('sw.esc_editar') : t('sw.esc_nueva')}>
       <div className="u-stack-12">
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Input label={t('sw.col_nombre')} value={nombre} onChange={ev => setNombre(ev.target.value)} />
           <Select label={t('sw.tipo')} placeholder={false} value={tipo} disabled={!!inicial} onChange={ev => setTipo(ev.target.value as TipoDeConexion)}>
               {TIPOS.map(x => <option key={x} value={x}>{e('tipo_conexion', x)}</option>)}
             </Select>
-          <div className="sdm-field">
-            <Input label={t('sw.esc_intervalo')} type="number" min={INTERVALO_MIN} value={intervalo} onChange={ev => setIntervalo(Math.max(INTERVALO_MIN, Number(ev.target.value) || INTERVALO_MIN))} />
-            <span className="u-text3-xs">{t('sw.esc_intervalo_ayuda')}</span></div>
-          <div className="sdm-field"><Checkbox checked={activa} onChange={setActiva} label={t('sw.esc_activa')} /></div>
+          <Input label={t('sw.esc_intervalo')} hint={t('sw.esc_intervalo_ayuda')} type="number" min={INTERVALO_MIN} value={intervalo} onChange={ev => setIntervalo(Math.max(INTERVALO_MIN, Number(ev.target.value) || INTERVALO_MIN))} />
+          <Checkbox checked={activa} onChange={setActiva} label={t('sw.esc_activa')} />
         </div>
         <div className="u-text3-xs">{t(`sw.esc_tipo_ayuda_${tipo}`)}</div>
-        {campos.isLoading ? <Spinner size={16} /> : <div className="sdm-form">{lista.map(c => campo(c.key, c.secret))}</div>}
+        {campos.isLoading ? <Spinner size={16} /> : <div className="ui-rejilla-campos">{lista.map(c => campo(c.key, c.secret))}</div>}
         {config.accept_unknown_host_keys === true && <AvisoSimple>{t('sw.esc_aviso_huellas')}</AvisoSimple>}
         <div className="u-text3-xs">{t('sw.esc_aviso_credenciales')}</div>
         <PieDeModal>

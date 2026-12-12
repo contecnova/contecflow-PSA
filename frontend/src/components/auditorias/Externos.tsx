@@ -150,7 +150,7 @@ function Riesgo({ auditoria, onClose }: { auditoria: AsignadaFuera; onClose: () 
       <div className="u-stack-12">
         <Aviso tono="info">{t('aud.ext_riesgo_ayuda')}</Aviso>
         {data && data.evaluaciones.length > 0 && <Aviso tono="exito">{t('aud.ext_riesgo_ya')}</Aviso>}
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           {criteriosTodos.map(c => (
             <Input key={c} label={t(`aud.ext_criterio_${c}`)} type="number" min={1} max={5} value={actuales[c] ?? ''}
               hint={data?.detalle[c] ? t('aud.ext_cumplimiento', { pct: data.detalle[c].cumplimiento }) : t('aud.ext_sin_preguntas')}
@@ -337,7 +337,7 @@ function Configuracion() {
       <div className="u-stack-12">
         <strong>{t('aud.ext_configuracion')}</strong>
         <Switch label={t('aud.ext_cfg_codigo')} checked={!!actual.externos_codigo} onChange={v => setD(x => ({ ...(x ?? {}), externos_codigo: v }))} />
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.ext_cfg_max_dias')} type="number" min={1} max={365} value={actual.externos_max_dias ?? ''}
             onChange={e => setD(x => ({ ...(x ?? {}), externos_max_dias: Number(e.target.value || 1) }))} />
           <Input label={t('aud.ext_cfg_intentos')} type="number" min={1} max={20} value={actual.externos_intentos_max ?? ''}
@@ -346,7 +346,7 @@ function Configuracion() {
         {/* PENDIENTE 37 (§17.4): auditoría in situ sola cuando una autoevaluación llega en rojo. */}
         <Switch label={t('aud.ext_cfg_in_situ_si_rojo')} checked={!!actual.in_situ_si_rojo}
           onChange={v => setD(x => ({ ...(x ?? {}), in_situ_si_rojo: v }))} />
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.ext_cfg_in_situ_dias')} type="number" min={1} max={365} value={actual.in_situ_dias ?? ''}
             hint={t('aud.ext_cfg_in_situ_dias_ayuda')} onChange={e => setD(x => ({ ...(x ?? {}), in_situ_dias: Number(e.target.value || 1) }))} />
         </div>

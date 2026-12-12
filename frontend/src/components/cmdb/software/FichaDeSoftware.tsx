@@ -166,7 +166,7 @@ export function EditarProductoModal({ producto, onClose, onSaved }: { producto: 
   return (
     <Modal open size="lg" onClose={onClose} title={producto ? t('sw.editar_software') : t('sw.nuevo_software')}>
       <div className="u-stack-12">
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           {texto('name', t('sw.col_nombre'))}
           {texto('vendor_name', t('sw.fabricante'))}
           {lista('category', t('sw.categoria'), meta.data?.categories, 'cat')}
@@ -176,12 +176,12 @@ export function EditarProductoModal({ producto, onClose, onSaved }: { producto: 
           {lista('lifecycle_status', t('sw.ciclo'), meta.data?.lifecycles, 'ciclo')}
           {texto('license_spdx', t('sw.licencia_spdx'), 'MIT, Apache-2.0…', true)}
         </div>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           {texto('purl', 'purl', 'pkg:npm/lodash', true)}
           {texto('cpe', 'CPE', 'cpe:2.3:a:nginx:nginx:*', true)}
         </div>
         <div className="u-text3-xs">{t('sw.identificadores_ayuda')}</div>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Select label={t('sw.responsable')} placeholder={false} value={d.owner_user_id} onChange={ev => set('owner_user_id')(ev.target.value)}>
               <option value="">{t('sw.sin_responsable')}</option>
               {(usuarios.data ?? []).map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
@@ -263,7 +263,7 @@ function Versiones({ producto, versiones }: { producto: ProductoSw; versiones: V
       {form && (
         <Modal open onClose={() => setForm(null)} title={form.id ? t('sw.version_editar') : t('sw.version_nueva')}>
           <div className="u-stack-12">
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               <Input label={t('sw.version')} value={form.version} disabled={!!form.id} onChange={ev => setForm({ ...form, version: ev.target.value })} inputClassName="u-mono" />
               <Input label={t('sw.rama')} value={form.cycle} placeholder="1.24" onChange={ev => setForm({ ...form, cycle: ev.target.value })} inputClassName="u-mono" />
               {(['release_date', 'support_end', 'eol_date', 'extended_support_end'] as const).map(k => (
@@ -317,22 +317,24 @@ function Composicion({ versiones }: { versiones: VersionSw[] }) {
   const a = arbol.data
   return (
     <div className="u-stack-12">
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Select label={t('sw.version')} placeholder={false} value={versionId} onChange={ev => setVersionId(ev.target.value)}>
             {versiones.map(v => <option key={v.id} value={v.id}>{v.version}</option>)}
           </Select>
-        {gestiona && <>
+        {gestiona && (
           <Select label={t('sw.formato')} placeholder={false} value={formato} onChange={ev => setFormato(ev.target.value)}>
               <option value="">{t('sw.formato_auto')}</option>
               {(meta.data?.sbom_formats ?? []).map(x => <option key={x} value={x}>{x}</option>)}
             </Select>
-          <div className="u-wrap-8 sw-casillas">
-            <Checkbox checked={reemplazar} onChange={setReemplazar} label={t('sw.reemplazar')} />
-            <BotonFichero multiple accept=".json,.xml,.txt,.lock,.toml,.mod,.sum,.spdx,.cdx,.zip,application/zip" icon={<FileUp size={14} />} loading={importar.isPending} onFicheros={f => importar.mutate(f)}>{t('sw.importar_sbom')}</BotonFichero>
-            <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setNuevo({ name: '', component_version: '', purl: '', relation: 'library', scope: 'required', direct: true, license_spdx: '' })}>{t('sw.componente_nuevo')}</Button>
-          </div>
-        </>}
+        )}
       </div>
+      {gestiona && (
+        <div className="u-wrap-8 sw-casillas">
+          <Checkbox checked={reemplazar} onChange={setReemplazar} label={t('sw.reemplazar')} />
+          <BotonFichero multiple accept=".json,.xml,.txt,.lock,.toml,.mod,.sum,.spdx,.cdx,.zip,application/zip" icon={<FileUp size={14} />} loading={importar.isPending} onFicheros={f => importar.mutate(f)}>{t('sw.importar_sbom')}</BotonFichero>
+          <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setNuevo({ name: '', component_version: '', purl: '', relation: 'library', scope: 'required', direct: true, license_spdx: '' })}>{t('sw.componente_nuevo')}</Button>
+        </div>
+      )}
       {gestiona && <div className="u-text3-xs">{t('sw.importar_sbom_ayuda')} {t('sw.importar_varios_ayuda')}</div>}
       {arbol.isLoading ? <Spinner /> : a && (
         <>
@@ -352,7 +354,7 @@ function Composicion({ versiones }: { versiones: VersionSw[] }) {
       {nuevo && (
         <Modal open onClose={() => setNuevo(null)} title={t('sw.componente_nuevo')}>
           <div className="u-stack-12">
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               <Input label={t('sw.col_nombre')} value={nuevo.name} onChange={ev => setNuevo({ ...nuevo, name: ev.target.value })} />
               <Input label={t('sw.version')} value={nuevo.component_version} onChange={ev => setNuevo({ ...nuevo, component_version: ev.target.value })} inputClassName="u-mono" />
               <Input label="purl" value={nuevo.purl} placeholder="pkg:npm/lodash@4.17.21" onChange={ev => setNuevo({ ...nuevo, purl: ev.target.value })} inputClassName="u-mono" />
@@ -470,7 +472,7 @@ export function InstanciaModal({ inicial, productId, ciId, onClose, onSaved }: {
           { id: 'historial', label: t('sw.historial_config'), count: det?.config_history?.length },
         ]} />}
         {pestana === 'datos' && <>
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             {!productId && !inicial && (
               <Select label={t('sw.software')} placeholder={false} value={d.product_id} onChange={ev => set('product_id')(ev.target.value)}>
                   <option value="">{t('sw.elige_software')}</option>
@@ -481,9 +483,8 @@ export function InstanciaModal({ inicial, productId, ciId, onClose, onSaved }: {
                 <option value="">{t('sw.sin_maquina')}</option>
                 {(cis.data ?? []).map(c => <option key={c.id} value={c.id}>{c.code ? `${c.code} · ` : ''}{c.name}{c.ip_address ? ` (${c.ip_address})` : ''}</option>)}
               </Select>
-            <div className="sdm-field">
-              <Input label={t('sw.version')} list="sw-versiones" value={d.version} onChange={ev => set('version')(ev.target.value)} inputClassName="u-mono" />
-              <datalist id="sw-versiones">{(versiones.data?.versions ?? []).map(v => <option key={v.id} value={v.version} />)}</datalist></div>
+            <Input label={t('sw.version')} list="sw-versiones" value={d.version} onChange={ev => set('version')(ev.target.value)} inputClassName="u-mono" />
+            <datalist id="sw-versiones">{(versiones.data?.versions ?? []).map(v => <option key={v.id} value={v.version} />)}</datalist>
             <Input label={t('sw.col_nombre')} value={d.name} placeholder={t('sw.nombre_instancia_ph')} onChange={ev => set('name')(ev.target.value)} />
             <Select label={t('sw.entorno')} placeholder={false} value={d.environment} onChange={ev => set('environment')(ev.target.value)}><Opciones valores={meta.data?.environments} catalogo="entorno" /></Select>
             <Select label={t('sw.estado')} placeholder={false} value={d.status} onChange={ev => set('status')(ev.target.value)}><Opciones valores={meta.data?.instance_statuses} catalogo="est_inst" /></Select>
@@ -493,7 +494,7 @@ export function InstanciaModal({ inicial, productId, ciId, onClose, onSaved }: {
             <Input label={t('sw.ruta_configuracion')} value={d.config_path} placeholder="/etc/nginx/nginx.conf" onChange={ev => set('config_path')(ev.target.value)} inputClassName="u-mono" />
           </div>
           <div className="ds-eyebrow">{t('sw.configuracion')}</div>
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <Select label={t('sw.formato_config')} placeholder={false} value={d.config_format} onChange={ev => set('config_format')(ev.target.value)}>
                 <option value="">{t('sw.formato_auto')}</option>
                 {(meta.data?.config_formats ?? []).map(x => <option key={x} value={x}>{e('formato_cfg', x)}</option>)}
@@ -560,7 +561,7 @@ function RelacionesDeInstancia({ instancia, relaciones, onCambio, cis }: { insta
           </li>
         ))}</ul>
       )}
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Select label={t('sw.relacion')} placeholder={false} value={tipo} onChange={ev => setTipo(ev.target.value)}><Opciones valores={meta.data?.relations} catalogo="rel" /></Select>
         <Select label={t('sw.destino')} placeholder={false} value={destino} onChange={ev => setDestino(ev.target.value)}>
             <option value="">{t('sw.elige_destino')}</option>
@@ -571,8 +572,8 @@ function RelacionesDeInstancia({ instancia, relaciones, onCambio, cis }: { insta
               {cis.map(c => <option key={c.id} value={`ci:${c.id}`}>{c.name}</option>)}
             </optgroup>
           </Select>
-        <div><Button icon={<Plus />} disabled={!destino} loading={crear.isPending} onClick={() => crear.mutate()}>{t('sw.anadir_relacion')}</Button></div>
       </div>
+      <div className="u-actions-8"><Button icon={<Plus />} disabled={!destino} loading={crear.isPending} onClick={() => crear.mutate()}>{t('sw.anadir_relacion')}</Button></div>
     </div>
   )
 }
@@ -620,14 +621,14 @@ function Licencias({ producto, licencias }: { producto: ProductoSw; licencias: {
         </TablaSimple>
       )}
       {gestiona && (
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Select label={t('sw.vincular_licencia')} placeholder={false} value={elegida} onChange={ev => setElegida(ev.target.value)}>
               <option value="">{t('sw.elige_licencia')}</option>
               {(todas.data ?? []).filter(l => !ya.has(l.id)).map(l => <option key={l.id} value={l.id}>{l.name}{l.version ? ` ${l.version}` : ''}</option>)}
             </Select>
-          <div><Button icon={<Link2 />} disabled={!elegida} loading={vincular.isPending} onClick={() => vincular.mutate()}>{t('sw.vincular')}</Button></div>
         </div>
       )}
+      {gestiona && <div className="u-actions-8"><Button icon={<Link2 />} disabled={!elegida} loading={vincular.isPending} onClick={() => vincular.mutate()}>{t('sw.vincular')}</Button></div>}
     </div>
   )
 }
@@ -684,7 +685,7 @@ function LineasBase({ producto, lineas }: { producto: ProductoSw; lineas: LineaB
       {form && (
         <Modal open size="lg" onClose={() => setForm(null)} title={form.id ? t('sw.linea_base_editar') : t('sw.linea_base_nueva')}>
           <div className="u-stack-12">
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               <Input label={t('sw.col_nombre')} value={form.name} onChange={ev => setForm({ ...form, name: ev.target.value })} />
               <Select label={t('sw.entorno')} placeholder={false} value={form.environment} onChange={ev => setForm({ ...form, environment: ev.target.value })}>
                   <Opciones valores={meta.data?.environments} catalogo="entorno" todos={t('sw.todos')} /></Select>

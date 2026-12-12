@@ -52,8 +52,8 @@ export default function ModalPegarTranscripcion({ onClose, onCreada }: Props) {
 
   return (
     <Modal open size="lg" title={t('reuniones.pegar.titulo')} subtitle={t('reuniones.pegar.subtitulo')} onClose={onClose}>
-      <div className="reu-form">
-        <Input className="u-col-full" label={t('reuniones.campo.titulo')} required value={titulo} onChange={e => setTitulo(e.target.value)} />
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" label={t('reuniones.campo.titulo')} required value={titulo} onChange={e => setTitulo(e.target.value)} />
         <Select label={t('reuniones.campo.plataforma')} value={plataforma} onChange={e => setPlataforma(e.target.value)} placeholder={false}
           options={PLATAFORMAS.map(p => ({ value: p, label: t(`reuniones.plataforma.${p}`) }))} />
         <Input label={t('reuniones.campo.fecha')} type="date" value={fecha} onChange={e => setFecha(e.target.value)} />
@@ -63,21 +63,21 @@ export default function ModalPegarTranscripcion({ onClose, onCreada }: Props) {
         <FormField label={t('reuniones.campo.cliente')}>
           <ClientSelect value={cliente} onChange={id => setCliente(id)} />
         </FormField>
-        <Input className="u-col-full" label={t('reuniones.pegar.asistentes')} hint={t('reuniones.pegar.asistentes_ayuda')}
+        <Input className="ui-rejilla-campos__ancho" label={t('reuniones.pegar.asistentes')} hint={t('reuniones.pegar.asistentes_ayuda')}
           value={asistentes} onChange={e => setAsistentes(e.target.value)} />
-        <div className="u-col-full">
+        <div className="ui-rejilla-campos__ancho">
           <FormField label={t('reuniones.pegar.transcripcion')} required hint={t('reuniones.pegar.transcripcion_ayuda')}>
             <Textarea rows={12} value={texto} onChange={e => setTexto(e.target.value)} inputClassName="reu-textarea" />
           </FormField>
         </div>
-        <PieDeModal className="u-col-full">
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Sparkles />} loading={crear.isPending} disabled={!titulo.trim() || !texto.trim()}
-            onClick={() => crear.mutate()}>
-            {t('reuniones.pegar.procesar')}
-          </Button>
-        </PieDeModal>
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button icon={<Sparkles />} loading={crear.isPending} disabled={!titulo.trim() || !texto.trim()}
+          onClick={() => crear.mutate()}>
+          {t('reuniones.pegar.procesar')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

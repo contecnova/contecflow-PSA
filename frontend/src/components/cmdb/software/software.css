@@ -26,7 +26,6 @@ ul.sw-incumplimientos { list-style: none; display: flex; flex-direction: column;
 .sw-aviso-config > svg { flex: none; margin-top: var(--space-0-5); }
 .sw-aviso-config--warning { background: var(--warning-bg); border: 1px solid var(--warning-border); }
 .sw-aviso-config--warning > svg { color: var(--warning); }
-.sw-campo-ancho { grid-column: 1 / -1; }
 .sw-version-desconocida { font-style: italic; color: var(--text-3); }
 
 /* Árbol de dependencias */

@@ -3,7 +3,7 @@
  * Reemplaza todos los alert() del sistema
  * Uso: const toast = useToast(); toast.success('Guardado'); toast.error('Error')
  */
-import { createContext, useContext, useState, useCallback, useRef, useEffect } from 'react'
+import { createContext, useContext, useState, useCallback, useRef, useEffect, useMemo } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { X } from 'lucide-react'
 import IconButton from '../components/ui/IconButton'
@@ -98,12 +98,15 @@ export function ToastProvider({ children }: ToastProviderProps) {
     add('error', msg, 6000)
   }), [add, t, errorDelServidor])
 
-  const toast: ToastApi = {
+  // Identidad estable: quien tenga `toast` en las dependencias de un efecto no
+  // debe volver a ejecutarlo porque se pinte un aviso (eso hacía bucles: error →
+  // aviso → nuevo `toast` → efecto otra vez → error…).
+  const toast: ToastApi = useMemo(() => ({
     success: (msg, d) => add('success', msg, d),
     error:   (msg, d) => add('error',   msg, d || 6000),
     warning: (msg, d) => add('warning', msg, d),
     info:    (msg, d) => add('info',    msg, d),
-  }
+  }), [add])
 
 
   return (

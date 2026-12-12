@@ -54,7 +54,7 @@ export default function ConfigAgenteAutonomo() {
       <GrupoDeOpciones name="sdm-modo" leyenda={t('sd_mercado.modo_titulo')} valor={form.mode}
         onChange={m => set({ mode: m as typeof form.mode })}
         opciones={form.modes.map(m => ({ valor: m, titulo: etiquetaCodigo(t, 'sd_mercado.modo', m), ayuda: t(`sd_mercado.modo_desc_${m}`) }))} />
-      <div className="sdm-form">
+      <div className="ui-rejilla-campos">
         <Input label={t('sd_mercado.umbral_resolver')} type="number" min={0} max={1} step={0.05} value={form.resolve_threshold ?? ''} onChange={e => set({ resolve_threshold: e.target.value === '' ? null : Number(e.target.value) })} />
         <Input label={t('sd_mercado.umbral_sugerir')} type="number" min={0} max={1} step={0.05} value={form.suggest_threshold ?? ''} onChange={e => set({ suggest_threshold: e.target.value === '' ? null : Number(e.target.value) })} />
       </div>

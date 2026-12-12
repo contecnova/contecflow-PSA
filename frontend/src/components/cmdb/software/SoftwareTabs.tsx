@@ -106,7 +106,7 @@ export function SoftwareTab() {
           <Button size="sm" variant="ghost" icon={<Download />} loading={exportar.isPending} onClick={() => exportar.mutate()}>{t('sw.exportar_inventario')}</Button>
         </div>}>
         <div className="u-stack-12">
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <Buscador label={t('sw.buscar')} value={q} placeholder={t('sw.buscar_ph')} onChange={setQ} />
             <Select label={t('sw.categoria')} placeholder={false} value={categoria} onChange={ev => setCategoria(ev.target.value)}>
                 <Opciones valores={meta.data?.categories} catalogo="cat" todos={t('sw.todas')} /></Select>
@@ -225,11 +225,13 @@ export function DondeSeUsaTab() {
   return (
     <div className="u-stack-20">
       <Section title={t('sw.donde_titulo')} subtitle={t('sw.donde_desc')}>
-        <form className="sdm-form" onSubmit={buscar}>
-          <Input label={t('sw.buscar')} value={texto} placeholder={t('sw.donde_ph')} onChange={ev => setTexto(ev.target.value)} />
-          <Select label={t('sw.entorno')} placeholder={false} value={entorno} onChange={ev => setEntorno(ev.target.value)}>
-              <Opciones valores={meta.data?.environments} catalogo="entorno" todos={t('sw.todos')} /></Select>
-          <div><Button type="submit" icon={<Search />} disabled={texto.trim().length < 2} loading={isFetching}>{t('sw.buscar')}</Button></div>
+        <form onSubmit={buscar}>
+          <div className="ui-rejilla-campos">
+            <Input label={t('sw.buscar')} value={texto} placeholder={t('sw.donde_ph')} onChange={ev => setTexto(ev.target.value)} />
+            <Select label={t('sw.entorno')} placeholder={false} value={entorno} onChange={ev => setEntorno(ev.target.value)}>
+                <Opciones valores={meta.data?.environments} catalogo="entorno" todos={t('sw.todos')} /></Select>
+          </div>
+          <div className="u-actions-8"><Button type="submit" icon={<Search />} disabled={texto.trim().length < 2} loading={isFetching}>{t('sw.buscar')}</Button></div>
         </form>
       </Section>
       {!consulta ? <EmptyState icon={<Search />} title={t('sw.donde_vacio')} description={t('sw.donde_ejemplos')} />
@@ -333,7 +335,7 @@ export function PorMaquinaTab() {
   return (
     <div className="u-stack-20">
       <Section title={t('sw.maquina_titulo')} subtitle={t('sw.maquina_desc')}>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Buscador label={t('sw.filtrar_ci')} value={filtro} onChange={setFiltro} placeholder={t('sw.filtrar_ci_ph')} />
           <Select label={t('sw.maquina')} placeholder={false} value={ciId} onChange={ev => { setCiId(ev.target.value); setVerGrafo(false) }}>
               <option value="">{t('sw.elige_ci')}</option>
@@ -528,7 +530,7 @@ export function VulnerabilidadesTab() {
         </div>}>
         <div className="u-stack-12">
           {gestiona && <div className="u-text3-xs">{t('sw.importar_avisos_ayuda')}</div>}
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <Input label={t('sw.buscar')} value={q} placeholder={t('sw.hallazgos_ph')} onChange={ev => setQ(ev.target.value)} />
             <Select label={t('sw.estado')} placeholder={false} value={estado} onChange={ev => setEstado(ev.target.value)}>
                 <option value={ESTADOS_ABIERTOS}>{t('sw.abiertos')}</option>
@@ -542,10 +544,10 @@ export function VulnerabilidadesTab() {
                 <option value="true">{t('sw.posible_solo')}</option>
                 <option value="false">{t('sw.posible_confirmados')}</option>
               </Select>
-            <div className="u-wrap-10 sw-casillas">
-              <Checkbox checked={kev} onChange={setKev} label={t('sw.solo_kev')} />
-              <Checkbox checked={fueraSla} onChange={setFueraSla} label={t('sw.solo_fuera_sla')} />
-            </div>
+          </div>
+          <div className="u-wrap-10 sw-casillas">
+            <Checkbox checked={kev} onChange={setKev} label={t('sw.solo_kev')} />
+            <Checkbox checked={fueraSla} onChange={setFueraSla} label={t('sw.solo_fuera_sla')} />
           </div>
           {hallazgos.isLoading ? <Spinner /> : items.length === 0 ? <EmptyState icon={<ShieldCheck />} title={t('sw.sin_hallazgos')} /> : (
             <TablaHallazgos hallazgos={items} onAbrir={h => setAbierto(h.id)} />

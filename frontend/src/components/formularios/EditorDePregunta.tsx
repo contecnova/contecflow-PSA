@@ -63,7 +63,7 @@ export function EditorDePregunta({ pregunta: p, onChange, idioma, catalogo, camp
   const puntuable = !sencillo && (catalogo?.puntuables ?? []).includes(tipo)
   return (
     <div className="u-stack-12">
-      <div className="frm-rejilla">
+      <div className="ui-rejilla-campos">
         <Input label={t('frm.clave')} value={p.clave} disabled={disabled} maxLength={80}
           error={!CLAVE_VALIDA.test(p.clave) ? t('frm.clave_no_valida') : claveRepetida ? t('frm.clave_repetida') : undefined}
           hint={t('frm.clave_ayuda')} onChange={e => set({ clave: e.target.value })} />
@@ -108,7 +108,7 @@ export function EditorDePregunta({ pregunta: p, onChange, idioma, catalogo, camp
               {t('frm.opcion_anadir')}</Button></div>)}
         </div>
       )}
-      <div className="frm-rejilla">
+      <div className="ui-rejilla-campos">
         {tipo === 'escala' && (<>
           <Input label={t('frm.escala_min')} type="number" value={p.escala?.min ?? ''} disabled={disabled}
             onChange={e => set({ escala: { ...(p.escala ?? {}), min: num(e.target.value) ?? undefined } })} />
@@ -148,17 +148,19 @@ export function EditorDePregunta({ pregunta: p, onChange, idioma, catalogo, camp
           {!sencillo && <Checkbox label={t('frm.permite_na')} checked={p.permite_na !== false} disabled={disabled}
             onChange={m => set({ permite_na: m })} />}
         </div>)}
-      {tipo !== 'instruccion' && !sencillo && (
-        <div className="frm-rejilla">
+      {tipo !== 'instruccion' && !sencillo && (<>
+        <div className="ui-rejilla-campos">
           <Select label={t('frm.evidencia')} value={p.evidencia || 'ninguna'} disabled={disabled} placeholder={false}
             onChange={e => set({ evidencia: e.target.value })}
             options={(catalogo?.evidencias ?? ['ninguna']).map(x => ({ value: x, label: t(`frm.evidencia_${x}`) }))} />
-          {(p.evidencia ?? 'ninguna') !== 'ninguna' && (
-            <Checkbox label={t('frm.evidencia_solo_si_falla')} checked={p.evidencia_solo_si_falla !== false} disabled={disabled}
-              onChange={m => set({ evidencia_solo_si_falla: m })} />)}
           <Input label={t('frm.control')} value={p.control_clave_comun ?? ''} maxLength={80} disabled={disabled}
             hint={t('frm.control_ayuda')} onChange={e => set({ control_clave_comun: e.target.value || null })} />
-        </div>)}
+        </div>
+        {/* La casilla va debajo: dentro de la rejilla se pegaría arriba, a la altura de las etiquetas. */}
+        {(p.evidencia ?? 'ninguna') !== 'ninguna' && (
+          <Checkbox label={t('frm.evidencia_solo_si_falla')} checked={p.evidencia_solo_si_falla !== false} disabled={disabled}
+            onChange={m => set({ evidencia_solo_si_falla: m })} />)}
+      </>)}
       {!sencillo && <ImagenDelEstandar valor={typeof p.imagen_document_id === 'string' ? p.imagen_document_id : null} disabled={disabled}
         onChange={id => set({ imagen_document_id: id })} />}
       {tipo !== 'instruccion' && !sencillo && (
@@ -194,7 +196,7 @@ export function EditorDeSeccion({ seccion: s, onChange, idioma, campos, clavesUs
   const repetida = clavesUsadas.filter(c => c === s.clave).length > 1
   return (
     <div className="u-stack-12">
-      <div className="frm-rejilla">
+      <div className="ui-rejilla-campos">
         <Input label={t('frm.clave')} value={s.clave} maxLength={80} disabled={disabled}
           error={!CLAVE_VALIDA.test(s.clave) ? t('frm.clave_no_valida') : repetida ? t('frm.clave_repetida') : undefined}
           onChange={e => set({ clave: e.target.value })} />

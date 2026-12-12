@@ -46,7 +46,7 @@ export default function ModalPreferencias({ onClose }: { onClose: () => void }) 
   return (
     <Modal open title={t('reuniones.preferencias.titulo')} subtitle={t('reuniones.preferencias.subtitulo')} onClose={onClose}>
       {isLoading || !borrador ? <Spinner /> : (
-        <div className="reu-form reu-form--una">
+        <div className="reu-form">
           <Switch checked={borrador.collect_teams} disabled={!disp.teams} onChange={v => cambiar('collect_teams', v)}
             label={t('reuniones.preferencias.recoger_teams')}
             ayuda={disp.teams ? t('reuniones.preferencias.recoger_teams_ayuda') : t('reuniones.preferencias.no_disponible')} />

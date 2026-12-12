@@ -124,7 +124,7 @@ export default function FichaDePlantilla({ id, versionId, onVersion, onVolver, o
 /** Nombres en los tres idiomas (es obligatorio). */
 export function CamposDeNombres({ valor, onChange, etiqueta }: { valor: Textos; onChange: (v: Textos) => void; etiqueta: string }) {
   return (
-    <div className="frm-rejilla">
+    <div className="ui-rejilla-campos">
       {IDIOMAS_FRM.map(i => (
         <Input key={i} label={`${etiqueta} (${i.toUpperCase()})`} required={i === 'es'} value={valor[i] ?? ''} maxLength={300}
           onChange={e => onChange({ ...valor, [i]: e.target.value })} />))}
@@ -207,7 +207,7 @@ function ModalComparar({ plantilla: p, onClose }: { plantilla: PlantillaConVersi
   return (
     <Modal open title={t('frm.comparar')} onClose={onClose} size="lg">
       <div className="u-stack-12">
-        <div className="frm-rejilla">
+        <div className="ui-rejilla-campos">
           <SelectRico label={t('frm.antes')} valor={a} onChange={setA} opciones={opciones} />
           <SelectRico label={t('frm.despues')} valor={b} onChange={setB} opciones={opciones} />
         </div>

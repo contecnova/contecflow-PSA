@@ -128,7 +128,7 @@ export default function Superficies() {
           {gestiona && agrupar === 'none' && <Button size="sm" variant="secondary" icon={<ShieldCheck />} disabled={nElegidos === 0} onClick={() => setControl(true)}>{t('swr.control_sobre', { n: nElegidos })}</Button>}
         </div>}>
         <div className="u-stack-12">
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             <Buscador label={t('swr.buscar')} value={q} placeholder={t('swr.buscar_ph')} onChange={v => cambia(setQ)(v)} />
             <Select label={t('swr.superficie')} placeholder={false} value={superficie} onChange={ev => cambia(setSuperficie)(ev.target.value)}>
                 <option value="">{t('swr.todas')}</option>
@@ -141,8 +141,8 @@ export default function Superficies() {
                 <option value="">{t('swr.todos')}</option>
                 {(metaSw.data?.finding_statuses ?? []).map(s => <option key={s} value={s}>{es('estado', s)}</option>)}
               </Select>
-            <div className="u-wrap-10 sw-casillas"><Checkbox checked={kev} onChange={cambia(setKev)} label={t('swr.solo_kev')} /></div>
           </div>
+          <div className="u-wrap-10 sw-casillas"><Checkbox checked={kev} onChange={cambia(setKev)} label={t('swr.solo_kev')} /></div>
           <div className="u-wrap-8">
             <Segmentado aria-label={t('swr.agrupar')} valor={agrupar} onChange={v => cambia(setAgrupar)(v as Agrupacion)}
               opciones={(['none', 'cve', 'asset'] as const).map(g => ({ valor: g, etiqueta: t(`swr.agrupar_${g}`) }))} />

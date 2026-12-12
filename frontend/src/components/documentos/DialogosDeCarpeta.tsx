@@ -71,7 +71,7 @@ export function ModalDeCarpeta({ carpeta, padreId, onClose, onHecho }: {
         <Input label={t('documentos.nombre')} required value={f.nombre} maxLength={255} autoFocus
           onChange={e => poner('nombre', e.target.value)} />
         {carpeta?.protegida && <Aviso tono="info">{t('documentos.carpeta_protegida_ayuda')}</Aviso>}
-        <div className="doc-rejilla-2">
+        <div className="ui-rejilla-campos">
           <Select label={t('documentos.tipo_por_defecto')} value={f.tipo_por_defecto_id ?? ''} placeholder={false}
             onChange={e => poner('tipo_por_defecto_id', e.target.value || null)}
             options={[{ value: '', label: t('documentos.el_de_la_categoria') }, ...tipos.map(x => ({ value: x.id, label: nombreDeTipo(x, lang) }))]} />
@@ -192,7 +192,7 @@ export function ListaDeConcesiones({ concesiones, cargando, onConceder, onQuitar
         <div className="u-stack-12">
           <Segmentado aria-label={t('documentos.tipo_de_sujeto')} valor={tipo} onChange={v => { setTipo(v as TipoDeSujeto); setValor('') }}
             opciones={(['user_id', 'role', 'department', 'team'] as TipoDeSujeto[]).map(s => ({ valor: s, etiqueta: t(`documentos.sujeto_${s}`) }))} />
-          <div className="doc-rejilla-2">
+          <div className="ui-rejilla-campos">
             {tipo === 'user_id' && <UserSelect label={t('documentos.persona')} value={valor} onChange={id => setValor(id)} />}
             {tipo === 'role' && (
               <Select label={t('documentos.rol')} value={valor} onChange={e => setValor(e.target.value)} placeholder={t('documentos.elige_rol')}

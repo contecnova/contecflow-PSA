@@ -222,7 +222,7 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
   return (
     <Modal open onClose={onClose} size="lg" title={t('projecttemplates.nueva_plantilla_desde_cero')}>
       <div className="u-stack-16">
-        <div className="ptpl-campos ptpl-campos--4">
+        <div className="ui-rejilla-campos">
           <Input label={t('plantillas_ui.nombre_req')} value={form.name} onChange={set('name')} />
           <Select label={t('plantillas_ui.tipo')} value={form.project_type} onChange={set('project_type')}
             options={tiposDeProyecto.opciones} />
@@ -238,7 +238,7 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
               {form.phases.map((ph, i) => <StatusBadge key={`${ph.name}-${i}`} kind="accent" caps={false}>{ph.name}</StatusBadge>)}
             </div>
           )}
-          <div className="ptpl-campos ptpl-campos--4">
+          <div className="ui-rejilla-campos">
             <Input label={t('plantillas_ui.nombre_fase')} value={phase.name} onChange={e => setPhase(f => ({ ...f, name: e.target.value }))} />
             <Input label={t('projecttemplates.descripcion_fase')} value={phase.description} onChange={e => setPhase(f => ({ ...f, description: e.target.value }))} />
             <Input label={t('plantillas_ui.semanas')} type="number" value={phase.estimated_weeks} onChange={e => setPhase(f => ({ ...f, estimated_weeks: e.target.value }))} />
@@ -267,7 +267,7 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
               {form.risks.map((rk, i) => <StatusBadge key={`${rk.title}-${i}`} kind="warning" caps={false}>{rk.title}</StatusBadge>)}
             </div>
           )}
-          <div className="ptpl-campos ptpl-campos--riesgo">
+          <div className="ui-rejilla-campos">
             <Input label={t('projecttemplates.titulo_riesgo')} value={risk.title} onChange={e => setRisk(f => ({ ...f, title: e.target.value }))} />
             <Input label={t('projecttemplates.categoria')} value={risk.category} onChange={e => setRisk(f => ({ ...f, category: e.target.value }))} />
             <Select label={t('plantillas_ui.probabilidad')} value={risk.probability} onChange={e => setRisk(f => ({ ...f, probability: e.target.value }))} options={[
@@ -295,7 +295,7 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
               {form.deliverables.map((dl, i) => <StatusBadge key={`${dl.name}-${i}`} kind="accent" caps={false}>{dl.name}</StatusBadge>)}
             </div>
           )}
-          <div className="ptpl-campos ptpl-campos--4">
+          <div className="ui-rejilla-campos">
             <Input label={t('plantillas_ui.nombre')} value={deliverable.name} onChange={e => setDeliverable(f => ({ ...f, name: e.target.value }))} />
             <Input label={t('plantillas_ui.formato')} value={deliverable.format} onChange={e => setDeliverable(f => ({ ...f, format: e.target.value }))} />
             <Input label={t('plantillas_ui.semana')} type="number" value={deliverable.week_offset} onChange={e => setDeliverable(f => ({ ...f, week_offset: e.target.value }))} />

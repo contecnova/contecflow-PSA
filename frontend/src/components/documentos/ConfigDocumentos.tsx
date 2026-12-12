@@ -224,7 +224,7 @@ function AjustesDeEmpresa() {
     <Section title={<><Settings2 size={16} aria-hidden="true" /> {t('documentos.cfg_ajustes')}</>} subtitle={t('documentos.cfg_ajustes_ayuda')}>
       {isLoading ? <Cargando compacto /> : isError || !ajustes.length ? <Aviso tono="info">{t('documentos.cfg_ajustes_no_disponibles')}</Aviso> : (
         <div className="u-stack-12">
-          <div className="doc-rejilla-2">{ajustes.map(campo)}</div>
+          <div className="ui-rejilla-campos">{ajustes.map(campo)}</div>
           {!puedeEscribir && <p className="doc-ayuda">{t('documentos.cfg_solo_direccion')}</p>}
           {puedeEscribir && <div><Button onClick={() => guardar.mutate()} loading={guardar.isPending}>{t('documentos.guardar')}</Button></div>}
         </div>
@@ -308,7 +308,7 @@ function EditorDeTipo({ tipo, onClose }: { tipo: TipoDocumental | null; onClose:
     <Modal open onClose={onClose} size="lg" cambiosSinGuardar={cambiado}
       title={tipo ? t('documentos.editar_tipo', { nombre: f.nombres.es || tipo.clave }) : t('documentos.nuevo_tipo')}>
       <div className="u-stack-16">
-        <div className="doc-rejilla-2">
+        <div className="ui-rejilla-campos">
           <Input label={t('documentos.clave')} required value={f.clave} disabled={!!tipo} maxLength={60} hint={t('documentos.clave_ayuda')}
             onChange={e => poner('clave', e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} />
           <Input label={t('documentos.orden')} type="number" value={f.orden} onChange={e => poner('orden', Number(e.target.value) || 0)} />
@@ -325,7 +325,7 @@ function EditorDeTipo({ tipo, onClose }: { tipo: TipoDocumental | null; onClose:
         <Card tamano="compacto">
           <div className="u-stack-12">
             <h3 className="doc-subtitulo">{t('documentos.politicas')}</h3>
-            <div className="doc-rejilla-2">
+            <div className="ui-rejilla-campos">
               <Select label={t('documentos.clasificacion_minima')} value={f.clasificacion_minima ?? ''} placeholder={t('documentos.sin_minima')}
                 onChange={e => poner('clasificacion_minima', (e.target.value || null) as Clasificacion | null)}
                 options={CLASIFICACIONES.map(c => ({ value: c, label: etiquetaClasificacion(t as Traductor, c) }))} />
@@ -359,7 +359,7 @@ function EditorDeTipo({ tipo, onClose }: { tipo: TipoDocumental | null; onClose:
                       onClick={() => poner('campos', f.campos.filter((_x, j) => j !== i))}><X /></IconButton>
                   </AccionesDeFila>
                 </div>
-                <div className="doc-rejilla-2">
+                <div className="ui-rejilla-campos">
                   <Input label={t('documentos.clave')} required value={c.clave} maxLength={60}
                     onChange={e => ponerCampo(i, { clave: e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') })} />
                   <Select label={t('documentos.tipo_de_campo')} value={c.tipo} placeholder={false} onChange={e => ponerCampo(i, { tipo: e.target.value as TipoDeCampo })}

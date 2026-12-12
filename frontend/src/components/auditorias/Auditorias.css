@@ -13,13 +13,6 @@
   }
 }
 
-.aud-rejilla {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-3);
-  align-items: end;
-}
-
 .aud-firma {
   display: block;
   width: 100%;

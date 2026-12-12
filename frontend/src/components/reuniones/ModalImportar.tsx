@@ -48,7 +48,7 @@ export default function ModalImportar({ onClose, onCreada, disponibles }: Props)
 
   return (
     <Modal open title={t('reuniones.importar.titulo')} subtitle={t('reuniones.importar.subtitulo')} onClose={onClose}>
-      <div className="reu-form reu-form--una">
+      <div className="reu-form">
         <Segmentado aria-label={t('reuniones.campo.plataforma')} valor={plataforma} onChange={v => setPlataforma(v as PlataformaImportable)}
           opciones={opciones.map(o => ({ ...o, disabled: disponibles ? disponibles[o.valor] === false : false }))} />
         {disponibles && Object.values(disponibles).some(v => v === false) && (

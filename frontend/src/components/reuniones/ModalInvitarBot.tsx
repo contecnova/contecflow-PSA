@@ -44,7 +44,7 @@ export default function ModalInvitarBot({ onClose, onCreada }: Props) {
 
   return (
     <Modal open title={t('reuniones.bot.titulo')} subtitle={t('reuniones.bot.subtitulo')} onClose={onClose}>
-      <div className="reu-form reu-form--una">
+      <div className="reu-form">
         <Input label={t('reuniones.bot.url')} required value={url} onChange={e => setUrl(e.target.value)}
           placeholder="https://" hint={t('reuniones.bot.url_ayuda')} />
         <Input label={t('reuniones.campo.titulo')} value={titulo} onChange={e => setTitulo(e.target.value)} />

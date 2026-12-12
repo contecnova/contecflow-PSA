@@ -61,7 +61,7 @@ export default function ConfigPir() {
     <div className="u-stack-16">
       <Card>
         <h3 className="pir-bloque__titulo"><Clock size={16} aria-hidden />{t('pir.cfg_plazos')}</h3>
-        <div className="pir-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('pir.cfg_dias_cambio')} type="number" min={0} max={365} value={form.dias_cambio}
             onChange={e => set('dias_cambio', entero(e.target.value))} />
           <Input label={t('pir.cfg_dias_proyecto')} type="number" min={0} max={365} value={form.dias_proyecto}
@@ -69,7 +69,7 @@ export default function ConfigPir() {
           <Input label={t('pir.cfg_aviso')} type="number" min={0} max={365} value={form.aviso_dias_antes}
             onChange={e => set('aviso_dias_antes', entero(e.target.value))} />
         </div>
-        <div className="pir-rejilla">
+        <div className="ui-rejilla-campos">
           <div className="u-stack-6"><span className="pir-apagado">{t('pir.cfg_momento_cambio')}</span>
             <Segmentado aria-label={t('pir.cfg_momento_cambio')} valor={form.momento_cambio} onChange={v => set('momento_cambio', v as Config['momento_cambio'])}
               opciones={[{ valor: 'implantacion', etiqueta: t('pir.motivo_implantacion') }, { valor: 'cierre', etiqueta: t('pir.motivo_cierre') }]} /></div>
@@ -202,11 +202,12 @@ function EditorDePlantilla({ plantilla, onClose }: { plantilla: PlantillaPir | n
     <Modal open title={plantilla ? t('pir.cfg_editar', { nombre: plantilla.nombre }) : t('pir.cfg_nueva_plantilla')} onClose={onClose} size="lg"
       cambiosSinGuardar={cambiado}>
       <div className="u-stack-12">
-        <div className="pir-rejilla">
+        {/* El ámbito va fuera de la rejilla: no es un campo del kit y decide qué «tipo» se pide. */}
+        <div className="u-stack-6"><span className="pir-apagado">{t('pir.ambito')}</span>
+          <Segmentado aria-label={t('pir.ambito')} valor={f.ambito ?? 'change'} onChange={v => { set('ambito', v as OrigenPir); set('tipo', null) }}
+            opciones={[{ valor: 'change', etiqueta: t('pir.origen_change') }, { valor: 'project', etiqueta: t('pir.origen_project') }]} /></div>
+        <div className="ui-rejilla-campos">
           <Input label={t('pir.cfg_nombre')} value={f.nombre ?? ''} onChange={e => set('nombre', e.target.value)} />
-          <div className="u-stack-6"><span className="pir-apagado">{t('pir.ambito')}</span>
-            <Segmentado aria-label={t('pir.ambito')} valor={f.ambito ?? 'change'} onChange={v => { set('ambito', v as OrigenPir); set('tipo', null) }}
-              opciones={[{ valor: 'change', etiqueta: t('pir.origen_change') }, { valor: 'project', etiqueta: t('pir.origen_project') }]} /></div>
           {f.ambito === 'change' ? (
             <SelectRico label={t('pir.tipo')} valor={f.tipo ?? ''} onChange={v => set('tipo', v || null)}
               opciones={[{ valor: '', etiqueta: t('pir.cualquiera') }, ...TIPOS_DE_CAMBIO.map(x => ({ valor: x, etiqueta: t(`pir.tipo_cambio_${x}`) }))]} />

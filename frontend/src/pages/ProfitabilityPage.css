@@ -154,12 +154,6 @@
   padding-top: var(--space-3);
   font-size: var(--text-sm);
 }
-.prof-nuevo-hito__campos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-3);
-  align-items: end;
-}
 
 /* ── Evolución del margen (17-11-2026) ───────────────────────────────────── */
 .prof-evo__filtro {

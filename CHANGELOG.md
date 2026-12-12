@@ -4,6 +4,20 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 12-12-2026 — Formularios alineados en todo el producto y fin del bucle de avisos
+
+- **Rejilla de campos del kit** (`.ui-rejilla-campos`, `components/ui/index.css`): cada campo ocupa 4 filas (etiqueta,
+  control, ayuda, error) con subgrid, así que etiquetas, cajas, casillas e interruptores quedan a la misma altura
+  aunque una etiqueta ocupe dos líneas. Sustituye a las rejillas propias con `auto-fit` + `align-items: end` de
+  documentos, auditorías, formularios, PIR, presupuestos, reuniones, aprobaciones, BI, cuaderno, CMDB, software,
+  service desk y plantillas de proyecto; los botones pasan a un pie debajo. IA → «Por función» lleva el nombre de la
+  función en su propia celda. En móvil la casilla y el interruptor ya no se estiran (`ui/Opciones.css`).
+  Vigilante: `src/__tests__/rejillaDeCamposDelKit.test.ts` (excepción con motivo: `.pir-fila-editable`).
+- **Avisos con identidad estable** (`context/ToastContext.tsx`): `useToast()` devolvía un objeto nuevo en cada aviso;
+  los efectos que lo tenían en sus dependencias se repetían. En el cuaderno, abrir una página borrada pedía la página
+  en bucle (404 → aviso → otra vez) hasta el 429 y la pantalla quedaba bloqueada. Ahora el objeto es estable y el
+  editor suelta la página si ya no existe. Vigilante: `src/__tests__/toastIdentidadEstable.test.tsx`.
+
 ## 12-12-2026 — PENDIENTE 72 (cierre): la mitad de JS antes de pintar
 
 El chunk de entrada del frontend (`assets/index-*.js`, lo que se descarga y ejecuta antes de pintar) baja de

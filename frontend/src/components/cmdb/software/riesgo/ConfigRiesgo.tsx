@@ -86,7 +86,7 @@ export default function ConfigRiesgo() {
           <div className="u-stack-12">
             <div className="ds-eyebrow">{t('swr.cfg_pesos')}</div>
             <div className="u-text3-xs">{t('swr.cfg_pesos_ayuda')}</div>
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               {FACTORES.map(f => numero(e('factor', f), b.weights[f], v => setEn('weights', f, num(v)), { min: 0, max: 1, step: 0.01 }))}
             </div>
             <div className={`swr-suma${pesosBien ? '' : ' swr-suma--mal'}`} role={pesosBien ? undefined : 'alert'}>
@@ -98,7 +98,7 @@ export default function ConfigRiesgo() {
           <div className="u-stack-12">
             <div className="ds-eyebrow">{t('swr.cfg_saturacion')}</div>
             <div className="u-text3-xs">{t('swr.cfg_saturacion_ayuda')}</div>
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               {FACTORES.map(f => numero(e('factor', f), b.saturation[f], v => setEn('saturation', f, num(v)), { min: 0, step: 0.5, error: b.saturation[f] > 0 ? undefined : t('swr.cfg_mayor_que_cero') }))}
             </div>
           </div>
@@ -106,7 +106,7 @@ export default function ConfigRiesgo() {
           <div className="u-stack-12">
             <div className="ds-eyebrow">{t('swr.cfg_multiplicadores')}</div>
             <div className="u-text3-xs">{t('swr.cfg_multiplicadores_ayuda')}</div>
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               {(['internet', 'internal', 'isolated'] as const).map(k => numero(t('swr.cfg_expo', { valor: e('exposicion', k) }), b.exposure[k], v => setEn('exposure', k, num(v)), { min: 0, max: 1, step: 0.05 }))}
               {(['critical', 'high', 'medium', 'low'] as const).map(k => numero(t('swr.cfg_criticidad', { valor: e('nivel', k) }), b.criticality[k], v => setEn('criticality', k, num(v)), { min: 0, max: 1, step: 0.05 }))}
             </div>
@@ -114,7 +114,7 @@ export default function ConfigRiesgo() {
 
           <div className="u-stack-12">
             <div className="ds-eyebrow">{t('swr.cfg_explotacion')}</div>
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               {numero(t('swr.cfg_w_kev'), b.exploit.w_kev, v => setEn('exploit', 'w_kev', num(v)), { min: 0, step: 0.1 })}
               {numero(t('swr.cfg_w_epss'), b.exploit.w_epss, v => setEn('exploit', 'w_epss', num(v)), { min: 0, step: 0.1 })}
               {numero(t('swr.cfg_w_attempts'), b.exploit.w_attempts, v => setEn('exploit', 'w_attempts', num(v)), { min: 0, step: 0.1 })}
@@ -126,7 +126,7 @@ export default function ConfigRiesgo() {
 
           <div className="u-stack-12">
             <div className="ds-eyebrow">{t('swr.cfg_impacto_objetivo')}</div>
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               {numero(t('swr.cfg_high_from'), b.impact_ranges.high_from, v => setEn('impact_ranges', 'high_from', num(v)), { min: 0, max: 100, step: 1, error: rangosMal ? t('err_srv.swr_rangos_de_impacto') : undefined })}
               {numero(t('swr.cfg_medium_from'), b.impact_ranges.medium_from, v => setEn('impact_ranges', 'medium_from', num(v)), { min: 0, max: 100, step: 1 })}
               {numero(t('swr.objetivo'), b.target, v => set('target', num(v)), { min: 0, max: 100, step: 1, hint: t('swr.cfg_objetivo_ayuda'), error: objetivoMal ? t('err_srv.swr_objetivo_no_valido') : campos.de('target') })}
@@ -139,7 +139,7 @@ export default function ConfigRiesgo() {
       <Section title={t('swr.cfg_avisos')} subtitle={t('swr.cfg_avisos_desc')}>
         <div className="u-stack-12">
           <Checkbox checked={b.alerts.kev_new} onChange={v => setAviso('kev_new', v)} label={t('swr.cfg_kev_new')} ayuda={t('swr.cfg_kev_new_ayuda')} />
-          <div className="sdm-form">
+          <div className="ui-rejilla-campos">
             {numero(t('swr.cfg_index_above'), b.alerts.index_above, v => setAviso('index_above', numONulo(v)), { min: 0, max: 100, step: 1, hint: t('swr.cfg_vacio_desactiva') })}
             {numero(t('swr.cfg_sla_due_days'), b.alerts.sla_due_days, v => setAviso('sla_due_days', numONulo(v)), { min: 1, step: 1, hint: t('swr.cfg_vacio_desactiva') })}
           </div>

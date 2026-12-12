@@ -126,15 +126,15 @@ function InformeModal({ inicial, onClose, onSaved }: { inicial: InformeDeRiesgo 
   return (
     <Modal open size="lg" onClose={onClose} title={inicial ? t('swr.editar_informe') : t('swr.nuevo_informe')}>
       <div className="u-stack-12">
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Input label={t('swr.col_nombre')} value={nombre} onChange={ev => setNombre(ev.target.value)} />
           <Select label={t('swr.tipo_informe')} placeholder={false} value={tipo} onChange={ev => setTipo(ev.target.value as TipoDeInforme)}
             hint={t(`swr.informe_ayuda_${tipo}`)}>
             {(meta.data?.report_types ?? TIPOS).map(x => <option key={x} value={x}>{e('informe', x)}</option>)}
           </Select>
         </div>
-        <SelectorDeAmbito className="sdm-form" valor={ambito} onChange={setAmbito} />
-        <div className="sdm-form">
+        <SelectorDeAmbito className="ui-rejilla-campos" valor={ambito} onChange={setAmbito} />
+        <div className="ui-rejilla-campos">
           <Select label={t('swr.frecuencia')} placeholder={false} value={frecuencia} onChange={ev => setFrecuencia(ev.target.value as Frecuencia)}>
             {(meta.data?.frequencies ?? FRECUENCIAS).map(x => <option key={x} value={x}>{e('frecuencia', x)}</option>)}
           </Select>

@@ -45,12 +45,12 @@ export default function Importar() {
       <Section title={t('swr.importar')} subtitle={t('swr.importar_desc')}>
         <div className="u-stack-12">
           {meta.isLoading ? <Spinner size={16} /> : (
-            <div className="sdm-form">
+            <div className="ui-rejilla-campos">
               <Select label={t('swr.fuente')} placeholder={false} value={fuente} onChange={ev => setFuente(ev.target.value)}>
                   {(meta.data?.sources ?? ['file']).map(s => <option key={s} value={s}>{e('fuente', s)}</option>)}
                 </Select>
-              <div className="sdm-field"><Checkbox checked={crearCis} onChange={setCrearCis} label={t('swr.crear_cis')} ayuda={t('swr.crear_cis_ayuda')} /></div>
-              <div className="sdm-field"><Checkbox checked={completa} onChange={setCompleta} label={t('swr.completa')} ayuda={t('swr.completa_ayuda')} /></div>
+              <Checkbox checked={crearCis} onChange={setCrearCis} label={t('swr.crear_cis')} ayuda={t('swr.crear_cis_ayuda')} />
+              <Checkbox checked={completa} onChange={setCompleta} label={t('swr.completa')} ayuda={t('swr.completa_ayuda')} />
             </div>
           )}
           <div className="u-text3-xs">{t(`swr.formato_${fuente}`)}</div>

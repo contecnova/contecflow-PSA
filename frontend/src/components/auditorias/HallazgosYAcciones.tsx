@@ -169,7 +169,7 @@ function NuevaAccion({ hallazgo, onClose }: { hallazgo: HallazgoAud; onClose: ()
       cambiosSinGuardar={!!plan}>
       <div className="u-stack-12">
         {!certificacion && (
-          <div className="aud-rejilla">
+          <div className="ui-rejilla-campos">
             <Select label={t('aud.clase')} value={clase} placeholder={false} onChange={e => setClase(e.target.value)}
               options={(catalogo?.clases_accion ?? ['correctiva']).map(c => ({ value: c, label: t(`aud.clase_${c}`) }))} />
             <Select label={t('aud.metodo')} value={metodo} placeholder={false} onChange={e => setMetodo(e.target.value)}
@@ -184,7 +184,7 @@ function NuevaAccion({ hallazgo, onClose }: { hallazgo: HallazgoAud; onClose: ()
           <Textarea label={t('aud.causa_raiz')} rows={2} required value={analisis.causa_raiz ?? ''} onChange={e => set('causa_raiz', e.target.value)} />
         </>)}
         {!certificacion && metodo === 'ishikawa' && (<>
-          <div className="aud-rejilla">
+          <div className="ui-rejilla-campos">
             {RAMAS.map(r => (
               <Textarea key={r} label={t(`aud.rama_${r}`)} rows={2} hint={t('aud.una_por_linea')} value={analisis[r] ?? ''}
                 onChange={e => set(r, e.target.value)} />))}
@@ -195,7 +195,7 @@ function NuevaAccion({ hallazgo, onClose }: { hallazgo: HallazgoAud; onClose: ()
           <Textarea key={d} label={t(`aud.${d}`)} rows={2} required={d === 'd2_problema' || d === 'd4_causa_raiz'}
             value={analisis[d] ?? ''} onChange={e => set(d, e.target.value)} />))}
         <Textarea label={t('aud.plan')} rows={3} required value={plan} onChange={e => setPlan(e.target.value)} />
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <SelectRico label={t('aud.responsable')} valor={responsable} onChange={setResponsable} opciones={personas} />
           <DateInput label={t('aud.fecha_limite')} value={fecha} onChange={e => setFecha(e.target.value)} />
         </div>
@@ -234,7 +234,7 @@ function Destino({ hallazgo, onClose }: { hallazgo: HallazgoAud; onClose: () => 
           opciones={['accion', 'riesgo', 'mejora'].map(d => ({ valor: d, etiqueta: t(`aud.destino_${d}`) }))} />
         <p className="frm-apagado">{t(`aud.destino_${destino}_ayuda`)}</p>
         {destino === 'riesgo' && (
-          <div className="aud-rejilla">
+          <div className="ui-rejilla-campos">
             <SelectRico label={t('aud.proyecto')} valor={proyecto} onChange={setProyecto}
               opciones={[{ valor: '', etiqueta: t('aud.elige_proyecto') }, ...proyectos.map(p => ({ valor: p.id, etiqueta: p.name }))]} />
             <Select label={t('aud.probabilidad')} value={probabilidad} placeholder={false} onChange={e => setProbabilidad(e.target.value)}

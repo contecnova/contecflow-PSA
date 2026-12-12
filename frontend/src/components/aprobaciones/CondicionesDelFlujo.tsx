@@ -56,7 +56,7 @@ export default function CondicionesDelFlujo({ workflowId, entityType, actuales, 
     <section aria-label={t('aprob.condiciones')} className="apr-condiciones">
       <div className="apr-condiciones__titulo">{t('aprob.condiciones')}</div>
       <div className="apr-condiciones__ayuda">{t('aprob.condiciones_ayuda')}</div>
-      <div className="apr-condiciones__rejilla">
+      <div className="ui-rejilla-campos">
         <Input label={t('aprob.importe_mayor_que')} aria-label={t('aprob.importe_mayor_que')} type="number" min={0} step="0.01" value={c.amount_gt} onChange={set('amount_gt')} />
         <Input label={t('aprob.importe_hasta')} aria-label={t('aprob.importe_hasta')} type="number" min={0} step="0.01" value={c.amount_lte} onChange={set('amount_lte')} />
         <Select label={t('aprob.departamento')} placeholder={false} aria-label={t('aprob.departamento')} value={c.department} onChange={set('department')}>
@@ -69,6 +69,8 @@ export default function CondicionesDelFlujo({ workflowId, entityType, actuales, 
               <option value="">{t('aprob.da_igual')}</option><option value="si">{t('aprob.si')}</option><option value="no">{t('aprob.no')}</option>
             </Select>
         )}
+      </div>
+      <div className="u-actions-8">
         <Button size="sm" loading={guardando} onClick={guardar}>{t('aprob.guardar')}</Button>
       </div>
     </section>

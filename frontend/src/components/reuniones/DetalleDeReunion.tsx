@@ -73,7 +73,7 @@ function ModalEditar({ reunion, onClose }: { reunion: ReunionDetalle; onClose: (
   })
   return (
     <Modal open title={t('reuniones.detalle.editar')} onClose={onClose}>
-      <div className="reu-form reu-form--una">
+      <div className="reu-form">
         <Input label={t('reuniones.campo.titulo')} required value={titulo} onChange={e => setTitulo(e.target.value)} />
         <FormField label={t('reuniones.campo.proyecto')}><ProjectSelect value={proyecto} onChange={id => setProyecto(id)} /></FormField>
         <FormField label={t('reuniones.campo.cliente')}><ClientSelect value={cliente} onChange={id => setCliente(id)} /></FormField>

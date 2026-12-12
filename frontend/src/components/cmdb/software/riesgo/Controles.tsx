@@ -157,7 +157,7 @@ export function ControlModal({ inicial, onClose, onSaved }: { inicial: HallazgoB
               label={<span>{h.vuln_id ?? '—'} <SeveridadBadge s={h.severity} /> <span className="u-text3-xs">{h.product_name ?? ''}{h.ci_name ? ` · ${h.ci_name}` : ''}</span></span>} />
           ))}
         </div>
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Select label={t('swr.tipo_control')} placeholder={false} value={tipo} onChange={ev => { setTipo(ev.target.value); setReduccion('') }}>
               {tipos.map(x => <option key={x} value={x}>{e('control', x)}</option>)}
             </Select>

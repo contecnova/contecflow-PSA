@@ -217,7 +217,7 @@ function PlaybookModal({ inicial, onClose, onSaved }: { inicial: Playbook | null
   return (
     <Modal open size="lg" onClose={onClose} title={inicial ? t('sd_mercado.playbook_editar') : t('sd_mercado.playbook_nuevo')}>
       <div className="u-stack-12">
-        <div className="sdm-form">
+        <div className="ui-rejilla-campos">
           <Input label={t('sd_mercado.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
           <Select label={t('sd_mercado.hasta_prioridad')} placeholder={false} value={maxPrioridad} onChange={e => setMaxPrioridad(e.target.value)}>
               {PRIORIDADES.map(p => <option key={p} value={p}>{etiquetaCodigo(t, 'estado', p)}</option>)}

@@ -107,7 +107,7 @@ function ModalPrograma({ programa, gestiona, onClose }: { programa: ProgramaAud 
       <div className="u-stack-12">
         {programa && <div className="frm-fila"><EstadoPrograma valor={programa.estado} />
           {programa.aprobado_por && <span className="frm-apagado">{t('aud.pl_aprobado_por', { quien: programa.aprobado_por, fecha: fmtDate(programa.aprobado_en) })}</span>}</div>}
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.pl_nombre')} value={d.nombre} required maxLength={300} disabled={soloLectura} onChange={e => set('nombre', e.target.value)} />
           <Input label={t('aud.pl_anio')} type="number" min={2000} max={2100} value={d.anio} disabled={soloLectura} onChange={e => set('anio', e.target.value)} />
           <SelectRico label={t('aud.responsable')} valor={d.responsable_id} onChange={v => set('responsable_id', v)} opciones={personas} disabled={soloLectura} />
@@ -190,7 +190,7 @@ function EditorDeRecurrencia({ valor, onChange, disabled, nivel }: { valor: stri
     <Card tamano="compacto">
       <div className="u-stack-12">
         <strong>{t('aud.pl_recurrencia')}</strong>
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('aud.pl_frecuencia')} value={p.FREQ ?? ''} disabled={disabled} placeholder={t('aud.pl_sin_recurrencia')}
             onChange={e => onChange(e.target.value ? componer({ ...p, FREQ: e.target.value }) : '')}
             options={['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].map(f => ({ value: f, label: t(`aud.pl_freq_${f.toLowerCase()}`) }))} />
@@ -262,7 +262,7 @@ function ModalPlan({ plan, gestiona, programas, onClose }: { plan: PlanAud | nul
     <Modal open size="lg" title={plan ? `${plan.codigo} · ${plan.nombre}` : t('aud.pl_nuevo_plan')} onClose={onClose}
       cambiosSinGuardar={!soloLectura && !!d.nombre}>
       <div className="u-stack-12">
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.pl_nombre')} value={d.nombre} required maxLength={300} disabled={soloLectura} onChange={e => set('nombre', e.target.value)} />
           <Select label={t('aud.tipo')} value={d.tipo} required disabled={soloLectura} placeholder={t('aud.elige_tipo')} onChange={e => set('tipo', e.target.value)}
             options={(catalogo?.tipos ?? []).map(x => ({ value: x.clave, label: textoEn(x.nombres, lang) || x.clave }))} />
@@ -278,7 +278,7 @@ function ModalPlan({ plan, gestiona, programas, onClose }: { plan: PlanAud | nul
         </div>
         <EditorDeRecurrencia valor={d.rrule} onChange={v => set('rrule', v)} disabled={soloLectura} nivel={d.nivel_lpa} />
         {!d.rrule && d.nivel_lpa && <Aviso tono="info">{t('aud.pl_usa_frecuencia_del_nivel')}</Aviso>}
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('aud.pl_ventana_dias')} type="number" min={0} max={366} value={d.ventana_dias} disabled={soloLectura} onChange={e => set('ventana_dias', e.target.value)} />
           <Input label={t('aud.pl_aviso_dias')} type="number" min={0} max={90} value={d.aviso_dias} disabled={soloLectura} onChange={e => set('aviso_dias', e.target.value)} />
           <Input label={t('aud.pl_antelacion_dias')} type="number" min={0} max={366} value={d.antelacion_dias} disabled={soloLectura} onChange={e => set('antelacion_dias', e.target.value)} />
@@ -291,7 +291,7 @@ function ModalPlan({ plan, gestiona, programas, onClose }: { plan: PlanAud | nul
           opciones={personas.map(o => ({ valor: o.valor, titulo: o.etiqueta }))} />
         {!auditores.length && d.nivel_lpa && <Aviso tono="info">{t('aud.pl_auditores_del_nivel')}</Aviso>}
         {tipoSel?.exige_independencia && <Aviso tono="info">{t('aud.pl_independencia')}</Aviso>}
-        <div className="aud-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('aud.lpa_banco')} value={d.banco_clave} disabled={soloLectura} placeholder={t('aud.lpa_sin_banco')}
             onChange={e => set('banco_clave', e.target.value)}
             options={bancos.filter(b => b.activo).map(b => ({ value: b.clave, label: textoEn(b.nombres, lang) || b.clave }))} />

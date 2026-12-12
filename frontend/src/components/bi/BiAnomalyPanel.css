@@ -40,12 +40,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.bianpa-factores {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: var(--space-3);
-}
-
 .bianpa-resultado__fila {
   display: flex;
   flex-wrap: wrap;

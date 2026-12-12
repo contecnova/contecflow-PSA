@@ -88,16 +88,15 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
   // `ancho`: toda la fila. Con `span 2` la rejilla no podía bajar a una columna
   // y a 390 px empujaba los campos fuera del recuadro.
   const entrada = ({ k, label, tipo = 'number', ayuda, ancho }: { k: keyof typeof f; label: string; tipo?: string; ayuda?: string; ancho?: boolean }) => (
-    <div key={k} className={ancho ? 'u-col-full' : undefined}>
-      {tipo === 'date'
-        ? <DateInput label={label} value={f[k] as string} onChange={set(k)} placeholder={ayuda} />
-        : <Input label={label} type={tipo} min={tipo === 'number' ? 0 : undefined} step={tipo === 'number' ? 'any' : undefined} value={f[k] as string} onChange={set(k)} placeholder={ayuda} />}
-    </div>
+    tipo === 'date'
+      ? <DateInput key={k} label={label} value={f[k] as string} onChange={set(k)} placeholder={ayuda} />
+      : <Input key={k} className={ancho ? 'ui-rejilla-campos__ancho' : undefined} label={label} type={tipo} min={tipo === 'number' ? 0 : undefined} step={tipo === 'number' ? 'any' : undefined} value={f[k] as string} onChange={set(k)} placeholder={ayuda} />
   )
 
   return (
     <section aria-label={inicial ? t('pres.editar_partida') : t('pres.nueva_partida')}
       className="fodepa-grid-1">
+      <div className="ui-rejilla-campos">
       <Select label={t('pres.sentido')} aria-label={t('pres.sentido')} value={f.sentido}
           onChange={e => setF(v => ({ ...v, sentido: e.target.value as 'gasto' | 'ingreso', tipo: (e.target.value === 'ingreso' ? p.tipos_ingreso : p.tipos)[0] ?? '', modo: 'importe' }))} placeholder={false}>
           <option value="gasto">{t('pres.gasto')}</option><option value="ingreso">{t('pres.ingreso')}</option>
@@ -106,7 +105,7 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
           {tipos.map(x => <option key={x} value={x}>{t(`pres.tipo_${x}`, x)}</option>)}
         </Select>
       {entrada({ k: 'descripcion', label: t('pres.descripcion'), tipo: 'text', ancho: true })}
-      <div className="u-col-full">
+      <div className="ui-rejilla-campos__ancho">
         <GrupoDeOpciones forma="fila" leyenda={t('pres.como_se_calcula_la_partida')} valor={f.modo}
           onChange={v => setF(x => ({ ...x, modo: v as Modo }))}
           opciones={modos.map(m => ({ valor: m, titulo: t(`pres.modo_${m}`) }))} />
@@ -145,6 +144,7 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
       <Input label={t('pres.desde_mes')} type="month" min={desde} max={hasta} value={f.mes_desde} onChange={set('mes_desde')} />
       <Input label={t('pres.hasta_mes')} type="month" min={desde} max={hasta} value={f.mes_hasta} onChange={set('mes_hasta')} />
       <Textarea label={t('pres.justificacion')} aria-label={t('pres.justificacion')} value={f.justificacion} onChange={set('justificacion')} rows={2} placeholder={t('pres.justificacion_ayuda')} />
+      </div>
       <div className="fodepa-row-1">
         {onCancelar && <Button variant="secondary" onClick={onCancelar}>{t('pres.cancelar')}</Button>}
         <Button loading={guardando} disabled={!listo} onClick={guardar}>{inicial ? t('pres.guardar') : t('pres.anadir')}</Button>

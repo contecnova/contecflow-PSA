@@ -3,13 +3,8 @@
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
   padding: var(--space-3);
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: var(--space-3);
-  align-items: end;
 }
 .fodepa-row-1 {
-  grid-column: 1 / -1;
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);

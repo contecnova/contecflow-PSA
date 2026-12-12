@@ -105,6 +105,8 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
   const tituloGuardado = useRef('')
   const etiquetasRef = useRef(etiquetas)
   etiquetasRef.current = etiquetas
+  const onBorradaRef = useRef(onBorrada)
+  onBorradaRef.current = onBorrada
   const grabador = useRef<MediaRecorder | null>(null)
   const editable = !!pagina && puedeEscribir(pagina.permission) && !pagina.deleted_at
   const compartida = !!pagina?.shared
@@ -191,7 +193,15 @@ export default function EditorDeNota({ pageId, etiquetas, funciones = { ai: true
         void guardarCopia(p)
       } catch (e) {
         if (esErrorDeRed(e)) p = await leerCopia(pageId)
-        if (!p) { if (vivo) { setEstado('error'); toast.error(extractErr(e)) } return }
+        if (!p) {
+          if (vivo) {
+            setEstado('error')
+            toast.error(extractErr(e))
+            // La página ya no existe (borrada o purgada): se suelta en vez de seguir pidiéndola.
+            if ((e as { response?: { status?: number } })?.response?.status === 404) onBorradaRef.current?.()
+          }
+          return
+        }
         if (vivo) toast.info(t('cuaderno.abierta_sin_red'))
       }
       if (!vivo || !p) return

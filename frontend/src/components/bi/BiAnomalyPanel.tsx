@@ -145,7 +145,7 @@ export default function BiAnomalyPanel() {
             </Button>
           </div>
 
-          <div className="bianpa-factores">
+          <div className="ui-rejilla-campos">
             {Object.entries(churnFeatures).map(([k, v]) => (
               <Input key={k} label={factor(k)} type="number" value={v}
                 onChange={e => setChurnFeatures(f => ({ ...f, [k]: Number(e.target.value) }))} />
