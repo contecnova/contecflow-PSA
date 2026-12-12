@@ -20,7 +20,8 @@ const h = vi.hoisted(() => ({
   veAlertas: false,
 }))
 
-vi.mock('../services/api/_core', () => ({ default: h.http, alertsApi: h.alerts }))
+vi.mock('../services/api/_core', () => ({ default: h.http }))
+vi.mock('../services/api/alertasYWs', () => ({ alertsApi: h.alerts }))
 vi.mock('../services/api', () => ({ default: h.http, alertsApi: h.alerts, mentionsApi: h.mentions }))
 vi.mock('../hooks/useAvisosEnVivo', () => ({
   default: (_activo: boolean, cb?: (m: unknown, d: { primeroDeLaConexion: boolean }) => void) => { h.ws.oyente = cb ?? null; return h.ws.enVivo },

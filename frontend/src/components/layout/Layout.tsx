@@ -6,14 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../../context/AuthContext'
 import { Avatar, BotonConContador, Button, Contador, IconButton, Modal, Pulsable, type TonoDeContador } from '../ui'
 import { armazonApi, imputationsApi, projectsApi, tasksApi } from '../../services/api'
-import GlobalSearch from './GlobalSearch'
-import QuickCreateMenu from './QuickCreateMenu'
-import NexusAssistPanel from './NexusAssistPanel'
 import SelectorDeEmpresa from './SelectorDeEmpresa'
-import GlobalChatPanel from './GlobalChatPanel'
-import VoiceCommandModal from './VoiceCommandModal'
-import UserProfilePanel from './UserProfilePanel'
-import AlertsDrawer from './AlertsDrawer'
 import CampanaDeAvisos from './CampanaDeAvisos'
 import AvisoDeActualizacion from './AvisoDeActualizacion'
 import useAvisosEnVivo, { type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
@@ -39,13 +32,39 @@ import {
   NAV_GROUPS, PANEL_DE_CATEGORIA, EVENTO_PERSONALIZAR_MENU, getGroupLabel, getNavLabel,
   type NavGroupConfig, type NavItemConfig, type TFn,
 } from './menuLateral'
-import EditorDeMenu from './EditorDeMenu'
 import useMenuPersonal from '../../hooks/useMenuPersonal'
 import { aplicarMenu } from '../../permisos/menuPersonal'
 import { puedeAbrir } from '../../permisos/navegacion'
 import { px } from '../../utils/estilos'
 // «Mi cuaderno» (migración 202): panel de notas rápidas; el editor se carga al abrirlo.
 const PanelRapido = lazy(() => import('../cuaderno/PanelRapido'))
+// PENDIENTE 72 (docs/auditoria/72_CHUNK_INDEX.md, propuesta B): los paneles solo se pintan al abrirse; fuera del JS
+// que se ejecuta antes de pintar (~114 KiB). Se precargan cuando el marco queda libre (`precargarPaneles`).
+const cargarPaneles = {
+  GlobalSearch: () => import('./GlobalSearch'),
+  QuickCreateMenu: () => import('./QuickCreateMenu'),
+  NexusAssistPanel: () => import('./NexusAssistPanel'),
+  GlobalChatPanel: () => import('./GlobalChatPanel'),
+  VoiceCommandModal: () => import('./VoiceCommandModal'),
+  UserProfilePanel: () => import('./UserProfilePanel'),
+  AlertsDrawer: () => import('./AlertsDrawer'),
+  EditorDeMenu: () => import('./EditorDeMenu'),
+}
+const GlobalSearch = lazy(cargarPaneles.GlobalSearch)
+const QuickCreateMenu = lazy(cargarPaneles.QuickCreateMenu)
+const NexusAssistPanel = lazy(cargarPaneles.NexusAssistPanel)
+const GlobalChatPanel = lazy(cargarPaneles.GlobalChatPanel)
+const VoiceCommandModal = lazy(cargarPaneles.VoiceCommandModal)
+const UserProfilePanel = lazy(cargarPaneles.UserProfilePanel)
+const AlertsDrawer = lazy(cargarPaneles.AlertsDrawer)
+const EditorDeMenu = lazy(cargarPaneles.EditorDeMenu)
+let panelesPrecargados = false
+/** Tras la primera carga, con el navegador libre: así el primer clic en un panel no espera a la red. */
+function precargarPaneles(): void {
+  if (panelesPrecargados) return
+  panelesPrecargados = true
+  for (const cargar of Object.values(cargarPaneles)) void cargar().catch(() => { panelesPrecargados = false })
+}
 
 // Auditoría 22-11-2026 (M2 y B1 del 04): fuera `ROUTE_LABELS` (≈20 rutas retiradas y
 // literales en inglés) y `ROUTE_SECTION` en inglés/castellano. Las rutas que no están
@@ -741,6 +760,12 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
     retry: false,
     staleTime: STALE_LIVE_MS,
   })
+  // PENDIENTE 72: con la pantalla ya pintada, los paneles se bajan en segundo plano.
+  useEffect(() => {
+    if (!marcoAbierto || !user) return
+    const id = setTimeout(precargarPaneles, 0)
+    return () => clearTimeout(id)
+  }, [marcoAbierto, user])
 
   useEffect(() => {
     if (!activeTimer || activeTimer.paused_at) {
@@ -874,7 +899,9 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
                 <span className="nav-personalizar__titulo">{t('menu_personal.personalizar')}</span>
                 <Button size="sm" onClick={() => setPersonalizando(false)}>{t('menu_personal.hecho')}</Button>
               </div>
-              <EditorDeMenu grupos={navGroups} valor={menuPersonal.efectivo} onChange={menuPersonal.guardar} idBase="menu-personal" />
+              <Suspense fallback={null}>
+                <EditorDeMenu grupos={navGroups} valor={menuPersonal.efectivo} onChange={menuPersonal.guardar} idBase="menu-personal" />
+              </Suspense>
               <div className="nav-personalizar__pie">
                 <span>{t(menuPersonal.personalizado ? 'menu_personal.estado_propio' : 'menu_personal.estado_rol')}</span>
                 <Button size="sm" variant="ghost" icon={<RotateCcw />} disabled={!menuPersonal.personalizado}
@@ -1001,6 +1028,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         {children}
       </main>
 
+      <Suspense fallback={null}>
       {searchOpen && <GlobalSearch onClose={() => setSearchOpen(false)} />}
       {aiOpen && <NexusAssistPanel open={aiOpen} onClose={() => setAiOpen(false)} context={{ page: location.pathname, search: location.search }} />}
       {chatOpen && (
@@ -1018,8 +1046,9 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} text={text} puedeIr={puedeIrA} />}
       {alertsDrawerOpen && <AlertsDrawer onClose={() => setAlertsDrawerOpen(false)} />}
       {quickCreateOpen && <QuickCreateMenu onClose={() => setQuickCreateOpen(false)} />}
-      <VoiceCommandModal open={voiceOpen} onClose={() => setVoiceOpen(false)} />
-      {notebookOpen && <Suspense fallback={null}><PanelRapido onClose={() => setNotebookOpen(false)} /></Suspense>}
+      {voiceOpen && <VoiceCommandModal open={voiceOpen} onClose={() => setVoiceOpen(false)} />}
+      {notebookOpen && <PanelRapido onClose={() => setNotebookOpen(false)} />}
+      </Suspense>
       <OfflineIndicator />
     </div>
   )

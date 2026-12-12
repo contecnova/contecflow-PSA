@@ -8,6 +8,7 @@
  *   import { cacheBiKpis, getCachedBiKpis, cacheBiProjects, getCachedBiProjects } from './biOfflineDb'
  */
 import Dexie from 'dexie'
+import { ambitoSinConexion } from './ambitoSinConexion'
 
 interface BiSnapshotRow {
   key: string
@@ -42,15 +43,12 @@ const TTL_MS = 8 * 60 * 60 * 1000 // 8 hours
  * Auditoría 22-11-2026 (M2 del 05): la clave era constante ('kpis:mtd') y no se
  * borraba al cerrar sesión: sin conexión, otra persona del mismo navegador veía
  * los KPI financieros de la anterior. Ahora cada clave lleva `empresa:usuario`
- * (lo fija AuthContext con `establecerAmbitoBi`) y al salir se vacía la base.
+ * (lo fija AuthContext en `ambitoSinConexion`, PENDIENTE 72) y al salir se vacía la base.
  */
-let _ambito: string | null = null
-
-export function establecerAmbitoBi(userId: string | null, orgId: string | null): void {
-  _ambito = userId ? `${orgId ?? '-'}:${userId}` : null
+const clave = (tipo: string, periodKey: string) => {
+  const a = ambitoSinConexion()
+  return a ? `${a.orgId ?? '-'}:${a.userId}:${tipo}:${periodKey}` : null
 }
-
-const clave = (tipo: string, periodKey: string) => (_ambito ? `${_ambito}:${tipo}:${periodKey}` : null)
 
 /** Vacía la copia offline de BI (al cerrar sesión o caducar). */
 export async function borrarCacheBi(): Promise<void> {

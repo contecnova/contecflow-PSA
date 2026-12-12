@@ -30,6 +30,7 @@ import {
   cifrarBytes, cifrarJson, descifrarBytes, descifrarJson, exportarClave, hayCifrado, importarClave, nuevaClave,
 } from './cifrado'
 import type { Cifrado } from './cifrado'
+import { alCambiarElAmbito, ambitoSinConexion } from '../../services/ambitoSinConexion'
 
 export type ClaseDeOperacion = 'empezar' | 'evidencia' | 'respuestas' | 'firma' | 'enviar'
 export type Situacion = 'pendiente' | 'conflicto' | 'error'
@@ -444,6 +445,11 @@ export function establecerAmbitoAuditorias(userId: string | null | undefined, or
   almacenDeSesion.fijar(userId ? nombreDeLaBase(userId, orgId) : null, userId ? { user: userId, org: orgId ?? null } : null)
 }
 
+// PENDIENTE 72: la sesión fija el ámbito en `ambitoSinConexion` (sin Dexie); este almacén lo sigue desde que se carga.
+const seguirAmbito = () => { const a = ambitoSinConexion(); establecerAmbitoAuditorias(a?.userId, a?.orgId) }
+seguirAmbito()
+alCambiarElAmbito(seguirAmbito)
+
 // Las funciones de siempre, sobre la copia de la sesión (pantallas de dentro, `useOfflineSync`, tests de F4).
 export const disponible = () => almacenDeSesion.disponible()
 export const guardarPaquete = (p: PaqueteAud) => almacenDeSesion.guardarPaquete(p)
@@ -478,4 +484,16 @@ export function avisarCambio(): void {
  */
 export function borrarAlSalir(): Promise<void> {
   return almacenDeSesion.borrarAlSalir()
+}
+
+/**
+ * PENDIENTE 72: al cerrar sesión, `AuthContext` suelta el ámbito al momento y carga este módulo después; aquí se
+ * borra la copia de quien se fue (`previo`) y el almacén vuelve al ámbito vigente.
+ */
+export function borrarAlSalirDe(previo: { userId: string; orgId: string | null } | null): Promise<void> {
+  if (!previo) return Promise.resolve()
+  establecerAmbitoAuditorias(previo.userId, previo.orgId)
+  const borrado = almacenDeSesion.borrarAlSalir()
+  seguirAmbito()
+  return borrado
 }

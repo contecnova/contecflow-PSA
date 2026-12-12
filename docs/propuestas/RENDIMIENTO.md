@@ -169,3 +169,13 @@ ms y p95 734 → 467 ms. Detalle en CHANGELOG 11-12-2026.
 - Memoria: 771 → 679 MB por worker (librerías opcionales al usarlas); ~530 MB son la propia aplicación.
 - Descartado con medida: diccionario como `JSON.parse` (peor con caché).
 
+**Cierre (12-12-2026)** — análisis en [docs/auditoria/72_CHUNK_INDEX.md](../auditoria/72_CHUNK_INDEX.md), detalle en
+CHANGELOG 12-12-2026 «cierre»:
+- Chunk de entrada 647 375 → 310 796 B (gzip 196 214 → 98 931): Dexie y las auditorías sin conexión por `import()`
+  (ámbito en `services/ambitoSinConexion.ts`), los 8 paneles de la barra perezosos con precarga tras la primera carga,
+  fecha relativa con `Intl.RelativeTimeFormat` (fuera `date-fns`) y `services/api/_core.ts` partido por dominio.
+- A/B intercalado (30 tomas por versión, caché caliente): contenido 927 → 923 ms, LCP 908 → 938 ms; sin mejora medible
+  en local con caché. La ganancia es en primera carga y equipos lentos (mitad de JS antes de pintar).
+- No hechas por poco ahorro: C, H, D y E del informe (3-15 KiB cada una).
+- Vigilante: `frontend/src/lib/__tests__/arranqueLigero.test.ts`.
+

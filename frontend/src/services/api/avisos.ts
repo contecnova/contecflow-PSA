@@ -12,7 +12,8 @@ import { queryKeys } from '../../constants/queryKeys'
  * lo tiene (404/405: un backend sin reiniciar), cae al `unread_count` de la
  * lista, que es el cálculo de siempre.
  */
-import api, { alertsApi } from './_core'
+import api from './_core'
+import { alertsApi } from './alertasYWs'
 import type { Alerta } from './tipos-documentos'
 
 export interface AvisoDelServidor {

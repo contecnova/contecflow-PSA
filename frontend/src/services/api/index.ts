@@ -19,9 +19,21 @@
 // add a named re-export below, and (optionally) delete the original block from
 // `_core.ts` once nothing imports it directly.
 
-export * from './_core'
-export type { Client, ClientContact, Contract, Epic, Resource, ResourceUser, RiesgosDelProyecto, Risk, SlaCalendar, SlaCalendarCreado, Sprint } from './tipos'
+// Cliente base y ayudantes comunes (módulo pequeño).
+export { apiStream, refrescarSesionAlArrancar, programarRenovacionDeSesion, unwrapList, apiErrorMsg } from './_core'
+export type { PathId, QueryParams, ApiError } from './_core'
 export { default } from './_core'
+// Clientes por dominio (PENDIENTE 72, G): nombre a nombre para que Rollup deje fuera lo que el arranque no usa.
+export { alertsApi, wsApi } from './alertasYWs'
+export { approvalsApi, uatApi, dashboardApi, sprintsApi, epicsApi, risksApi, okrsApi, pipelineApi, deliverablesApi, customFieldsApi, projectChangesApi, portfolioApi, projectSprintsApi, projectWorkflowsApi, sprintPlansApi, templatesApi, issueTypesApi, governanceApi, epicDependenciesApi, taskDependenciesApi, smartScheduleApi, importApi, gitApi, searchApi } from './gestionProyectos'
+export { rateCardsApi, milestonesApi, forecastApi, contractsApi, expensesApi, invoicesApi, accountingApi, currencyApi, revenueRecognitionApi, profitabilityApi, esignApi, scenariosApi, contractsAIApi, oracleApi, billingSmartMatchApi, userCostsApi } from './finanzasContratos'
+export { imputationsApi, trainingApi, absencesApi, timesheetsApi, skillsApi, npsApi, performanceApi, capacityApi, organizationsApi, mentionsApi, permissionsApi, mfaApi, burnoutRiskApi } from './personasTiempo'
+export type { Absence, FiltroDeTimesheets, FiltroDeTimesheetsDelEquipo } from './personasTiempo'
+export { aiCopilotApi, analyticsApi, biCollaborationApi, biIntelligenceApi, biPlatformApi, biSmartAlertsApi, biBookmarksApi, biGovernanceAuditApi, predictiveObservabilityApi, predictionsApi, biForecastingApi, biAnomalyApi, biGdprApi, biEtlApi, biO365Api, voiceAgentApi, semanticApi, scheduledReportsApi, aiProvidersApi, voiceApi, nexusAgentApi, autoResolutionApi, alertClustersApi } from './biIa'
+export { ticketsApi, problemsApi, changesApi, sdDynamicFormsApi, cabApi, incidentAssignmentApi, changeRolloutApi, sdMetricsApi, sdCatalogApi, sdSlaPoliciesApi, sdEscalationApi, sdNotificationTemplatesApi, sdChangePlanningApi, sdOnCallApi, sdMonitoringApi, sdStatusPageApi, sdApprovalsApi, sdInboundApi, sdGroupsApi, sdTemplatesApi, sdCannedApi, sdAnnouncementsApi, sdRoutingApi, sdKbApi, sdWorkflowDesignerApi } from './serviceDesk'
+export { clientsApi, subcontractorsApi, assetsApi, licensesApi, vendorsApi, cmdbApi, documentsApi, wikiApi, enterpriseSubsApi, almExtApi, cmdb3dApi, portalClientsApi, portalApi, clientExtApi, slaCalendarsApi, bpmnProcessesApi, bpmnInstancesApi, portalConversationsApi } from './activosClientes'
+export { integrationsApi, grcApi, automationsApi, autoWorkflowsApi, webhooksApi, gdprApi, emailApi, oauthIntegrationsApi, enterpriseApi, integrationsHubApi, apiKeysApi, jiraApi, formsApi, developerAppsApi, m365Api } from './plataformaIntegraciones'
+export type { Client, ClientContact, Contract, Epic, Resource, ResourceUser, RiesgosDelProyecto, Risk, SlaCalendar, SlaCalendarCreado, Sprint } from './tipos'
 
 // ── Typed slices (override the matching name from `_core.ts`) ─────────────────
 //

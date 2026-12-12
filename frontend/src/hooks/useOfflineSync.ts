@@ -16,9 +16,10 @@
 import { useState, useEffect, useCallback } from 'react'
 import { pendingCount as contarPendientes } from '../services/offlineQueue'
 import { useOnlineStatus } from './useOnlineStatus'
-import { resumenDeCola } from '../lib/auditorias/almacenSinConexion'
-import { sincronizarAuditorias } from '../lib/auditorias/sincronizar'
-import { clienteDeSincronizacion } from '../services/api/auditoriasSinConexion'
+
+// PENDIENTE 72: las auditorías sin conexión (y Dexie) se cargan tras pintar, no en el JS del arranque.
+const almacen = () => import('../lib/auditorias/almacenSinConexion')
+const resumenDeCola = () => almacen().then(m => m.resumenDeCola())
 
 export default function useOfflineSync(intervaloMs = 3000) {
   const isOnline = useOnlineStatus()
@@ -44,7 +45,10 @@ export default function useOfflineSync(intervaloMs = 3000) {
   useEffect(() => {
     if (!isOnline) return
     void resumenDeCola().then(r => {
-      if (r.pendientes + r.conflictos > 0) void sincronizarAuditorias(clienteDeSincronizacion).then(refresh).catch(() => {})
+      if (r.pendientes + r.conflictos > 0) {
+        void Promise.all([import('../lib/auditorias/sincronizar'), import('../services/api/auditoriasSinConexion')])
+          .then(([s, c]) => s.sincronizarAuditorias(c.clienteDeSincronizacion)).then(refresh).catch(() => {})
+      }
     }).catch(() => {})
   }, [isOnline, refresh])
 

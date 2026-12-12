@@ -59,3 +59,23 @@ describe('extractErr: un 500 muestra la referencia del registro', () => {
     expect(extractErr({ response: { status: 500, data: { detail: 'Internal Server Error' } } })).toBe('Internal Server Error')
   })
 })
+
+describe('fmtRelative (PENDIENTE 72: Intl.RelativeTimeFormat, sin date-fns)', () => {
+  it('usa la unidad mayor que cabe, en pasado y en futuro', async () => {
+    const { textoRelativo, fijarIdiomaDeFormato } = await import('./helpers')
+    fijarIdiomaDeFormato('es')
+    const ahora = Date.parse('2026-12-12T12:00:00Z')
+    expect(textoRelativo(new Date(ahora - 2 * 3600_000), ahora)).toBe('hace 2 horas')
+    expect(textoRelativo(new Date(ahora - 86400_000), ahora)).toBe('ayer')
+    expect(textoRelativo(new Date(ahora + 3 * 86400_000), ahora)).toBe('dentro de 3 días')
+    fijarIdiomaDeFormato('en')
+    expect(textoRelativo(new Date(ahora - 5 * 60_000), ahora)).toBe('5 minutes ago')
+    fijarIdiomaDeFormato(null)
+  })
+
+  it('una fecha no válida da «—» en vez de lanzar', async () => {
+    const { fmtRelative } = await import('./helpers')
+    expect(fmtRelative('no-es-fecha')).toBe('—')
+    expect(fmtRelative(null)).toBe('—')
+  })
+})

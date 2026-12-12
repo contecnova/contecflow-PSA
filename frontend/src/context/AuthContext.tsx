@@ -3,9 +3,7 @@ import type { ReactNode } from 'react'
 import api, { authApi, refrescarSesionAlArrancar } from '../services/api'
 import { CLAVE_SSO_DE_LA_SESION } from '../services/api/auth'
 import { establecerDuenoDeLaCola, syncPending } from '../services/offlineQueue'
-import { borrarCacheBi, establecerAmbitoBi } from '../services/biOfflineDb'
-import { borrarCopiasDelCuaderno } from '../components/cuaderno/colaOffline'
-import { borrarAlSalir as borrarCopiasDeAuditorias, establecerAmbitoAuditorias } from '../lib/auditorias/almacenSinConexion'
+import { ambitoSinConexion, fijarAmbitoSinConexion } from '../services/ambitoSinConexion'
 import { borrarCachesDeApi, vaciarCacheDeConsultas } from '../utils/limpiezaDeSesion'
 import { useToast } from './ToastContext'
 import { useIdleTimeout } from '../hooks/useIdleTimeout'
@@ -118,15 +116,17 @@ const SESSION_SESSIONSTORAGE_KEYS: readonly string[] = [
  */
 function limpiarDatosDeSesion(): void {
   establecerDuenoDeLaCola(null)
-  establecerAmbitoBi(null, null)
-  void borrarCacheBi()
+  // PENDIENTE 72: el ámbito se suelta al momento (síncrono, sin Dexie); los almacenes se cargan aparte para borrar.
+  const previo = ambitoSinConexion()
+  fijarAmbitoSinConexion(null, null)
+  void import('../services/biOfflineDb').then(m => m.borrarCacheBi()).catch(() => { /* accesorio: sin IndexedDB o sin red */ })
   // 29-11-2026 (revisión multitenant): también la caché de BI del service worker
   // (sin usuario ni empresa en la clave) y las copias locales del cuaderno.
   void borrarCachesDeApi()
-  void borrarCopiasDelCuaderno()
+  void import('../components/cuaderno/colaOffline').then(m => m.borrarCopiasDelCuaderno()).catch(() => { /* accesorio */ })
   // 30-11-2026 (Auditorías F4, docs/AUDITORIAS.md §13): la copia local cifrada de auditorías sin conexión
   // (lo descargado siempre; lo pendiente de subir según la política de la empresa y si hay red).
-  void borrarCopiasDeAuditorias()
+  void import('../lib/auditorias/almacenSinConexion').then(m => m.borrarAlSalirDe(previo)).catch(() => { /* accesorio */ })
   vaciarCacheDeConsultas()
 }
 
@@ -217,8 +217,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const orgId = (user?.organization_id as string | null | undefined) ?? null
   useEffect(() => {
     establecerDuenoDeLaCola(userId ? { user_id: userId, org_id: orgId } : null)
-    establecerAmbitoBi(userId, orgId)
-    establecerAmbitoAuditorias(userId, orgId)
+    fijarAmbitoSinConexion(userId, orgId)
     // Lo que esta persona dejó sin subir en este navegador sale al volver a entrar.
     if (userId && navigator.onLine) void syncPending(api).catch(() => { /* accesorio: se reintenta al reconectar */ })
   }, [userId, orgId])

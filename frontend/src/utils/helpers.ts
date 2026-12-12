@@ -1,6 +1,3 @@
-import { formatDistanceToNow } from 'date-fns'
-import { es, enUS, zhCN, fr, de, pt, it, pl } from 'date-fns/locale'
-import type { Locale } from 'date-fns'
 import { resumenDeValidacionSinHook } from './erroresDeValidacion'
 import { textoDeErrorDelOperador } from './errorDelOperador'
 import { traducirSinHook } from '../i18n/traducirSinHook'
@@ -72,13 +69,38 @@ export function formateadorDeFecha(opciones: Intl.DateTimeFormatOptions, lang = 
   return f
 }
 
-const LOCALES_DATE_FNS: Record<string, Locale> = { es, en: enUS, zh: zhCN, fr, de, pt, it, pl }
+/*
+ * PENDIENTE 72 (12-12-2026, docs/auditoria/72_CHUNK_INDEX.md, propuesta F): la fecha relativa salía de `date-fns`
+ * con 8 idiomas fijos en el JS del arranque (~54 KiB). Ahora `Intl.RelativeTimeFormat` del navegador, en el idioma
+ * activo (cualquiera, no solo 8) y con la unidad mayor que cabe: «hace 2 horas», «ayer», «dentro de 3 días».
+ */
+const UNIDADES_RELATIVAS: ReadonlyArray<[Intl.RelativeTimeFormatUnit, number]> = [
+  ['year', 365 * 24 * 3600], ['month', 30 * 24 * 3600], ['week', 7 * 24 * 3600],
+  ['day', 24 * 3600], ['hour', 3600], ['minute', 60], ['second', 1],
+]
+const _relativos = new Map<string, Intl.RelativeTimeFormat>()
+
+function formateadorRelativo(lang = idiomaActivo()): Intl.RelativeTimeFormat {
+  let f = _relativos.get(lang)
+  if (!f) {
+    try { f = new Intl.RelativeTimeFormat(localeActivo(lang), { numeric: 'auto' }) } catch { f = new Intl.RelativeTimeFormat(IDIOMA_DE_RESPALDO, { numeric: 'auto' }) }
+    _relativos.set(lang, f)
+  }
+  return f
+}
+
+/** «hace 2 horas» / «dentro de 3 días» respecto a ahora, en el idioma activo. */
+export function textoRelativo(d: Date, ahora = Date.now()): string {
+  const segundos = (d.getTime() - ahora) / 1000
+  if (!Number.isFinite(segundos)) return '—'
+  const abs = Math.abs(segundos)
+  const [unidad, tamano] = UNIDADES_RELATIVAS.find(([, s]) => abs >= s) ?? ['second', 1]
+  return formateadorRelativo().format(Math.round(segundos / tamano), unidad)
+}
 
 export const fmtDate     = (d: DateInput): string => d ? formateadorDeFecha(FORMATOS.date).format(new Date(d)) : '—'
 export const fmtDateTime = (d: DateInput): string => d ? formateadorDeFecha(FORMATOS.datetime).format(new Date(d)) : '—'
-export const fmtRelative = (d: DateInput): string => d
-  ? formatDistanceToNow(new Date(d), { addSuffix: true, locale: LOCALES_DATE_FNS[idiomaActivo()] ?? LOCALES_DATE_FNS[IDIOMA_DE_RESPALDO] })
-  : '—'
+export const fmtRelative = (d: DateInput): string => d ? textoRelativo(new Date(d)) : '—'
 export const fmtMonth    = (d: DateInput): string => d ? formateadorDeFecha(FORMATOS.month).format(new Date(d)) : '—'
 
 // ── Number helpers ────────────────────────────────────────────────────────────

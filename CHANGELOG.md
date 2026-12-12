@@ -4,6 +4,45 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 12-12-2026 — PENDIENTE 72 (cierre): la mitad de JS antes de pintar
+
+El chunk de entrada del frontend (`assets/index-*.js`, lo que se descarga y ejecuta antes de pintar) baja de
+**647 375 a 310 796 B (−52 %; gzip 196 214 → 98 931 B)**. Análisis medido en
+[docs/auditoria/72_CHUNK_INDEX.md](docs/auditoria/72_CHUNK_INDEX.md). A/B intercalado en Docker contra el build
+anterior (10 pantallas × 3 rondas, mediana de 30 tomas por versión):
+
+| Mediana | Antes | Después |
+|---|---|---|
+| Hasta ver el contenido · LCP | 927 · 908 ms | 923 · 938 ms |
+| Peticiones al abrir: p50 · p95 | 99 · 196 ms | 114 · 214 ms |
+
+Con la caché del navegador caliente y en local **no hay mejora medible** del tiempo hasta ver la pantalla (las
+diferencias están dentro del ruido de esta máquina): el JS ya estaba en la caché compilada de V8. Lo que gana el cambio
+es la **primera carga y los equipos lentos o con mala red**: la mitad de bytes que bajar, analizar y ejecutar antes de
+pintar.
+
+- **Dexie fuera del arranque** (propuesta A, −117 KiB). El ámbito de las copias sin conexión (persona y empresa) vive
+  en `services/ambitoSinConexion.ts`, síncrono y sin Dexie: la copia de BI lo lee al formar cada clave y el almacén de
+  auditorías lo sigue desde que se carga. `AuthContext` borra las copias al salir con `import()`
+  (`borrarAlSalirDe(previo)`: se borra la copia de quien se fue aunque el ámbito ya se haya soltado) y
+  `useOfflineSync` carga las auditorías sin conexión tras pintar.
+- **Paneles de la barra perezosos** (propuesta B, −114 KiB): búsqueda, creación rápida, asistente, chat, voz, perfil,
+  avisos y editor del menú se cargan al abrirse y se precargan en segundo plano cuando la pantalla ya tiene sus datos
+  (el primer clic no espera a la red). La voz ya no se monta cerrada.
+- **Fecha relativa con `Intl.RelativeTimeFormat`** (propuesta F, −54 KiB): fuera `date-fns` y sus 8 idiomas fijos
+  (la dependencia se quita de `package.json`). Ahora sale en cualquier idioma del navegador. Cambia algo el texto:
+  «hace alrededor de 2 horas» → «hace 2 horas», «hace 1 día» → «ayer»; una fecha no válida da «—» en vez de fallar.
+- **`services/api/_core.ts` partido por dominio** (propuesta G): de 1 971 a 262 líneas (cliente, interceptores,
+  renovación de sesión); los 136 `xxxApi` en 8 ficheros (`alertasYWs`, `gestionProyectos`, `finanzasContratos`,
+  `personasTiempo`, `biIa`, `serviceDesk`, `activosClientes`, `plataformaIntegraciones`) reexportados nombre a nombre
+  por `services/api/index.ts`. Los importadores no cambian.
+- **No se hacen** C, H, D y E del informe (3-15 KiB cada una): poco ahorro para la reestructuración que piden (C exige
+  partir el catálogo de Ajustes en dos tablas).
+- Vigilante `src/lib/__tests__/arranqueLigero.test.ts`: `AuthContext`, `useOfflineSync`, `helpers` y `Layout` no
+  pueden volver a importar de forma estática lo que se usa después. Tests nuevos del ámbito y de la fecha relativa.
+- GRC: sin cambios de datos, permisos ni auditoría. El borrado de las copias locales al cerrar sesión (RGPD, H3/H4/M2
+  del 05 y F4 de auditorías) se mantiene y tiene test propio.
+
 ## 12-12-2026 — PENDIENTE 72 (segunda parte): servidor descargado al abrir y memoria de la API
 
 Medido con la pila Docker reconstruida. Comparación **A/B intercalada** (misma API, la web de antes y la nueva
