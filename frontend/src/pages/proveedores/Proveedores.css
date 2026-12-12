@@ -12,9 +12,8 @@
 .prv-sub { font-size: var(--text-sm); color: var(--text-2); margin-top: var(--space-0-5); }
 .prv-lineas { margin-top: var(--space-3); border-top: 1px solid var(--surface-4); padding-top: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1-5); }
 .prv-linea { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; justify-content: space-between; font-size: var(--text-sm); }
-.prv-rejilla { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.prv-rejilla--3 { grid-template-columns: repeat(3, 1fr); }
-.prv-completo { grid-column: 1 / -1; }
+/* Tarjetas de la ficha (no campos de formulario; los formularios usan .ui-rejilla-campos del kit). */
+.prv-bloques { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .prv-eleccion { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4); }
 .prv-modos { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .prv-tramo { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
@@ -31,7 +30,6 @@
 .prv-tareas-seleccion { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-1); }
 .prv-proveedor-en-tarea { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); }
 @media (width <= 720px) {
-  .prv-rejilla, .prv-rejilla--3, .prv-eleccion { grid-template-columns: 1fr; }
-  .prv-dimension { grid-template-columns: 1fr; }
+  .prv-bloques, .prv-eleccion, .prv-dimension { grid-template-columns: 1fr; }
 }
 .prv-mt { margin-top: var(--space-3); }

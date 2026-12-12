@@ -40,6 +40,8 @@ import './SelectorDeFecha.css'
 export interface CampoFechaProps {
   /** Etiqueta del campo (estándar del kit): lo envuelve en un `ui-field` con la etiqueta `uiinde-estiloetiqueta`. */
   label?: ReactNode
+  /** Mensaje de error del campo (como en `Input`): marca el campo y lo pinta bajo él, en la fila de errores de la rejilla del kit. */
+  error?: ReactNode
   value?: string | null
   onChange?: (valor: string) => void
   modo?: ModoFecha
@@ -111,7 +113,7 @@ function deParedAValor(p: Pared, modo: ModoFecha, zona?: string): string {
 
 export function CampoFecha(props: CampoFechaProps) {
   const {
-    label, value, onChange, modo = 'fecha', min, max, zona, rango, pasoMinutos = 1,
+    label, error: errorDeFuera, value, onChange, modo = 'fecha', min, max, zona, rango, pasoMinutos = 1,
     id, name, className, style, placeholder, disabled, required, readOnly, autoFocus, title,
     onBlur, onFocus, idioma, textos, refCampo, ...resto
   } = props
@@ -123,6 +125,7 @@ export function CampoFecha(props: CampoFechaProps) {
   const base = id || `fecha-${generado}`
   const idPanel = `${base}-panel`
   const idError = `${base}-error`
+  const idErrorDeFuera = `${base}-error-campo`
 
   const actual = useMemo(() => aPared(value, modo, zona), [value, modo, zona])
   const pMin = useMemo(() => aPared(min, modo, zona), [min, modo, zona])
@@ -204,8 +207,8 @@ export function CampoFecha(props: CampoFechaProps) {
     if (cerrarTras) cerrar()
   }
 
-  const invalido = !!error || props['aria-invalid'] === true || props['aria-invalid'] === 'true'
-  const describedBy = [props['aria-describedby'], error ? idError : null].filter(Boolean).join(' ') || undefined
+  const invalido = !!error || !!errorDeFuera || props['aria-invalid'] === true || props['aria-invalid'] === 'true'
+  const describedBy = [props['aria-describedby'], error ? idError : null, errorDeFuera ? idErrorDeFuera : null].filter(Boolean).join(' ') || undefined
   const Icono = modo === 'hora' ? Clock : Calendar
   const etiquetaBoton = modo === 'hora' ? tx('abrir_hora') : tx('abrir_calendario')
   const datos = Object.fromEntries(Object.entries(resto).filter(([k]) => k.startsWith('data-')))
@@ -273,11 +276,12 @@ export function CampoFecha(props: CampoFechaProps) {
       )}
     </div>
   )
-  if (!label) return cuerpo
+  if (!label && !errorDeFuera) return cuerpo
   return (
     <div className="ui-field">
-      <label htmlFor={base} className="uiinde-estiloetiqueta">{label}</label>
+      {label && <label htmlFor={base} className="uiinde-estiloetiqueta">{label}</label>}
       {cuerpo}
+      {errorDeFuera && <div id={idErrorDeFuera} role="alert" className="u-field-error">{errorDeFuera}</div>}
     </div>
   )
 }

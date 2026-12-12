@@ -36,15 +36,11 @@
 .dem-editor { display: flex; flex-direction: column; gap: var(--space-3); }
 .dem-bloque__titulo { font-weight: 600; font-size: var(--text-base); color: var(--text-1); }
 .dem-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
-.dem-rejilla--i18n { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .dem-json { font-size: var(--text-sm); min-height: 360px; }
 .dem-errores { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); color: var(--danger); }
 .dem-errores--ok { color: var(--success); list-style: none; padding-left: 0; }
 .dem-mono { font-size: var(--text-sm); }
 .dem-num { width: 90px; }
-@media (width <= 720px) {
-  .dem-rejilla--i18n { grid-template-columns: 1fr; }
-}
 .dem-rejilla__doble { grid-column: 1 / -1; }
 .dem-diagrama { overflow: auto; border: 1px solid var(--surface-4); border-radius: var(--radius-md); background: var(--surface-1); padding: var(--space-2); }
 .dem-dg__nodo { cursor: pointer; }

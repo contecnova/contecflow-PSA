@@ -47,16 +47,6 @@
 }
 
 /* ── Formulario de plantilla ─────────────────────────────────────────────── */
-/* Fila en línea «añadir tarea» (campos + botón al final); los formularios usan `.ui-rejilla-campos`. */
-.ptpl-campos {
-  display: grid;
-  gap: var(--space-3);
-  align-items: end;
-}
-.ptpl-campos--accion { grid-template-columns: minmax(0, 2fr) minmax(90px, 1fr) minmax(0, 1.5fr) auto; }
-@media (width <= 640px) {
-  .ptpl-campos--accion { grid-template-columns: minmax(0, 1fr); }
-}
 .ptpl-bloque__titulo {
   margin: 0;
   font-size: var(--text-sm);

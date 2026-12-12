@@ -128,7 +128,7 @@ export function NewConversationModal({ onClose, onCreated }: { onClose: () => vo
               <div className="u-mb-12">
                 <Input label={traducir('chat.name')} id={`${idCampo}-2`} value={form.channelName} onChange={(e) => updateForm({ channelName: e.target.value })} placeholder={traducir('chat.channel_name_placeholder')} />
               </div>
-              <div className="chat-form-grid2">
+              <div className="ui-rejilla-campos">
                 <Select label={traducir('chat.team')} placeholder={false} id={`${idCampo}-3`} value={form.selectedTeamId} onChange={(e) => updateForm({ selectedTeamId: e.target.value })}>
                     {teams.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
                   </Select>

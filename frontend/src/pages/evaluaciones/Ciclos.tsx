@@ -202,15 +202,11 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
         <div className="ds-field">
           <Input label={t('pagina_perf.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e => { camposB.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={traducir('performancereviews.ej_evaluacion_q1_2026')} autoFocus />{msgB('name')}
         </div>
-        <div className="performance-reviews-page-e15">
-          <div className="ds-field">
-            <DateInput label={t('pagina_perf.inicio')} id={`${idCampo}-2`} value={form.start_date}
-              onChange={e => { camposB.limpiar('start_date'); setForm(f => ({ ...f, start_date: e.target.value })) }} />{msgB('start_date')}
-          </div>
-          <div className="ds-field">
-            <DateInput label={t('pagina_perf.fin')} id={`${idCampo}-3`} value={form.end_date}
-              onChange={e => { camposB.limpiar('end_date'); setForm(f => ({ ...f, end_date: e.target.value })) }} />{msgB('end_date')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <DateInput error={camposB.de('start_date')} label={t('pagina_perf.inicio')} id={`${idCampo}-2`} value={form.start_date}
+              onChange={e => { camposB.limpiar('start_date'); setForm(f => ({ ...f, start_date: e.target.value })) }} />
+          <DateInput error={camposB.de('end_date')} label={t('pagina_perf.fin')} id={`${idCampo}-3`} value={form.end_date}
+              onChange={e => { camposB.limpiar('end_date'); setForm(f => ({ ...f, end_date: e.target.value })) }} />
         </div>
         <div className="ds-field">
           <label className="ds-field__label">{traducir('performancereviews.plantilla_de_preguntas_2')}</label>

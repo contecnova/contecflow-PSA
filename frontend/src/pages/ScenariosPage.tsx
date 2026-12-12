@@ -196,9 +196,9 @@ export default function ScenariosPage() {
 
             <div className="scn-form-block">
               <div className="scn-form-title">{t('scenarios.anadir_proyectos_hipoteticos')}</div>
-              <div className="scn-form-grid">
-                <Input aria-label={t('scenarios.nombre_del_proyecto')} placeholder={t('scenarios.nombre_del_proyecto')} value={newProject.name} onChange={e=>setNewProject(p=>({...p,name:e.target.value}))} />
-                <Input aria-label={t('scenarios.total_horas')} type="number" placeholder={t('scenarios.total_horas')} value={newProject.total_hours||''} onChange={e=>setNewProject(p=>({...p,total_hours:+e.target.value}))} />
+              <div className="ui-rejilla-campos">
+                <Input label={t('scenarios.nombre_del_proyecto')} value={newProject.name} onChange={e=>setNewProject(p=>({...p,name:e.target.value}))} />
+                <Input label={t('scenarios.total_horas')} type="number" value={newProject.total_hours||''} onChange={e=>setNewProject(p=>({...p,total_hours:+e.target.value}))} />
                 <DateInput label={t('scenarios.inicio')} id={`${idCampo}-4`} value={newProject.start_date} onChange={e=>setNewProject(p=>({...p,start_date:e.target.value}))} />
                 <DateInput label={t('scenarios.fin')} id={`${idCampo}-5`} value={newProject.end_date} onChange={e=>setNewProject(p=>({...p,end_date:e.target.value}))} />
               </div>

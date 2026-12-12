@@ -20,6 +20,8 @@ import { CampoFecha } from './SelectorDeFecha'
 export interface DateInputProps {
   /** Etiqueta del campo (estándar del kit). */
   label?: ReactNode
+  /** Mensaje de error (igual que en `Input`). */
+  error?: ReactNode
   /** `true` = fecha y hora. */
   withTime?: boolean
   value?: string | null

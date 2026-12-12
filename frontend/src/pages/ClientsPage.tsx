@@ -119,17 +119,15 @@ function CamposEmpresa({ idBase, t, form, onCampo, errorDe, opcionesSector, opci
     const id = `${idBase}-${clave}`
     const err = errorDe(clave)
     return (
-      <div className={opciones.ancho ? 'u-col-full' : undefined}>
-        <Input label={etiqueta} id={id} type={opciones.tipo ?? 'text'} value={form[clave] ?? ''}
-          placeholder={opciones.placeholder} error={err}
-          onChange={e => onCampo(clave, e.target.value)} />
-      </div>
+      <Input label={etiqueta} id={id} type={opciones.tipo ?? 'text'} value={form[clave] ?? ''} className={opciones.ancho ? 'ui-rejilla-campos__ancho' : undefined}
+        placeholder={opciones.placeholder} error={err}
+        onChange={e => onCampo(clave, e.target.value)} />
     )
   }
   return (
     <div className="cli-seccion" role="group" aria-labelledby={`${idBase}-empresa`}>
       <div id={`${idBase}-empresa`} className="cli-seccion__titulo">{t('clicontactos.seccion_empresa')}</div>
-      <div className="cli-form-grid">
+      <div className="ui-rejilla-campos">
         {texto('name', t('clientspage.campo_nombre'))}
         {texto('short_name', t('clientspage.campo_nombre_corto'))}
         {texto('tax_id', t('clientspage.campo_cif'))}

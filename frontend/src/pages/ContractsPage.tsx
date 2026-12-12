@@ -251,7 +251,6 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
 
 function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onClose: () => void; onEdit: (c: Contract) => void }) {
   const fmtMoneda = useFormatoMoneda()
-  const idCampo = useId()
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
@@ -260,8 +259,6 @@ function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onC
   const workOrderSchema = useMemo(() => crearEsquemaOT(t), [t])
   const woValidation = useFormValidation(workOrderSchema)
   const errs = woValidation.errors as Record<string, string | undefined>
-  const err = (k: string) => propsDeError(errs, k, idCampo)
-  const msg = (k: string) => <MensajeError errors={errs} campo={k} idBase={idCampo} />
   const setWo = (k: string) => (e: ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     setWoForm(f => ({ ...f, [k]: value }))
@@ -348,21 +345,12 @@ function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onC
 
         {showWO && (
           <div className="ctr-wo-form">
-            <div className="ctr-wo-form__grid">
-              <div>
-                <Input value={woForm.name} onChange={setWo('name')} inputClassName="ctr-input" placeholder={t('contracts.nombre_de_la_orden')} aria-label={t('contracts.nombre_de_la_orden')} error={errs.name} />
-              </div>
-              <div>
-                <Input type="number" value={woForm.amount} onChange={setWo('amount')} inputClassName="ctr-input" placeholder={t('contractspage.dato_importe')} aria-label={t('contractspage.dato_importe')} error={errs.amount} />
-              </div>
-              <div>
-                <Input type="number" value={woForm.hours} onChange={setWo('hours')} inputClassName="ctr-input" placeholder={t('contractspage.horas')} aria-label={t('contractspage.horas')} error={errs.hours} />
-              </div>
-              <div><DateInput value={woForm.start_date} onChange={setWo('start_date')} className="ctr-input" aria-label={t('contractspage.fecha_inicio')} {...err('start_date')} /></div>
-              <div>
-                <DateInput value={woForm.end_date} onChange={setWo('end_date')} className="ctr-input" aria-label={t('contractspage.fecha_fin')} {...err('end_date')} />
-                {msg('end_date')}
-              </div>
+            <div className="ui-rejilla-campos">
+              <Input value={woForm.name} onChange={setWo('name')} inputClassName="ctr-input" label={t('contracts.nombre_de_la_orden')} error={errs.name} />
+              <Input type="number" value={woForm.amount} onChange={setWo('amount')} inputClassName="ctr-input" label={t('contractspage.dato_importe')} error={errs.amount} />
+              <Input type="number" value={woForm.hours} onChange={setWo('hours')} inputClassName="ctr-input" label={t('contractspage.horas')} error={errs.hours} />
+              <DateInput label={t('contractspage.fecha_inicio')} value={woForm.start_date} onChange={setWo('start_date')} className="ctr-input" error={errs.start_date} />
+              <DateInput label={t('contractspage.fecha_fin')} value={woForm.end_date} onChange={setWo('end_date')} className="ctr-input" error={errs.end_date} />
             </div>
             <div className="u-row-8">
               <Button size="sm" onClick={submitWO}>{t('contractspage.crear_ot')}</Button>

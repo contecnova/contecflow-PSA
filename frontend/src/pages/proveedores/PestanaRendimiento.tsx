@@ -36,7 +36,7 @@ export default function PestanaRendimiento({ sub }: { sub: Subcontratista }) {
   })
   return (
     <div className="u-stack-16">
-      <div className="prv-rejilla">
+      <div className="ui-rejilla-campos">
         <Input label={t('proveedores.desde')} type="date" value={desde} onChange={e => setDesde(e.target.value)} />
         <Input label={t('proveedores.hasta')} type="date" value={hasta} onChange={e => setHasta(e.target.value)} />
       </div>

@@ -137,11 +137,13 @@ export interface SegmentadoProps {
   onChange: (valor: string) => void
   'aria-label': string
   className?: string
+  /** Etiqueta visible: lo monta como un campo del kit (`ui-form-field`), que entra en `ui-rejilla-campos` con la etiqueta en su fila. */
+  etiqueta?: ReactNode
 }
 
 /** Elección entre 2–5 vistas o modos (`ds-segmented`). Para pestañas con contenido, `Tabs`. */
-export function Segmentado({ opciones, valor, onChange, 'aria-label': ariaLabel, className }: SegmentadoProps) {
-  return (
+export function Segmentado({ opciones, valor, onChange, 'aria-label': ariaLabel, className, etiqueta }: SegmentadoProps) {
+  const grupo = (
     <div className={`ds-segmented${className ? ` ${className}` : ''}`} role="group" aria-label={ariaLabel}>
       {opciones.map(o => (
         <button key={o.valor} type="button" aria-pressed={o.valor === valor} aria-label={o['aria-label']}
@@ -150,6 +152,13 @@ export function Segmentado({ opciones, valor, onChange, 'aria-label': ariaLabel,
           {o.etiqueta}
         </button>
       ))}
+    </div>
+  )
+  if (!etiqueta) return grupo
+  return (
+    <div className="ui-form-field">
+      <span className="ui-form-field-etiqueta" aria-hidden>{etiqueta}</span>
+      {grupo}
     </div>
   )
 }

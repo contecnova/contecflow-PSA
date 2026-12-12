@@ -403,13 +403,11 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
         <Modal open title={t('subcontractors.registrar_horas')} onClose={() => setShowTimelog(false)} size="sm">
           {/* Parte manual: solo de personas sin acceso; las que tienen login imputan ellas mismas. */}
           <p className="u-text2-sm">{t('externos.parte_manual_ayuda')}</p>
-          <div className="sub-form-grid">
-            <div className="u-col-full">
-              <Select label={<>{t('externos.persona_sin_acceso')}*</>} placeholder={false} id={`${idCampo}-tlw`} value={tlForm.worker_id} onChange={e => setTlForm(f=>({...f,worker_id:e.target.value}))}>
+          <div className="ui-rejilla-campos">
+            <Select className="ui-rejilla-campos__ancho" label={<>{t('externos.persona_sin_acceso')}*</>} placeholder={false} id={`${idCampo}-tlw`} value={tlForm.worker_id} onChange={e => setTlForm(f=>({...f,worker_id:e.target.value}))}>
                 <option value="">{sinAcceso.length ? t('subcontractors.seleccionar') : t('externos.nadie_sin_acceso')}</option>
                 {sinAcceso.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
               </Select>
-            </div>
             <Select label={t('subcontractors.asignacion')} placeholder={false} id={`${idCampo}-1`} value={tlForm.assignment_id} onChange={e => setTlForm(f=>({...f,assignment_id:e.target.value}))}>
                 <option value="">{t('subcontractors.sin_asignacion')}</option>
                 {assignments.map(a => <option key={a.id} value={a.id}>{a.project_code} — {a.project_name}</option>)}
@@ -417,9 +415,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
             <DateInput label={t('subcontractors.col_fecha')} id={`${idCampo}-2`} value={tlForm.log_date} onChange={e => setTlForm(f=>({...f,log_date:e.target.value}))} />
             <Input label={t('subcontractors.horas_obligatorio')} id={`${idCampo}-3`} type="number" value={tlForm.hours} onChange={e => setTlForm(f=>({...f,hours:+e.target.value}))} min="0.5" step="0.5" />
             <Input label={t('subcontractors.referencia_de_tarea')} id={`${idCampo}-a599`} value={tlForm.task_reference} onChange={e => setTlForm(f=>({...f,task_reference:e.target.value}))} placeholder={t('subcontractors.referencia_de_tarea')} />
-            <div className="u-col-full">
-              <Input label={t('subcontractors.descripcion')} id={`${idCampo}-tl-desc`} value={tlForm.description} onChange={e => setTlForm(f=>({...f,description:e.target.value}))} placeholder={t('subcontractors.descripcion_del_parte')} />
-            </div>
+            <Input className="ui-rejilla-campos__ancho" label={t('subcontractors.descripcion')} id={`${idCampo}-tl-desc`} value={tlForm.description} onChange={e => setTlForm(f=>({...f,description:e.target.value}))} placeholder={t('subcontractors.descripcion_del_parte')} />
           </div>
           <PieDeModal>
             <Button variant="secondary" onClick={() => setShowTimelog(false)}>{t('common.cancel')}</Button>
@@ -431,7 +427,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
       {/* Modal registrar factura */}
       {showInvoice && (
         <Modal open title={t('subcontractors.registrar_factura')} onClose={() => setShowInvoice(false)} size="sm">
-          <div className="sub-form-grid">
+          <div className="ui-rejilla-campos">
             <Input label={t('subcontractors.n_factura_obligatorio')} id={`${idCampo}-a619`} value={invForm.invoice_number} onChange={e => setInvForm(f=>({...f,invoice_number:e.target.value}))} placeholder={t('subcontractors.numero_de_factura')} />
             <DateInput label={t('subcontractors.fecha_emision')} id={`${idCampo}-4`} value={invForm.issue_date} onChange={e => setInvForm(f=>({...f,issue_date:e.target.value}))} />
             <Input label={t('subcontractors.importe_base_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-5`} type="number" value={invForm.amount} onChange={e => setInvForm(f=>({...f,amount:e.target.value}))} min="0" step="0.01" />
@@ -441,9 +437,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                 {t('subcontractors.total_con_iva')} <strong>{fmtMoneda(redondear2(+invForm.amount * (1 + invForm.tax_pct/100)))}</strong>
               </div>
             )}
-            <div className="u-col-full">
-              <Input label={t('subcontractors.descripcion')} id={`${idCampo}-7`} value={invForm.description} onChange={e => setInvForm(f=>({...f,description:e.target.value}))} />
-            </div>
+            <Input className="ui-rejilla-campos__ancho" label={t('subcontractors.descripcion')} id={`${idCampo}-7`} value={invForm.description} onChange={e => setInvForm(f=>({...f,description:e.target.value}))} />
           </div>
           <PieDeModal>
             <Button variant="secondary" onClick={() => setShowInvoice(false)}>{t('common.cancel')}</Button>
@@ -455,13 +449,11 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
       {/* Modal nueva asignación */}
       {showAssign && (
         <Modal open title={t('subcontractors.nueva_asignacion_2')} onClose={() => setShowAssign(false)} size="sm">
-          <div className="sub-form-grid">
-            <div className="u-col-full">
-              <Select label={t('subcontractors.proyecto_obligatorio')} placeholder={false} id={`${idCampo}-8`} value={asgForm.project_id} onChange={e => setAsgForm(f=>({...f,project_id:e.target.value}))}>
+          <div className="ui-rejilla-campos">
+            <Select className="ui-rejilla-campos__ancho" label={t('subcontractors.proyecto_obligatorio')} placeholder={false} id={`${idCampo}-8`} value={asgForm.project_id} onChange={e => setAsgForm(f=>({...f,project_id:e.target.value}))}>
                 <option value="">{t('subcontractors.seleccionar')}</option>
                 {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
               </Select>
-            </div>
             <Select label={<>{t('externos.persona')}*</>} placeholder={false} id={`${idCampo}-asw`} value={asgForm.worker_id} onChange={e => setAsgForm(f=>({...f,worker_id:e.target.value}))}>
                 <option value="">{t('subcontractors.seleccionar')}</option>
                 {trabajadoresActivos.map(w => <option key={w.id} value={w.id}>{w.name}{w.role ? ` (${w.role})` : ''}</option>)}

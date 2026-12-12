@@ -113,11 +113,13 @@ export function CustomFieldsSection() {
       )}
       <div className="set-add-panel-basic">
         <div className="set-add-title">{t('settings.anadir_campo_personalizado')}</div>
-        <div className="set-grid-add-field">
+        <div className="ui-rejilla-campos">
           <Select label={t('settings_sections.entidad')} placeholder={false} id={`${idCampo}-1`} value={form.entity} onChange={e => setForm(f => ({ ...f, entity: e.target.value }))}>{CUSTOM_FIELD_ENTITIES.map(e => <option key={e} value={e}>{entityLabel(e)}</option>)}</Select>
           <Input label={t('common.name')} aria-label={t('common.name')} id={`${idCampo}-c1150`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value, field_key: e.target.value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') }))} placeholder={t('settings.nombre_del_campo')} />
           <Input label={t('settings_sections.clave')} aria-label={t('settings_sections.clave')} id={`${idCampo}-c1151`} value={form.field_key} onChange={e => setForm(f => ({ ...f, field_key: e.target.value }))} placeholder={t('settings_sections.clave_interna')} />
           <Select label={t('settings_sections.tipo')} placeholder={false} id={`${idCampo}-2`} value={form.field_type} onChange={e => setForm(f => ({ ...f, field_type: e.target.value }))}>{Object.keys(FIELD_TYPE_KEYS).map(ty => <option key={ty} value={ty}>{typeLabel(ty)}</option>)}</Select>
+        </div>
+        <div>
           <Button onClick={() => { createField(form, { onSuccess: () => setForm({ entity: form.entity, name: '', field_key: '', field_type: 'text', is_required: false, placeholder: '' }) }) }} disabled={!form.name || !form.field_key}>{t('settings.anadir')}</Button>
         </div>
       </div>

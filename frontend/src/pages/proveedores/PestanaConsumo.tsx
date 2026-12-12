@@ -66,7 +66,7 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
     <Modal open title={t('proveedores.registrar_consumo')} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.registrar_consumo_d')}</p>
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('proveedores.contrato')} value={f.contract_id} onChange={set('contract_id')} placeholder={t('proveedores.sin_contrato')}
             options={contratos.map(c => ({ value: c.id, label: c.title }))} />
           <Select label={t('proveedores.linea_de_precio')} value={f.pricing_line_id} onChange={set('pricing_line_id')} placeholder={t('proveedores.elegir')}
@@ -78,7 +78,7 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
           <Input label={t('proveedores.importe_gasto')} hint={t('proveedores.importe_gasto_d')} type="number" min={0} step="0.01" value={f.amount} onChange={set('amount')} error={campos.de('amount')} />
           <Select label={t('subcontractors.col_proyecto')} value={f.project_id} onChange={set('project_id')} placeholder={t('proveedores.sin_proyecto')}
             options={proyectos.map(p => ({ value: p.id, label: `${p.code} — ${p.name}` }))} />
-          <Input className="prv-completo" label={t('subcontractors.descripcion')} value={f.description} onChange={set('description')} error={campos.de('description')} />
+          <Input className="ui-rejilla-campos__ancho" label={t('subcontractors.descripcion')} value={f.description} onChange={set('description')} error={campos.de('description')} />
         </div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
@@ -178,7 +178,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
         {contratos.length === 0 ? <EmptyState compacto title={t('proveedores.prevision_sin_contrato')} /> : (
           <>
             <div className="prv-barra">
-              <div className="prv-rejilla--3 prv-rejilla u-flex1">
+              <div className="ui-rejilla-campos u-flex1">
                 <Select label={t('proveedores.contrato')} value={contratoId} placeholder={false} onChange={e => setContratoId(e.target.value)}
                   options={contratos.map(c => ({ value: c.id, label: `${c.title} · ${etiquetaDe(t, 'contrato_estado_', c.status)}` }))} />
                 <Input label={t('proveedores.desde')} type="date" value={desde} onChange={e => setDesde(e.target.value)} />

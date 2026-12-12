@@ -93,8 +93,8 @@ export function FormularioDeContrato({ subId, contrato, plantilla = false, onClo
   return (
     <Modal open title={titulo} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
-          <Input className="prv-completo" label={t('proveedores.titulo')} required value={f.title} onChange={set('title')} error={campos.de('title')} />
+        <div className="ui-rejilla-campos">
+          <Input className="ui-rejilla-campos__ancho" label={t('proveedores.titulo')} required value={f.title} onChange={set('title')} error={campos.de('title')} />
           <Input label={t('proveedores.referencia')} value={f.code} onChange={set('code')} error={campos.de('code')} />
           <Select label={t('proveedores.tipo_de_contrato')} value={f.contract_type} placeholder={false} onChange={set('contract_type')} error={campos.de('contract_type')}
             options={TIPOS_DE_CONTRATO.map(k => ({ value: k, label: etiquetaDe(t, 'contrato_tipo_', k) }))} />
@@ -203,7 +203,7 @@ export function FormularioDeLinea({ contratoId, linea, tarifas = [], servicios =
   return (
     <Modal open title={l ? t('proveedores.editar_linea') : t('proveedores.nueva_linea')} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('proveedores.modelo_de_cobro')} value={f.model} placeholder={false} onChange={set('model')} error={campos.de('model')}
             hint={t(`proveedores.modelo_${f.model}_d`)}
             options={MODELOS.map(m => ({ value: m, label: etiquetaDe(t, 'modelo_', m) }))} />

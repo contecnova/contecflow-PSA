@@ -115,9 +115,8 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
 
           {/* Add skill form */}
           {showSkillForm && (
-            <div className="sub-skill-form">
-              <div className="u-col-full">
-                <Select label={<>{t('subcontractors.add_skill')}*</>} placeholder={false} id={`${idCampo}-9`} value={skillForm.skill_id} onChange={e => { campos.limpiar('skill_id'); setSkillForm(f => ({ ...f, skill_id: e.target.value })) }}>
+            <div className="sub-skill-form ui-rejilla-campos">
+              <Select className="ui-rejilla-campos__ancho" label={<>{t('subcontractors.add_skill')}*</>} placeholder={false} id={`${idCampo}-9`} value={skillForm.skill_id} onChange={e => { campos.limpiar('skill_id'); setSkillForm(f => ({ ...f, skill_id: e.target.value })) }}>
                   <option value="">{t('subcontractors.select_skill')}</option>
                   {Object.entries(byCategory).map(([cat, skills]) => (
                     <optgroup key={cat} label={cat.charAt(0).toUpperCase() + cat.slice(1)}>
@@ -125,7 +124,6 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
                     </optgroup>
                   ))}
                 </Select>
-              </div>
               <Select label={t('subcontractors.level')} placeholder={false} id={`${idCampo}-10`} value={skillForm.level} onChange={e => { campos.limpiar('level'); setSkillForm(f => ({ ...f, level: e.target.value })) }}>
                   {NIVELES.map(l => <option key={l} value={l}>{etiquetaNivel(l)}</option>)}
                 </Select>

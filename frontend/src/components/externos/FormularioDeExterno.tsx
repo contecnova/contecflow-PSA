@@ -148,7 +148,7 @@ export function CamposDeExterno({ form, onChange, errores }: CamposDeExternoProp
   const finDeAcceso = finDeAccesoEfectivo(form) ?? ''
 
   return (
-    <div className="ext-grid">
+    <div className="ui-rejilla-campos">
       <Input className="ext-full" label={t('externos.nombre')} required value={form.name} onChange={campo('name')} error={errores?.('name')} />
       <Input label={t('externos.cargo')} value={form.role} onChange={campo('role')} error={errores?.('role')} />
       <Input label={t('externos.email')} type="email" value={form.email} onChange={campo('email')} error={errores?.('email')} />

@@ -42,7 +42,6 @@ function NuevaFactura({ factura, onClose }: { factura?: FacturaDeProveedor | nul
   const [error, setError] = useState('')
   const campo = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(v => ({ ...v, [k]: e.target.value }))
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: () => {
@@ -54,33 +53,23 @@ function NuevaFactura({ factura, onClose }: { factura?: FacturaDeProveedor | nul
   })
   return (
     <Modal open onClose={onClose} title={factura ? t('alm.invoice_edit') : t('alm.invoice_new')}>
-      <div className="almf-rejilla-2">
-        <div>
-          <Input label={<>{t('alm.invoice_number')}*</>} id={`${id}-n`} value={f.number} onChange={campo('number')} />{msg('number')}</div>
-        <div>
-          <DateInput label={<>{t('alm.invoice_date')}*</>} id={`${id}-d`} value={f.issue_date} onChange={campo('issue_date')} />{msg('issue_date')}</div>
-        <div>
-          <Select label={t('alm.licenses_label_contract')} placeholder={false} id={`${id}-c`} value={f.contract_id} onChange={campo('contract_id')}>
+      <div className="ui-rejilla-campos">
+        <Input error={campos.de('number')} label={<>{t('alm.invoice_number')}*</>} id={`${id}-n`} value={f.number} onChange={campo('number')} />
+        <DateInput error={campos.de('issue_date')} label={<>{t('alm.invoice_date')}*</>} id={`${id}-d`} value={f.issue_date} onChange={campo('issue_date')} />
+        <Select error={campos.de('contract_id')} label={t('alm.licenses_label_contract')} placeholder={false} id={`${id}-c`} value={f.contract_id} onChange={campo('contract_id')}>
             <option value="">{t('alm.licenses_none_contract')}</option>
             {contratos.map(c => <option key={c.id} value={c.id}>{c.title}{c.vendor_name ? ` · ${c.vendor_name}` : ''}</option>)}
-          </Select>{msg('contract_id')}</div>
-        <div>
-          <Select label={t('alm.licenses_label_vendor')} placeholder={false} id={`${id}-v`} value={f.vendor_id} onChange={campo('vendor_id')}>
+          </Select>
+        <Select error={campos.de('vendor_id')} label={t('alm.licenses_label_vendor')} placeholder={false} id={`${id}-v`} value={f.vendor_id} onChange={campo('vendor_id')}>
             <option value="">{t('alm.vendor_from_contract')}</option>
             {proveedores.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>{msg('vendor_id')}</div>
-        <div>
-          <DateInput label={t('alm.period_from')} id={`${id}-pf`} value={f.period_from} onChange={campo('period_from')} />{msg('period_from')}</div>
-        <div>
-          <DateInput label={t('alm.period_to')} id={`${id}-pt`} value={f.period_to} onChange={campo('period_to')} />{msg('period_to')}</div>
-        <div>
-          <Input label={<>{t('alm.invoice_amount')}*</>} id={`${id}-a`} type="number" min={0} step="0.01" value={f.amount} onChange={campo('amount')} />{msg('amount')}</div>
-        <div>
-          <Input label={t('alm.invoice_tax')} id={`${id}-t`} type="number" min={0} step="0.01" value={f.tax_amount} onChange={campo('tax_amount')} />{msg('tax_amount')}</div>
-        <div>
-          <Input label={t('alm.cost_centers_label_currency')} id={`${id}-cur`} maxLength={3} value={f.currency} onChange={campo('currency')} placeholder={t('alm.currency_from_contract')} />{msg('currency')}</div>
-        <div className="almf-col-completa">
-          <Textarea label={t('alm.contracts_label_notes')} id={`${id}-no`} rows={2} value={f.notes} onChange={campo('notes')} />{msg('notes')}</div>
+          </Select>
+        <DateInput error={campos.de('period_from')} label={t('alm.period_from')} id={`${id}-pf`} value={f.period_from} onChange={campo('period_from')} />
+        <DateInput error={campos.de('period_to')} label={t('alm.period_to')} id={`${id}-pt`} value={f.period_to} onChange={campo('period_to')} />
+        <Input error={campos.de('amount')} label={<>{t('alm.invoice_amount')}*</>} id={`${id}-a`} type="number" min={0} step="0.01" value={f.amount} onChange={campo('amount')} />
+        <Input error={campos.de('tax_amount')} label={t('alm.invoice_tax')} id={`${id}-t`} type="number" min={0} step="0.01" value={f.tax_amount} onChange={campo('tax_amount')} />
+        <Input error={campos.de('currency')} label={t('alm.cost_centers_label_currency')} id={`${id}-cur`} maxLength={3} value={f.currency} onChange={campo('currency')} placeholder={t('alm.currency_from_contract')} />
+        <Textarea error={campos.de('notes')} className="ui-rejilla-campos__ancho" label={t('alm.contracts_label_notes')} id={`${id}-no`} rows={2} value={f.notes} onChange={campo('notes')} />
       </div>
       {error && <p className="u-field-error" role="alert">{error}</p>}
       <PieDeModal>

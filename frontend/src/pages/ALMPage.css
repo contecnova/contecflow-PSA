@@ -312,11 +312,6 @@ textarea.alm-input { resize: vertical; }
 /* ── Centros de coste ──────────────────────────────────────────────────── */
 .alm-cc-form { margin-bottom: var(--space-5); }
 .alm-cc-form__title { margin: 0 0 var(--space-4); font-size: var(--text-md); font-weight: 700; }
-.alm-cc-form__grid {
-  display: grid;
-  grid-template-columns: 120px 1fr 1fr 120px;
-  gap: var(--space-3);
-}
 .alm-cc-form__actions { display: flex; gap: var(--space-3); margin-top: var(--space-4); justify-content: flex-end; }
 .alm-cc-grid {
   display: grid;
@@ -356,7 +351,6 @@ textarea.alm-input { resize: vertical; }
 
 @media (width <= 700px) {
   .alm-dash-grid { grid-template-columns: minmax(0, 1fr); }
-  .alm-cc-form__grid { grid-template-columns: 1fr 1fr; }
   .alm-toolbar--vendors { flex-wrap: wrap; }
   .alm-row-item { flex-wrap: wrap; }
 }

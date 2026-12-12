@@ -90,7 +90,7 @@ export default function ClasificacionModal({ sub, onClose }: { sub: Subcontratis
   return (
     <Modal open title={t('proveedores.editar_clasificacion')} subtitle={sub.name} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('proveedores.tipo')} value={f.kind} placeholder={false} onChange={set('kind')} error={campos.de('kind')}
             options={TIPOS.map(k => ({ value: k, label: etiquetaDe(t, 'tipo_', k) }))} />
           <Select label={t('externos.responsable_interno')} value={f.internal_owner_id} onChange={set('internal_owner_id')} error={campos.de('internal_owner_id')}
@@ -98,14 +98,14 @@ export default function ClasificacionModal({ sub, onClose }: { sub: Subcontratis
             options={personas.map(p => ({ value: p.id, label: etiquetaDePersona(tApp, p) }))} />
           <Input label={t('proveedores.razon_social')} value={f.legal_name} onChange={set('legal_name')} error={campos.de('legal_name')} />
           <Input label={t('proveedores.web')} value={f.website} onChange={set('website')} error={campos.de('website')} />
-          <Input className="prv-completo" label={t('proveedores.direccion')} value={f.address} onChange={set('address')} error={campos.de('address')} />
+          <Input className="ui-rejilla-campos__ancho" label={t('proveedores.direccion')} value={f.address} onChange={set('address')} error={campos.de('address')} />
         </div>
         <GrupoDeOpciones tipo="checkbox" forma="lista" leyenda={t('proveedores.roles')} valor={f.roles}
           onChange={v => setF(x => ({ ...x, roles: v as RolDeTercero[] }))}
           opciones={ROLES_DE_TERCERO.map(rol => ({ valor: rol, titulo: etiquetaDe(t, 'rol_', rol), ayuda: t(`proveedores.rol_${rol}_d`) }))} />
         {campos.de('roles') && <div className="u-field-error">{campos.de('roles')}</div>}
         {esFabricante && (
-          <div className="prv-rejilla">
+          <div className="ui-rejilla-campos">
             <Select label={t('proveedores.categoria_fabricante')} value={f.category} onChange={set('category')} error={campos.de('category')}
               placeholder={t('proveedores.sin_categoria')}
               options={CATEGORIAS.map(c => ({ value: c, label: tApp(`alm.vendor_cat_${c}`) }))} />

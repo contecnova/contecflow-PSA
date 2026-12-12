@@ -99,7 +99,7 @@ function FuenteDeMedicionCampos({ fuente, config, unidad, onFuente, onConfig }: 
             ))}
           </div>
         </div>
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           {referencias.ci_classes.length > 0 && (
             <Select label={t('proveedores.medicion_clase_ci')} value={(config.ci_classes || [])[0] || ''} placeholder={t('proveedores.todas')}
               onChange={e => cambiar('ci_classes', e.target.value ? [e.target.value] : [])}
@@ -133,7 +133,7 @@ function FuenteDeMedicionCampos({ fuente, config, unidad, onFuente, onConfig }: 
         </div>
       </>}
       {habilitada && fuente === 'external' && (
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('proveedores.medicion_sistema')} required value={config.system || ''} hint={t('proveedores.medicion_sistema_d')}
             onChange={e => cambiar('system', e.target.value)} />
           <Select label={t('proveedores.medicion_agregacion')} value={config.aggregation || 'last'} placeholder={false}
@@ -244,7 +244,7 @@ function FormularioDeServicio({ sub, servicio, onClose }: { sub: Subcontratista;
   return (
     <Modal open title={s ? t('proveedores.editar_servicio') : t('proveedores.nuevo_servicio')} onClose={onClose} size="lg">
       <div className="u-stack-8">
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('proveedores.tipo_de_servicio')} required value={f.service_type} onChange={set('service_type')} error={campos.de('service_type')} placeholder={t('proveedores.elegir')} options={tipos.opciones} />
           <Input label={t('proveedores.nombre')} required value={f.name} onChange={set('name')} error={campos.de('name')} />
           <Select label={t('proveedores.cola_sd')} value={f.agent_group_id} onChange={set('agent_group_id')} error={campos.de('agent_group_id')}
@@ -266,7 +266,7 @@ function FormularioDeServicio({ sub, servicio, onClose }: { sub: Subcontratista;
             options={FRECUENCIAS.map(x => ({ value: x, label: etiquetaDe(t, 'frecuencia_', x) }))} />
           <Input label={t('proveedores.unidades_contratadas')} type="number" min={0} value={f.contracted_units} onChange={set('contracted_units')} error={campos.de('contracted_units')} />
           <Select label={t('proveedores.unidad')} value={f.unit} onChange={set('unit')} placeholder={t('proveedores.elegir')} options={unidades.opciones} />
-          <Select className="prv-completo" label={t('externos.responsable_interno')} value={f.internal_owner_id} onChange={set('internal_owner_id')} placeholder={t('externos.elegir_responsable')}
+          <Select className="ui-rejilla-campos__ancho" label={t('externos.responsable_interno')} value={f.internal_owner_id} onChange={set('internal_owner_id')} placeholder={t('externos.elegir_responsable')}
             options={personas.map(p => ({ value: p.id, label: etiquetaDePersona(tApp, p) }))} />
         </div>
         {!tipos.cargando && tipos.opciones.length === 0 && <FaltaConfigurar mensaje={t('proveedores.falta_tipos_de_servicio')} />}
@@ -306,7 +306,7 @@ function SlaDelPeriodo({ servicio, onClose }: { servicio: ServicioDeProveedor; o
   return (
     <Modal open title={t('proveedores.sla_del_periodo')} subtitle={servicio.name} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('proveedores.desde')} type="date" value={desde} onChange={e => setDesde(e.target.value)} />
           <Input label={t('proveedores.hasta')} type="date" value={hasta} onChange={e => setHasta(e.target.value)} />
         </div>

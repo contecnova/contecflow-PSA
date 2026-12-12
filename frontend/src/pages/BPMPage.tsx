@@ -622,7 +622,7 @@ export default function BPMPage(): JSX.Element {
                   <X size={16} aria-hidden />
                 </IconButton>
               </div>
-              <div className="bpmp-form-grid">
+              <div className="ui-rejilla-campos">
                 <Input label={traducir('bpm.nombre_del_proceso')} id={`${idCampo}-1`} value={newProcess.name} onChange={e => setNewProcess(p => ({ ...p, name: e.target.value }))} placeholder={traducir('bpm.ej_gestion_de_proveedores')} />
                 <Select label={traducir('bpm.categoria')} placeholder={false} id={`${idCampo}-2`} value={newProcess.category} onChange={e => setNewProcess(p => ({ ...p, category: e.target.value }))}>
                     {CATEGORIES.filter(c => c.id !== 'all').map(c => <option key={c.id} value={c.id}>{traducir(c.labelKey)}</option>)}

@@ -49,12 +49,12 @@ export function CostCentersTab() {
       {showForm && (
         <div className="ds-card alm-cc-form">
           <h4 className="alm-cc-form__title">{editing ? t('alm.cost_centers_edit') : t('alm.cost_centers_new')}</h4>
-          <div className="alm-cc-form__grid">
+          <div className="ui-rejilla-campos">
             <Input label={<>{t('alm.cost_centers_label_code')}*</>} id={`${idCampo}-1`} value={form.code} onChange={s('code')} placeholder={t('alm.cost_centers_placeholder_code')} />
             <Input label={<>{t('alm.cost_centers_label_name')}*</>} id={`${idCampo}-2`} value={form.name} onChange={s('name')} placeholder={t('alm.cost_centers_placeholder_name')} />
             <Input label={t('alm.cost_centers_label_budget')} id={`${idCampo}-3`} type="number" value={form.budget_annual} onChange={s('budget_annual')} />
             <Input label={t('alm.cost_centers_label_currency')} id={`${idCampo}-4`} value={form.currency} onChange={s('currency')} />
-            <div className="u-col-full"><Input label={t('alm.cost_centers_label_description')} id={`${idCampo}-5`} value={form.description} onChange={s('description')} /></div>
+            <Input className="ui-rejilla-campos__ancho" label={t('alm.cost_centers_label_description')} id={`${idCampo}-5`} value={form.description} onChange={s('description')} />
           </div>
           <div className="alm-cc-form__actions">
             <Button variant="secondary" onClick={() => { setShowForm(false); setEditing(null) }}>{t('common.cancel')}</Button>

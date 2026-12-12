@@ -141,15 +141,13 @@ function ConexionModal({ inicial, onClose, onSaved }: { inicial: ConexionDeEscan
       return <Checkbox key={k} checked={!!config[k]} onChange={v => setConfig({ ...config, [k]: v })} label={etiqueta(k)} ayuda={texto || undefined} />
     }
     if (secreto) {
-      return (
-        <label key={k} className="sdm-field"><span>{etiqueta(k)}{puestos.has(k) && <> <StatusBadge kind="success" caps={false}>{t('sw.esc_puesta')}</StatusBadge></>}</span>
-          {k === 'private_key'
-            ? <Textarea rows={4} autoComplete="off" value={secretos[k] ?? ''} placeholder={puestos.has(k) ? t('sw.cfg_puesta_no_cambia') : ''} onChange={ev => setSecretos({ ...secretos, [k]: ev.target.value })} inputClassName="u-mono" />
-            : <Input type="password" autoComplete="off" value={secretos[k] ?? ''} placeholder={puestos.has(k) ? t('sw.cfg_puesta_no_cambia') : ''} onChange={ev => setSecretos({ ...secretos, [k]: ev.target.value })} />}
-          {pie}
-          {inicial && puestos.has(k) && <span><Button size="sm" variant="ghost" loading={quitar.isPending && quitar.variables === k} onClick={() => quitar.mutate(k)}>{t('sw.cfg_quitar')}</Button></span>}
-        </label>
-      )
+      const rotulo = <>{etiqueta(k)}{puestos.has(k) && <> <StatusBadge kind="success" caps={false}>{t('sw.esc_puesta')}</StatusBadge></>}</>
+      const ayudaYQuitar = (pie || (inicial && puestos.has(k))) ? <>{pie}{inicial && puestos.has(k) && <div><Button size="sm" variant="ghost" loading={quitar.isPending && quitar.variables === k} onClick={() => quitar.mutate(k)}>{t('sw.cfg_quitar')}</Button></div>}</> : undefined
+      const marcador = puestos.has(k) ? t('sw.cfg_puesta_no_cambia') : ''
+      const cambiar = (ev: { target: { value: string } }) => setSecretos({ ...secretos, [k]: ev.target.value })
+      return k === 'private_key'
+        ? <Textarea key={k} className="ui-rejilla-campos__ancho" label={rotulo} hint={ayudaYQuitar} rows={4} autoComplete="off" value={secretos[k] ?? ''} placeholder={marcador} onChange={cambiar} inputClassName="u-mono" />
+        : <Input key={k} label={rotulo} hint={ayudaYQuitar} type="password" autoComplete="off" value={secretos[k] ?? ''} placeholder={marcador} onChange={cambiar} />
     }
     if (ENUMERADOS[k]) {
       return (

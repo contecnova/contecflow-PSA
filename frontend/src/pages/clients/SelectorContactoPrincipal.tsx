@@ -65,7 +65,7 @@ export function SelectorContactoPrincipal({ idBase, contactos, valor, onCambiar,
       )}
       {verNuevo && (
         <>
-          <div className="cli-form-grid">
+          <div className="ui-rejilla-campos">
             {campo('contact_name', t('clicontactos.nombre_contacto'))}
             {campo('contact_role', t('clicontactos.cargo_contacto'))}
             {campo('contact_email', t('clicontactos.email_contacto'), 'email')}

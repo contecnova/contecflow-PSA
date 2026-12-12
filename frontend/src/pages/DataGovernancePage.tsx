@@ -291,14 +291,14 @@ export default function DataGovernancePage(): JSX.Element {
                 <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetchGovFields()}>{t('datagovernance.refrescar')}</Button>
               </div>
               <div className="dg-card__body">
-                <div className="dg-form-grid">
-                  <Input aria-label={t('datagovernance.dataset_id')} value={newFieldDataset} onChange={e => setNewFieldDataset(e.target.value)} placeholder={t('datagovernance.dataset_id')} inputClassName="dg-input dg-input--xs" />
-                  <Input aria-label={t('datagovernance.campo_ejemplo')} value={newFieldName} onChange={e => setNewFieldName(e.target.value)} placeholder={t('datagovernance.campo_ejemplo')} inputClassName="dg-input dg-input--xs" />
-                  <Select suelto placeholder={false} aria-label={t('datagovernance.nivel_de_sensibilidad')} value={newFieldSensitivity} onChange={e => setNewFieldSensitivity(e.target.value as NivelDeSensibilidadBi)} className="dg-input dg-input--xs">
+                <div className="ui-rejilla-campos">
+                  <Input label={t('datagovernance.dataset_id')} value={newFieldDataset} onChange={e => setNewFieldDataset(e.target.value)} />
+                  <Input label={t('datagovernance.campo_ejemplo')} value={newFieldName} onChange={e => setNewFieldName(e.target.value)} />
+                  <Select label={t('datagovernance.nivel_de_sensibilidad')} placeholder={false} value={newFieldSensitivity} onChange={e => setNewFieldSensitivity(e.target.value as NivelDeSensibilidadBi)}>
                     {NIVELES.map((s) => <option key={s} value={s}>{t(`datagovernance.sens_${s}`)}</option>)}
                   </Select>
-                  <Button size="sm" variant="secondary" icon={<Tags />} onClick={handleUpsertFieldSensitivity}>{t('datagovernance.clasificar')}</Button>
                 </div>
+                <div className="u-mb-12"><Button size="sm" variant="secondary" icon={<Tags />} onClick={handleUpsertFieldSensitivity}>{t('datagovernance.clasificar')}</Button></div>
                 {govFieldItems.length === 0
                   ? <EmptyState icon={<Tags />} title={t('datagovernance.sin_campos_clasificados')} />
                   : <div className="dg-list">

@@ -77,7 +77,7 @@ export default function CerrarAsignacionModal({ asignacion, onClose }: { asignac
             <h4 className="almf-bloque__titulo">{t('alm.return_act')}</h4>
             {actasActivas && <ChecklistDeActa t={t} definicion={acta.definicion} respuestas={respuestasActa}
               onChange={setRespuestasActa} idioma={lang} cargando={acta.cargando} />}
-            <div className="almf-rejilla-2">
+            <div className="ui-rejilla-campos">
               <Select label={t('alm.assets_label_condition')} placeholder={false} id={`${id}-cond`} value={condicion} onChange={e => setCondicion(e.target.value as Condicion | '')}>
                   <option value="">{t('alm.condition_keep')}</option>
                   {(['new', 'good', 'fair', 'poor'] as const).map(c => <option key={c} value={c}>{t(`alm.assets_condition_${c}`)}</option>)}

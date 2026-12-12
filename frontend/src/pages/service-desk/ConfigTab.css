@@ -80,10 +80,9 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-ann__title { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-size: var(--text-base); font-weight: 600; color: var(--text-1); margin-bottom: var(--space-1); }
 .sdcfg-ann__visible { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-xs); font-weight: 400; color: var(--text-2); }
 .sdcfg-ann__body { font-size: var(--text-sm); color: var(--text-2); line-height: 1.5; }
-.sdcfg-ann-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4); }
 .sdcfg-ann-check { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-5); }
 
 @media (width <= 640px) {
-  .sdcfg-grid2-8, .sdcfg-ann-form { grid-template-columns: 1fr; }
+  .sdcfg-grid2-8 { grid-template-columns: 1fr; }
   .sdcfg-span2 { grid-column: auto; }
 }

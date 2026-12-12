@@ -137,22 +137,18 @@ export function WorkflowTemplatesTab() {
 
       {showCreateScratch && (
         <Modal open title={t('approvals.crear_flujo_desde_cero')} onClose={() => setShowCreateScratch(false)} size="lg">
-          <div className="apv-rejilla-2">
+          <div className="ui-rejilla-campos">
             <Input label={t('approvals.nombre')} id={id('scratch-name')} value={scratch.name} onChange={e => setScratch(s => ({ ...s, name: e.target.value }))} placeholder={t('approvals.nombre_ejemplo')} />
             <Select label={t('approvals.entidad')} placeholder={false} id={id('scratch-entity')} value={scratch.entity_type} onChange={e => setScratch(s => ({ ...s, entity_type: e.target.value }))}>
                 {Object.entries(entityLabels(t)).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
               </Select>
             {scratch.entity_type === 'document' && (
-              <div className="u-col-full">
-                <Select label={t('approvals.categoria_documento_opcional')} placeholder={false} id={id('scratch-category')} value={scratch.document_category} onChange={e => setScratch(s => ({ ...s, document_category: e.target.value }))}>
+              <Select className="ui-rejilla-campos__ancho" label={t('approvals.categoria_documento_opcional')} placeholder={false} id={id('scratch-category')} value={scratch.document_category} onChange={e => setScratch(s => ({ ...s, document_category: e.target.value }))}>
                   <option value="">{t('approvals.fallback_aplica_a_todos_los_documentos')}</option>
                   {CATEGORIAS_DE_DOCUMENTO.map(c => <option key={c} value={c}>{t(`approvals.doc_cat_${c}`, c)}</option>)}
                 </Select>
-              </div>
             )}
-            <div className="u-col-full">
-              <Input label={t('approvals.description')} id={id('scratch-description')} value={scratch.description} onChange={e => setScratch(s => ({ ...s, description: e.target.value }))} placeholder={t('approvals.descripcion_ejemplo')} />
-            </div>
+            <Input className="ui-rejilla-campos__ancho" label={t('approvals.description')} id={id('scratch-description')} value={scratch.description} onChange={e => setScratch(s => ({ ...s, description: e.target.value }))} placeholder={t('approvals.descripcion_ejemplo')} />
             <label htmlFor={id('scratch-default')} className="apv-check apv-check--fila">
               <Checkbox id={id('scratch-default')} checked={scratch.is_default} onChange={(_, e) => setScratch(s => ({ ...s, is_default: e.target.checked }))} />
               {t('approvals.marcar_como_flujo_por_defecto')}

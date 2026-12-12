@@ -124,7 +124,7 @@ export default function AltaDeProveedor({ onClose, onCreado }: { onClose: () => 
       {tipo === 'freelance' && (
         <div className="u-stack-8">
           <CamposDeExterno form={persona} errores={campos.de} onChange={c => { Object.keys(c).forEach(k => campos.limpiar(k)); setPersona(f => ({ ...f, ...c })) }} />
-          <div className="prv-rejilla">
+          <div className="ui-rejilla-campos">
             <Input label={t('subcontractors.nif_vat')} value={extra.vat_number} onChange={e => setExtra(x => ({ ...x, vat_number: e.target.value }))} error={campos.de('vat_number')} />
             <Input label={t('proveedores.pais')} value={extra.country} onChange={e => setExtra(x => ({ ...x, country: e.target.value }))} error={campos.de('country')} />
           </div>
@@ -143,7 +143,7 @@ export default function AltaDeProveedor({ onClose, onCreado }: { onClose: () => 
 
       {tipo === 'company' && (
         <div className="u-stack-8">
-          <div className="prv-rejilla">
+          <div className="ui-rejilla-campos">
             <Input label={t('subcontractors.nombre_razon_social')} required value={empresa.name} onChange={campoEmpresa('name')} error={campos.de('name')} />
             <Input label={t('proveedores.razon_social')} value={empresa.legal_name} onChange={campoEmpresa('legal_name')} error={campos.de('legal_name')} />
             <Input label={t('subcontractors.email')} type="email" value={empresa.email} onChange={campoEmpresa('email')} error={campos.de('email')} />

@@ -82,7 +82,6 @@ function StepModal({ workflowId, step, onClose }: { workflowId: string; step: Ap
   })
 
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: (d: typeof form) => isEdit
@@ -99,57 +98,41 @@ function StepModal({ workflowId, step, onClose }: { workflowId: string; step: Ap
 
   return (
     <Modal open title={isEdit ? t('approvals.step_modal_edit_title') : t('approvals.step_modal_new_title')} onClose={onClose}>
-      <div className="apv-rejilla-2">
-        <div>
-          <Input label={t('approvals.step_name_required')} id={id('name')} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={t('approvals.step_name_placeholder')} />{msg('name')}
-        </div>
-        <div>
-          <Input label={t('approvals.order')} id={id('order')} type="number" value={form.step_order} onChange={e => { campos.limpiar('step_order'); setForm(f => ({ ...f, step_order: +e.target.value })) }} min="1" max="10" />{msg('step_order')}
-        </div>
-        <div className="u-col-full">
-          <Select label={t('approvals.approver_type')} placeholder={false} id={id('approver-type')} value={form.approver_type} onChange={e => { campos.limpiar('approver_type'); setForm(f => ({ ...f, approver_type: e.target.value })) }}>
+      <div className="ui-rejilla-campos">
+        <Input error={campos.de('name')} label={t('approvals.step_name_required')} id={id('name')} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={t('approvals.step_name_placeholder')} />
+        <Input error={campos.de('step_order')} label={t('approvals.order')} id={id('order')} type="number" value={form.step_order} onChange={e => { campos.limpiar('step_order'); setForm(f => ({ ...f, step_order: +e.target.value })) }} min="1" max="10" />
+        <Select error={campos.de('approver_type')} className="ui-rejilla-campos__ancho" label={t('approvals.approver_type')} placeholder={false} id={id('approver-type')} value={form.approver_type} onChange={e => { campos.limpiar('approver_type'); setForm(f => ({ ...f, approver_type: e.target.value })) }}>
             {Object.entries(approverTypeLabels(t)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </Select>{msg('approver_type')}
-        </div>
+          </Select>
 
         {form.approver_type === 'role' && (
-          <div className="u-col-full">
-            <Select label={t('approvals.required_role')} placeholder={false} id={id('approver-role')} value={form.approver_role} onChange={e => { campos.limpiar('approver_role'); setForm(f => ({ ...f, approver_role: e.target.value })) }}>
+          <Select error={campos.de('approver_role')} className="ui-rejilla-campos__ancho" label={t('approvals.required_role')} placeholder={false} id={id('approver-role')} value={form.approver_role} onChange={e => { campos.limpiar('approver_role'); setForm(f => ({ ...f, approver_role: e.target.value })) }}>
               <option value="">{t('approvals.select_role')}</option>
               {roles.map(r => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}
-            </Select>{msg('approver_role')}
-          </div>
+            </Select>
         )}
 
         {form.approver_type === 'user' && (
-          <div className="u-col-full">
-            <Select label={t('approvals.approver_user_label')} placeholder={false} id={id('approver-user')} value={form.approver_user_id} onChange={e => { campos.limpiar('approver_user_id'); setForm(f => ({ ...f, approver_user_id: e.target.value })) }}>
+          <Select error={campos.de('approver_user_id')} className="ui-rejilla-campos__ancho" label={t('approvals.approver_user_label')} placeholder={false} id={id('approver-user')} value={form.approver_user_id} onChange={e => { campos.limpiar('approver_user_id'); setForm(f => ({ ...f, approver_user_id: e.target.value })) }}>
               <option value="">{t('approvals.select_user')}</option>
               {users.map(u => <option key={u.id} value={u.id}>{u.full_name} ({u.role})</option>)}
-            </Select>{msg('approver_user_id')}
-          </div>
+            </Select>
         )}
 
         {form.approver_type === 'any_in_department' && (
-          <div className="u-col-full">
-            <Select label={t('approvals.department')} placeholder={false} id={id('approver-department')} value={form.approver_department} onChange={e => { campos.limpiar('approver_department'); setForm(f => ({ ...f, approver_department: e.target.value })) }}>
+          <Select error={campos.de('approver_department')} className="ui-rejilla-campos__ancho" label={t('approvals.department')} placeholder={false} id={id('approver-department')} value={form.approver_department} onChange={e => { campos.limpiar('approver_department'); setForm(f => ({ ...f, approver_department: e.target.value })) }}>
               <option value="">{t('approvals.sin_departamento')}</option>
               {depts.filter(d => d.is_active !== false).map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
-            </Select>{msg('approver_department')}
-          </div>
+            </Select>
         )}
 
-        <div>
-          <Input label={t('approvals.timeout_hours')} id={id('timeout-hours')} type="number" value={form.timeout_hours} onChange={e => { campos.limpiar('timeout_hours'); setForm(f => ({ ...f, timeout_hours: +e.target.value })) }} min="1" />{msg('timeout_hours')}
-        </div>
-        <div>
-          <Select label={t('approvals.on_timeout')} placeholder={false} id={id('on-timeout')} value={form.on_timeout} onChange={e => { campos.limpiar('on_timeout'); setForm(f => ({ ...f, on_timeout: e.target.value })) }}>
+        <Input error={campos.de('timeout_hours')} label={t('approvals.timeout_hours')} id={id('timeout-hours')} type="number" value={form.timeout_hours} onChange={e => { campos.limpiar('timeout_hours'); setForm(f => ({ ...f, timeout_hours: +e.target.value })) }} min="1" />
+        <Select error={campos.de('on_timeout')} label={t('approvals.on_timeout')} placeholder={false} id={id('on-timeout')} value={form.on_timeout} onChange={e => { campos.limpiar('on_timeout'); setForm(f => ({ ...f, on_timeout: e.target.value })) }}>
             <option value="escalate">{t('approvals.timeout_escalate')}</option>
             <option value="auto_approve">{t('approvals.timeout_auto_approve')}</option>
             <option value="reject">{t('approvals.timeout_reject')}</option>
-          </Select>{msg('on_timeout')}
-        </div>
-        <div className="u-col-full">
+          </Select>
+        <div className="ui-rejilla-campos__ancho">
           <label htmlFor={id('is-optional')} className="apv-check">
             <Checkbox id={id('is-optional')} checked={form.is_optional} onChange={(_, e) => setForm(f => ({ ...f, is_optional: e.target.checked }))} />
             {t('approvals.optional_step_label')}
@@ -157,15 +140,13 @@ function StepModal({ workflowId, step, onClose }: { workflowId: string; step: Ap
         </div>
 
         {form.approver_type === 'group' && (
-          <div className="u-col-full">
-            <Select label={t('approvals.grupo_de_aprobadores')} placeholder={false} id={id('group')} value={form.approver_group_id} onChange={e => { campos.limpiar('approver_group_id'); setForm(f => ({ ...f, approver_group_id: e.target.value })) }}>
+          <Select error={campos.de('approver_group_id')} className="ui-rejilla-campos__ancho" label={t('approvals.grupo_de_aprobadores')} placeholder={false} id={id('group')} value={form.approver_group_id} onChange={e => { campos.limpiar('approver_group_id'); setForm(f => ({ ...f, approver_group_id: e.target.value })) }}>
               <option value="">{t('approvals.seleccionar_grupo')}</option>
               {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </Select>{msg('approver_group_id')}
-          </div>
+            </Select>
         )}
 
-        <div className="u-col-full">
+        <div className="ui-rejilla-campos__ancho">
           <label htmlFor={id('quorum')} className="apv-check">
             <Checkbox id={id('quorum')} checked={form.parallel_quorum} onChange={(_, e) => setForm(f => ({ ...f, parallel_quorum: e.target.checked }))} />
             {t('approvals.quorum_paralelo_varios_aprobadores_simultaneos')}
@@ -173,23 +154,19 @@ function StepModal({ workflowId, step, onClose }: { workflowId: string; step: Ap
         </div>
 
         {form.parallel_quorum && (
-          <div>
-            <Input label={t('approvals.aprobaciones_requeridas')} id={id('req-approvals')} type="number" min="1" value={form.required_approvals} onChange={e => { campos.limpiar('required_approvals'); setForm(f => ({ ...f, required_approvals: +e.target.value })) }} />{msg('required_approvals')}
-          </div>
+          <Input error={campos.de('required_approvals')} label={t('approvals.aprobaciones_requeridas')} id={id('req-approvals')} type="number" min="1" value={form.required_approvals} onChange={e => { campos.limpiar('required_approvals'); setForm(f => ({ ...f, required_approvals: +e.target.value })) }} />
         )}
 
-        <div>
-          <Input label={t('approvals.recordatorio_horas')} id={id('reminder')} type="number" min="1" value={form.reminder_hours} onChange={e => { campos.limpiar('reminder_hours'); setForm(f => ({ ...f, reminder_hours: e.target.value ? +e.target.value : '' })) }} placeholder={t('approvals.recordatorio_ejemplo')} />{msg('reminder_hours')}
-        </div>
+        <Input error={campos.de('reminder_hours')} label={t('approvals.recordatorio_horas')} id={id('reminder')} type="number" min="1" value={form.reminder_hours} onChange={e => { campos.limpiar('reminder_hours'); setForm(f => ({ ...f, reminder_hours: e.target.value ? +e.target.value : '' })) }} placeholder={t('approvals.recordatorio_ejemplo')} />
 
-        <div className="u-col-full">
+        <div className="ui-rejilla-campos__ancho">
           <label htmlFor={id('adjunto')} className="apv-check">
             <Checkbox id={id('adjunto')} checked={form.requires_attachment} onChange={(_, e) => setForm(f => ({ ...f, requires_attachment: e.target.checked }))} />
             {t('approvals.requiere_adjunto_obligatorio_para_aprobar')}
           </label>
         </div>
 
-        <fieldset className="ds-grupo-opciones u-col-full apr-regla">
+        <fieldset className="ds-grupo-opciones ui-rejilla-campos__ancho apr-regla">
           <legend className="apv-label">{t('approvals.condicion_de_paso')}</legend>
           <CondicionDePaso raw={form.step_condition} onChange={raw => { campos.limpiar('step_condition'); setForm(f => ({ ...f, step_condition: raw })) }} />
           <p className="apv-ayuda">{t('approvals.si_se_define_este_paso_solo_se')}</p>

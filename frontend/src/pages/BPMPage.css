@@ -65,7 +65,6 @@
 .bpmp-card--form { margin-bottom: var(--space-4); }
 
 .bpmp-form-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-4); }
-.bpmp-form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-3); }
 
 
 /* Etiqueta coloreada; el color (dato) llega por `--bpmp-tag`. */
@@ -145,6 +144,5 @@
 @media (width <= 768px) {
   .bpmp-layout { flex-direction: column; height: auto; min-height: 0; }
   .bpmp-sidebar.ds-card { width: 100%; max-height: 260px; }
-  .bpmp-form-grid { grid-template-columns: 1fr 1fr; }
   .bpmp-diagram-wrap { min-height: 420px; }
 }

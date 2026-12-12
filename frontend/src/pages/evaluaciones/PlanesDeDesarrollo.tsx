@@ -173,15 +173,11 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
         <div className="ds-field">
           <Textarea label={t('pagina_perf.resumen_contexto')} id={`${idCampo}-2`} value={form.summary} onChange={e => { campos.limpiar('summary'); setForm(f => ({ ...f, summary: e.target.value })) }} rows={3} placeholder={traducir('performancereviews.resumen_del_360_y_areas_de_mejora')} />{msg('summary')}
         </div>
-        <div className="performance-reviews-page-e15">
-          <div className="ds-field">
-            <DateInput label={t('pagina_perf.fecha_objetivo')} id={`${idCampo}-3`} value={form.target_date}
-              onChange={e => { campos.limpiar('target_date'); setForm(f => ({ ...f, target_date: e.target.value })) }} />{msg('target_date')}
-          </div>
-          <div className="ds-field">
-            <DateInput label={traducir('performancereviews.proxima_revision_2')} id={`${idCampo}-4`} value={form.next_review_at}
-              onChange={e => { campos.limpiar('next_review_at'); setForm(f => ({ ...f, next_review_at: e.target.value })) }} />{msg('next_review_at')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <DateInput error={campos.de('target_date')} label={t('pagina_perf.fecha_objetivo')} id={`${idCampo}-3`} value={form.target_date}
+              onChange={e => { campos.limpiar('target_date'); setForm(f => ({ ...f, target_date: e.target.value })) }} />
+          <DateInput error={campos.de('next_review_at')} label={traducir('performancereviews.proxima_revision_2')} id={`${idCampo}-4`} value={form.next_review_at}
+              onChange={e => { campos.limpiar('next_review_at'); setForm(f => ({ ...f, next_review_at: e.target.value })) }} />
         </div>
         <div className="ds-field" role="group" aria-labelledby={`${idCampo}-objetivos-et`}>
           <div id={`${idCampo}-objetivos-et`} className="ds-field__label">

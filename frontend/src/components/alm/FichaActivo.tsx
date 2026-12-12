@@ -50,7 +50,6 @@ function AccionModal({ assetId, accion, onClose }: { assetId: string; accion: st
   const [error, setError] = useState('')
   const campo = (k: string) => (e: { target: { value: string } }) => setDatos(d => ({ ...d, [k]: e.target.value }))
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: () => almApi.ciclo(assetId, accion, motivo || undefined, datos),
@@ -62,31 +61,24 @@ function AccionModal({ assetId, accion, onClose }: { assetId: string; accion: st
       <div className="u-stack-14">
         <p className="alm-hint">{t(`alm.action_${accion}_hint`)}</p>
         {accion === 'repair_sent' && (
-          <div className="almf-rejilla-2">
-            <div>
-              <Input label={t('alm.repair_vendor')} id={`${id}-v`} value={datos.vendor ?? ''} onChange={campo('vendor')} />{msg('vendor')}</div>
-            <div>
-              <Input label={t('alm.repair_ticket')} id={`${id}-tk`} value={datos.ticket ?? ''} onChange={campo('ticket')} />{msg('ticket')}</div>
-            <div>
-              <DateInput label={t('alm.repair_expected_back')} id={`${id}-b`} value={datos.expected_back ?? ''} onChange={campo('expected_back')} />{msg('expected_back')}</div>
-            <div>
-              <Input label={t('alm.repair_cost')} id={`${id}-c`} type="number" min={0} value={datos.cost ?? ''} onChange={campo('cost')} />{msg('cost')}</div>
+          <div className="ui-rejilla-campos">
+            <Input error={campos.de('vendor')} label={t('alm.repair_vendor')} id={`${id}-v`} value={datos.vendor ?? ''} onChange={campo('vendor')} />
+            <Input error={campos.de('ticket')} label={t('alm.repair_ticket')} id={`${id}-tk`} value={datos.ticket ?? ''} onChange={campo('ticket')} />
+            <DateInput error={campos.de('expected_back')} label={t('alm.repair_expected_back')} id={`${id}-b`} value={datos.expected_back ?? ''} onChange={campo('expected_back')} />
+            <Input error={campos.de('cost')} label={t('alm.repair_cost')} id={`${id}-c`} type="number" min={0} value={datos.cost ?? ''} onChange={campo('cost')} />
           </div>
         )}
         {accion === 'retired' && (
-          <div>
-            <Select label={t('alm.disposal_reason')} placeholder={false} id={`${id}-r`} value={datos.reason} onChange={campo('reason')}>
+          <Select error={campos.de('reason')} label={t('alm.disposal_reason')} placeholder={false} id={`${id}-r`} value={datos.reason} onChange={campo('reason')}>
               {MOTIVOS_DE_BAJA.map(m => <option key={m} value={m}>{t(`alm.disposal_reason_${m}`)}</option>)}
-            </Select>{msg('reason')}</div>
+            </Select>
         )}
         {accion === 'disposed' && (
-          <div className="almf-rejilla-2">
-            <div>
-              <Select label={t('alm.disposal_method')} placeholder={false} id={`${id}-m`} value={datos.method} onChange={campo('method')}>
+          <div className="ui-rejilla-campos">
+            <Select error={campos.de('method')} label={t('alm.disposal_method')} placeholder={false} id={`${id}-m`} value={datos.method} onChange={campo('method')}>
                 {METODOS.map(m => <option key={m} value={m}>{t(`alm.disposal_method_${m}`)}</option>)}
-              </Select>{msg('method')}</div>
-            <div>
-              <Input label={t('alm.disposal_value')} id={`${id}-val`} type="number" min={0} value={datos.value ?? ''} onChange={campo('value')} />{msg('value')}</div>
+              </Select>
+            <Input error={campos.de('value')} label={t('alm.disposal_value')} id={`${id}-val`} type="number" min={0} value={datos.value ?? ''} onChange={campo('value')} />
           </div>
         )}
         <Textarea label={t('alm.reason')} id={`${id}-mot`} rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} />

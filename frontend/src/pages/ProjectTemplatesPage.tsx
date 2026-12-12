@@ -244,10 +244,12 @@ function CreateTemplateModal({ onClose, onDone }: { onClose: () => void; onDone:
             <Input label={t('plantillas_ui.semanas')} type="number" value={phase.estimated_weeks} onChange={e => setPhase(f => ({ ...f, estimated_weeks: e.target.value }))} />
             <Input label={t('plantillas_ui.horas')} type="number" value={phase.estimated_hours} onChange={e => setPhase(f => ({ ...f, estimated_hours: e.target.value }))} />
           </div>
-          <div className="ptpl-campos ptpl-campos--accion">
+          <div className="ui-rejilla-campos">
             <Input label={t('projecttemplates.titulo_tarea')} value={task.title} onChange={e => setTask(f => ({ ...f, title: e.target.value }))} />
             <Input label={t('plantillas_ui.horas')} type="number" value={task.estimated_hours} onChange={e => setTask(f => ({ ...f, estimated_hours: e.target.value }))} />
             <Input label={t('plantillas_ui.skill')} value={task.skill_required} onChange={e => setTask(f => ({ ...f, skill_required: e.target.value }))} />
+          </div>
+          <div>
             <Button variant="secondary" icon={<Plus />} onClick={addTaskToPhase} disabled={!task.title.trim()}>{t('plantillas_ui.anadir_tarea')}</Button>
           </div>
           {phase.tasks.length > 0 && (

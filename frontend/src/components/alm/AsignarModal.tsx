@@ -139,15 +139,13 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
         <SelectorDeTitular t={t} tipo={tipo} id={titular} tipos={tipos} idBase={idBase}
           onChange={(k, v) => { setTipo(k); setTitular(v) }} />
         {esBolsa && <p className="alm-hint">{t('alm.pool_hint')}</p>}
-        <div className="almf-rejilla-2">
+        <div className="ui-rejilla-campos">
           {pideCantidad && (
             <Input label={esBolsa ? t('alm.pool_seats') : t('alm.quantity')} id={`${idBase}-q`} type="number" min={1} value={cantidad} onChange={e => setCantidad(e.target.value)} />
           )}
           <DateInput label={t('alm.valid_from')} id={`${idBase}-desde`} value={desde} onChange={e => setDesde(e.target.value)} />
           <DateInput label={<>{modo === 'loan' ? t('alm.loan_due') : t('alm.valid_to')}{modo === 'loan' ? ' *' : ''}</>} id={`${idBase}-hasta`} value={hasta} onChange={e => setHasta(e.target.value)} />
-          <div className="almf-col-completa">
-            <Textarea label={t('alm.reason')} id={`${idBase}-motivo`} rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder={t('alm.reason_placeholder')} />
-          </div>
+          <Textarea className="ui-rejilla-campos__ancho" label={t('alm.reason')} id={`${idBase}-motivo`} rows={2} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder={t('alm.reason_placeholder')} />
         </div>
 
         {conActa && (
@@ -155,7 +153,7 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
             <summary className="almf-bloque__titulo">{t('alm.delivery_act')}</summary>
             <ChecklistDeActa t={t} definicion={acta.definicion} respuestas={respuestasActa} onChange={setRespuestasActa}
               idioma={lang} cargando={acta.cargando} />
-            <div className="almf-rejilla-2">
+            <div className="ui-rejilla-campos">
               <Select label={t('alm.assets_label_condition')} placeholder={false} id={`${idBase}-cond`} value={condicion} onChange={e => setCondicion(e.target.value as Condicion | '')}>
                   <option value="">{t('alm.condition_keep')}</option>
                   {(['new', 'good', 'fair', 'poor'] as const).map(c => <option key={c} value={c}>{t(`alm.assets_condition_${c}`)}</option>)}
@@ -169,7 +167,7 @@ export default function AsignarModal({ recurso, bolsa = null, modoInicial = 'ass
         <details className="almf-bloque">
           <summary className="almf-bloque__titulo">{t('alm.charge_title')}</summary>
           <p className="alm-hint">{t('alm.charge_hint')}</p>
-          <div className="almf-rejilla-2">
+          <div className="ui-rejilla-campos">
             <ProjectSelect label={t('alm.charge_project')} value={cargoProyecto} onChange={v => setCargoProyecto(v)} placeholder={t('alm.charge_auto')} />
             <Select label={t('alm.charge_cost_center')} placeholder={false} id={`${idBase}-cc`} value={cargoCentro} onChange={e => setCargoCentro(e.target.value)}>
                 <option value="">{t('alm.charge_auto')}</option>

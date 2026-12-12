@@ -55,7 +55,7 @@ export function CamposI18n({ etiqueta, valor, onChange, multilinea, requeridoEs 
 }) {
   const v = valor || {}
   return (
-    <div className="dem-rejilla dem-rejilla--i18n">
+    <div className="ui-rejilla-campos">
       {IDIOMAS.map(l => multilinea ? (
         <Textarea key={l} label={`${etiqueta} (${l})`} required={requeridoEs && l === 'es'} rows={2} value={v[l] ?? ''} onChange={e => onChange({ ...v, [l]: e.target.value })} />
       ) : (

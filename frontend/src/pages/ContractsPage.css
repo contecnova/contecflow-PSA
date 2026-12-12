@@ -79,8 +79,6 @@ textarea.ctr-input { resize: vertical; }
   border: 1px dashed var(--accent-border);
   border-radius: var(--radius-md);
 }
-.ctr-wo-form__grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-3); }
-@media (width <= 640px) { .ctr-wo-form__grid { grid-template-columns: 1fr 1fr; } }
 .ctr-wo-form .ctr-input { width: auto; max-width: 100%; }
 
 /* ── Banner de vencimientos ──────────────────────────────────────────────── */

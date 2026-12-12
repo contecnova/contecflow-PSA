@@ -58,8 +58,8 @@ function FormularioDeDocumento({ subId, doc, onClose }: { subId: string; doc: Do
   return (
     <Modal open title={doc ? t('proveedores.editar_documento') : t('proveedores.nuevo_documento')} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
-          <Select className="prv-completo" label={t('proveedores.tipo_de_documento')} value={f.doc_type} placeholder={false} onChange={set('doc_type')} error={campos.de('doc_type')}
+        <div className="ui-rejilla-campos">
+          <Select className="ui-rejilla-campos__ancho" label={t('proveedores.tipo_de_documento')} value={f.doc_type} placeholder={false} onChange={set('doc_type')} error={campos.de('doc_type')}
             options={TIPOS_DE_DOCUMENTO.map(d => ({ value: d, label: etiquetaDe(t, 'doc_', d) }))} />
           <Input label={t('proveedores.referencia')} value={f.reference} onChange={set('reference')} error={campos.de('reference')} />
           <Input label={t('proveedores.emisor')} value={f.issuer} onChange={set('issuer')} error={campos.de('issuer')} />
@@ -67,7 +67,7 @@ function FormularioDeDocumento({ subId, doc, onClose }: { subId: string; doc: Do
           <Input label={t('proveedores.caduca')} type="date" value={f.expires_at} onChange={set('expires_at')} error={campos.de('expires_at')} />
           {esSeguro && <Input label={t('proveedores.cobertura')} type="number" min={0} step="0.01" value={f.coverage_amount} onChange={set('coverage_amount')} error={campos.de('coverage_amount')} />}
           <Input label={t('proveedores.documento_url')} value={f.document_url} onChange={set('document_url')} error={campos.de('document_url')} />
-          <Input className="prv-completo" label={t('subcontractors.notes')} value={f.notes} onChange={set('notes')} error={campos.de('notes')} />
+          <Input className="ui-rejilla-campos__ancho" label={t('subcontractors.notes')} value={f.notes} onChange={set('notes')} error={campos.de('notes')} />
         </div>
         <Checkbox checked={f.verified} onChange={v => setF(x => ({ ...x, verified: v }))} label={t('proveedores.verificado')} ayuda={t('proveedores.verificado_d')} />
         <PieDeModal>
@@ -104,7 +104,7 @@ function FormularioDeEvaluacion({ subId, onClose }: { subId: string; onClose: ()
     <Modal open title={t('proveedores.nueva_evaluacion')} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.nueva_evaluacion_d')}</p>
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           {CRITERIOS.map(c => (
             <Select key={c} label={etiquetaDe(t, 'criterio_', c)} hint={t(`proveedores.criterio_${c}_d`)} value={criterios[c]} placeholder={false}
               onChange={e => setCriterios(x => ({ ...x, [c]: e.target.value }))} options={opciones} />
@@ -145,7 +145,7 @@ function FormularioDeAcceso({ subId, onClose }: { subId: string; onClose: () => 
   return (
     <Modal open title={t('proveedores.nuevo_acceso')} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('proveedores.sistema')} required value={f.system} onChange={set('system')} error={campos.de('system')} />
           <Input label={t('proveedores.categoria_de_datos')} value={f.data_category} onChange={set('data_category')} error={campos.de('data_category')} />
           <Select label={t('proveedores.nivel_de_acceso')} value={f.access_level} placeholder={false} onChange={set('access_level')}
@@ -154,7 +154,7 @@ function FormularioDeAcceso({ subId, onClose }: { subId: string; onClose: () => 
             options={personas.filter(p => p.is_active).map(p => ({ value: p.id, label: p.name }))} />
           <Input label={t('proveedores.concedido')} type="date" value={f.granted_at} onChange={set('granted_at')} error={campos.de('granted_at')} />
           <Input label={t('proveedores.caduca')} type="date" value={f.expires_at} onChange={set('expires_at')} error={campos.de('expires_at')} hint={t('proveedores.caducidad_acceso_d')} />
-          <Input className="prv-completo" label={t('proveedores.justificacion')} value={f.justification} onChange={set('justification')} error={campos.de('justification')} />
+          <Input className="ui-rejilla-campos__ancho" label={t('proveedores.justificacion')} value={f.justification} onChange={set('justification')} error={campos.de('justification')} />
         </div>
         <Checkbox checked={f.personal_data} onChange={v => setF(x => ({ ...x, personal_data: v }))} label={t('proveedores.datos_personales')} />
         <PieDeModal>

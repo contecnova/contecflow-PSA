@@ -10,7 +10,6 @@
 .sub-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 .sub-textarea--sm { min-height: 52px; }
 .sub-input--flex { flex: 1; }
-.sub-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4); }
 .sub-form-grid--mb16 { margin-bottom: var(--space-4); }
 
 .sub-panel--clip { overflow: hidden; }
@@ -61,7 +60,7 @@
   display: inline-flex; background: none; border: none; cursor: pointer; color: inherit; padding: 0; line-height: 1; opacity: 0.8;
 }
 .sub-skill-cert { flex-shrink: 0; }
-.sub-skill-form { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: var(--space-3); background: var(--surface-3); border-radius: var(--radius-md); }
+.sub-skill-form { padding: var(--space-3); background: var(--surface-3); border-radius: var(--radius-md); }
 .sub-check-row { display: flex; align-items: center; gap: var(--space-2); grid-column: 1/-1; padding-top: var(--space-1); }
 .sub-check-label { font-size: var(--text-sm); color: var(--text-1); cursor: pointer; }
 .sub-row-end-full { grid-column: 1/-1; display: flex; justify-content: flex-end; }

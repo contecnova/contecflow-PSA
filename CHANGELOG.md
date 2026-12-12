@@ -13,6 +13,18 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   service desk y plantillas de proyecto; los botones pasan a un pie debajo. IA → «Por función» lleva el nombre de la
   función en su propia celda. En móvil la casilla y el interruptor ya no se estiran (`ui/Opciones.css`).
   Vigilante: `src/__tests__/rejillaDeCamposDelKit.test.ts` (excepción con motivo: `.pir-fila-editable`).
+- **Restos de la rejilla de campos** (mismo día): `Segmentado` admite `etiqueta` y se monta como campo del kit
+  (`ui-form-field`, etiqueta en la fila 1) en los 6 bloques de la PIR (plazos, plantilla, resultado global, lección);
+  `DateInput`/`CampoFecha` admiten `error` como `Input` (fila de errores de la rejilla). Escaneos de software: el campo
+  secreto deja su `<label class="sdm-field">` por `Input`/`Textarea` del kit (insignia «puesta» en la etiqueta, «quitar»
+  en la ayuda). Rejillas de columnas fijas pasadas a `.ui-rejilla-campos` (sin CSS por pantalla): escenarios
+  (`.scn-form-grid`), proveedores (`.prv-rejilla`, `.prv-completo`; las tarjetas de la ficha quedan como `.prv-bloques`),
+  externos, clientes, ALM (`.almf-rejilla-2`, centros de coste), aprobaciones, cambios y anuncios de service desk,
+  evaluaciones, subcontratas, BPM, lecciones, demanda (idiomas), chat (e-discovery), contratos, gobierno del dato,
+  campos de entidad y plantillas de proyecto; los campos envueltos en `<div>` + mensaje pasan a `error=`, las casillas de
+  búsqueda sin etiqueta ganan etiqueta y los botones de «añadir» salen de la rejilla. CSS propio muerto borrado.
+  El vigilante detecta también rejillas de formulario de columnas fijas (`FIJAS_PERMITIDAS`: 3 diseños de dos zonas
+  con motivo). Fila 73 de PENDIENTE.
 - **Avisos con identidad estable** (`context/ToastContext.tsx`): `useToast()` devolvía un objeto nuevo en cada aviso;
   los efectos que lo tenían en sus dependencias se repetían. En el cuaderno, abrir una página borrada pedía la página
   en bucle (404 → aviso → otra vez) hasta el 429 y la pantalla quedaba bloqueada. Ahora el objeto es estable y el

@@ -190,14 +190,12 @@ export default function FichaDePir({ id, onClose }: { id: string; onClose: () =>
         <section className="pir-bloque" aria-labelledby={`${id}-res`}>
           <h3 id={`${id}-res`} className="pir-bloque__titulo"><CheckCircle2 size={16} aria-hidden />{t('pir.resultado_global')}</h3>
           <div className="ui-rejilla-campos">
-            <div className="u-stack-6"><span className="pir-apagado">{t('pir.objetivos_cumplidos')}</span>
-              <Segmentado aria-label={t('pir.objetivos_cumplidos')} valor={form.objetivos_cumplidos ?? ''}
+            <Segmentado etiqueta={t('pir.objetivos_cumplidos')} aria-label={t('pir.objetivos_cumplidos')} valor={form.objetivos_cumplidos ?? ''}
                 onChange={v => editable && set('objetivos_cumplidos', v as CumplimientoPir)}
-                opciones={CUMPLE.map(v => ({ valor: v, etiqueta: t(`pir.cumple_${v}`), disabled: !editable }))} /></div>
-            <div className="u-stack-6"><span className="pir-apagado">{t('pir.resultado')}</span>
-              <Segmentado aria-label={t('pir.resultado')} valor={form.resultado ?? ''}
+                opciones={CUMPLE.map(v => ({ valor: v, etiqueta: t(`pir.cumple_${v}`), disabled: !editable }))} />
+            <Segmentado etiqueta={t('pir.resultado')} aria-label={t('pir.resultado')} valor={form.resultado ?? ''}
                 onChange={v => editable && set('resultado', v as ResultadoPir)}
-                opciones={RESULTADOS_PIR.map(v => ({ valor: v, etiqueta: t(`pir.resultado_${v}`), disabled: !editable }))} /></div>
+                opciones={RESULTADOS_PIR.map(v => ({ valor: v, etiqueta: t(`pir.resultado_${v}`), disabled: !editable }))} />
           </div>
           {pir.origen_tipo === 'change' && (
             <div className="u-stack-8">
@@ -488,9 +486,8 @@ function Lecciones({ pir, onHecho }: { pir: PirDetalle; onHecho: () => void }) {
             <Input label={t('pir.leccion_titulo')} value={f.titulo} onChange={e => setF(x => ({ ...x, titulo: e.target.value }))} />
             <SelectRico label={t('pir.leccion_categoria')} valor={f.categoria || categorias[0] || ''} onChange={v => setF(x => ({ ...x, categoria: v }))}
               opciones={categorias.map(c => ({ valor: c, etiqueta: c }))} />
-            <div className="u-stack-6"><span className="pir-apagado">{t('pir.leccion_tipo')}</span>
-              <Segmentado aria-label={t('pir.leccion_tipo')} valor={f.tipo} onChange={v => setF(x => ({ ...x, tipo: v as 'evitar' | 'repetir' }))}
-                opciones={[{ valor: 'evitar', etiqueta: t('pir.leccion_evitar') }, { valor: 'repetir', etiqueta: t('pir.leccion_repetir') }]} /></div>
+            <Segmentado etiqueta={t('pir.leccion_tipo')} aria-label={t('pir.leccion_tipo')} valor={f.tipo} onChange={v => setF(x => ({ ...x, tipo: v as 'evitar' | 'repetir' }))}
+                opciones={[{ valor: 'evitar', etiqueta: t('pir.leccion_evitar') }, { valor: 'repetir', etiqueta: t('pir.leccion_repetir') }]} />
           </div>
           <Textarea label={t('pir.leccion_que_paso')} value={f.que_paso} rows={2} onChange={e => setF(x => ({ ...x, que_paso: e.target.value }))} />
           <Textarea label={t('pir.leccion_recomendacion')} value={f.recomendacion} rows={2} onChange={e => setF(x => ({ ...x, recomendacion: e.target.value }))} />

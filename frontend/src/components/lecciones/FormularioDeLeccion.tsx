@@ -100,7 +100,7 @@ export default function FormularioDeLeccion({ origen, leccion, onClose, onGuarda
               </div>
             )}
             <Input label={t('lec.titulo')} aria-label={t('lec.titulo')} value={form.titulo} onChange={set('titulo')} maxLength={300} />
-            <div className="fodele-grid-1">
+            <div className="ui-rejilla-campos">
               <Select label={t('lec.tipo')} aria-label={t('lec.tipo')} value={form.tipo} onChange={set('tipo')} placeholder={false}>
                   <option value="evitar">{t('lec.tipo_evitar')}</option><option value="repetir">{t('lec.tipo_repetir')}</option>
                 </Select>

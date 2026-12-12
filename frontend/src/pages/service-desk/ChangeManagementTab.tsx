@@ -218,7 +218,6 @@ function ChangeEditModal({ change, onClose, onSaved }: { change: ChangeItem; onC
   const alternarCi = (id: string) => setForm(f => ({ ...f, affected_cis: (f.affected_cis ?? []).includes(id)
     ? (f.affected_cis ?? []).filter(x => x !== id) : [...(f.affected_cis ?? []), id] }))
   const camposB = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: (data: ChangeFormData) => changesApi.update(change.id, data),
@@ -233,31 +232,30 @@ function ChangeEditModal({ change, onClose, onSaved }: { change: ChangeItem; onC
 
   return (
     <Modal open title={t('changemanagement.editar_titulo', { number: change.number })} onClose={onClose} size="lg">
-      <div className="chgm-form chgm-form--scroll">
-        <div className="u-col-full"><Input label={t('changemanagement.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} />{msgB('title')}</div>
-        <div><Select label={t('changemanagement.tipo_de_cambio')} placeholder={false} id={`${idPrefix}-change-type`} value={form.change_type} onChange={set('change_type')}>{CHANGE_TYPES.map(v => <option key={v} value={v}>{t(`changemanagement.opt_${v}`)}</option>)}</Select>{msgB('change_type')}</div>
-        <div><Select label={t('changemanagement.riesgo')} placeholder={false} id={`${idPrefix}-risk`} value={form.risk} onChange={set('risk')}>{RISKS.map(v => <option key={v} value={v}>{t(`changemanagement.risk_${v}`)}</option>)}</Select>{msgB('risk')}</div>
-        <div><DateInput label={t('changemanagement.inicio_planificado')} id={`${idPrefix}-planned-start`} withTime value={form.planned_start} onChange={set('planned_start')} />{msgB('planned_start')}</div>
-        <div><DateInput label={t('changemanagement.fin_planificado')} id={`${idPrefix}-planned-end`} withTime value={form.planned_end} onChange={set('planned_end')} />{msgB('planned_end')}</div>
-        <div><Input label={t('changemanagement.downtime_estimado')} id={`${idPrefix}-downtime`} type="number" value={form.downtime_minutes} onChange={set('downtime_minutes')} min="0" />{msgB('downtime_minutes')}</div>
-        <div>
-          <Select label={ts('sd_cfg.chg_release')} placeholder={false} id={`${idPrefix}-release`} value={form.release_id ?? ''} onChange={e => { camposB.limpiar('release_id'); setForm(f => ({ ...f, release_id: e.target.value || null })) }}>
+      <div className="ui-rejilla-campos chgm-form--scroll">
+        <Input error={camposB.de('title')} className="ui-rejilla-campos__ancho" label={t('changemanagement.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} />
+        <Select error={camposB.de('change_type')} label={t('changemanagement.tipo_de_cambio')} placeholder={false} id={`${idPrefix}-change-type`} value={form.change_type} onChange={set('change_type')}>{CHANGE_TYPES.map(v => <option key={v} value={v}>{t(`changemanagement.opt_${v}`)}</option>)}</Select>
+        <Select error={camposB.de('risk')} label={t('changemanagement.riesgo')} placeholder={false} id={`${idPrefix}-risk`} value={form.risk} onChange={set('risk')}>{RISKS.map(v => <option key={v} value={v}>{t(`changemanagement.risk_${v}`)}</option>)}</Select>
+        <DateInput error={camposB.de('planned_start')} label={t('changemanagement.inicio_planificado')} id={`${idPrefix}-planned-start`} withTime value={form.planned_start} onChange={set('planned_start')} />
+        <DateInput error={camposB.de('planned_end')} label={t('changemanagement.fin_planificado')} id={`${idPrefix}-planned-end`} withTime value={form.planned_end} onChange={set('planned_end')} />
+        <Input error={camposB.de('downtime_minutes')} label={t('changemanagement.downtime_estimado')} id={`${idPrefix}-downtime`} type="number" value={form.downtime_minutes} onChange={set('downtime_minutes')} min="0" />
+        <Select error={camposB.de('release_id')} label={ts('sd_cfg.chg_release')} placeholder={false} id={`${idPrefix}-release`} value={form.release_id ?? ''} onChange={e => { camposB.limpiar('release_id'); setForm(f => ({ ...f, release_id: e.target.value || null })) }}>
             <option value="">{ts('sd_cfg.chg_none')}</option>
             {versiones.filter(v => v.status !== 'released' && v.status !== 'cancelled').map(v => <option key={v.id} value={v.id}>{v.name}{v.version ? ` ${v.version}` : ''}</option>)}
-          </Select>{msgB('release_id')}</div>
-        <div className="u-col-full" role="group" aria-labelledby={`${idPrefix}-cis-et`}><span id={`${idPrefix}-cis-et`} className="chgm-label">{ts('sd_cfg.chg_affected_cis')}</span>
+          </Select>
+        <div className="ui-rejilla-campos__ancho" role="group" aria-labelledby={`${idPrefix}-cis-et`}><span id={`${idPrefix}-cis-et`} className="chgm-label">{ts('sd_cfg.chg_affected_cis')}</span>
           <div className="chgm-cis">
             {cis.map(ci => {
               const on = (form.affected_cis ?? []).includes(ci.id)
               return <Chip key={ci.id} activo={on} onClick={() => alternarCi(ci.id)}>{ci.code ? `${ci.code} · ` : ''}{ci.name}</Chip>
             })}
           </div></div>
-        <div className="u-col-full"><Textarea label={t('changemanagement.descripcion_2')} id={`${idPrefix}-description`} value={form.description} onChange={set('description')} rows={3} />{msgB('description')}</div>
-        <div className="u-col-full"><Textarea label={t('changemanagement.justificacion_de_negocio')} id={`${idPrefix}-business-justification`} value={form.business_justification} onChange={set('business_justification')} rows={2} />{msgB('business_justification')}</div>
-        <div><Textarea label={t('changemanagement.plan_de_implementacion')} id={`${idPrefix}-implementation-plan`} value={form.implementation_plan} onChange={set('implementation_plan')} rows={4} />{msgB('implementation_plan')}</div>
-        <div><Textarea label={t('changemanagement.plan_de_rollback')} id={`${idPrefix}-rollback-plan`} value={form.rollback_plan} onChange={set('rollback_plan')} rows={4} />{msgB('rollback_plan')}</div>
-        <div><Textarea label={t('changemanagement.plan_de_pruebas')} id={`${idPrefix}-test-plan`} value={form.test_plan} onChange={set('test_plan')} rows={3} />{msgB('test_plan')}</div>
-        <div><Textarea label={t('changemanagement.descripcion_de_impacto')} id={`${idPrefix}-impact-description`} value={form.impact_description} onChange={set('impact_description')} rows={3} />{msgB('impact_description')}</div>
+        <Textarea error={camposB.de('description')} className="ui-rejilla-campos__ancho" label={t('changemanagement.descripcion_2')} id={`${idPrefix}-description`} value={form.description} onChange={set('description')} rows={3} />
+        <Textarea error={camposB.de('business_justification')} className="ui-rejilla-campos__ancho" label={t('changemanagement.justificacion_de_negocio')} id={`${idPrefix}-business-justification`} value={form.business_justification} onChange={set('business_justification')} rows={2} />
+        <Textarea error={camposB.de('implementation_plan')} label={t('changemanagement.plan_de_implementacion')} id={`${idPrefix}-implementation-plan`} value={form.implementation_plan} onChange={set('implementation_plan')} rows={4} />
+        <Textarea error={camposB.de('rollback_plan')} label={t('changemanagement.plan_de_rollback')} id={`${idPrefix}-rollback-plan`} value={form.rollback_plan} onChange={set('rollback_plan')} rows={4} />
+        <Textarea error={camposB.de('test_plan')} label={t('changemanagement.plan_de_pruebas')} id={`${idPrefix}-test-plan`} value={form.test_plan} onChange={set('test_plan')} rows={3} />
+        <Textarea error={camposB.de('impact_description')} label={t('changemanagement.descripcion_de_impacto')} id={`${idPrefix}-impact-description`} value={form.impact_description} onChange={set('impact_description')} rows={3} />
         <PieDeModal><Button variant="secondary" onClick={onClose}>{t('changemanagement.cancelar')}</Button><Button onClick={() => mutate(form)} disabled={isPending || !form.title} loading={isPending}>{t('changemanagement.guardar_cambios')}</Button></PieDeModal>
       </div>
     </Modal>
@@ -273,7 +271,6 @@ function NewChangeModal({ onClose, onSaved }: { onClose: () => void; onSaved: ()
     title: '', description: '', change_type: 'normal', risk: 'medium', priority: 'p3_medium', business_justification: '', implementation_plan: '', rollback_plan: '', test_plan: '', planned_start: '', planned_end: '',
   })
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     // El tipo lo fija el servidor: `standard` solo con un modelo vigente del catálogo.
@@ -306,24 +303,24 @@ function NewChangeModal({ onClose, onSaved }: { onClose: () => void; onSaved: ()
 
   return (
     <Modal open title={t('changemanagement.nuevo_change_request')} onClose={onClose} size="lg">
-      <div className="chgm-form">
-        <div className="u-col-full"><Input label={t('changemanagement.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} placeholder={t('changemanagement.titulo_del_cambio')} />{msg('title')}</div>
-        <div><Select label={t('changemanagement.tipo_de_cambio')} placeholder={false} id={`${idCampo}-1`} value={form.change_type} onChange={set('change_type')}>{CHANGE_TYPES.map(v => <option key={v} value={v}>{t(`changemanagement.opt_${v}`)}</option>)}</Select>{msg('change_type')}</div>
+      <div className="ui-rejilla-campos">
+        <Input error={campos.de('title')} className="ui-rejilla-campos__ancho" label={t('changemanagement.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} placeholder={t('changemanagement.titulo_del_cambio')} />
+        <Select error={campos.de('change_type')} label={t('changemanagement.tipo_de_cambio')} placeholder={false} id={`${idCampo}-1`} value={form.change_type} onChange={set('change_type')}>{CHANGE_TYPES.map(v => <option key={v} value={v}>{t(`changemanagement.opt_${v}`)}</option>)}</Select>
         {form.change_type === 'standard' && (
-          <div className="u-col-full">
+          <div className="ui-rejilla-campos__ancho">
             <SelectRico label={t('changemanagement.modelo_estandar')} required valor={form.standard_model_id ?? ''} onChange={elegirModelo}
               placeholder={modelos.length ? t('changemanagement.elige_modelo_estandar') : t('changemanagement.sin_modelos_estandar')}
               hint={t('changemanagement.modelo_estandar_ayuda')} error={campos.de('standard_model_id')}
               opciones={modelos.map(m => ({ valor: m.id, etiqueta: m.name, descripcion: [t(`changemanagement.risk_${m.max_risk}`), m.description].filter(Boolean).join(' · ') }))} />
           </div>
         )}
-        <div><Select label={t('changemanagement.riesgo')} placeholder={false} id={`${idCampo}-2`} value={form.risk} onChange={set('risk')}>{RISKS.map(v => <option key={v} value={v}>{t(`changemanagement.risk_${v}`)}</option>)}</Select>{msg('risk')}</div>
-        <div><DateInput label={t('changemanagement.inicio_planificado')} id={`${idCampo}-3`} withTime value={form.planned_start} onChange={set('planned_start')} />{msg('planned_start')}</div>
-        <div><DateInput label={t('changemanagement.fin_planificado')} id={`${idCampo}-4`} withTime value={form.planned_end} onChange={set('planned_end')} />{msg('planned_end')}</div>
-        <div className="u-col-full"><Textarea label={t('changemanagement.descripcion_2')} id={`${idCampo}-5`} value={form.description} onChange={set('description')} rows={3} />{msg('description')}</div>
-        <div className="u-col-full"><Textarea label={t('changemanagement.justificacion_de_negocio')} id={`${idCampo}-6`} value={form.business_justification} onChange={set('business_justification')} rows={2} />{msg('business_justification')}</div>
-        <div><Textarea label={t('changemanagement.plan_de_implementacion')} id={`${idCampo}-7`} value={form.implementation_plan} onChange={set('implementation_plan')} rows={3} />{msg('implementation_plan')}</div>
-        <div><Textarea label={t('changemanagement.plan_de_rollback')} id={`${idCampo}-8`} value={form.rollback_plan} onChange={set('rollback_plan')} rows={3} />{msg('rollback_plan')}</div>
+        <Select error={campos.de('risk')} label={t('changemanagement.riesgo')} placeholder={false} id={`${idCampo}-2`} value={form.risk} onChange={set('risk')}>{RISKS.map(v => <option key={v} value={v}>{t(`changemanagement.risk_${v}`)}</option>)}</Select>
+        <DateInput error={campos.de('planned_start')} label={t('changemanagement.inicio_planificado')} id={`${idCampo}-3`} withTime value={form.planned_start} onChange={set('planned_start')} />
+        <DateInput error={campos.de('planned_end')} label={t('changemanagement.fin_planificado')} id={`${idCampo}-4`} withTime value={form.planned_end} onChange={set('planned_end')} />
+        <Textarea error={campos.de('description')} className="ui-rejilla-campos__ancho" label={t('changemanagement.descripcion_2')} id={`${idCampo}-5`} value={form.description} onChange={set('description')} rows={3} />
+        <Textarea error={campos.de('business_justification')} className="ui-rejilla-campos__ancho" label={t('changemanagement.justificacion_de_negocio')} id={`${idCampo}-6`} value={form.business_justification} onChange={set('business_justification')} rows={2} />
+        <Textarea error={campos.de('implementation_plan')} label={t('changemanagement.plan_de_implementacion')} id={`${idCampo}-7`} value={form.implementation_plan} onChange={set('implementation_plan')} rows={3} />
+        <Textarea error={campos.de('rollback_plan')} label={t('changemanagement.plan_de_rollback')} id={`${idCampo}-8`} value={form.rollback_plan} onChange={set('rollback_plan')} rows={3} />
         <PieDeModal><Button variant="secondary" onClick={onClose}>{t('changemanagement.cancelar')}</Button><Button onClick={() => mutate(form)} disabled={isPending || !form.title || !form.description || (form.change_type === 'standard' && !form.standard_model_id)} loading={isPending}>{t('changemanagement.crear_change_request')}</Button></PieDeModal>
       </div>
     </Modal>

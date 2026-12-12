@@ -578,13 +578,12 @@ function EdiscoveryTab() {
   return (
     <Card>
       <h3 className="cadm-h3">{t('chat_admin.ediscovery_title')}</h3>
-      <div className="cadm-form-grid">
-        <Field label={t('chat_admin.case_short_label')}><Input aria-label={t('chat_admin.case_short_label')} value={form.case_reference} onChange={(e) => setForm({ ...form, case_reference: e.target.value })} inputClassName="cadm-input" /></Field>
-        <Field label={t('chat_admin.custodians_label')}><Input aria-label={t('chat_admin.custodians_label')} value={form.user_ids} onChange={(e) => setForm({ ...form, user_ids: e.target.value })} inputClassName="cadm-input" /></Field>
-        <Field label={t('chat_admin.keywords_label')}><Input aria-label={t('chat_admin.keywords_label')} value={form.keywords} onChange={(e) => setForm({ ...form, keywords: e.target.value })} inputClassName="cadm-input" /></Field>
-        <div />
-        <Field label={t('chat_admin.from_label')}><DateInput withTime className={INPUT} value={form.date_from} onChange={(e) => setForm({ ...form, date_from: e.target.value })} /></Field>
-        <Field label={t('chat_admin.to_label')}><DateInput withTime className={INPUT} value={form.date_to} onChange={(e) => setForm({ ...form, date_to: e.target.value })} /></Field>
+      <div className="ui-rejilla-campos">
+        <Input label={t('chat_admin.case_short_label')} value={form.case_reference} onChange={(e) => setForm({ ...form, case_reference: e.target.value })} />
+        <Input label={t('chat_admin.custodians_label')} value={form.user_ids} onChange={(e) => setForm({ ...form, user_ids: e.target.value })} />
+        <Input label={t('chat_admin.keywords_label')} value={form.keywords} onChange={(e) => setForm({ ...form, keywords: e.target.value })} />
+        <DateInput label={t('chat_admin.from_label')} withTime value={form.date_from} onChange={(e) => setForm({ ...form, date_from: e.target.value })} />
+        <DateInput label={t('chat_admin.to_label')} withTime value={form.date_to} onChange={(e) => setForm({ ...form, date_to: e.target.value })} />
       </div>
       <Btn icon={Download} onClick={() => exp.mutate()} disabled={exp.isPending}>{exp.isPending ? t('chat_admin.exporting') : t('chat_admin.export_json')}</Btn>
     </Card>

@@ -80,7 +80,7 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
   return (
     <Modal open title={t('proveedores.portal_subir_informe')} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('proveedores.tipo_de_informe')} value={f.report_type} placeholder={false}
             onChange={e => setF(x => ({ ...x, report_type: e.target.value as TipoDeInforme, destino: '' }))}
             options={tiposPosibles.map(x => ({ value: x, label: etiquetaDe(t, 'informe_tipo_', x) }))} />
@@ -239,7 +239,7 @@ function Consumo() {
   })
   return (
     <div className="u-stack-8">
-      <div className="prv-rejilla">
+      <div className="ui-rejilla-campos">
         <Input label={t('proveedores.desde')} type="date" value={desde} onChange={e => setDesde(e.target.value)} />
         <Input label={t('proveedores.hasta')} type="date" value={hasta} onChange={e => setHasta(e.target.value)} />
       </div>

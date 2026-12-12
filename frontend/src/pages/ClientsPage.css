@@ -3,8 +3,6 @@
 /* ── Controles de formulario ─────────────────────────────────────────────── */
 .cli-input--auto { width: auto; }
 
-.cli-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4); }
-
 /* ── Disposición lista | detalle (en estrecho, uno debajo del otro) ─────── */
 .cli-layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 0; }
 .cli-list { padding-right: var(--space-6); min-width: 0; }

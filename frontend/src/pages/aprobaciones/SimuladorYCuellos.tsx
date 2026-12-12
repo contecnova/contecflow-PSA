@@ -11,7 +11,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { settingsApi } from '../../services/api/settings'
 import { Clock as ClockIcon, BarChart3, Layers, RefreshCw, AlertTriangle, Download } from 'lucide-react'
-import { Button, EmptyState, KpiCard, SelectorDePeriodo, Select, Input, Cargando } from '../../components/ui'
+import { Button, EmptyState, FormField, KpiCard, SelectorDePeriodo, Select, Input, Cargando } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -59,7 +59,7 @@ export function WorkflowSimulatorTab() {
     <div className="apv-simulador">
       <div className="ds-card ds-card--compacto apv-tarjeta">
         <div className="apv-tarjeta__texto">{t('approvals.simula_antes_de_publicar_para_validar_ruta')}</div>
-        <div className="apv-simulador__rejilla">
+        <div className="ui-rejilla-campos">
           <Select label={t('approvals.entity_type')} placeholder={false} id={id('tipo')} value={entityType} onChange={e => setEntityType(e.target.value)}>
               {['document', 'expense', 'timesheet', 'milestone', 'purchase'].map(k => <option key={k} value={k}>{entityLabels(t)[k].label}</option>)}
             </Select>
@@ -69,10 +69,7 @@ export function WorkflowSimulatorTab() {
               {depts.filter(d => d.is_active !== false).map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
             </Select>
           <Input label={t('approvals.importe')} id={id('imp')} value={amount} onChange={e => setAmount(e.target.value)} type="number" />
-          <div className="apv-span-2">
-            <label htmlFor={id('sol')} className="apv-label">{t('approvals.solicitante_opcional')}</label>
-            <span id={id('sol')}><UserSelect value={requestedByUserId} onChange={setRequestedByUserId} placeholder={t('approvals.elige_a_quien')} /></span>
-          </div>
+          <FormField label={t('approvals.solicitante_opcional')}><UserSelect value={requestedByUserId} onChange={setRequestedByUserId} placeholder={t('approvals.elige_a_quien')} /></FormField>
         </div>
         <div className="apv-mt-8">
           <Button onClick={() => simulate({ entity_type: entityType, context: { category, department, amount: amount ? Number(amount) : undefined, requested_by_user_id: requestedByUserId || undefined } })} loading={isPending}>{t('approvals.simular_flujo')}</Button>

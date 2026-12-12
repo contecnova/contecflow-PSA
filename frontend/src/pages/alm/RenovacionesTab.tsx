@@ -79,16 +79,14 @@ function DecisionModal({ r, onClose }: { r: Renovacion; onClose: () => void }) {
           valor={decision} onChange={v => setDecision(v as typeof decision)}
           opciones={(['renew', 'reduce', 'cancel'] as const).map(d => ({ valor: d, titulo: t(`alm.decision_${d}`) }))} />
         <p className="alm-hint">{t(`alm.decision_${decision}_hint`)}</p>
-        <div className="almf-rejilla-2">
+        <div className="ui-rejilla-campos">
           {decision === 'reduce' && r.entity_type === 'license' && (
             <Input label={t('alm.new_seats')} id={`${id}-s`} type="number" min={0} value={asientos} onChange={e => setAsientos(e.target.value)} />
           )}
           {decision !== 'cancel' && (
             <Input label={t('alm.new_annual_cost')} id={`${id}-c`} type="number" min={0} value={coste} onChange={e => setCoste(e.target.value)} />
           )}
-          <div className="almf-col-completa">
-            <Textarea label={<>{t('alm.reason')}{decision === 'cancel' ? ' *' : ''}</>} id={`${id}-m`} rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} />
-          </div>
+          <Textarea className="ui-rejilla-campos__ancho" label={<>{t('alm.reason')}{decision === 'cancel' ? ' *' : ''}</>} id={`${id}-m`} rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} />
         </div>
         {error && <p className="u-field-error" role="alert">{error}</p>}
       </div>

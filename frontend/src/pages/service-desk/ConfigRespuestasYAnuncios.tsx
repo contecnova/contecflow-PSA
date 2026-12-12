@@ -184,8 +184,8 @@ export function AnnouncementsConfig() {
       }
       {showCreate && (
         <Modal open title={editando ? t('traduccion_admin.portal_aviso_editar') : t('sd_cfg.cfg_ann_new')} onClose={cerrar}>
-          <div className="sdcfg-ann-form">
-            <div className="u-col-full"><Input id={`${idCampo}-1`} label={t('sd_cfg.cfg_ann_title')} required value={form.title} onChange={e=>{ campos.limpiar('title'); setForm(f=>({...f,title:e.target.value})) }} error={campos.de('title')} /></div>
+          <div className="ui-rejilla-campos">
+            <Input className="ui-rejilla-campos__ancho" id={`${idCampo}-1`} label={t('sd_cfg.cfg_ann_title')} required value={form.title} onChange={e=>{ campos.limpiar('title'); setForm(f=>({...f,title:e.target.value})) }} error={campos.de('title')} />
             <Select label={t('sd_mercado.tipo')} placeholder={false} id={`${idCampo}-2`} value={form.type} onChange={e=>setForm(f=>({...f,type:e.target.value}))}>
                 {ANN_TYPES.map(tp=><option key={tp} value={tp}>{t(`config.ann_tipo_${tp}`)}</option>)}
               </Select>
@@ -194,7 +194,7 @@ export function AnnouncementsConfig() {
             </div>
             <DateInput label={t('service_desk.ann_starts')} id={`${idCampo}-3`} withTime value={form.starts_at} onChange={e=>setForm(f=>({...f,starts_at:e.target.value}))} />
             <DateInput label={t('service_desk.ann_ends')} id={`${idCampo}-4`} withTime value={form.ends_at} onChange={e=>setForm(f=>({...f,ends_at:e.target.value}))} />
-            <div className="u-col-full"><FormField label={t('service_desk.ann_message')} required error={campos.de('body')}><Textarea id={`${idCampo}-5`} value={form.body} onChange={e=>{ campos.limpiar('body'); setForm(f=>({...f,body:e.target.value})) }} rows={4} /></FormField></div>
+            <div className="ui-rejilla-campos__ancho"><FormField label={t('service_desk.ann_message')} required error={campos.de('body')}><Textarea id={`${idCampo}-5`} value={form.body} onChange={e=>{ campos.limpiar('body'); setForm(f=>({...f,body:e.target.value})) }} rows={4} /></FormField></div>
           </div>
           <PieDeModal>
             <Button variant="secondary" onClick={cerrar}>{t('common.cancel')}</Button>

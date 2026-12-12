@@ -84,7 +84,7 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
       )}
 
       {ficha && (
-        <div className="prv-rejilla">
+        <div className="prv-bloques">
           <Card className="prv-bloque">
             <div className="prv-bloque-titulo"><ShieldCheck size={16} aria-hidden />{t('proveedores.tab_cumplimiento')}
               <StatusBadge kind={TONO_CUMPLIMIENTO[ficha.compliance.status] || 'neutral'} caps={false}>{etiquetaDe(t, 'cumplimiento_', ficha.compliance.status)}</StatusBadge>

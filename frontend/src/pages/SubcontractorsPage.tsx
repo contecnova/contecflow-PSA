@@ -244,27 +244,15 @@ export default function SubcontractorsPage() {
 
       {showEdit && editTarget && (
         <Modal open title={t('subcontractors.editar_subcontratista')} onClose={() => { setShowEdit(false); setEditTarget(null) }}>
-          <div className="sub-form-grid sub-form-grid--mb16">
-            <div>
-              <Input label={t('subcontractors.nombre_razon_social')} id={`${idCampo}-7`} value={editForm.name} onChange={e => setEditForm(f=>({...f,name:e.target.value}))} />{msgEdit('name')}
-            </div>
-            <div>
-              <Input label={t('subcontractors.empresa')} id={`${idCampo}-8`} value={editForm.company} onChange={e => setEditForm(f=>({...f,company:e.target.value}))} />{msgEdit('company')}
-            </div>
-            <div>
-              <Input label={t('subcontractors.email')} id={`${idCampo}-9`} type="email" value={editForm.email} onChange={e => setEditForm(f=>({...f,email:e.target.value}))} />{msgEdit('email')}
-            </div>
-            <div>
-              <Input label={t('subcontractors.telefono')} id={`${idCampo}-10`} value={editForm.phone} onChange={e => setEditForm(f=>({...f,phone:e.target.value}))} />{msgEdit('phone')}
-            </div>
-            <div>
-              <Input label={t('subcontractors.nif_vat')} id={`${idCampo}-11`} value={editForm.vat_number} onChange={e => setEditForm(f=>({...f,vat_number:e.target.value}))} />{msgEdit('vat_number')}
-            </div>
-            <div>
-              <Select label={t('subcontractors.moneda')} placeholder={false} id={`${idCampo}-12`} value={editForm.currency} onChange={e => setEditForm(f=>({...f,currency:e.target.value}))}>
+          <div className="ui-rejilla-campos">
+            <Input error={camposEdit.de('name')} label={t('subcontractors.nombre_razon_social')} id={`${idCampo}-7`} value={editForm.name} onChange={e => setEditForm(f=>({...f,name:e.target.value}))} />
+            <Input error={camposEdit.de('company')} label={t('subcontractors.empresa')} id={`${idCampo}-8`} value={editForm.company} onChange={e => setEditForm(f=>({...f,company:e.target.value}))} />
+            <Input error={camposEdit.de('email')} label={t('subcontractors.email')} id={`${idCampo}-9`} type="email" value={editForm.email} onChange={e => setEditForm(f=>({...f,email:e.target.value}))} />
+            <Input error={camposEdit.de('phone')} label={t('subcontractors.telefono')} id={`${idCampo}-10`} value={editForm.phone} onChange={e => setEditForm(f=>({...f,phone:e.target.value}))} />
+            <Input error={camposEdit.de('vat_number')} label={t('subcontractors.nif_vat')} id={`${idCampo}-11`} value={editForm.vat_number} onChange={e => setEditForm(f=>({...f,vat_number:e.target.value}))} />
+            <Select error={camposEdit.de('currency')} label={t('subcontractors.moneda')} placeholder={false} id={`${idCampo}-12`} value={editForm.currency} onChange={e => setEditForm(f=>({...f,currency:e.target.value}))}>
                 {monedasDeLaEmpresa.map(c => <option key={c} value={c}>{c}</option>)}
-              </Select>{msgEdit('currency')}
-            </div>
+              </Select>
           </div>
           <div className="u-mb-16">
             <Textarea label={t('subcontractors.notes')} id={`${idCampo}-13`} value={editForm.notes} onChange={e => setEditForm(f=>({...f,notes:e.target.value}))} />{msgEdit('notes')}

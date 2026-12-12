@@ -16,11 +16,6 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
-.fodele-grid-1 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-3);
-}
 .fodele-row-1 {
   display: flex;
   gap: var(--space-2);

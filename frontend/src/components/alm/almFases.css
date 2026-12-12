@@ -57,9 +57,6 @@
 .almf-filtros { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: flex-end; margin-bottom: var(--space-4); }
 .almf-filtros > * { min-width: 0; }
 .almf-filtro { display: grid; gap: var(--space-1); }
-.almf-rejilla-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-@media (width <= 640px) { .almf-rejilla-2 { grid-template-columns: 1fr; } }
-.almf-col-completa { grid-column: 1 / -1; }
 
 .almf-barra { height: 6px; border-radius: var(--radius-full); background: var(--surface-4); overflow: hidden; }
 .almf-barra__relleno { height: 100%; width: var(--almf-pct, 0%); background: var(--accent); border-radius: inherit; }

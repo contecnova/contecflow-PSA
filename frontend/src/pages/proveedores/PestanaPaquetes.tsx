@@ -96,22 +96,22 @@ function FormularioDePaquete({ sub, paquete, onClose }: { sub: Subcontratista; p
   return (
     <Modal open title={w ? t('proveedores.editar_paquete') : t('proveedores.nuevo_paquete')} onClose={onClose}>
       <div className="u-stack-8">
-        <div className="prv-rejilla">
-          <Input className="prv-completo" label={t('proveedores.titulo')} required value={f.title} onChange={set('title')} error={campos.de('title')} />
+        <div className="ui-rejilla-campos">
+          <Input className="ui-rejilla-campos__ancho" label={t('proveedores.titulo')} required value={f.title} onChange={set('title')} error={campos.de('title')} />
           <Select label={t('subcontractors.col_proyecto')} required value={f.project_id} onChange={set('project_id')} error={campos.de('project_id')} placeholder={t('proveedores.elegir')}
             disabled={!!w} options={proyectos.map(p => ({ value: p.id, label: `${p.code} — ${p.name}` }))} />
           <Select label={t('proveedores.alcance')} value={f.scope_type} placeholder={false} onChange={set('scope_type')} error={campos.de('scope_type')}
             options={ALCANCES.map(a => ({ value: a, label: etiquetaDe(t, 'alcance_', a) }))} />
           {f.scope_type === 'phase' && (
-            <Select className="prv-completo" label={t('proveedores.fase')} value={f.phase_id} onChange={set('phase_id')} error={campos.de('phase_id')} placeholder={t('proveedores.elegir')}
+            <Select className="ui-rejilla-campos__ancho" label={t('proveedores.fase')} value={f.phase_id} onChange={set('phase_id')} error={campos.de('phase_id')} placeholder={t('proveedores.elegir')}
               options={(proyecto?.phases || []).map(p => ({ value: p.id, label: p.name }))} />
           )}
           {f.scope_type === 'milestone' && (
-            <Select className="prv-completo" label={t('proveedores.hito')} value={f.milestone_id} onChange={set('milestone_id')} error={campos.de('milestone_id')} placeholder={t('proveedores.elegir')}
+            <Select className="ui-rejilla-campos__ancho" label={t('proveedores.hito')} value={f.milestone_id} onChange={set('milestone_id')} error={campos.de('milestone_id')} placeholder={t('proveedores.elegir')}
               options={hitos.map(h => ({ value: h.id, label: h.name }))} />
           )}
           {f.scope_type === 'deliverable' && (
-            <Select className="prv-completo" label={t('proveedores.entregable')} value={f.deliverable_id} onChange={set('deliverable_id')} error={campos.de('deliverable_id')} placeholder={t('proveedores.elegir')}
+            <Select className="ui-rejilla-campos__ancho" label={t('proveedores.entregable')} value={f.deliverable_id} onChange={set('deliverable_id')} error={campos.de('deliverable_id')} placeholder={t('proveedores.elegir')}
               options={(entregables?.deliverables || []).map(d => ({ value: d.id, label: `${d.code} — ${d.name}` }))} />
           )}
           <Input label={t('proveedores.inicio_previsto')} type="date" value={f.planned_start} onChange={set('planned_start')} error={campos.de('planned_start')} />
@@ -127,7 +127,7 @@ function FormularioDePaquete({ sub, paquete, onClose }: { sub: Subcontratista; p
               .filter(u => f.scope_type !== 'deliverable' || !f.deliverable_id || !u.deliverable_id || u.deliverable_id === f.deliverable_id)
               .map(u => ({ value: u.id, label: `${u.label} · ${etiquetaDe(t, 'uat_', String(u.status || ''))}` }))} />
           {w && <Input label={t('proveedores.avance_pct')} type="number" min={0} max={100} value={f.progress_pct} onChange={set('progress_pct')} error={campos.de('progress_pct')} />}
-          <Select className="prv-completo" label={t('externos.responsable_interno')} value={f.internal_owner_id} onChange={set('internal_owner_id')} placeholder={t('externos.elegir_responsable')}
+          <Select className="ui-rejilla-campos__ancho" label={t('externos.responsable_interno')} value={f.internal_owner_id} onChange={set('internal_owner_id')} placeholder={t('externos.elegir_responsable')}
             options={personas.map(p => ({ value: p.id, label: etiquetaDePersona(tApp, p) }))} />
         </div>
         <Textarea label={t('subcontractors.descripcion')} id="prv-paquete-desc" value={f.description} onChange={set('description')} />
@@ -216,7 +216,7 @@ export function FormularioDeInforme({ sub, paqueteId, servicioId, onClose }: { s
           <Select label={t('proveedores.tipo_de_informe')} value={f.report_type} placeholder={false} onChange={set('report_type')}
             options={TIPOS_DE_INFORME_DE_SERVICIO.map(x => ({ value: x, label: etiquetaDe(t, 'informe_tipo_', x) }))} />
         )}
-        <div className="prv-rejilla--3 prv-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('proveedores.desde')} type="date" value={f.period_start} onChange={set('period_start')} error={campos.de('period_start')} />
           <Input label={t('proveedores.hasta')} type="date" value={f.period_end} onChange={set('period_end')} error={campos.de('period_end')} />
           {paqueteId && <Input label={t('proveedores.avance_pct')} type="number" min={0} max={100} value={f.progress_pct} onChange={set('progress_pct')} error={campos.de('progress_pct')} />}

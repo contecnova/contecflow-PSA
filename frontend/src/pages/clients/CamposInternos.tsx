@@ -32,7 +32,7 @@ export function CamposInternos({ idBase, form, onCampo, errorDe }: Props): JSX.E
   return (
     <div className="cli-seccion" role="group" aria-labelledby={`${idBase}-tipo`}>
       <div id={`${idBase}-tipo`} className="cli-seccion__titulo">{t('internos.seccion_tipo')}</div>
-      <div className="cli-form-grid">
+      <div className="ui-rejilla-campos">
         {sel('kind', t('internos.campo_tipo'), [
           { value: 'externo', label: t('internos.tipo_externo') },
           { value: 'interno', label: t('internos.tipo_interno') },
@@ -42,7 +42,7 @@ export function CamposInternos({ idBase, form, onCampo, errorDe }: Props): JSX.E
       {interno && (
         <>
           <div className="cli-seccion__titulo">{t('internos.seccion_estructura')}</div>
-          <div className="cli-form-grid">
+          <div className="ui-rejilla-campos">
             {sel('department_id', t('internos.campo_departamento'), op.departments.map(d => ({ value: d.id, label: d.name })))}
             {sel('area_id', t('internos.campo_area'), op.areas.map(d => ({ value: d.id, label: d.name })))}
             {sel('cost_center_id', t('internos.campo_centro_coste'), op.cost_centers.map(d => ({ value: d.id, label: d.code ? `${d.code} · ${d.name}` : d.name })))}
@@ -50,7 +50,7 @@ export function CamposInternos({ idBase, form, onCampo, errorDe }: Props): JSX.E
             {sel('business_owner_id', t('internos.campo_responsable'), op.users.map(u => ({ value: u.id, label: u.full_name })))}
           </div>
           <div className="cli-seccion__titulo">{t('internos.seccion_finanzas')}</div>
-          <div className="cli-form-grid">
+          <div className="ui-rejilla-campos">
             {sel('finance_mode', t('internos.campo_modo'), MODOS_FINANCIEROS.map(m => ({ value: m, label: etiquetaInterna(t, 'modo_', m) })), false)}
             {sel('cost_method', t('internos.campo_metodo'), METODOS_DE_COSTE.map(m => ({ value: m, label: etiquetaInterna(t, 'metodo_', m) })), false)}
             {form.cost_method === 'tarifa_interna' && sel('internal_rate_table_id', t('internos.campo_tarifas'), op.rate_tables.map(d => ({ value: d.id, label: d.name })))}

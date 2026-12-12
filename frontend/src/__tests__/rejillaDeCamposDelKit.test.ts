@@ -5,6 +5,9 @@
 // `.ui-rejilla-campos` del kit (components/ui/index.css, con subgrid). Este vigilante impide que vuelva
 // el patrón: ningún .css de src declara una rejilla `repeat(auto-fit|auto-fill, minmax(` alineada por
 // abajo (`align-items: end`), ni en la misma regla ni repartida entre `.bloque` y `.bloque--modificador`.
+// Segunda regla (12-12-2026): tampoco hay rejillas de formulario de columnas FIJAS (`1fr 1fr`, `repeat(2, …)`,
+// `2fr 1fr 1fr`…) con nombre de formulario (`form`, `campo`, `field`, `rejilla`): se quedaban a una columna
+// en móvil con CSS por pantalla y cada una alineaba a su manera; el kit lo resuelve con `--ancho-min-campo`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -16,6 +19,18 @@ const EXCEPCIONES: Record<string, string> = {
   'components/pir/Pir.css::.pir-fila-editable':
     'fila de lista editable (KPI, beneficios, satisfacción) con la papelera al final: `end` deja la papelera a la altura de las cajas',
 }
+
+/** `fichero::selector` → motivo. Diseños de dos zonas (formulario + panel lateral), no rejillas de campos. */
+const FIJAS_PERMITIDAS: Record<string, string> = {
+  'components/ausencias/ausencias.css::.aus-formulario': 'dos zonas (campos + resumen lateral), no una rejilla de campos',
+  'components/horas-extra/horas-extra.css::.hext-formulario': 'dos zonas (campos + resumen lateral), no una rejilla de campos',
+  'components/lecciones/FormularioDeLeccion.css::.formulario-de-leccion-m1': 'dos zonas (campos + lateral de 320px), no una rejilla de campos',
+}
+
+/** Columnas fijas: `repeat(N, …)` con N literal ≥ 2, o varias pistas `1fr`/`2fr`/`minmax(..)`/`NNpx` seguidas. */
+const COLUMNAS_FIJAS = /grid-template-columns\s*:\s*(repeat\(\s*[2-9]\s*,|(?:\d*\.?\d*fr|minmax\([^)]*\)|\d+px)(?:\s+(?:\d*\.?\d*fr|minmax\([^)]*\)|\d+px))+)/
+/** Clase con pinta de rejilla de formulario (la del kit y la de filtros de lista quedan fuera). */
+const NOMBRE_DE_FORMULARIO = /\.(?!ui-)[\w-]*(form|campo|field|rejilla)/i
 
 const REJILLA_FLUIDA = /grid-template-columns\s*:\s*repeat\(\s*auto-(fit|fill)\s*,\s*minmax\(/
 const ALINEADA_ABAJO = /align-items\s*:\s*(flex-)?end\b/
@@ -54,7 +69,49 @@ function rejillasQueDesalinean(css: string): string[] {
   return malas
 }
 
+/** Selectores de rejillas de formulario de columnas fijas. */
+function rejillasFijasDeFormulario(css: string): string[] {
+  return reglas(css).filter(r => COLUMNAS_FIJAS.test(r.cuerpo))
+    .flatMap(r => r.selector.split(',').map(s => s.trim()))
+    .filter(sel => NOMBRE_DE_FORMULARIO.test(sel))
+}
+
 describe('rejillas de formulario: la del kit', () => {
+  it('detecta rejillas de formulario de columnas fijas (sin falsos positivos)', () => {
+    expect(rejillasFijasDeFormulario(`
+      .a-form-grid { display: grid; grid-template-columns: 1fr 1fr; }
+      .b-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      @media (width <= 600px) { .c-rejilla { grid-template-columns: 2fr 1fr 1fr; } }
+      .d-form, .e-kpis { grid-template-columns: minmax(0, 1fr) 320px; }
+      .ui-filtros-lista__rejilla { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .f-kpis { grid-template-columns: 1fr 1fr; }
+      .g-form { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+      .h-form { grid-template-columns: 1fr; }
+      .i-form { grid-template-columns: auto 1fr; }
+    `)).toEqual(['.a-form-grid', '.b-campos', '.c-rejilla', '.d-form'])
+  })
+
+  it('ningún .css declara una rejilla de formulario de columnas fijas', () => {
+    const malas: string[] = []
+    for (const hoja of hojas(RAIZ)) {
+      const rel = path.relative(RAIZ, hoja).split(path.sep).join('/')
+      for (const sel of rejillasFijasDeFormulario(fs.readFileSync(hoja, 'utf8'))) {
+        if (!FIJAS_PERMITIDAS[`${rel}::${sel}`]) malas.push(`${rel}::${sel}`)
+      }
+    }
+    expect(malas, 'usa `className="ui-rejilla-campos"` del kit (con `--ancho-min-campo` si hace falta otro ancho de columna); si es '
+      + 'un diseño de dos zonas (formulario + panel) y no una rejilla de campos, añádelo a FIJAS_PERMITIDAS con el motivo').toEqual([])
+  })
+
+  it('las excepciones de columnas fijas siguen existiendo', () => {
+    const vivas = new Set<string>()
+    for (const hoja of hojas(RAIZ)) {
+      const rel = path.relative(RAIZ, hoja).split(path.sep).join('/')
+      for (const sel of rejillasFijasDeFormulario(fs.readFileSync(hoja, 'utf8'))) vivas.add(`${rel}::${sel}`)
+    }
+    expect(Object.keys(FIJAS_PERMITIDAS).filter(k => !vivas.has(k)), 'quita de FIJAS_PERMITIDAS lo que ya no existe').toEqual([])
+  })
+
   it('detecta el patrón (misma regla y bloque + modificador)', () => {
     expect(rejillasQueDesalinean(`
       /* .x { grid-template-columns: repeat(auto-fit, minmax(1px, 1fr)); align-items: end; } */
