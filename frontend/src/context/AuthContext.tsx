@@ -14,6 +14,7 @@ import { useDialogo } from '../components/ui/useDialogo'
 import { Button } from '../components/ui'
 import { SESSION_EXPIRED_NOTICE_MS } from '../constants/timings'
 import { tieneCapacidad } from '../permisos/capacidades'
+import { useMarcoAbierto } from '../lib/marcoDiferido'
 import type { Capacidad } from '../permisos/capacidades'
 import './AuthContext.estilos.css'
 
@@ -144,6 +145,34 @@ interface AuthProviderProps {
   children?: ReactNode
 }
 
+/** ¿Hay que intentar restaurar la sesión de operador? (no en el portal de clientes ni sin la marca de sesión). */
+function hayQueRestaurarSesion(): boolean {
+  const path = typeof window !== 'undefined' ? window.location.pathname : ''
+  if (path === '/portal' || path.startsWith('/portal/')) return false
+  try { return !!localStorage.getItem(SESSION_HINT_KEY) } catch { return false }
+}
+
+// PENDIENTE 72 (segunda parte, 12-12-2026): `/auth/me` salía desde el efecto de `AuthProvider`, es decir, después de
+// descargar y ejecutar el diccionario y de montar el árbol (medido en `/tasks`: el JS listo a los 240 ms y la
+// petición a los 408). `arrancarSesionTemprana()` la lanza desde `main.tsx` al cargar y el efecto usa esa misma
+// promesa UNA vez (los reintentos y el resto de llamadas piden de nuevo). Mismo resultado y mismo manejo de errores.
+let meTemprano: Promise<{ data: User }> | null = null
+
+export function arrancarSesionTemprana(): void {
+  if (meTemprano || !hayQueRestaurarSesion()) return
+  meTemprano = api.get('/auth/me') as Promise<{ data: User }>
+  // Marca la promesa como atendida: si falla antes de que el efecto la recoja no sale «unhandled rejection»;
+  // el efecto la vuelve a encadenar y recibe el mismo error.
+  meTemprano.catch(() => { /* lo trata el efecto de AuthProvider */ })
+}
+
+/** La petición lanzada al arrancar, una sola vez; después `null`. */
+function recogerMeTemprano(): Promise<{ data: User }> | null {
+  const p = meTemprano
+  meTemprano = null
+  return p
+}
+
 export function AuthProvider({ children }: AuthProviderProps) {
   const { t } = useAppLang()
   const [user, setUser] = useState<User | null>(null)
@@ -157,14 +186,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // Skip the operator-session restore entirely on the client portal — that
     // route uses its own ClientAuthContext (ClientUser ≠ User) and the
     // operator /auth/me would always 401 there, polluting the console.
-    const path = typeof window !== 'undefined' ? window.location.pathname : ''
-    if (path === '/portal' || path.startsWith('/portal/')) {
-      setLoading(false)
-      return
-    }
     // Only attempt session restoration if a hint says the user logged in before.
     // This avoids an unnecessary 401 on first visit / after logout.
-    if (!localStorage.getItem(SESSION_HINT_KEY)) {
+    if (!hayQueRestaurarSesion()) {
       setLoading(false)
       return
     }
@@ -174,7 +198,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     // `/auth/me` no pasa por el refresco del interceptor: ante un 401 se intenta
     // refrescar una vez y repetir antes de dar la sesión por perdida.
     const pedirMe = () => api.get('/auth/me') as Promise<{ data: User }>
-    pedirMe()
+    ;(recogerMeTemprano() ?? pedirMe())
       .catch(async (e: { response?: { status?: number } }) => {
         if (e?.response?.status !== 401) throw e
         await refrescarSesionAlArrancar()
@@ -210,8 +234,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [toast, t])
 
   // Fetch idle timeout settings whenever a user session is active
+  // PENDIENTE 72: espera a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts); el plazo es de minutos.
+  const marco = useMarcoAbierto()
   useEffect(() => {
-    if (!user) return
+    if (!user || !marco) return
     api.get('/settings/general').then((res: { data: Array<{ key: string; value: string }> }) => {
       const settings = res.data || []
       const find = (k: string): string | undefined => settings.find(s => s.key === k)?.value
@@ -220,7 +246,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       if (enabled !== undefined) setIdleEnabled(enabled === 'true')
       if (minutes !== undefined) setIdleMinutes(Math.max(1, parseInt(minutes, 10) || 30))
     }).catch(() => {})
-  }, [user])
+  }, [user, marco])
 
   // Listen for session-expired events fired by the axios interceptor when
   // a token refresh fails. Show a brief message before clearing the session.

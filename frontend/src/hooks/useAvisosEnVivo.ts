@@ -16,6 +16,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import api, { apiWsUrl } from '../services/api'
 import { WS_PING_INTERVAL_MS } from '../constants/timings'
+import { cuandoMarcoAbierto } from '../lib/marcoDiferido'
 
 /** Un mensaje del WebSocket de avisos (`type`: notifications, notification_push…). */
 export interface MensajeDeAvisos {
@@ -118,18 +119,23 @@ async function conectar(gen: number) {
   }, WS_PING_INTERVAL_MS)
 }
 
+let esperaAlMarco: () => void = () => {}
+
 function alta() {
   usuarios += 1
   if (usuarios === 1) {
     generacion += 1
     intentos = 0
-    void conectar(generacion)
+    // PENDIENTE 72: el ticket y el socket salen cuando la pantalla ya tiene sus datos (src/lib/marcoDiferido.ts).
+    const g = generacion
+    esperaAlMarco = cuandoMarcoAbierto(() => { if (g === generacion) void conectar(g) })
   }
 }
 
 function baja() {
   usuarios = Math.max(0, usuarios - 1)
   if (usuarios === 0) {
+    esperaAlMarco()
     generacion += 1
     limpiar()
   }
@@ -174,6 +180,7 @@ export function enviarPorAvisosEnVivo(mensaje: Record<string, unknown>): boolean
 
 /** Sólo para pruebas: deja el módulo como recién cargado. */
 export function _reiniciarAvisosEnVivo() {
+  esperaAlMarco()
   generacion += 1
   limpiar()
   oyentes.clear()

@@ -11,3 +11,8 @@ import '@testing-library/jest-dom';
 // demanda como el inglés y el chino). Los tests pintan con él sin esperar descargas, como antes, así que se precarga.
 import { loadLanguage } from './i18n/appTranslations.ts';
 await loadLanguage('es');
+
+// PENDIENTE 72: lo accesorio del marco espera a la primera carga (`src/lib/marcoDiferido.ts`), que en la app vigila
+// `main.tsx`. Los tests montan piezas sueltas sin esa vigilancia: el marco se da por abierto, como se comportaba antes.
+import { abrirMarco } from './lib/marcoDiferido';
+abrirMarco();

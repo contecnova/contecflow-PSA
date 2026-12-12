@@ -101,3 +101,6 @@ export const SW_ESPERA_NAVEGACION_MS = ajusteVite(import.meta.env.VITE_SW_ESPERA
 /** Entradas como máximo en la caché de estáticos del SW (las más antiguas salen primero). Una compilación trae ~730
  * ficheros en `assets/` (medido 09-12-2026): caben dos versiones; la caché ya no crece sin límite entre despliegues. */
 export const SW_MAX_ESTATICOS = ajusteVite(import.meta.env.VITE_SW_MAX_ESTATICOS, 1_500)
+/** PENDIENTE 72: tope de espera de lo accesorio del marco (contadores, avisos, cronómetro, sockets) cuando la pantalla
+ * no termina su primera carga antes (`src/lib/marcoDiferido.ts`). */
+export const MARCO_DIFERIDO_TOPE_MS = ajusteVite(import.meta.env.VITE_MARCO_DIFERIDO_TOPE_MS, 2_500)

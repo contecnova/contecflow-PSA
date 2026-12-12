@@ -22,6 +22,7 @@ import { useAuth } from '../../context/AuthContext'
 import { queryKeys } from '../../constants/queryKeys'
 import { NOTIFICATIONS_POLL_MS, POLL_DEFAULT_MS, STALE_LIVE_MS, STALE_SHORT_MS } from '../../constants/timings'
 import useAvisosEnVivo, { type DetalleDelMensaje, type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
+import { useMarcoAbierto } from '../../lib/marcoDiferido'
 import BandejaDesplegable, { type AvisoDeLaBandeja } from '../avisos/BandejaDesplegable'
 
 /** Cuántos avisos enseña el panel. */
@@ -49,9 +50,12 @@ export function refrescarAvisos(qc: ReturnType<typeof useQueryClient>, soloCaduc
  * El «Sin leer» de la bandeja: avisos sin leer + alertas sin leer. Mismas
  * claves que `useNotificationBadges` (pestaña de /inbox) y la bandeja.
  */
-export function useContadorDeAvisos(activo: boolean, sondear: boolean) {
+export function useContadorDeAvisos(pedido: boolean, sondear: boolean) {
   const { puede } = useAuth()
   const veAlertas = puede('alertas.ver')
+  // PENDIENTE 72: el contador espera a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts).
+  const marco = useMarcoAbierto()
+  const activo = pedido && marco
   const avisos = useQuery<number>({
     queryKey: queryKeys.notifications.badges(),
     queryFn: () => avisosApi.contador().catch(() => 0),

@@ -4,6 +4,39 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 12-12-2026 — PENDIENTE 72 (segunda parte): servidor descargado al abrir y memoria de la API
+
+Medido con la pila Docker reconstruida. Comparación **A/B intercalada** (misma API, la web de antes y la nueva
+alternándose en el contenedor, 10 pantallas × 3 rondas: la máquina tenía OneDrive sincronizando y una medida suelta no
+era fiable), mediana de 30 tomas por versión (`scripts/medir_experiencia.py`; detalle en
+[docs/propuestas/RENDIMIENTO.md](docs/propuestas/RENDIMIENTO.md) §72):
+
+| | Antes | Después |
+|---|---|---|
+| Peticiones al abrir una pantalla: p50 · p95 · máx | 227 · 434 · 467 ms | 116 · 234 · 262 ms |
+| Hasta ver el contenido · LCP | 1 080 · 1 098 ms | 1 050 · 1 054 ms |
+| Memoria: API (4 workers) · worker de Celery | 3,0 GB · 938 MB | 2,69 GB · 810 MB |
+
+- **Lo accesorio del marco espera a la pantalla** (`frontend/src/lib/marcoDiferido.ts`). Al abrir una pantalla salían
+  22 peticiones a la vez y las suyas acababan detrás de contadores, avisos, cronómetro, aviso de actualización,
+  ajustes de inactividad y dos tickets de WebSocket (6 conexiones del navegador y 4 workers). Ahora esas esperan a que
+  las consultas de la pantalla terminen (o a `VITE_MARCO_DIFERIDO_TOPE_MS`, 2 500 ms) y después todo va como antes.
+  La pantalla que comparte consulta con el marco (p. ej. el cronómetro en `/imputar`) la pide igual.
+- **`/auth/me` sale al cargar** (`arrancarSesionTemprana()` en `main.tsx`), no desde el efecto de `AuthProvider` tras
+  el diccionario y el montaje; el efecto usa esa misma promesa una vez, con el mismo manejo de errores.
+- **API: librerías pesadas al usarlas** (`app/core/perezoso.py`). Comprobar si sklearn, prophet o statsmodels estaban
+  instalados las importaba (con scipy, pandas y matplotlib) en cada worker al arrancar: 771 → 679 MB por worker.
+  Vigilante estático `tests/test_librerias_pesadas_perezosas_2026_12_12.py`.
+- **Medidor:** `--cascada` imprime la cascada de recursos con la marca del `<main>` con contenido.
+- **Probado y descartado:** el diccionario como `JSON.parse` en el build. En frío ahorra (Node: 55 → 26 ms), pero con
+  la caché del navegador, el caso normal, costaba 14-18 ms frente a 8 ms del objeto literal (V8 reutiliza el código
+  compilado del literal y el JSON se vuelve a analizar en cada carga).
+- **Revisado sin cambio:** el contador de lecturas del superadmin (un UPDATE por GET) es un registro de cumplimiento
+  que debe contar aunque el proceso caiga; solo afecta al superadmin y ya está dentro de las cifras de arriba (las
+  mediciones se hacen con él). El resto de la memoria por worker (~530 MB) es la propia aplicación (modelos, rutas,
+  esquemas); compartirla exigiría `fork` con `--preload` (otra forma de arrancar uvicorn), no se cambia a ciegas.
+- GRC: sin cambios de datos personales, retención, auditoría ni privilegios.
+
 ## 12-12-2026 — PENDIENTE 62 cerrado: suite completa sobre el código final
 
 Tras los cambios del 72 (que tocan el filtro de empresa) se repitió todo sobre el código final:

@@ -33,6 +33,11 @@ import './index.css'
 import { GC_DEFAULT_MS, STALE_SHORT_MS } from './constants/timings'
 import { registrarServiceWorker } from './pwa/serviceWorker'
 import './main.estilos.css'
+import { arrancarSesionTemprana } from './context/AuthContext'
+import { vigilarPrimeraCarga } from './lib/marcoDiferido'
+
+// PENDIENTE 72: `/auth/me` sale ya, en paralelo con el diccionario y el primer render (ver AuthContext).
+arrancarSesionTemprana()
 
 // Initialize offline sync — auto-syncs queued imputations when the browser comes back online
 const _bootOfflineSync = () => {
@@ -159,6 +164,8 @@ const queryClient = new QueryClient({
 })
 // Tras cualquier escritura con éxito se refrescan las pantallas (refrescoTrasEscritura.ts).
 registrarClienteDeConsultas(queryClient)
+// PENDIENTE 72: lo accesorio del marco (contadores, avisos, sockets) sale cuando la pantalla tiene sus datos.
+vigilarPrimeraCarga(queryClient)
 // Auditoría 22-11-2026 (H3 del 05): al cerrar sesión o caducar se vacía la caché;
 // en un puesto compartido el siguiente usuario no ve datos del anterior.
 window.addEventListener('auth:session-cleared', () => queryClient.clear())

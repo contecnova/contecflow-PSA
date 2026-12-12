@@ -32,22 +32,17 @@ from app.services.ml_features import (
 )
 from app.services.textos_de_salida import texto
 
-_SKLEARN_AVAILABLE = False
-try:
-    import joblib
-    import numpy as np
-    from sklearn.ensemble import GradientBoostingClassifier
-    from sklearn.model_selection import cross_val_score
-    from sklearn.preprocessing import StandardScaler
-    from sklearn.pipeline import Pipeline
-    _SKLEARN_AVAILABLE = True
-except ImportError:
-    pass
+from app.core.perezoso import instalado
+
+# PENDIENTE 72: sklearn, numpy y joblib se importan al entrenar o predecir, no en cada worker al arrancar
+# (`app/core/perezoso.py`; sklearn con scipy eran ≈4 s de importación y su memoria residente).
+_SKLEARN_AVAILABLE = instalado("sklearn", "numpy", "joblib")
 
 
 # ── Model persistence ──────────────────────────────────────────────────────────
 
 def _serialize_model(model) -> bytes:
+    import joblib
     buf = io.BytesIO()
     joblib.dump(model, buf)
     raw = buf.getvalue()
@@ -61,6 +56,7 @@ def _serialize_model(model) -> bytes:
 
 
 def _deserialize_model(data: bytes):
+    import joblib
     if len(data) < 33:
         # Legacy unsigned model bytes — reject in production, warn in development
         import logging as _logging
@@ -128,6 +124,12 @@ def train_model(db: Session, organization_id: str) -> dict:
             "reason": "single_class",
             "samples": n,
         }
+
+    import numpy as np
+    from sklearn.ensemble import GradientBoostingClassifier
+    from sklearn.model_selection import cross_val_score
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
 
     X_arr = np.array(X, dtype=np.float32)
     y_arr = np.array(y, dtype=np.int32)
@@ -244,6 +246,7 @@ def predict_project(db: Session, project_id: str, organization_id: str,
         ml_record = _get_active_model(db, organization_id)
         if ml_record and ml_record.model_bytes:
             try:
+                import numpy as np
                 clf = _deserialize_model(ml_record.model_bytes)
                 X = np.array([feature_vector(feature_dict)], dtype=np.float32)
                 proba = clf.predict_proba(X)[0]

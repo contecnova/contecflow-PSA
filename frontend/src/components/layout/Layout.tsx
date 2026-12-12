@@ -17,6 +17,7 @@ import AlertsDrawer from './AlertsDrawer'
 import CampanaDeAvisos from './CampanaDeAvisos'
 import AvisoDeActualizacion from './AvisoDeActualizacion'
 import useAvisosEnVivo, { type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
+import { useMarcoAbierto } from '../../lib/marcoDiferido'
 import Breadcrumbs from './Breadcrumbs'
 import { ATAJOS_IR, crearSecuenciaIr, esCampoDeTexto } from './atajosDeTeclado'
 import useUserPreferences from '../../hooks/useUserPreferences'
@@ -730,8 +731,11 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
     if (m.type === 'timer') void qc.invalidateQueries({ queryKey: ['timer-current'] })
   }, [qc])
   const cronometroEnVivo = useAvisosEnVivo(!!user, alAvisoDeCronometro)
+  // PENDIENTE 72: el cronómetro de la barra espera a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts).
+  const marcoAbierto = useMarcoAbierto()
   const { data: activeTimer } = useQuery<ActiveTimer | null>({
     queryKey: ['timer-current'],
+    enabled: marcoAbierto,
     queryFn: () => imputationsApi.timerCurrent().then(r => r.data as unknown as ActiveTimer | null).catch(() => null),
     refetchInterval: cronometroEnVivo ? false : POLL_DEFAULT_MS,
     retry: false,

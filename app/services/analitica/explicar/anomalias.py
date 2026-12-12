@@ -15,11 +15,10 @@ from __future__ import annotations
 import math
 from typing import Any
 
-try:
-    from sklearn.ensemble import IsolationForest as _IsolationForest  # type: ignore
-    SKLEARN_DISPONIBLE = True
-except ImportError:
-    SKLEARN_DISPONIBLE = False
+from app.core.perezoso import instalado, modulo
+
+# PENDIENTE 72: sklearn (con scipy) se importa la primera vez que se usa, no en cada worker al arrancar.
+SKLEARN_DISPONIBLE = instalado("sklearn")
 
 METODOS = ("auto", "zscore", "isolation_forest")
 MIN_PUNTOS = 4
@@ -68,11 +67,12 @@ def detectar(valores: list[float], metodo: str = "auto", umbral: float = 2.5, co
                              detail=f"At least {MIN_PUNTOS} data points required for anomaly detection")
     valores = [float(v or 0) for v in valores]
     z = puntuaciones_z(valores)
-    if SKLEARN_DISPONIBLE and metodo in ("auto", "isolation_forest"):
+    ensemble = modulo("sklearn.ensemble") if SKLEARN_DISPONIBLE and metodo in ("auto", "isolation_forest") else None
+    if ensemble is not None:
         if contaminacion != "auto":
             contaminacion = max(0.01, min(0.5, float(contaminacion)))
         x = [[v] for v in valores]
-        modelo = _IsolationForest(contamination=contaminacion, random_state=42, n_estimators=100).fit(x)
+        modelo = ensemble.IsolationForest(contamination=contaminacion, random_state=42, n_estimators=100).fit(x)
         puntuaciones = [float(s) for s in modelo.decision_function(x)]
         es_anomalia = [bool(etiqueta == -1) for etiqueta in modelo.predict(x)]
         usado = "isolation_forest"

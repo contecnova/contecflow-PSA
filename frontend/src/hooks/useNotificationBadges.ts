@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext'
 import type { Mencion } from '../services/api/tipos-personas'
 import { queryKeys } from '../constants/queryKeys'
 import { POLL_DEFAULT_MS, STALE_SHORT_MS } from '../constants/timings'
+import { useMarcoAbierto } from '../lib/marcoDiferido'
 
 export interface NotificationBadges {
   alertCount: number
@@ -21,14 +22,16 @@ export interface NotificationBadges {
  */
 export default function useNotificationBadges(): NotificationBadges {
   const { puede, user, loading } = useAuth()
-  const canQueryProtected = !loading && !!user
+  // PENDIENTE 72: los contadores esperan a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts).
+  const marco = useMarcoAbierto()
+  const canQueryProtected = !loading && !!user && marco
 
   const { data: alerts } = useQuery({
     queryKey: queryKeys.alerts.count(),
     queryFn: () => avisosApi.alertas(),
     refetchInterval: POLL_DEFAULT_MS,
     staleTime: STALE_SHORT_MS,
-    enabled: puede('alertas.ver'),
+    enabled: marco && puede('alertas.ver'),
   })
 
   // Misma clave y misma consulta que la campana de la barra superior

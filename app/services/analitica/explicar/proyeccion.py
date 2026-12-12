@@ -20,17 +20,12 @@ from typing import Optional
 
 logger = logging.getLogger("contecflow.analitica.proyeccion")
 
-try:
-    from prophet import Prophet as _Prophet  # type: ignore
-    PROPHET_DISPONIBLE = True
-except ImportError:
-    PROPHET_DISPONIBLE = False
+from app.core.perezoso import instalado, modulo
 
-try:
-    from statsmodels.tsa.arima.model import ARIMA as _ARIMA  # type: ignore
-    ARIMA_DISPONIBLE = True
-except ImportError:
-    ARIMA_DISPONIBLE = False
+# PENDIENTE 72: se sabe si están sin importarlos (prophet arrastra pandas y matplotlib: ≈4 s y su memoria en cada
+# worker); se importan la primera vez que se usan (`app/core/perezoso.py`).
+PROPHET_DISPONIBLE = instalado("prophet", "pandas")
+ARIMA_DISPONIBLE = instalado("statsmodels")
 
 METODOS = ("holt", "tendencia", "media_movil", "arima", "prophet")
 #: Nombres de antes (`bi_forecasting_service`) → los de aquí.
@@ -78,8 +73,11 @@ def holt(valores: list[float], horizonte: int, alfa: float = 0.3, beta: float = 
 def arima(valores: list[float], horizonte: int) -> tuple[list[float], str]:
     if not ARIMA_DISPONIBLE or len(valores) < 6:
         return holt(valores, horizonte), "holt"
+    mod = modulo("statsmodels.tsa.arima.model")
+    if mod is None:
+        return holt(valores, horizonte), "holt"
     try:
-        return [float(v) for v in _ARIMA(valores, order=(1, 1, 1)).fit().forecast(steps=horizonte)], "arima"
+        return [float(v) for v in mod.ARIMA(valores, order=(1, 1, 1)).fit().forecast(steps=horizonte)], "arima"
     except Exception:  # noqa: BLE001  el ajuste puede no converger: Holt
         logger.debug("proyeccion: ARIMA no ajustó", exc_info=True)
         return holt(valores, horizonte), "holt"
@@ -88,9 +86,11 @@ def arima(valores: list[float], horizonte: int) -> tuple[list[float], str]:
 def prophet(fechas: list[str], valores: list[float], horizonte: int, freq: str = "M") -> tuple[list[float], str]:
     if not PROPHET_DISPONIBLE or len(fechas) != len(valores):
         return holt(valores, horizonte), "holt"
+    mod, pd = modulo("prophet"), modulo("pandas")
+    if mod is None or pd is None:
+        return holt(valores, horizonte), "holt"
     try:
-        import pandas as pd  # type: ignore
-        modelo = _Prophet(yearly_seasonality=True, weekly_seasonality=False, daily_seasonality=False)
+        modelo = mod.Prophet(yearly_seasonality=True, weekly_seasonality=False, daily_seasonality=False)
         modelo.fit(pd.DataFrame({"ds": pd.to_datetime(fechas), "y": valores}))
         futuro = modelo.make_future_dataframe(periods=horizonte, freq=freq)
         return list(modelo.predict(futuro)["yhat"].tail(horizonte)), "prophet"

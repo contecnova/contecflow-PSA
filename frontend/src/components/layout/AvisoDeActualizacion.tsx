@@ -12,6 +12,7 @@ import { Aviso, AvisoDeConfiguracion, Button } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { actualizacionesApi } from '../../services/api/actualizaciones'
+import { useMarcoAbierto } from '../../lib/marcoDiferido'
 import './AvisoDeActualizacion.css'
 
 const CLAVE_CERRADO = 'contecflow.aviso-actualizacion-cerrado'
@@ -25,9 +26,11 @@ export default function AvisoDeActualizacion() {
   const { puede } = useAuth()
   const { t } = useAppLang()
   const permitido = puede('plataforma.actualizaciones')
+  // PENDIENTE 72: espera a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts).
+  const marco = useMarcoAbierto()
   const [cerrado, setCerrado] = useState<string | null>(leerCerrado)
   const q = useQuery({ queryKey: ['plataforma-actualizaciones-aviso'], queryFn: actualizacionesApi.aviso,
-    enabled: permitido, staleTime: UNA_HORA_MS, retry: false })
+    enabled: permitido && marco, staleTime: UNA_HORA_MS, retry: false })
   const a = q.data
   if (!permitido || !a?.hay_nueva) return null
   if (!a.obligatoria && cerrado === a.ultima) return null

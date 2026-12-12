@@ -158,7 +158,14 @@ página. La verificación de la cadena sigue leyendo la cadena entera: es su fun
 **Resultado** (mediana de 16 pantallas): contenido 1 493 → 1 184 ms, LCP 1 572 → 1 208 ms, peticiones p50 364 → 239
 ms y p95 734 → 467 ms. Detalle en CHANGELOG 11-12-2026.
 
-**Queda** (siguiente parte del 72): el peso del JavaScript de arranque (diccionario por módulos o en JSON, `index`),
-aplazar las peticiones del marco que no hacen falta para pintar, la memoria de la API (3,1 GB con 4 procesos) y el
-superadmin (anota cada lectura con un UPDATE: solo le afecta a él).
+**Segunda parte (12-12-2026)** — detalle y cifras en CHANGELOG 12-12-2026:
+- Cascada medida (`--cascada`) en `/tasks`: JS listo a los 240 ms, `auth/me` a los 408 (esperaba al diccionario y al
+  montaje), 244 ms de CPU del primer render y 22 peticiones juntas compitiendo por 6 conexiones. Arreglos: `auth/me` al
+  cargar y lo accesorio del marco tras la primera carga (`lib/marcoDiferido.ts`).
+- A/B intercalado (30 tomas por versión): peticiones p50 227 → 116 ms y p95 434 → 234 ms; contenido 1 080 → 1 050 ms.
+- Perfil de CPU (`/tasks`, caché caliente, ~620-770 ms hasta el contenido): ~200 ms de JS propio (React, router, el
+  `index`), ~120-135 ms de estilo y maquetación (CSS común de 259 KB), diccionario 8 ms. Lo que queda está en la CPU
+  del navegador, no en la red ni en el servidor.
+- Memoria: 771 → 679 MB por worker (librerías opcionales al usarlas); ~530 MB son la propia aplicación.
+- Descartado con medida: diccionario como `JSON.parse` (peor con caché).
 

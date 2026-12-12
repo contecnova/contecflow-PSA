@@ -20,6 +20,7 @@ import { useToast } from './ToastContext'
 import { collabApi } from '../services/collaborationApi'
 import { wsApi, apiWsUrl } from '../services/api'
 import { POLL_DEFAULT_MS, WS_HEARTBEAT_MS, WS_RECONNECT_INITIAL_MS, WS_RECONNECT_MAX_MS } from '../constants/timings'
+import { useMarcoAbierto } from '../lib/marcoDiferido'
 
 // ── Public domain types ─────────────────────────────────────────────────
 
@@ -106,6 +107,8 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
   const location = useLocation()
 
   const [unread, setUnread] = useState<number>(0)
+  // PENDIENTE 72: el contador y el socket del chat esperan a que la pantalla tenga sus datos (src/lib/marcoDiferido.ts).
+  const marco = useMarcoAbierto()
   const wsRef = useRef<WebSocket | null>(null)
 
   // Keep the latest pathname + active conv id (from ?conv=) in refs so the
@@ -126,10 +129,11 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
       setUnread(0)
       return
     }
+    if (!marco) return
     refresh()
     const t = setInterval(refresh, POLL_DEFAULT_MS)
     return () => clearInterval(t)
-  }, [user?.id, refresh])
+  }, [user?.id, refresh, marco])
 
   // Pide permiso para notificaciones del SO una vez tras el primer login en
   // este navegador (idempotente). Si el usuario lo deniega, no insistimos.
@@ -145,7 +149,7 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
 
   // Single WebSocket for the whole app
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || !marco) return
 
     let cancelled = false
     let stoppedByLogout = false
@@ -289,7 +293,7 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     // user.id is the only relevant input — the rest are stable refs/methods
     // and we want a single connection per session.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id])
+  }, [user?.id, marco])
 
   // When the user opens /chat, clear the badge: optimistically zero the
   // counter and persist the change server-side via markAllRead. We then
