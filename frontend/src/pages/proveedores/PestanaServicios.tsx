@@ -50,7 +50,7 @@ function Filas({ titulo, ayuda, filas, columnas, nueva, onChange }: {
       </div>
       {ayuda && <p className="u-text3-xs">{ayuda}</p>}
       {filas.map((f, i) => (
-        <div key={i} className="prv-tramo">
+        <div key={i} className="ui-rejilla-campos ui-rejilla-campos--con-accion">
           {columnas.map(c => c.opciones ? (
             <Select key={c.k} label={c.etiqueta} value={f[c.k]} placeholder={false} options={c.opciones}
               onChange={e => onChange(filas.map((x, j) => j === i ? { ...x, [c.k]: e.target.value } : x))} />
@@ -58,7 +58,7 @@ function Filas({ titulo, ayuda, filas, columnas, nueva, onChange }: {
             <Input key={c.k} label={c.etiqueta} type={c.tipo || 'text'} value={f[c.k]}
               onChange={e => onChange(filas.map((x, j) => j === i ? { ...x, [c.k]: e.target.value } : x))} />
           ))}
-          <IconButton onClick={() => onChange(filas.filter((_, j) => j !== i))} ariaLabel={t('proveedores.quitar')} title={t('proveedores.quitar')}><X size={14} aria-hidden /></IconButton>
+          <div className="ui-rejilla-campos__accion"><IconButton onClick={() => onChange(filas.filter((_, j) => j !== i))} ariaLabel={t('proveedores.quitar')} title={t('proveedores.quitar')}><X size={14} aria-hidden /></IconButton></div>
         </div>
       ))}
     </div>

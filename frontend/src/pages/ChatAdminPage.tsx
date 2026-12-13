@@ -203,18 +203,6 @@ function Btn({
   )
 }
 
-/** Campo con etiqueta asociada (el <label> envuelve al control). */
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="cadm-field">
-      <span className="cadm-field__label">{label}</span>
-      {children}
-    </label>
-  )
-}
-
-const INPUT = 'cadm-input'
-
 const SCOPE_KEYS: Record<string, string> = {
   workspace: 'chat_admin.scope_workspace', team: 'chat_admin.scope_team', channel: 'chat_admin.scope_channel',
 }
@@ -279,24 +267,22 @@ function RetentionTab() {
       <Card>
         <h4 className="cadm-h4">{t('chat_admin.new_policy')}</h4>
         <div className="u-stack-10">
-          <Field label={t('chat_admin.col_name')}><Input aria-label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Field label={t('chat_admin.col_scope')}>
-            <Select suelto placeholder={false} className={INPUT} value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value as RetentionScope })}>
+          <div className="ui-rejilla-campos">
+            <Input label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Select label={t('chat_admin.col_scope')} placeholder={false} value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value as RetentionScope })}>
               <option value="workspace">{t('chat_admin.scope_workspace')}</option>
               <option value="team">{t('chat_admin.scope_team')}</option>
               <option value="channel">{t('chat_admin.scope_channel')}</option>
             </Select>
-          </Field>
-          <Field label={t('chat_admin.col_apply_to')}>
-            <Select suelto placeholder={false} className={INPUT} value={form.apply_to} onChange={(e) => setForm({ ...form, apply_to: e.target.value as RetentionApplyTo })}>
+            <Select label={t('chat_admin.col_apply_to')} placeholder={false} value={form.apply_to} onChange={(e) => setForm({ ...form, apply_to: e.target.value as RetentionApplyTo })}>
               <option value="all">{t('chat_admin.apply_all')}</option>
               <option value="messages">{t('chat_admin.apply_messages')}</option>
               <option value="attachments">{t('chat_admin.apply_attachments')}</option>
               <option value="calls">{t('chat_admin.apply_calls')}</option>
             </Select>
-          </Field>
-          <Field label={t('chat_admin.retention_months_label')}><Input aria-label={t('chat_admin.retention_months_label')} type="number" min={1} max={120} value={form.retention_months} onChange={(e) => { setTocado(true); setForm({ ...form, retention_months: parseInt(e.target.value, 10) || propuestos }) }} inputClassName="cadm-input" /></Field>
-          <Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create_policy')}</Btn>
+            <Input label={t('chat_admin.retention_months_label')} type="number" min={1} max={120} value={form.retention_months} onChange={(e) => { setTocado(true); setForm({ ...form, retention_months: parseInt(e.target.value, 10) || propuestos }) }} />
+          </div>
+          <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create_policy')}</Btn></div>
         </div>
         <RuntimeGroupEditor groupId="audit" solo={[CLAVE_RETENCION_PROPUESTA_CHAT]} />
       </Card>
@@ -360,11 +346,13 @@ function LegalHoldTab() {
       <Card>
         <h4 className="cadm-h4">{t('chat_admin.new_case')}</h4>
         <div className="u-stack-10">
-          <Field label={t('chat_admin.case_reference_label')}><Input aria-label={t('chat_admin.case_reference_label')} value={form.case_reference} onChange={(e) => setForm({ ...form, case_reference: e.target.value })} placeholder={t('chat_admin.case_reference_placeholder')} inputClassName="cadm-input" /></Field>
-          <Field label={t('chat_admin.description_label')}><Textarea aria-label={t('chat_admin.description_label')} rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Field label={t('chat_admin.custodians_label')}><Input aria-label={t('chat_admin.custodians_label')} value={form.custodian_user_ids} onChange={(e) => setForm({ ...form, custodian_user_ids: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Field label={t('chat_admin.channels_label')}><Input aria-label={t('chat_admin.channels_label')} value={form.channel_ids} onChange={(e) => setForm({ ...form, channel_ids: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.case_reference}>{t('chat_admin.create_hold')}</Btn>
+          <div className="ui-rejilla-campos">
+            <Input label={t('chat_admin.case_reference_label')} value={form.case_reference} onChange={(e) => setForm({ ...form, case_reference: e.target.value })} placeholder={t('chat_admin.case_reference_placeholder')} />
+            <Textarea label={t('chat_admin.description_label')} className="ui-rejilla-campos__ancho" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+            <Input label={t('chat_admin.custodians_label')} value={form.custodian_user_ids} onChange={(e) => setForm({ ...form, custodian_user_ids: e.target.value })} />
+            <Input label={t('chat_admin.channels_label')} value={form.channel_ids} onChange={(e) => setForm({ ...form, channel_ids: e.target.value })} />
+          </div>
+          <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.case_reference}>{t('chat_admin.create_hold')}</Btn></div>
         </div>
       </Card>
     </div>
@@ -421,8 +409,8 @@ function IntegrationsTab() {
       <Card>
         <h4 className="cadm-h4">{t('chat_admin.connect_integration')}</h4>
         <div className="u-stack-10">
-          <Field label={t('chat_admin.kind_label')}>
-            <Select suelto placeholder={false} className={INPUT} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as IntegrationKind })}>
+          <div className="ui-rejilla-campos">
+            <Select label={t('chat_admin.kind_label')} placeholder={false} value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as IntegrationKind })}>
               <option value="jira">Jira</option>
               <option value="github">GitHub</option>
               <option value="gitlab">GitLab</option>
@@ -432,10 +420,10 @@ function IntegrationsTab() {
               <option value="nexus_ai">Nexus AI</option>
               <option value="custom_webhook">{t('chat_admin.custom_webhook')}</option>
             </Select>
-          </Field>
-          <Field label={t('chat_admin.col_name')}><Input aria-label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Field label={t('chat_admin.config_json_label')}><Textarea aria-label={t('chat_admin.config_json_label')} rows={3} value={form.config} onChange={(e) => setForm({ ...form, config: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn>
+            <Input label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            <Textarea label={t('chat_admin.config_json_label')} className="ui-rejilla-campos__ancho" rows={3} value={form.config} onChange={(e) => setForm({ ...form, config: e.target.value })} />
+          </div>
+          <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn></div>
         </div>
       </Card>
     </div>
@@ -503,18 +491,18 @@ function WebhooksTab() {
       <Card>
         <h4 className="cadm-h4">{t('chat_admin.new_webhook')}</h4>
         <div className="u-stack-10">
-          <Field label={t('chat_admin.direction_label')}>
-            <Select suelto placeholder={false} className={INPUT} value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as WebhookDirection })}>
+          <div className="ui-rejilla-campos">
+            <Select label={t('chat_admin.direction_label')} placeholder={false} value={form.direction} onChange={(e) => setForm({ ...form, direction: e.target.value as WebhookDirection })}>
               <option value="incoming">{t('chat_admin.direction_incoming')}</option>
               {/* Auditoría 22-11-2026: los salientes del chat no se entregaban; se retiran
                   (los avisos a URL externa: Integraciones → Webhooks de la empresa). */}
             </Select>
-          </Field>
-          <Field label={t('chat_admin.col_name')}><Input aria-label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} inputClassName="cadm-input" /></Field>
-          {form.direction === 'outgoing' && <Field label={t('chat_admin.target_url_label')}><Input aria-label={t('chat_admin.target_url_label')} value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} inputClassName="cadm-input" /></Field>}
-          <Field label={t('chat_admin.target_channel_label')}><Input aria-label={t('chat_admin.target_channel_label')} value={form.target_channel_id} onChange={(e) => setForm({ ...form, target_channel_id: e.target.value })} inputClassName="cadm-input" /></Field>
-          <Field label={t('chat_admin.events_input_label')}><Input aria-label={t('chat_admin.events_input_label')} value={form.events} onChange={(e) => setForm({ ...form, events: e.target.value })} placeholder="message.created,channel.created" inputClassName="cadm-input" /></Field>
-          <Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn>
+            <Input label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            {form.direction === 'outgoing' && <Input label={t('chat_admin.target_url_label')} value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />}
+            <Input label={t('chat_admin.target_channel_label')} value={form.target_channel_id} onChange={(e) => setForm({ ...form, target_channel_id: e.target.value })} />
+            <Input label={t('chat_admin.events_input_label')} value={form.events} onChange={(e) => setForm({ ...form, events: e.target.value })} placeholder="message.created,channel.created" />
+          </div>
+          <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn></div>
         </div>
       </Card>
     </div>

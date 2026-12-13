@@ -14,9 +14,6 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-hint { font-size: var(--text-xs); color: var(--text-3); margin-top: var(--space-1-5); }
 .sdcfg-hint--tight { margin-top: var(--space-1); }
 .sdcfg-hint--error { color: var(--danger); }
-.sdcfg-grid2-8 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
-.sdcfg-grid2-8--mb { margin-bottom: var(--space-2); }
-.sdcfg-mb-8 { margin-bottom: var(--space-2); }
 .sdcfg-full-stack { grid-column: 1/-1; display: flex; flex-direction: column; gap: var(--space-2); }
 .sdcfg-full-actions { grid-column: 1/-1; display: flex; justify-content: flex-end; gap: var(--space-3); }
 .sdcfg-full-row { grid-column: 1/-1; display: flex; gap: var(--space-5); align-items: center; }
@@ -83,6 +80,5 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-ann-check { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-5); }
 
 @media (width <= 640px) {
-  .sdcfg-grid2-8 { grid-template-columns: 1fr; }
   .sdcfg-span2 { grid-column: auto; }
 }

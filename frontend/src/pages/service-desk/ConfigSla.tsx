@@ -233,9 +233,9 @@ function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Recor
       {[['p1_critical', 'p1'], ['p2_high', 'p2'], ['p3_medium', 'p3'], ['p4_low', 'p4']].map(([prio, key]) => (
         <div key={key} className="ds-card ds-card--compacto">
           <div className="sdcfg-box__title">{PRIORITY_LABEL_MAP[prio]}</div>
-          <div className="sdcfg-grid2-8">
-            <div><Input label={t('service_desk.sla_response_h')} id={`${idCampo}-${key}-resp`} type="number" min={0} step="0.25" value={formRec[`${key}_response_hours`] as number} onChange={set(`${key}_response_hours`)} /></div>
-            <div><Input label={t('service_desk.sla_resolution_h')} id={`${idCampo}-${key}-resol`} type="number" min={0} step="0.25" value={formRec[`${key}_resolution_hours`] as number} onChange={set(`${key}_resolution_hours`)} /></div>
+          <div className="ui-rejilla-campos">
+            <Input label={t('service_desk.sla_response_h')} id={`${idCampo}-${key}-resp`} type="number" min={0} step="0.25" value={formRec[`${key}_response_hours`] as number} onChange={set(`${key}_response_hours`)} />
+            <Input label={t('service_desk.sla_resolution_h')} id={`${idCampo}-${key}-resol`} type="number" min={0} step="0.25" value={formRec[`${key}_resolution_hours`] as number} onChange={set(`${key}_resolution_hours`)} />
           </div>
         </div>
       ))}

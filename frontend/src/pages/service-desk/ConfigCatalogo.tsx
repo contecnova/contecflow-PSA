@@ -216,56 +216,44 @@ function NewServiceModal({ catalog, onClose, onSave, isPending, initial, errorDe
   const set = (k: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm(f => ({...f, [k]: (e.target as HTMLInputElement).type==='checkbox' ? (e.target as HTMLInputElement).checked : e.target.value}))
   return (
     <Modal open title={initial ? t('sd_cfg.cfg_svc_edit') : t('sd_cfg.cfg_svc_new')} onClose={onClose}>
-      <div className="u-grid2-14">
-        <div className="u-col-full"><Input id={`${idCampo}-1`} label={t('common.name')} required value={form.name} onChange={set('name')} error={errorDe?.('name')} /></div>
-        <Select label={t('service_desk.tab_catalog')} placeholder={false} id={`${idCampo}-2`} value={form.category_id} onChange={set('category_id')}>
+      <div className="u-stack-12">
+        <div className="ui-rejilla-campos">
+          <Input id={`${idCampo}-1`} label={t('common.name')} required className="ui-rejilla-campos__ancho" value={form.name} onChange={set('name')} error={errorDe?.('name')} />
+          <Select label={t('service_desk.tab_catalog')} placeholder={false} id={`${idCampo}-2`} value={form.category_id} onChange={set('category_id')}>
             {catalog.map((c: Cat) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </Select>
-        <Select label={t('service_desk.svc_ticket_type')} placeholder={false} id={`${idCampo}-3`} value={form.ticket_type} onChange={set('ticket_type')}>
+          <Select label={t('service_desk.svc_ticket_type')} placeholder={false} id={`${idCampo}-3`} value={form.ticket_type} onChange={set('ticket_type')}>
             {['incident','service_request','change','question'].map(tk => <option key={tk} value={tk}>{etiquetaSd('type', tk)}</option>)}
           </Select>
-        <Select label={t('service_desk.svc_default_priority')} placeholder={false} id={`${idCampo}-4`} value={form.default_priority} onChange={set('default_priority')}>
+          <Select label={t('service_desk.svc_default_priority')} placeholder={false} id={`${idCampo}-4`} value={form.default_priority} onChange={set('default_priority')}>
             {['p1_critical','p2_high','p3_medium','p4_low'].map(p => <option key={p} value={p}>{PRIORITY_LABEL_MAP[p]}</option>)}
           </Select>
-        <div className="sdcfg-grid2-8">
           <Input id={`${idCampo}-5`} label={t('service_desk.sla_response_h')} type="number" value={form.sla_response_hours} onChange={set('sla_response_hours')} error={errorDe?.('sla_response_hours')} />
           <Input id={`${idCampo}-6`} label={t('service_desk.sla_resolution_h')} type="number" value={form.sla_resolution_hours} onChange={set('sla_resolution_hours')} error={errorDe?.('sla_resolution_hours')} />
-        </div>
-        <div>
           <Input id={`${idCampo}-7`} label={t('sd_cfg.svc_internal_price')} type="number" min={0} step="any" value={form.internal_price}
-            onChange={set('internal_price')} error={errorDe?.('internal_price')} hint={t('sd_cfg.svc_internal_price_hint')} />
-        </div>
-        <div className="u-row-center-10">
+              onChange={set('internal_price')} error={errorDe?.('internal_price')} hint={t('sd_cfg.svc_internal_price_hint')} />
           <Checkbox id="svc_visible" aria-label={t('sd_cfg.svc_visible')} checked={!!form.is_visible_to_clients} onChange={v => setForm(f => ({...f, is_visible_to_clients: v}))} label={t('sd_cfg.svc_visible')} />
-        </div>
-        <div className="u-row-center-10">
           <Checkbox id="req_appr" checked={!!form.requires_approval} onChange={v => setForm(f => ({...f, requires_approval: v}))} label={t('service_desk.svc_requires_approval')} />
-        </div>
-        {form.requires_approval && (
-          <div className="u-col-full">
-            <Select label={t('sd_mercado.modo_aprobacion')} placeholder={false} id="svc_appr_mode" value={form.approval_mode} onChange={set('approval_mode')}>
+          {form.requires_approval && (
+            <Select className="ui-rejilla-campos__ancho" label={t('sd_mercado.modo_aprobacion')} placeholder={false} id="svc_appr_mode" value={form.approval_mode} onChange={set('approval_mode')}
+              hint={form.approval_mode === 'engine' ? t('sd_mercado.aprobacion_engine_hint') : undefined}>
               <option value="single">{t('sd_mercado.aprobacion_single')}</option>
               <option value="engine">{t('sd_mercado.aprobacion_engine')}</option>
             </Select>
-            {form.approval_mode === 'engine' && <span className="u-text3-xs">{t('sd_mercado.aprobacion_engine_hint')}</span>}
-          </div>
-        )}
-        {form.requires_approval && form.approval_mode === 'engine' && (
-          <div className="u-col-full">
-            <Select label={t('sd_mercado.flujo_aprobacion')} placeholder={false} id="svc_appr_wf" value={form.approval_workflow_id} onChange={set('approval_workflow_id')}>
+          )}
+          {form.requires_approval && form.approval_mode === 'engine' && (
+            <Select className="ui-rejilla-campos__ancho" label={t('sd_mercado.flujo_aprobacion')} placeholder={false} id="svc_appr_wf" value={form.approval_workflow_id} onChange={set('approval_workflow_id')}>
               <option value="">{t('sd_mercado.flujo_por_condiciones')}</option>
               {flujos.filter(f => f.is_active && f.entity_type === 'catalog_request').map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
             </Select>
-          </div>
-        )}
-        {form.requires_approval && (
-          <div className="u-col-full">
-            <Select label={<>{t(form.approval_mode === 'engine' ? 'sd_mercado.aprobador_respaldo' : 'sd_cfg.svc_approver')}{form.approval_mode === 'engine' ? '' : ' *'}</>} placeholder={false} id="svc_approver" aria-label={t('sd_cfg.svc_approver')} value={form.approval_user_id} onChange={set('approval_user_id')}>
+          )}
+          {form.requires_approval && (
+            <Select className="ui-rejilla-campos__ancho" label={<>{t(form.approval_mode === 'engine' ? 'sd_mercado.aprobador_respaldo' : 'sd_cfg.svc_approver')}{form.approval_mode === 'engine' ? '' : ' *'}</>} placeholder={false} id="svc_approver" aria-label={t('sd_cfg.svc_approver')} value={form.approval_user_id} onChange={set('approval_user_id')}>
               <option value="">—</option>
               {usuarios.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
             </Select>
-          </div>
-        )}
+          )}
+        </div>
         <div className="sdcfg-full-stack" role="group" aria-labelledby={`${idCampo}-ff-et`}>
           <span id={`${idCampo}-ff-et`} className="uiinde-estiloetiqueta">{t('sd_cfg.ff_tasks')}</span>
           <span className="u-text3-xs">{t('sd_cfg.ff_help')}</span>

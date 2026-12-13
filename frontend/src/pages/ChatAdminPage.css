@@ -62,34 +62,6 @@
   font-weight: 700;
 }
 
-/* Campos */
-.cadm-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-.cadm-field__label {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  color: var(--text-2);
-  letter-spacing: 0.06em;
-}
-.cadm-input {
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-1);
-  font-size: var(--text-sm);
-  outline: none;
-  font-family: inherit;
-}
-.cadm-input:focus-visible {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-muted);
-}
-
-
 /* Elementos de lista */
 .cadm-item {
   display: block;

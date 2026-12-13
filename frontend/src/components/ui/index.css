@@ -675,7 +675,19 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
 .ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) .ui-casilla__titulo { grid-row: 2; grid-column: 2; }
 .ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) .ui-casilla__ayuda { grid-row: 3; grid-column: 1 / -1; align-self: start; }
 /* Lo que no es un campo (un bloque propio, un botón) ocupa el alto del campo y empieza arriba. */
-.ui-rejilla-campos > :not(.ui-field, .ui-switch, .ui-form-field, .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola)) { grid-row: span 4; align-self: start; }
+.ui-rejilla-campos > :not(.ui-field, .ui-switch, .ui-form-field, .ui-rejilla-campos__accion, .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola)) { grid-row: span 4; align-self: start; }
+/* ACCIÓN EN LA FILA (13-12-2026): un botón de fila (quitar, añadir) junto a campos con etiqueta. Hijo directo
+   `<div className="ui-rejilla-campos__accion">` con el botón dentro: comparte las 4 filas (subgrid) y el botón
+   va en la de los controles, centrado con las cajas, sin CSS por pantalla. */
+.ui-rejilla-campos > .ui-rejilla-campos__accion {
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  row-gap: var(--space-1-5);
+}
+.ui-rejilla-campos > .ui-rejilla-campos__accion > * { grid-row: 2; align-self: center; justify-self: start; }
+/* Filas de campos cortos con una acción al final (tramos, columnas de una tabla editable): columnas más estrechas. */
+.ui-rejilla-campos--con-accion { --ancho-min-campo: 110px; }
 .ui-rejilla-campos > .ui-rejilla-campos__ancho:not(.ui-field, .ui-switch, .ui-form-field, .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola)) { grid-row: auto; }
 
 /* Pie de diálogo (24-11-2026, paso 3): pieza única de los botones de Modal y PortalModal.

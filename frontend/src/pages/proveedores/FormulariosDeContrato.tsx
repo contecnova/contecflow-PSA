@@ -248,11 +248,11 @@ export function FormularioDeLinea({ contratoId, linea, tarifas = [], servicios =
             </div>
             <p className="u-text3-xs">{t('proveedores.tramos_d')}</p>
             {tramos.map((x, i) => (
-              <div key={i} className="prv-tramo">
+              <div key={i} className="ui-rejilla-campos ui-rejilla-campos--con-accion">
                 <Input label={t('proveedores.tramo_desde')} type="number" min={0} value={x.from} onChange={e => setTramos(ts => ts.map((y, j) => j === i ? { ...y, from: e.target.value } : y))} />
                 <Input label={t('proveedores.tramo_hasta')} type="number" min={0} value={x.to} onChange={e => setTramos(ts => ts.map((y, j) => j === i ? { ...y, to: e.target.value } : y))} />
                 <Input label={t('proveedores.tramo_precio')} type="number" min={0} step="0.01" value={x.price} onChange={e => setTramos(ts => ts.map((y, j) => j === i ? { ...y, price: e.target.value } : y))} />
-                <IconButton onClick={() => setTramos(ts => ts.filter((_, j) => j !== i))} ariaLabel={t('proveedores.quitar_tramo')} title={t('proveedores.quitar_tramo')}><X size={14} aria-hidden /></IconButton>
+                <div className="ui-rejilla-campos__accion"><IconButton onClick={() => setTramos(ts => ts.filter((_, j) => j !== i))} ariaLabel={t('proveedores.quitar_tramo')} title={t('proveedores.quitar_tramo')}><X size={14} aria-hidden /></IconButton></div>
               </div>
             ))}
           </div>

@@ -55,13 +55,13 @@ export function CannedResponsesManager() {
         <div className="sdcfg-canned-list">
           {responses.map((r: Canned) => editing === r.id ? (
             <div key={r.id} className="ds-card ds-card--compacto sdcfg-canned-edit">
-              <div className="sdcfg-grid2-8 sdcfg-grid2-8--mb">
-          <div><Input label={<>{t('common.name')} *</>} id={`${idCampo}-${r.id}-edit895`} value={editForm.title||''} onChange={e=>setEditForm(f=>({...f,title:e.target.value}))} /></div>
-          <div><Input label={t('sd_cfg.cfg_category')} id={`${idCampo}-${r.id}-edit897`} value={editForm.category||''} onChange={e=>setEditForm(f=>({...f,category:e.target.value}))} /></div>
-        </div>
-        <div className="sdcfg-mb-8"><Input label={t('sd_cfg.cfg_shortcut')} id={`${idCampo}-${r.id}-edit900`} value={editForm.shortcut||''} onChange={e=>setEditForm(f=>({...f,shortcut:e.target.value}))} /></div>
-        <div className="u-mb-10"><Textarea label={<>{t('service_desk.canned_body_lbl')} *</>} id={`${idCampo}-${r.id}-edit902`} value={editForm.body||''} onChange={e=>setEditForm(f=>({...f,body:e.target.value}))} rows={4} /></div>
-              <div className="u-row-8">
+              <div className="ui-rejilla-campos">
+                <Input label={<>{t('common.name')} *</>} id={`${idCampo}-${r.id}-edit895`} value={editForm.title||''} onChange={e=>setEditForm(f=>({...f,title:e.target.value}))} />
+                <Input label={t('sd_cfg.cfg_category')} id={`${idCampo}-${r.id}-edit897`} value={editForm.category||''} onChange={e=>setEditForm(f=>({...f,category:e.target.value}))} />
+                <Input className="ui-rejilla-campos__ancho" label={t('sd_cfg.cfg_shortcut')} id={`${idCampo}-${r.id}-edit900`} value={editForm.shortcut||''} onChange={e=>setEditForm(f=>({...f,shortcut:e.target.value}))} />
+                <Textarea className="ui-rejilla-campos__ancho" label={<>{t('service_desk.canned_body_lbl')} *</>} id={`${idCampo}-${r.id}-edit902`} value={editForm.body||''} onChange={e=>setEditForm(f=>({...f,body:e.target.value}))} rows={4} />
+              </div>
+              <div className="u-actions-8">
                 <Button size="sm" onClick={() => update({ id:r.id, data:editForm })} disabled={!editForm.title||!editForm.body}>{t('common.save')}</Button>
                 <Button size="sm" variant="secondary" onClick={() => setEditing(null)}>{t('common.cancel')}</Button>
               </div>
@@ -89,13 +89,13 @@ export function CannedResponsesManager() {
 
       <div className="ds-card">
         <div className="ds-eyebrow">{t('service_desk.canned_new_header')}</div>
-        <div className="sdcfg-grid2-8 sdcfg-grid2-8--mb">
-          <div><Input label={<>{t('common.name')} *</>} id={`${idCampo}-1`} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} /></div>
-          <div><Input label={t('sd_cfg.cfg_category')} id={`${idCampo}-2`} value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} /></div>
+        <div className="ui-rejilla-campos">
+          <Input label={<>{t('common.name')} *</>} id={`${idCampo}-1`} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} />
+          <Input label={t('sd_cfg.cfg_category')} id={`${idCampo}-2`} value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))} />
+          <Input className="ui-rejilla-campos__ancho" label={t('sd_cfg.cfg_shortcut')} id={`${idCampo}-3`} value={form.shortcut} onChange={e=>setForm(f=>({...f,shortcut:e.target.value}))} />
+          <Textarea className="ui-rejilla-campos__ancho" label={<>{t('service_desk.canned_body_lbl')} *</>} id={`${idCampo}-4`} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))} rows={4} placeholder={t('config.texto_de_la_respuesta_enlatada')} />
         </div>
-        <div className="sdcfg-mb-8"><Input label={t('sd_cfg.cfg_shortcut')} id={`${idCampo}-3`} value={form.shortcut} onChange={e=>setForm(f=>({...f,shortcut:e.target.value}))} /></div>
-        <div className="u-mb-12"><Textarea label={<>{t('service_desk.canned_body_lbl')} *</>} id={`${idCampo}-4`} value={form.body} onChange={e=>setForm(f=>({...f,body:e.target.value}))} rows={4} placeholder={t('config.texto_de_la_respuesta_enlatada')} /></div>
-        <div><Button icon={<Plus />} onClick={() => create(form)} disabled={!form.title || !form.body}>{t('sd_cfg.cfg_canned_add')}</Button></div>
+        <div className="u-actions-8"><Button icon={<Plus />} onClick={() => create(form)} disabled={!form.title || !form.body}>{t('sd_cfg.cfg_canned_add')}</Button></div>
       </div>
     </div>
   )

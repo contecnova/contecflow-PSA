@@ -8,6 +8,9 @@
 // Segunda regla (12-12-2026): tampoco hay rejillas de formulario de columnas FIJAS (`1fr 1fr`, `repeat(2, …)`,
 // `2fr 1fr 1fr`…) con nombre de formulario (`form`, `campo`, `field`, `rejilla`): se quedaban a una columna
 // en móvil con CSS por pantalla y cada una alineaba a su manera; el kit lo resuelve con `--ancho-min-campo`.
+// Tercera regla (13-12-2026): tampoco hay campos «a mano» que sustituyan a la rejilla: ni un `<label className="xxx-field">`
+// propio en un .tsx (ChatAdminPage tenía `Field`/`.cadm-field`) ni una fila flex con hijos `.ui-field` dimensionados con
+// `flex:` (`.prv-tramo`). Un botón de fila junto a campos con etiqueta va en `.ui-rejilla-campos__accion` (kit).
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -35,13 +38,21 @@ const NOMBRE_DE_FORMULARIO = /\.(?!ui-)[\w-]*(form|campo|field|rejilla)/i
 const REJILLA_FLUIDA = /grid-template-columns\s*:\s*repeat\(\s*auto-(fit|fill)\s*,\s*minmax\(/
 const ALINEADA_ABAJO = /align-items\s*:\s*(flex-)?end\b/
 
-function hojas(dir: string, salida: string[] = []): string[] {
+function hojas(dir: string, salida: string[] = [], extension = '.css'): string[] {
   for (const nombre of fs.readdirSync(dir)) {
     const ruta = path.join(dir, nombre)
-    if (fs.statSync(ruta).isDirectory()) { if (nombre !== 'node_modules') hojas(ruta, salida) }
-    else if (nombre.endsWith('.css')) salida.push(ruta)
+    if (fs.statSync(ruta).isDirectory()) { if (nombre !== 'node_modules') hojas(ruta, salida, extension) }
+    else if (nombre.endsWith(extension)) salida.push(ruta)
   }
   return salida
+}
+
+/** Etiqueta de campo propia: `<label className="algo-field">` (el kit pone la etiqueta del campo). */
+const ETIQUETA_PROPIA = /<label\s+className=["'](?!ui-|ds-)[\w-]*-field\b/
+/** Filas flex de campos del kit: un selector con `.ui-field` como hijo que se dimensiona con `flex:`. */
+function filasFlexDeCampos(css: string): string[] {
+  return reglas(css).filter(r => /\.ui-field\b/.test(r.selector) && /(^|[;\s])flex\s*:/.test(r.cuerpo)
+    && !/\.ui-rejilla-campos/.test(r.selector)).map(r => r.selector)
 }
 
 /** Reglas `selector { cuerpo }` de una hoja (las de dentro de @media también). */
@@ -143,5 +154,42 @@ describe('rejillas de formulario: la del kit', () => {
       for (const sel of rejillasQueDesalinean(fs.readFileSync(hoja, 'utf8'))) vivas.add(`${rel}::${sel}`)
     }
     expect(Object.keys(EXCEPCIONES).filter(k => !vivas.has(k)), 'quita de EXCEPCIONES lo que ya no existe').toEqual([])
+  })
+
+  it('detecta etiquetas de campo propias y filas flex de campos (sin falsos positivos)', () => {
+    expect(ETIQUETA_PROPIA.test('<label className="cadm-field"><span/></label>')).toBe(true)
+    expect(ETIQUETA_PROPIA.test('<label className="ui-field">')).toBe(false)
+    expect(ETIQUETA_PROPIA.test('<label className="u-row-8">')).toBe(false)
+    expect(filasFlexDeCampos(`
+      .a-tramo > .ui-field { flex: 1 1 110px; min-width: 0; }
+      .b { display: flex; flex: 1; }
+      .ui-rejilla-campos > .ui-field { display: grid; }
+      .c .ui-field { margin: 0; }
+    `)).toEqual(['.a-tramo > .ui-field'])
+  })
+
+  it('ningún .tsx monta su propia etiqueta de campo (`<label className="xxx-field">`)', () => {
+    const malas = hojas(RAIZ, [], '.tsx')
+      .filter(f => !f.includes(`${path.sep}__tests__${path.sep}`) && ETIQUETA_PROPIA.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(RAIZ, f).split(path.sep).join('/'))
+    expect(malas, 'usa `Input`/`Select`/`Textarea`/`FormField` del kit con `label` dentro de `.ui-rejilla-campos`').toEqual([])
+  })
+
+  it('ningún .css dimensiona los `.ui-field` de una fila con `flex:` (usa la rejilla del kit)', () => {
+    const malas: string[] = []
+    for (const hoja of hojas(RAIZ)) {
+      const rel = path.relative(RAIZ, hoja).split(path.sep).join('/')
+      for (const sel of filasFlexDeCampos(fs.readFileSync(hoja, 'utf8'))) malas.push(`${rel}::${sel}`)
+    }
+    expect(malas, 'campos + botón en una fila: `.ui-rejilla-campos` con `.ui-rejilla-campos--con-accion` y el botón en '
+      + '`.ui-rejilla-campos__accion` (components/ui/index.css)').toEqual([])
+  })
+
+  it('el kit define la acción en la fila (`__accion`, subgrid) y el modificador `--con-accion`', () => {
+    const kit = reglas(fs.readFileSync(path.join(RAIZ, 'components/ui/index.css'), 'utf8'))
+    const accion = kit.find(r => r.selector === '.ui-rejilla-campos > .ui-rejilla-campos__accion')
+    expect(accion?.cuerpo).toMatch(/grid-template-rows\s*:\s*subgrid/)
+    expect(kit.some(r => r.selector === '.ui-rejilla-campos > .ui-rejilla-campos__accion > *' && /grid-row\s*:\s*2/.test(r.cuerpo))).toBe(true)
+    expect(kit.some(r => r.selector === '.ui-rejilla-campos--con-accion' && /--ancho-min-campo/.test(r.cuerpo))).toBe(true)
   })
 })

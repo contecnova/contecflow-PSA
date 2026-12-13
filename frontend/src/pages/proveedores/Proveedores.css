@@ -16,8 +16,6 @@
 .prv-bloques { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .prv-eleccion { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4); }
 .prv-modos { display: flex; flex-direction: column; gap: var(--space-1-5); }
-.prv-tramo { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: flex-end; }
-.prv-tramo > .ui-field { flex: 1 1 110px; min-width: 0; }
 .prv-numero { font-variant-numeric: tabular-nums; }
 .prv-numero--neg { color: var(--danger); }
 .prv-numero--pos { color: var(--success); }

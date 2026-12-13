@@ -25,6 +25,14 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   búsqueda sin etiqueta ganan etiqueta y los botones de «añadir» salen de la rejilla. CSS propio muerto borrado.
   El vigilante detecta también rejillas de formulario de columnas fijas (`FIJAS_PERMITIDAS`: 3 diseños de dos zonas
   con motivo). Fila 73 de PENDIENTE.
+- **Últimos formularios con campos propios** (13-12-2026): `ChatAdminPage` pierde su `Field`/`.cadm-field`/`.cadm-input`
+  (retención, legal hold, integraciones y webhooks usan `Input`/`Select`/`Textarea` del kit en `.ui-rejilla-campos`, con el
+  botón en un pie `u-actions-8`); el modal del catálogo de service desk deja `u-grid2-14` + `u-col-full` por
+  `.ui-rejilla-campos` + `__ancho` (casillas y SLA como campos de la rejilla, pie fuera); respuestas predefinidas y SLA de
+  service desk dejan `.sdcfg-grid2-8`. Kit nuevo: `.ui-rejilla-campos__accion` (botón de fila en la fila de los controles,
+  subgrid) y `.ui-rejilla-campos--con-accion` (columnas de 110px) sustituyen a `.prv-tramo` (tramos de contrato y filas
+  de servicios de proveedores). CSS muerto borrado. Vigilante: sin `<label className="xxx-field">` propio en .tsx, sin
+  `.ui-field` dimensionado con `flex:` y comprobación de que el kit define `__accion` y `--con-accion`.
 - **Avisos con identidad estable** (`context/ToastContext.tsx`): `useToast()` devolvía un objeto nuevo en cada aviso;
   los efectos que lo tenían en sus dependencias se repetían. En el cuaderno, abrir una página borrada pedía la página
   en bucle (404 → aviso → otra vez) hasta el 429 y la pantalla quedaba bloqueada. Ahora el objeto es estable y el
