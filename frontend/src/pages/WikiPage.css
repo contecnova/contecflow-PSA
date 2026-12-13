@@ -2,6 +2,9 @@
 
 .wk-panel { display: block; }
 .wk-panel--results { margin-bottom: var(--space-5); }
+/* 13-12-2026: con muchos espacios (la demo tiene más de 30) la lista se desplaza sola y las páginas del espacio
+   elegido quedan a la vista debajo. */
+.wk-panel--espacios { max-block-size: var(--wk-espacios-alto, 45vh); overflow-y: auto; }
 .wk-label {
   font-size: var(--text-xs); font-weight: 600; color: var(--text-2);
   letter-spacing: 0.07em; display: block; margin-bottom: var(--space-1-5);

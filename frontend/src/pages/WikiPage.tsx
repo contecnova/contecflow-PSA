@@ -608,7 +608,7 @@ export default function WikiPage() {
 
       {wikiMode === 'wiki' && <div className="wk-layout">
         <div className="u-stack-12">
-          <div className="ds-card wk-panel ds-card--compacto wk-panel--side">
+          <div className="ds-card wk-panel ds-card--compacto wk-panel--side wk-panel--espacios">
             <div className="wk-side-title">{traducir('wiki.espacios')}</div>
             {lSpaces?<Spinner/>:spaces.length===0
               ?<EmptyState icon={<FolderOpen />} title={traducir('wiki.sin_espacios_aun')} description={traducir('wiki.sin_espacios_desc')}/>
@@ -643,6 +643,20 @@ export default function WikiPage() {
         <div className="ds-card wk-panel">
           {!space
             ? <EmptyState icon={<BookOpen />} title={traducir('wiki.selecciona_un_espacio')} description={traducir('wiki.selecciona_espacio_desc')}/>
+            : !page && (lPages || pages.length > 0)
+              /* 13-12-2026: con un espacio elegido y páginas, el índice va aquí (antes solo en la columna izquierda,
+                 debajo de todos los espacios y fuera de la vista: parecía vacío y ofrecía «Primera página»). */
+              ? <div>
+                  <div className="wk-page-head">
+                    <h2 className="wk-page-title">{space.name}</h2>
+                    <div className="wk-page-actions">
+                      <Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.nueva_pagina')}</Button>
+                    </div>
+                  </div>
+                  {space.description && <p className="u-text2-sm">{space.description}</p>}
+                  {lPages ? <Spinner/> : <PageTree pages={pages} selectedId={undefined} onSelect={openPage}
+                    onNew={pid=>{setParentId(pid);setEditPage(null);setPageModal(true)}}/>}
+                </div>
             : !page
               ? <EmptyState icon={<FileText />} title={space.name}
                   description={space.description||traducir('wiki.sin_descripcion')}
