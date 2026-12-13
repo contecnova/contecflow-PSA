@@ -130,86 +130,47 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
         </div>
       )}
 
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={<>{t('ai.config_name')}*</>} id={`${idPrefix}-name`} value={form.name} onChange={s('name')} placeholder={`${catEntry.name || ''} — ${t('ai.config_name_placeholder')}`} />
-        </div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" label={<>{t('ai.config_name')}*</>} id={`${idPrefix}-name`} value={form.name} onChange={s('name')} placeholder={`${catEntry.name || ''} — ${t('ai.config_name_placeholder')}`} />
 
         {!catEntry.local && (
-          <div className="u-col-full">
-            <Input label={<>{t('aihub.api_key')}{catEntry.key_hint && <span className="aih-label-hint">({catEntry.key_hint})</span>}</>} id={`${idPrefix}-api-key`} type="password" value={form.api_key} onChange={s('api_key')} placeholder={isEdit ? t('ai.keep_api_key_placeholder') : t('ai.enter_api_key_placeholder')} />
-            {catEntry.docs_url && (
-              <a href={sanitizeUrl(catEntry.docs_url)} target="_blank" rel="noreferrer"
-                className="aih-link aih-link--block">
-                <ExternalLink size={12} aria-hidden="true" /> {t('ai.get_api_key_at')} {catEntry.docs_url}
-              </a>
-            )}
-          </div>
+          <Input className="ui-rejilla-campos__ancho" hint={catEntry.docs_url && (
+            <a href={sanitizeUrl(catEntry.docs_url)} target="_blank" rel="noreferrer" className="aih-link">
+              <ExternalLink size={12} aria-hidden="true" /> {t('ai.get_api_key_at')} {catEntry.docs_url}
+            </a>
+          )} label={<>{t('aihub.api_key')}{catEntry.key_hint && <span className="aih-label-hint">({catEntry.key_hint})</span>}</>} id={`${idPrefix}-api-key`} type="password" value={form.api_key} onChange={s('api_key')} placeholder={isEdit ? t('ai.keep_api_key_placeholder') : t('ai.enter_api_key_placeholder')} />
         )}
 
         {(catEntry.local || !catEntry.base_url) && (
-          <div className="u-col-full">
-            <Input label={<>{t('ai.base_url')}{catEntry.local && catEntry.base_url ? `(${t('ai.base_url_example')} ${catEntry.base_url})` : ''}</>} id={`${idPrefix}-api-base-url`} value={form.api_base_url} onChange={s('api_base_url')} placeholder={catEntry.base_url || 'https://...'} />
-          </div>
+          <Input className="ui-rejilla-campos__ancho" label={<>{t('ai.base_url')}{catEntry.local && catEntry.base_url ? `(${t('ai.base_url_example')} ${catEntry.base_url})` : ''}</>} id={`${idPrefix}-api-base-url`} value={form.api_base_url} onChange={s('api_base_url')} placeholder={catEntry.base_url || 'https://...'} />
         )}
 
-        <div>
-          <label id={`${idPrefix}-default-model-et`} htmlFor={`${idPrefix}-default-model`} className="uiinde-estiloetiqueta">{t('ai.default_model')}</label>
-          {models.length > 0 ? (
-            <>
-              <Select suelto placeholder={false}
-                id={`${idPrefix}-default-model`}
-                value={models.some(m => m.id === form.default_model) ? form.default_model : '__custom__'}
-                onChange={e => {
-                  if (e.target.value === '__custom__') {
-                    setForm(f => ({ ...f, default_model: '' }))
-                  } else {
-                    setForm(f => ({ ...f, default_model: e.target.value }))
-                  }
-                }}
-                className="aih-input"
-              >
-                <option value="">{t('ai.select_option')}</option>
-                {models.map(m => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} · {m.cost_in > 0 ? t('aihub.price_per_m_in', { cost: m.cost_in }) : t('ai.free')}
-                  </option>
-                ))}
-                <option value="__custom__">{t('ai.custom_model')}</option>
-              </Select>
-              {!models.some(m => m.id === form.default_model) && (
-                <Input
-                  aria-label={t('ai.custom_model_id')}
-                  value={form.default_model}
-                  onChange={s('default_model')}
-                  inputClassName="aih-input aih-input--mt"
-                  placeholder={t('ai.model_custom_placeholder')}
-                />
-              )}
-            </>
-          ) : (
-            <Input id={`${idPrefix}-default-model`} aria-labelledby={`${idPrefix}-default-model-et`} value={form.default_model} onChange={s('default_model')} placeholder={t('ai.model_name_placeholder')} inputClassName="aih-input" />
-          )}
-          {(!isEdit || form.api_key || catEntry.requiere_clave === false) && (
-            <div className="aih-mt8">
-              <Button variant="secondary" onClick={() => { void descubrirModelos() }} disabled={descubriendo} loading={descubriendo}>
-                {descubriendo ? t('aihub.discovering_models') : t('aihub.discover_models')}
-              </Button>
-            </div>
-          )}
-          {isEdit && (
-            <div className="aih-mt8">
-              <Button
-                variant="secondary"
-                onClick={() => syncModels()}
-                disabled={isSyncingModels}
-                loading={isSyncingModels}
-              >
-                {isSyncingModels ? t('aihub.syncing_models') : t('aihub.sync_models_provider')}
-              </Button>
-            </div>
-          )}
-        </div>
+        {models.length > 0 ? (
+          <Select label={t('ai.default_model')} placeholder={false}
+            id={`${idPrefix}-default-model`}
+            value={models.some(m => m.id === form.default_model) ? form.default_model : '__custom__'}
+            onChange={e => {
+              if (e.target.value === '__custom__') {
+                setForm(f => ({ ...f, default_model: '' }))
+              } else {
+                setForm(f => ({ ...f, default_model: e.target.value }))
+              }
+            }}
+          >
+            <option value="">{t('ai.select_option')}</option>
+            {models.map(m => (
+              <option key={m.id} value={m.id}>
+                {m.name} · {m.cost_in > 0 ? t('aihub.price_per_m_in', { cost: m.cost_in }) : t('ai.free')}
+              </option>
+            ))}
+            <option value="__custom__">{t('ai.custom_model')}</option>
+          </Select>
+        ) : (
+          <Input label={t('ai.default_model')} id={`${idPrefix}-default-model`} value={form.default_model} onChange={s('default_model')} placeholder={t('ai.model_name_placeholder')} />
+        )}
+        {models.length > 0 && !models.some(m => m.id === form.default_model) && (
+          <Input label={t('ai.custom_model_id')} value={form.default_model} onChange={s('default_model')} placeholder={t('ai.model_custom_placeholder')} />
+        )}
 
         <Input label={t('ai.max_response_tokens')} id={`${idPrefix}-max-tokens`} type="number" value={form.max_tokens} onChange={s('max_tokens')} />
 
@@ -217,13 +178,21 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
 
         <Input label={t('aihub.fallback_order')} id={`${idPrefix}-priority`} type="number" min="0" value={form.priority} onChange={s('priority')} title={t('aihub.fallback_order_help')} />
 
-        <div className="aih-default-check">
-          <Checkbox id={`${idPrefix}-is-default`} checked={form.is_default}
-            onChange={(_, e) => setForm(f => ({ ...f, is_default: e.target.checked }))} />
-          <label id={`${idPrefix}-is-default-et`} htmlFor={`${idPrefix}-is-default`}>
-            {t('ai.set_global_default')}
-          </label>
-        </div>
+        <Checkbox label={t('ai.set_global_default')} id={`${idPrefix}-is-default`} checked={form.is_default}
+          onChange={(_, e) => setForm(f => ({ ...f, is_default: e.target.checked }))} />
+      </div>
+
+      <div className="u-actions-8">
+        {(!isEdit || form.api_key || catEntry.requiere_clave === false) && (
+          <Button variant="secondary" onClick={() => { void descubrirModelos() }} disabled={descubriendo} loading={descubriendo}>
+            {descubriendo ? t('aihub.discovering_models') : t('aihub.discover_models')}
+          </Button>
+        )}
+        {isEdit && (
+          <Button variant="secondary" onClick={() => syncModels()} disabled={isSyncingModels} loading={isSyncingModels}>
+            {isSyncingModels ? t('aihub.syncing_models') : t('aihub.sync_models_provider')}
+          </Button>
+        )}
       </div>
 
       {/* Info del proveedor seleccionado */}

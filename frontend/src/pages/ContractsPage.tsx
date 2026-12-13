@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { contractsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { ContratoDeServicio } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, CabeceraSinOrden, Pulsable, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, CabeceraSinOrden, Pulsable, FormField, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Building2, CalendarClock, ClipboardList, Coins, LayoutGrid, List, Pencil, Plus, ScrollText, Wrench } from 'lucide-react'
@@ -102,14 +102,6 @@ function crearEsquemaOT(t: Traductor) {
   })
 }
 
-/** Props de un campo con error: aria-invalid (lo pinta `.ctr-input`) + enlace al mensaje. */
-function propsDeError(errors: Record<string, string | undefined>, key: string, idBase: string) {
-  return errors[key] ? { 'aria-invalid': true as const, 'aria-describedby': `${idBase}-err-${key}` } : {}
-}
-function MensajeError({ errors, campo, idBase }: { errors: Record<string, string | undefined>; campo: string; idBase: string }) {
-  return errors[campo] ? <p id={`${idBase}-err-${campo}`} className="u-field-error">{errors[campo]}</p> : null
-}
-
 function ContractFormModal({ contract, onClose }: { contract?: Contract | null; onClose: () => void }) {
   const fmtMoneda = useFormatoMoneda()
   const idCampo = useId()
@@ -140,8 +132,6 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
   const validation = useFormValidation(contractSchema)
   const campos = useErroresDeCampo()
   const errs = { ...campos.errores, ...(validation.errors as Record<string, string | undefined>) }
-  const err = (k: string) => propsDeError(errs, k, idCampo)
-  const msg = (k: string) => <MensajeError errors={errs} campo={k} idBase={idCampo} />
   const set = (k: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setForm(f => ({ ...f, [k]: e.target.value }))
     validation.clearFieldError(k)
@@ -167,21 +157,14 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
 
   return (
     <Modal open title={isEdit ? t('contractspage.editar_contrato') : t('contractspage.nuevo_contrato')} onClose={onClose}>
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={t('contractspage.campo_nombre')} id={`${idCampo}-a186`} value={form.name} onChange={set('name')} placeholder={t('contracts.nombre_del_contrato')} error={errs.name} />
-        </div>
-        <div>
-          <Select label={t('contractspage.campo_proyecto')} placeholder={false} id={`${idCampo}-1`} value={form.project_id} onChange={set('project_id')} {...err('project_id')}>
-            <option value="">{t('contractspage.seleccionar')}</option>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-          </Select>
-          {msg('project_id')}
-        </div>
-        <div>
-          <label id={`${idCampo}-eta199`} htmlFor={`${idCampo}-a199`} className="uiinde-estiloetiqueta">{t('contractspage.campo_cliente')}</label>
-          {/* ClientSelect no acepta className: el estado de error usa el mismo estilo del validador. */}
-          <ClientSelect id={`${idCampo}-a199`} aria-labelledby={`${idCampo}-eta199`}
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" label={t('contractspage.campo_nombre')} id={`${idCampo}-a186`} value={form.name} onChange={set('name')} placeholder={t('contracts.nombre_del_contrato')} error={errs.name} />
+        <Select error={errs.project_id} label={t('contractspage.campo_proyecto')} placeholder={false} id={`${idCampo}-1`} value={form.project_id} onChange={set('project_id')}>
+          <option value="">{t('contractspage.seleccionar')}</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+        </Select>
+        <FormField label={t('contractspage.campo_cliente')} error={errs.client_id}>
+          <ClientSelect id={`${idCampo}-a199`}
             value={String(form.client_id)}
             onChange={(id, client) => {
               setForm(f => ({ ...f, client_id: id, client_name: client ? client.name : '' }))
@@ -189,22 +172,14 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
               campos.limpiar('client_id')
             }}
             placeholder={t('contractspage.seleccionar_cliente')}
-            className={validation.inputClass('contracts-page-cliente', 'client_id')}
           />
-          {msg('client_id')}
-        </div>
-        <div>
-          <Select label={t('contracts.tipo_de_contrato')} placeholder={false} id={`${idCampo}-2`} value={form.contract_type} onChange={set('contract_type')} {...err('contract_type')}>
-            {CONTRACT_TYPES.map(v => <option key={v} value={v}>{t(`contractspage.tipo_${v}`)}</option>)}
-          </Select>
-          {msg('contract_type')}
-        </div>
-        <div>
-          <Select label={t('contractspage.campo_estado')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={set('status')}>
-            {Object.keys(STATUS_COLOR).map(v => <option key={v} value={v}>{t(`contractspage.estado_${v}`)}</option>)}
-          </Select>
-          {msg('status')}
-        </div>
+        </FormField>
+        <Select error={errs.contract_type} label={t('contracts.tipo_de_contrato')} placeholder={false} id={`${idCampo}-2`} value={form.contract_type} onChange={set('contract_type')}>
+          {CONTRACT_TYPES.map(v => <option key={v} value={v}>{t(`contractspage.tipo_${v}`)}</option>)}
+        </Select>
+        <Select error={errs.status} label={t('contractspage.campo_estado')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={set('status')}>
+          {Object.keys(STATUS_COLOR).map(v => <option key={v} value={v}>{t(`contractspage.estado_${v}`)}</option>)}
+        </Select>
         {form.contract_type === 'fixed_price' && (
           <Input label={t('contractspage.importe_total', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-importe`} type="number" value={form.total_amount} onChange={set('total_amount')} placeholder={t('contractspage.ph_importe_total')} error={errs.total_amount} />
         )}
@@ -218,33 +193,18 @@ function ContractFormModal({ contract, onClose }: { contract?: Contract | null; 
         {form.contract_type === 'retainer' && (
           <Input label={t('contractspage.retainer_mensual', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-retainer`} type="number" value={form.monthly_retainer} onChange={set('monthly_retainer')} placeholder={t('contractspage.ph_importe_mensual')} error={errs.monthly_retainer} />
         )}
-        <div>
-          <DateInput label={t('contractspage.fecha_inicio')} id={`${idCampo}-4`} value={form.start_date} onChange={set('start_date')} {...err('start_date')} />
-          {msg('start_date')}
-        </div>
-        <div>
-          <DateInput label={t('contractspage.fecha_fin')} id={`${idCampo}-5`} value={form.end_date} onChange={set('end_date')} {...err('end_date')} />
-          {msg('end_date')}
-        </div>
-        <div>
-          <DateInput label={t('contractspage.fecha_firma')} id={`${idCampo}-6`} value={form.signed_date} onChange={set('signed_date')} />
-          {msg('signed_date')}
-        </div>
-        <div>
-          <Input label={t('contracts.condiciones_de_pago')} id={`${idCampo}-pago`} value={form.payment_terms} onChange={set('payment_terms')} aria-label={t('contracts.condiciones_de_pago')} placeholder={t('contractspage.ph_condiciones_pago')} />
-          {msg('payment_terms')}
-        </div>
-        <div className="u-col-full">
-          <Textarea label={t('contractspage.notas')} id={`${idCampo}-7`} value={form.notes} onChange={set('notes')} rows={2} />
-          {msg('notes')}
-        </div>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={submit} disabled={isPending} loading={isPending}>
-            {isPending ? t('common.saving') : isEdit ? t('common.save') : t('contractspage.crear_contrato')}
-          </Button>
-        </PieDeModal>
+        <DateInput error={errs.start_date} label={t('contractspage.fecha_inicio')} id={`${idCampo}-4`} value={form.start_date} onChange={set('start_date')} />
+        <DateInput error={errs.end_date} label={t('contractspage.fecha_fin')} id={`${idCampo}-5`} value={form.end_date} onChange={set('end_date')} />
+        <DateInput error={errs.signed_date} label={t('contractspage.fecha_firma')} id={`${idCampo}-6`} value={form.signed_date} onChange={set('signed_date')} />
+        <Input error={errs.payment_terms} label={t('contracts.condiciones_de_pago')} id={`${idCampo}-pago`} value={form.payment_terms} onChange={set('payment_terms')} aria-label={t('contracts.condiciones_de_pago')} placeholder={t('contractspage.ph_condiciones_pago')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={errs.notes} label={t('contractspage.notas')} id={`${idCampo}-7`} value={form.notes} onChange={set('notes')} rows={2} />
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={submit} disabled={isPending} loading={isPending}>
+          {isPending ? t('common.saving') : isEdit ? t('common.save') : t('contractspage.crear_contrato')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

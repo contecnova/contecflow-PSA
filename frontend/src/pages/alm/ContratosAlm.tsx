@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { z } from 'zod'
 import { vendorsApi, almExtApi, type UserListItem } from '../../services/api'
-import { AccionesDeFila, Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
+import { AccionesDeFila, Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, Segmentado, Select, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import Pagination from '../../components/ui/Pagination'
 import {
@@ -123,7 +123,6 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
     validation.clearFieldError(k)
   }
   const camposC = useErroresDeCampo()
-  const msgC = (k: string) => camposC.de(k) ? <div className="u-field-error">{camposC.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposC.limpiar(),
     mutationFn: (d: DatosValidos<typeof esquema>) => isEdit ? almExtApi.updateContract(contract.id, d) : almExtApi.createContract(d),
@@ -138,90 +137,47 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
   }
   return (
     <Modal open onClose={onClose} title={isEdit ? t('alm.contracts_modal_edit') : t('alm.contracts_modal_new')} size="lg">
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={<>{t('alm.contracts_label_title')} *</>} id={`${idCampo}-1`} value={form.title} onChange={s('title')} aria-invalid={!!validation.errors.title} placeholder={t('alm.contracts_placeholder_title')} />{msgC('title')}
-          {validation.errors.title && <p className="u-field-error">{validation.errors.title}</p>}
-        </div>
-        <div>
-          <Select label={t('alm.contracts_label_vendor')} placeholder={false} id={`${idCampo}-2`} value={form.vendor_id} onChange={s('vendor_id')}>
-            <option value="">{t('alm.contracts_none_vendor')}</option>
-            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>{msgC('vendor_id')}
-        </div>
-        <div>
-          <Select label={t('alm.contracts_label_type')} placeholder={false} id={`${idCampo}-3`} value={form.type} onChange={s('type')}>
-            {Object.keys(CONTRACT_TYPES).map(k => <option key={k} value={k}>{t(`alm.contract_type_${k}`)}</option>)}
-          </Select>{msgC('type')}
-        </div>
-        <div>
-          <Select label={t('alm.contracts_label_status')} placeholder={false} id={`${idCampo}-4`} value={form.status} onChange={s('status')}>
-            {Object.keys(CONTRACT_STATUS).map(k => <option key={k} value={k}>{t(`alm.contract_status_${k}`)}</option>)}
-          </Select>{msgC('status')}
-        </div>
-        <div>
-          <Select label={t('alm.contracts_label_billing_cycle')} placeholder={false} id={`${idCampo}-5`} value={form.billing_cycle} onChange={s('billing_cycle')}>
-            {[['one_time',t('alm.contracts_cycle_one_time')],['monthly',t('alm.contracts_cycle_monthly')],['quarterly',t('alm.contracts_cycle_quarterly')],['annual',t('alm.contracts_cycle_annual')],['biennial',t('alm.contracts_cycle_biennial')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>{msgC('billing_cycle')}
-        </div>
-        <div><DateInput label={t('alm.contracts_label_start_date')} id={`${idCampo}-6`} value={form.start_date} onChange={s('start_date')} aria-invalid={!!validation.errors.start_date} />{msgC('start_date')}</div>
-        <div>
-          <DateInput label={t('alm.contracts_label_end_date')} id={`${idCampo}-7`} value={form.end_date} onChange={s('end_date')} aria-invalid={!!validation.errors.end_date} />{msgC('end_date')}
-          {validation.errors.end_date && <p className="u-field-error">{validation.errors.end_date}</p>}
-        </div>
-        <div>
-          <DateInput label={t('alm.contracts_label_renewal_date')} id={`${idCampo}-8`} value={form.renewal_date} onChange={s('renewal_date')} aria-invalid={!!validation.errors.renewal_date} />{msgC('renewal_date')}
-          {validation.errors.renewal_date && <p className="u-field-error">{validation.errors.renewal_date}</p>}
-        </div>
-        <div>
-          <span id={`${idCampo}-auto-et`} className="alm-label">{t('alm.contracts_label_auto_renew')}</span>
-          <div className="alm-toggle-row" role="group" aria-labelledby={`${idCampo}-auto-et`}>
-            {[true, false].map(v => (
-              <Pulsable key={String(v)} type="button" aria-pressed={form.auto_renew === v} onClick={() => setForm(f => ({ ...f, auto_renew: v }))}
-                className="alm-toggle">
-                {v ? <><CheckCircle2 size={14} aria-hidden="true" /> {t('alm.contracts_yes')}</> : <><XCircle size={14} aria-hidden="true" /> {t('alm.contracts_no')}</>}
-              </Pulsable>
-            ))}
-          </div>
-        </div>
-        <div>
-          <Input label={t('alm.contracts_label_notice_days')} id={`${idCampo}-9`} type="number" value={form.notice_days} onChange={s('notice_days')} aria-invalid={!!validation.errors.notice_days} />{msgC('notice_days')}
-          {validation.errors.notice_days && <p className="u-field-error">{validation.errors.notice_days}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.contracts_label_uc_hours')} id="contract-uc" type="number" min={0} step="0.5" value={form.resolution_hours} onChange={s('resolution_hours')} aria-invalid={!!validation.errors.resolution_hours} />{msgC('resolution_hours')}
-          {validation.errors.resolution_hours
-            ? <p className="u-field-error">{validation.errors.resolution_hours}</p>
-            : <p className="alm-hint">{t('alm.contracts_uc_hint')}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.contracts_label_uc_response')} id="contract-uc-resp" type="number" min={0} step="0.5" value={form.response_hours} onChange={s('response_hours')} aria-invalid={!!validation.errors.response_hours} />{msgC('response_hours')}
-          {validation.errors.response_hours && <p className="u-field-error">{validation.errors.response_hours}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.contracts_label_total_value')} id={`${idCampo}-10`} type="number" value={form.total_value} onChange={s('total_value')} aria-invalid={!!validation.errors.total_value} />{msgC('total_value')}
-          {validation.errors.total_value && <p className="u-field-error">{validation.errors.total_value}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.contracts_label_annual_cost')} id={`${idCampo}-11`} type="number" value={form.annual_value} onChange={s('annual_value')} aria-invalid={!!validation.errors.annual_value} />{msgC('annual_value')}
-          {validation.errors.annual_value && <p className="u-field-error">{validation.errors.annual_value}</p>}
-        </div>
-        <div>
-          <Select label={t('alm.contracts_label_owner')} placeholder={false} id={`${idCampo}-12`} value={form.owner_id} onChange={s('owner_id')}>
-            <option value="">{t('alm.contracts_none_owner')}</option>
-            {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-          </Select>{msgC('owner_id')}
-        </div>
-        <div>
-          <Select label={t('alm.contracts_label_cost_center')} placeholder={false} id={`${idCampo}-13`} value={form.cost_center_id} onChange={s('cost_center_id')}>
-            <option value="">{t('alm.contracts_none_cost_center')}</option>
-            {costCenters.map(c => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
-          </Select>{msgC('cost_center_id')}
-        </div>
-        <div><Input label={t('alm.contracts_label_po')} id={`${idCampo}-14`} value={form.po_number} onChange={s('po_number')} />{msgC('po_number')}</div>
-        <div><Input label={t('alm.contracts_label_payment_method')} id={`${idCampo}-15`} value={form.payment_method} onChange={s('payment_method')} placeholder={t('alm.contracts_placeholder_payment_method')} />{msgC('payment_method')}</div>
-        <div className="u-col-full"><Input label={t('alm.contracts_label_document_url')} id={`${idCampo}-16`} value={form.document_url} onChange={s('document_url')} placeholder={t('alm.contracts_placeholder_document_url')} />{msgC('document_url')}</div>
-        <div className="u-col-full"><Textarea label={t('alm.contracts_label_notes')} id={`${idCampo}-17`} value={form.notes} onChange={s('notes')} rows={3} />{msgC('notes')}</div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={camposC.de('title') ?? validation.errors.title} label={<>{t('alm.contracts_label_title')} *</>} id={`${idCampo}-1`} value={form.title} onChange={s('title')} placeholder={t('alm.contracts_placeholder_title')} />
+        <Select error={camposC.de('vendor_id')} label={t('alm.contracts_label_vendor')} placeholder={false} id={`${idCampo}-2`} value={form.vendor_id} onChange={s('vendor_id')}>
+          <option value="">{t('alm.contracts_none_vendor')}</option>
+          {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </Select>
+        <Select error={camposC.de('type')} label={t('alm.contracts_label_type')} placeholder={false} id={`${idCampo}-3`} value={form.type} onChange={s('type')}>
+          {Object.keys(CONTRACT_TYPES).map(k => <option key={k} value={k}>{t(`alm.contract_type_${k}`)}</option>)}
+        </Select>
+        <Select error={camposC.de('status')} label={t('alm.contracts_label_status')} placeholder={false} id={`${idCampo}-4`} value={form.status} onChange={s('status')}>
+          {Object.keys(CONTRACT_STATUS).map(k => <option key={k} value={k}>{t(`alm.contract_status_${k}`)}</option>)}
+        </Select>
+        <Select error={camposC.de('billing_cycle')} label={t('alm.contracts_label_billing_cycle')} placeholder={false} id={`${idCampo}-5`} value={form.billing_cycle} onChange={s('billing_cycle')}>
+          {[['one_time',t('alm.contracts_cycle_one_time')],['monthly',t('alm.contracts_cycle_monthly')],['quarterly',t('alm.contracts_cycle_quarterly')],['annual',t('alm.contracts_cycle_annual')],['biennial',t('alm.contracts_cycle_biennial')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
+        </Select>
+        <DateInput error={camposC.de('start_date')} label={t('alm.contracts_label_start_date')} id={`${idCampo}-6`} value={form.start_date} onChange={s('start_date')} />
+        <DateInput error={camposC.de('end_date') ?? validation.errors.end_date} label={t('alm.contracts_label_end_date')} id={`${idCampo}-7`} value={form.end_date} onChange={s('end_date')} />
+        <DateInput error={camposC.de('renewal_date') ?? validation.errors.renewal_date} label={t('alm.contracts_label_renewal_date')} id={`${idCampo}-8`} value={form.renewal_date} onChange={s('renewal_date')} />
+        <Segmentado etiqueta={t('alm.contracts_label_auto_renew')} aria-label={t('alm.contracts_label_auto_renew')} valor={String(form.auto_renew)}
+          onChange={v => setForm(f => ({ ...f, auto_renew: v === 'true' }))}
+          opciones={[
+            { valor: 'true', etiqueta: t('alm.contracts_yes'), icon: <CheckCircle2 size={14} aria-hidden="true" /> },
+            { valor: 'false', etiqueta: t('alm.contracts_no'), icon: <XCircle size={14} aria-hidden="true" /> },
+          ]} />
+        <Input error={camposC.de('notice_days') ?? validation.errors.notice_days} label={t('alm.contracts_label_notice_days')} id={`${idCampo}-9`} type="number" value={form.notice_days} onChange={s('notice_days')} />
+        <Input error={camposC.de('resolution_hours') ?? validation.errors.resolution_hours} hint={validation.errors.resolution_hours ? undefined : t('alm.contracts_uc_hint')} label={t('alm.contracts_label_uc_hours')} id="contract-uc" type="number" min={0} step="0.5" value={form.resolution_hours} onChange={s('resolution_hours')} />
+        <Input error={camposC.de('response_hours') ?? validation.errors.response_hours} label={t('alm.contracts_label_uc_response')} id="contract-uc-resp" type="number" min={0} step="0.5" value={form.response_hours} onChange={s('response_hours')} />
+        <Input error={camposC.de('total_value') ?? validation.errors.total_value} label={t('alm.contracts_label_total_value')} id={`${idCampo}-10`} type="number" value={form.total_value} onChange={s('total_value')} />
+        <Input error={camposC.de('annual_value') ?? validation.errors.annual_value} label={t('alm.contracts_label_annual_cost')} id={`${idCampo}-11`} type="number" value={form.annual_value} onChange={s('annual_value')} />
+        <Select error={camposC.de('owner_id')} label={t('alm.contracts_label_owner')} placeholder={false} id={`${idCampo}-12`} value={form.owner_id} onChange={s('owner_id')}>
+          <option value="">{t('alm.contracts_none_owner')}</option>
+          {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+        </Select>
+        <Select error={camposC.de('cost_center_id')} label={t('alm.contracts_label_cost_center')} placeholder={false} id={`${idCampo}-13`} value={form.cost_center_id} onChange={s('cost_center_id')}>
+          <option value="">{t('alm.contracts_none_cost_center')}</option>
+          {costCenters.map(c => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
+        </Select>
+        <Input error={camposC.de('po_number')} label={t('alm.contracts_label_po')} id={`${idCampo}-14`} value={form.po_number} onChange={s('po_number')} />
+        <Input error={camposC.de('payment_method')} label={t('alm.contracts_label_payment_method')} id={`${idCampo}-15`} value={form.payment_method} onChange={s('payment_method')} placeholder={t('alm.contracts_placeholder_payment_method')} />
+        <Input className="ui-rejilla-campos__ancho" error={camposC.de('document_url')} label={t('alm.contracts_label_document_url')} id={`${idCampo}-16`} value={form.document_url} onChange={s('document_url')} placeholder={t('alm.contracts_placeholder_document_url')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={camposC.de('notes')} label={t('alm.contracts_label_notes')} id={`${idCampo}-17`} value={form.notes} onChange={s('notes')} rows={3} />
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>

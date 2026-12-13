@@ -185,24 +185,14 @@ function BookingModal({ onClose, prefill }: { onClose: () => void; prefill?: Boo
             {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
           </Select>{msg('project_id')}
         </div>
-        <div className="u-grid2-12">
-          <div>
-            <Select label={t('alm.type')} id={`${idCampo}-3`} value={form.booking_type} onChange={setField('booking_type')} placeholder={false}>
-              <option value="hard">{t('resourceheatmap.hard_confirmado')}</option>
-              <option value="soft">{t('resourceheatmap.soft_tentativo')}</option>
-            </Select>{msg('booking_type')}
-          </div>
-          <div><Input label={t('resourceheatmap.h_dia')} id={`${idCampo}-4`} type="number" min={1} max={24} value={form.hours_per_day} onChange={setField('hours_per_day')} />{msg('hours_per_day')}
-            {validation.errors.hours_per_day && <div className="u-field-error">{validation.errors.hours_per_day}</div>}
-          </div>
-          <div>
-            <DateInput label={t('resourceheatmap.fecha_inicio')} id={`${idCampo}-5`} value={form.start_date} onChange={setField('start_date')} aria-invalid={!!validation.errors.start_date} />{msg('start_date')}
-            {validation.errors.start_date && <div className="u-field-error">{validation.errors.start_date}</div>}
-          </div>
-          <div>
-            <DateInput label={t('resourceheatmap.fecha_fin')} id={`${idCampo}-6`} value={form.end_date} onChange={setField('end_date')} aria-invalid={!!validation.errors.end_date} />{msg('end_date')}
-            {validation.errors.end_date && <div className="u-field-error">{validation.errors.end_date}</div>}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('booking_type')} label={t('alm.type')} id={`${idCampo}-3`} value={form.booking_type} onChange={setField('booking_type')} placeholder={false}>
+            <option value="hard">{t('resourceheatmap.hard_confirmado')}</option>
+            <option value="soft">{t('resourceheatmap.soft_tentativo')}</option>
+          </Select>
+          <Input error={campos.de('hours_per_day') ?? validation.errors.hours_per_day} label={t('resourceheatmap.h_dia')} id={`${idCampo}-4`} type="number" min={1} max={24} value={form.hours_per_day} onChange={setField('hours_per_day')} />
+          <DateInput error={campos.de('start_date') ?? validation.errors.start_date} label={t('resourceheatmap.fecha_inicio')} id={`${idCampo}-5`} value={form.start_date} onChange={setField('start_date')} />
+          <DateInput error={campos.de('end_date') ?? validation.errors.end_date} label={t('resourceheatmap.fecha_fin')} id={`${idCampo}-6`} value={form.end_date} onChange={setField('end_date')} />
         </div>
         <div>
           <Input label={t('aus.nota')} id={`${idCampo}-7`} value={form.note} onChange={setField('note')} placeholder={t('resourceheatmap.motivo_de_la_reserva')} />{msg('note')}

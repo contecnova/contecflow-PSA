@@ -44,7 +44,6 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
   })
   const s = (k: keyof typeof form) => (e: CambioDeCampo) => setForm(f => ({ ...f, [k]: e.target.value }))
   const camposD = useErroresDeCampo()
-  const msgD = (k: string) => camposD.de(k) ? <div className="u-field-error">{camposD.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposD.limpiar(),
     // D-19: la ficha del tercero trae el NIF (`vat_number`), así que se edita como los demás campos.
@@ -54,22 +53,20 @@ function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onCl
   })
   return (
     <Modal open onClose={onClose} title={isEdit ? t('alm.vendor_modal_edit') : t('alm.vendor_modal_new')}>
-      <div className="u-grid2-14">
-        <div className="u-col-full"><Input label={<>{t('alm.vendor_label_name')}*</>} id={`${idPrefix}-name`} value={form.name} onChange={s('name')} placeholder={t('alm.vendor_placeholder_name')} />{msgD('name')}</div>
-        <div>
-          <Select label={t('alm.vendor_label_category')} placeholder={false} id={`${idPrefix}-category`} value={form.category} onChange={s('category')}>
-            {Object.keys(VENDOR_CATS).map(k => <option key={k} value={k}>{t(`alm.vendor_cat_${k}`)}</option>)}
-          </Select>{msgD('category')}
-        </div>
-        <div><Input label={t('alm.vendor_label_country')} id={`${idPrefix}-country`} value={form.country} onChange={s('country')} placeholder={t('alm.ej_espana')} />{msgD('country')}</div>
-        <div><Input label={t('alm.vendor_label_web')} id={`${idPrefix}-website`} value={form.website} onChange={s('website')} placeholder={t('alm.vendor_placeholder_web')} />{msgD('website')}</div>
-        <div><Input label={t('alm.vendor_label_support_email')} id={`${idPrefix}-support-email`} value={form.support_email} onChange={s('support_email')} />{msgD('support_email')}</div>
-        <div><Input label={t('alm.vendor_label_support_phone')} id={`${idPrefix}-support-phone`} value={form.support_phone} onChange={s('support_phone')} />{msgD('support_phone')}</div>
-        <div><Input label={t('alm.vendor_label_account_manager')} id={`${idPrefix}-account-manager`} value={form.account_manager} onChange={s('account_manager')} />{msgD('account_manager')}</div>
-        <div><Input label={t('alm.vendor_label_account_number')} id={`${idPrefix}-account-number`} value={form.account_number} onChange={s('account_number')} />{msgD('account_number')}</div>
-        <div><Input label={t('alm.vendor_label_tax_id')} id={`${idPrefix}-tax-id`} value={form.vat_number} onChange={s('vat_number')} />{msgD('vat_number')}</div>
-        <div><Input label={t('alm.vendor_label_support_url')} id={`${idPrefix}-support-url`} value={form.support_url} onChange={s('support_url')} placeholder={t('alm.vendor_placeholder_web')} />{msgD('support_url')}</div>
-        <div className="u-col-full"><Textarea label={t('alm.vendor_label_notes')} id={`${idPrefix}-notes`} value={form.notes} onChange={s('notes')} rows={3} />{msgD('notes')}</div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={camposD.de('name')} label={<>{t('alm.vendor_label_name')}*</>} id={`${idPrefix}-name`} value={form.name} onChange={s('name')} placeholder={t('alm.vendor_placeholder_name')} />
+        <Select error={camposD.de('category')} label={t('alm.vendor_label_category')} placeholder={false} id={`${idPrefix}-category`} value={form.category} onChange={s('category')}>
+          {Object.keys(VENDOR_CATS).map(k => <option key={k} value={k}>{t(`alm.vendor_cat_${k}`)}</option>)}
+        </Select>
+        <Input error={camposD.de('country')} label={t('alm.vendor_label_country')} id={`${idPrefix}-country`} value={form.country} onChange={s('country')} placeholder={t('alm.ej_espana')} />
+        <Input error={camposD.de('website')} label={t('alm.vendor_label_web')} id={`${idPrefix}-website`} value={form.website} onChange={s('website')} placeholder={t('alm.vendor_placeholder_web')} />
+        <Input error={camposD.de('support_email')} label={t('alm.vendor_label_support_email')} id={`${idPrefix}-support-email`} value={form.support_email} onChange={s('support_email')} />
+        <Input error={camposD.de('support_phone')} label={t('alm.vendor_label_support_phone')} id={`${idPrefix}-support-phone`} value={form.support_phone} onChange={s('support_phone')} />
+        <Input error={camposD.de('account_manager')} label={t('alm.vendor_label_account_manager')} id={`${idPrefix}-account-manager`} value={form.account_manager} onChange={s('account_manager')} />
+        <Input error={camposD.de('account_number')} label={t('alm.vendor_label_account_number')} id={`${idPrefix}-account-number`} value={form.account_number} onChange={s('account_number')} />
+        <Input error={camposD.de('vat_number')} label={t('alm.vendor_label_tax_id')} id={`${idPrefix}-tax-id`} value={form.vat_number} onChange={s('vat_number')} />
+        <Input error={camposD.de('support_url')} label={t('alm.vendor_label_support_url')} id={`${idPrefix}-support-url`} value={form.support_url} onChange={s('support_url')} placeholder={t('alm.vendor_placeholder_web')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={camposD.de('notes')} label={t('alm.vendor_label_notes')} id={`${idPrefix}-notes`} value={form.notes} onChange={s('notes')} rows={3} />
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>

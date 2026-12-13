@@ -110,7 +110,7 @@ function StateForm({ projectId, state, onClose }: { projectId: string; state: Wo
               className="wf-color-input" />
           </div>
         </div>
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Checkbox className="u-row-center-8-pointer" checked={!!form.is_initial} onChange={v => set('is_initial')(v)}
             label={t('workflows.estado_inicial_punto_de_entrada')} />
           <Checkbox className="u-row-center-8-pointer" checked={!!form.is_final} onChange={v => set('is_final')(v)}
@@ -155,21 +155,17 @@ function TransitionForm({ projectId, states, onClose }: { projectId: string; sta
   return (
     <Modal open onClose={onClose} title={t('workflows.nueva_transicion')}>
       <div className="u-stack-14">
-        <div className="u-grid2-12">
-          <div>
-            <Select label={t('workflows.desde')} placeholder={false} id={`${idCampo}-1`} value={form.from_state_id} onChange={e => set('from_state_id')(e.target.value)}>
-              <option value="">{t('workflows.selecciona_estado')}</option>
-              {states.map(s => <option key={s.id} value={String(s.id)}>{s.icon} {s.name}</option>)}
-            </Select>{msg('from_state_id')}
-          </div>
-          <div>
-            <Select label={t('workflows.hasta')} placeholder={false} id={`${idCampo}-2`} value={form.to_state_id} onChange={e => set('to_state_id')(e.target.value)}>
-              <option value="">{t('workflows.selecciona_estado')}</option>
-              {states.filter(s => String(s.id) !== form.from_state_id).map(s => (
-                <option key={s.id} value={String(s.id)}>{s.icon} {s.name}</option>
-              ))}
-            </Select>{msg('to_state_id')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('from_state_id')} label={t('workflows.desde')} placeholder={false} id={`${idCampo}-1`} value={form.from_state_id} onChange={e => set('from_state_id')(e.target.value)}>
+            <option value="">{t('workflows.selecciona_estado')}</option>
+            {states.map(s => <option key={s.id} value={String(s.id)}>{s.icon} {s.name}</option>)}
+          </Select>
+          <Select error={campos.de('to_state_id')} label={t('workflows.hasta')} placeholder={false} id={`${idCampo}-2`} value={form.to_state_id} onChange={e => set('to_state_id')(e.target.value)}>
+            <option value="">{t('workflows.selecciona_estado')}</option>
+            {states.filter(s => String(s.id) !== form.from_state_id).map(s => (
+              <option key={s.id} value={String(s.id)}>{s.icon} {s.name}</option>
+            ))}
+          </Select>
         </div>
         <div>
           <Input label={t('workflows.etiqueta_de_la_transicion_opcional')} id={`${idCampo}-etiqueta`} value={form.label} onChange={e => set('label')(e.target.value)} placeholder={t('workflows.etiqueta_placeholder')} />{msg('label')}

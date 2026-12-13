@@ -224,13 +224,9 @@ export default function UserProfilePanel({ onClose }: Props) {
               </div>
 
               {/* Nombre */}
-              <div className="u-grid2-10">
-                <div>
-                  <Input label={traducir('userprofilepanel.nombre')} id={`${idCampo}-2`} value={profileForm.first_name} onChange={e => setProfileForm(f => ({ ...f, first_name: e.target.value }))} placeholder={traducir('userprofilepanel.ph_nombre')} />{msg('first_name')}
-                </div>
-                <div>
-                  <Input label={traducir('userprofilepanel.apellidos')} id={`${idCampo}-3`} value={profileForm.last_name} onChange={e => setProfileForm(f => ({ ...f, last_name: e.target.value }))} placeholder={traducir('userprofilepanel.ph_apellidos')} />{msg('last_name')}
-                </div>
+              <div className="ui-rejilla-campos">
+                <Input error={campos.de('first_name')} label={traducir('userprofilepanel.nombre')} id={`${idCampo}-2`} value={profileForm.first_name} onChange={e => setProfileForm(f => ({ ...f, first_name: e.target.value }))} placeholder={traducir('userprofilepanel.ph_nombre')} />
+                <Input error={campos.de('last_name')} label={traducir('userprofilepanel.apellidos')} id={`${idCampo}-3`} value={profileForm.last_name} onChange={e => setProfileForm(f => ({ ...f, last_name: e.target.value }))} placeholder={traducir('userprofilepanel.ph_apellidos')} />
               </div>
 
               <div>

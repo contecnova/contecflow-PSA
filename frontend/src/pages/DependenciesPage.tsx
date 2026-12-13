@@ -68,7 +68,6 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
   const selType = DEP_TYPES.find(d => d.value === form.dependency_type);
 
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: () => taskDependenciesApi.create({
@@ -84,20 +83,16 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
   return (
     <Modal open onClose={onClose} title={t('dependencies.nueva_dependencia')}>
       <div className="u-stack-14">
-        <div className="u-grid2-12">
-          <div>
-            <Select label={t('dependencies.from_task')} placeholder={false} id={`${idCampo}-1`} value={form.predecessor_id} onChange={e => set('predecessor_id')(e.target.value)}>
-              <option value="">{t('dependencies.select')}</option>
-              {tasks.map(tk => <option key={tk.id} value={String(tk.id)}>{tk.title?.slice(0,45)}</option>)}
-            </Select>{msg('predecessor_id')}
-          </div>
-          <div>
-            <Select label={t('dependencies.to_task')} placeholder={false} id={`${idCampo}-2`} value={form.successor_id} onChange={e => set('successor_id')(e.target.value)}>
-              <option value="">{t('dependencies.select')}</option>
-              {tasks.filter(tk => String(tk.id) !== form.predecessor_id).map(tk => (
-                <option key={tk.id} value={String(tk.id)}>{tk.title?.slice(0,45)}</option>))}
-            </Select>{msg('successor_id')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('predecessor_id')} label={t('dependencies.from_task')} placeholder={false} id={`${idCampo}-1`} value={form.predecessor_id} onChange={e => set('predecessor_id')(e.target.value)}>
+            <option value="">{t('dependencies.select')}</option>
+            {tasks.map(tk => <option key={tk.id} value={String(tk.id)}>{tk.title?.slice(0,45)}</option>)}
+          </Select>
+          <Select error={campos.de('successor_id')} label={t('dependencies.to_task')} placeholder={false} id={`${idCampo}-2`} value={form.successor_id} onChange={e => set('successor_id')(e.target.value)}>
+            <option value="">{t('dependencies.select')}</option>
+            {tasks.filter(tk => String(tk.id) !== form.predecessor_id).map(tk => (
+              <option key={tk.id} value={String(tk.id)}>{tk.title?.slice(0,45)}</option>))}
+          </Select>
         </div>
 
         <div>
@@ -117,11 +112,8 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
           </div>
         </div>
 
-        <div className="u-grid2-12">
-          <div>
-            <Input label={t('dependencies.dias_de_lag_retraso')} id={`${idCampo}-3`} type="number" value={form.lag_days} min={0} onChange={e => set('lag_days')(+e.target.value)} />{msg('lag_days')}
-            <div className="u-hint">{t('dependencies.dias_extra_tras_cumplir_la_condicion')}</div>
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('lag_days')} hint={t('dependencies.dias_extra_tras_cumplir_la_condicion')} label={t('dependencies.dias_de_lag_retraso')} id={`${idCampo}-3`} type="number" value={form.lag_days} min={0} onChange={e => set('lag_days')(+e.target.value)} />
         </div>
 
         {form.predecessor_id && form.successor_id && (

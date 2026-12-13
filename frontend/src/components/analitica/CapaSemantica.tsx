@@ -105,7 +105,7 @@ export function EntidadesSemanticas() {
 function CamposI18n({ titulo, valor, onCambiar, area }: { titulo: string; valor: I18n; onCambiar: (v: I18n) => void; area?: boolean }) {
   const t = useAppT()
   return (
-    <div className="u-grid2-12">
+    <div className="ui-rejilla-campos">
       {IDIOMAS.map(l => (area
         ? <Textarea key={l} rows={2} label={t('analitica.campo_idioma', { campo: titulo, idioma: t(`analitica.idioma_${l}`) })} value={valor[l] ?? ''}
             onChange={e => onCambiar({ ...valor, [l]: e.target.value })} />
@@ -167,7 +167,7 @@ function EditorDeColumna({ entidad, columna, onClose, onHecho }: { entidad: stri
     <Modal open size="md" title={t('analitica.editar_columna', { columna: columna.columna })} onClose={onClose} cambiosSinGuardar={tocado}>
       <div className="u-stack-12">
         <CamposI18n titulo={t('analitica.etiqueta')} valor={etiqueta} onCambiar={marcar(setEtiqueta)} />
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('analitica.sensibilidad')} value={sensibilidad} onChange={e => marcar(setSensibilidad)(e.target.value as Sensibilidad)}
             options={SENSIBILIDADES.map(s => ({ value: s, label: t(`analitica.sensibilidad_${s}`) }))} />
           <Input label={t('analitica.capacidad_requerida')} value={capacidad} inputClassName="u-mono" hint={t('analitica.capacidad_requerida_ayuda')}
@@ -239,7 +239,7 @@ function NuevaRelacion({ onClose, onHecho }: { onClose: () => void; onHecho: () 
   return (
     <Modal open size="md" title={t('analitica.relacion_nueva')} subtitle={t('analitica.relacion_ayuda')} onClose={onClose} cambiosSinGuardar={!!origen}>
       <div className="u-stack-12">
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('analitica.relacion_origen')} value={origen} onChange={e => { setOrigen(e.target.value); setColOrigen('') }} options={opcionesEntidad} />
           <Select label={t('analitica.columna')} value={colOrigen} onChange={e => setColOrigen(e.target.value)}
             options={[{ value: '', label: t('analitica.elige_columna') }, ...columnasDe(origen)]} />
@@ -330,7 +330,7 @@ function EditorDeTermino({ termino, entidades, onClose, onHecho }: {
         <Input label={t('analitica.termino')} value={nombre} required onChange={e => marcar(setNombre)(e.target.value)} />
         <CamposI18n titulo={t('analitica.definicion')} valor={definicion} area onCambiar={marcar(setDefinicion)} />
         <Input label={t('analitica.alias')} value={alias} hint={t('analitica.lista_comas')} onChange={e => marcar(setAlias)(e.target.value)} />
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('analitica.entidad')} value={entidad} onChange={e => marcar(setEntidad)(e.target.value)}
             options={[{ value: '', label: t('analitica.ninguna') }, ...entidades.map(e => ({ value: e.clave, label: e.etiqueta || e.clave }))]} />
           <Select label={t('analitica.metrica')} value={metrica} onChange={e => marcar(setMetrica)(e.target.value)}

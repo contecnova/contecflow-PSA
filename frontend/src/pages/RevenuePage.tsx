@@ -156,15 +156,11 @@ function ObligationsPanel({ contractId, onClose, currency }: { contractId: strin
 
         {showForm ? (
           <div className="rev-ob-form">
-            <div className="u-grid2-10">
-              <div>
-                <Input label={t('revenue_page.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder={t('revenue.ej_fase_1_analisis')} />{msgB('name')}
-              </div>
-              <div>
-                <Select label={t('revenue.metodo')} placeholder={false} id={`${idCampo}-2`} value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>
-                  {ASC_METHODS.map(k => { const v = metodo(t, k); return <option key={k} value={k}>{v.label}</option> })}
-                </Select>{msgB('method')}
-              </div>
+            <div className="ui-rejilla-campos">
+              <Input error={camposB.de('name')} label={t('revenue_page.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder={t('revenue.ej_fase_1_analisis')} />
+              <Select error={camposB.de('method')} label={t('revenue.metodo')} placeholder={false} id={`${idCampo}-2`} value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>
+                {ASC_METHODS.map(k => { const v = metodo(t, k); return <option key={k} value={k}>{v.label}</option> })}
+              </Select>
             </div>
             <div>
               <Input label={t('revenue_page.precio_independiente')} id={`${idCampo}-3`} type="number" value={form.standalone_price} onChange={e=>setForm(f=>({...f,standalone_price:e.target.value}))} placeholder="0" />{msgB('standalone_price')}
@@ -607,13 +603,13 @@ export default function RevenuePage() {
             <Select label={t('revenue.metodo_de_reconocimiento')} placeholder={false} id={`${idCampo}-6`} value={contractForm.method} onChange={e=>setContractForm(f=>({...f,method:e.target.value}))}>
                 {ASC_METHODS.map(k => { const v = metodo(t, k); return <option key={k} value={k}>{v.label} — {v.desc}</option> })}
               </Select>
-            <div className="u-grid2-12">
+            <div className="ui-rejilla-campos">
               <Input label={t('revenue.valor_del_contrato_2')} id={`${idCampo}-7`} type="number" value={contractForm.contract_value} onChange={e=>setContractForm(f=>({...f,contract_value:e.target.value}))} placeholder="50000" />
               <Select label={t('revenue_page.moneda')} placeholder={false} id={`${idCampo}-8`} value={contractForm.currency} onChange={e=>setContractForm(f=>({...f,currency:e.target.value}))}>
                   {monedasDeLaEmpresa.map(c => <option key={c} value={c}>{c}</option>)}
                 </Select>
             </div>
-            <div className="u-grid2-12">
+            <div className="ui-rejilla-campos">
               <DateInput label={t('revenue_page.fecha_inicio')} id={`${idCampo}-9`} value={contractForm.start_date} onChange={e=>setContractForm(f=>({...f,start_date:e.target.value}))} />
               <DateInput label={t('revenue_page.fecha_fin')} id={`${idCampo}-10`} value={contractForm.end_date} onChange={e=>setContractForm(f=>({...f,end_date:e.target.value}))} />
             </div>
@@ -643,7 +639,7 @@ export default function RevenuePage() {
         <Modal open title={t('revenue.cerrar_periodo_contable')} onClose={() => setShowCloseModal(false)} size="sm">
           <div className="u-stack-14">
             <Aviso tono="aviso">{t('revenue.una_vez_cerrado_no_se_podran_crear')}</Aviso>
-            <div className="u-grid2-12">
+            <div className="ui-rejilla-campos">
               <Input label={t('revenue.ano')} id={`${idCampo}-13`} type="number" value={closePeriod.year} onChange={e=>setClosePeriod(p=>({...p,year:parseInt(e.target.value)}))} />
               <Select label={t('revenue_page.mes')} placeholder={false} id={`${idCampo}-14`} value={closePeriod.month} onChange={e=>setClosePeriod(p=>({...p,month:parseInt(e.target.value)}))}>
                   {MONTHS.map((m,i) => <option key={i+1} value={i+1}>{i+1} — {m}</option>)}

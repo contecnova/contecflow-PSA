@@ -119,7 +119,7 @@ function PortfolioModal({ initial, onClose, onSave }: { initial?: PortfolioItem 
       <div className="u-stack-14">
         <Input label={t('portfolio_ui.nombre_obligatorio')} value={form.name} onChange={set('name')} placeholder={t('portfolio.nombre_de_la_cartera')} />
         <Textarea label={t('portfolio.descripcion')} id={`${idCampo}-desc`} rows={3} value={form.description || ''} onChange={set('description')} />
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('portfolio_ui.estado')} value={String(form.status)} onChange={set('status')} options={[
             { value: 'planning', label: t('portfolio_ui.estado_planning') },
             { value: 'active', label: t('portfolio_ui.estado_active') },
@@ -127,7 +127,7 @@ function PortfolioModal({ initial, onClose, onSave }: { initial?: PortfolioItem 
           ]} />
           <Input label={t('portfolio_ui.presupuesto_total_moneda', { moneda: fmtMoneda.simbolo })} type="number" value={form.budget_total ?? ''} onChange={set('budget_total')} placeholder={t('portfolio_ui.ej_presupuesto')} />
         </div>
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <DateInput label={t('portfolio_ui.fecha_inicio')} id={`${idCampo}-ini`} value={form.start_date || ''} onChange={set('start_date')} />
           <DateInput label={t('portfolio_ui.fecha_fin')} id={`${idCampo}-fin`} value={form.end_date || ''} onChange={set('end_date')} />
         </div>

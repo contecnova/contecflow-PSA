@@ -152,7 +152,7 @@ export function AlertConfigSection() {
             <Select label={t('settings.metrica')} placeholder={t('settings.selecciona_una_metrica')} id={`${idCampo}-2`} value={ruleForm.metric_key} onChange={setR('metric_key')}>
                 {metrics.map(m => <option key={m.key} value={m.key}>{etiquetaMetricaBi(t, m.key, m.label)}</option>)}
               </Select>
-            <div className="u-grid2-12">
+            <div className="ui-rejilla-campos">
               <Select label={t('settings.condicion')} placeholder={false} id={`${idCampo}-3`} value={ruleForm.condition} onChange={setR('condition')}>
                   {CONDITION_CODES.map(k => <option key={k} value={k}>{condLabel(k)}</option>)}
                 </Select>
@@ -160,7 +160,7 @@ export function AlertConfigSection() {
                 <Input label={t('settings_sections.umbral')} id={`${idCampo}-4`} type="number" value={ruleForm.threshold} onChange={setR('threshold')} placeholder="0" />
               )}
             </div>
-            <div className="u-grid2-12">
+            <div className="ui-rejilla-campos">
               <Select label={t('settings_sections.severidad')} placeholder={false} id={`${idCampo}-5`} value={ruleForm.severity} onChange={setR('severity')}>
                   <option value="info">{t('settings_sections.sev_info')}</option>
                   <option value="warning">{t('settings_sections.sev_warning')}</option>
@@ -295,17 +295,14 @@ export function MetricsSection() {
                     <option value="constant">{t('settings_sections.constante')}</option>
                   </Select>
               </div>
-              <div className="u-grid2-10">
-                <div>
-                  <label id={`${idCampo}-etopb`} htmlFor={`${idCampo}-opb`} className="uiinde-estiloetiqueta">{form.operand_b_type === 'metric' ? t('settings_sections.metrica_b') : t('settings_sections.valor_constante')}</label>
-                  {form.operand_b_type === 'metric' ? (
-                    <Select suelto placeholder={t('settings_sections.selecciona')} id={`${idCampo}-opb`} value={form.operand_b} onChange={setF('operand_b')} className="set-input">
-                      {builtinMetrics.filter(m => m.key !== form.operand_a).map(m => <option key={m.key} value={m.key}>{etiquetaMetricaBi(t, m.key, m.label)}</option>)}
-                    </Select>
-                  ) : (
-                    <Input id={`${idCampo}-opb`} aria-labelledby={`${idCampo}-etopb`} type="number" value={form.operand_b} onChange={setF('operand_b')} placeholder="0" inputClassName="set-input" />
-                  )}
-                </div>
+              <div className="ui-rejilla-campos">
+                {form.operand_b_type === 'metric' ? (
+                  <Select label={form.operand_b_type === 'metric' ? t('settings_sections.metrica_b') : t('settings_sections.valor_constante')} placeholder={t('settings_sections.selecciona')} id={`${idCampo}-opb`} value={form.operand_b} onChange={setF('operand_b')}>
+                    {builtinMetrics.filter(m => m.key !== form.operand_a).map(m => <option key={m.key} value={m.key}>{etiquetaMetricaBi(t, m.key, m.label)}</option>)}
+                  </Select>
+                ) : (
+                  <Input label={form.operand_b_type === 'metric' ? t('settings_sections.metrica_b') : t('settings_sections.valor_constante')} id={`${idCampo}-opb`} type="number" value={form.operand_b} onChange={setF('operand_b')} placeholder="0" />
+                )}
                 <Input label={t('settings_sections.escala')} id={`${idCampo}-6`} type="number" value={form.scale} onChange={setF('scale')} placeholder="1" step="any" />
               </div>
               {preview && (

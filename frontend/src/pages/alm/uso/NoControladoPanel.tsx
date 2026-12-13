@@ -32,7 +32,7 @@ function Alta({ c, onClose }: { c: CandidatoNoControlado; onClose: () => void })
   return (
     <Modal open onClose={onClose} title={t('alm_uso.alta_titulo', { nombre: c.nombre })} subtitle={t('alm_uso.alta_desc')} size="lg">
       <div className="u-stack-14">
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Input label={t('alm_uso.nombre')} value={p.name} onChange={e => setP({ ...p, name: e.target.value })} />
           <Input label={t('alm_uso.producto')} value={p.product_name} onChange={e => setP({ ...p, product_name: e.target.value })} />
           <Select label={t('alm_uso.metrica')} placeholder={false} value={p.metric} onChange={e => setP({ ...p, metric: e.target.value })}>

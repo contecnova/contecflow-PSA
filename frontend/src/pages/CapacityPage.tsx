@@ -163,19 +163,13 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
             {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
           </Select>{msg('project_id')}
         </div>
-        <div className="u-grid2-12">
-          <div>
-            <DateInput label={t('capacity.semana')} id={`${idCampo}-3`} value={form.week_start}
-              onChange={e => {
-                setForm(current => ({ ...current, week_start: monday(e.target.value) }))
-                validation.clearFieldError('week_start')
-              }} aria-invalid={!!validation.errors.week_start} />{msg('week_start')}
-            {validation.errors.week_start && <div className="u-field-error" role="alert">{validation.errors.week_start}</div>}
-          </div>
-          <div>
-            <Input label={t('capacity.horas_planificadas')} id={`${idCampo}-4`} type="number" value={form.planned_hours} min="1" max={2 * capacidadSemanal} step="0.5" onChange={setField('planned_hours')} aria-invalid={!!validation.errors.planned_hours} />{msg('planned_hours')}
-            {validation.errors.planned_hours && <div className="u-field-error" role="alert">{validation.errors.planned_hours}</div>}
-          </div>
+        <div className="ui-rejilla-campos">
+          <DateInput error={campos.de('week_start') ?? validation.errors.week_start} label={t('capacity.semana')} id={`${idCampo}-3`} value={form.week_start}
+            onChange={e => {
+              setForm(current => ({ ...current, week_start: monday(e.target.value) }))
+              validation.clearFieldError('week_start')
+            }} />
+          <Input error={campos.de('planned_hours') ?? validation.errors.planned_hours} label={t('capacity.horas_planificadas')} id={`${idCampo}-4`} type="number" value={form.planned_hours} min="1" max={2 * capacidadSemanal} step="0.5" onChange={setField('planned_hours')} />
         </div>
         <div>
           <Input label={t('capacity.notas')} id={`${idCampo}-a183`} value={form.notes} onChange={setField('notes')} placeholder={t('capacity.notas_de_la_asignacion')} />{msg('notes')}

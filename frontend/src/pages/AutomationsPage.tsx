@@ -238,19 +238,13 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
     <Modal open title={isEdit ? t('automations.edit_rule_title') : t('automations.new_rule_title')} onClose={onClose}>
       <div className="u-stack-16">
         {/* Basic info */}
-        <div className="u-grid2-14">
-          <div className="u-col-full">
-            <Input label={t('automations.rule_name_lbl')} id={`${idPrefix}-name`} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={t('automations.rule_name_lbl')} />{msg('name')}
-          </div>
-          <div>
-            <Input label={t('automations.description')} id={`${idPrefix}-description`} value={form.description} onChange={e => { campos.limpiar('description'); setForm(f => ({ ...f, description: e.target.value })) }} />{msg('description')}
-          </div>
-          <div>
-            <Select label={t('automations.project_lbl')} placeholder={false} id={`${idPrefix}-project`} value={form.project_id} onChange={e => { campos.limpiar('project_id'); setForm(f => ({ ...f, project_id: e.target.value, is_global: !e.target.value })) }}>
-              <option value="">{t('automations.project_global')}</option>
-              {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-            </Select>{msg('project_id')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input className="ui-rejilla-campos__ancho" error={campos.de('name')} label={t('automations.rule_name_lbl')} id={`${idPrefix}-name`} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={t('automations.rule_name_lbl')} />
+          <Input error={campos.de('description')} label={t('automations.description')} id={`${idPrefix}-description`} value={form.description} onChange={e => { campos.limpiar('description'); setForm(f => ({ ...f, description: e.target.value })) }} />
+          <Select error={campos.de('project_id')} label={t('automations.project_lbl')} placeholder={false} id={`${idPrefix}-project`} value={form.project_id} onChange={e => { campos.limpiar('project_id'); setForm(f => ({ ...f, project_id: e.target.value, is_global: !e.target.value })) }}>
+            <option value="">{t('automations.project_global')}</option>
+            {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+          </Select>
         </div>
 
         {/* TRIGGER */}
@@ -383,13 +377,13 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
         </div>
 
         {/* Save */}
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={handleSave} loading={isPending} disabled={isPending || !form.name || form.actions.length === 0}>
-            {isPending ? t('common.saving') : isEdit ? t('automations.save_rule_btn') : t('automations.create_rule_btn')}
-          </Button>
-        </PieDeModal>
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={handleSave} loading={isPending} disabled={isPending || !form.name || form.actions.length === 0}>
+          {isPending ? t('common.saving') : isEdit ? t('automations.save_rule_btn') : t('automations.create_rule_btn')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

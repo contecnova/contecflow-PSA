@@ -228,8 +228,9 @@ function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Recor
   }
 
   return (
-    <div className="u-grid2-14">
-      <div className="u-col-full"><Input label={<>{t('common.name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={set('name')} /></div>
+    <>
+    <div className="ui-rejilla-campos">
+      <Input className="ui-rejilla-campos__ancho" label={<>{t('common.name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={set('name')} />
       {[['p1_critical', 'p1'], ['p2_high', 'p2'], ['p3_medium', 'p3'], ['p4_low', 'p4']].map(([prio, key]) => (
         <div key={key} className="ds-card ds-card--compacto">
           <div className="sdcfg-box__title">{PRIORITY_LABEL_MAP[prio]}</div>
@@ -240,8 +241,8 @@ function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Recor
         </div>
       ))}
       <div className="ds-card ds-card--compacto sdcfg-box--full">
-        <div>
-          <Select label={t('sd_cfg.schedule')} placeholder={false} id="sla-horario" value={horario} onChange={e => setHorario(e.target.value)}>
+        <div className="ui-rejilla-campos">
+          <Select className="ui-rejilla-campos__ancho" hint={<>{t('sd_cfg.schedule_hint')} <AvisoDeConfiguracion seccion="sla-calendars" variante="enlace" texto={t('sd_cfg.manage_calendars')} /></>} label={t('sd_cfg.schedule')} placeholder={false} id="sla-horario" value={horario} onChange={e => setHorario(e.target.value)}>
             <option value="247">{t('sd_cfg.schedule_247')}</option>
             {calendarios.length > 0 && (
               <optgroup label={t('sd_cfg.schedule_calendars')}>
@@ -250,40 +251,36 @@ function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Recor
             )}
             <option value="own">{t('sd_cfg.schedule_own')}</option>
           </Select>
-          <div className="sdcfg-hint">
-            {t('sd_cfg.schedule_hint')} <AvisoDeConfiguracion seccion="sla-calendars" variante="enlace" texto={t('sd_cfg.manage_calendars')} />
-          </div>
-        </div>
-        {propio && (
-          <div className="sdcfg-hours-grid">
-            <div><Input label={t('sd_cfg.start_hour')} id="sla-ini" type="number" min={0} max={23} value={form.business_start} onChange={set('business_start')} /></div>
-            <div><Input label={t('sd_cfg.end_hour')} id="sla-fin" type="number" min={1} max={24} value={form.business_end} onChange={set('business_end')} /></div>
-            <div className="sdcfg-span2"><Input label={t('sd_cfg.timezone')} id="sla-zona" list="sla-zonas" value={form.timezone} placeholder={t('sd_cfg.timezone_org')} onChange={set('timezone')} />
-              <datalist id="sla-zonas">{ZONAS.map(z => <option key={z} value={z} aria-label={z} />)}</datalist></div>
-            <div className="u-col-full" role="group" aria-labelledby="sla-dias-et">
-              <span id="sla-dias-et" className="uiinde-estiloetiqueta">{t('sd_cfg.workdays')}</span>
-              <div className="u-wrap-6">
-                {nombresDias.map((nombre, i) => {
-                  const d = i + 1
-                  const on = dias.includes(d)
-                  return (
-                    <Pulsable key={d} aria-pressed={on}
-                      onClick={() => setDias(on ? dias.filter(x => x !== d) : [...dias, d])}
-                      className="sdcfg-day">{nombre}</Pulsable>
-                  )
-                })}
+          {propio && (
+            <>
+              <Input label={t('sd_cfg.start_hour')} id="sla-ini" type="number" min={0} max={23} value={form.business_start} onChange={set('business_start')} />
+              <Input label={t('sd_cfg.end_hour')} id="sla-fin" type="number" min={1} max={24} value={form.business_end} onChange={set('business_end')} />
+              <Input className="ui-rejilla-campos__ancho" label={t('sd_cfg.timezone')} id="sla-zona" list="sla-zonas" value={form.timezone} placeholder={t('sd_cfg.timezone_org')} onChange={set('timezone')} />
+              <div className="ui-rejilla-campos__ancho" role="group" aria-labelledby="sla-dias-et">
+                <span id="sla-dias-et" className="uiinde-estiloetiqueta">{t('sd_cfg.workdays')}</span>
+                <div className="u-wrap-6">
+                  {nombresDias.map((nombre, i) => {
+                    const d = i + 1
+                    const on = dias.includes(d)
+                    return (
+                      <Pulsable key={d} aria-pressed={on}
+                        onClick={() => setDias(on ? dias.filter(x => x !== d) : [...dias, d])}
+                        className="sdcfg-day">{nombre}</Pulsable>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
+        <datalist id="sla-zonas">{ZONAS.map(z => <option key={z} value={z} aria-label={z} />)}</datalist>
       </div>
-      <div className="sdcfg-full-row">
-        <Checkbox className="sdcfg-check-row" aria-label={t('service_desk.sla_default_policy')} checked={!!form.is_default} onChange={v => setForm(f => ({...f, is_default: v}))} label={t('service_desk.sla_default_policy')} />
-      </div>
-      <div className="sdcfg-full-actions">
-        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button onClick={enviar} disabled={isPending || !valido} loading={isPending}>{initial ? t('common.save') : t('sd_cfg.cfg_sla_new')}</Button>
-      </div>
+      <Checkbox className="ui-rejilla-campos__ancho" aria-label={t('service_desk.sla_default_policy')} checked={!!form.is_default} onChange={v => setForm(f => ({...f, is_default: v}))} label={t('service_desk.sla_default_policy')} />
     </div>
+    <div className="u-actions-8">
+      <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+      <Button onClick={enviar} disabled={isPending || !valido} loading={isPending}>{initial ? t('common.save') : t('sd_cfg.cfg_sla_new')}</Button>
+    </div>
+    </>
   )
 }

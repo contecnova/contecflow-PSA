@@ -77,14 +77,14 @@ export default function ExplicarCambio({ clave, etiqueta, onClose }: { clave: st
       subtitle={t('analitica.explicar_subtitulo')} onClose={onClose}>
       <div className="u-stack-12">
         {isLoading && <Cargando compacto texto={t('analitica.cargando_metrica')} />}
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <fieldset className="ds-grupo-opciones u-stack-6">
             <legend>{t('analitica.explicar_periodo_a')}</legend>
-            <div className="u-row-8">{campo(a, setA, 'start', t('analitica.explicar_desde'))}{campo(a, setA, 'end', t('analitica.explicar_hasta'))}</div>
+            <div className="ui-rejilla-campos">{campo(a, setA, 'start', t('analitica.explicar_desde'))}{campo(a, setA, 'end', t('analitica.explicar_hasta'))}</div>
           </fieldset>
           <fieldset className="ds-grupo-opciones u-stack-6">
             <legend>{t('analitica.explicar_periodo_b')}</legend>
-            <div className="u-row-8">{campo(b, setB, 'start', t('analitica.explicar_desde'))}{campo(b, setB, 'end', t('analitica.explicar_hasta'))}</div>
+            <div className="ui-rejilla-campos">{campo(b, setB, 'start', t('analitica.explicar_desde'))}{campo(b, setB, 'end', t('analitica.explicar_hasta'))}</div>
           </fieldset>
         </div>
         <Select label={t('analitica.explicar_dimension')} value={dimension} onChange={e => { setDimension(e.target.value); explicar.reset() }}

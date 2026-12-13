@@ -278,9 +278,6 @@ function UserFormModal({ open, onClose, user, onSave, isPending, roles = [], dep
     campos.limpiar('organization_ids')
   }
   const textoError = (key: string) => (validation.errors[key] ? t(validation.errors[key]) : campos.de(key))
-  const errField = (key: string) => textoError(key) && (
-    <div className="u-field-error" role="alert">{textoError(key)}</div>
-  )
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const result = validation.validateForm(form)
@@ -293,51 +290,47 @@ function UserFormModal({ open, onClose, user, onSave, isPending, roles = [], dep
   return (
     <Modal open={open} onClose={onClose} title={isEdit ? t('settings_sections.editar_usuario', { nombre: user.full_name }) : t('settings_sections.nuevo_usuario_titulo')}>
       <form onSubmit={handleSubmit}>
-        <div className="u-grid2-14">
-        <div className="u-col-full"><Input label={<>{t('settings_sections.nombre_completo')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} aria-invalid={!!validation.errors.full_name} />{errField('full_name')}</div>
-        <div><Input label={<>{t('settings_sections.usuario')}*</>} id={`${idCampo}-2`} value={form.username} onChange={set('username')} aria-invalid={!!validation.errors.username} />{errField('username')}</div>
-        <div><Input label={<>{t('settings_sections.email')}*</>} id={`${idCampo}-3`} type="email" value={form.email} onChange={set('email')} aria-invalid={!!validation.errors.email} />{errField('email')}</div>
-        <div><Select label={t('settings_sections.rol')} placeholder={false} id={`${idCampo}-4`} value={form.role} onChange={set('role')} error={!!validation.errors.role}>
+        <div className="ui-rejilla-campos">
+          <Input className="ui-rejilla-campos__ancho" error={textoError('full_name')} label={<>{t('settings_sections.nombre_completo')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} />
+          <Input error={textoError('username')} label={<>{t('settings_sections.usuario')}*</>} id={`${idCampo}-2`} value={form.username} onChange={set('username')} />
+          <Input error={textoError('email')} label={<>{t('settings_sections.email')}*</>} id={`${idCampo}-3`} type="email" value={form.email} onChange={set('email')} />
+          <Select error={textoError('role')} label={t('settings_sections.rol')} placeholder={false} id={`${idCampo}-4`} value={form.role} onChange={set('role')}>
           {/* Un externo se da de alta desde su proveedor (Recursos o Subcontratistas): aquí solo se muestra si ya lo es. */}
           {rolesReales.filter(r => r.interno || form.role === r.id).map(r => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}
-        </Select>{errField('role')}</div>
-        <div><Select label={t('settings_sections.rol_personalizado')} placeholder={t('settings_sections.ninguno_rol_base')} id={`${idCampo}-5`} value={form.custom_role_id} onChange={set('custom_role_id')}>
+          </Select>
+          <Select error={textoError('custom_role_id')} label={t('settings_sections.rol_personalizado')} placeholder={t('settings_sections.ninguno_rol_base')} id={`${idCampo}-5`} value={form.custom_role_id} onChange={set('custom_role_id')}>
           {roles.filter(r => !r.is_system).map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </Select>{errField('custom_role_id')}</div>
-        <div><Select label={t('settings_sections.departamento')} placeholder={t('settings.sin_departamento')} id={`${idCampo}-6`} value={form.department} onChange={set('department')}>
+          </Select>
+          <Select error={textoError('department')} label={t('settings_sections.departamento')} placeholder={t('settings.sin_departamento')} id={`${idCampo}-6`} value={form.department} onChange={set('department')}>
           {departments.filter(d => d.is_active !== false).map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
-        </Select>{errField('department')}</div>
-        <div><Input label={t('settings_sections.cargo')} id={`${idCampo}-7`} value={form.job_title} onChange={set('job_title')} />{errField('job_title')}</div>
-        <div><Input label={t('settings_sections.grado')} id={`${idCampo}-grado`} aria-label={t('settings_sections.grado')} value={form.grade} onChange={set('grade')} maxLength={60} aria-describedby={`${idCampo}-grado-ayuda`} />{errField('grade')}<span id={`${idCampo}-grado-ayuda`} className="u-text3-xs">{t('settings_sections.grado_ayuda')}</span></div>
-        <div><Input label={t('settings_sections.horas_semanales')} id={`${idCampo}-8`} type="number" value={form.weekly_capacity_hours} onChange={set('weekly_capacity_hours')} aria-invalid={!!validation.errors.weekly_capacity_hours} />{errField('weekly_capacity_hours')}</div>
-        <div><Input label={t('settings_sections.tarifa_hora', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-9`} type="number" value={form.hourly_rate} onChange={set('hourly_rate')} aria-invalid={!!validation.errors.hourly_rate} />{errField('hourly_rate')}</div>
-        {esSuperadmin && <>
-        <GrupoDeOpciones tipo="checkbox" forma="lista" className="u-col-full set-input--multi"
-          leyenda={t('settings.organizaciones_seleccion_multiple')}
-          valor={form.organization_ids} onChange={setOrganizations}
-          opciones={organizations.filter(o => o.is_active !== false).map(o => ({ valor: String(o.id), titulo: `${o.name} (${o.slug})` }))} />
-        <div className="u-col-full">
-          <Select label={t('settings.organizacion_principal')} placeholder={t('settings.sin_organizacion_principal')} id={`${idCampo}-11`} value={form.organization_id} onChange={set('organization_id')}>
+          </Select>
+          <Input error={textoError('job_title')} label={t('settings_sections.cargo')} id={`${idCampo}-7`} value={form.job_title} onChange={set('job_title')} />
+          <Input error={textoError('grade')} hint={t('settings_sections.grado_ayuda')} label={t('settings_sections.grado')} id={`${idCampo}-grado`} value={form.grade} onChange={set('grade')} maxLength={60} />
+          <Input error={textoError('weekly_capacity_hours')} label={t('settings_sections.horas_semanales')} id={`${idCampo}-8`} type="number" value={form.weekly_capacity_hours} onChange={set('weekly_capacity_hours')} />
+          <Input error={textoError('hourly_rate')} label={t('settings_sections.tarifa_hora', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-9`} type="number" value={form.hourly_rate} onChange={set('hourly_rate')} />
+          {esSuperadmin && <>
+          <GrupoDeOpciones tipo="checkbox" forma="lista" className="ui-rejilla-campos__ancho set-input--multi"
+            leyenda={t('settings.organizaciones_seleccion_multiple')}
+            valor={form.organization_ids} onChange={setOrganizations}
+            opciones={organizations.filter(o => o.is_active !== false).map(o => ({ valor: String(o.id), titulo: `${o.name} (${o.slug})` }))} />
+          <Select className="ui-rejilla-campos__ancho" error={textoError('organization_id')} label={t('settings.organizacion_principal')} placeholder={t('settings.sin_organizacion_principal')} id={`${idCampo}-11`} value={form.organization_id} onChange={set('organization_id')}>
             {form.organization_ids.map(orgId => {
               const org = organizations.find(o => o.id === orgId)
               return <option key={orgId} value={orgId}>{org?.name || orgId}</option>
             })}
-          </Select>{errField('organization_id')}
-        </div>
-        </>}
-        <div className="u-col-full">
-          <Select label={t('settings.timezone')} placeholder={t('settings.usa_la_zona_de_la_organizacion')} id={`${idCampo}-12`} value={form.timezone} onChange={set('timezone')}>
+          </Select>
+          </>}
+          <Select className="ui-rejilla-campos__ancho" error={textoError('timezone')} label={t('settings.timezone')} placeholder={t('settings.usa_la_zona_de_la_organizacion')} id={`${idCampo}-12`} value={form.timezone} onChange={set('timezone')}>
             {timezoneOptions(form.timezone).map(tz => <option key={tz} value={tz}>{tz}</option>)}
-          </Select>{errField('timezone')}
+          </Select>
+          {!isEdit && <Input className="ui-rejilla-campos__ancho" error={textoError('password')} label={t('settings.contrasena')} id={`${idCampo}-13`} type="password" value={form.password} onChange={set('password')} />}
         </div>
-        {!isEdit && <div className="u-col-full"><Input label={t('settings.contrasena')} id={`${idCampo}-13`} type="password" value={form.password} onChange={set('password')} aria-invalid={!!validation.errors.password} />{errField('password')}</div>}
         <PieDeModal>
           <Button variant="secondary" type="button" onClick={onClose}>{t('common.cancel')}</Button>
           <Button type="submit" disabled={isPending}>
             {isPending ? t('common.saving') : isEdit ? t('common.save') : t('settings_sections.crear')}
           </Button>
         </PieDeModal>
-        </div>
       </form>
     </Modal>
   )

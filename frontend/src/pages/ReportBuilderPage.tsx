@@ -348,7 +348,7 @@ function EditorDeInforme({ modo, base, onClose, onGuardado }: {
   return (
     <Modal open size="lg" title={titulo} subtitle={base?.nombre} onClose={onClose}>
       <div className="u-stack-12">
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Input label={t('constructorinformes.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} maxLength={255}
             required={!deSerie} error={intentado && faltaNombre ? t('constructorinformes.nombre_obligatorio') : undefined} />
           <Select label={t('constructorinformes.categoria')} value={categoria} onChange={e => setCategoria(e.target.value)}
@@ -403,7 +403,7 @@ function EditorDeBloque({ indice, total, bloque: b, metricas, error, onCambiar, 
             <IconButton ariaLabel={t('constructorinformes.quitar_bloque')} tono="peligro" disabled={total <= 1} onClick={onQuitar}><X /></IconButton>
           </div>
         </div>
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('constructorinformes.metrica')} value={b.metrica} error={error}
             onChange={e => onCambiar({ metrica: e.target.value, dimensiones: [] })}
             options={[{ value: '', label: t('constructorinformes.elige_metrica') },

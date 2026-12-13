@@ -135,14 +135,11 @@ function CreateUATModal({ projectId, deliverables, onClose }: { projectId: strin
           </div>
         </div>
         <div><Textarea label={t('client_portal.uat_label_description')} id={`${idCampo}-3`} value={form.description} onChange={set('description')} rows={2} />{msg('description')}</div>
-        <div className="u-grid2-12">
-          <div><Input label={t('client_portal.uat_label_test_env_url')} id={`${idCampo}-4`} value={form.test_environment} onChange={set('test_environment')} placeholder={t('client_portal.uat_placeholder_test_env_url')} />{msg('test_environment')}</div>
-          <div><Input label={t('client_portal.uat_label_test_credentials')} id={`${idCampo}-5`} value={form.test_credentials} onChange={set('test_credentials')} placeholder={t('client_portal.uat_placeholder_test_credentials')} />{msg('test_credentials')}</div>
-          <div><DateInput label={t('client_portal.uat_label_available_from')} id={`${idCampo}-6`} value={form.available_from} onChange={set('available_from')} {...err('available_from')} />{msg('available_from')}</div>
-          <div>
-            <DateInput label={t('client_portal.uat_label_deadline')} id={`${idCampo}-7`} value={form.deadline} onChange={set('deadline')} {...err('deadline')} />{msg('deadline')}
-            {msg('deadline')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('test_environment') ?? errs.test_environment} label={t('client_portal.uat_label_test_env_url')} id={`${idCampo}-4`} value={form.test_environment} onChange={set('test_environment')} placeholder={t('client_portal.uat_placeholder_test_env_url')} />
+          <Input error={campos.de('test_credentials') ?? errs.test_credentials} label={t('client_portal.uat_label_test_credentials')} id={`${idCampo}-5`} value={form.test_credentials} onChange={set('test_credentials')} placeholder={t('client_portal.uat_placeholder_test_credentials')} />
+          <DateInput error={campos.de('available_from') ?? errs.available_from} label={t('client_portal.uat_label_available_from')} id={`${idCampo}-6`} value={form.available_from} onChange={set('available_from')} />
+          <DateInput error={campos.de('deadline') ?? errs.deadline} label={t('client_portal.uat_label_deadline')} id={`${idCampo}-7`} value={form.deadline} onChange={set('deadline')} />
         </div>
 
         <div>

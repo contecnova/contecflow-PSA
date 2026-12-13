@@ -101,18 +101,14 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
           </div>
         </div>
 
-        <div className="u-grid2-10">
-          <div>
-            <Select label={t('grc.risk_level')} placeholder={false} id={`${idCampo}-5`} value={form.risk} onChange={e => { camposB.limpiar('risk'); setForm(f => ({ ...f, risk: e.target.value })) }}>
-              {RIESGOS.map(r => <option key={r} value={r}>{t(`grc.riesgo_${r}`)}</option>)}
-            </Select>{msgB('risk')}
-          </div>
-          <div>
-            <Select label={t('grc.mitigation_flow')} placeholder={false} id={`${idCampo}-6`} value={form.mitigated_by_workflow_id || ''} onChange={e => { camposB.limpiar('mitigated_by_workflow_id'); setForm(f => ({ ...f, mitigated_by_workflow_id: e.target.value })) }}>
-              <option value="">{t('grc.no_mitigation')}</option>
-              {(workflows || []).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </Select>{msgB('mitigated_by_workflow_id')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={camposB.de('risk')} label={t('grc.risk_level')} placeholder={false} id={`${idCampo}-5`} value={form.risk} onChange={e => { camposB.limpiar('risk'); setForm(f => ({ ...f, risk: e.target.value })) }}>
+            {RIESGOS.map(r => <option key={r} value={r}>{t(`grc.riesgo_${r}`)}</option>)}
+          </Select>
+          <Select error={camposB.de('mitigated_by_workflow_id')} label={t('grc.mitigation_flow')} placeholder={false} id={`${idCampo}-6`} value={form.mitigated_by_workflow_id || ''} onChange={e => { camposB.limpiar('mitigated_by_workflow_id'); setForm(f => ({ ...f, mitigated_by_workflow_id: e.target.value })) }}>
+            <option value="">{t('grc.no_mitigation')}</option>
+            {(workflows || []).map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
+          </Select>
         </div>
 
         <div>

@@ -594,15 +594,15 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
           <div className="u-stack-14">
             <Input label={t('sprints.nombre_del_sprint')} id={`${idCampo}-1`} value={sprintForm.name} onChange={e => setSprintForm(f => ({ ...f, name: e.target.value }))} placeholder={t('sprints.nombre_del_sprint_2')} />
             <Textarea label={t('sprints.objetivo_del_sprint')} id={`${idCampo}-2`} value={sprintForm.goal} onChange={e => setSprintForm(f => ({ ...f, goal: e.target.value }))} rows={2} placeholder={t('sprints.objetivo_del_sprint_2')} />
-            <div className="u-grid2-14">
+            <div className="ui-rejilla-campos">
               <DateInput label={t('sprints.start_date')} id={`${idCampo}-3`} value={sprintForm.start_date} onChange={e => setSprintForm(f => ({ ...f, start_date: e.target.value }))} />
               <DateInput label={t('sprints.end_date')} id={`${idCampo}-4`} value={sprintForm.end_date} onChange={e => setSprintForm(f => ({ ...f, end_date: e.target.value }))} />
             </div>
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowCreateSprint(false)}>{t('common.cancel')}</Button>
-              <Button onClick={() => createSprint(sprintForm)} disabled={creatingS || !sprintForm.name}>{creatingS ? t('sprints.creando') : t('sprints.crear_sprint')}</Button>
-            </PieDeModal>
           </div>
+          <PieDeModal>
+            <Button variant="secondary" onClick={() => setShowCreateSprint(false)}>{t('common.cancel')}</Button>
+            <Button onClick={() => createSprint(sprintForm)} disabled={creatingS || !sprintForm.name}>{creatingS ? t('sprints.creando') : t('sprints.crear_sprint')}</Button>
+          </PieDeModal>
         </Modal>
       )}
 

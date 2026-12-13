@@ -162,7 +162,7 @@ function FormCongelacion({ inicial, pendiente, onCancelar, onGuardar }: { inicia
   return (
     <div className="u-stack-12">
       <Input label={<>{t('sd_cfg.chg_name')}*</>} id="blk-name" aria-label={t('sd_cfg.chg_name')} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
-      <div className="u-grid2-10">
+      <div className="ui-rejilla-campos">
         <DateInput label={<>{t('sd_cfg.chg_from')}*</>} id="blk-from" aria-label={t('sd_cfg.chg_from')} withTime value={f.start} onChange={e => setF({ ...f, start: e.target.value })} />
         <DateInput label={<>{t('sd_cfg.chg_to')}*</>} id="blk-to" aria-label={t('sd_cfg.chg_to')} withTime value={f.end} onChange={e => setF({ ...f, end: e.target.value })} />
       </div>
@@ -237,7 +237,7 @@ function FormVersion({ inicial, pendiente, onCancelar, onGuardar }: { inicial: V
         <Input label={<>{t('sd_cfg.chg_name')}*</>} id="rel-name" aria-label={t('sd_cfg.chg_name')} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
         <Input label={t('sd_cfg.chg_version')} id="rel-version" aria-label={t('sd_cfg.chg_version')} value={f.version} onChange={e => setF({ ...f, version: e.target.value })} />
       </div>
-      <div className="u-grid2-10">
+      <div className="ui-rejilla-campos">
         <DateInput label={t('sd_cfg.chg_planned_date')} id="rel-date" aria-label={t('sd_cfg.chg_planned_date')} withTime value={f.date} onChange={e => setF({ ...f, date: e.target.value })} />
         <Select label={t('sd_cfg.chg_status')} placeholder={false} id="rel-status" aria-label={t('sd_cfg.chg_status')} value={f.status} onChange={e => setF({ ...f, status: e.target.value })}>
             {ESTADOS_VERSION.map(s => <option key={s} value={s}>{t(`sd_cfg.chg_rel_${s}`)}</option>)}

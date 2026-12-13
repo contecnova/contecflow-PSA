@@ -354,105 +354,80 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
 
       {/* ── MODO EDICIÓN ── */}
       {tab === 'detail' && isEditing && (
-        <div className="tsk-tab-panel tsk-edit-grid">
+        <>
+        <div className="ui-rejilla-campos">
 
           {/* Título */}
-          <div className="u-col-full">
-            <Input label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />
-            {msg('title')}
-          </div>
+          <Input className="ui-rejilla-campos__ancho" error={campos.de('title')} label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />
 
           {/* Estado + Prioridad */}
-          <div>
-            <Select label={t('common.status')} placeholder={false} id={`${idCampo}-2`} value={form.status} onChange={set('status')}>
-              {statusOptions.map(o => (
-                <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
-              ))}
-            </Select>
-            {msg('status')}
-          </div>
-          <div>
-            <Select label={t('common.priority')} placeholder={false} id={`${idCampo}-3`} value={form.priority} onChange={set('priority')}>
-              <option value="low">{t('tasks.priority_low')}</option>
-              <option value="medium">{t('tasks.priority_medium')}</option>
-              <option value="high">{t('tasks.priority_high')}</option>
-              <option value="critical">{t('tasks.priority_critical')}</option>
-            </Select>
-            {msg('priority')}
-          </div>
+          <Select error={campos.de('status')} label={t('common.status')} placeholder={false} id={`${idCampo}-2`} value={form.status} onChange={set('status')}>
+            {statusOptions.map(o => (
+              <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
+            ))}
+          </Select>
+          <Select error={campos.de('priority')} label={t('common.priority')} placeholder={false} id={`${idCampo}-3`} value={form.priority} onChange={set('priority')}>
+            <option value="low">{t('tasks.priority_low')}</option>
+            <option value="medium">{t('tasks.priority_medium')}</option>
+            <option value="high">{t('tasks.priority_high')}</option>
+            <option value="critical">{t('tasks.priority_critical')}</option>
+          </Select>
 
           {/* Asignado + botón IA */}
-          <div className="u-col-full">
-            <div className="tsk-label-row">
-              <label id={`${idCampo}-asignado-et`} htmlFor={`${idCampo}-asignado`} className="uiinde-estiloetiqueta">{t('tasks.assignee')}</label>
-              <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
-                {t('tasks.ai_suggest')}
-              </Button>
-            </div>
-            <Select suelto placeholder={false} id={`${idCampo}-asignado`} value={form.assignee_id} onChange={e => asignar('assignee_id', e.target.value)} className="tsk-input">
-              <option value="">{t('tasks.no_assignee')}</option>
-              {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-            </Select>
-            {msg('assignee_id')}
-            {(semSuggestion || semEffort) && !semSuggestion?.error && (
-              <div className="tsk-ai" role="status">
-                <div>
-                  <div className="tsk-ai-title">{t('tasks.ai_analysis')}</div>
-                  <div className="tsk-ai-items">
-                    {semSuggestion?.suggested_user_name && (
-                      <div>
-                        <div className="u-text2-2xs">{t('tasks.ai_person_label')}</div>
-                        <div className="u-base-700">{semSuggestion.suggested_user_name} <span className="tsk-ai-note">{Math.round((semSuggestion.confidence||0)*100)}%</span></div>
-                      </div>
-                    )}
-                    {semEffort && (
-                      <div>
-                        <div className="u-text2-2xs">{t('tasks.ai_effort_label')}</div>
-                        <div className="tsk-ai-value tsk-ai-value--warning">{fmtNumber(semEffort.base_hours, 1)}h <span className={`tsk-ai-cx tsk-cx--${semEffort.complexity}`}>{nombreDeComplejidad(t, semEffort.complexity)}</span></div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <div className="u-row-6">
-                  <Button size="sm" onClick={acceptSuggestion}>{t('tasks.ai_apply')}</Button>
-                  <IconButton variante="caja" onClick={() => { setSemSuggestion(null); setSemEffort(null) }} ariaLabel={t('tasks.descartar_sugerencia')}><X aria-hidden /></IconButton>
+          <Select error={campos.de('assignee_id')} label={t('tasks.assignee')} placeholder={false} id={`${idCampo}-asignado`} value={form.assignee_id} onChange={e => asignar('assignee_id', e.target.value)}>
+            <option value="">{t('tasks.no_assignee')}</option>
+            {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+          </Select>
+          <div className="ui-rejilla-campos__ancho">
+            <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
+              {t('tasks.ai_suggest')}
+            </Button>
+          </div>
+          {(semSuggestion || semEffort) && !semSuggestion?.error && (
+            <div className="ui-rejilla-campos__ancho tsk-ai" role="status">
+              <div>
+                <div className="tsk-ai-title">{t('tasks.ai_analysis')}</div>
+                <div className="tsk-ai-items">
+                  {semSuggestion?.suggested_user_name && (
+                    <div>
+                      <div className="u-text2-2xs">{t('tasks.ai_person_label')}</div>
+                      <div className="u-base-700">{semSuggestion.suggested_user_name} <span className="tsk-ai-note">{Math.round((semSuggestion.confidence||0)*100)}%</span></div>
+                    </div>
+                  )}
+                  {semEffort && (
+                    <div>
+                      <div className="u-text2-2xs">{t('tasks.ai_effort_label')}</div>
+                      <div className="tsk-ai-value tsk-ai-value--warning">{fmtNumber(semEffort.base_hours, 1)}h <span className={`tsk-ai-cx tsk-cx--${semEffort.complexity}`}>{nombreDeComplejidad(t, semEffort.complexity)}</span></div>
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
-          </div>
+              <div className="u-row-6">
+                <Button size="sm" onClick={acceptSuggestion}>{t('tasks.ai_apply')}</Button>
+                <IconButton variante="caja" onClick={() => { setSemSuggestion(null); setSemEffort(null) }} ariaLabel={t('tasks.descartar_sugerencia')}><X aria-hidden /></IconButton>
+              </div>
+            </div>
+          )}
+
 
           {/* Externalizar a un proveedor de outsourcing (excluyente con el asignado) */}
           <ExternalizarTarea projectId={task.project_id} supplierId={form.supplier_id} paqueteId={form.supplier_work_package_id}
             nombreActual={task.supplier_name} onChange={asignar} idBase={idCampo} claseEtiqueta="tsk-label" claseControl="tsk-input" error={msg} />
 
-          <div>
-            <Select label={t('tasks.issue_type')} placeholder={false} id={`${idCampo}-tipo`} value={form.issue_type} onChange={set('issue_type')}>
-              <option value="">—</option>
-              {issueTypes.map(it => (
-                <option key={it.id} value={it.value}>{it.icon} {it.name}</option>
-              ))}
-            </Select>
-            {msg('issue_type')}
-          </div>
+          <Select error={campos.de('issue_type')} label={t('tasks.issue_type')} placeholder={false} id={`${idCampo}-tipo`} value={form.issue_type} onChange={set('issue_type')}>
+            <option value="">—</option>
+            {issueTypes.map(it => (
+              <option key={it.id} value={it.value}>{it.icon} {it.name}</option>
+            ))}
+          </Select>
 
           {/* Horas + Fechas */}
-          <div>
-            <Input label={t('tasks.estimated_hours')} id={`${idCampo}-horas`} type="number" value={form.estimated_hours} onChange={set('estimated_hours')} placeholder={t('tasks.estimated_hours')} min="0" step="0.5" />
-            {msg('estimated_hours')}
-          </div>
-          <div className="tsk-dates">
-            <div>
-              <DateInput label={t('tasks.date_start')} id={`${idCampo}-4`} value={form.start_date} onChange={set('start_date')} />
-              {msg('start_date')}
-            </div>
-            <div>
-              <DateInput label={t('tasks.due_date')} id={`${idCampo}-5`} value={form.due_date} onChange={set('due_date')} />
-              {msg('due_date')}
-            </div>
-          </div>
+          <Input error={campos.de('estimated_hours')} label={t('tasks.estimated_hours')} id={`${idCampo}-horas`} type="number" value={form.estimated_hours} onChange={set('estimated_hours')} placeholder={t('tasks.estimated_hours')} min="0" step="0.5" />
+          <DateInput error={campos.de('start_date')} label={t('tasks.date_start')} id={`${idCampo}-4`} value={form.start_date} onChange={set('start_date')} />
+          <DateInput error={campos.de('due_date')} label={t('tasks.due_date')} id={`${idCampo}-5`} value={form.due_date} onChange={set('due_date')} />
 
           {/* Descripción */}
-          <div className="u-col-full">
+          <div className="ui-field ui-rejilla-campos__ancho">
             <label id={`${idCampo}-descripcion-et`} htmlFor={`${idCampo}-descripcion`} className="uiinde-estiloetiqueta">{t('common.description')} <span className="tsk-label-hint">{t('tasks.description_hint')}</span></label>
             <AIInlineEditor inputId={`${idCampo}-descripcion`} value={form.description} onChange={val => set('description')({ target: { value: val } })} rows={4} style={ESTILO_EDITOR_DETALLE} />
             {msg('description')}
@@ -460,74 +435,65 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
 
           {/* Motivo bloqueo */}
           {form.status === 'blocked' && (
-            <div className="u-col-full">
-              <Input label={t('tasks.blocked_reason')} id={`${idCampo}-6`} value={form.blocked_reason} onChange={set('blocked_reason')} placeholder={t('tasks.blocked_reason_placeholder')} />
-              {msg('blocked_reason')}
-            </div>
+            <Input className="ui-rejilla-campos__ancho" error={campos.de('blocked_reason')} label={t('tasks.blocked_reason')} id={`${idCampo}-6`} value={form.blocked_reason} onChange={set('blocked_reason')} placeholder={t('tasks.blocked_reason_placeholder')} />
           )}
 
           {/* Tags */}
-          <div className="u-col-full">
-            <Input label={t('tasks.tags_label')} id={`${idCampo}-7`} value={form.tags} onChange={set('tags')} placeholder={t('tasks.tags_placeholder')} />
-            {msg('tags')}
-          </div>
+          <Input className="ui-rejilla-campos__ancho" error={campos.de('tags')} label={t('tasks.tags_label')} id={`${idCampo}-7`} value={form.tags} onChange={set('tags')} placeholder={t('tasks.tags_placeholder')} />
 
           {/* Campos personalizados */}
-          {customFields.length > 0 && (
-            <div className="tsk-span-full-top">
-              <div className="tsk-label tsk-label--mb10">{t('tasks.custom_fields_label')}</div>
-              <div className="u-grid2-12">
-                {customFields.map(f => (
-                  <div key={f.id} className={(f.field_type === 'text' || f.field_type === 'url') ? 'u-col-full' : undefined}>
-                    {/* 24-11-2026 (campos al kit): la etiqueta es la prop `label` del control del kit. */}
-                    {f.field_type === 'select' ? (
-                      <Select label={etiquetaDeCampo(f)} placeholder={false} value={customValues[f.id] ?? ''} onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}>
-                        <option value="">{t('tasks.select_option')}</option>
-                        {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-                      </Select>
-                    ) : f.field_type === 'boolean' ? (
-                      <Checkbox label={etiquetaDeCampo(f)} checked={customValues[f.id] === 'true'} onChange={m => setCustomValues(v => ({ ...v, [f.id]: m ? 'true' : 'false' }))} />
-                    ) : f.field_type === 'date' ? (
-                      <DateInput label={etiquetaDeCampo(f)}
-                        value={String(customValues[f.id] ?? '')}
-                        onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-                      />
-                    ) : (
-                      <Input label={etiquetaDeCampo(f)}
-                        type={f.field_type === 'number' ? 'number' : f.field_type === 'url' ? 'url' : 'text'}
-                        value={customValues[f.id] ?? ''}
-                        onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-                      />
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {customFields.length > 0 && <div className="ui-rejilla-campos__ancho tsk-label">{t('tasks.custom_fields_label')}</div>}
+          {customFields.map(f => {
+            const ancho = (f.field_type === 'text' || f.field_type === 'url') ? 'ui-rejilla-campos__ancho' : undefined
+            // 24-11-2026 (campos al kit): la etiqueta es la prop `label` del control del kit.
+            if (f.field_type === 'select') return (
+              <Select key={f.id} label={etiquetaDeCampo(f)} placeholder={false} value={customValues[f.id] ?? ''} onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}>
+                <option value="">{t('tasks.select_option')}</option>
+                {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
+              </Select>
+            )
+            if (f.field_type === 'boolean') return (
+              <Checkbox key={f.id} label={etiquetaDeCampo(f)} checked={customValues[f.id] === 'true'} onChange={m => setCustomValues(v => ({ ...v, [f.id]: m ? 'true' : 'false' }))} />
+            )
+            if (f.field_type === 'date') return (
+              <DateInput key={f.id} label={etiquetaDeCampo(f)}
+                value={String(customValues[f.id] ?? '')}
+                onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
+              />
+            )
+            return (
+              <Input key={f.id} className={ancho} label={etiquetaDeCampo(f)}
+                type={f.field_type === 'number' ? 'number' : f.field_type === 'url' ? 'url' : 'text'}
+                value={customValues[f.id] ?? ''}
+                onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
+              />
+            )
+          })}
 
-          {/* Info solo lectura */}
-          <div className="tsk-readonly">
-            <span><Clock size={14} aria-hidden />{t('tasks.real_hours')}: <strong className="u-text1">{fmtNumber(task.real_hours ?? 0, 1)}h</strong></span>
-            <span><CalendarClock size={14} aria-hidden />{t('tasks.created_label')}: <strong className="u-text1">{fmtDate(task.created_at)}</strong></span>
-            {task.completed_at && <span><CheckCircle2 size={14} aria-hidden />{t('tasks.completed_label')}: <strong className="u-success">{fmtDate(task.completed_at)}</strong></span>}
-          </div>
+        </div>
+        {/* Info solo lectura */}
+        <div className="tsk-readonly">
+          <span><Clock size={14} aria-hidden />{t('tasks.real_hours')}: <strong className="u-text1">{fmtNumber(task.real_hours ?? 0, 1)}h</strong></span>
+          <span><CalendarClock size={14} aria-hidden />{t('tasks.created_label')}: <strong className="u-text1">{fmtDate(task.created_at)}</strong></span>
+          {task.completed_at && <span><CheckCircle2 size={14} aria-hidden />{t('tasks.completed_label')}: <strong className="u-success">{fmtDate(task.completed_at)}</strong></span>}
+        </div>
 
-          {/* Acciones edición */}
-          <div className="tsk-edit-actions">
-            {/* Borrar exige admin o pm en el servidor (revisión 2026-11) */}
-            {puedeBorrar ? (
-            <Button variant="ghost" className="tsk-borrar" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
-              {deleting ? t('tasks.deleting') : t('common.delete')}
+        {/* Acciones edición */}
+        <div className="tsk-edit-actions">
+          {/* Borrar exige admin o pm en el servidor (revisión 2026-11) */}
+          {puedeBorrar ? (
+          <Button variant="ghost" className="tsk-borrar" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
+            {deleting ? t('tasks.deleting') : t('common.delete')}
+          </Button>
+          ) : <span />}
+          <div className="u-row-8">
+            <Button variant="secondary" onClick={cancelEdit}>{t('common.cancel')}</Button>
+            <Button icon={<Save />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
+              {saving ? t('common.saving') : t('tasks.save_changes')}
             </Button>
-            ) : <span />}
-            <div className="u-row-8">
-              <Button variant="secondary" onClick={cancelEdit}>{t('common.cancel')}</Button>
-              <Button icon={<Save />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
-                {saving ? t('common.saving') : t('tasks.save_changes')}
-              </Button>
-            </div>
           </div>
         </div>
+        </>
       )}
 
       {/* ── HISTORIAL de movimientos (revisión 2026-11: lo enseñaba la pantalla Kanban) ── */}

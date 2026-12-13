@@ -367,9 +367,9 @@ interface PortalFieldProps {
 
 export function PortalField({ label, hint, required, error, children }: PortalFieldProps) {
   return (
-    <div className="portui-stack-3">
+    <div className="ui-form-field">
       {label && (
-        <label className="portui-txt-5">
+        <label className="ui-form-field-etiqueta">
           {label}{required && <span className="u-danger"> *</span>}
         </label>
       )}

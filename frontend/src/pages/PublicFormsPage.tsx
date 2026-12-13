@@ -115,7 +115,7 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
         <div className="ui-field">
           <Textarea label={t('public_forms.description_label')} id={`${idCampo}-2`} value={f.description} onChange={set('description')} rows={2} />{msgB('description')}
         </div>
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <div className="ui-field">
             <Select label={t('public_forms.type_label')} placeholder={false} id={`${idCampo}-3`} value={f.form_type} onChange={set('form_type')} disabled={isEdit}>
               <option value="ticket">{t('public_forms.type_ticket')}</option>

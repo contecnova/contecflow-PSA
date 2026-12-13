@@ -107,7 +107,7 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
         {!result ? (
           <>
             <Input label={t('sprint_planning.plan_name')} id={`${idCampo}-1`} value={form.name} onChange={e => set('name')(e.target.value)} placeholder={traducir('sprintplanning.nombre_del_plan')} />
-            <div className="u-grid2-12">
+            <div className="ui-rejilla-campos">
               <Input label={t('sprint_planning.team_capacity_sp')} id={`${idCampo}-2`} type="number" value={form.team_capacity} onChange={e => set('team_capacity')(+e.target.value)} min={1} />
               <Select label={t('sprint_planning.sprint_optional')} placeholder={false} id={`${idCampo}-3`} value={form.sprint_id} onChange={e => set('sprint_id')(e.target.value)}>
                   <option value="">{t('sprint_planning.no_specific_sprint')}</option>

@@ -113,7 +113,6 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
     validation.clearFieldError(k)
   }
   const camposB = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: (d: DatosValidos<typeof esquema>) => isEdit ? licensesApi.update(license.id, d) : licensesApi.create(d),
@@ -129,97 +128,48 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
 
   return (
     <Modal open onClose={onClose} title={isEdit ? t('alm.licenses_modal_edit') : t('alm.licenses_modal_new')} size="lg">
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={<>{t('alm.licenses_label_name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={s('name')} aria-invalid={!!validation.errors.name} placeholder={t('alm.licenses_placeholder_name')} />{msgB('name')}
-          {validation.errors.name && <p className="u-field-error">{validation.errors.name}</p>}
-        </div>
-        <div><Input label={t('alm.licenses_label_product')} id={`${idCampo}-2`} value={form.product_name} onChange={s('product_name')} placeholder={t('alm.licenses_placeholder_product')} />{msgB('product_name')}</div>
-        <div><Input label={t('alm.licenses_label_edition')} id={`${idCampo}-3`} value={form.edition} onChange={s('edition')} placeholder={t('alm.licenses_placeholder_edition')} />{msgB('edition')}</div>
-        <div><Input label={t('alm.licenses_label_version')} id={`${idCampo}-4`} value={form.version} onChange={s('version')} placeholder={t('alm.licenses_placeholder_version')} />{msgB('version')}</div>
-        <div>
-          <Select label={t('alm.licenses_label_type')} placeholder={false} id={`${idCampo}-5`} value={form.type} onChange={s('type')}>
-            {Object.keys(LICENSE_TYPES).map(k => <option key={k} value={k}>{t(`alm.license_type_${k}`)}</option>)}
-          </Select>{msgB('type')}
-        </div>
-        <div>
-          <Select label={t('alm.metric')} placeholder={false} id={`${idCampo}-metric`} value={form.metric} onChange={s('metric')}>
-            {METRICAS.map(k => <option key={k} value={k}>{t(`alm.metric_${k}`)}</option>)}
-          </Select>{msgB('metric')}
-          <p className="alm-hint">{t(`alm.metric_${form.metric}_hint`)}</p>
-        </div>
-        <div>
-          <Input label={t('alm.tier')} id={`${idCampo}-tier`} value={form.tier} onChange={s('tier')} placeholder={t('alm.tier_placeholder')} />{msgB('tier')}
-        </div>
-        <div>
-          <Input label={t('alm.tier_rank')} id={`${idCampo}-tierrank`} type="number" min={0} value={form.tier_rank} onChange={s('tier_rank')} />{msgB('tier_rank')}
-          <p className="alm-hint">{t('alm.tier_rank_hint')}</p>
-        </div>
-        <div>
-          <Input label={t('alm.sku')} id={`${idCampo}-sku`} value={form.sku} onChange={s('sku')} />{msgB('sku')}
-        </div>
-        <div>
-          <Select label={t('alm.licenses_label_platform')} placeholder={false} id={`${idCampo}-6`} value={form.platform} onChange={s('platform')}>
-            {[['any',t('alm.licenses_platform_all')],['windows','Windows'],['mac','macOS'],['linux','Linux'],['web',t('alm.licenses_platform_web')],['mobile',t('alm.licenses_platform_mobile')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>{msgB('platform')}
-        </div>
-        <div>
-          <Select label={t('alm.licenses_label_vendor')} placeholder={false} id={`${idCampo}-7`} value={form.vendor_id} onChange={s('vendor_id')}>
-            <option value="">{t('alm.licenses_none_vendor')}</option>
-            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>{msgB('vendor_id')}
-        </div>
-        <div>
-          <Select label={t('alm.licenses_label_contract')} placeholder={false} id={`${idCampo}-8`} value={form.contract_id} onChange={s('contract_id')}>
-            <option value="">{t('alm.licenses_none_contract')}</option>
-            {contracts.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </Select>{msgB('contract_id')}
-        </div>
-        <div>
-          <Input label={t('alm.licenses_label_total_seats')} id={`${idCampo}-9`} type="number" value={form.total_seats} onChange={s('total_seats')} aria-invalid={!!validation.errors.total_seats} placeholder={t('alm.licenses_placeholder_seats')} />{msgB('total_seats')}
-          {validation.errors.total_seats && <p className="u-field-error">{validation.errors.total_seats}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.contracts_label_annual_cost')} id={`${idCampo}-10`} type="number" value={form.annual_cost} onChange={s('annual_cost')} aria-invalid={!!validation.errors.annual_cost} />{msgB('annual_cost')}
-          {validation.errors.annual_cost && <p className="u-field-error">{validation.errors.annual_cost}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.assets_label_purchase_price')} id={`${idCampo}-11`} type="number" value={form.purchase_price} onChange={s('purchase_price')} aria-invalid={!!validation.errors.purchase_price} />{msgB('purchase_price')}
-          {validation.errors.purchase_price && <p className="u-field-error">{validation.errors.purchase_price}</p>}
-        </div>
-        <div>
-          <Select label={t('alm.licenses_label_cost_center')} placeholder={false} id={`${idCampo}-12`} value={form.cost_center_id} onChange={s('cost_center_id')}>
-            <option value="">{t('alm.licenses_none_cost_center')}</option>
-            {costCenters.map(c => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
-          </Select>{msgB('cost_center_id')}
-        </div>
-        <div><DateInput label={t('alm.licenses_label_purchase_date')} id={`${idCampo}-13`} value={form.purchase_date} onChange={s('purchase_date')} aria-invalid={!!validation.errors.purchase_date} />{msgB('purchase_date')}</div>
-        <div>
-          <DateInput label={t('alm.licenses_label_expiry_date')} id={`${idCampo}-14`} value={form.expiry_date} onChange={s('expiry_date')} aria-invalid={!!validation.errors.expiry_date} />{msgB('expiry_date')}
-          {validation.errors.expiry_date && <p className="u-field-error">{validation.errors.expiry_date}</p>}
-        </div>
-        <div>
-          <Select label={t('alm.licenses_label_environment')} placeholder={false} id={`${idCampo}-15`} value={form.environment} onChange={s('environment')}>
-            {[['all',t('alm.licenses_env_all')],['prod',t('alm.licenses_env_production')],['staging',t('alm.licenses_env_staging')],['dev',t('alm.licenses_env_dev')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>{msgB('environment')}
-        </div>
-        <div>
-          <Input label={t('alm.amortization_months')} id={`${idCampo}-amort`} type="number" min={1} value={form.amortization_months} onChange={s('amortization_months')} />{msgB('amortization_months')}
-          <p className="alm-hint">{t('alm.amortization_months_hint')}</p>
-        </div>
-        <div className="alm-check-row">
-          <Checkbox id={`${idCampo}-compliance`} checked={form.is_compliance_req} onChange={(_, e) => setForm(f => ({ ...f, is_compliance_req: e.target.checked }))} />
-          <label htmlFor={`${idCampo}-compliance`} className="alm-check-label">{t('alm.licenses_requires_compliance')}</label>
-        </div>
-        <div className="alm-check-row">
-          <Checkbox id={`${idCampo}-rebill`} checked={form.rebillable} onChange={(_, e) => setForm(f => ({ ...f, rebillable: e.target.checked }))} />
-          <label htmlFor={`${idCampo}-rebill`} className="alm-check-label">{t('alm.rebillable_default')}</label>
-        </div>
-        <div className="u-col-full">
-          <Input label={t('alm.licenses_label_key')} id={`${idCampo}-16`} value={form.license_key} onChange={s('license_key')} autoComplete="off" placeholder={license?.has_key ? t('alm.key_keep', { hint: license.license_key_hint ?? '' }) : t('alm.licenses_placeholder_key')} inputClassName="ds-codigo ds-campo-codigo" />{msgB('license_key')}
-          <p className="alm-hint">{t('alm.key_encrypted_hint')}</p>
-        </div>
-        <div className="u-col-full"><Textarea label={t('alm.contracts_label_notes')} id={`${idCampo}-17`} value={form.notes} onChange={s('notes')} rows={3} />{msgB('notes')}</div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={camposB.de('name') ?? validation.errors.name} label={<>{t('alm.licenses_label_name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={s('name')} placeholder={t('alm.licenses_placeholder_name')} />
+        <Input error={camposB.de('product_name')} label={t('alm.licenses_label_product')} id={`${idCampo}-2`} value={form.product_name} onChange={s('product_name')} placeholder={t('alm.licenses_placeholder_product')} />
+        <Input error={camposB.de('edition')} label={t('alm.licenses_label_edition')} id={`${idCampo}-3`} value={form.edition} onChange={s('edition')} placeholder={t('alm.licenses_placeholder_edition')} />
+        <Input error={camposB.de('version')} label={t('alm.licenses_label_version')} id={`${idCampo}-4`} value={form.version} onChange={s('version')} placeholder={t('alm.licenses_placeholder_version')} />
+        <Select error={camposB.de('type')} label={t('alm.licenses_label_type')} placeholder={false} id={`${idCampo}-5`} value={form.type} onChange={s('type')}>
+          {Object.keys(LICENSE_TYPES).map(k => <option key={k} value={k}>{t(`alm.license_type_${k}`)}</option>)}
+        </Select>
+        <Select error={camposB.de('metric')} hint={t(`alm.metric_${form.metric}_hint`)} label={t('alm.metric')} placeholder={false} id={`${idCampo}-metric`} value={form.metric} onChange={s('metric')}>
+          {METRICAS.map(k => <option key={k} value={k}>{t(`alm.metric_${k}`)}</option>)}
+        </Select>
+        <Input error={camposB.de('tier')} label={t('alm.tier')} id={`${idCampo}-tier`} value={form.tier} onChange={s('tier')} placeholder={t('alm.tier_placeholder')} />
+        <Input error={camposB.de('tier_rank')} hint={t('alm.tier_rank_hint')} label={t('alm.tier_rank')} id={`${idCampo}-tierrank`} type="number" min={0} value={form.tier_rank} onChange={s('tier_rank')} />
+        <Input error={camposB.de('sku')} label={t('alm.sku')} id={`${idCampo}-sku`} value={form.sku} onChange={s('sku')} />
+        <Select error={camposB.de('platform')} label={t('alm.licenses_label_platform')} placeholder={false} id={`${idCampo}-6`} value={form.platform} onChange={s('platform')}>
+          {[['any',t('alm.licenses_platform_all')],['windows','Windows'],['mac','macOS'],['linux','Linux'],['web',t('alm.licenses_platform_web')],['mobile',t('alm.licenses_platform_mobile')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
+        </Select>
+        <Select error={camposB.de('vendor_id')} label={t('alm.licenses_label_vendor')} placeholder={false} id={`${idCampo}-7`} value={form.vendor_id} onChange={s('vendor_id')}>
+          <option value="">{t('alm.licenses_none_vendor')}</option>
+          {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </Select>
+        <Select error={camposB.de('contract_id')} label={t('alm.licenses_label_contract')} placeholder={false} id={`${idCampo}-8`} value={form.contract_id} onChange={s('contract_id')}>
+          <option value="">{t('alm.licenses_none_contract')}</option>
+          {contracts.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+        </Select>
+        <Input error={camposB.de('total_seats') ?? validation.errors.total_seats} label={t('alm.licenses_label_total_seats')} id={`${idCampo}-9`} type="number" value={form.total_seats} onChange={s('total_seats')} placeholder={t('alm.licenses_placeholder_seats')} />
+        <Input error={camposB.de('annual_cost') ?? validation.errors.annual_cost} label={t('alm.contracts_label_annual_cost')} id={`${idCampo}-10`} type="number" value={form.annual_cost} onChange={s('annual_cost')} />
+        <Input error={camposB.de('purchase_price') ?? validation.errors.purchase_price} label={t('alm.assets_label_purchase_price')} id={`${idCampo}-11`} type="number" value={form.purchase_price} onChange={s('purchase_price')} />
+        <Select error={camposB.de('cost_center_id')} label={t('alm.licenses_label_cost_center')} placeholder={false} id={`${idCampo}-12`} value={form.cost_center_id} onChange={s('cost_center_id')}>
+          <option value="">{t('alm.licenses_none_cost_center')}</option>
+          {costCenters.map(c => <option key={c.id} value={c.id}>{c.code} — {c.name}</option>)}
+        </Select>
+        <DateInput error={camposB.de('purchase_date')} label={t('alm.licenses_label_purchase_date')} id={`${idCampo}-13`} value={form.purchase_date} onChange={s('purchase_date')} />
+        <DateInput error={camposB.de('expiry_date') ?? validation.errors.expiry_date} label={t('alm.licenses_label_expiry_date')} id={`${idCampo}-14`} value={form.expiry_date} onChange={s('expiry_date')} />
+        <Select error={camposB.de('environment')} label={t('alm.licenses_label_environment')} placeholder={false} id={`${idCampo}-15`} value={form.environment} onChange={s('environment')}>
+          {[['all',t('alm.licenses_env_all')],['prod',t('alm.licenses_env_production')],['staging',t('alm.licenses_env_staging')],['dev',t('alm.licenses_env_dev')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
+        </Select>
+        <Input error={camposB.de('amortization_months')} hint={t('alm.amortization_months_hint')} label={t('alm.amortization_months')} id={`${idCampo}-amort`} type="number" min={1} value={form.amortization_months} onChange={s('amortization_months')} />
+        <Checkbox label={t('alm.licenses_requires_compliance')} id={`${idCampo}-compliance`} checked={form.is_compliance_req} onChange={(_, e) => setForm(f => ({ ...f, is_compliance_req: e.target.checked }))} />
+        <Checkbox label={t('alm.rebillable_default')} id={`${idCampo}-rebill`} checked={form.rebillable} onChange={(_, e) => setForm(f => ({ ...f, rebillable: e.target.checked }))} />
+        <Input className="ui-rejilla-campos__ancho" error={camposB.de('license_key')} hint={t('alm.key_encrypted_hint')} label={t('alm.licenses_label_key')} id={`${idCampo}-16`} value={form.license_key} onChange={s('license_key')} autoComplete="off" placeholder={license?.has_key ? t('alm.key_keep', { hint: license.license_key_hint ?? '' }) : t('alm.licenses_placeholder_key')} inputClassName="ds-codigo ds-campo-codigo" />
+        <Textarea className="ui-rejilla-campos__ancho" error={camposB.de('notes')} label={t('alm.contracts_label_notes')} id={`${idCampo}-17`} value={form.notes} onChange={s('notes')} rows={3} />
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>

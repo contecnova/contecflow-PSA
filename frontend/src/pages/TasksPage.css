@@ -120,7 +120,6 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 }
 
 /* ── Formularios (panel y alta) ── */
-.tsk-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
 .tsk-input {
   width: 100%; background: var(--surface-3); border: 1px solid var(--surface-4); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
   color: var(--text-1); font-size: var(--text-base); outline: none; font-family: inherit; box-sizing: border-box;
@@ -133,9 +132,7 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 }
 .tsk-label--lg { margin-bottom: var(--space-1-5); }
 .tsk-label--flush { margin-bottom: 0; }
-.tsk-label--mb10 { margin-bottom: var(--space-3); }
 .tsk-label-hint { font-size: var(--text-2xs); color: var(--text-2); font-weight: 400; }
-.tsk-label-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-1); }
 .tsk-label-row--lg { margin-bottom: var(--space-1-5); }
 .tsk-ai {
   margin-top: var(--space-2); padding: var(--space-3) var(--space-4); background: var(--purple-bg); border: 1px solid var(--purple-border); border-radius: var(--radius-md);
@@ -153,14 +150,12 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 .tsk-ai-cx { font-size: var(--text-xs); }
 .tsk-ai--modal .tsk-ai-cx { margin-left: var(--space-1-5); }
 .tsk-ai-reason { font-size: var(--text-xs); color: var(--text-2); margin-top: var(--space-1); }
-.tsk-dates { grid-column: 1/-1; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
-.tsk-span-full-top { grid-column: 1/-1; border-top: 1px solid var(--surface-4); padding-top: var(--space-4); }
 .tsk-readonly {
   grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface-1);
   border-radius: var(--radius-md); font-size: var(--text-sm); color: var(--text-2);
 }
 .tsk-readonly > span { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.tsk-edit-actions { grid-column: 1/-1; display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-1); }
+.tsk-edit-actions { display: flex; justify-content: space-between; align-items: center; margin-top: var(--space-1); }
 
 /* ── Comentarios ── */
 .tsk-comments { margin-bottom: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }

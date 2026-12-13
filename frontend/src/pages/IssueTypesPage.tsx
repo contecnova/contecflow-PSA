@@ -74,16 +74,12 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
   return (
     <Modal open onClose={onClose} title={isEdit ? t('issue_types.edit_modal_title') : t('issue_types.new_modal_title')}>
       <div className="u-stack-14">
-        <div className="u-grid2-12">
-          <div>
-            <Input label={t('issue_types.name')} id={`${idCampo}-1`} value={form.name} onChange={e => {
-              const n = e.target.value
-              setForm(f => ({...f, name:n, value: isEdit ? f.value : autoValue(n)}))
-            }} />{msg('name')}
-          </div>
-          <div>
-            <Input label={t('issue_types.value_internal')} id={`${idCampo}-2`} value={form.value} onChange={e => set('value')(e.target.value)} disabled={isEdit} inputClassName="ds-codigo" />{msg('value')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('name')} label={t('issue_types.name')} id={`${idCampo}-1`} value={form.name} onChange={e => {
+            const n = e.target.value
+            setForm(f => ({...f, name:n, value: isEdit ? f.value : autoValue(n)}))
+          }} />
+          <Input error={campos.de('value')} label={t('issue_types.value_internal')} id={`${idCampo}-2`} value={form.value} onChange={e => set('value')(e.target.value)} disabled={isEdit} inputClassName="ds-codigo" />
         </div>
         <div className="ityp-grid">
           <div>

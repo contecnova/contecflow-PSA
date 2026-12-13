@@ -11,6 +11,9 @@
 // Tercera regla (13-12-2026): tampoco hay campos «a mano» que sustituyan a la rejilla: ni un `<label className="xxx-field">`
 // propio en un .tsx (ChatAdminPage tenía `Field`/`.cadm-field`) ni una fila flex con hijos `.ui-field` dimensionados con
 // `flex:` (`.prv-tramo`). Un botón de fila junto a campos con etiqueta va en `.ui-rejilla-campos__accion` (kit).
+// Cuarta regla (13-12-2026): tampoco hay campos de formulario dentro de las utilidades de columnas fijas `u-grid2-*` /
+// `u-grid3-*` (`<div className="u-grid2-14">` con `Input`/`Select`/… dentro): son 2 columnas sin móvil ni alineación de
+// etiquetas, ayudas y errores. Los campos van en `ui-rejilla-campos`; `u-grid2-*` queda para tarjetas, KPI y datos.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -87,7 +90,59 @@ function rejillasFijasDeFormulario(css: string): string[] {
     .filter(sel => NOMBRE_DE_FORMULARIO.test(sel))
 }
 
+/** Componentes que son campos de formulario (o su envoltorio). */
+const CAMPO_DE_FORMULARIO = /<(Input|Select|Textarea|DateInput|CampoFecha|FormField|Checkbox|Switch|Segmentado|GrupoDeOpciones|ClientSelect|UserSelect|ProjectSelect|PortalField|PortalInput|PortalSelect|PortalTextarea)\b/
+const UTILIDAD_DE_COLUMNAS = /<div\s+className="[^"]*\bu-grid[23]-\d+\b[^"]*"/
+
+/** Contenedores `u-gridN-NN` de un .tsx cuyo contenido incluye un campo de formulario (línea de apertura). */
+function columnasFijasConCampos(tsx: string): string[] {
+  const lineas = tsx.replace(/\r\n/g, '\n').split('\n')
+  const malas: string[] = []
+  lineas.forEach((linea, i) => {
+    if (!UTILIDAD_DE_COLUMNAS.test(linea)) return
+    let profundidad = 0
+    let fin = i
+    for (; fin < lineas.length; fin++) {
+      profundidad += (lineas[fin].match(/<div[\s>]/g) || []).length - (lineas[fin].match(/<\/div>/g) || []).length
+      if (profundidad <= 0) break
+    }
+    if (CAMPO_DE_FORMULARIO.test(lineas.slice(i, fin + 1).join('\n'))) malas.push(`${i + 1}: ${linea.trim().slice(0, 60)}`)
+  })
+  return malas
+}
+
 describe('rejillas de formulario: la del kit', () => {
+  it('detecta campos dentro de columnas fijas `u-grid2-*` (sin falsos positivos)', () => {
+    expect(columnasFijasConCampos(`
+      <div className="u-grid2-14">
+        <div className="u-col-full"><Input label="a" /></div>
+      </div>
+      <div className="u-grid2-12">
+        <div><KpiCard label="a" /></div>
+        <div className="ds-card"><span>dato</span></div>
+      </div>
+      <div className="u-grid3-10"><Select label="b"><option /></Select></div>
+      <div className="ui-rejilla-campos"><Input label="c" /></div>
+      <div className="u-grid2-10">
+        <div className="tkd-fact"><div className="tkd-eyebrow">x</div></div>
+      </div>
+      <div className="u-grid2-12">
+        <PortalField label="p"><PortalInput /></PortalField>
+      </div>
+    `).map(x => x.split(':')[0])).toEqual(['2', '9', '14'])
+  })
+
+  it('ningún .tsx mete campos de formulario en `u-grid2-*` / `u-grid3-*` (usa `ui-rejilla-campos`)', () => {
+    const malas: string[] = []
+    for (const f of hojas(RAIZ, [], '.tsx')) {
+      if (f.includes(`${path.sep}__tests__${path.sep}`)) continue
+      for (const m of columnasFijasConCampos(fs.readFileSync(f, 'utf8'))) malas.push(`${path.relative(RAIZ, f).split(path.sep).join('/')}:${m}`)
+    }
+    expect(malas, 'los campos de un formulario van en `<div className="ui-rejilla-campos">` (components/ui/index.css); `u-grid2-*` '
+      + 'es solo para tarjetas, KPI y bloques de datos').toEqual([])
+  })
+
+
   it('detecta rejillas de formulario de columnas fijas (sin falsos positivos)', () => {
     expect(rejillasFijasDeFormulario(`
       .a-form-grid { display: grid; grid-template-columns: 1fr 1fr; }

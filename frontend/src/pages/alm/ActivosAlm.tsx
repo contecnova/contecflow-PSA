@@ -143,7 +143,6 @@ function AssetModal({ asset, vendors, onClose }: { asset: Partial<Asset> | null;
   }
   const showNetwork = ['server','vm','network','desktop'].includes(form.type)
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: (d: DatosValidos<typeof esquema>) => isEdit ? assetsApi.update(asset.id, d) : assetsApi.create(d),
@@ -159,102 +158,59 @@ function AssetModal({ asset, vendors, onClose }: { asset: Partial<Asset> | null;
 
   return (
     <Modal open onClose={onClose} title={isEdit ? t('alm.assets_modal_edit') : t('alm.assets_modal_new')} size="lg">
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={<>{t('alm.assets_label_name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={s('name')} aria-invalid={!!validation.errors.name} placeholder={t('alm.assets_placeholder_name')} />{msg('name')}
-          {validation.errors.name && <p className="u-field-error">{validation.errors.name}</p>}
-        </div>
-        <div>
-          <Select label={t('alm.assets_label_type')} placeholder={false} id={`${idCampo}-2`} value={form.type} onChange={s('type')}>
-            {Object.keys(ASSET_TYPES).map(k => <option key={k} value={k}>{t(`alm.asset_type_${k}`)}</option>)}
-          </Select>{msg('type')}
-        </div>
-        <div>
-          <label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="uiinde-estiloetiqueta">{t('alm.assets_label_status')}</label>
-          {estadoEditable ? (
-            <Select suelto placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={s('status')} className="alm-input">
-              {['ordered', 'available'].map(k => <option key={k} value={k}>{t(`alm.asset_status_${k}`)}</option>)}
-            </Select>
-          ) : (
-            <Input id={`${idCampo}-3`} aria-labelledby={`${idCampo}-et3`} value={t(`alm.asset_status_${form.status}`)} readOnly inputClassName="alm-input" />
-          )}
-          {msg('status')}
-          <p className="alm-hint">{t('alm.status_by_actions_hint')}</p>
-        </div>
-        <div><Input label={t('alm.assets_label_brand')} id={`${idCampo}-4`} value={form.brand} onChange={s('brand')} placeholder={t('alm.assets_placeholder_brand')} />{msg('brand')}</div>
-        <div><Input label={t('alm.assets_label_model')} id={`${idCampo}-5`} value={form.model} onChange={s('model')} />{msg('model')}</div>
-        <div><Input label={t('alm.assets_label_serial')} id={`${idCampo}-6`} value={form.serial_number} onChange={s('serial_number')} />{msg('serial_number')}</div>
-        <div><Input label={t('alm.assets_label_tag')} id={`${idCampo}-7`} value={form.asset_tag} onChange={s('asset_tag')} placeholder={t('alm.assets_placeholder_tag')} />{msg('asset_tag')}</div>
-        <div>
-          <Select label={t('alm.licenses_label_cost_center')} placeholder={false} id={`${idCampo}-cc`} value={form.cost_center_id} onChange={s('cost_center_id')}>
-            <option value="">{t('alm.licenses_none_cost_center')}</option>
-            {costCenters.map(c => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
-          </Select>{msg('cost_center_id')}
-        </div>
-        <div><Input label={t('alm.assets_label_location')} id={`${idCampo}-9`} value={form.location} onChange={s('location')} placeholder={t('alm.assets_placeholder_location')} />{msg('location')}</div>
-        <div>
-          <Select label={t('alm.assets_label_vendor')} placeholder={false} id={`${idCampo}-10`} value={form.vendor_id} onChange={s('vendor_id')}>
-            <option value="">{t('alm.assets_none_vendor')}</option>
-            {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
-          </Select>{msg('vendor_id')}
-        </div>
-        <div>
-          <Select label={t('alm.assets_label_condition')} placeholder={false} id={`${idCampo}-11`} value={form.condition} onChange={s('condition')}>
-            {[['new',t('alm.assets_condition_new')],['good',t('alm.assets_condition_good')],['fair',t('alm.assets_condition_fair')],['poor',t('alm.assets_condition_poor')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>{msg('condition')}
-        </div>
-        <div><DateInput label={t('alm.assets_label_purchase_date')} id={`${idCampo}-12`} value={form.purchase_date} onChange={s('purchase_date')} aria-invalid={!!validation.errors.purchase_date} />{msg('purchase_date')}</div>
-        <div>
-          <Input label={t('alm.assets_label_purchase_price')} id={`${idCampo}-13`} type="number" value={form.purchase_price} onChange={s('purchase_price')} aria-invalid={!!validation.errors.purchase_price} />{msg('purchase_price')}
-          {validation.errors.purchase_price && <p className="u-field-error">{validation.errors.purchase_price}</p>}
-        </div>
-        <div>
-          <DateInput label={t('alm.assets_label_warranty_end')} id={`${idCampo}-14`} value={form.warranty_expiry} onChange={s('warranty_expiry')} aria-invalid={!!validation.errors.warranty_expiry} />{msg('warranty_expiry')}
-          {validation.errors.warranty_expiry && <p className="u-field-error">{validation.errors.warranty_expiry}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.assets_label_depreciation_years')} id={`${idCampo}-15`} type="number" value={form.depreciation_years} onChange={s('depreciation_years')} aria-invalid={!!validation.errors.depreciation_years} />{msg('depreciation_years')}
-          {validation.errors.depreciation_years && <p className="u-field-error">{validation.errors.depreciation_years}</p>}
-        </div>
-        <div>
-          <Input label={t('alm.residual_value')} id={`${idCampo}-res`} type="number" min={0} value={form.residual_value} onChange={s('residual_value')} />{msg('residual_value')}
-        </div>
-        <div>
-          <Input label={t('alm.lease_monthly_cost')} id={`${idCampo}-lease`} type="number" min={0} value={form.lease_monthly_cost} onChange={s('lease_monthly_cost')} />{msg('lease_monthly_cost')}
-        </div>
-        <div className="alm-check-row">
-          <Checkbox id={`${idCampo}-rebill`} checked={form.rebillable} onChange={(_, e) => setForm(f => ({ ...f, rebillable: e.target.checked }))} />
-          <label htmlFor={`${idCampo}-rebill`} className="alm-check-label">{t('alm.rebillable_default')}</label>
-        </div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('name') ?? validation.errors.name} label={<>{t('alm.assets_label_name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={s('name')} placeholder={t('alm.assets_placeholder_name')} />
+        <Select error={campos.de('type')} label={t('alm.assets_label_type')} placeholder={false} id={`${idCampo}-2`} value={form.type} onChange={s('type')}>
+          {Object.keys(ASSET_TYPES).map(k => <option key={k} value={k}>{t(`alm.asset_type_${k}`)}</option>)}
+        </Select>
+        {estadoEditable ? (
+          <Select error={campos.de('status')} hint={t('alm.status_by_actions_hint')} label={t('alm.assets_label_status')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={s('status')}>
+            {['ordered', 'available'].map(k => <option key={k} value={k}>{t(`alm.asset_status_${k}`)}</option>)}
+          </Select>
+        ) : (
+          <Input error={campos.de('status')} hint={t('alm.status_by_actions_hint')} label={t('alm.assets_label_status')} id={`${idCampo}-3`} value={t(`alm.asset_status_${form.status}`)} readOnly />
+        )}
+        <Input error={campos.de('brand')} label={t('alm.assets_label_brand')} id={`${idCampo}-4`} value={form.brand} onChange={s('brand')} placeholder={t('alm.assets_placeholder_brand')} />
+        <Input error={campos.de('model')} label={t('alm.assets_label_model')} id={`${idCampo}-5`} value={form.model} onChange={s('model')} />
+        <Input error={campos.de('serial_number')} label={t('alm.assets_label_serial')} id={`${idCampo}-6`} value={form.serial_number} onChange={s('serial_number')} />
+        <Input error={campos.de('asset_tag')} label={t('alm.assets_label_tag')} id={`${idCampo}-7`} value={form.asset_tag} onChange={s('asset_tag')} placeholder={t('alm.assets_placeholder_tag')} />
+        <Select error={campos.de('cost_center_id')} label={t('alm.licenses_label_cost_center')} placeholder={false} id={`${idCampo}-cc`} value={form.cost_center_id} onChange={s('cost_center_id')}>
+          <option value="">{t('alm.licenses_none_cost_center')}</option>
+          {costCenters.map(c => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+        </Select>
+        <Input error={campos.de('location')} label={t('alm.assets_label_location')} id={`${idCampo}-9`} value={form.location} onChange={s('location')} placeholder={t('alm.assets_placeholder_location')} />
+        <Select error={campos.de('vendor_id')} label={t('alm.assets_label_vendor')} placeholder={false} id={`${idCampo}-10`} value={form.vendor_id} onChange={s('vendor_id')}>
+          <option value="">{t('alm.assets_none_vendor')}</option>
+          {vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </Select>
+        <Select error={campos.de('condition')} label={t('alm.assets_label_condition')} placeholder={false} id={`${idCampo}-11`} value={form.condition} onChange={s('condition')}>
+          {[['new',t('alm.assets_condition_new')],['good',t('alm.assets_condition_good')],['fair',t('alm.assets_condition_fair')],['poor',t('alm.assets_condition_poor')]].map(([k,l]) => <option key={k} value={k}>{l}</option>)}
+        </Select>
+        <DateInput error={campos.de('purchase_date')} label={t('alm.assets_label_purchase_date')} id={`${idCampo}-12`} value={form.purchase_date} onChange={s('purchase_date')} />
+        <Input error={campos.de('purchase_price') ?? validation.errors.purchase_price} label={t('alm.assets_label_purchase_price')} id={`${idCampo}-13`} type="number" value={form.purchase_price} onChange={s('purchase_price')} />
+        <DateInput error={campos.de('warranty_expiry') ?? validation.errors.warranty_expiry} label={t('alm.assets_label_warranty_end')} id={`${idCampo}-14`} value={form.warranty_expiry} onChange={s('warranty_expiry')} />
+        <Input error={campos.de('depreciation_years') ?? validation.errors.depreciation_years} label={t('alm.assets_label_depreciation_years')} id={`${idCampo}-15`} type="number" value={form.depreciation_years} onChange={s('depreciation_years')} />
+        <Input error={campos.de('residual_value')} label={t('alm.residual_value')} id={`${idCampo}-res`} type="number" min={0} value={form.residual_value} onChange={s('residual_value')} />
+        <Input error={campos.de('lease_monthly_cost')} label={t('alm.lease_monthly_cost')} id={`${idCampo}-lease`} type="number" min={0} value={form.lease_monthly_cost} onChange={s('lease_monthly_cost')} />
+        <Checkbox label={t('alm.rebillable_default')} id={`${idCampo}-rebill`} checked={form.rebillable} onChange={(_, e) => setForm(f => ({ ...f, rebillable: e.target.checked }))} />
         {showNetwork && <>
-          <div><Input label={t('alm.assets_label_ip')} id={`${idCampo}-16`} value={form.ip_address} onChange={s('ip_address')} placeholder={t('alm.assets_placeholder_ip')} />{msg('ip_address')}</div>
-          <div><Input label={t('alm.assets_label_hostname')} id={`${idCampo}-17`} value={form.hostname} onChange={s('hostname')} />{msg('hostname')}</div>
-          <div><Input label={t('alm.assets_label_os')} id={`${idCampo}-18`} value={form.os} onChange={s('os')} placeholder={t('alm.assets_placeholder_os')} />{msg('os')}</div>
-          <div><Input label={t('alm.assets_label_cpu')} id={`${idCampo}-19`} value={form.cpu} onChange={s('cpu')} placeholder={t('alm.assets_placeholder_cpu')} />{msg('cpu')}</div>
-          <div>
-            <Input label={t('alm.assets_label_ram')} id={`${idCampo}-20`} type="number" value={form.ram_gb} onChange={s('ram_gb')} aria-invalid={!!validation.errors.ram_gb} />{msg('ram_gb')}
-            {validation.errors.ram_gb && <p className="u-field-error">{validation.errors.ram_gb}</p>}
-          </div>
-          <div>
-            <Input label={t('alm.assets_label_storage')} id={`${idCampo}-21`} type="number" value={form.storage_gb} onChange={s('storage_gb')} aria-invalid={!!validation.errors.storage_gb} />{msg('storage_gb')}
-            {validation.errors.storage_gb && <p className="u-field-error">{validation.errors.storage_gb}</p>}
-          </div>
+          <Input error={campos.de('ip_address')} label={t('alm.assets_label_ip')} id={`${idCampo}-16`} value={form.ip_address} onChange={s('ip_address')} placeholder={t('alm.assets_placeholder_ip')} />
+          <Input error={campos.de('hostname')} label={t('alm.assets_label_hostname')} id={`${idCampo}-17`} value={form.hostname} onChange={s('hostname')} />
+          <Input error={campos.de('os')} label={t('alm.assets_label_os')} id={`${idCampo}-18`} value={form.os} onChange={s('os')} placeholder={t('alm.assets_placeholder_os')} />
+          <Input error={campos.de('cpu')} label={t('alm.assets_label_cpu')} id={`${idCampo}-19`} value={form.cpu} onChange={s('cpu')} placeholder={t('alm.assets_placeholder_cpu')} />
+          <Input error={campos.de('ram_gb') ?? validation.errors.ram_gb} label={t('alm.assets_label_ram')} id={`${idCampo}-20`} type="number" value={form.ram_gb} onChange={s('ram_gb')} />
+          <Input error={campos.de('storage_gb') ?? validation.errors.storage_gb} label={t('alm.assets_label_storage')} id={`${idCampo}-21`} type="number" value={form.storage_gb} onChange={s('storage_gb')} />
         </>}
-        <div className="alm-subhead">
-          {t('alm.assets_lifecycle')}
-        </div>
-        <div className="u-col-full">
-          <Select label={t('alm.assets_label_ci')} placeholder={false} id="asset-ci" value={form.ci_id} onChange={s('ci_id')}>
-            <option value="">{t('alm.assets_none_ci')}</option>
-            {cis.map(c => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
-          </Select>{msg('ci_id')}
-          <p className="alm-hint">{t('alm.assets_ci_hint')}</p>
-        </div>
-        <div><DateInput label={t('alm.assets_label_eol')} id="asset-eol" value={form.eol_date} onChange={s('eol_date')} />{msg('eol_date')}</div>
-        <div><DateInput label={t('alm.assets_label_lease')} id="asset-lease" value={form.lease_expiry} onChange={s('lease_expiry')} />{msg('lease_expiry')}</div>
-        <div><DateInput label={t('alm.assets_label_maintenance')} id="asset-maint" value={form.next_maintenance_date} onChange={s('next_maintenance_date')} />{msg('next_maintenance_date')}</div>
-        <div><Input label={t('alm.assets_label_maintenance_contract')} id="asset-maint-c" value={form.maintenance_contract} onChange={s('maintenance_contract')} />{msg('maintenance_contract')}</div>
-        <div className="u-col-full"><Textarea label={t('alm.assets_label_notes')} id={`${idCampo}-22`} value={form.notes} onChange={s('notes')} rows={3} />{msg('notes')}</div>
+        <div className="ui-rejilla-campos__ancho alm-subhead">{t('alm.assets_lifecycle')}</div>
+        <Select className="ui-rejilla-campos__ancho" error={campos.de('ci_id')} hint={t('alm.assets_ci_hint')} label={t('alm.assets_label_ci')} placeholder={false} id="asset-ci" value={form.ci_id} onChange={s('ci_id')}>
+          <option value="">{t('alm.assets_none_ci')}</option>
+          {cis.map(c => <option key={c.id} value={c.id}>{c.code} · {c.name}</option>)}
+        </Select>
+        <DateInput error={campos.de('eol_date')} label={t('alm.assets_label_eol')} id="asset-eol" value={form.eol_date} onChange={s('eol_date')} />
+        <DateInput error={campos.de('lease_expiry')} label={t('alm.assets_label_lease')} id="asset-lease" value={form.lease_expiry} onChange={s('lease_expiry')} />
+        <DateInput error={campos.de('next_maintenance_date')} label={t('alm.assets_label_maintenance')} id="asset-maint" value={form.next_maintenance_date} onChange={s('next_maintenance_date')} />
+        <Input error={campos.de('maintenance_contract')} label={t('alm.assets_label_maintenance_contract')} id="asset-maint-c" value={form.maintenance_contract} onChange={s('maintenance_contract')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('notes')} label={t('alm.assets_label_notes')} id={`${idCampo}-22`} value={form.notes} onChange={s('notes')} rows={3} />
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>

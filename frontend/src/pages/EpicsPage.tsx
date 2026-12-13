@@ -100,21 +100,17 @@ function EpicForm({ projectId, epic, onClose }: { projectId: string; epic?: Epic
       <div className="u-stack-14">
         <div><Input label={t('epics.title_label')} id={`${idCampo}-1`} value={form.title} onChange={e=>set('title')(e.target.value)} placeholder={t('epics.epic_name')} />{msg('title')}</div>
         <div><Textarea label={t('common.description')} id={`${idCampo}-2`} value={form.description} onChange={e=>set('description')(e.target.value)} />{msg('description')}</div>
-        <div className="u-grid2-12">
-          <div>
-            <Select label={t('common.status')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={e=>set('status')(e.target.value)}>
-              {Object.entries(STATUS_CFG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
-            </Select>{msg('status')}
-          </div>
-          <div>
-            <Select label={t('common.priority')} placeholder={false} id={`${idCampo}-4`} value={form.priority} onChange={e=>set('priority')(e.target.value)}>
-              {Object.entries(PRIORITY_CFG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
-            </Select>{msg('priority')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('status')} label={t('common.status')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={e=>set('status')(e.target.value)}>
+            {Object.entries(STATUS_CFG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
+          </Select>
+          <Select error={campos.de('priority')} label={t('common.priority')} placeholder={false} id={`${idCampo}-4`} value={form.priority} onChange={e=>set('priority')(e.target.value)}>
+            {Object.entries(PRIORITY_CFG).map(([v,c])=><option key={v} value={v}>{c.label}</option>)}
+          </Select>
         </div>
-        <div className="u-grid2-12">
-          <div><DateInput label={t('epics.start_date')} id={`${idCampo}-5`} value={form.start_date} onChange={e=>set('start_date')(e.target.value)}/>{msg('start_date')}</div>
-          <div><DateInput label={t('epics.end_date')} id={`${idCampo}-6`} value={form.end_date} onChange={e=>set('end_date')(e.target.value)}/>{msg('end_date')}</div>
+        <div className="ui-rejilla-campos">
+          <DateInput error={campos.de('start_date')} label={t('epics.start_date')} id={`${idCampo}-5`} value={form.start_date} onChange={e=>set('start_date')(e.target.value)}/>
+          <DateInput error={campos.de('end_date')} label={t('epics.end_date')} id={`${idCampo}-6`} value={form.end_date} onChange={e=>set('end_date')(e.target.value)}/>
         </div>
         <div><label className="uiinde-estiloetiqueta">{t('epics.color_label')}</label>
           <div className="u-wrap-8">

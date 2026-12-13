@@ -223,7 +223,7 @@ function KEDBModal({ item, onClose, onSaved }: KEDBModalProps) {
         <Textarea label={t('itsmknowledge.causa_raiz')} id={`${idPrefix}-root-cause`} value={form.root_cause} onChange={set('root_cause')} rows={3} placeholder={t('itsmknowledge.causa_raiz_identificada')} />
         <Textarea label={t('itsmknowledge.workaround_solucion_temporal')} id={`${idPrefix}-workaround`} value={form.workaround} onChange={set('workaround')} rows={3} placeholder={t('itsmknowledge.solucion_temporal_disponible')} />
         <Textarea label={t('itsmknowledge.solucion_definitiva_2')} id={`${idPrefix}-fix-description`} value={form.fix_description} onChange={set('fix_description')} rows={2} placeholder={t('itsmknowledge.solucion_definitiva_aplicada')} />
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('itsmknowledge.prioridad')} placeholder={false} id={`${idPrefix}-priority`} value={form.priority} onChange={set('priority')}>{PRIORIDADES.map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</Select>
           <Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['open', 'investigating', 'known_error', 'resolved'].map(v => <option key={v} value={v}>{etiquetaSd('prb_st', v)}</option>)}</Select>
         </div>
@@ -401,7 +401,7 @@ function ProblemModal({ item, onClose, onSaved, isPending }: ProblemModalProps) 
         <Textarea label={t('itsmknowledge.causa_raiz')} id={`${idPrefix}-root-cause`} value={form.root_cause} onChange={set('root_cause')} rows={3} placeholder={t('itsmknowledge.causa_raiz_identificada')} />
         <Textarea label={t('itsmknowledge.workaround_solucion_temporal')} id={`${idPrefix}-workaround`} value={form.workaround} onChange={set('workaround')} rows={3} placeholder={t('itsmknowledge.solucion_temporal')} />
         <Textarea label={t('itsmknowledge.solucion_definitiva_opcional')} id={`${idPrefix}-fix-description`} value={form.fix_description} onChange={set('fix_description')} rows={2} placeholder={t('itsmknowledge.solucion_definitiva_2')} />
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('itsmknowledge.prioridad')} placeholder={false} id={`${idPrefix}-priority`} value={form.priority} onChange={set('priority')}>{PRIORIDADES.map(v => <option key={v} value={v}>{PRIORITY_LABEL[v]}</option>)}</Select>
           <Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['open', 'investigating', 'known_error', 'resolved', 'closed'].map(v => <option key={v} value={v}>{etiquetaSd('prb_st', v)}</option>)}</Select>
         </div>
@@ -559,9 +559,9 @@ function KBArticleModal({ article, onClose, onSaved, inicial }: KBArticleModalPr
         <div><Input label={t('itsmknowledge.titulo_req')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />{msg('title')}</div>
         <div><Input label={t('itsmknowledge.resumen')} id={`${idPrefix}-summary`} value={form.summary} onChange={set('summary')} placeholder={t('itsmknowledge.resumen_del_articulo')} />{msg('summary')}</div>
         <div><Textarea label={t('itsmknowledge.contenido_req')} id={`${idPrefix}-body`} value={form.body} onChange={set('body')} rows={8} placeholder={t('itsmknowledge.contenido_del_articulo')} />{msg('body')}</div>
-        <div className="u-grid2-12">
-          <div><Input label={t('itsmknowledge.etiquetas_separadas_por_coma')} id={`${idPrefix}-tags`} value={form.tags} onChange={set('tags')} placeholder={t('itsmknowledge.ph_tags')} />{msg('tags')}</div>
-          <div><Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['draft', 'published', 'archived'].map(v => <option key={v} value={v}>{t(`sd_cfg.kb_status_${v}`)}</option>)}</Select>{msg('status')}</div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('tags')} label={t('itsmknowledge.etiquetas_separadas_por_coma')} id={`${idPrefix}-tags`} value={form.tags} onChange={set('tags')} placeholder={t('itsmknowledge.ph_tags')} />
+          <Select error={campos.de('status')} label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['draft', 'published', 'archived'].map(v => <option key={v} value={v}>{t(`sd_cfg.kb_status_${v}`)}</option>)}</Select>
         </div>
         <Checkbox className="itk-check" aria-label={t('itsmknowledge.visible_en_el_portal_cliente')} checked={!!form.is_public} onChange={v => { campos.limpiar('is_public'); setForm(f => ({ ...f, is_public: v })) }} label={t('itsmknowledge.visible_en_el_portal_cliente')} />
         <div className="u-actions-10">

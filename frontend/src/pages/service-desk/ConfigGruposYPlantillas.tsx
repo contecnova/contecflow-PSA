@@ -259,7 +259,7 @@ function NewTemplateForm({ onSave, isPending, onClose, initial }: { onSave: (d: 
   return (
     <div className="u-stack-14">
       <div><Input label={<>{t('common.name')} *</>} id={`${idCampo}-1`} value={form.name} onChange={set('name')} /></div>
-      <div className="u-grid2-10">
+      <div className="ui-rejilla-campos">
         <Select label={t('service_desk.svc_ticket_type')} placeholder={false} id={`${idCampo}-2`} value={form.ticket_type} onChange={set('ticket_type')}>
             {['incident','service_request','change','question','problem'].map(tk =>
               <option key={tk} value={tk}>{etiquetaSd('type', tk)}</option>)}

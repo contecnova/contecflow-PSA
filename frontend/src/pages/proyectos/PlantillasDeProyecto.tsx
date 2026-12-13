@@ -104,7 +104,7 @@ export function TemplatesTab() {
               {traducir('projects.esta_plantilla_creara')} <strong className="u-text1">{traducir('proyectos_ui.n_fases', { n: instantiating.phases?.length || 0 })}</strong> {traducir('proyectos_ui.y_aproximadamente')} <strong className="u-text1">{traducir('proyectos_ui.n_tareas', { n: instantiating.phases?.reduce((s: number, p) => s + (p.tasks?.length || 0), 0) || 0 })}</strong> {traducir('projects.automaticamente')}
             </div>
             <Input label={traducir('projects.nombre_del_proyecto_2')} id={`${idCampo}-1`} value={instForm.name} onChange={e => setInstForm(f=>({...f,name:e.target.value}))} />
-            <div className="u-grid2-14">
+            <div className="ui-rejilla-campos">
               <ClientSelect label={traducir('proyectos_ui.cliente')} id={`${idCampo}-cliente`} value={instForm.client_id||''} onChange={(id, c) => setInstForm(f=>({...f, client_id: id, client_name: c ? c.name : ''}))} placeholder={traducir('projects.selecciona_un_cliente')} />
               <DateInput label={traducir('projects.label_start_date')} id={`${idCampo}-2`} value={instForm.start_date} onChange={e => setInstForm(f=>({...f,start_date:e.target.value}))} />
               <Input label={traducir('proyectos_ui.presupuesto_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-3`} type="number" value={instForm.budget_amount} onChange={e => setInstForm(f=>({...f,budget_amount:e.target.value}))} />
@@ -113,13 +113,13 @@ export function TemplatesTab() {
                   {pms.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
                 </Select>
             </div>
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setInstantiating(null)}>{traducir('common.cancel')}</Button>
-              <Button onClick={() => instantiate({ tplId: instantiating.id, data: { ...instForm, budget_amount: instForm.budget_amount ? +instForm.budget_amount : undefined } })} disabled={creating || !instForm.name}>
-                {creating ? traducir('proyectos_ui.creando') : traducir('proyectos_ui.crear_proyecto_btn')}
-              </Button>
-            </PieDeModal>
           </div>
+          <PieDeModal>
+            <Button variant="secondary" onClick={() => setInstantiating(null)}>{traducir('common.cancel')}</Button>
+            <Button onClick={() => instantiate({ tplId: instantiating.id, data: { ...instForm, budget_amount: instForm.budget_amount ? +instForm.budget_amount : undefined } })} disabled={creating || !instForm.name}>
+              {creating ? traducir('proyectos_ui.creando') : traducir('proyectos_ui.crear_proyecto_btn')}
+            </Button>
+          </PieDeModal>
         </Modal>
       )}
 
@@ -135,11 +135,11 @@ export function TemplatesTab() {
               <Input label={traducir('proyectos_ui.semanas_estimadas')} id={`${idCampo}-7`} type="number" value={newTpl.estimated_weeks} onChange={e => setNewTpl(f=>({...f,estimated_weeks:+e.target.value}))} />
               <Input label={traducir('proyectos_ui.horas_estimadas')} id={`${idCampo}-8`} type="number" value={newTpl.estimated_hours||''} onChange={e => setNewTpl(f=>({...f,estimated_hours:+e.target.value}))} />
             </div>
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowCreate(false)}>{traducir('common.cancel')}</Button>
-              <Button onClick={() => createTpl(newTpl)} disabled={creatingTpl || !newTpl.name}>{traducir('proyectos_ui.crear_plantilla')}</Button>
-            </PieDeModal>
           </div>
+          <PieDeModal>
+            <Button variant="secondary" onClick={() => setShowCreate(false)}>{traducir('common.cancel')}</Button>
+            <Button onClick={() => createTpl(newTpl)} disabled={creatingTpl || !newTpl.name}>{traducir('proyectos_ui.crear_plantilla')}</Button>
+          </PieDeModal>
         </Modal>
       )}
     </div>

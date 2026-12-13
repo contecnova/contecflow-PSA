@@ -207,11 +207,8 @@ function GenerateModal({ projectId, onClose, onSaved }: { projectId: string; onC
       <div className="chl-note chl-note--info">
         {t('changelog.generate_info')}
       </div>
-      <div className="u-grid2-12">
-        <div>
-          <Input label={t('changelog.period_weeks')} id={`${idCampo}-1`} type="number" value={weeks} onChange={e => { setWeeks(Number(e.target.value)); validation.clearFieldError('weeks') }} min={1} max={52} aria-invalid={!!validation.errors.weeks} />
-          {validation.errors.weeks && <p className="u-field-error">{validation.errors.weeks}</p>}
-        </div>
+      <div className="ui-rejilla-campos">
+        <Input error={validation.errors.weeks} label={t('changelog.period_weeks')} id={`${idCampo}-1`} type="number" value={weeks} onChange={e => { setWeeks(Number(e.target.value)); validation.clearFieldError('weeks') }} min={1} max={52} />
         <Input label={t('changelog.version_tag_optional')} id={`${idCampo}-2`} value={versionTag} onChange={e => { setVersionTag(e.target.value); validation.clearFieldError('version_tag') }} aria-invalid={!!validation.errors.version_tag} placeholder={t('changelog.version_tag_ph')} />
       </div>
       {genResult && genResult.generated > 0 && (

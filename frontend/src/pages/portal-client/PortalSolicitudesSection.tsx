@@ -243,7 +243,7 @@ function PortalPeticionesClasicas() {
           <PortalField label={traducir('portaladvanced.justificacion_de_negocio')} error={campos.de('business_justification')} hint={t('pas_fr_justification_hint')}>
             <PortalTextarea rows={2} value={form.business_justification} onChange={e => { campos.limpiar('business_justification'); setForm(f => ({ ...f, business_justification: e.target.value })) }} />
           </PortalField>
-          <div className="u-grid2-12">
+          <div className="ui-rejilla-campos">
             <PortalField label={traducir('portaladvanced.area_afectada')} error={campos.de('affected_area')}>
               <PortalInput value={form.affected_area} onChange={e => { campos.limpiar('affected_area'); setForm(f => ({ ...f, affected_area: e.target.value })) }} placeholder={traducir('portaladvanced.ej_reporting_login')} />
             </PortalField>

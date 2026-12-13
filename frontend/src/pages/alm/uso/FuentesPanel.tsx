@@ -50,17 +50,14 @@ function Configurar({ c, onClose }: { c: Conexion; onClose: () => void }) {
           <fieldset className="ds-grupo-opciones almu-servicios">
             <legend>{t('alm_uso.credenciales')}</legend>
             <p className="u-text2-xs">{t('alm_uso.credenciales_ayuda')}</p>
-            <div className="u-grid2-12">
-              {c.credenciales.map(f => (
-                <label key={f.clave} className="almu-campo">{etiquetaCodigo(t, 'alm_uso.credencial', f.clave, f.etiqueta)}
-                  {f.clave === 'service_account_json'
-                    ? <Textarea rows={4} autoComplete="off" placeholder={f.configurado ? t('alm_uso.configurado_sin_cambios') : ''} value={creds[f.clave] ?? ''} onChange={e => setCreds({ ...creds, [f.clave]: e.target.value })} inputClassName="ds-codigo alm-input alm-input--mono ds-campo-codigo" />
-                    : <Input aria-label={etiquetaCodigo(t, 'alm_uso.credencial', f.clave, f.etiqueta)} inputClassName="alm-input" type={f.secreto ? 'password' : 'text'} autoComplete="off"
+            <div className="ui-rejilla-campos">
+              {c.credenciales.map(f => f.clave === 'service_account_json'
+                ? <Textarea key={f.clave} className="ui-rejilla-campos__ancho" label={etiquetaCodigo(t, 'alm_uso.credencial', f.clave, f.etiqueta)} rows={4} autoComplete="off" placeholder={f.configurado ? t('alm_uso.configurado_sin_cambios') : ''} value={creds[f.clave] ?? ''} onChange={e => setCreds({ ...creds, [f.clave]: e.target.value })} inputClassName="ds-codigo ds-campo-codigo" />
+                : <Input key={f.clave} label={etiquetaCodigo(t, 'alm_uso.credencial', f.clave, f.etiqueta)} type={f.secreto ? 'password' : 'text'} autoComplete="off"
                         placeholder={f.secreto && f.configurado ? t('alm_uso.configurado_sin_cambios') : ''}
                         value={creds[f.clave] ?? (f.secreto ? '' : (f.valor ?? ''))}
-                        onChange={e => setCreds({ ...creds, [f.clave]: e.target.value })} />}
-                </label>
-              ))}
+                        onChange={e => setCreds({ ...creds, [f.clave]: e.target.value })} />
+              )}
             </div>
           </fieldset>
         )}

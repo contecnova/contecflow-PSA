@@ -103,17 +103,7 @@ function CRFormModal({ cr, projectId, onClose }: { cr?: SolicitudDeCambio | null
     setForm(f => ({ ...f, [k]: e.target.value }))
     validation.clearFieldError(k)
   }
-  /** Props de error accesibles: borde rojo vía `[aria-invalid]` y mensaje enlazado. */
-  const err = (k: keyof typeof form) => ({
-    'aria-invalid': !!validation.errors[k] || undefined,
-    'aria-describedby': validation.errors[k] ? `${idPrefix}-${k}-err` : undefined,
-  })
-  const errMsg = (k: keyof typeof form) => validation.errors[k]
-    ? <p id={`${idPrefix}-${k}-err`} className="u-field-error">{validation.errors[k]}</p>
-    : null
-
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: (data: Record<string, unknown>) => isEdit && cr
@@ -131,38 +121,23 @@ function CRFormModal({ cr, projectId, onClose }: { cr?: SolicitudDeCambio | null
 
   return (
     <Modal open title={isEdit ? t('changes.edit_cr_title', { code: cr.code }) : t('changes.new_cr_title')} onClose={onClose}>
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={t('changes.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} error={validation.errors.title} placeholder={t('changes.titulo_de_la_solicitud')} />{msg('title')}
-        </div>
-        <div className="u-col-full">
-          <Textarea label={t('changes.descripcion')} id={`${idPrefix}-description`} value={form.description} onChange={set('description')} rows={3} error={validation.errors.description} placeholder={t('changes.describe_el_cambio_solicitado')} />{msg('description')}
-        </div>
-        <div className="u-col-full">
-          <Textarea label={t('changes.justificacion')} id={`${idPrefix}-justification`} value={form.justification} onChange={set('justification')} rows={2} error={validation.errors.justification} placeholder={t('changes.justificacion_del_cambio')} />{msg('justification')}
-        </div>
-        <div>
-          <Select label={t('changes.impact')} placeholder={false} id={`${idPrefix}-impact`} value={form.impact} onChange={set('impact')} {...err('impact')}>
-            {Object.entries(IMPACT_CFG).map(([v, c]) => <option key={v} value={v}>{t(c.labelKey)}</option>)}
-          </Select>{msg('impact')}
-          {errMsg('impact')}
-        </div>
-        <div>
-          <Input label={t('changes.cost_impact_label', { symbol: fmtMoneda.simbolo })} id={`${idPrefix}-cost-impact`} type="number" value={form.cost_impact} onChange={set('cost_impact')} error={validation.errors.cost_impact} placeholder={t('changes.cost_impact_ph')} />{msg('cost_impact')}
-        </div>
-        <div>
-          <Input label={t('changes.impacto_en_plazo_dias')} id={`${idPrefix}-schedule-impact`} type="number" value={form.schedule_impact_days} onChange={set('schedule_impact_days')} error={validation.errors.schedule_impact_days} placeholder={t('changes.extra_days_ph')} />{msg('schedule_impact_days')}
-        </div>
-        <div>
-          <Input label={t('changes.scope_impact_label')} id={`${idPrefix}-scope-impact`} value={form.scope_impact} onChange={set('scope_impact')} error={validation.errors.scope_impact} placeholder={t('changes.impacto_en_el_alcance')} />{msg('scope_impact')}
-        </div>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={submit} disabled={isPending} loading={isPending}>
-            {isPending ? t('common.saving') : isEdit ? t('common.save') : t('changes.create_cr')}
-          </Button>
-        </PieDeModal>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('title') ?? validation.errors.title} label={t('changes.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} placeholder={t('changes.titulo_de_la_solicitud')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('description') ?? validation.errors.description} label={t('changes.descripcion')} id={`${idPrefix}-description`} value={form.description} onChange={set('description')} rows={3} placeholder={t('changes.describe_el_cambio_solicitado')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('justification') ?? validation.errors.justification} label={t('changes.justificacion')} id={`${idPrefix}-justification`} value={form.justification} onChange={set('justification')} rows={2} placeholder={t('changes.justificacion_del_cambio')} />
+        <Select error={campos.de('impact') ?? validation.errors.impact} label={t('changes.impact')} placeholder={false} id={`${idPrefix}-impact`} value={form.impact} onChange={set('impact')}>
+          {Object.entries(IMPACT_CFG).map(([v, c]) => <option key={v} value={v}>{t(c.labelKey)}</option>)}
+        </Select>
+        <Input error={campos.de('cost_impact') ?? validation.errors.cost_impact} label={t('changes.cost_impact_label', { symbol: fmtMoneda.simbolo })} id={`${idPrefix}-cost-impact`} type="number" value={form.cost_impact} onChange={set('cost_impact')} placeholder={t('changes.cost_impact_ph')} />
+        <Input error={campos.de('schedule_impact_days') ?? validation.errors.schedule_impact_days} label={t('changes.impacto_en_plazo_dias')} id={`${idPrefix}-schedule-impact`} type="number" value={form.schedule_impact_days} onChange={set('schedule_impact_days')} placeholder={t('changes.extra_days_ph')} />
+        <Input error={campos.de('scope_impact') ?? validation.errors.scope_impact} label={t('changes.scope_impact_label')} id={`${idPrefix}-scope-impact`} value={form.scope_impact} onChange={set('scope_impact')} placeholder={t('changes.impacto_en_el_alcance')} />
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={submit} disabled={isPending} loading={isPending}>
+          {isPending ? t('common.saving') : isEdit ? t('common.save') : t('changes.create_cr')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

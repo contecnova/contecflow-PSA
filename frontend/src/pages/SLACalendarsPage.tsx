@@ -65,7 +65,6 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
   }
 
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: () => {
@@ -80,26 +79,16 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
 
   return (
     <Modal open onClose={onClose} title={isEdit ? t('sla_calendars_page.editar_calendario') : t('sla_calendars_page.nuevo_calendario')}>
-      <div className="u-stack-14">
-        <div>
-          <Input label={t('sla_calendars_page.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e => set('name')(e.target.value)} placeholder={t('sla_calendars_page.nombre_ph')} />{msg('name')}
-        </div>
-        <div>
-          <Select label={t('sla_calendars_page.zona_horaria')} placeholder={false} id={`${idCampo}-2`} value={form.timezone} onChange={e => set('timezone')(e.target.value)}>
-            {timezoneOptions(form.timezone).map(tz => <option key={tz} value={tz}>{tz}</option>)}
-          </Select>{msg('timezone')}
-        </div>
-        <div className="u-grid2-12">
-          <div>
-            <CampoFecha label={t('sla_calendars_page.inicio_jornada')} modo="hora" id={`${idCampo}-3`} value={form.work_start}
-              onChange={v => set('work_start')(v)} />{msg('work_start')}
-          </div>
-          <div>
-            <CampoFecha label={t('sla_calendars_page.fin_jornada')} modo="hora" id={`${idCampo}-4`} value={form.work_end}
-              onChange={v => set('work_end')(v)} />{msg('work_end')}
-          </div>
-        </div>
-        <fieldset className="slac-days ds-grupo-opciones">
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('name')} label={t('sla_calendars_page.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e => set('name')(e.target.value)} placeholder={t('sla_calendars_page.nombre_ph')} />
+        <Select className="ui-rejilla-campos__ancho" error={campos.de('timezone')} label={t('sla_calendars_page.zona_horaria')} placeholder={false} id={`${idCampo}-2`} value={form.timezone} onChange={e => set('timezone')(e.target.value)}>
+          {timezoneOptions(form.timezone).map(tz => <option key={tz} value={tz}>{tz}</option>)}
+        </Select>
+        <CampoFecha error={campos.de('work_start')} label={t('sla_calendars_page.inicio_jornada')} modo="hora" id={`${idCampo}-3`} value={form.work_start}
+          onChange={v => set('work_start')(v)} />
+        <CampoFecha error={campos.de('work_end')} label={t('sla_calendars_page.fin_jornada')} modo="hora" id={`${idCampo}-4`} value={form.work_end}
+          onChange={v => set('work_end')(v)} />
+        <fieldset className="ui-rejilla-campos__ancho slac-days ds-grupo-opciones">
           <legend className="slac-label">{t('slacalendars.dias_laborables')}</legend>
           <div className="u-wrap-8">
             {DIAS_ISO.map(d => {
@@ -113,19 +102,17 @@ function CalendarForm({ cal, onClose }: { cal?: SlaCalendar | null; onClose: () 
             })}
           </div>
         </fieldset>
-        <Checkbox className="u-row-center-8" checked={!!general} onChange={setGeneral}
-          label={t('sd_mercado.festivos_generales')} />
-        <div className="u-text3-xs">{t('sd_mercado.festivos_generales_hint')}</div>
-        <Checkbox className="u-row-center-8" checked={festivosEmpresa} onChange={setFestivosEmpresa}
-          label={t('sla_calendars_page.cuenta_festivos_empresa')} />
-        <div className="u-text3-xs">{t('sla_calendars_page.cuenta_festivos_empresa_hint')}</div>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => mutate()} disabled={isPending || !form.name.trim()} loading={isPending}>
-            {isPending ? t('common.saving') : isEdit ? t('common.save') : t('sla_calendars_page.crear_calendario')}
-          </Button>
-        </PieDeModal>
+        <Checkbox className="ui-rejilla-campos__ancho" checked={!!general} onChange={setGeneral}
+          label={t('sd_mercado.festivos_generales')} ayuda={t('sd_mercado.festivos_generales_hint')} />
+        <Checkbox className="ui-rejilla-campos__ancho" checked={festivosEmpresa} onChange={setFestivosEmpresa}
+          label={t('sla_calendars_page.cuenta_festivos_empresa')} ayuda={t('sla_calendars_page.cuenta_festivos_empresa_hint')} />
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={() => mutate()} disabled={isPending || !form.name.trim()} loading={isPending}>
+          {isPending ? t('common.saving') : isEdit ? t('common.save') : t('sla_calendars_page.crear_calendario')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

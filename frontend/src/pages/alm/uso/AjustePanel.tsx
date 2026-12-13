@@ -38,7 +38,7 @@ function EditorDeRegla({ borrador, onClose }: { borrador: Borrador; onClose: () 
   return (
     <Modal open onClose={onClose} title={b.id ? t('alm_uso.editar_regla') : t('alm_uso.nueva_regla')} size="lg">
       <div className="u-stack-14">
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('alm_uso.licencia_superior')} placeholder={false} value={b.license_superior_id} onChange={e => setB({ ...b, license_superior_id: e.target.value })}>
               <option value="">{t('alm_uso.elige')}</option>
               {licencias.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}

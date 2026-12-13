@@ -78,9 +78,7 @@ letter-spacing: 0.07em; }
 .exp-ocr__subir { cursor: pointer; }
 .exp-ocr__subir input { display: none; }
 .exp-ocr__boton { pointer-events: none; }
-.exp-check { display: flex; align-items: center; gap: var(--space-3); padding-top: var(--space-6); }
-.exp-check label { font-size: var(--text-base); color: var(--text-1); cursor: pointer; }
-.exp-nota { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--text-3); }
+.exp-nota { font-size: var(--text-xs); color: var(--text-3); }
 
 /* Revisión */
 .exp-revision { margin-bottom: var(--space-4); background: var(--surface-3); border-radius: var(--radius-md); padding: var(--space-4) var(--space-4); }

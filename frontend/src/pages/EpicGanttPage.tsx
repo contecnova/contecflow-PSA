@@ -75,21 +75,17 @@ function EpicDepForm({ projectId, epics, onClose }: { projectId: string; epics: 
   return (
     <Modal open onClose={onClose} title={t('epicgantt.nueva_dependencia_entre_epicas')}>
       <div className="u-stack-14">
-        <div className="u-grid2-12">
-          <div>
-            <Select label={t('epicgantt.epica_a')} placeholder={false} id={`${idCampo}-1`} value={form.epic_id} onChange={e => set('epic_id')(e.target.value)}>
-              <option value="">{t('epicgantt.selecciona_epica')}</option>
-              {epics.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
-            </Select>{msg('epic_id')}
-          </div>
-          <div>
-            <Select label={t('epicgantt.epica_b_depende_de_a')} placeholder={false} id={`${idCampo}-2`} value={form.depends_on_id} onChange={e => set('depends_on_id')(e.target.value)}>
-              <option value="">{t('epicgantt.selecciona_epica')}</option>
-              {epics.filter(e => e.id !== form.epic_id).map(e => (
-                <option key={e.id} value={e.id}>{e.title}</option>
-              ))}
-            </Select>{msg('depends_on_id')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('epic_id')} label={t('epicgantt.epica_a')} placeholder={false} id={`${idCampo}-1`} value={form.epic_id} onChange={e => set('epic_id')(e.target.value)}>
+            <option value="">{t('epicgantt.selecciona_epica')}</option>
+            {epics.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
+          </Select>
+          <Select error={campos.de('depends_on_id')} label={t('epicgantt.epica_b_depende_de_a')} placeholder={false} id={`${idCampo}-2`} value={form.depends_on_id} onChange={e => set('depends_on_id')(e.target.value)}>
+            <option value="">{t('epicgantt.selecciona_epica')}</option>
+            {epics.filter(e => e.id !== form.epic_id).map(e => (
+              <option key={e.id} value={e.id}>{e.title}</option>
+            ))}
+          </Select>
         </div>
 
         <div>

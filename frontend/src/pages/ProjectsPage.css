@@ -142,13 +142,6 @@
   resize: vertical;
 }
 
-.prj-row-3 {
-  grid-column: 1 / -1;
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
 
 .prj-row-4 {
   display: flex;

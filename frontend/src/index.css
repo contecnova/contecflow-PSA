@@ -2043,7 +2043,6 @@ textarea.ds-input { min-height: 76px; }
 /* Utilidades u-*, segunda tanda (auditoria 2026-11, #42). Generadas desde
    PATRONES de scripts/codemods/estilos-a-clases.mjs: mismos valores. */
 .u-sm-700 { font-size: var(--text-sm); font-weight: 700; }
-.u-grid2-14 { display: grid; gap: var(--space-4); grid-template-columns: 1fr 1fr; }
 .u-text3-xs-mt2 { color: var(--text-3); font-size: var(--text-xs); margin-top: var(--space-0-5); }
 .u-text1-sm-600 { color: var(--text-1); font-size: var(--text-sm); font-weight: 600; }
 .u-border-b { border-bottom: 1px solid var(--surface-4); }

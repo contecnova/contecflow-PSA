@@ -92,17 +92,17 @@ export function SplitTicketModal({ ticket, onClose, onCreated }: { ticket: Ticke
         <div className="ds-card ds-card--compacto tkd-note">
           {t('service_desk.split_desc_original')} <strong className="u-text1">{ticket?.number}</strong>.
         </div>
-        <div className="u-grid2-14">
+        <div className="ui-rejilla-campos">
           <Input label={<>{t('service_desk.split_title_lbl')}*</>} id={`${idCampo}-1`} value={form.new_title} onChange={e => setForm(f => ({ ...f, new_title: e.target.value }))} autoFocus />
           <Input label={t('service_desk.split_tags_lbl')} id={`${idCampo}-2`} value={form.tags} onChange={e => setForm(f => ({ ...f, tags: e.target.value }))} />
         </div>
         <Textarea label={t('service_desk.split_desc_child')} id={`${idCampo}-3`} value={form.new_description} onChange={e => setForm(f => ({ ...f, new_description: e.target.value }))} rows={4} />
         <Textarea label={t('service_desk.split_desc_original')} id={`${idCampo}-4`} value={form.keep_original_description} onChange={e => setForm(f => ({ ...f, keep_original_description: e.target.value }))} rows={4} />
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button icon={<Scissors />} onClick={handleSave} disabled={isPending || !form.new_title.trim()} loading={isPending}>{t('service_desk.split_create_btn')}</Button>
-        </PieDeModal>
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button icon={<Scissors />} onClick={handleSave} disabled={isPending || !form.new_title.trim()} loading={isPending}>{t('service_desk.split_create_btn')}</Button>
+      </PieDeModal>
     </Modal>
   )
 }

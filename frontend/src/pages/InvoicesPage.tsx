@@ -11,7 +11,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { invoicesApi, accountingApi, clientsApi, unwrapList } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { BorradorDeFacturaDesdePartes, Factura } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, useSort, SortableTH, CabeceraSinOrden, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, FormField, ClientSelect, useSort, SortableTH, CabeceraSinOrden, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw } from 'lucide-react'
@@ -325,21 +325,20 @@ function InvoicesTab() {
               {previewData && <div className="invs-box-7">{t('invoices.preview_success', { count: previewData.imputation_count, subtotal: previewData.subtotal, total: previewData.total })}</div>}
             </div>
 
-            <div className="u-grid2-14">
-              <div>
-                <ClientSelect label={t('invoices.client_label')}
+            <div className="ui-rejilla-campos">
+              <FormField label={t('invoices.client_label')} error={campos.de('client_id')}>
+                <ClientSelect
                   value={form.client_id}
                   onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({...f, client_id: id, client_name: client ? client.name : ''})) }}
                 />
-                {msg('client_id')}
-              </div>
-              <div><Input label={t('invoices.client_email')} id={`${idCampo}-4`} value={form.client_email} onChange={e => { campos.limpiar('client_email'); setForm(f=>({...f,client_email:e.target.value})) }} />{msg('client_email')}</div>
-              <div><Input label={t('invoices.client_vat')} id={`${idCampo}-5`} value={form.client_vat} onChange={e => { campos.limpiar('client_vat'); setForm(f=>({...f,client_vat:e.target.value})) }} />{msg('client_vat')}</div>
-              <div><Input label={t('invoices.po_reference')} id={`${idCampo}-6`} value={form.po_reference||''} onChange={e => { campos.limpiar('po_reference'); setForm(f=>({...f,po_reference:e.target.value})) }} />{msg('po_reference')}</div>
-              <div><DateInput label={t('invoices.issue_date_label')} id={`${idCampo}-7`} value={form.issue_date} onChange={e => { campos.limpiar('issue_date'); setForm(f=>({...f,issue_date:e.target.value})) }} />{msg('issue_date')}</div>
-              <div><DateInput label={t('invoices.due_date_label')} id={`${idCampo}-8`} value={form.due_date} onChange={e => { campos.limpiar('due_date'); setForm(f=>({...f,due_date:e.target.value})) }} />{msg('due_date')}</div>
-              <div><Input label={t('invoices.tax_rate')} id={`${idCampo}-9`} type="number" value={form.tax_rate} onChange={e => { campos.limpiar('tax_rate'); setIvaTocado(true); setForm(f=>({...f,tax_rate:+e.target.value})) }} />{msg('tax_rate')}</div>
-              <div><Input label={t('invoices.notes')} id={`${idCampo}-10`} value={form.notes} onChange={e => { campos.limpiar('notes'); setForm(f=>({...f,notes:e.target.value})) }} />{msg('notes')}</div>
+              </FormField>
+              <Input error={campos.de('client_email')} label={t('invoices.client_email')} id={`${idCampo}-4`} value={form.client_email} onChange={e => { campos.limpiar('client_email'); setForm(f=>({...f,client_email:e.target.value})) }} />
+              <Input error={campos.de('client_vat')} label={t('invoices.client_vat')} id={`${idCampo}-5`} value={form.client_vat} onChange={e => { campos.limpiar('client_vat'); setForm(f=>({...f,client_vat:e.target.value})) }} />
+              <Input error={campos.de('po_reference')} label={t('invoices.po_reference')} id={`${idCampo}-6`} value={form.po_reference||''} onChange={e => { campos.limpiar('po_reference'); setForm(f=>({...f,po_reference:e.target.value})) }} />
+              <DateInput error={campos.de('issue_date')} label={t('invoices.issue_date_label')} id={`${idCampo}-7`} value={form.issue_date} onChange={e => { campos.limpiar('issue_date'); setForm(f=>({...f,issue_date:e.target.value})) }} />
+              <DateInput error={campos.de('due_date')} label={t('invoices.due_date_label')} id={`${idCampo}-8`} value={form.due_date} onChange={e => { campos.limpiar('due_date'); setForm(f=>({...f,due_date:e.target.value})) }} />
+              <Input error={campos.de('tax_rate')} label={t('invoices.tax_rate')} id={`${idCampo}-9`} type="number" value={form.tax_rate} onChange={e => { campos.limpiar('tax_rate'); setIvaTocado(true); setForm(f=>({...f,tax_rate:+e.target.value})) }} />
+              <Input error={campos.de('notes')} label={t('invoices.notes')} id={`${idCampo}-10`} value={form.notes} onChange={e => { campos.limpiar('notes'); setForm(f=>({...f,notes:e.target.value})) }} />
             </div>
 
             {/* Lines preview */}
@@ -357,13 +356,13 @@ function InvoicesTab() {
               </div>
             )}
 
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('invoices.cancel')}</Button>
-              <Button onClick={() => create(form)} loading={isPending} disabled={!form.client_id || !form.issue_date}>
-                {isPending ? t('invoices.creating') : t('invoices.create_invoice')}
-              </Button>
-            </PieDeModal>
           </div>
+          <PieDeModal>
+            <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('invoices.cancel')}</Button>
+            <Button onClick={() => create(form)} loading={isPending} disabled={!form.client_id || !form.issue_date}>
+              {isPending ? t('invoices.creating') : t('invoices.create_invoice')}
+            </Button>
+          </PieDeModal>
         </Modal>
       )}
       </div>

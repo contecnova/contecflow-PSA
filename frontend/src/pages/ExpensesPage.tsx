@@ -225,7 +225,6 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
   const viajes = [...new Set(previos.map(e => e.trip).filter(Boolean) as string[])].sort()
   const campos = useErroresDeCampo()
   const set = (k: string) => (e: { target: { value: string } }) => { campos.limpiar(k); setForm(f => ({ ...f, [k]: e.target.value })) }
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
 
   // 23-11-2026 (04 A8): lista compartida de proyectos.
   const { data: projects = [] } = useListaDeProyectos()
@@ -278,88 +277,47 @@ function ExpenseModal({ expense, onClose }: { expense?: Expense; onClose: () => 
           </div>
         </div>
       )}
-      <div className="u-grid2-14">
-        <div className="u-col-full ds-field">
-          <Input label={t('expenses.descripcion')} id={id('desc')} value={form.description} onChange={set('description')} placeholder={t('expenses.descripcion_del_gasto')} />
-          {msg('description')}
-        </div>
-        <div className="ds-field">
-          <Select label={t('expenses.category')} placeholder={false} id={id('cat')} value={form.category} onChange={set('category')}>
-            {categorias.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          </Select>
-          {msg('category')}
-        </div>
-        <div className="ds-field">
-          <Select label={t('expenses.proyecto')} placeholder={false} id={id('proy')} value={form.project_id} onChange={set('project_id')}>
-            <option value="">{t('expenses.sin_proyecto')}</option>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-          </Select>
-          {msg('project_id')}
-        </div>
-        <div className="ds-field">
-          <Input label={t('expenses.importe_obligatorio')} id={id('imp')} type="number" step="0.01" value={form.km ? '' : form.amount} disabled={!!form.km} onChange={set('amount')} placeholder={form.km ? t('gas.importe_por_km') : t('expenses.amount')} />
-          {msg('amount')}
-        </div>
-        <div className="ds-field">
-          <Input label={t('gas.km')} id={id('km')} type="number" step="0.1" min={0} value={form.km} onChange={set('km')} placeholder={t('gas.km_ayuda')} />
-          {msg('km')}
-        </div>
-        <div className="ds-field">
-          <Select label={t('expenses.currency')} placeholder={false} id={id('mon')} value={form.currency} onChange={set('currency')}>
-            {monedasDeLaEmpresa.map(c => <option key={c} value={c}>{c}</option>)}
-          </Select>
-          {msg('currency')}
-        </div>
-        <div className="ds-field">
-          <DateInput label={t('expenses.fecha_del_gasto')} id={id('fecha')} value={form.expense_date} onChange={set('expense_date')} />
-          {msg('expense_date')}
-        </div>
-        <div className="ds-field">
-          <Select label={t('gas.pais')} placeholder={false} id={id('pais')} value={form.country} onChange={set('country')}>
-            <option value="">{t('gas.sin_pais')}</option>
-            {paises.map(c => <option key={c} value={c}>{nombreDePais(c, lang)} ({c})</option>)}
-          </Select>
-          {msg('country')}
-        </div>
-        <div className="ds-field">
-          <Input label={t('gas.ciudad')} id={id('ciudad')} list={id('ciudades')} value={form.city} onChange={set('city')} maxLength={120} />
-          {msg('city')}
-          <datalist id={id('ciudades')}>{ciudades.map(c => <option key={c} value={c} aria-label={c} />)}</datalist>
-        </div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('description')} label={t('expenses.descripcion')} id={id('desc')} value={form.description} onChange={set('description')} placeholder={t('expenses.descripcion_del_gasto')} />
+        <Select error={campos.de('category')} label={t('expenses.category')} placeholder={false} id={id('cat')} value={form.category} onChange={set('category')}>
+          {categorias.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </Select>
+        <Select error={campos.de('project_id')} label={t('expenses.proyecto')} placeholder={false} id={id('proy')} value={form.project_id} onChange={set('project_id')}>
+          <option value="">{t('expenses.sin_proyecto')}</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+        </Select>
+        <Input error={campos.de('amount')} label={t('expenses.importe_obligatorio')} id={id('imp')} type="number" step="0.01" value={form.km ? '' : form.amount} disabled={!!form.km} onChange={set('amount')} placeholder={form.km ? t('gas.importe_por_km') : t('expenses.amount')} />
+        <Input error={campos.de('km')} label={t('gas.km')} id={id('km')} type="number" step="0.1" min={0} value={form.km} onChange={set('km')} placeholder={t('gas.km_ayuda')} />
+        <Select error={campos.de('currency')} label={t('expenses.currency')} placeholder={false} id={id('mon')} value={form.currency} onChange={set('currency')}>
+          {monedasDeLaEmpresa.map(c => <option key={c} value={c}>{c}</option>)}
+        </Select>
+        <DateInput error={campos.de('expense_date')} label={t('expenses.fecha_del_gasto')} id={id('fecha')} value={form.expense_date} onChange={set('expense_date')} />
+        <Select error={campos.de('country')} label={t('gas.pais')} placeholder={false} id={id('pais')} value={form.country} onChange={set('country')}>
+          <option value="">{t('gas.sin_pais')}</option>
+          {paises.map(c => <option key={c} value={c}>{nombreDePais(c, lang)} ({c})</option>)}
+        </Select>
+        <Input error={campos.de('city')} label={t('gas.ciudad')} id={id('ciudad')} list={id('ciudades')} value={form.city} onChange={set('city')} maxLength={120} />
         {form.category === 'meals' && (
-          <div className="ds-field">
-            <Input label={t('gas.asistentes')} id={id('asis')} type="number" min={1} step={1} value={form.attendees} onChange={set('attendees')} aria-describedby={id('asis-ayuda')} />
-          {msg('attendees')}
-            <span id={id('asis-ayuda')} className="ds-field__hint">{t('gas.asistentes_ayuda')}</span>
-          </div>
+          <Input error={campos.de('attendees')} hint={t('gas.asistentes_ayuda')} label={t('gas.asistentes')} id={id('asis')} type="number" min={1} step={1} value={form.attendees} onChange={set('attendees')} />
         )}
-        <div className="ds-field">
-          <Input label={t('gas.viaje')} id={id('viaje')} list={id('viajes')} value={form.trip} onChange={set('trip')} maxLength={120} aria-describedby={id('viaje-ayuda')} />
-          {msg('trip')}
-          <datalist id={id('viajes')}>{viajes.map(c => <option key={c} value={c} aria-label={c} />)}</datalist>
-          <span id={id('viaje-ayuda')} className="ds-field__hint">{t('gas.viaje_ayuda')}</span>
-        </div>
-        <div className="exp-check">
-          <Checkbox id={id('fact')} checked={form.is_billable} onChange={(_, e) => setForm(f => ({ ...f, is_billable: e.target.checked }))} />
-          <label htmlFor={id('fact')}>{t('expenses.gasto_facturable_al_cliente')}</label>
-        </div>
-        <div className="u-col-full ds-field">
-          <Textarea label={t('expenses.notas_adicionales')} id={id('notas')} value={form.notes} onChange={set('notes')} rows={2} placeholder={t('expenses.notas_adicionales')} />
-          {msg('notes')}
-        </div>
-        <div className="exp-nota">{t('gas.justificantes_en_el_detalle')}</div>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('expenses.cancelar')}</Button>
-          <Button onClick={() => {
-            const { km, attendees, ...resto } = form
-            const base = { ...resto, attendees: form.category === 'meals' && attendees ? Number(attendees) : null }
-            mutate(km ? { ...base, km: Number(km), amount: Number(resto.amount) || 0 } : base)
-          }}
-            disabled={isPending || !form.description || (!form.amount && !form.km) || !form.expense_date} loading={isPending}>
-            {isPending ? t('expenses.guardando') : isEdit ? t('expenses.guardar_cambios') : t('expenses.crear_gasto')}
-          </Button>
-        </PieDeModal>
+        <Input error={campos.de('trip')} hint={t('gas.viaje_ayuda')} label={t('gas.viaje')} id={id('viaje')} list={id('viajes')} value={form.trip} onChange={set('trip')} maxLength={120} />
+        <Checkbox label={t('expenses.gasto_facturable_al_cliente')} id={id('fact')} checked={form.is_billable} onChange={(_, e) => setForm(f => ({ ...f, is_billable: e.target.checked }))} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('notes')} label={t('expenses.notas_adicionales')} id={id('notas')} value={form.notes} onChange={set('notes')} rows={2} placeholder={t('expenses.notas_adicionales')} />
+        <div className="ui-rejilla-campos__ancho exp-nota">{t('gas.justificantes_en_el_detalle')}</div>
       </div>
+      <datalist id={id('ciudades')}>{ciudades.map(c => <option key={c} value={c} aria-label={c} />)}</datalist>
+      <datalist id={id('viajes')}>{viajes.map(c => <option key={c} value={c} aria-label={c} />)}</datalist>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('expenses.cancelar')}</Button>
+        <Button onClick={() => {
+          const { km, attendees, ...resto } = form
+          const base = { ...resto, attendees: form.category === 'meals' && attendees ? Number(attendees) : null }
+          mutate(km ? { ...base, km: Number(km), amount: Number(resto.amount) || 0 } : base)
+        }}
+          disabled={isPending || !form.description || (!form.amount && !form.km) || !form.expense_date} loading={isPending}>
+          {isPending ? t('expenses.guardando') : isEdit ? t('expenses.guardar_cambios') : t('expenses.crear_gasto')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

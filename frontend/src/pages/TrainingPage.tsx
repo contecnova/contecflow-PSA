@@ -129,15 +129,11 @@ function CertModal({ cert, userId, onClose }: { cert?: CertItem | null; userId?:
           </Select>{msg('user_id')}</div>}
         <div>
           <Input label={t('training.nombre_certificacion')} id={`${idCampo}-2`} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} autoFocus />{msg('name')}</div>
-        <div className="u-grid2-10">
-          <div>
-            <Input label={t('training.issuer')} id={`${idCampo}-a162`} value={form.issuer} onChange={e => { campos.limpiar('issuer'); setForm(f => ({ ...f, issuer: e.target.value })) }} placeholder={t('training.entidad_emisora')} />{msg('issuer')}</div>
-          <div>
-            <Input label={t('training.cert_id')} id={`${idCampo}-3`} value={form.cert_id} onChange={e => { campos.limpiar('cert_id'); setForm(f => ({ ...f, cert_id: e.target.value })) }} />{msg('cert_id')}</div>
-          <div>
-            <DateInput label={t('training.obtenida')} id={`${idCampo}-4`} value={form.obtained_at} onChange={e => { campos.limpiar('obtained_at'); setForm(f => ({ ...f, obtained_at: e.target.value })) }} />{msg('obtained_at')}</div>
-          <div>
-            <DateInput label={t('training.expires_at')} id={`${idCampo}-5`} value={form.expires_at} onChange={e => { campos.limpiar('expires_at'); setForm(f => ({ ...f, expires_at: e.target.value })) }} />{msg('expires_at')}</div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('issuer')} label={t('training.issuer')} id={`${idCampo}-a162`} value={form.issuer} onChange={e => { campos.limpiar('issuer'); setForm(f => ({ ...f, issuer: e.target.value })) }} placeholder={t('training.entidad_emisora')} />
+          <Input error={campos.de('cert_id')} label={t('training.cert_id')} id={`${idCampo}-3`} value={form.cert_id} onChange={e => { campos.limpiar('cert_id'); setForm(f => ({ ...f, cert_id: e.target.value })) }} />
+          <DateInput error={campos.de('obtained_at')} label={t('training.obtenida')} id={`${idCampo}-4`} value={form.obtained_at} onChange={e => { campos.limpiar('obtained_at'); setForm(f => ({ ...f, obtained_at: e.target.value })) }} />
+          <DateInput error={campos.de('expires_at')} label={t('training.expires_at')} id={`${idCampo}-5`} value={form.expires_at} onChange={e => { campos.limpiar('expires_at'); setForm(f => ({ ...f, expires_at: e.target.value })) }} />
         </div>
         <div>
           <Input label={t('training.url_verificacion')} id={`${idCampo}-vurl`} aria-label={t('training.url_verificacion')} value={form.url} onChange={e => { campos.limpiar('url'); setForm(f => ({ ...f, url: e.target.value })) }} placeholder={t('training.url_de_verificacion')} />{msg('url')}</div>

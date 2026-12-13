@@ -610,7 +610,7 @@ export function PortalSupportDesk() {
           <PortalField label={traducir('portalsupportdesk.descripcion')} required error={campos.de('description')} hint={_t('psd_desc_hint')}>
             <PortalTextarea rows={4} value={createForm.description} onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { campos.limpiar('description'); setCreateForm(f => ({ ...f, description: e.target.value })) }} placeholder={traducir('portalsupportdesk.describe_el_problema_o_solicitud')} />
           </PortalField>
-          <div className="u-grid2-12">
+          <div className="ui-rejilla-campos">
             <PortalField label={traducir('service_desk.edit_urgency')} error={campos.de('urgency')}>
               <PortalSelect value={createForm.urgency} onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => { campos.limpiar('urgency'); setCreateForm(f => ({ ...f, urgency: e.target.value })) }}>
                 <option value="critical">{traducir('portalsupportdesk.critica_el_negocio_esta_parado')}</option>

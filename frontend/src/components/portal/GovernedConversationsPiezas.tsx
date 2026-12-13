@@ -239,20 +239,14 @@ export function CreateConversationModal({ mode, open, onClose, onSubmit, project
           {t('governedconversations.crear_conversacion')}
         </Button>
       </>}>
-        <div className="u-grid2-14">
-          <div className="u-col-full">
-            <Input label={t('governedconversations.titulo')} value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} />
-          </div>
-          <div>
-            <Select label={t('alm.type')} placeholder={false} value={form.topic_type} onChange={(event) => setForm((prev) => ({ ...prev, topic_type: event.target.value }))}>
-              {TOPIC_OPTIONS.map((tema) => <option key={tema} value={tema}>{etiquetaDeTema(t, tema)}</option>)}
-            </Select>
-          </div>
-          <div>
-            <Select label={t('gas.proyecto')} placeholder={t('governedconversations.sin_proyecto')} value={form.project_id} onChange={(event) => setForm((prev) => ({ ...prev, project_id: event.target.value }))}>
-              {projectOptions.map((project) => <option key={project.id} value={project.id}>{project.code ? `${project.code} — ` : ''}{project.name}</option>)}
-            </Select>
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input className="ui-rejilla-campos__ancho" label={t('governedconversations.titulo')} value={form.title} onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))} />
+          <Select label={t('alm.type')} placeholder={false} value={form.topic_type} onChange={(event) => setForm((prev) => ({ ...prev, topic_type: event.target.value }))}>
+            {TOPIC_OPTIONS.map((tema) => <option key={tema} value={tema}>{etiquetaDeTema(t, tema)}</option>)}
+          </Select>
+          <Select label={t('gas.proyecto')} placeholder={t('governedconversations.sin_proyecto')} value={form.project_id} onChange={(event) => setForm((prev) => ({ ...prev, project_id: event.target.value }))}>
+            {projectOptions.map((project) => <option key={project.id} value={project.id}>{project.code ? `${project.code} — ` : ''}{project.name}</option>)}
+          </Select>
           {mode === 'team' && (
             <>
               <GrupoDeOpciones tipo="checkbox" forma="lista" className="goveconv-multi" leyenda={t('governedconversations.equipo_invitado')}
@@ -263,9 +257,7 @@ export function CreateConversationModal({ mode, open, onClose, onSubmit, project
                 opciones={clientUsers.map((user) => ({ valor: String(user.id), titulo: user.full_name || user.email }))} />
             </>
           )}
-          <div className="u-col-full">
-            <Textarea label={t('governedconversations.primer_mensaje')} value={form.body} onChange={(event) => setForm((prev) => ({ ...prev, body: event.target.value }))} rows={5} />
-          </div>
+          <Textarea className="ui-rejilla-campos__ancho" label={t('governedconversations.primer_mensaje')} value={form.body} onChange={(event) => setForm((prev) => ({ ...prev, body: event.target.value }))} rows={5} />
         </div>
     </Modal>
   )

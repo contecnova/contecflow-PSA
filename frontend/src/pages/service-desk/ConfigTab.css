@@ -10,13 +10,10 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-input--flex2 { flex: 2 1 160px; min-width: 0; }
 .sdcfg-input--flex1 { flex: 1 1 90px; min-width: 0; }
 .sdcfg-check-label { font-size: var(--text-sm); color: var(--text-1); cursor: pointer; }
-.sdcfg-check-row { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-sm); color: var(--text-1); cursor: pointer; }
 .sdcfg-hint { font-size: var(--text-xs); color: var(--text-3); margin-top: var(--space-1-5); }
 .sdcfg-hint--tight { margin-top: var(--space-1); }
 .sdcfg-hint--error { color: var(--danger); }
 .sdcfg-full-stack { grid-column: 1/-1; display: flex; flex-direction: column; gap: var(--space-2); }
-.sdcfg-full-actions { grid-column: 1/-1; display: flex; justify-content: flex-end; gap: var(--space-3); }
-.sdcfg-full-row { grid-column: 1/-1; display: flex; gap: var(--space-5); align-items: center; }
 .sdcfg-cat-grid { display: grid; grid-template-columns: 1fr auto auto; gap: var(--space-3); }
 
 /* Barra de cada subpestaña: explicación a la izquierda, acción principal a la derecha */
@@ -45,8 +42,6 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-prio__label { margin-bottom: var(--space-2); }
 .sdcfg-box--full { grid-column: 1/-1; display: flex; flex-direction: column; gap: var(--space-3); }
 .sdcfg-box__title { font-size: var(--text-sm); font-weight: 700; color: var(--text-2); margin-bottom: var(--space-3); }
-.sdcfg-hours-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
-.sdcfg-span2 { grid-column: span 2; }
 .sdcfg-day { min-width: 40px; padding: var(--space-1-5) var(--space-3); border-radius: var(--radius-md); cursor: pointer; font-family: inherit; font-size: var(--text-sm); border: 1px solid var(--surface-4); background: transparent; color: var(--text-2); }
 .sdcfg-day[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }
 
@@ -79,6 +74,3 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-ann__body { font-size: var(--text-sm); color: var(--text-2); line-height: 1.5; }
 .sdcfg-ann-check { display: flex; align-items: center; gap: var(--space-2); padding-top: var(--space-5); }
 
-@media (width <= 640px) {
-  .sdcfg-span2 { grid-column: auto; }
-}

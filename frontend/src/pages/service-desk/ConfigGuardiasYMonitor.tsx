@@ -131,7 +131,7 @@ function FormTurno({ personas, pendiente, onCancelar, onGuardar }: { personas: P
       <Select label={<>{t('sd_cfg.oc_person')}*</>} placeholder={false} id="oc-person" aria-label={t('sd_cfg.oc_person')} value={persona} onChange={e => setPersona(e.target.value)}>
           {personas.map(p => <option key={p.id} value={p.id}>{p.full_name}</option>)}
         </Select>
-      <div className="u-grid2-10">
+      <div className="ui-rejilla-campos">
         <DateInput label={<>{t('sd_cfg.chg_from')}*</>} id="oc-from" aria-label={t('sd_cfg.chg_from')} withTime value={desde} onChange={e => setDesde(e.target.value)} />
         <DateInput label={<>{t('sd_cfg.chg_to')}*</>} id="oc-to" aria-label={t('sd_cfg.chg_to')} withTime value={hasta} onChange={e => setHasta(e.target.value)} />
       </div>

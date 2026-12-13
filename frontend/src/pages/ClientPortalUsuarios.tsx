@@ -11,7 +11,7 @@ import { fmtDate, extractErr } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
 import { useFormValidation } from '../hooks/useFormValidation'
 import { LARGE_PAGE_SIZE } from '../constants/timings'
-import { CONTACTOS_POR_PAGINA, type ClientePortal, type DatosAltaCliente, type DatosEdicionCliente, type EventoDeCampo, type FormCliente, type FormEdicionCliente, MensajeError, type PermisoCliente, crearEsquemaAltaCliente, crearEsquemaEdicionCliente, propsDeError } from './ClientPortalComun'
+import { CONTACTOS_POR_PAGINA, type ClientePortal, type DatosAltaCliente, type DatosEdicionCliente, type EventoDeCampo, type FormCliente, type FormEdicionCliente, type PermisoCliente, crearEsquemaAltaCliente, crearEsquemaEdicionCliente } from './ClientPortalComun'
 
 export function ClientUsersTab({ projectId }: { projectId: string }) {
   const t = useAppT()
@@ -111,8 +111,6 @@ function CreateClientModal({ projectId, onClose }: { projectId: string; onClose:
   const esquema = React.useMemo(() => crearEsquemaAltaCliente(t), [t])
   const validation = useFormValidation(esquema)
   const errs = validation.errors as Record<string, string | undefined>
-  const err = (k: string) => propsDeError(errs, k, idCampo)
-  const msg = (k: string) => <MensajeError errors={errs} campo={k} idBase={idCampo} />
   const set = (k: keyof FormCliente) => (e: EventoDeCampo) => {
     setForm(f => ({ ...f, [k]: e.target.value }))
     validation.clearFieldError(k)
@@ -124,7 +122,6 @@ function CreateClientModal({ projectId, onClose }: { projectId: string; onClose:
   })
 
   const camposC = useErroresDeCampo()
-  const msgC = (k: string) => camposC.de(k) ? <div className="u-field-error">{camposC.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposC.limpiar(),
     mutationFn: (data: DatosAltaCliente & { project_id: string; project_ids: string[] }) => portalClientsApi.create({ ...data, ...datosDeContrasenaInicial(inicial) }),
@@ -149,18 +146,12 @@ function CreateClientModal({ projectId, onClose }: { projectId: string; onClose:
 
   return (
     <Modal open title={t('client_portal.create_contact_title')} onClose={onClose}>
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={<>{t('client_portal.label_full_name')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} {...err('full_name')} />{msgC('full_name')}
-          {msg('full_name')}
-        </div>
-        <div>
-          <Input label={<>{t('client_portal.label_email')}*</>} id={`${idCampo}-2`} type="email" value={form.email} onChange={set('email')} {...err('email')} />{msgC('email')}
-          {msg('email')}
-        </div>
-        <div><Input label={t('client_portal.label_job_title')} id={`${idCampo}-3`} value={form.job_title} onChange={set('job_title')} placeholder={t('client_portal.label_job_title')} />{msgC('job_title')}</div>
-        <div><Input label={t('client_portal.label_company')} id={`${idCampo}-4`} value={form.company} onChange={set('company')} />{msgC('company')}</div>
-        <div><Input label={t('client_portal.label_phone')} id={`${idCampo}-5`} value={form.phone} onChange={set('phone')} />{msgC('phone')}</div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={camposC.de('full_name') ?? errs.full_name} label={<>{t('client_portal.label_full_name')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} />
+        <Input error={camposC.de('email') ?? errs.email} label={<>{t('client_portal.label_email')}*</>} id={`${idCampo}-2`} type="email" value={form.email} onChange={set('email')} />
+        <Input error={camposC.de('job_title')} label={t('client_portal.label_job_title')} id={`${idCampo}-3`} value={form.job_title} onChange={set('job_title')} placeholder={t('client_portal.label_job_title')} />
+        <Input error={camposC.de('company')} label={t('client_portal.label_company')} id={`${idCampo}-4`} value={form.company} onChange={set('company')} />
+        <Input error={camposC.de('phone')} label={t('client_portal.label_phone')} id={`${idCampo}-5`} value={form.phone} onChange={set('phone')} />
         {inicial.modo === 'generar' && <div className="u-col-full u-hint">{t('portaluserstab.acceso_se_envia_por_correo')} /portal</div>}
         <SeccionContrasenaInicial valor={inicial} onChange={c => { camposC.limpiar('password'); setInicial(c) }} email={form.email} error={camposC.de('password')} />
         {allProjects.length > 1 && (
@@ -183,13 +174,13 @@ function CreateClientModal({ projectId, onClose }: { projectId: string; onClose:
             ))}
           </div>
         </fieldset>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={handleSubmit} disabled={isPending || (inicial.modo === 'manual' && !inicial.password)} loading={isPending}>
-            {isPending ? t('client_portal.creating') : t('client_portal.create_access')}
-          </Button>
-        </PieDeModal>
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={handleSubmit} disabled={isPending || (inicial.modo === 'manual' && !inicial.password)} loading={isPending}>
+          {isPending ? t('client_portal.creating') : t('client_portal.create_access')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -203,7 +194,6 @@ function EditClientModal({ client, onClose, onSaved }: { client: ClientePortal; 
     queryFn: () => projectsApi.list({ page_size: LARGE_PAGE_SIZE }).then(r => r.data),
   })
   const camposB = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: (data: DatosEdicionCliente) => portalClientsApi.update(client.id, data),
@@ -227,8 +217,6 @@ function EditClientModal({ client, onClose, onSaved }: { client: ClientePortal; 
   const esquema = React.useMemo(() => crearEsquemaEdicionCliente(t), [t])
   const validation = useFormValidation(esquema)
   const errs = validation.errors as Record<string, string | undefined>
-  const err = (k: string) => propsDeError(errs, k, idCampo)
-  const msg = (k: string) => <MensajeError errors={errs} campo={k} idBase={idCampo} />
   const set = (k: keyof FormEdicionCliente) => (e: EventoDeCampo) => {
     setForm(f => ({ ...f, [k]: e.target.value }))
     validation.clearFieldError(k)
@@ -242,18 +230,12 @@ function EditClientModal({ client, onClose, onSaved }: { client: ClientePortal; 
 
   return (
     <Modal open title={`${t('client_portal.edit')} — ${client.full_name}`} onClose={onClose}>
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={<>{t('client_portal.label_full_name')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} {...err('full_name')} />{msgB('full_name')}
-          {msg('full_name')}
-        </div>
-        <div>
-          <Input label={<>{t('client_portal.label_email')}*</>} id={`${idCampo}-2`} type="email" value={form.email} onChange={set('email')} {...err('email')} />{msgB('email')}
-          {msg('email')}
-        </div>
-        <div><Input label={t('client_portal.label_job_title')} id={`${idCampo}-3`} value={form.job_title} onChange={set('job_title')} placeholder={t('client_portal.label_job_title')} />{msgB('job_title')}</div>
-        <div><Input label={t('client_portal.label_company')} id={`${idCampo}-4`} value={form.company} onChange={set('company')} />{msgB('company')}</div>
-        <div><Input label={t('client_portal.label_phone')} id={`${idCampo}-5`} value={form.phone} onChange={set('phone')} />{msgB('phone')}</div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={camposB.de('full_name') ?? errs.full_name} label={<>{t('client_portal.label_full_name')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={set('full_name')} />
+        <Input error={camposB.de('email') ?? errs.email} label={<>{t('client_portal.label_email')}*</>} id={`${idCampo}-2`} type="email" value={form.email} onChange={set('email')} />
+        <Input error={camposB.de('job_title')} label={t('client_portal.label_job_title')} id={`${idCampo}-3`} value={form.job_title} onChange={set('job_title')} placeholder={t('client_portal.label_job_title')} />
+        <Input error={camposB.de('company')} label={t('client_portal.label_company')} id={`${idCampo}-4`} value={form.company} onChange={set('company')} />
+        <Input error={camposB.de('phone')} label={t('client_portal.label_phone')} id={`${idCampo}-5`} value={form.phone} onChange={set('phone')} />
         <fieldset className="u-col-full cpp-fieldset ds-grupo-opciones">
           <legend className="cpp-label cpp-label--group">{t('client_portal.additional_projects_access')}</legend>
           <div className="cpp-projects-box">
@@ -277,13 +259,13 @@ function EditClientModal({ client, onClose, onSaved }: { client: ClientePortal; 
             ))}
           </div>
         </fieldset>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={handleSave} loading={isPending} disabled={isPending || !form.full_name || !form.email}>
-            {isPending ? t('common.saving') : t('common.save')}
-          </Button>
-        </PieDeModal>
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={handleSave} loading={isPending} disabled={isPending || !form.full_name || !form.email}>
+          {isPending ? t('common.saving') : t('common.save')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

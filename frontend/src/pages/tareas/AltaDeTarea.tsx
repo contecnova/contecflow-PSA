@@ -134,48 +134,32 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
 
   return (
     <Modal open={open} onClose={onClose} title={t('tasks.new_task')}>
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('tasks.task_title')} />
-          {msg('title')}
-        </div>
-        <div className="u-col-full">
-          <Select label={t('tasks.project_required')} placeholder={false} id={`${idCampo}-2`} value={form.project_id} onChange={e => { campos.limpiar('project_id'); setForm(f => ({ ...f, project_id: e.target.value, supplier_id: '', supplier_work_package_id: '' })) }}>
-            <option value="">{t('tasks.select_project_option')}</option>
-            {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-          </Select>
-          {msg('project_id')}
-        </div>
-        <div>
-          <Select label={t('common.status')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={set('status')}>
-            {statusOptions.map(o => (
-              <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
-            ))}
-          </Select>
-          {msg('status')}
-        </div>
-        <div>
-          <Select label={t('common.priority')} placeholder={false} id={`${idCampo}-4`} value={form.priority} onChange={set('priority')}>
-            <option value="low">{t('tasks.priority_low')}</option>
-            <option value="medium">{t('tasks.priority_medium')}</option>
-            <option value="high">{t('tasks.priority_high')}</option>
-            <option value="critical">{t('tasks.priority_critical')}</option>
-          </Select>
-          {msg('priority')}
-        </div>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('title')} label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('tasks.task_title')} />
+        <Select className="ui-rejilla-campos__ancho" error={campos.de('project_id')} label={t('tasks.project_required')} placeholder={false} id={`${idCampo}-2`} value={form.project_id} onChange={e => { campos.limpiar('project_id'); setForm(f => ({ ...f, project_id: e.target.value, supplier_id: '', supplier_work_package_id: '' })) }}>
+          <option value="">{t('tasks.select_project_option')}</option>
+          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
+        </Select>
+        <Select error={campos.de('status')} label={t('common.status')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={set('status')}>
+          {statusOptions.map(o => (
+            <option key={o.value} value={o.value}>{o.icon} {o.label}</option>
+          ))}
+        </Select>
+        <Select error={campos.de('priority')} label={t('common.priority')} placeholder={false} id={`${idCampo}-4`} value={form.priority} onChange={set('priority')}>
+          <option value="low">{t('tasks.priority_low')}</option>
+          <option value="medium">{t('tasks.priority_medium')}</option>
+          <option value="high">{t('tasks.priority_high')}</option>
+          <option value="critical">{t('tasks.priority_critical')}</option>
+        </Select>
         {/* Asignación + estimación con IA */}
-        <div className="u-col-full">
-          <div className="tsk-label-row tsk-label-row--lg">
-            <label id={`${idCampo}-asignado-et`} htmlFor={`${idCampo}-asignado`} className="uiinde-estiloetiqueta">{t('tasks.assignee')}</label>
-            <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
-              {t('tasks.ai_analyze')}
-            </Button>
-          </div>
-          <Select suelto placeholder={false} id={`${idCampo}-asignado`} value={form.assignee_id} onChange={e => asignar('assignee_id', e.target.value)} className="tsk-input tsk-input--lg">
-            <option value="">{t('tasks.no_assignee')}</option>
-            {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-          </Select>
-          {msg('assignee_id')}
+        <Select error={campos.de('assignee_id')} label={t('tasks.assignee')} placeholder={false} id={`${idCampo}-asignado`} value={form.assignee_id} onChange={e => asignar('assignee_id', e.target.value)}>
+          <option value="">{t('tasks.no_assignee')}</option>
+          {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+        </Select>
+        <div className="ui-rejilla-campos__ancho">
+          <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
+            {t('tasks.ai_analyze')}
+          </Button>
         </div>
         {/* Externalizar a un proveedor de outsourcing (excluyente con el asignado) */}
         <ExternalizarTarea projectId={form.project_id} supplierId={form.supplier_id} paqueteId={form.supplier_work_package_id}
@@ -217,62 +201,49 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
             </div>
           </div>
         )}
-        <div>
-          <Input label={t('tasks.estimated_hours')} id={`${idCampo}-horas`} type="number" min="0" step="0.5" value={form.estimated_hours} onChange={set('estimated_hours')} placeholder={t('tasks.estimated_hours')} />
-          {msg('estimated_hours')}
-        </div>
-        <div>
-          <DateInput label={t('tasks.date_start')} id={`${idCampo}-5`} value={form.start_date} onChange={set('start_date')} />
-          {msg('start_date')}
-        </div>
-        <div>
-          <DateInput label={t('tasks.due_date')} id={`${idCampo}-6`} value={form.due_date} onChange={set('due_date')} />
-          {msg('due_date')}
-        </div>
-        <div className="u-col-full">
+        <Input error={campos.de('estimated_hours')} label={t('tasks.estimated_hours')} id={`${idCampo}-horas`} type="number" min="0" step="0.5" value={form.estimated_hours} onChange={set('estimated_hours')} placeholder={t('tasks.estimated_hours')} />
+        <DateInput error={campos.de('start_date')} label={t('tasks.date_start')} id={`${idCampo}-5`} value={form.start_date} onChange={set('start_date')} />
+        <DateInput error={campos.de('due_date')} label={t('tasks.due_date')} id={`${idCampo}-6`} value={form.due_date} onChange={set('due_date')} />
+        <div className="ui-field ui-rejilla-campos__ancho">
           <label id={`${idCampo}-descripcion-et`} htmlFor={`${idCampo}-descripcion`} className="uiinde-estiloetiqueta">{t('common.description')} <span className="tsk-label-hint">{t('tasks.description_hint')}</span></label>
           <AIInlineEditor inputId={`${idCampo}-descripcion`} value={form.description} onChange={val => set('description')({ target: { value: val } })} rows={3} placeholder={t('common.description')} style={ESTILO_EDITOR_ALTA} />
           {msg('description')}
         </div>
         {/* Campos personalizados del proyecto */}
-        {customFields.length > 0 && (
-          <div className="tsk-span-full-top">
-            <div className="tsk-label tsk-label--lg tsk-label--mb10">{t('tasks.custom_fields_label')}</div>
-            <div className="u-grid2-12">
-              {customFields.map(f => (
-                <div key={f.id} className={(f.field_type === 'text' || f.field_type === 'url') ? 'u-col-full' : undefined}>
-                  {/* 24-11-2026 (campos al kit): la etiqueta es la prop `label` del control del kit. */}
-                  {f.field_type === 'select' ? (
-                    <Select label={etiquetaDeCampo(f)} placeholder={false} value={customValues[f.id] ?? ''} onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}>
-                      <option value="">{t('tasks.select_option')}</option>
-                      {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-                    </Select>
-                  ) : f.field_type === 'boolean' ? (
-                    <Checkbox label={etiquetaDeCampo(f)} checked={customValues[f.id] === 'true'} onChange={m => setCustomValues(v => ({ ...v, [f.id]: m ? 'true' : 'false' }))} />
-                  ) : f.field_type === 'date' ? (
-                    <DateInput label={etiquetaDeCampo(f)}
-                      value={String(customValues[f.id] ?? '')}
-                      onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-                    />
-                  ) : (
-                    <Input label={etiquetaDeCampo(f)}
-                      type={f.field_type === 'number' ? 'number' : f.field_type === 'url' ? 'url' : 'text'}
-                      value={customValues[f.id] ?? ''}
-                      onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => mutate({ taskData: form, cfValues: customValues, cfFields: customFields })} disabled={isPending || !form.title || !form.project_id} loading={isPending}>
-            {isPending ? t('tasks.creating') : t('tasks.create_task_btn')}
-          </Button>
-        </PieDeModal>
+        {customFields.length > 0 && <div className="ui-rejilla-campos__ancho tsk-label tsk-label--lg">{t('tasks.custom_fields_label')}</div>}
+        {customFields.map(f => {
+          const ancho = (f.field_type === 'text' || f.field_type === 'url') ? 'ui-rejilla-campos__ancho' : undefined
+          // 24-11-2026 (campos al kit): la etiqueta es la prop `label` del control del kit.
+          if (f.field_type === 'select') return (
+            <Select key={f.id} label={etiquetaDeCampo(f)} placeholder={false} value={customValues[f.id] ?? ''} onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}>
+              <option value="">{t('tasks.select_option')}</option>
+              {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
+            </Select>
+          )
+          if (f.field_type === 'boolean') return (
+            <Checkbox key={f.id} label={etiquetaDeCampo(f)} checked={customValues[f.id] === 'true'} onChange={m => setCustomValues(v => ({ ...v, [f.id]: m ? 'true' : 'false' }))} />
+          )
+          if (f.field_type === 'date') return (
+            <DateInput key={f.id} label={etiquetaDeCampo(f)}
+              value={String(customValues[f.id] ?? '')}
+              onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
+            />
+          )
+          return (
+            <Input key={f.id} className={ancho} label={etiquetaDeCampo(f)}
+              type={f.field_type === 'number' ? 'number' : f.field_type === 'url' ? 'url' : 'text'}
+              value={customValues[f.id] ?? ''}
+              onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
+            />
+          )
+        })}
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={() => mutate({ taskData: form, cfValues: customValues, cfFields: customFields })} disabled={isPending || !form.title || !form.project_id} loading={isPending}>
+          {isPending ? t('tasks.creating') : t('tasks.create_task_btn')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

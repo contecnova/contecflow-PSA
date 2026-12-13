@@ -122,7 +122,7 @@ export default function IntakeFormPage(): JSX.Element {
         </div>
 
         <div className="u-stack-16">
-          <div className="u-grid2-14">
+          <div className="ui-rejilla-campos">
             <Input id={`${idCampo}-1`} label={t('intake_form.name_label')} value={fields.submitter_name} onChange={set('submitter_name')} placeholder={t('intake_form.name_placeholder')} />
             <Input id={`${idCampo}-2`} label={t('intake_form.email_label')} type="email" value={fields.submitter_email} onChange={set('submitter_email')} placeholder={t('intake_form.email_placeholder')} />
           </div>

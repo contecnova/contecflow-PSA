@@ -95,7 +95,6 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
   const set = <K extends keyof DeliverableFormState>(k: K) => (e: { target: { value: string } }) => { campos.limpiar(k); setForm((f) => ({ ...f, [k]: e.target.value as DeliverableFormState[K] })) }
 
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: (data: DeliverableFormState) => isEdit ? deliverablesApi.updateInProject(projectId, del!.id, data) : deliverablesApi.createForProject(projectId, data),
@@ -105,38 +104,24 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
 
   return (
     <Modal open title={isEdit ? t('deliverables.editar_entregable') : t('deliverables.nuevo_entregable')} onClose={onClose}>
-      <div className="u-grid2-14">
-        <div className="u-col-full">
-          <Input label={t('deliverables.nombre_obligatorio')} id={`${idCampo}-a139`} value={form.name} onChange={set('name')} placeholder={t('deliverables.nombre_del_entregable')} />{msg('name')}
-        </div>
-        <div>
-          <Input label={t('deliverables.formato')} id={`${idCampo}-a143`} value={form.format} onChange={set('format')} placeholder={t('deliverables.formato_de_entrega')} />{msg('format')}
-        </div>
-        <div>
-          <DateInput label={t('deliverables.fecha_planificada')} id={`${idCampo}-1`} value={form.planned_date} onChange={set('planned_date')} />{msg('planned_date')}
-        </div>
-        <div>
-          <Select label={t('deliverables.responsable')} placeholder={false} id={`${idCampo}-2`} value={form.owner_id} onChange={set('owner_id')}>
-            <option value="">{t('deliverables.sin_asignar')}</option>
-            {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
-          </Select>{msg('owner_id')}
-        </div>
-        <div>
-          <Input label={t('deliverables.contacto_cliente')} id={`${idCampo}-a158`} value={form.client_contact} onChange={set('client_contact')} placeholder={t('deliverables.contacto_del_cliente')} />{msg('client_contact')}
-        </div>
-        <div className="u-col-full">
-          <Textarea label={t('deliverables.descripcion')} id={`${idCampo}-3`} value={form.description} onChange={set('description')} rows={2} />{msg('description')}
-        </div>
-        <div className="u-col-full">
-          <Textarea label={t('deliverables.criterios_de_aceptacion')} id={`${idCampo}-4`} value={form.acceptance_criteria} onChange={set('acceptance_criteria')} rows={2} placeholder={t('deliverables.criterios_de_aceptacion')} />{msg('acceptance_criteria')}
-        </div>
-        <PieDeModal>
-          <Button variant="secondary" onClick={onClose}>{t('deliverables.cancelar')}</Button>
-          <Button onClick={() => mutate(form)} disabled={isPending || !form.name} loading={isPending}>
-            {isPending ? t('deliverables.guardando') : isEdit ? t('deliverables.guardar') : t('deliverables.crear_entregable')}
-          </Button>
-        </PieDeModal>
+      <div className="ui-rejilla-campos">
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('name')} label={t('deliverables.nombre_obligatorio')} id={`${idCampo}-a139`} value={form.name} onChange={set('name')} placeholder={t('deliverables.nombre_del_entregable')} />
+        <Input error={campos.de('format')} label={t('deliverables.formato')} id={`${idCampo}-a143`} value={form.format} onChange={set('format')} placeholder={t('deliverables.formato_de_entrega')} />
+        <DateInput error={campos.de('planned_date')} label={t('deliverables.fecha_planificada')} id={`${idCampo}-1`} value={form.planned_date} onChange={set('planned_date')} />
+        <Select error={campos.de('owner_id')} label={t('deliverables.responsable')} placeholder={false} id={`${idCampo}-2`} value={form.owner_id} onChange={set('owner_id')}>
+          <option value="">{t('deliverables.sin_asignar')}</option>
+          {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+        </Select>
+        <Input error={campos.de('client_contact')} label={t('deliverables.contacto_cliente')} id={`${idCampo}-a158`} value={form.client_contact} onChange={set('client_contact')} placeholder={t('deliverables.contacto_del_cliente')} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('description')} label={t('deliverables.descripcion')} id={`${idCampo}-3`} value={form.description} onChange={set('description')} rows={2} />
+        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('acceptance_criteria')} label={t('deliverables.criterios_de_aceptacion')} id={`${idCampo}-4`} value={form.acceptance_criteria} onChange={set('acceptance_criteria')} rows={2} placeholder={t('deliverables.criterios_de_aceptacion')} />
       </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('deliverables.cancelar')}</Button>
+        <Button onClick={() => mutate(form)} disabled={isPending || !form.name} loading={isPending}>
+          {isPending ? t('deliverables.guardando') : isEdit ? t('deliverables.guardar') : t('deliverables.crear_entregable')}
+        </Button>
+      </PieDeModal>
     </Modal>
   )
 }

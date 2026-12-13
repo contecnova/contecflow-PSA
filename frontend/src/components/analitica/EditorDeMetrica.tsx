@@ -72,14 +72,14 @@ export default function EditorDeMetrica({ metrica, onClose, onGuardada }: {
     <Modal open size="lg" title={nueva ? t('analitica.metrica_nueva') : t('analitica.metrica_editar', { clave: metrica?.clave ?? '' })}
       subtitle={t('analitica.metrica_editor_ayuda')} onClose={onClose} cambiosSinGuardar={tocado}>
       <div className="u-stack-12">
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Input label={t('analitica.clave')} value={clave} disabled={!nueva} required inputClassName="u-mono"
             hint={t('analitica.clave_ayuda')} onChange={e => cambia(setClave)(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))} />
           <Input label={t('analitica.categoria')} value={categoria} onChange={e => cambia(setCategoria)(e.target.value)} />
         </div>
         <Segmentado aria-label={t('analitica.tipo')} valor={tipo} onChange={v => cambia(setTipo)(v as TipoMetrica)}
           opciones={(['declarativa', 'calculada'] as const).map(v => ({ valor: v, etiqueta: t(`analitica.tipo_${v}`) }))} />
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           {IDIOMAS.map(l => (
             <Input key={l} label={t(`analitica.etiqueta_${l}`)} value={etiqueta[l] ?? ''} required={l === 'es'}
               onChange={e => cambia(setEtiqueta)({ ...etiqueta, [l]: e.target.value })} />
@@ -112,7 +112,7 @@ export default function EditorDeMetrica({ metrica, onClose, onGuardada }: {
             </div>
           </fieldset>
         )}
-        <div className="u-grid2-12">
+        <div className="ui-rejilla-campos">
           <Select label={t('analitica.grano')} value={grano} onChange={e => cambia(setGrano)(e.target.value)}
             options={[{ value: '', label: t('analitica.sin_grano') }, ...GRANOS.map(g => ({ value: g, label: t(`analitica.grano_${g}`) }))]} />
           <Select label={t('analitica.grafico_defecto')} value={grafico} onChange={e => cambia(setGrafico)(e.target.value)}

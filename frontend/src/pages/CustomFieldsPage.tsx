@@ -126,15 +126,9 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
           </div>
         )}
 
-        <div className="u-grid2-12">
-          <label className="u-row-center-8-pointer">
-            <Checkbox aria-label={traducir('customfields.campo_obligatorio')} checked={form.is_required} onChange={(_, e) => set('is_required')(e.target.checked)} />
-            <span>{traducir('customfields.campo_obligatorio')}</span>
-          </label>
-          <label className="u-row-center-8-pointer">
-            <Checkbox aria-label={traducir('customfields.visible_en_lista_de_tareas')} checked={form.show_in_list} onChange={(_, e) => set('show_in_list')(e.target.checked)} />
-            <span>{traducir('customfields.visible_en_lista_de_tareas')}</span>
-          </label>
+        <div className="ui-rejilla-campos">
+          <Checkbox label={traducir('customfields.campo_obligatorio')} checked={form.is_required} onChange={(_, e) => set('is_required')(e.target.checked)} />
+          <Checkbox label={traducir('customfields.visible_en_lista_de_tareas')} checked={form.show_in_list} onChange={(_, e) => set('show_in_list')(e.target.checked)} />
         </div>
 
         <div>

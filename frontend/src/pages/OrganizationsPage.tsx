@@ -393,92 +393,49 @@ export default function OrganizationsPage() {
 
       {showCreate && (
         <Modal open title={t('organizations.nueva_organizacion_2')} onClose={() => { setShowCreate(false); createValidation.setErrors({}) }} size="md">
-          <div className="u-stack-14">
-            <div className="u-grid2-12">
-              <div>
-                <Input label={t('pagina_orgs.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e=>{ setForm(f=>({...f,name:e.target.value})); createValidation.clearFieldError('name') }} />
-                {createValidation.errors.name && <div className="u-field-error">{errorDeCampo(createValidation.errors.name)}</div>}
-              </div>
-              <div>
-                <Input label={t('organizations.slug_identificador_unico')} id={`${idCampo}-2`} value={form.slug} onChange={e=>{ setForm(f=>({...f,slug:e.target.value.toLowerCase().replace(/\s+/g,'-')})); createValidation.clearFieldError('slug') }} />
-                {createValidation.errors.slug && <div className="u-field-error">{errorDeCampo(createValidation.errors.slug)}</div>}
-              </div>
-            </div>
-            <div className="orgs-grid-3">
-              <Select label={t('pagina_orgs.plan')} placeholder={false} id={`${idCampo}-3`} value={form.plan} onChange={e=>setForm(f=>({...f,plan:e.target.value}))}>
-                  {['starter','pro','enterprise'].map(p => <option key={p} value={p}>{p}</option>)}
-                </Select>
-              <div>
-                <Input label={t('organizations.max_usuarios')} id={`${idCampo}-4`} type="number" value={form.max_users} onChange={e=>{ setForm(f=>({...f,max_users:+e.target.value})); createValidation.clearFieldError('max_users') }} />
-                {createValidation.errors.max_users && <div className="u-field-error">{errorDeCampo(createValidation.errors.max_users)}</div>}
-              </div>
-              <div>
-                <Input label={t('organizations.max_proyectos')} id={`${idCampo}-5`} type="number" value={form.max_projects} onChange={e=>{ setForm(f=>({...f,max_projects:+e.target.value})); createValidation.clearFieldError('max_projects') }} />
-                {createValidation.errors.max_projects && <div className="u-field-error">{errorDeCampo(createValidation.errors.max_projects)}</div>}
-              </div>
-            </div>
-            <div className="u-grid2-12">
-              <div>
-                <Input label={t('organizations.email_del_admin')} id={`${idCampo}-6`} value={form.admin_email} onChange={e=>{ setForm(f=>({...f,admin_email:e.target.value})); createValidation.clearFieldError('admin_email') }} />
-                {createValidation.errors.admin_email && <div className="u-field-error">{errorDeCampo(createValidation.errors.admin_email)}</div>}
-              </div>
-              <Input label={t('pagina_orgs.nombre_del_admin')} id={`${idCampo}-7`} value={form.admin_name} onChange={e=>setForm(f=>({...f,admin_name:e.target.value}))} />
-            </div>
-            <div className="orgs-pista">
+          <div className="ui-rejilla-campos">
+            <Input error={errorDeCampo(createValidation.errors.name)} label={t('pagina_orgs.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e=>{ setForm(f=>({...f,name:e.target.value})); createValidation.clearFieldError('name') }} />
+            <Input error={errorDeCampo(createValidation.errors.slug)} label={t('organizations.slug_identificador_unico')} id={`${idCampo}-2`} value={form.slug} onChange={e=>{ setForm(f=>({...f,slug:e.target.value.toLowerCase().replace(/\s+/g,'-')})); createValidation.clearFieldError('slug') }} />
+            <Select label={t('pagina_orgs.plan')} placeholder={false} id={`${idCampo}-3`} value={form.plan} onChange={e=>setForm(f=>({...f,plan:e.target.value}))}>
+                {['starter','pro','enterprise'].map(p => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            <Input error={errorDeCampo(createValidation.errors.max_users)} label={t('organizations.max_usuarios')} id={`${idCampo}-4`} type="number" value={form.max_users} onChange={e=>{ setForm(f=>({...f,max_users:+e.target.value})); createValidation.clearFieldError('max_users') }} />
+            <Input error={errorDeCampo(createValidation.errors.max_projects)} label={t('organizations.max_proyectos')} id={`${idCampo}-5`} type="number" value={form.max_projects} onChange={e=>{ setForm(f=>({...f,max_projects:+e.target.value})); createValidation.clearFieldError('max_projects') }} />
+            <Input error={errorDeCampo(createValidation.errors.admin_email)} label={t('organizations.email_del_admin')} id={`${idCampo}-6`} value={form.admin_email} onChange={e=>{ setForm(f=>({...f,admin_email:e.target.value})); createValidation.clearFieldError('admin_email') }} />
+            <Input label={t('pagina_orgs.nombre_del_admin')} id={`${idCampo}-7`} value={form.admin_name} onChange={e=>setForm(f=>({...f,admin_name:e.target.value}))} />
+            <div className="ui-rejilla-campos__ancho orgs-pista">
               {t('pagina_orgs.con_el_correo_se_crea_el')}
             </div>
-            <div>
-              <Input label={t('pagina_orgs.dominio_propio_opcional')} id={`${idCampo}-8`} value={form.domain} placeholder="app.cliente.com" onChange={e=>{ setForm(f=>({...f,domain:e.target.value})); createValidation.clearFieldError('domain') }} />
-              {createValidation.errors.domain && <div className="u-field-error">{errorDeCampo(createValidation.errors.domain)}</div>}
-            </div>
-            <PieDeModal>
-              <Button variant="secondary" onClick={()=>{ setShowCreate(false); createValidation.setErrors({}) }}>{t('pagina_orgs.cancelar')}</Button>
-              <Button onClick={submitCreate} disabled={isPending}>{isPending?t('pagina_orgs.creando'):t('pagina_orgs.crear')}</Button>
-            </PieDeModal>
+            <Input error={errorDeCampo(createValidation.errors.domain)} label={t('pagina_orgs.dominio_propio_opcional')} id={`${idCampo}-8`} value={form.domain} placeholder="app.cliente.com" onChange={e=>{ setForm(f=>({...f,domain:e.target.value})); createValidation.clearFieldError('domain') }} />
           </div>
+          <PieDeModal>
+            <Button variant="secondary" onClick={()=>{ setShowCreate(false); createValidation.setErrors({}) }}>{t('pagina_orgs.cancelar')}</Button>
+            <Button onClick={submitCreate} disabled={isPending}>{isPending?t('pagina_orgs.creando'):t('pagina_orgs.crear')}</Button>
+          </PieDeModal>
         </Modal>
       )}
 
       {showEdit && editForm && (
         <Modal open title={t('pagina_orgs.editar_organizacion')} onClose={() => { setShowEdit(false); editValidation.setErrors({}) }} size="md">
-          <div className="u-stack-14">
-            <div className="u-grid2-12">
-              <div>
-                <Input label={t('pagina_orgs.nombre')} id={`${idCampo}-9`} value={editForm?.name ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,name:e.target.value})); editValidation.clearFieldError('name') }} />
-                {editValidation.errors.name && <div className="u-field-error">{errorDeCampo(editValidation.errors.name)}</div>}
-              </div>
-              {/* El slug no se puede editar */}
-              <Input label={t('pagina_orgs.slug')} id={`${idCampo}-10`} value={detail?.slug ?? ''} disabled />
-            </div>
-            <div className="orgs-grid-3">
-              <Select label={t('pagina_orgs.plan')} placeholder={false} id={`${idCampo}-11`} value={editForm?.plan ?? ''} onChange={e=>setEditForm(f => f && ({...f,plan:e.target.value}))}>
-                  {['starter','pro','enterprise'].map(p => <option key={p} value={p}>{p}</option>)}
-                </Select>
-              <div>
-                <Input label={t('organizations.max_usuarios')} id={`${idCampo}-12`} type="number" value={editForm?.max_users ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,max_users:+e.target.value})); editValidation.clearFieldError('max_users') }} />
-                {editValidation.errors.max_users && <div className="u-field-error">{errorDeCampo(editValidation.errors.max_users)}</div>}
-              </div>
-              <div>
-                <Input label={t('organizations.max_proyectos')} id={`${idCampo}-13`} type="number" value={editForm?.max_projects ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,max_projects:+e.target.value})); editValidation.clearFieldError('max_projects') }} />
-                {editValidation.errors.max_projects && <div className="u-field-error">{errorDeCampo(editValidation.errors.max_projects)}</div>}
-              </div>
-            </div>
-            <div>
-              <Input label={t('pagina_orgs.dominio_propio_opcional')} id={`${idCampo}-14`} value={editForm?.domain ?? ''} placeholder="app.cliente.com" onChange={e=>{ setEditForm(f => f && ({...f,domain:e.target.value})); editValidation.clearFieldError('domain') }} />
-              {editValidation.errors.domain && <div className="u-field-error">{errorDeCampo(editValidation.errors.domain)}</div>}
-            </div>
+          <div className="ui-rejilla-campos">
+            <Input error={errorDeCampo(editValidation.errors.name)} label={t('pagina_orgs.nombre')} id={`${idCampo}-9`} value={editForm?.name ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,name:e.target.value})); editValidation.clearFieldError('name') }} />
+            {/* El slug no se puede editar */}
+            <Input label={t('pagina_orgs.slug')} id={`${idCampo}-10`} value={detail?.slug ?? ''} disabled />
+            <Select label={t('pagina_orgs.plan')} placeholder={false} id={`${idCampo}-11`} value={editForm?.plan ?? ''} onChange={e=>setEditForm(f => f && ({...f,plan:e.target.value}))}>
+                {['starter','pro','enterprise'].map(p => <option key={p} value={p}>{p}</option>)}
+              </Select>
+            <Input error={errorDeCampo(editValidation.errors.max_users)} label={t('organizations.max_usuarios')} id={`${idCampo}-12`} type="number" value={editForm?.max_users ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,max_users:+e.target.value})); editValidation.clearFieldError('max_users') }} />
+            <Input error={errorDeCampo(editValidation.errors.max_projects)} label={t('organizations.max_proyectos')} id={`${idCampo}-13`} type="number" value={editForm?.max_projects ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,max_projects:+e.target.value})); editValidation.clearFieldError('max_projects') }} />
+            <Input error={errorDeCampo(editValidation.errors.domain)} label={t('pagina_orgs.dominio_propio_opcional')} id={`${idCampo}-14`} value={editForm?.domain ?? ''} placeholder="app.cliente.com" onChange={e=>{ setEditForm(f => f && ({...f,domain:e.target.value})); editValidation.clearFieldError('domain') }} />
             {/* Revisión 2026-11: la MFA obligatoria sólo se podía activar por API. */}
-            <Checkbox className="orgs-check" checked={!!editForm?.require_mfa} onChange={v => setEditForm(f => f && ({ ...f, require_mfa: v }))}
+            <Checkbox className="ui-rejilla-campos__ancho orgs-check" checked={!!editForm?.require_mfa} onChange={v => setEditForm(f => f && ({ ...f, require_mfa: v }))}
               label={<strong>{t('organizations.exigir_mfa')}</strong>} ayuda={t('organizations.exigir_mfa_ayuda')} />
-            <div>
-              <Input label={t('organizations.email_del_admin')} id={`${idCampo}-15`} value={editForm?.admin_email ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,admin_email:e.target.value})); editValidation.clearFieldError('admin_email') }} />
-              {editValidation.errors.admin_email && <div className="u-field-error">{errorDeCampo(editValidation.errors.admin_email)}</div>}
-            </div>
-            <PieDeModal>
-              <Button variant="secondary" onClick={()=>{ setShowEdit(false); editValidation.setErrors({}) }}>{t('pagina_orgs.cancelar')}</Button>
-              <Button onClick={submitEdit} disabled={isUpdating}>{isUpdating?t('pagina_orgs.guardando'):t('pagina_orgs.guardar')}</Button>
-            </PieDeModal>
+            <Input error={errorDeCampo(editValidation.errors.admin_email)} label={t('organizations.email_del_admin')} id={`${idCampo}-15`} value={editForm?.admin_email ?? ''} onChange={e=>{ setEditForm(f => f && ({...f,admin_email:e.target.value})); editValidation.clearFieldError('admin_email') }} />
           </div>
+          <PieDeModal>
+            <Button variant="secondary" onClick={()=>{ setShowEdit(false); editValidation.setErrors({}) }}>{t('pagina_orgs.cancelar')}</Button>
+            <Button onClick={submitEdit} disabled={isUpdating}>{isUpdating?t('pagina_orgs.guardando'):t('pagina_orgs.guardar')}</Button>
+          </PieDeModal>
         </Modal>
       )}
       {suspendiendo && (

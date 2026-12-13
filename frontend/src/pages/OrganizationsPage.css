@@ -176,11 +176,6 @@
   font-size: var(--text-sm);
   min-height: 18px;
 }
-.orgs-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: var(--space-3);
-}
 .orgs-pista {
   font-size: var(--text-xs);
   color: var(--text-2);
