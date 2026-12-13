@@ -178,3 +178,115 @@ vitest `opcionesDeConsultas.test.ts`, `useAvisosEnVivo.test.tsx`, `TasksPageKanb
 - En Windows, con el vigía del bucle activo, el volcado de `faulthandler` (`Timeout (0:00:03)!`) terminó el proceso de
   uvicorn con código 139 durante la medición (en Linux/Docker no se ha visto). Para medir se usó
   `VIGIA_BUCLE_ACTIVO=0`.
+
+## Prueba de volumen: 20 años y cliente ×10 (PENDIENTE 79)
+
+Pieza 1 de [`propuestas/ESCALA_20_ANIOS.md`](propuestas/ESCALA_20_ANIOS.md): comprobar que el coste de una pantalla no
+depende de cuántos años de datos hay. Una sola herramienta, `scripts/datos_de_volumen.py` (la del PENDIENTE 60, con
+órdenes nuevas), y la configuración en [`rendimiento/presupuesto.json`](rendimiento/presupuesto.json): presupuesto por
+defecto (**300 ms y 30 consultas** por petición), excepciones por petición (`{"ruta", "ms", "consultas", "motivo"}`),
+la persona que mide, las 46 GET de las pantallas principales y el entorno (imagen, contenedores y puertos propios).
+
+```bash
+# Todo seguido: base propia, demo ×2, medida y borrado de los contenedores (sale con 1 si algo se pasa)
+python scripts/datos_de_volumen.py demo --volcado demo.dump --factor 2 --salida x2.json --planes x2_planes.txt
+# Por partes, o con otro presupuesto sin tocar el JSON
+python scripts/datos_de_volumen.py preparar --volcado demo.dump --factor 10
+python scripts/datos_de_volumen.py presupuesto --presupuesto-ms 500 --presupuesto-consultas 40
+python scripts/datos_de_volumen.py limpiar
+```
+
+- **Base propia**: contenedor `volpg` (`pgvector/pgvector:pg16`, puerto 55464, con `pg_stat_statements` y
+  `auto_explain`) y `volredis` (55465), contraseñas aleatorias por pasada; nunca usa `DATABASE_URL` ni el `.env` para
+  la base. Restaura el volcado de la demo (`pg_dump -Fc`), migra a la cabeza y crea el rol de aplicación con RLS: la
+  API se mide como en producción, sin superusuario.
+- **Multiplicar** = historia en años anteriores. Cada copia va un periodo de la demo antes (3 759 días: los 10 años
+  y 3 meses de la demo redondeados a semanas, para que las hojas sigan empezando en lunes) en `imputations`,
+  `timesheets`, `notifications`, `audit_logs` y `exchange_rates`, con id nuevo determinista y las mismas personas,
+  proyectos y tareas (ninguna clave ajena rota). Lo antiguo está cerrado: hojas e imputaciones aprobadas, avisos leídos
+  y alertas resueltas (si no, las bandejas de pendientes crecerían con la historia, que no pasa en una empresa real; la
+  primera versión las copiaba abiertas y `timesheets/pending` se duplicaba). La auditoría copiada se encadena con la
+  huella HMAC de la aplicación: `verificar` da 0 roturas tras multiplicar. Termina con `VACUUM ANALYZE`. Proyectos,
+  tareas, tickets y ausencias **no** se multiplican (códigos únicos y muchas dependencias): las listas de esas tablas
+  solo crecen por lo que cuelga de ellas.
+- **Medir**: la API real (uvicorn, un proceso, `VIGIA_BUCLE_ACTIVO=0`, sin planificador y **sin la caché común**,
+  salvo `--con-cache`: lo que ve la primera persona que abre la pantalla), 1 petición de calentamiento y 3 medidas. Los
+  ms y las consultas salen de la línea del middleware (`[N ms] · N consultas`); la tabla da mediana, máximo y p95 de ms
+  y el máximo de consultas. De las que se pasan, una petición más con `pg_stat_statements` a cero y `auto_explain`
+  (ANALYZE, BUFFERS) desde 20 ms: las consultas que más pesan en el informe y los planes enteros en `--planes`.
+- Pruebas: `tests/test_volumen_demo_presupuesto.py` (parte pura: SQL de la copia, desplazamiento, lectura de la línea
+  del registro, presupuesto y configuración).
+
+### Resultado (13-12-2026, Windows; las tres pasadas con el mismo código, tras el PENDIENTE 78)
+
+Demo restaurada: 329 322 imputaciones, 52 496 hojas, 32 074 avisos, 161 178 tipos de cambio, 677 filas de auditoría.
+
+| | ×1 | ×2 (20 años) | ×10 (cliente grande) |
+|---|---:|---:|---:|
+| `imputations` | 329 322 | 658 644 | 3 293 220 |
+| `timesheets` | 52 496 | 104 992 | 524 960 |
+| `notifications` | 32 074 | 64 148 | 320 740 |
+| `exchange_rates` | 161 178 | 322 356 | 1 611 780 |
+| `audit_logs` | 677 | 1 354 | 6 770 |
+| Base | 898 MB | 1 299 MB | 4 421 MB |
+| Preparar (restaurar, migrar, rol, multiplicar, VACUUM) | ~1,2 min | ~2 min | ~5,3 min (imputaciones 168 s) |
+| Medir (arranque de la API, 46 × 4 peticiones y diagnóstico) | ~3 min | ~2,6 min | ~3,2 min |
+| **Cumplen 300 ms y 30 consultas** | **37 de 46** | **39 de 46** | **36 de 46** |
+
+ms (mediana de 3) / consultas por petición; solo las que no cumplen en alguna pasada. Las otras 35 van de 16 a 290 ms
+con 6 a 25 consultas en las tres pasadas; el suelo de cualquier petición es de 6-13 consultas y ~35 ms (sesión, RLS,
+permisos: `auth/me` 36 / 36 / 35 ms).
+
+| Petición | ×1 | ×2 | ×10 | ¿Crece con los años? |
+|---|---:|---:|---:|---|
+| `GET /dashboard/kpis` | 535 / 41 | 666 / 41 | **2 741** / 41 | **Sí** (×5,1) |
+| `GET /dashboard/projects-health` | 443 / 39 | 757 / 39 | **2 213** / 39 | **Sí** (×5,0) |
+| `GET /projects?page_size=200` | 172 / 16 | 239 / 16 | **833** / 16 | **Sí** (×4,8) |
+| `GET /timesheets/pending` | 86 / 11 | 127 / 11 | **429** / 11 | **Sí** (×5,0) |
+| `GET /tasks?page_size=500` | 340 / 25 | 348 / 25 | 484 / 28 | Algo (×1,4) |
+| `GET /imputations?date_from…date_to` (mes, 200) | 412 / 26 | 286 / 26 | 437 / 26 | No: Python |
+| `GET /absences/inbox` | **5 119 / 822** | 4 400 / 816 | 3 838 / 818 | No: consultas en bucle |
+| `GET /predictions/portfolio-risk` | 432 / **151** | 320 / 146 | 448 / 151 | No: consultas en bucle |
+| `GET /timesheets/my` | 365 / **55** | 110 / 55 | 111 / 55 | No: consultas en bucle |
+| `GET /absences/my/balances` | 234 / **43** | 187 / 43 | 283 / 43 | No: consultas en bucle |
+| `GET /documents/carpetas` | 303 / 15 | 211 / 15 | 167 / 15 | No |
+
+Los ms de una petición suelta varían hasta ±30 % entre pasadas (la máquina la comparten otros agentes); lo que manda
+es el tiempo de base de cada consulta (`pg_stat_statements`) y su plan. Una primera tanda (×1 antes del commit del 78,
+×2 y ×10 después) se descartó para comparar: mezclaba código distinto.
+
+### No escalan con los años (causa, del plan)
+
+1. **`dashboard/kpis` y `dashboard/projects-health`** (los trata su propio cambio; no tocados aquí). La consulta de
+   coste por proyecto y persona suma **todas** las imputaciones de la historia: 69 ms (×1) → 139 ms (×2) → **936 ms
+   (×10)** en `kpis` (97 → 114 → 397 ms en `projects-health`): `Finalize HashAggregate` ← `Partial GroupAggregate` ←
+   `Parallel Index Only Scan using ix_imputaciones_proyecto_persona`, 1,25 M filas (3 × 418 107) y 26 767 bloques
+   leídos de disco en ×10. Además se leen enteros los tipos de cambio de cada par (`Bitmap Heap Scan on
+   exchange_rates`, 10 480 filas en ×2 → **52 410-77 990 en ×10**, 100-158 ms, varias veces por petición) y
+   `sum(hours)` de tareas cerradas con estimación (47 → 61 → 198 ms). Remedio de la propuesta: pieza 3 (agregados mensuales) y tipo de cambio por fecha con `LATERAL`/última fila.
+2. **`GET /projects`** (`app/services/project_service.py`, totales de la lista): `sum(hours)`, `sum(cost_amount)` y
+   `count(distinct user_id)` de todas las imputaciones de los 200 proyectos de la página: `GroupAggregate` ←
+   `Index Only Scan using ix_imputaciones_proyecto_persona`, 285 218 filas en ×2 y **1 426 090 en ×10** (**723 ms** en
+   ×10). Lineal con la historia: pieza 3 (resumen por proyecto y mes).
+3. **`GET /timesheets/pending`**: recorre `timesheets` hacia atrás por `ix_timesheets_week_start` filtrando el estado
+   para dar 370 hojas (`Rows Removed by Filter` 524 590 y 525 240 bloques en ×10, 220 ms) y cuenta con
+   `Parallel Seq Scan` (174 863 filas descartadas por proceso); el `LIMIT 5000` no lo acota. Falta un índice parcial por empresa sobre las pendientes (`WHERE status = 'submitted'`),
+   pieza 4.
+4. **`GET /tasks?page_size=500`**: crece poco (la suma de horas por tarea lee las imputaciones de las 500 tareas:
+   `Bitmap Heap Scan on imputations` 22 → 42 ms); el resto del tiempo es Python serializando 500 tareas.
+
+### Se pasan del presupuesto, pero no por el volumen
+
+- **`GET /absences/inbox`: 3,8-5,1 s y ~820 consultas, lo más grave.** Por cada ausencia pendiente
+  (`_pendientes_sin_flujo` en `app/services/ausencias/consultas.py`) llama a `fuentes.estado(db, "leave", id)`:
+  146 consultas a `approval_requests` sin índice por `(entity_type, entity_id)` (solo hay `organization_id, status`),
+  438-709 ms de base; y luego, por cada fila, `reglas.contexto`, `_impacto_en_turnos` y la explicación de políticas
+  (~5 consultas más cada una).
+- **`GET /predictions/portfolio-risk`** (su propio cambio): 135 consultas a `project_risk_scores`, una por proyecto.
+- **`GET /timesheets/my`**: 55 consultas; `_sync_timesheet` por cada una de las 8 semanas (lectura de la hoja, de sus
+  imputaciones y del usuario, y escritura) en una GET.
+- **`GET /absences/my/balances`**: 43 consultas; saldo por tipo de ausencia con sus requisitos y movimientos uno a uno.
+- **`GET /imputations` del mes (200 por página)**: 26 consultas y ~60 ms de base; el resto (400-500 ms) es Python. Lee
+  además las horas de **todas** las imputaciones del mes (11 662 filas) para un total.
+- **`GET /documents/carpetas`**: lee las 2 002 carpetas dos veces y los `carpeta_id` distintos de los documentos para
+  pintar el árbol (en el límite: 167-303 ms).

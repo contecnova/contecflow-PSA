@@ -4,6 +4,23 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 13-12-2026 — Prueba de volumen: la demo ×2 y ×10 con presupuesto por petición (PENDIENTE 79, pieza 1)
+
+- `scripts/datos_de_volumen.py` (la herramienta del PENDIENTE 60, una sola) suma las órdenes `demo`, `preparar`,
+  `presupuesto` y `limpiar`: levanta su propia base en Docker (nunca la del usuario), restaura el volcado de la demo,
+  migra, crea el rol con RLS y la multiplica ×N como **historia en años anteriores** (imputaciones, hojas de horas,
+  avisos, auditoría encadenada con su HMAC y tipos de cambio; lo antiguo, cerrado). Después arranca la API real, recorre
+  las 46 GET de las pantallas principales y compara cada una con el presupuesto de
+  [`docs/rendimiento/presupuesto.json`](docs/rendimiento/presupuesto.json) (**300 ms y 30 consultas**, configurables y
+  con excepciones por petición); de las que se pasan da las consultas que más pesan y sus planes. Sale con 1 si alguna
+  se pasa.
+- Medido (×1 / ×2 / ×10, 0,33 → 3,3 M imputaciones, base de 0,9 a 4,4 GB): cumplen 37 / 39 / 36 de 46. **No escalan
+  con los años** (×1 → ×10): `dashboard/kpis` (535 → 2 741 ms), `dashboard/projects-health` (443 → 2 213 ms), la
+  lista de proyectos (172 → 833 ms) y `timesheets/pending` (86 → 429 ms): agregan o recorren la historia entera.
+  **Lo más grave hoy**, sin depender del volumen: `absences/inbox` (3,8-5,1 s y ~820 consultas, una por ausencia
+  pendiente a `approval_requests` sin índice por entidad). Detalle y causas en
+  [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md#prueba-de-volumen-20-años-y-cliente-10-pendiente-79). No se arregla aquí.
+
 ## 13-12-2026 — Wiki: el índice de páginas se ve al entrar en un espacio
 
 Al elegir un espacio, el índice de sus páginas salía en la columna izquierda, debajo de la lista de espacios y fuera de la vista, y a la derecha se ofrecía «Primera página» aunque el espacio tuviera páginas. Ahora el panel derecho muestra el nombre del espacio, su descripción, «Nueva página» y el índice de páginas; la lista de espacios tiene altura máxima y se desplaza (`--wk-espacios-alto`, 45vh por defecto). «Primera página» solo aparece si el espacio está vacío. Sin cambios de datos ni de permisos.

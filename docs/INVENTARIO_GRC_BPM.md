@@ -993,8 +993,8 @@ Detalle: [portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md), [portal/FORMACI
 
 ## 7.27 Prueba de volumen ×N (PENDIENTE 79 pieza 1, 13-12-2026; sin migración)
 
-Herramienta de medida, no proceso de negocio: `scripts/prueba_de_volumen.py` y `docs/rendimiento/presupuesto.json`
-(detalle en [RENDIMIENTO.md](RENDIMIENTO.md#prueba-de-volumen-20-años-y-cliente-10-pendiente-79)).
+Herramienta de medida, no proceso de negocio: `scripts/datos_de_volumen.py demo|preparar|presupuesto|limpiar` y
+`docs/rendimiento/presupuesto.json` (detalle en [RENDIMIENTO.md](RENDIMIENTO.md#prueba-de-volumen-20-años-y-cliente-10-pendiente-79)).
 
 - **Auditoría:** la historia copiada de `audit_logs` se encadena con la misma huella HMAC que la aplicación
   (`cadena_auditoria.encadenar_existentes`); verificada tras multiplicar (`verificar`: 0 roturas en las dos cadenas).

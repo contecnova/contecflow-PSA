@@ -28,8 +28,8 @@ más crece (todo cambio deja rastro en la cadena HMAC).
 
 ## 3. Piezas
 
-1. **Prueba de volumen permanente.** `scripts/volumen.py` multiplica una copia de la demo (×2 = 20 años, ×10 = un
-   cliente grande) desplazando fechas y códigos. `scripts/medir_pantallas.py` recorre las peticiones de las pantallas
+1. **Prueba de volumen permanente.** `scripts/datos_de_volumen.py demo|preparar` multiplica una copia de la demo (×2 = 20 años, ×10 = un
+   cliente grande) desplazando fechas y códigos. `scripts/datos_de_volumen.py presupuesto` recorre las peticiones de las pantallas
    principales y compara con un **presupuesto por petición** (`docs/rendimiento/presupuesto.json`: p95 en ms y
    número de consultas). Con ×2 y ×10 el presupuesto debe cumplirse igual. Se ejecuta en el punto 62 y antes de cada
    versión.
