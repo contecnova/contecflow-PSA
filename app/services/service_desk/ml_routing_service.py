@@ -49,76 +49,7 @@ _MAX_OPEN_TICKETS = 12  # capacity ceiling for availability calc
 _MIN_SAMPLES      = 3   # minimum feedback rows needed to trust historical stats
 
 
-# ── Availability component ────────────────────────────────────────────────────
-
-def _availability_score(db: Session, user: User) -> float:
-    """Return 0-1 availability.
-
-    0.0  — user is on vacation or leave (unavailable)
-    else — 1 - (open_ticket_count / _MAX_OPEN_TICKETS)
-    """
-    if user.status in (UserStatus.vacation, UserStatus.leave):
-        return 0.0
-    if user.status != UserStatus.active:
-        return 0.1   # inactive → very low but not impossible
-
-    open_count = (
-        db.query(sqlfunc.count(Ticket.id))
-        .filter(
-            Ticket.assigned_to_user_id == user.id,
-            Ticket.status.not_in([
-                TicketStatus.resolved, TicketStatus.closed, TicketStatus.cancelled
-            ]),
-        )
-        .scalar()
-    ) or 0
-    return max(0.0, (_MAX_OPEN_TICKETS - open_count) / _MAX_OPEN_TICKETS)
-
-
-# ── Historical speed component ────────────────────────────────────────────────
-
-def _avg_resolution_minutes(
-    db: Session, agent_id: str, ticket_type: str | None, category_id: str | None,
-    organization_id: str | None = None,
-) -> float | None:
-    """Return agent's average resolution_minutes for the given bucket.
-
-    Multi-tenant: si ``organization_id`` se provee, restringe el cálculo a
-    feedback de tickets de esa org. Antes leía RoutingFeedback globalmente
-    → un agente de org A se beneficiaba del histórico de org B.
-
-    Returns None if fewer than _MIN_SAMPLES feedback rows exist.
-    """
-    q = (
-        db.query(sqlfunc.avg(RoutingFeedback.resolution_minutes))
-        .filter(
-            RoutingFeedback.assigned_agent_id == agent_id,
-            RoutingFeedback.resolution_minutes.isnot(None),
-        )
-    )
-    if ticket_type:
-        q = q.filter(RoutingFeedback.ticket_type == ticket_type)
-    if category_id:
-        q = q.filter(RoutingFeedback.category_id == category_id)
-    if organization_id and hasattr(RoutingFeedback, "organization_id"):
-        q = q.filter(RoutingFeedback.organization_id == organization_id)
-
-    # Only use if enough samples
-    count_q = db.query(sqlfunc.count(RoutingFeedback.id)).filter(
-        RoutingFeedback.assigned_agent_id == agent_id,
-        RoutingFeedback.resolution_minutes.isnot(None),
-    )
-    if ticket_type:
-        count_q = count_q.filter(RoutingFeedback.ticket_type == ticket_type)
-    if organization_id and hasattr(RoutingFeedback, "organization_id"):
-        count_q = count_q.filter(RoutingFeedback.organization_id == organization_id)
-    count = count_q.scalar() or 0
-    if count < _MIN_SAMPLES:
-        return None
-
-    avg = q.scalar()
-    return float(avg) if avg is not None else None
-
+# ── Histórico y score compuesto ───────────────────────────────────────────────
 
 def _global_avg_resolution_minutes(
     db: Session, ticket_type: str | None, category_id: str | None,
@@ -142,121 +73,115 @@ def _global_avg_resolution_minutes(
     return float(avg) if avg is not None else 480.0
 
 
-def _speed_score(
-    db: Session, agent_id: str, ticket_type: str | None, category_id: str | None,
-    organization_id: str | None = None,
-) -> float:
-    """Return 0-1 speed score. Higher = faster than average.
-
-    Uses ratio: global_avg / agent_avg (capped at 1.5 to avoid extreme outliers).
-    Returns neutral 0.5 when not enough data.
-    """
-    agent_avg = _avg_resolution_minutes(db, agent_id, ticket_type, category_id, organization_id=organization_id)
-    if agent_avg is None:
-        return 0.5  # no history — neutral
-
-    global_avg = _global_avg_resolution_minutes(db, ticket_type, category_id, organization_id=organization_id)
-    if agent_avg <= 0:
-        return 1.0
-    ratio = global_avg / agent_avg  # > 1 = faster, < 1 = slower
-    return min(1.0, max(0.0, ratio / 1.5))
-
-
-# ── Historical CSAT component ─────────────────────────────────────────────────
-
-def _csat_score(
-    db: Session, agent_id: str, ticket_type: str | None, category_id: str | None,
-    organization_id: str | None = None,
-) -> float:
-    """Return 0-1 CSAT score from feedback table for this agent × bucket.
-
-    Returns 0.6 (slightly positive neutral) when insufficient data.
-    Multi-tenant: ``organization_id`` restringe el cálculo al tenant.
-    """
-    q = db.query(sqlfunc.avg(RoutingFeedback.csat_score)).filter(
-        RoutingFeedback.assigned_agent_id == agent_id,
-        RoutingFeedback.csat_score.isnot(None),
-    )
-    if ticket_type:
-        q = q.filter(RoutingFeedback.ticket_type == ticket_type)
-    if category_id:
-        q = q.filter(RoutingFeedback.category_id == category_id)
-    if organization_id and hasattr(RoutingFeedback, "organization_id"):
-        q = q.filter(RoutingFeedback.organization_id == organization_id)
-
-    count_q = db.query(sqlfunc.count(RoutingFeedback.id)).filter(
-        RoutingFeedback.assigned_agent_id == agent_id,
-        RoutingFeedback.csat_score.isnot(None),
-    )
-    if organization_id and hasattr(RoutingFeedback, "organization_id"):
-        count_q = count_q.filter(RoutingFeedback.organization_id == organization_id)
-    count = count_q.scalar() or 0
-    if count < _MIN_SAMPLES:
-        # Fallback: average CSAT from tickets table (also scoped if posible)
-        from app.models.service_desk import Ticket as _Ticket
-        ticket_q = (
-            db.query(sqlfunc.avg(_Ticket.csat_score))
-            .filter(
-                _Ticket.assigned_to_user_id == agent_id,
-                _Ticket.csat_score.isnot(None),
-            )
-        )
-        if organization_id and hasattr(_Ticket, "organization_id"):
-            ticket_q = ticket_q.filter(_Ticket.organization_id == organization_id)
-        avg_t = ticket_q.scalar()
-        if avg_t is not None:
-            return float(avg_t) / 5.0
-        return 0.6
-
-    avg = q.scalar()
-    return float(avg) / 5.0 if avg is not None else 0.6
-
-
-# ── Skill match component (kept from workload_service) ────────────────────────
-
-def _skill_match(db: Session, user_id: str, category_id: str | None) -> float:
-    """Keyword overlap between agent skill names and service category name."""
-    if not category_id:
-        return 0.5
-    try:
-        from app.models.service_desk import ServiceCategory
-        cat = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
-        cat_name = (cat.name if cat else "") or ""
-        cat_words = set(cat_name.lower().split())
-
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user:
-            return 0.5
-        skills = getattr(user, "skills", []) or []
-        if not skills:
-            return 0.5
-
-        for skill in skills:
-            skill_name = (getattr(skill, "name", "") or "").lower()
-            if any(w in skill_name for w in cat_words):
-                return 1.0
-        for skill in skills:
-            skill_name = (getattr(skill, "name", "") or "").lower()
-            if any(w in skill_name for w in cat_words if len(w) > 3):
-                return 0.7
-        return 0.3
-    except Exception:
-        _logger.warning("_skill_match: excepcion ignorada", exc_info=True)
-        return 0.5
-
-
-# ── Composite score ───────────────────────────────────────────────────────────
-
 def score_agent_for_ticket_ml(db: Session, user: User, ticket: Ticket) -> dict[str, Any]:
     """Compute the full ML composite score for assigning *ticket* to *user*.
 
     Returns a dict with component breakdown and final composite score.
     """
-    def _enum_val(v: Any) -> Any:
-        return v.value if hasattr(v, "value") else v
+    return _Lote(db, [user], ticket).puntuar(user)
 
-    ticket_type = str(_enum_val(ticket.ticket_type)) if ticket.ticket_type else None
-    # category_id comes from service_item → category, or direct category_id if present
+
+# ── Public API ────────────────────────────────────────────────────────────────
+
+def get_routing_candidates(
+    db: Session, ticket: Ticket, members: list
+) -> list[dict[str, Any]]:
+    """Score all members and return a ranked list (best first).
+
+    *members* is a list of AgentGroupMember ORM objects.
+    """
+    ids = list(dict.fromkeys(m.user_id for m in members))
+    if not ids:
+        return []
+    usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
+    lote = _Lote(db, [usuarios[i] for i in ids if i in usuarios], ticket)
+    results = [lote.puntuar(usuarios[m.user_id]) for m in members if m.user_id in usuarios]
+    results.sort(key=lambda x: x["composite_score"], reverse=True)
+    return results
+
+
+class _Lote:
+    """PENDIENTE 78 (13-12-2026): las cuatro componentes del score para todos los
+    agentes de un grupo con consultas agrupadas (antes ~8 consultas por agente:
+    573 para un grupo de 72). Mismas reglas y mismos filtros que las funciones
+    de un agente (`_availability_score`, `_speed_score`, `_csat_score`,
+    `_skill_match`, que eran sus versiones de un agente y se retiraron)."""
+
+    def __init__(self, db: Session, usuarios: list, ticket: Ticket):
+        self.ticket_type, self.category_id = _cubo_del_ticket(db, ticket)
+        self.org_id = getattr(ticket, "organization_id", None)
+        ids = [u.id for u in usuarios]
+        self.abiertos = self._abiertos(db, ids)
+        self.velocidad = self._medias(db, ids, RoutingFeedback.resolution_minutes, por_tipo=True)
+        self.csat = self._medias(db, ids, RoutingFeedback.csat_score, por_tipo=False)
+        self.csat_tickets = dict(self._filtro_org(
+            db.query(Ticket.assigned_to_user_id, sqlfunc.avg(Ticket.csat_score)).filter(
+                Ticket.assigned_to_user_id.in_(ids), Ticket.csat_score.isnot(None)), Ticket)
+            .group_by(Ticket.assigned_to_user_id).all())
+        self._media_global = None
+        self.palabras = _palabras_de_categoria(db, self.category_id)
+        self.db = db
+
+    def _filtro_org(self, q, modelo):
+        if self.org_id and hasattr(modelo, "organization_id"):
+            q = q.filter(modelo.organization_id == self.org_id)
+        return q
+
+    def _abiertos(self, db: Session, ids: list) -> dict:
+        return dict(db.query(Ticket.assigned_to_user_id, sqlfunc.count(Ticket.id)).filter(
+            Ticket.assigned_to_user_id.in_(ids),
+            Ticket.status.not_in([TicketStatus.resolved, TicketStatus.closed, TicketStatus.cancelled]),
+        ).group_by(Ticket.assigned_to_user_id).all())
+
+    def _medias(self, db: Session, ids: list, columna, *, por_tipo: bool) -> dict:
+        """{agente: (muestras, media)}. Como en las funciones de un agente, las
+        muestras no filtran por categoría (ni por tipo, en el CSAT) y la media sí."""
+        tipo = RoutingFeedback.ticket_type == self.ticket_type if self.ticket_type else None
+        cat = RoutingFeedback.category_id == self.category_id if self.category_id else None
+        cuenta = sqlfunc.count(RoutingFeedback.id)
+        if por_tipo and tipo is not None:
+            cuenta = sqlfunc.count(RoutingFeedback.id).filter(tipo)
+        media_cond = [c for c in (tipo, cat) if c is not None]
+        media = sqlfunc.avg(columna).filter(*media_cond) if media_cond else sqlfunc.avg(columna)
+        q = db.query(RoutingFeedback.assigned_agent_id, cuenta, media).filter(
+            RoutingFeedback.assigned_agent_id.in_(ids), columna.isnot(None))
+        q = self._filtro_org(q, RoutingFeedback)
+        return {a: (n or 0, m) for a, n, m in q.group_by(RoutingFeedback.assigned_agent_id).all()}
+
+    def _disponibilidad(self, user: User) -> float:
+        if user.status in (UserStatus.vacation, UserStatus.leave):
+            return 0.0
+        if user.status != UserStatus.active:
+            return 0.1
+        return max(0.0, (_MAX_OPEN_TICKETS - (self.abiertos.get(user.id) or 0)) / _MAX_OPEN_TICKETS)
+
+    def _velocidad(self, user: User) -> float:
+        n, media = self.velocidad.get(user.id, (0, None))
+        if n < _MIN_SAMPLES or media is None:
+            return 0.5
+        agente = float(media)
+        if agente <= 0:
+            return 1.0
+        if self._media_global is None:
+            self._media_global = _global_avg_resolution_minutes(
+                self.db, self.ticket_type, self.category_id, organization_id=self.org_id)
+        return min(1.0, max(0.0, (self._media_global / agente) / 1.5))
+
+    def _csat(self, user: User) -> float:
+        n, media = self.csat.get(user.id, (0, None))
+        if n < _MIN_SAMPLES:
+            avg_t = self.csat_tickets.get(user.id)
+            return float(avg_t) / 5.0 if avg_t is not None else 0.6
+        return float(media) / 5.0 if media is not None else 0.6
+
+    def puntuar(self, user: User) -> dict[str, Any]:
+        return _resultado(user, self._disponibilidad(user), self._velocidad(user), self._csat(user),
+                          _encaje_de_habilidades(user, self.palabras))
+
+
+def _cubo_del_ticket(db: Session, ticket: Ticket) -> tuple:
+    """(tipo, categoría) del ticket: el «cubo» del histórico con el que se compara."""
+    tipo = getattr(ticket.ticket_type, "value", ticket.ticket_type)
     category_id = None
     try:
         if ticket.service_item_id:
@@ -266,22 +191,36 @@ def score_agent_for_ticket_ml(db: Session, user: User, ticket: Ticket) -> dict[s
                 category_id = si.category_id
     # intentional: best-effort fallback, log noise outweighs diagnostic value
     except Exception:
-        _logger.debug("_enum_val: fallo best-effort ignorado", exc_info=True)
+        _logger.debug("_cubo_del_ticket: fallo best-effort ignorado", exc_info=True)
+    return (str(tipo) if ticket.ticket_type else None), category_id
 
-    # Multi-tenant: aislamos el histórico por organization_id del ticket.
-    org_id = getattr(ticket, "organization_id", None)
-    avail   = _availability_score(db, user)
-    speed   = _speed_score(db, user.id, ticket_type, category_id, organization_id=org_id)
-    csat    = _csat_score(db, user.id, ticket_type, category_id, organization_id=org_id)
-    skill   = _skill_match(db, user.id, category_id)
 
-    composite = (
-        avail * _W_AVAILABILITY
-        + speed * _W_SPEED
-        + csat  * _W_CSAT
-        + skill * _W_SKILL
-    )
+def _palabras_de_categoria(db: Session, category_id: str | None):
+    """Las palabras del nombre de la categoría; None si no hay categoría (encaje neutro)."""
+    if not category_id:
+        return None
+    from app.models.service_desk import ServiceCategory
+    cat = db.query(ServiceCategory).filter(ServiceCategory.id == category_id).first()
+    return set(((cat.name if cat else "") or "").lower().split())
 
+
+def _encaje_de_habilidades(user: User, palabras) -> float:
+    """Palabras del nombre de la categoría contenidas en las habilidades del agente."""
+    if palabras is None:
+        return 0.5
+    skills = getattr(user, "skills", []) or []
+    if not skills:
+        return 0.5
+    nombres = [(getattr(s, "name", "") or "").lower() for s in skills]
+    if any(any(w in n for w in palabras) for n in nombres):
+        return 1.0
+    if any(any(w in n for w in palabras if len(w) > 3) for n in nombres):
+        return 0.7
+    return 0.3
+
+
+def _resultado(user: User, avail: float, speed: float, csat: float, skill: float) -> dict[str, Any]:
+    composite = avail * _W_AVAILABILITY + speed * _W_SPEED + csat * _W_CSAT + skill * _W_SKILL
     return {
         "user_id": user.id,
         "user_name": user.full_name if hasattr(user, "full_name") else user.username,
@@ -295,27 +234,6 @@ def score_agent_for_ticket_ml(db: Session, user: User, ticket: Ticket) -> dict[s
         "user_status": str(user.status.value) if user.status else "unknown",
         "available": avail > 0.0,
     }
-
-
-# ── Public API ────────────────────────────────────────────────────────────────
-
-def get_routing_candidates(
-    db: Session, ticket: Ticket, members: list
-) -> list[dict[str, Any]]:
-    """Score all members and return a ranked list (best first).
-
-    *members* is a list of AgentGroupMember ORM objects.
-    """
-    results = []
-    for member in members:
-        user = db.query(User).filter(User.id == member.user_id).first()
-        if not user:
-            continue
-        scored = score_agent_for_ticket_ml(db, user, ticket)
-        results.append(scored)
-
-    results.sort(key=lambda x: x["composite_score"], reverse=True)
-    return results
 
 
 def predict_best_agent(db: Session, ticket: Ticket, members: list) -> str | None:

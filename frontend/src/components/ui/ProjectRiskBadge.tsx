@@ -47,6 +47,9 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
     queryKey: ['ml-risk', projectId],
     queryFn: () => riesgoDeProyecto(String(projectId)),
     staleTime: STALE_5_MIN_MS,
+    // PENDIENTE 78 (13-12-2026): el cliente refresca al volver a la ventana (main.tsx); con 366 tarjetas eran 4 lotes
+    // cada vez que se volvía a la pestaña pasados 5 min. El riesgo no cambia en minutos: se refresca al caducar.
+    refetchOnWindowFocus: false,
     retry: false,
     enabled: !!projectId && hasData,
   })

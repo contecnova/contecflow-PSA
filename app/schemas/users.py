@@ -103,6 +103,9 @@ class UserOrganizationOut(BaseModel):
 
 class UserPublic(UserBase):
     id: str = Field(..., description="Identificador del usuario")
+    # PENDIENTE 78 (13-12-2026): de salida el correo es el ya validado al guardarlo; `EmailStr` lo volvía a validar
+    # (`email_validator`) en cada persona de cada respuesta: 250 ms de 350 en una página de 500 tareas.
+    email: str = Field(..., description="Correo electrónico del usuario")
     external_company: Optional[str] = Field(default=None, description="Proveedor, si es externo (marca «Externo · proveedor»)")
     is_active: bool = Field(default=True, description="Indica si el usuario está activo")
     avatar_url: Optional[str] = Field(default=None, description="URL del avatar del usuario")

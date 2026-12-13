@@ -86,6 +86,8 @@ export const queryKeys = {
   approvals: {
     all: (): QueryKey => ['approvals'] as const,
     pending: (): QueryKey => ['approvals', 'pending'] as const,
+    // PENDIENTE 78: el número de la barra (`/pending-my-action/count`), no la bandeja.
+    pendingCount: (): QueryKey => ['approvals', 'pending', 'count'] as const,
     workflows: (): QueryKey => ['approvals', 'workflows'] as const,
   },
 

@@ -280,18 +280,33 @@ TYPE_LABELS = Rotulos("ausencia.tipo", tuple(_TIPOS_DE_AUSENCIA))
 # días es `horario.efectivo`).
 
 
-def serialize_absence(a, viewer=None, db=None) -> dict:
+_SIN_CALCULAR = object()
+
+
+def _idioma_de(viewer, db):
+    if db is None or viewer is None:
+        return None
+    from app.services.formato_regional import idioma_de_salida
+    return idioma_de_salida(db, user_id=getattr(viewer, "id", None), org_id=getattr(viewer, "organization_id", None))
+
+
+def serialize_absences(absences, viewer=None, db=None) -> list[dict]:
+    """Una lista con `serialize_absence`, leyendo una sola vez el idioma de quien mira
+    (PENDIENTE 78, 13-12-2026: antes, dos consultas por ausencia; 164 en «Mis ausencias»)."""
+    idioma = _idioma_de(viewer, db)
+    return [serialize_absence(a, viewer, db, idioma=idioma) for a in absences]
+
+
+def serialize_absence(a, viewer=None, db=None, idioma=_SIN_CALCULAR) -> dict:
     """Formato de siempre más lo de la revisión 167 (tipo configurable, turno,
     sustituto, cantidad y unidad). Con `viewer`, un tipo privado (p. ej. baja
     médica) se enseña como «Ausencia» a quien no es la persona, RRHH o tiene
-    acceso especial; y su motivo no se enseña."""
+    acceso especial; y su motivo no se enseña. `idioma`: el de quien mira, si ya
+    se ha leído (listas: `serialize_absences`)."""
     st = getattr(a.status, "value", a.status)
     t = getattr(a, "absence_type", None)
-    idioma = None
-    if db is not None and viewer is not None:
-        from app.services.formato_regional import idioma_de_salida
-        idioma = idioma_de_salida(db, user_id=getattr(viewer, "id", None),
-                                  org_id=getattr(viewer, "organization_id", None))
+    if idioma is _SIN_CALCULAR:
+        idioma = _idioma_de(viewer, db)
     # M47 (auditoría 22-11-2026): falla cerrado. Sin quien mira, solo se enseña
     # un tipo visible para todos (antes, sin `viewer`, se enseñaba todo, también
     # una baja médica: dato de salud, art. 9 RGPD).

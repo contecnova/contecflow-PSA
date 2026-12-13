@@ -89,3 +89,8 @@ if __name__ == "__main__":
         print("\n── Historia de la demo (10 años) ──")
         from app.db.seed_parts.historia import sembrar_historia
         sembrar_historia()
+    # PENDIENTE 78 (13-12-2026): estadísticas del planificador al día tras la carga (app/db/estadisticas.py);
+    # sin esto, la mitad de las tablas se quedaba sin estadísticas hasta que el autovacuum llegara a ellas.
+    from app.db.estadisticas import analizar_todo
+    _segundos = analizar_todo()
+    print(f"\n── Estadísticas (ANALYZE): {'%.1f s' % _segundos if _segundos is not None else 'no se pudo, ver el log'}")

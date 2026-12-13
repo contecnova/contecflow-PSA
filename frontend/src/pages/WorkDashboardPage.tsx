@@ -11,8 +11,10 @@ import { lazy, Suspense, useEffect } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { tasksApi, analyticsApi, approvalsApi, expensesApi, absencesApi } from '../services/api'
+import { tasksApi, analyticsApi, expensesApi, absencesApi } from '../services/api'
 import type { FilaDeMetrica } from '../services/api/tipos-analitica'
+import { queryKeys } from '../constants/queryKeys'
+import { avisosApi } from '../services/api/avisos'
 import type { Absence } from '../services/api/tipos-personas'
 import type { Gasto } from '../services/api/tipos-finanzas'
 import {
@@ -41,7 +43,6 @@ const TareasDelCuaderno = lazy(() => import('../components/cuaderno/BandejaDelCu
 
 type TaskStatResponse = { open: number; overdue: number; done: number }
 type HourRow = FilaDeMetrica
-type ApprovalItem = { id: string | number }
 type DashboardTrendRow = {
   label: string
   hours: number
@@ -164,7 +165,9 @@ export default function WorkDashboardPage(): JSX.Element {
       const [openRes, overdueRes, doneRes] = await Promise.all([
         tasksApi.list({ assigned_to_me: true, status: 'backlog,todo,in_progress,blocked,in_review', page_size: FULL_LIST_SIZE }),
         tasksApi.list({ assigned_to_me: true, overdue_only: true, page_size: FULL_LIST_SIZE }),
-        tasksApi.list({ assigned_to_me: true, status: 'done', page_size: COUNT_ONLY_PAGE_SIZE }),
+        // PENDIENTE 78: solo el total (cabecera X-Total-Count). Sin `page`, `todasLasPaginas` ignoraba el tamaño
+        // y recorría todas las terminadas (5 peticiones de 200 con la demo de 10 años).
+        tasksApi.list({ assigned_to_me: true, status: 'done', page: 1, page_size: COUNT_ONLY_PAGE_SIZE }),
       ])
       const openItems = openRes?.data ?? []
       const overdueItems = overdueRes?.data ?? []
@@ -197,9 +200,10 @@ export default function WorkDashboardPage(): JSX.Element {
     enabled: !!userId, staleTime: STALE_DEFAULT_MS,
   })
 
-  const { data: approvals = [], isLoading: la, isError: e3 } = useQuery<ApprovalItem[]>({
-    queryKey: ['work-dash-approvals'],
-    queryFn: () => approvalsApi.pendingMyAction().then(r => r.data),
+  // PENDIENTE 78: aquí solo se enseña el número (mismo contador que la barra superior).
+  const { data: pendingApprv = 0, isLoading: la, isError: e3 } = useQuery<number>({
+    queryKey: queryKeys.approvals.pendingCount(),
+    queryFn: () => avisosApi.aprobacionesPendientes(),
     staleTime: STALE_DEFAULT_MS,
   })
 
@@ -243,7 +247,6 @@ export default function WorkDashboardPage(): JSX.Element {
   const cifraMes = useCifraDelCatalogo({ clave: 'horas_imputadas', origen: 'mi_trabajo/horas_mes',
     desde: startOfMonthIso(), hasta: hoy, filtros: mias, activa: !!userId }, myMonthHours)
   const hoursWeek    = (cifraSemana.valor ?? 0) as number
-  const pendingApprv = approvals.length
   const pendingExp   = expenses.length
   const pendingAbsences = absences.filter((absence) => absence.status === 'pending').length
 

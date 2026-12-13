@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
 from app.models.service_desk import Ticket
@@ -66,6 +66,8 @@ def build_ticket_list_query(
         joinedload(Ticket.project),
         joinedload(Ticket.ci),
         joinedload(Ticket.client),
+        # PENDIENTE 78: `ticket_out` enseña el nombre del servicio (antes, una consulta por servicio distinto).
+        selectinload(Ticket.service_item),
     )
     q = _acotar_a_lo_visible(q, db, current_user)
 

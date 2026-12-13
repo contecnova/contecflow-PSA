@@ -376,3 +376,18 @@ antiguo, flujo multinivel, aislamiento por empresa, ejemplos).
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
 
 - Una aprobación encadenada se resume como «[<flujo de origen> →] …», no con el id de la solicitud anterior.
+
+## Rendimiento de la bandeja (13-12-2026, PENDIENTE 78)
+
+- **`GET /approvals/requests/pending-my-action`** precarga lo que la comprobación de cada paso pedía una vez por
+  solicitud (el responsable directo de cada solicitante y los grupos de aprobación de los pasos abiertos) en
+  `db.info` mientras dura la bandeja (`requests._precarga_de_la_bandeja`, `_base._responsable_directo`); fuera de la
+  bandeja el motor consulta como siempre. Mismo resultado (comparado elemento a elemento con la demo).
+- **`GET /approvals/requests/pending-my-action/count`** → `{"pending_count": N}`: lo que pide la barra superior y el
+  escritorio en cada pantalla, en lugar de la bandeja entera. Mismo cálculo que la lista
+  (`approval_engine/contador.py`), en la caché común (`cache_compartida`, clave con empresa y persona, TTL
+  `CACHE_COMPARTIDA_TTL_S`). La lista refresca el contador al calcularse y cualquier escritura en las tablas del motor
+  (solicitudes, decisiones, pasos, flujos, grupos) lo invalida para la empresa al confirmar
+  (`app/core/invalidacion_por_tablas.py`). Sin Redis va en la memoria del proceso; con la caché apagada se calcula
+  siempre. Errores → 0, sin romper la barra.
+- Índice `ix_approval_requests_organization_id_status` (migración 361).

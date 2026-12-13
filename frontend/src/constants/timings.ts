@@ -47,7 +47,9 @@ export const STALE_AI_NARRATIVE_MS = 55 * 60_000    // narrativa IA: justo por d
 export const STALE_1_HOUR_MS = 60 * 60_000
 
 // ── React Query gcTime ──────────────────────────────────────────────────
-export const GC_DEFAULT_MS = 5 * 60_000
+// PENDIENTE 78 (13-12-2026): 5 → 15 min. Volver a una pantalla visitada hace unos minutos la pinta al instante desde
+// la caché (y la refresca detrás si ha caducado) en vez de arrancar en blanco.
+export const GC_DEFAULT_MS = 15 * 60_000
 
 // ── Sesión ──────────────────────────────────────────────────────────────
 // PENDIENTE 70: fuera IDLE_WARNING_MS/IDLE_LOGOUT_MS, TOAST_DEFAULT_MS, STALE_15_MIN_MS y

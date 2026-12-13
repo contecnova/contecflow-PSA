@@ -10,7 +10,7 @@ import uuid
 
 from sqlalchemy import (
     Boolean, Column, DateTime, Enum, Float,
-    ForeignKey, Integer, LargeBinary, String, Text,
+    ForeignKey, Index, Integer, LargeBinary, String, Text,
 )
 from sqlalchemy.sql import func
 
@@ -44,6 +44,8 @@ class MLModel(Base):
 class MLPredictionLog(Base):
     """One row per prediction call — tracks feature drift and model performance."""
     __tablename__ = "ml_prediction_logs"
+    # Migración 360 (PENDIENTE 78): la última predicción de cada proyecto.
+    __table_args__ = (Index("ix_ml_prediction_logs_proyecto_fecha", "project_id", "predicted_at"),)
 
     id              = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)

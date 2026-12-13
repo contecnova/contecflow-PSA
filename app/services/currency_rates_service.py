@@ -3,6 +3,7 @@ from contextvars import ContextVar
 from datetime import date
 from typing import Optional
 
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.db.session import is_postgres
@@ -255,11 +256,15 @@ class TablaDeTipos:
         if not nuevas:
             return
         todas = self._monedas | nuevas | {MONEDA_PIVOTE}
+        nuevas = todas - self._monedas
         self._monedas = set(todas)
+        # PENDIENTE 78 (13-12-2026): solo los pares en los que entra alguna moneda nueva; los de las ya cargadas
+        # están en `_pares` (antes se releían todos: con 10 años de tipos diarios, ~13 000 filas por moneda nueva).
         filas = _de_la_empresa(self.db.query(ExchangeRate.from_currency, ExchangeRate.to_currency,
                                              ExchangeRate.effective_date, ExchangeRate.rate,
                                              ExchangeRate.organization_id), self.org).filter(
-            ExchangeRate.from_currency.in_(todas), ExchangeRate.to_currency.in_(todas)).all()
+            ExchangeRate.from_currency.in_(todas), ExchangeRate.to_currency.in_(todas),
+            or_(ExchangeRate.from_currency.in_(nuevas), ExchangeRate.to_currency.in_(nuevas))).all()
         por_par: dict = {}
         for de, a, fecha, tipo, org in filas:
             if not tipo:

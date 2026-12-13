@@ -410,6 +410,18 @@ def decide_approval_request(
     _emit_decision_event(req, decision, note, current_user, db)
     return req
 
+def _precarga_de_la_bandeja(db: Session, pending: list, pasos: list) -> dict:
+    """PENDIENTE 78 (13-12-2026): el responsable de cada solicitante y los grupos
+    aprobadores de los pasos, leídos una vez para toda la bandeja (antes, una
+    consulta por solicitud y paso: 1.154 para 365 solicitudes)."""
+    from app.models.billing_reports import ApprovalGroup
+    ids_de_grupo = {s.approver_group_id for s in pasos if getattr(s, "approver_group_id", None)}
+    grupos = ({g.id: g for g in db.query(ApprovalGroup).filter(ApprovalGroup.id.in_(ids_de_grupo)).all()}
+              if ids_de_grupo else {})
+    return {"responsables": {r.requested_by: r.requester.manager_id for r in pending if r.requester is not None},
+            "grupos": grupos}
+
+
 def get_pending_for_user(db: Session, current_user: User) -> list:
     """Return all pending ApprovalRequests where the current user is the step approver."""
 
@@ -439,16 +451,22 @@ def get_pending_for_user(db: Session, current_user: User) -> list:
             ApprovalRequestStep.request_id.in_([r.id for r in pending])).all():
         propios.setdefault(s.request_id, []).append(s)
 
-    result = []
-    for req in pending:
-        wf = workflows.get(req.workflow_id)
-        if not wf and req.workflow_id:
-            continue
-        # Rev. 166: una solicitud sin flujo lleva solo los pasos de las políticas.
-        todos = sorted(list(wf.steps if wf else []) + propios.get(req.id, []), key=lambda s: (s.step_order, str(s.id)))
-        rama = _pasos.rama_para(req, _pasos.etapa(todos, req.current_step), current_user, db)
-        if rama is not None:
-            result.append((req, rama))
+    from app.services.approval_engine._base import PRECARGA
+    pasos_todos = [s for wf in workflows.values() for s in wf.steps] + [s for l in propios.values() for s in l]
+    db.info[PRECARGA] = _precarga_de_la_bandeja(db, pending, pasos_todos)
+    try:
+        result = []
+        for req in pending:
+            wf = workflows.get(req.workflow_id)
+            if not wf and req.workflow_id:
+                continue
+            # Rev. 166: una solicitud sin flujo lleva solo los pasos de las políticas.
+            todos = sorted(list(wf.steps if wf else []) + propios.get(req.id, []), key=lambda s: (s.step_order, str(s.id)))
+            rama = _pasos.rama_para(req, _pasos.etapa(todos, req.current_step), current_user, db)
+            if rama is not None:
+                result.append((req, rama))
+    finally:
+        db.info.pop(PRECARGA, None)
 
     return result
 

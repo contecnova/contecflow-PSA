@@ -1199,3 +1199,15 @@ El historial del ticket, la línea del SLA y el historial de cada CI ya no son t
   ticket (`metadata.disparado_en`), y la lista «Últimos escalados» de Ajustes y la métrica de BI también;
   `sd_escalation_logs`, que guardaba lo mismo, se retiró.
 - El historial ya no desaparece al borrar el ticket o el CI; lo importado conserva su id en pantalla.
+
+## Rendimiento con la demo de 10 años (13-12-2026, PENDIENTE 78)
+
+- **Candidatos de enrutado (`GET /sd/tickets/{id}/routing-candidates`)**: la puntuación de cada agente
+  (`ml_routing_service._Lote`) se calcula para todo el grupo con consultas agrupadas (tickets abiertos, feedback de
+  enrutado con su velocidad y CSAT, CSAT de tickets cerrados de respaldo y media global perezosa), con la misma
+  semántica de filtros que antes; `score_agent_for_ticket_ml` usa el mismo lote con un solo agente. Mismas puntuaciones
+  en 120 tickets de 8 grupos. ~700 consultas y ~2,1 s → 29 consultas y 150-290 ms (grupo de 72 personas).
+- **Calendario SLA**: `sla_service.calendario_del_ticket` se memoriza por sesión (política y empresa); se olvida al
+  confirmar o deshacer.
+- **Lista de tickets**: carga el elemento de servicio con `selectinload` (una consulta en lugar de una por ticket) e
+  índice `ix_sd_tickets_organization_id_created_at` (migración 361): la consulta de la página, 310 ms → 4 ms.

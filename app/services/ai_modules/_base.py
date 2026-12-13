@@ -308,6 +308,43 @@ def _costes_internos(db: Session, project_ids: list) -> dict:
     return {pid: _coste_interno(imps, profiles_by_user, fallback_rate) for pid, imps in por_proyecto.items()}
 
 
+def _costes_internos_sumados(db: Session, project_ids: list) -> dict:
+    """``{pid: {"cost_eur", "personas"}}``: la cascada de `_project_internal_cost`, sumando en la base lo que ya trae
+    importe, y cuántas personas distintas han imputado al proyecto.
+
+    PENDIENTE 78 (13-12-2026, demo de 10 años): `_costes_internos` traía cada imputación a Python (≈900 por proyecto,
+    ≈90 000 para un lote de la lista de proyectos). Ahora una pasada agrupada por proyecto y persona (la cubre el
+    índice `ix_imputaciones_proyecto_persona`, migración 360) suma las que traen `cost_amount` (el 96 % en la demo) y
+    da el equipo; a Python solo llegan las que necesitan perfil de coste o tarifa de respaldo, con la misma regla
+    (`_coste_de_una_imputacion`). Mismo resultado, redondeado a céntimos como `cost_eur`.
+    """
+    from sqlalchemy import and_, case, func, or_
+    from app.models.user_cost import UserCostProfile
+    from app.core.config import settings as _s
+
+    ids = list(dict.fromkeys(project_ids))
+    total = dict.fromkeys(ids, 0.0)
+    personas = dict.fromkeys(ids, 0)
+    if not ids:
+        return {}
+    con_importe = and_(Imputation.hours > 0, Imputation.cost_amount > 0)
+    for pid, _uid, suma in db.query(
+            Imputation.project_id, Imputation.user_id,
+            func.sum(case((con_importe, Imputation.cost_amount), else_=0))).filter(
+            Imputation.project_id.in_(ids)).group_by(Imputation.project_id, Imputation.user_id).all():
+        total[pid] += float(suma or 0)
+        personas[pid] += 1
+    resto = db.query(Imputation.project_id, Imputation.user_id, Imputation.hours, Imputation.cost_amount,
+                     Imputation.date).filter(Imputation.project_id.in_(ids), Imputation.hours > 0,
+                                             or_(Imputation.cost_amount.is_(None), Imputation.cost_amount <= 0)).all()
+    if resto:
+        fallback_rate = float(getattr(_s, "AI_REVENUE_HOURLY_RATE_FALLBACK", 85.0) or 85.0)
+        perfiles = _perfiles_por_usuario(db, UserCostProfile, resto)
+        for imp in resto:
+            total[imp.project_id] += _coste_de_una_imputacion(imp, float(imp.hours), perfiles, fallback_rate)[0]
+    return {pid: {"cost_eur": round(total[pid], 2), "personas": personas[pid]} for pid in ids}
+
+
 def _coste_interno(imps: list, profiles_by_user: dict, fallback_rate: float) -> dict:
     """El coste interno de las imputaciones de un proyecto (ver `_project_internal_cost`)."""
     if not imps:

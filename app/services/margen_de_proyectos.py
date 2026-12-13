@@ -256,3 +256,108 @@ def margen_en_bloque(db: Session, proyectos: list, desde: Optional[date] = None,
                 suma[c] += d[c]
         salida[pr.id] = {**cerrar(suma), "currency": moneda.get(pr.id), "fx_warnings": avisos}
     return salida
+
+
+def _coste_bruto_sql():
+    """La expresión SQL de `_coste_bruto`: ``cost_amount`` o, sin él, horas × tarifa de la foto (0 sin tarifa)."""
+    from sqlalchemy import func
+    from app.models.imputation import Imputation
+    return func.coalesce(Imputation.cost_amount, Imputation.hours * Imputation.hourly_rate_snapshot, 0)
+
+
+def _coste_de_personal(db: Session, por_id: dict, moneda: dict, desde: Optional[date], hasta: Optional[date],
+                       fx: dict) -> tuple[dict, dict]:
+    """``({pid: coste de personal}, {pid: personas distintas})`` en la moneda de la empresa, sumado en la base.
+
+    PENDIENTE 78 (13-12-2026): la regla es la de `_sumar_imputaciones` (`coste_de_imputacion_en_moneda`), pero sin
+    traer cada imputación a Python (≈125 000 en el panel con la demo de 10 años). La base suma por proyecto y
+    persona; solo lo que hay que convertir (persona o proyecto en otra moneda) se vuelve a pedir por día, porque el
+    tipo de cambio es el de la fecha de cada imputación.
+    """
+    from sqlalchemy import func
+    from app.models.imputation import Imputation
+    from app.models.user import User
+    from app.services.profitability_service import coste_de_imputacion_en_moneda
+
+    ids = list(por_id)
+    base = (Imputation.project_id.in_(ids), Imputation.is_active.is_(True))
+
+    def acotar(q):
+        return _filtrar_periodo(q, Imputation.date, desde, hasta)
+
+    sumas = acotar(db.query(Imputation.project_id, Imputation.user_id, func.sum(_coste_bruto_sql())).filter(
+        *base)).group_by(Imputation.project_id, Imputation.user_id).all()
+    uids = {uid for _, uid, _ in sumas if uid}
+    divisa = dict(db.query(User.id, User.currency).filter(User.id.in_(uids)).all()) if uids else {}
+    coste = dict.fromkeys(ids, 0.0)
+    personas = dict.fromkeys(ids, 0)
+
+    def efectiva(pid, uid) -> str:
+        """La moneda de la que se convierte (la misma que `coste_de_imputacion_en_moneda`)."""
+        org = moneda[pid]
+        de_persona = divisa.get(uid) or org
+        return de_persona if de_persona != org else (getattr(por_id[pid], "currency", None) or org)
+
+    a_convertir = set()
+    for pid, uid, suma in sumas:
+        personas[pid] += 1 if uid else 0
+        if efectiva(pid, uid) == moneda[pid]:
+            coste[pid] += float(suma or 0.0)
+        else:
+            a_convertir.add((pid, uid))
+    if a_convertir:
+        pids = sorted({p for p, _ in a_convertir})
+        usuarios = sorted({u for _, u in a_convertir if u})
+        por_dia = acotar(db.query(Imputation.project_id, Imputation.user_id, Imputation.date,
+                                  func.sum(_coste_bruto_sql())).filter(
+            Imputation.project_id.in_(pids), Imputation.user_id.in_(usuarios), Imputation.is_active.is_(True),
+        )).group_by(Imputation.project_id, Imputation.user_id, Imputation.date).all()
+        for pid, uid, fecha, suma in por_dia:
+            if (pid, uid) in a_convertir:
+                pr = por_id[pid]
+                coste[pid] += coste_de_imputacion_en_moneda(
+                    db, suma, divisa.get(uid), getattr(pr, "currency", None) or moneda[pid], moneda[pid], fecha, fx)
+    return coste, personas
+
+
+def costes_en_bloque(db: Session, proyectos: list, desde: Optional[date] = None,
+                     hasta: Optional[date] = None) -> dict:
+    """``{project_id: coste total}`` del periodo: el ``total_cost`` de `margen_en_bloque` sin calcular el ingreso."""
+    return costes_y_equipos_en_bloque(db, proyectos, desde, hasta)[0]
+
+
+def costes_y_equipos_en_bloque(db: Session, proyectos: list, desde: Optional[date] = None,
+                               hasta: Optional[date] = None) -> tuple[dict, dict]:
+    """``({project_id: coste total}, {project_id: personas con imputaciones activas})`` del periodo.
+
+    PENDIENTE 78 (13-12-2026, demo de 10 años): el panel de dirección (KPIs y salud de proyectos) solo usa el coste,
+    y `margen_en_bloque` calculaba además el ingreso tarifa a tarifa (≈2 s de los ≈2 s de cada petición). Mismas
+    reglas: personal (`_coste_de_personal`), gastos y subcontrata, licencias y equipos; con los avisos de tipos que
+    falten en el `TiposQueFaltan` activo, como `cifras_por_tramo`.
+    """
+    from app.core import timeutil
+    from app.services import alm_costes
+    from app.services.currency_rates_service import TablaDeTipos
+
+    if not proyectos:
+        return {}, {}
+    datos: dict = defaultdict(lambda: defaultdict(lambda: dict.fromkeys(CAMPOS, 0.0)))
+    por_id = {pr.id: pr for pr in proyectos}
+    ids = list(por_id)
+    moneda = _monedas_de_proyectos(db, proyectos)
+
+    def total(_f) -> str:
+        return "total"
+
+    def dentro(f) -> bool:
+        return f is not None and (desde is None or f >= desde) and (hasta is None or f <= hasta)
+
+    with TablaDeTipos(db):
+        fx: dict = {}
+        personal, personas = _coste_de_personal(db, por_id, moneda, desde, hasta, fx)
+        for pid, importe in personal.items():
+            datos[pid]["total"]["internal_cost"] += importe
+        _sumar_externos(db, ids, moneda, desde, hasta, total, dentro, datos)
+        tramos = [("total", desde or alm_costes.ORIGEN, hasta or timeutil.today())]
+        _sumar_alm(db, tramos, ids, por_id, moneda, datos, fx)
+    return {pr.id: cerrar(datos[pr.id]["total"])["total_cost"] for pr in proyectos}, personas

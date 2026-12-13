@@ -39,11 +39,14 @@ def overrun_risk(
     # now runs this in the threadpool. Body is parsed by FastAPI/Pydantic.
     # PENDIENTE 55 (rendimiento): `project_ids` → {project_id: predicción} en una sola petición (la lista de
     # proyectos pedía una por tarjeta). Tope: PREDICTIONS_BATCH_MAX.
+    # PENDIENTE 78 (13-12-2026): el lote se calcula de verdad en bloque (`ml_trainer.predict_projects`) y devuelve
+    # `lote_max`: el cliente reparte lo que no cupo en lotes de ese tamaño (antes, una petición por proyecto).
     ids = body.get("project_ids") if isinstance(body, dict) else None
     if isinstance(ids, list):
         from app.core.config import settings
-        unicos = list(dict.fromkeys(str(i) for i in ids if i))[: max(1, int(settings.PREDICTIONS_BATCH_MAX))]
-        return APIResponse.ok(data={"items": {pid: _prediccion(db, current_user, pid) for pid in unicos}})
+        tope = max(1, int(settings.PREDICTIONS_BATCH_MAX))
+        unicos = list(dict.fromkeys(str(i) for i in ids if i))[:tope]
+        return APIResponse.ok(data={"items": _predicciones(db, current_user, unicos), "lote_max": tope})
 
     project_id = body.get("project_id") if isinstance(body, dict) else None
 
@@ -55,18 +58,42 @@ def overrun_risk(
         })
 
     # Con error, 200 con la marca en vez de 422 (evita avisos en bucle en la pantalla).
-    return APIResponse.ok(data=_prediccion(db, current_user, project_id))
+    return APIResponse.ok(data=_predicciones(db, current_user, [str(project_id)])[str(project_id)])
 
 
-def _prediccion(db: Session, current_user: User, project_id: str) -> dict:
-    """Lo mismo que devuelve la petición de un proyecto (también el «no se puede predecir»)."""
-    result = ml_trainer.predict_project(
-        db, project_id, current_user.organization_id,
-        is_superadmin=bool(getattr(current_user, "is_superadmin", False)),
-    )
-    if "error" in result:
-        return {"project_id": project_id, "error": result["error"], "risk_level": "unknown", "can_predict": False}
-    return result
+def _predicciones(db: Session, current_user: User, project_ids: list) -> dict:
+    """``{project_id: lo que devuelve la petición de ese proyecto}`` (también el «no se puede predecir»).
+
+    PENDIENTE 78 (13-12-2026): cada predicción pasa por la caché común (`app.core.cache_compartida`) durante
+    `PREDICCIONES_CACHE_TTL_S`; lo que falta se calcula EN BLOQUE (`ml_trainer.predict_projects`). La clave lleva la
+    empresa que ve la sesión (`rls.tenant_de`), la del usuario (su modelo) y si es superadmin (la comprobación de
+    ámbito), además del proyecto.
+    """
+    from app.core import cache_compartida as cache
+    from app.core.config import settings
+    from app.db.rls import tenant_de
+
+    superadmin = bool(getattr(current_user, "is_superadmin", False))
+    ttl = int(settings.PREDICCIONES_CACHE_TTL_S or 0)
+    vista = tenant_de(db.info) or None
+
+    def partes(pid: str) -> dict:
+        return {"p": pid, "org": current_user.organization_id, "su": superadmin}
+
+    salida = {pid: cache.obtener(_CACHE_PREDICCION, vista, partes(pid)) for pid in project_ids} if ttl > 0 else {}
+    faltan = [pid for pid in project_ids if salida.get(pid) is None]
+    if faltan:
+        resultados = ml_trainer.predict_projects(db, faltan, current_user.organization_id, is_superadmin=superadmin)
+        for pid, r in resultados.items():
+            valor = ({"project_id": pid, "error": r["error"], "risk_level": "unknown", "can_predict": False}
+                     if "error" in r else r)
+            if ttl > 0:
+                cache.guardar(_CACHE_PREDICCION, vista, valor, ttl_s=ttl, partes=partes(pid))
+            salida[pid] = valor
+    return {pid: salida[pid] for pid in project_ids}
+
+
+_CACHE_PREDICCION = "predicciones.riesgo"
 
 
 @router.get("/portfolio-risk", summary="Resumen de riesgo de toda la cartera de proyectos")

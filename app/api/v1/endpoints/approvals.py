@@ -52,6 +52,7 @@ from app.services.approval_engine import (
     serialize_approval_request as _request_out,
 )
 from app.schemas.approvals import WorkflowIn, StepIn, ApprovalRequestIn, DecisionIn
+from app.services.approval_engine import contador as _contador
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoToken
@@ -297,10 +298,26 @@ def pending_my_action(
             r["step_order"] = step.step_order
             r["step_origin"] = getattr(step, "origen", None)   # rev. 166: paso añadido por una política
             result.append(r)
+        _contador.recordar(db, current_user, len(result))
         return APIListResponse.ok(items=result, total=len(result))
     except Exception:
         logger.exception("pending-my-action failed for user_id=%s", getattr(current_user, "id", None))
         return APIListResponse.ok(items=[], total=0)
+
+
+@router.get("/requests/pending-my-action/count", summary="Cuántas solicitudes debo aprobar ahora")
+def pending_my_action_count(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """El número de la barra superior (PENDIENTE 78): la misma regla que
+    `/requests/pending-my-action`, sin descargar la bandeja; en caché por
+    empresa y persona (`approval_engine/contador.py`)."""
+    try:
+        return APIResponse.ok(data={"pending_count": _contador.contar(db, current_user)})
+    except Exception:
+        logger.exception("pending-my-action/count failed for user_id=%s", getattr(current_user, "id", None))
+        return APIResponse.ok(data={"pending_count": 0})
 
 
 @router.post("/requests", summary="Crear solicitud de aprobación")

@@ -241,7 +241,7 @@ def contar(funcion):
 def medir_ruta(client, metodo, ruta, cabeceras, **kw):
     getattr(client, metodo)(ruta, headers=cabeceras, **kw)  # la primera calienta las cachés de ajustes
     from app.services import dashboard_service
-    dashboard_service._kpi_cache.clear()  # los indicadores del panel se miden sin su caché del día (en frío)
+    dashboard_service.vaciar_cache_del_panel()  # el panel se mide sin su caché (en frío; PENDIENTE 78: caché común)
     n, seg, r = contar(lambda: getattr(client, metodo)(ruta, headers=cabeceras, **kw))
     assert r.status_code == 200, f"{ruta}: {r.status_code} {r.text[:300]}"
     return n, seg, r.json()

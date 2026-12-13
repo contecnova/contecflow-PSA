@@ -26,7 +26,6 @@ from app.models.task import Task
 from app.models.service_desk import Ticket
 from datetime import date
 from sqlalchemy import func
-from sqlalchemy.orm import joinedload
 from sqlalchemy.orm import joinedload as _jl
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
@@ -252,16 +251,22 @@ def exigir_lectura_de_hilo(db, viewer, entity_type: str, entity_id: str) -> str:
 # ── Wiki Spaces ───────────────────────────────────────────────────────────────
 
 def list_wiki_spaces(project_id, db, viewer) -> list:
-    q = db.query(WikiSpace).options(joinedload(WikiSpace.pages)).filter(WikiSpace.is_active == True)
+    q = db.query(WikiSpace).filter(WikiSpace.is_active == True)
     q = acotar_espacios(q, db, viewer)
     if project_id:
         q = q.filter(WikiSpace.project_id == project_id)
+    espacios = q.all()
+    # PENDIENTE 78 (13-12-2026): el número de páginas con un COUNT agrupado; antes se cargaban todas las
+    # páginas de todos los espacios, con su contenido, solo para contarlas (180 ms con la demo).
+    paginas = dict(db.query(WikiPage.space_id, func.count(WikiPage.id)).filter(
+        WikiPage.space_id.in_([s.id for s in espacios]), WikiPage.is_active == True,  # noqa: E712
+    ).group_by(WikiPage.space_id).all()) if espacios else {}
     return [
         {"id": s.id, "name": s.name, "slug": s.slug,
          "description": s.description, "project_id": s.project_id,
-         "is_public": s.is_public, "page_count": len([p for p in s.pages if p.is_active]),
+         "is_public": s.is_public, "page_count": int(paginas.get(s.id, 0)),
          "created_at": s.created_at.isoformat() if s.created_at else None}
-        for s in q.all()
+        for s in espacios
     ]
 
 

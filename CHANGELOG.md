@@ -4,6 +4,93 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 13-12-2026 — Wiki: el índice de páginas se ve al entrar en un espacio
+
+Al elegir un espacio, el índice de sus páginas salía en la columna izquierda, debajo de la lista de espacios y fuera de la vista, y a la derecha se ofrecía «Primera página» aunque el espacio tuviera páginas. Ahora el panel derecho muestra el nombre del espacio, su descripción, «Nueva página» y el índice de páginas; la lista de espacios tiene altura máxima y se desplaza (`--wk-espacios-alto`, 45vh por defecto). «Primera página» solo aparece si el espacio está vacío. Sin cambios de datos ni de permisos.
+
+## 13-12-2026 — Rendimiento: bandeja de aprobaciones, enrutado, ausencias y pantallas principales (PENDIENTE 78)
+
+Medido por la API contra una copia de la demo de 10 años (ana.torres y un administrador de empresa; caliente, varias
+pasadas). Mismo JSON antes y después (comparado elemento a elemento), y con y sin caché.
+
+| Petición | Antes | Después |
+|---|---|---|
+| `GET /approvals/requests/pending-my-action` (admin, 365 pendientes) | 8,5-14 s, 1 171-1 182 consultas | 0,3-0,6 s, 11-17 |
+| ídem (ana.torres, 51) | ~4 s, 614 | 0,3 s, 13-26 |
+| `GET /approvals/requests/pending-my-action/count` (nuevo; barra y escritorio) | (la bandeja entera) | 44-66 ms, 7-11 |
+| `GET /sd/tickets/{id}/routing-candidates` (grupo de 72) | 2,1-2,4 s, ~700 | 116-211 ms, 17-20 |
+| `GET /absences/my` (admin) | 635-725 ms, 164 | 78-118 ms, 11-14 |
+| `GET /sd/tickets?page_size=50` | 1 118 ms, 63 | 161-252 ms, 16-18 |
+| `GET /tasks?page_size=500` | 1 676 ms, 25 | 318-427 ms, 23-25 |
+| `GET /epics/wiki/spaces` | 817 ms | 86-169 ms, 10-12 |
+| `GET /fde/cuentas` (acierto de caché) | 760-884 ms, 50-55 | 31-47 ms, 4-10 |
+
+- **Bandeja de aprobaciones:** el responsable directo de cada solicitante y los grupos de los pasos abiertos se
+  precargan una vez por bandeja (antes, una consulta por solicitud y paso). Nuevo
+  `GET /approvals/requests/pending-my-action/count` → `{"pending_count": N}` para la barra superior y el escritorio, que
+  antes descargaban la bandeja entera en cada pantalla; mismo cálculo, en la caché común (empresa + persona).
+- **Invalidación por tablas** (`app/core/invalidacion_por_tablas.py`): una caché declara de qué tablas depende y
+  cualquier escritura en ellas la invalida para esa empresa al confirmar (para todas si es masiva); el TTL
+  (`CACHE_COMPARTIDA_TTL_S`) acota el resto. La usan el contador de aprobaciones y el escritorio FDE.
+- **Candidatos de enrutado:** puntuación de todo el grupo con consultas agrupadas; mismas puntuaciones en 120 tickets.
+- **Ausencias:** el idioma de quien mira se calcula una vez por lista, no por ausencia.
+- **Listas:** `UserPublic.email` de salida sin revalidar como `EmailStr` (250 de 350 ms en 500 tareas; entrada sigue
+  validada), responsable precargado en tareas, elemento de servicio precargado en tickets, calendario SLA memorizado
+  por sesión, espacios de wiki con un `COUNT` agrupado en lugar de cargar todas las páginas.
+- **Frontend:** la campana y el escritorio usan el contador; el escritorio cuenta las tareas hechas con una página de
+  1 (antes recorría 5 páginas de 200).
+- **Índices (migración `361`, tras la `360`):** `approval_requests (organization_id, status)` y
+  `sd_tickets (organization_id, created_at)` (la página de tickets, 310 ms → 4 ms). Con `downgrade`.
+
+Sin ajustes nuevos (se reutiliza `CACHE_COMPARTIDA_TTL_S`). Pendiente medido: `/documents/carpetas` (393 carpetas,
+227 kB, 250-900 ms con 15 consultas: el árbol son 120-180 ms; el resto, serializar) y `/absences/my/balances`
+(~40 consultas acotadas por tipo de saldo, 240-560 ms).
+
+## 13-12-2026 — Rendimiento: riesgo de desvío, panel y horas imputadas con la demo de 10 años (PENDIENTE 78)
+
+Medido por la API contra una copia de la demo (detalle en
+[docs/auditoria/78_RENDIMIENTO_PANEL_Y_PREDICCIONES.md](docs/auditoria/78_RENDIMIENTO_PANEL_Y_PREDICCIONES.md)).
+Mismo JSON antes y después, y con y sin caché (comparado campo a campo).
+
+- **Riesgo de desvío (`POST /predictions/overrun-risk`):** la lista de proyectos pedía más que el tope del servidor
+  (100) y el cliente caía a una petición por proyecto (~250/min, 429). Ahora el servidor devuelve `lote_max` y el
+  cliente trocea en lotes en paralelo; sin recargar al volver a la ventana. El cálculo es de verdad en bloque
+  (tareas, costes y carga del equipo en consultas agregadas, un solo modelo cargado, un solo `commit` del registro):
+  lote de 50 de 21,9-37,9 s → 208-305 ms (19-20 consultas); uno solo 541-583 ms → 82-122 ms.
+- **Panel (`/dashboard/kpis`, `/dashboard/projects-health`):** solo se calcula el coste (antes también ingresos por
+  tarifas), sumado en SQL por proyecto y persona; tipos de cambio solo de las monedas que hacen falta; ALM sin N+1.
+  kpis 16,1 s → 411-861 ms (41 consultas), salud 13,4-14,3 s → 325-752 ms (39).
+- **Caché encima** (`app/core/cache_compartida.py`, Redis o memoria, clave con empresa y ámbito):
+  `PREDICCIONES_CACHE_TTL_S` (120 s) y `PANEL_CACHE_TTL_S` (60 s); 0 la apaga. Con caché: 49-101 ms y 9-13 consultas.
+- **Horas imputadas (`/analitica/metricas/horas_imputadas/consultar`):** 113-289 ms en caliente (30 consultas);
+  la primera llamada de cada proceso baja al leer el catálogo con el lector C de YAML (0,8 s → ~0,1 s).
+- **Índices (migración `360`):** imputaciones por proyecto y persona, sin importe y por persona y fecha; tareas por
+  proyecto y estado; tipos de cambio por par y fecha; registro de predicciones por proyecto y fecha (PostgreSQL con
+  `INCLUDE`, `CONCURRENTLY`; ~115 MB con la demo).
+
+**Aviso al actualizar:** la migración 360 crea los índices en caliente (~20 s con la demo).
+
+## 13-12-2026 — Rendimiento de la plataforma con la demo de 10 años (PENDIENTE 78)
+
+Medido sobre una copia de la demo (detalle y cifras en [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md)):
+
+- **PostgreSQL:** `shared_buffers`, `effective_cache_size`, `work_mem`, `maintenance_work_mem`, `random_page_cost` de
+  SSD, `effective_io_concurrency`, `max_wal_size`, JIT apagado, consultas de más de 1 s al log y `/dev/shm` de 512 MB,
+  todo por ajuste (`POSTGRES_*`). Las agregaciones de imputaciones del panel ya no van a disco (-27/-28 %).
+- **`setup demo`** termina con `ANALYZE`: antes 348 de 619 tablas quedaban sin estadísticas tras la carga.
+- **API:** gzip de las respuestas de texto sin nginx delante (`/tasks` de 500: 1,7 MB → 97 kB) y
+  `Cache-Control: no-store` por defecto en `/api/`. Caché común con TTL por empresa, con o sin Redis
+  (`app/core/cache_compartida.py`).
+- **nginx:** estáticos precomprimidos (nivel 9) con `gzip_static`, la API con gzip 5 (antes 1), caché de un año solo
+  para `/assets/` (los iconos sin hash ya no se quedan viejos un año).
+- **Pantallas:** `/tasks` pide una página de hasta 500 en vez de recorrer las 42.705 tareas (211 → 21 peticiones);
+  `unread-count` y `/alerts` una vez por carga (antes 2-3); `staleTime` 60 s, caché 15 min y sin reintentar los 4xx.
+  En 12 pantallas: 461 → 247 peticiones.
+
+**Aviso al actualizar:** recrear `postgres` para que tome los parámetros (lo hace `setup start|update`; o
+`docker compose up -d postgres`) y reconstruir la imagen `web`. En un servidor dedicado, ajustar
+`POSTGRES_SHARED_BUFFERS` y `POSTGRES_EFFECTIVE_CACHE_SIZE` a su memoria (`.env.example`).
+
 ## 13-12-2026 — Cierre: tablas del kit, vigilantes y demo sin cuentas vacías
 
 - **Tabla del kit:** la última fila dejaba una línea solo bajo la primera columna (la celda que titula la fila no

@@ -13,6 +13,7 @@ from typing import Optional
 from sqlalchemy import case, func
 
 from app.core.codigos_de_error import error
+from app.core.invalidacion_por_tablas import vigilar
 from app.services.audit import audit_log
 from app.services.fde import comun
 from app.models.fde import PAPELES
@@ -189,9 +190,26 @@ def tarjetas(db, user, clientes: list, papeles: dict, equipos: dict) -> list[dic
     } for c in clientes]
 
 
+#: PENDIENTE 78 (13-12-2026): el escritorio FDE junta ~35 consultas agregadas de una veintena de tablas (salud,
+#: valor, despliegues, UAT, incidencias, márgenes…): 760 ms con la demo de 10 años. Va a la caché común por
+#: empresa y persona (`CACHE_COMPARTIDA_TTL_S`); las escrituras en las tablas propias de FDE la invalidan al
+#: confirmar; lo que viene de fuera (tickets, horas, gastos) se refleja al caducar el TTL.
+CACHE_ESCRITORIO = "fde.cuentas"
+_TABLAS_FDE = {"fde_asignaciones", "cliente_despliegues", "valor_resultados", "valor_mediciones",
+               "necesidades_de_producto", "necesidad_peticiones", "activos_reutilizables", "activo_usos",
+               "incorporacion_fuentes", "estancias_en_cliente", "clients"}
+vigilar(CACHE_ESCRITORIO, _TABLAS_FDE)
+
+
 def mis_cuentas(db, user, todas: bool = False) -> dict:
     """Escritorio: mis cuentas (asignaciones vigentes) o, con `todas` y `fde.gestionar`, todas las cuentas con
-    alguna asignación vigente."""
+    alguna asignación vigente. En caché (ver `CACHE_ESCRITORIO`)."""
+    from app.core import cache_compartida as cache
+    return cache.obtener_o_calcular(CACHE_ESCRITORIO, user.organization_id, lambda: _mis_cuentas(db, user, todas),
+                                    partes={"u": user.id, "todas": bool(todas)})
+
+
+def _mis_cuentas(db, user, todas: bool) -> dict:
     from app.models.clients import Client
     org = user.organization_id
     gestion = comun.puede_gestionar(db, user)

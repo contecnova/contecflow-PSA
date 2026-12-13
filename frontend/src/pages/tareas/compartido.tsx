@@ -137,6 +137,8 @@ type TaskListQuery = {
   overdue_only?: boolean
   assigned_to_me?: boolean
   sprint_id?: string
+  /** Con `page`, una sola petición de `page_size` (PENDIENTE 78); sin ella, `todasLasPaginas` lo recorre todo. */
+  page?: number
   page_size?: number
 }
 

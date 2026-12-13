@@ -65,6 +65,10 @@ export const avisosApi = {
   alertas: (): Promise<Alerta[]> =>
     alertsApi.list({ resolved: false }).then(r => r.data || []),
   marcarAlertaLeida: (id: string | number) => alertsApi.read(id),
+  /** PENDIENTE 78 (13-12-2026): cuántas aprobaciones me tocan (barra superior y Mi trabajo), sin descargar la bandeja. */
+  aprobacionesPendientes: (): Promise<number> =>
+    api.get('/approvals/requests/pending-my-action/count')
+      .then((r: { data?: { pending_count?: number } }) => Number(r.data?.pending_count || 0)),
   /** «Marcar todas»: avisos y alertas sin leer, para que el contador quede a 0. */
   marcarTodoLeido: async (alertas: Alerta[] = []) => {
     await Promise.all([

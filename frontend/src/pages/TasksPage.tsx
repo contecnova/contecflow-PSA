@@ -209,6 +209,10 @@ export default function TasksPage() {
         overdue_only: overdueOnly || undefined,
         assigned_to_me: mineOnly || undefined,
         sprint_id: (projectFilter && sprintFilter) || undefined,
+        // PENDIENTE 78 (13-12-2026): con `page` es UNA petición de hasta TAREAS_MAXIMAS (y el aviso de «cortadas»
+        // con el total real). Sin ella, `todasLasPaginas` ignoraba el tope y recorría todo: con la demo de 10 años
+        // eran 191 peticiones de 200 tareas y 93 s de servidor para abrir /tasks.
+        page: 1,
         page_size: TAREAS_MAXIMAS,
       }).then(r => {
         const d = r.data as Task[] | { items?: Task[]; total?: number }

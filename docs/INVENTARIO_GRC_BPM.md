@@ -715,6 +715,20 @@ Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
   orden, OpenAPI idéntica byte a byte; `test_rutas_tapadas` y `test_guardas_deniegan` en verde sin recontar.
 - **BPM:** sin procesos nuevos ni cambiados.
 
+## 7.18 Plataforma de rendimiento con la demo de 10 años (PENDIENTE 78, 13-12-2026; sin migración)
+
+Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
+
+- **Auditoría:** sin escrituras nuevas (parámetros de PostgreSQL, compresión, cabeceras, valores de react-query); el
+  `ANALYZE` tras la siembra no cambia datos.
+- **Multitenant:** la caché común (`app/core/cache_compartida.py`) lleva siempre la empresa en la clave (`None` solo
+  para datos de plataforma) y se invalida por empresa; con test que comprueba que no se cruzan empresas.
+- **RGPD y retención:** `Cache-Control: no-store` por defecto en `/api/` (antes sin cabecera: un proxy o la caché del
+  navegador podían guardar datos personales). La caché común es una copia temporal con TTL obligatorio de lo que la
+  persona ya puede leer; lo que dependa de permisos va en la clave. Sin datos ni plazos nuevos de retención.
+- **Privilegios:** sin rutas ni permisos nuevos.
+- **BPM:** sin procesos nuevos ni cambiados.
+
 ## 7.14 Entrada con Entra ID en la aplicación y el portal (PENDIENTE 63 [M4], 09-12-2026; migración 308)
 
 Detalle y guía: [integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md).
@@ -976,6 +990,20 @@ Detalle: [portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md), [portal/FORMACI
 - **Demo:** `historia/p72_portal_alertas_formacion.py` (alertas de 10 años con su circuito de aprobación —aprobadas,
   pendientes y una rechazada— y acuses, catálogo de formación con asignaciones en los 4 niveles, avance y
   certificados, papeles, peticiones en todos los estados, reservas, comentarios, integraciones apagadas).
+
+## 7.27 Prueba de volumen ×N (PENDIENTE 79 pieza 1, 13-12-2026; sin migración)
+
+Herramienta de medida, no proceso de negocio: `scripts/prueba_de_volumen.py` y `docs/rendimiento/presupuesto.json`
+(detalle en [RENDIMIENTO.md](RENDIMIENTO.md#prueba-de-volumen-20-años-y-cliente-10-pendiente-79)).
+
+- **Auditoría:** la historia copiada de `audit_logs` se encadena con la misma huella HMAC que la aplicación
+  (`cadena_auditoria.encadenar_existentes`); verificada tras multiplicar (`verificar`: 0 roturas en las dos cadenas).
+- **RGPD y retención:** trabaja solo sobre una copia en un contenedor propio que borra al acabar; pensado para el
+  volcado de la **demo** (personas inventadas). No debe usarse con un volcado de producción: copiaría datos personales
+  a un equipo local. Credenciales de la base aleatorias por pasada, en `logs/` (fuera de git).
+- **Privilegios:** la API se mide con un rol sin superusuario ni BYPASSRLS (`python -m app.db.rls`), como en
+  producción; la contraseña de la persona medida se cambia solo en la copia. Sin rutas nuevas.
+- **BPM:** sin procesos nuevos.
 
 ## 8. Descartado (no es proceso de negocio)
 

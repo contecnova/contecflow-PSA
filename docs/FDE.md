@@ -55,6 +55,10 @@ Servicios en `app/services/fde/` (`comun`, `cuentas`, `salud`, `valor`, `desplie
 `incorporacion`, `estancias`, `carrera`); esquemas en `app/schemas/fde.py` (`extra="forbid"`, `max_length`, dinero en
 `Dinero`); API en `app/api/v1/endpoints/fde.py` bajo `/api/v1/fde` (39 rutas: 14 de lectura y 25 de escritura).
 
+**Escritorio en caché** (13-12-2026, PENDIENTE 78): `cuentas.mis_cuentas` va en la caché común (`fde.cuentas`, clave con
+empresa, persona y «todas»; TTL `CACHE_COMPARTIDA_TTL_S`); cualquier escritura en las tablas FDE o en clientes la
+invalida para la empresa al confirmar (`app/core/invalidacion_por_tablas.py`). Mismo JSON que sin caché.
+
 **Acceso a una cuenta** (`comun.exigir_cuenta`): con `fde.gestionar`, todas; si no, solo los clientes con asignación
 vigente (si no, 403 `fde_sin_acceso_cuenta`).
 

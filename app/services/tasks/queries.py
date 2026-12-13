@@ -26,10 +26,12 @@ if TYPE_CHECKING:
 
 
 def con_empresas(ruta) -> tuple:
-    """Opciones para una persona que se serializa como `UserPublic` (`organizations` y `organization_ids`):
-    sus empresas y pertenencias en lote. Sin ellas, dos consultas por persona distinta (PENDIENTE 60)."""
+    """Opciones para una persona que se serializa como `UserPublic` (`organizations`, `organization_ids` y
+    `manager_name`): sus empresas, pertenencias y responsable en lote. Sin ellas, dos consultas por persona
+    distinta (PENDIENTE 60) y otra más por su responsable (PENDIENTE 78: 17 en una página de /tasks)."""
     from app.models.user import User
-    return ruta.selectinload(User.organizations), ruta.selectinload(User.organization_memberships)
+    return (ruta.selectinload(User.organizations), ruta.selectinload(User.organization_memberships),
+            ruta.selectinload(User.manager))
 
 
 def opciones_de_listado(ruta=None) -> list:

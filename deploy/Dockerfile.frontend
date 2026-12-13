@@ -13,7 +13,8 @@ RUN --mount=type=secret,id=ca_equipo,target=/run/secrets/ca_equipo,required=fals
     if [ -s /run/secrets/ca_equipo ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/ca_equipo; fi; \
     npm ci
 COPY . .
-RUN npm run build
+# PENDIENTE 78: `.gz` nivel 9 junto a cada estático para `gzip_static` de nginx (sin comprimir en cada petición).
+RUN npm run build && node scripts/comprimir_estaticos.mjs dist
 
 FROM nginx:1.27-alpine
 # La config de nginx (cabeceras de seguridad + SPA fallback) ya vive en el repo.

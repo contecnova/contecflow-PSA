@@ -64,7 +64,8 @@ describe('TasksPage — Kanban sin proyecto', () => {
     listar.mockImplementation(() => Promise.resolve({ data: TAREAS, headers: { 'x-total-count': '900' } }))
     pintar('/tasks')
     expect(await screen.findByText('tasks.mostrando_de')).toBeTruthy()
-    expect(listar).toHaveBeenCalledWith(expect.objectContaining({ page_size: 500 }))
+    // PENDIENTE 78: con `page` es una sola petición; sin ella `todasLasPaginas` recorría las 42.705 de la demo.
+    expect(listar).toHaveBeenCalledWith(expect.objectContaining({ page: 1, page_size: 500 }))
   })
 
   it('con proyecto: límite WIP guardado, alta rápida en la columna y sprint al servidor', async () => {

@@ -46,7 +46,7 @@ from datetime import date, timedelta
 from typing import Iterable, Optional
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core import timeutil
 from sqlalchemy.orm import object_session
@@ -406,9 +406,15 @@ def lineas(db: Session, desde: date, hasta: date, *, project_id: Optional[str] =
         return []
     cache = _Cache(db)
     salida: list[Linea] = []
-    lics = db.query(ALMLicense).filter(ALMLicense.is_active.is_(True))
-    activos = db.query(ALMAsset)
-    contratos = db.query(ALMContract).filter(ALMContract.is_active.isnot(False))
+    # PENDIENTE 78 (13-12-2026): las asignaciones (y su padre) y las licencias de cada contrato se cargan de una vez
+    # para todos (`selectinload`); antes, una consulta por licencia, activo y contrato al recorrerlos.
+    asignaciones = selectinload(ALMLicense.assignments)
+    lics = db.query(ALMLicense).options(asignaciones, asignaciones.selectinload(ALMAsignacion.parent)).filter(
+        ALMLicense.is_active.is_(True))
+    de_activo = selectinload(ALMAsset.assignments)
+    activos = db.query(ALMAsset).options(de_activo, de_activo.selectinload(ALMAsignacion.parent))
+    contratos = db.query(ALMContract).options(selectinload(ALMContract.licenses)).filter(
+        ALMContract.is_active.isnot(False))
     # Auditoría 22-11-2026 (§7.2): `project_ids` = la misma poda para una lista
     # de proyectos (el margen en bloque), sin una pasada por proyecto.
     ids = ({project_id} if project_id else set()) | set(project_ids or ())

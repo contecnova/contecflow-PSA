@@ -13,6 +13,18 @@ class Imputation(Base):
     This drives ALL cost and productivity calculations.
     """
     __tablename__ = "imputations"
+    # Migración 360 (PENDIENTE 78, 13-12-2026): índices que cubren el coste, el equipo y la carga en bloque.
+    __table_args__ = (
+        Index("ix_imputaciones_proyecto_persona", "project_id", "user_id",
+              postgresql_include=["organization_id", "is_active", "date", "hours", "cost_amount",
+                                  "hourly_rate_snapshot"]),
+        Index("ix_imputaciones_sin_importe", "project_id",
+              postgresql_include=["organization_id", "user_id", "date", "hours", "cost_amount"],
+              postgresql_where=text("cost_amount IS NULL OR cost_amount <= 0"),
+              sqlite_where=text("cost_amount IS NULL OR cost_amount <= 0")),
+        Index("ix_imputaciones_persona_fecha", "user_id", "date",
+              postgresql_include=["organization_id", "project_id", "hours", "is_active"]),
+    )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

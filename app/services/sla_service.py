@@ -904,6 +904,31 @@ def calendario_del_ticket(db, ticket):
     `_estado_mostrado` la importaba dentro de una funcion y cerraba un ciclo.
     """
     from app.models.service_desk import SLAPolicy
-    politica = (db.query(SLAPolicy).filter(SLAPolicy.id == ticket.sla_policy_id).first()
-                if db is not None and ticket.sla_policy_id else None)
-    return calendario_sla(db, politica, ticket.organization_id)
+    # PENDIENTE 78 (13-12-2026): una lista de tickets lo pedía por ticket (política, festivos del
+    # calendario y de la empresa: 4 consultas cada uno, 44 en una página de 50). Se recuerda en la
+    # sesión por (política, empresa) hasta que la sesión confirma o deshace (`_olvidar_calendarios`).
+    memo = db.info.setdefault(_CALENDARIOS, {}) if db is not None else {}
+    clave = (ticket.sla_policy_id, ticket.organization_id)
+    if clave not in memo:
+        politica = (db.query(SLAPolicy).filter(SLAPolicy.id == ticket.sla_policy_id).first()
+                    if db is not None and ticket.sla_policy_id else None)
+        memo[clave] = calendario_sla(db, politica, ticket.organization_id)
+    return memo[clave]
+
+
+_CALENDARIOS = "_calendarios_sla_de_la_sesion"
+
+
+def _olvidar_calendarios(session, *_args) -> None:
+    session.info.pop(_CALENDARIOS, None)
+
+
+def _registrar_olvido_de_calendarios() -> None:
+    from sqlalchemy import event
+    from sqlalchemy.orm import Session
+    if not event.contains(Session, "after_commit", _olvidar_calendarios):
+        event.listen(Session, "after_commit", _olvidar_calendarios)
+        event.listen(Session, "after_rollback", _olvidar_calendarios)
+
+
+_registrar_olvido_de_calendarios()

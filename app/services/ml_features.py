@@ -50,23 +50,60 @@ def extract_project_features(db: Session, project_id: str, reference_date: Optio
     """
     Compute feature dict for a single project.
     Returns None if insufficient data (no tasks, no budget).
+
+    PENDIENTE 78 (13-12-2026): es `features_en_bloque` con un proyecto (el mismo cálculo para uno y para cien).
     """
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         return None
+    return features_en_bloque(db, [project], reference_date).get(project_id)
 
+
+def _tareas_por_proyecto(db: Session, ids: list, today) -> dict:
+    """``{pid: (total, terminadas, vencidas, avance ponderado %)}`` con UNA consulta agregada.
+
+    Antes, por proyecto, todas sus tareas como objetos (y con ellas sus imputaciones y comentarios, que se cargan
+    con `selectin`), dos veces. Vencida: con fecha anterior a `today` y sin terminar. El avance pondera cada estado
+    como `profitability_service._progreso_por_tareas` (`PESO_DE_PROGRESO_POR_ESTADO`).
+    """
+    from app.services.evm_service import PESO_DE_PROGRESO_POR_ESTADO as peso
+
+    vencida = Task.due_date < today
+    filas = db.query(Task.project_id, Task.status, vencida, func.count(Task.id)).filter(
+        Task.project_id.in_(ids)).group_by(Task.project_id, Task.status, vencida).all()
+    acumulado: dict = {}
+    for pid, estado, es_vencida, n in filas:
+        total, hechas, vencidas, ponderado = acumulado.get(pid, (0, 0, 0, 0.0))
+        terminada = estado in ESTADOS_DE_TAREA_TERMINADOS
+        acumulado[pid] = (total + n, hechas + (n if terminada else 0),
+                          vencidas + (n if es_vencida and not terminada else 0),
+                          ponderado + peso.get(estado, 0.0) * n)
+    return {pid: (t, h, v, (p / t) * 100) for pid, (t, h, v, p) in acumulado.items()}
+
+
+def features_en_bloque(db: Session, proyectos: list, reference_date: Optional[date] = None) -> dict:
+    """``{project_id: features o None}`` de varios proyectos con un número FIJO de consultas.
+
+    PENDIENTE 78 (13-12-2026, rendimiento con la demo de 10 años): la insignia de riesgo de la lista de proyectos
+    pedía cada proyecto por separado y cada uno costaba ~27 consultas y ~210 ms (sus tareas enteras dos veces, sus
+    imputaciones enteras dos veces). Ahora: tareas agregadas (1) y coste real con el equipo (2-3), para todos.
+    """
+    if not proyectos:
+        return {}
     today = reference_date or timeutil.today()
-    tasks = db.query(Task).filter(Task.project_id == project_id).all()
-    if not tasks:
-        return None
+    ids = [p.id for p in proyectos]
+    from app.services.ai_modules._base import _costes_internos_sumados
+    tareas = _tareas_por_proyecto(db, ids, today)
+    costes = _costes_internos_sumados(db, ids)
+    return {p.id: _features(p, today, tareas.get(p.id), costes[p.id]["cost_eur"], costes[p.id]["personas"])
+            for p in proyectos}
 
-    total_tasks   = len(tasks)
-    done_tasks    = sum(1 for t in tasks if t.status in ESTADOS_DE_TAREA_TERMINADOS)
-    overdue_tasks = sum(
-        1 for t in tasks
-        if t.due_date and str(t.due_date) < str(today)
-        and t.status not in ESTADOS_DE_TAREA_TERMINADOS
-    )
+
+def _features(project, today, tareas: Optional[tuple], actual_cost: float, equipo: int) -> Optional[dict]:
+    """Las features de un proyecto a partir de sus cifras ya agregadas (None sin tareas)."""
+    if not tareas:
+        return None
+    total_tasks, done_tasks, overdue_tasks, avance = tareas
 
     task_completion_pct = done_tasks / total_tasks * 100
     overdue_ratio       = overdue_tasks / total_tasks
@@ -74,8 +111,6 @@ def extract_project_features(db: Session, project_id: str, reference_date: Optio
     budget = float(project.budget_amount or 0)
     # actual_cost en EUROS, imputacion a imputacion (ver `coste_real`). Antes,
     # si alguna traia `cost_amount`, se ignoraban las que no lo traian.
-    actual_cost = coste_real(db, project_id)
-
     budget_used_pct = (actual_cost / budget * 100) if budget > 0 else 0
 
     start = project.start_date
@@ -95,31 +130,23 @@ def extract_project_features(db: Session, project_id: str, reference_date: Optio
     # que un proyecto recien empezado (nada en «done») daba CPI 0 y SPI 0 y
     # salia «critico». Ahora el avance pondera cada estado, igual que la
     # rentabilidad y el EVM (`profitability_service._progreso_por_tareas`).
-    from app.services.profitability_service import _progreso_por_tareas
-    ev = budget * _progreso_por_tareas(project) / 100 if budget > 0 else 0
+    ev = budget * avance / 100 if budget > 0 else 0
     pv = budget * elapsed_pct / 100 if budget > 0 else 0
     ac = actual_cost
 
     cpi = ev / ac if ac > 0 else 1.0
     spi = ev / pv if pv > 0 else 1.0
 
-    # Team size: distinct users with imputations on this project
-    team_size = float(
-        db.query(func.count(func.distinct(Imputation.user_id)))
-        .filter(Imputation.project_id == project_id)
-        .scalar()
-        or 0
-    )
-
     return {
-        "project_id":             project_id,
+        "project_id":             project.id,
         "cpi":                    round(min(cpi,  5.0), 4),
         "spi":                    round(min(spi,  5.0), 4),
         "budget_used_pct":        round(min(budget_used_pct, 200.0), 2),
         "elapsed_pct":            round(elapsed_pct, 2),
         "task_completion_pct":    round(task_completion_pct, 2),
         "overdue_ratio":          round(overdue_ratio, 4),
-        "team_size":              team_size,
+        # Team size: distinct users with imputations on this project
+        "team_size":              float(equipo or 0),
         "budget_log":             round(math.log1p(budget), 4),
         "duration_days":          duration_days,
     }
@@ -174,8 +201,13 @@ def coste_real(db: Session, project_id: str) -> float:
     `cost_amount` de cada imputacion, si no las horas por el perfil de coste de
     la persona en esa fecha, y como ultimo recurso la tarifa de respaldo.
     """
-    from app.services.ai_modules._base import _project_internal_cost
-    return float(_project_internal_cost(db, project_id)["cost_eur"] or 0.0)
+    return costes_reales(db, [project_id]).get(project_id, 0.0)
+
+
+def costes_reales(db: Session, project_ids: list) -> dict:
+    """``{pid: coste interno en euros}`` de varios proyectos (ver `_base._costes_internos_sumados`)."""
+    from app.services.ai_modules._base import _costes_internos_sumados
+    return {pid: c["cost_eur"] for pid, c in _costes_internos_sumados(db, project_ids).items()}
 
 
 def carga_del_equipo(db: Session, project_id: str, hasta: Optional[date] = None,
@@ -188,21 +220,55 @@ def carga_del_equipo(db: Session, project_id: str, hasta: Optional[date] = None,
     Devuelve `{"load_pct", "overloaded_members", "team_size"}`; sin nadie
     imputando, `load_pct` es None (no hay de donde medir).
     """
+    proyecto = db.get(Project, project_id)
+    if proyecto is None:
+        return dict(_SIN_CARGA)
+    return carga_del_equipo_en_bloque(db, [proyecto], hasta, semanas)[project_id]
+
+
+_SIN_CARGA = {"load_pct": None, "overloaded_members": 0, "team_size": 0}
+
+
+def carga_del_equipo_en_bloque(db: Session, proyectos: list, hasta: Optional[date] = None,
+                               semanas: int = 4) -> dict:
+    """``{pid: carga}`` (ver `carga_del_equipo`) de varios proyectos con tres consultas en total.
+
+    PENDIENTE 78 (13-12-2026): antes eran cuatro consultas por proyecto (equipo, horas, capacidad y ajuste).
+    """
     from datetime import timedelta
     from app.models.user import User
 
     hasta = hasta or timeutil.today()
     desde = hasta - timedelta(weeks=semanas)
-    equipo = [u for (u,) in db.query(Imputation.user_id).filter(
-        Imputation.project_id == project_id, Imputation.date > desde, Imputation.date <= hasta,
-    ).distinct().all() if u]
-    if not equipo:
-        return {"load_pct": None, "overloaded_members": 0, "team_size": 0}
+    ids = [p.id for p in proyectos]
+    if not ids:
+        return {}
+    en_periodo = (Imputation.date > desde, Imputation.date <= hasta)
+    equipos: dict = {}
+    for pid, uid in db.query(Imputation.project_id, Imputation.user_id).filter(
+            Imputation.project_id.in_(ids), *en_periodo).distinct().all():
+        if uid:
+            equipos.setdefault(pid, []).append(uid)
+    todos = sorted({u for miembros in equipos.values() for u in miembros})
     horas = dict(db.query(Imputation.user_id, func.sum(Imputation.hours)).filter(
-        Imputation.user_id.in_(equipo), Imputation.date > desde, Imputation.date <= hasta,
-    ).group_by(Imputation.user_id).all())
-    capacidad = dict(db.query(User.id, User.weekly_capacity_hours).filter(User.id.in_(equipo)).all())
-    por_defecto = _pe.capacidad_semanal_de_empresa(db, registro=db.get(Project, project_id))  # 18-11-2026
+        Imputation.user_id.in_(todos), *en_periodo).group_by(Imputation.user_id).all()) if todos else {}
+    capacidad = dict(db.query(User.id, User.weekly_capacity_hours).filter(User.id.in_(todos)).all()) if todos else {}
+    por_empresa: dict = {}
+    salida = {}
+    for proyecto in proyectos:
+        equipo = equipos.get(proyecto.id)
+        if not equipo:
+            salida[proyecto.id] = dict(_SIN_CARGA)
+            continue
+        org = proyecto.organization_id
+        if org not in por_empresa:
+            por_empresa[org] = _pe.capacidad_semanal_de_empresa(db, registro=proyecto)  # 18-11-2026
+        salida[proyecto.id] = _carga(equipo, horas, capacidad, por_empresa[org], semanas)
+    return salida
+
+
+def _carga(equipo: list, horas: dict, capacidad: dict, por_defecto: float, semanas: int) -> dict:
+    """La carga de un equipo con sus horas y capacidades ya leídas."""
     total_h, total_cap, sobrecargados = 0.0, 0.0, 0
     for uid in equipo:
         cap = float(capacidad.get(uid) or por_defecto) * semanas

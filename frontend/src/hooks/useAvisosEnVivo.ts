@@ -34,6 +34,9 @@ export interface DetalleDelMensaje { primeroDeLaConexion: boolean }
 
 type Oyente = (m: MensajeDeAvisos, detalle: DetalleDelMensaje) => void
 
+/** Mensajes del propio canal (saludo y latido), no de avisos (`ws.py`: `connected`, `pong`). */
+const MENSAJES_DE_CONTROL = new Set(['connected', 'pong'])
+
 const MAX_INTENTOS = 5
 const ESPERA_MAX_MS = 30_000
 
@@ -104,7 +107,10 @@ async function conectar(gen: number) {
     let m: MensajeDeAvisos
     try { m = JSON.parse(ev.data) } catch { return }
     const detalle: DetalleDelMensaje = { primeroDeLaConexion: primero }
-    primero = false
+    // PENDIENTE 78 (13-12-2026): el servidor saluda con `connected` antes de la foto inicial. Contando el saludo,
+    // la foto llegaba como «cambio» y repetía `unread-count` y `/alerts` en cada carga (medido con CDP: 2 de cada
+    // uno por pantalla, el segundo 0,9 s después). Los mensajes de control no gastan el «primero».
+    if (!MENSAJES_DE_CONTROL.has(String(m.type))) primero = false
     oyentes.forEach(f => { try { f(m, detalle) } catch { /* un oyente no tumba a los demás */ } })
   }
   s.onerror = () => { /* llega onclose */ }

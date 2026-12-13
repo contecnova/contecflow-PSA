@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import api, { mentionsApi } from '../services/api'
+import { mentionsApi } from '../services/api'
 import { avisosApi } from '../services/api/avisos'
 import { useAuth } from '../context/AuthContext'
 import type { Mencion } from '../services/api/tipos-personas'
@@ -44,10 +44,10 @@ export default function useNotificationBadges(): NotificationBadges {
     enabled: canQueryProtected,
   })
 
-  const { data: pendingApprovals = [] } = useQuery<unknown[]>({
-    queryKey: queryKeys.approvals.pending(),
-    queryFn: () =>
-      api.get('/approvals/requests/pending-my-action').then((r: { data: unknown[] }) => r.data || []).catch(() => [] as unknown[]),
+  // PENDIENTE 78 (13-12-2026): solo el número; antes se descargaba la bandeja entera en cada pantalla.
+  const { data: approvalCount = 0 } = useQuery<number>({
+    queryKey: queryKeys.approvals.pendingCount(),
+    queryFn: () => avisosApi.aprobacionesPendientes().catch(() => 0),
     refetchInterval: POLL_DEFAULT_MS,
     staleTime: STALE_SHORT_MS,
     enabled: canQueryProtected,
@@ -64,7 +64,6 @@ export default function useNotificationBadges(): NotificationBadges {
 
   const alertCount = alerts ? alerts.filter(a => !a.is_read).length : 0
   const notifUnreadCount = Number(notifUnread || 0)
-  const approvalCount = pendingApprovals.length
   const mentionCount = mentions.length
   const inboxTotal = alertCount + approvalCount + mentionCount
 

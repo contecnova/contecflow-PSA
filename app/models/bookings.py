@@ -11,7 +11,7 @@ bookings models — completing all 'Partial' items from the roadmap:
 """
 from sqlalchemy import (
     Column, String, Float, DateTime, ForeignKey, Text,
-    Boolean, Integer, Enum, Date
+    Boolean, Integer, Enum, Date, Index
 )
 from app.models.money import Money, Rate
 from sqlalchemy.orm import relationship
@@ -113,6 +113,11 @@ class ExchangeRate(Base):
     """
     __tablename__ = "exchange_rates"
     _tenant_filter_include_global = True
+    # Migración 360 (PENDIENTE 78): la carga de `TablaDeTipos` por par y fecha.
+    __table_args__ = (
+        Index("ix_tipos_de_cambio_par_fecha", "from_currency", "to_currency", "effective_date",
+              postgresql_include=["organization_id", "rate"]),
+    )
 
     id            = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=True, index=True)  # audit #7

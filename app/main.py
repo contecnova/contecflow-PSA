@@ -1157,6 +1157,7 @@ _PETICIONES_CON_401_ESPERADO = frozenset({
     "/api/v1/users/me/preferences",
     "/api/v1/alerts",
     "/api/v1/approvals/requests/pending-my-action",
+    "/api/v1/approvals/requests/pending-my-action/count",
     "/api/v1/activity/mentions/my",
     "/api/v1/imputations/timer/current",
     "/api/v1/settings/log-level",
@@ -1269,6 +1270,12 @@ app.add_middleware(LimiteDeCuerpoMiddleware)
 # explícito responde en él (docs/GUIA_DE_DISENO.md, «Textos que devuelve el servidor»).
 from app.core.idioma_de_la_peticion import IdiomaDeLaPeticionMiddleware  # noqa: E402
 app.add_middleware(IdiomaDeLaPeticionMiddleware)
+
+# PENDIENTE 78 (13-12-2026): gzip de las respuestas de texto grandes (solo sin nginx delante; en Docker comprime
+# nginx) y `Cache-Control: no-store` por defecto en /api/ (app/core/compresion.py, docs/RENDIMIENTO.md §2). El más
+# externo: comprime el cuerpo final, también el de los errores de los middlewares de dentro.
+from app.core.compresion import CompresionYCacheMiddleware  # noqa: E402
+app.add_middleware(CompresionYCacheMiddleware)
 
 
 @app.get("/health", tags=["Health"])

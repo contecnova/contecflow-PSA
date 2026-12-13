@@ -119,8 +119,26 @@ services:
     # llegó a «too many clients» (100 de 100): solo la API podía abrir 4 workers × 30 = 120. Presupuesto por
     # servicio abajo (API_DB_*, WORKER_DB_*, BEAT_DB_*); el vigilante tests/test_presupuesto_de_conexiones.py
     # comprueba que la suma cabe con margen.
+    # PENDIENTE 78 (13-12-2026, rendimiento con la demo de 10 años; docs/RENDIMIENTO.md §1): parámetros de memoria y
+    # planificador por ajuste, con valores para un equipo de 16 GB que comparte máquina con la API, el worker y el
+    # navegador. Antes iban los de la imagen (128 MB de shared_buffers, 4 MB de work_mem, random_page_cost 4 de disco
+    # giratorio, JIT activo). Cambiarlos recrea el contenedor en el siguiente `setup start|update` (o
+    # `docker compose up -d postgres`): PostgreSQL solo los lee al arrancar.
     command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top",
-              "-c", "pg_stat_statements.max=5000", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-200}"]
+              "-c", "pg_stat_statements.max=5000", "-c", "max_connections=${POSTGRES_MAX_CONNECTIONS:-200}",
+              "-c", "shared_buffers=${POSTGRES_SHARED_BUFFERS:-1GB}",
+              "-c", "effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-3GB}",
+              "-c", "work_mem=${POSTGRES_WORK_MEM:-16MB}",
+              "-c", "maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:-256MB}",
+              "-c", "random_page_cost=${POSTGRES_RANDOM_PAGE_COST:-1.1}",
+              "-c", "effective_io_concurrency=${POSTGRES_EFFECTIVE_IO_CONCURRENCY:-200}",
+              "-c", "max_wal_size=${POSTGRES_MAX_WAL_SIZE:-2GB}",
+              "-c", "jit=${POSTGRES_JIT:-off}",
+              "-c", "track_io_timing=on",
+              "-c", "log_min_duration_statement=${POSTGRES_LOG_LENTAS_MS:-1000}"]
+    # /dev/shm de Docker es de 64 MB: las consultas en paralelo reservan ahí su memoria y, con la demo, fallaban con
+    # «could not resize shared memory segment». Debe ir por encima de work_mem × trabajadores en paralelo.
+    shm_size: ${POSTGRES_SHM_SIZE:-512mb}
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?define POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
@@ -309,6 +327,8 @@ services:
       # contecflow_default`).
       TRUST_PROXY_HEADERS: "1"
       TRUSTED_PROXY_CIDRS: ${CONTECFLOW_PROXY_CIDRS:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      # PENDIENTE 78: comprime nginx (una vez, en el borde y fuera del bucle de eventos de la API).
+      RESPUESTA_GZIP_MIN_BYTES: "0"
     # El directorio se vacía en cada arranque: los ficheros de una ejecución
     # anterior (PIDs que ya no existen) inflarían los contadores.
     # Varios workers son seguros porque Redis es obligatorio en este stack:

@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 from app.models.ml_model import MLModel, MLModelType, MLPredictionLog
 from app.services.ml_features import (
     FEATURE_COLUMNS, MIN_TRAINING_SAMPLES,
-    extract_project_features, extract_training_dataset, feature_vector,
+    extract_training_dataset, feature_vector,
 )
 from app.services.textos_de_salida import texto
 
@@ -204,10 +204,6 @@ def _risk_level(cost_prob: float, sched_prob: float, db=None, org_id=None) -> st
     return nivel_por_probabilidad(max(cost_prob, sched_prob), db=db, org_id=org_id)
 
 
-class _SinCambios(Exception):
-    """La prediccion es la misma que la ultima registrada: no se repite."""
-
-
 def predict_project(db: Session, project_id: str, organization_id: str,
                     *, is_superadmin: bool = False) -> dict:
     """
@@ -217,126 +213,142 @@ def predict_project(db: Session, project_id: str, organization_id: str,
     Multi-tenant: valida que el proyecto pertenezca a ``organization_id`` (a
     menos que el caller sea superadmin). Sin esta validación un caller con
     el modelo de su org podía aplicarlo a un proyecto de otra org silently.
+
+    PENDIENTE 78 (13-12-2026): es `predict_projects` con un proyecto.
     """
-    from app.services.ai_modules import predict_overrun_ml, get_overrun_prediction_data
+    return predict_projects(db, [project_id], organization_id, is_superadmin=is_superadmin)[project_id]
 
-    # Extract EVM features
+
+def predict_projects(db: Session, project_ids: list, organization_id: str,
+                     *, is_superadmin: bool = False) -> dict:
+    """``{project_id: predicción}`` de varios proyectos con un número FIJO de consultas.
+
+    PENDIENTE 78 (13-12-2026, demo de 10 años): la lista de proyectos pedía la insignia de riesgo de cada tarjeta y
+    el servidor la calculaba proyecto a proyecto (~27 consultas y ~210 ms cada uno; 100 proyectos, 21 s y 3 353
+    consultas). Ahora las features, la carga del equipo, el modelo y la última predicción registrada se leen de una
+    vez para todos (`ml_features.features_en_bloque`, `carga_del_equipo_en_bloque`). Mismo resultado por proyecto.
+    """
+    from app.models.project import Project
+    from app.services.ml_features import carga_del_equipo_en_bloque, features_en_bloque
+
+    ids = list(dict.fromkeys(str(i) for i in project_ids if i))
+    from sqlalchemy.orm import lazyload
+    # Sin las fases (`selectin` en el modelo): la predicción no las usa.
+    proyectos = {p.id: p for p in db.query(Project).options(lazyload(Project.phases)).filter(
+        Project.id.in_(ids)).all()} if ids else {}
+    features = features_en_bloque(db, list(proyectos.values()))
+    salida: dict = {}
+    validos = []
+    for pid in ids:
+        proyecto = proyectos.get(pid)
+        if proyecto is None or features.get(pid) is None:
+            salida[pid] = {"error": texto("ml.sin_datos")}
+            continue
+        # Ownership check: el proyecto debe pertenecer a la org del caller
+        proj_org = getattr(proyecto, "organization_id", None)
+        if not is_superadmin and organization_id and proj_org and proj_org != organization_id:
+            salida[pid] = {"error": texto("ml.fuera_de_ambito")}
+            continue
+        validos.append(proyecto)
+    if not validos:
+        return salida
+
+    # Carga real del equipo (antes 85 fijo): sin nadie imputando, 0 = sin regla.
+    cargas = carga_del_equipo_en_bloque(db, validos)
+    modelo = _modelo_para_predecir(db, organization_id)
+    probabilidades = _probabilidades_ml(modelo, [features[p.id] for p in validos])
+    resultados = {}
+    for proyecto, prob in zip(validos, probabilidades):
+        resultados[proyecto.id] = _prediccion_de_proyecto(
+            db, proyecto, features[proyecto.id], cargas[proyecto.id]["load_pct"] or 0.0,
+            modelo if prob is not None else None, prob, organization_id)
+    _registrar_predicciones(db, organization_id, resultados, features)
+    for pid, (resultado, _ml_id) in resultados.items():
+        salida[pid] = resultado
+    return salida
+
+
+def _modelo_para_predecir(db: Session, organization_id: str):
+    """``(registro, clasificador)`` del modelo activo de la empresa, o None (sin sklearn, sin modelo o no carga)."""
+    if not _SKLEARN_AVAILABLE:
+        return None
+    ml_record = _get_active_model(db, organization_id)
+    if not (ml_record and ml_record.model_bytes):
+        return None
     try:
-        data = get_overrun_prediction_data(db, project_id)
-    except ValueError:
-        return {"error": texto("ml.sin_datos")}
+        return ml_record, _deserialize_model(ml_record.model_bytes)
+    except Exception:
+        logger.warning("Fallo en predicción ML; usando fallback heurístico", exc_info=True)
+        return None
 
-    project = data["project"]
 
-    # Ownership check: el proyecto debe pertenecer a la org del caller
-    proj_org = getattr(project, "organization_id", None)
-    if not is_superadmin and organization_id and proj_org and proj_org != organization_id:
-        return {"error": texto("ml.fuera_de_ambito")}
+def _probabilidades_ml(modelo, lista_de_features: list) -> list:
+    """La probabilidad de desvío de cada proyecto según el modelo (None si no hay modelo o falla), en una llamada."""
+    if modelo is None:
+        return [None] * len(lista_de_features)
+    try:
+        import numpy as np
+        X = np.array([feature_vector(f) for f in lista_de_features], dtype=np.float32)
+        # proba[:, 1] = probability of overrun
+        return [float(p[1]) for p in modelo[1].predict_proba(X)]
+    except Exception:
+        logger.warning("Fallo en predicción ML; usando fallback heurístico", exc_info=True)
+        return [None] * len(lista_de_features)
 
-    # ── Try ML model ──────────────────────────────────────────────────────────
+
+def _prediccion_de_proyecto(db: Session, project, data: dict, carga: float, modelo, overrun_prob,
+                            organization_id: str) -> tuple:
+    """``(predicción, id del modelo usado o None)`` de un proyecto con sus features ya calculadas."""
+    from app.services.ai_modules import predict_overrun_ml
+
+    heuristic = predict_overrun_ml(
+        cpi=data["cpi"], spi=data["spi"],
+        budget_used_pct=data["budget_used_pct"],
+        elapsed_pct=data["elapsed_pct"],
+        task_completion_pct=data["task_completion_pct"],
+        overdue_task_ratio=data["overdue_ratio"],
+        team_load_pct=carga,
+    )
     used_heuristic = True
     ml_model_id = None
-    feature_dict = extract_project_features(db, project_id)
-    ml_result = None
-    # Carga real del equipo (antes 85 fijo): sin nadie imputando, 0 = sin regla.
-    from app.services.ml_features import carga_del_equipo
-    carga = carga_del_equipo(db, project_id)["load_pct"] or 0.0
-
-    if feature_dict and _SKLEARN_AVAILABLE:
-        ml_record = _get_active_model(db, organization_id)
-        if ml_record and ml_record.model_bytes:
-            try:
-                import numpy as np
-                clf = _deserialize_model(ml_record.model_bytes)
-                X = np.array([feature_vector(feature_dict)], dtype=np.float32)
-                proba = clf.predict_proba(X)[0]
-                # proba[1] = probability of overrun
-                overrun_prob = float(proba[1])
-                # Separate cost/schedule signals from heuristic but scale by ML prob
-                heuristic = predict_overrun_ml(
-                    cpi=data["cpi"], spi=data["spi"],
-                    budget_used_pct=data["budget_used_pct"],
-                    elapsed_pct=data["elapsed_pct"],
-                    task_completion_pct=data["task_completion_pct"],
-                    overdue_task_ratio=data["overdue_ratio"],
-                    team_load_pct=carga,
-                )
-                # Blend: ML gives overall probability; heuristic weights split cost vs schedule
-                total = (heuristic["cost_overrun_prob"] + heuristic["schedule_overrun_prob"]) or 1
-                w_cost  = heuristic["cost_overrun_prob"]  / total if total > 0 else 0.5
-                w_sched = heuristic["schedule_overrun_prob"] / total if total > 0 else 0.5
-                # Item #57: honestidad en la presentación. ``cost_overrun_prob``
-                # y ``schedule_overrun_prob`` NO son probabilidades
-                # independientes — son la única ``ml_overrun_prob`` repartida
-                # según los pesos heurísticos. Exponemos ``prob_decomposition``
-                # para que UI/consumers puedan elegir mostrar el total agregado
-                # o el split, sin engaño.
-                ml_result = {
-                    **heuristic,
-                    "cost_overrun_prob":     round(overrun_prob * w_cost,  3),
-                    "schedule_overrun_prob": round(overrun_prob * w_sched, 3),
-                    "ml_overrun_prob": round(overrun_prob, 3),
-                    "prob_decomposition": "ml_overrun_prob_weighted_by_heuristic_signals",
-                    "prob_decomposition_note": (
-                        "cost_overrun_prob + schedule_overrun_prob ≈ ml_overrun_prob "
-                        "(no son medidas independientes; son el split del único "
-                        "score ML según señales heurísticas de coste vs. plazo)."
-                    ),
-                    "model_version": ml_record.version,
-                    "model_accuracy": ml_record.accuracy,
-                }
-                used_heuristic = False
-                ml_model_id = ml_record.id
-            except Exception:
-                logger.warning("Fallo en predicción ML; usando fallback heurístico", exc_info=True)
-
-    # ── Heuristic fallback ────────────────────────────────────────────────────
-    if ml_result is None:
-        ml_result = predict_overrun_ml(
-            cpi=data["cpi"], spi=data["spi"],
-            budget_used_pct=data["budget_used_pct"],
-            elapsed_pct=data["elapsed_pct"],
-            task_completion_pct=data["task_completion_pct"],
-            overdue_task_ratio=data["overdue_ratio"],
-            team_load_pct=carga,
-        )
+    if modelo is not None and overrun_prob is not None:
+        ml_record = modelo[0]
+        # Blend: ML gives overall probability; heuristic weights split cost vs schedule
+        total = (heuristic["cost_overrun_prob"] + heuristic["schedule_overrun_prob"]) or 1
+        w_cost  = heuristic["cost_overrun_prob"]  / total if total > 0 else 0.5
+        w_sched = heuristic["schedule_overrun_prob"] / total if total > 0 else 0.5
+        # Item #57: honestidad en la presentación. ``cost_overrun_prob``
+        # y ``schedule_overrun_prob`` NO son probabilidades
+        # independientes — son la única ``ml_overrun_prob`` repartida
+        # según los pesos heurísticos. Exponemos ``prob_decomposition``
+        # para que UI/consumers puedan elegir mostrar el total agregado
+        # o el split, sin engaño.
+        ml_result = {
+            **heuristic,
+            "cost_overrun_prob":     round(overrun_prob * w_cost,  3),
+            "schedule_overrun_prob": round(overrun_prob * w_sched, 3),
+            "ml_overrun_prob": round(overrun_prob, 3),
+            "prob_decomposition": "ml_overrun_prob_weighted_by_heuristic_signals",
+            "prob_decomposition_note": (
+                "cost_overrun_prob + schedule_overrun_prob ≈ ml_overrun_prob "
+                "(no son medidas independientes; son el split del único "
+                "score ML según señales heurísticas de coste vs. plazo)."
+            ),
+            "model_version": ml_record.version,
+            "model_accuracy": ml_record.accuracy,
+        }
+        used_heuristic = False
+        ml_model_id = ml_record.id
+    else:
+        # ── Heuristic fallback ────────────────────────────────────────────────
+        ml_result = heuristic
         ml_result["ml_overrun_prob"] = None
         ml_result["model_version"] = None
         ml_result["model_accuracy"] = None
 
     risk = _risk_level(ml_result["cost_overrun_prob"], ml_result["schedule_overrun_prob"], db, organization_id)
-
-    # Persist prediction log (best-effort). Revision 2026-11: solo si cambia
-    # respecto a la ultima; antes cada vista de la cartera escribia una fila
-    # por proyecto y el historial eran copias.
-    try:
-        ultima = db.query(MLPredictionLog).filter(
-            MLPredictionLog.project_id == project_id,
-        ).order_by(MLPredictionLog.predicted_at.desc()).first()
-        if ultima and (ultima.risk_level, ultima.cost_overrun_prob, ultima.schedule_overrun_prob) == (
-                risk, ml_result["cost_overrun_prob"], ml_result["schedule_overrun_prob"]):
-            raise _SinCambios
-        log = MLPredictionLog(
-            id=str(uuid.uuid4()),
-            organization_id=organization_id,
-            ml_model_id=ml_model_id,
-            project_id=project_id,
-            features_json=json.dumps(feature_dict) if feature_dict else None,
-            cost_overrun_prob=ml_result["cost_overrun_prob"],
-            schedule_overrun_prob=ml_result["schedule_overrun_prob"],
-            risk_level=risk,
-            used_heuristic=used_heuristic,
-        )
-        db.add(log)
-        db.commit()
-    except _SinCambios:
-        pass
-    except Exception:
-        logger.warning("Fallo persistiendo MLPredictionLog para project=%s", project_id, exc_info=True)
-        db.rollback()
-
     return {
-        "project_id":    project_id,
+        "project_id":    project.id,
         "project_name":  project.name,
         "cpi":           round(data["cpi"], 3),
         "spi":           round(data["spi"], 3),
@@ -347,7 +359,50 @@ def predict_project(db: Session, project_id: str, organization_id: str,
         "risk_level":           risk,
         "used_heuristic":       used_heuristic,
         **ml_result,
-    }
+    }, ml_model_id
+
+
+def _ultimas_predicciones(db: Session, ids: list) -> dict:
+    """``{project_id: (nivel, prob. coste, prob. plazo)}`` de la última predicción registrada, en una consulta."""
+    from sqlalchemy import func
+    orden = func.row_number().over(partition_by=MLPredictionLog.project_id,
+                                   order_by=MLPredictionLog.predicted_at.desc()).label("orden")
+    sub = db.query(MLPredictionLog.project_id, MLPredictionLog.risk_level, MLPredictionLog.cost_overrun_prob,
+                   MLPredictionLog.schedule_overrun_prob, orden).filter(
+        MLPredictionLog.project_id.in_(ids)).subquery()
+    return {f.project_id: (f.risk_level, f.cost_overrun_prob, f.schedule_overrun_prob)
+            for f in db.query(sub).filter(sub.c.orden == 1).all()}
+
+
+def _registrar_predicciones(db: Session, organization_id: str, resultados: dict, features: dict) -> None:
+    """Persist prediction log (best-effort), solo de las que cambian respecto a la última, con un solo commit.
+
+    Revision 2026-11: antes cada vista de la cartera escribia una fila por proyecto y el historial eran copias.
+    """
+    try:
+        ultimas = _ultimas_predicciones(db, list(resultados))
+        nuevas = 0
+        for pid, (r, ml_model_id) in resultados.items():
+            if ultimas.get(pid) == (r["risk_level"], r["cost_overrun_prob"], r["schedule_overrun_prob"]):
+                continue
+            feature_dict = features.get(pid)
+            db.add(MLPredictionLog(
+                id=str(uuid.uuid4()),
+                organization_id=organization_id,
+                ml_model_id=ml_model_id,
+                project_id=pid,
+                features_json=json.dumps(feature_dict) if feature_dict else None,
+                cost_overrun_prob=r["cost_overrun_prob"],
+                schedule_overrun_prob=r["schedule_overrun_prob"],
+                risk_level=r["risk_level"],
+                used_heuristic=r["used_heuristic"],
+            ))
+            nuevas += 1
+        if nuevas:
+            db.commit()
+    except Exception:
+        logger.warning("Fallo persistiendo MLPredictionLog de %d proyectos", len(resultados), exc_info=True)
+        db.rollback()
 
 
 def portfolio_risk_summary(db: Session, organization_id: str,

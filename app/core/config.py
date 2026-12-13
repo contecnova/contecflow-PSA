@@ -143,6 +143,13 @@ class Settings(
     # PENDIENTE 55: proyectos por petición en `POST /predictions/overrun-risk` con `project_ids` (antes la lista de
     # proyectos hacía una petición por tarjeta: 40 en una página de 40).
     PREDICTIONS_BATCH_MAX: int = Field(default=100, env="PREDICTIONS_BATCH_MAX")
+    # PENDIENTE 78 (13-12-2026): segundos que la caché común (`app.core.cache_compartida`, por empresa) guarda la
+    # predicción de riesgo de cada proyecto (0 = sin caché). El cálculo en bloque ya es rápido; esto evita repetirlo
+    # cuando varias personas abren la lista de proyectos a la vez.
+    PREDICCIONES_CACHE_TTL_S: int = Field(default=120, ge=0, env="PREDICCIONES_CACHE_TTL_S")
+    # PENDIENTE 78: segundos de los KPIs y la salud de proyectos del panel de dirección en la caché común (por
+    # empresa y día; 0 = sin caché). Antes 60 s fijos y por proceso.
+    PANEL_CACHE_TTL_S: int = Field(default=60, ge=0, env="PANEL_CACHE_TTL_S")
     # Motor analítico: pool APARTE para que un panel pesado nunca deje sin conexiones al
     # login ni a la operativa. ANALITICA_DATABASE_URL apunta a una réplica de lectura
     # (vacío: la base principal, pero con su propio pool limitado).
@@ -577,6 +584,18 @@ class Settings(
 
     # ── Redis (Celery broker + KPI cache) ────────────────────────────────────
     REDIS_URL: Optional[str] = Field(default=None, env="REDIS_URL")
+    # PENDIENTE 78 (13-12-2026): caché común con TTL por empresa (app/core/cache_compartida.py, docs/RENDIMIENTO.md §5).
+    CACHE_COMPARTIDA_ACTIVA: bool = Field(default=True, env="CACHE_COMPARTIDA_ACTIVA")
+    CACHE_COMPARTIDA_TTL_S: int = Field(default=60, env="CACHE_COMPARTIDA_TTL_S")
+    CACHE_COMPARTIDA_MAX_MEMORIA: int = Field(default=5000, env="CACHE_COMPARTIDA_MAX_MEMORIA")
+    # PENDIENTE 78: gzip de las respuestas de texto de la API (app/core/compresion.py). 0 = no comprime (en Docker
+    # comprime nginx). `RESPUESTA_API_CACHE_CONTROL` va en las respuestas de /api/ sin Cache-Control propio.
+    RESPUESTA_GZIP_MIN_BYTES: int = Field(default=1024, env="RESPUESTA_GZIP_MIN_BYTES")
+    RESPUESTA_GZIP_NIVEL: int = Field(default=5, ge=1, le=9, env="RESPUESTA_GZIP_NIVEL")
+    RESPUESTA_GZIP_TIPOS: str = Field(
+        default="application/json,text/,application/javascript,application/xml,application/problem+json",
+        env="RESPUESTA_GZIP_TIPOS")
+    RESPUESTA_API_CACHE_CONTROL: str = Field(default="no-store", env="RESPUESTA_API_CACHE_CONTROL")
     RATE_LIMIT_REQUIRE_REDIS_IN_PRODUCTION: bool = Field(
         default=True,
         env="RATE_LIMIT_REQUIRE_REDIS_IN_PRODUCTION",

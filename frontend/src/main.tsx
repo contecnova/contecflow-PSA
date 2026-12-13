@@ -30,7 +30,7 @@ import { useAppLang } from './i18n/AppLangContext'
 import { initOfflineSync } from './services/offlineQueue'
 import api from './services/api'
 import './index.css'
-import { GC_DEFAULT_MS, STALE_SHORT_MS } from './constants/timings'
+import { OPCIONES_DE_CONSULTAS } from './lib/opcionesDeConsultas'
 import { registrarServiceWorker } from './pwa/serviceWorker'
 import './main.estilos.css'
 import { arrancarSesionTemprana } from './context/AuthContext'
@@ -151,12 +151,8 @@ const queryClient = new QueryClient({
     },
   }),
   defaultOptions: {
-    queries: {
-      staleTime:            STALE_SHORT_MS,      // 30s — datos siempre frescos
-      gcTime:               GC_DEFAULT_MS,  // 5min cache
-      refetchOnWindowFocus: true,            // refrescar al volver a la ventana
-      retry:                1,
-    },
+    // PENDIENTE 78: staleTime 60 s, gcTime 15 min, sin reintentar los 4xx (src/lib/opcionesDeConsultas.ts).
+    queries: OPCIONES_DE_CONSULTAS,
     mutations: {
       retry: false,   // las mutaciones no deben reintentarse automáticamente
     },

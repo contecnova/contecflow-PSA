@@ -11,7 +11,7 @@ from app.models.user import User, UserRole
 from app.services import absence_service
 from app.services.ausencias import solicitudes
 from app.services.absence_service import (
-    TYPE_LABELS, serialize_absence as _absence_out,
+    TYPE_LABELS, serialize_absence as _absence_out, serialize_absences as _absences_out,
 )
 from app.schemas.absences import AbsenceIn, AbsenceReview
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
@@ -53,7 +53,7 @@ def list_absences(
         page=page,
     )
     absences, total = absences
-    items = [_absence_out(a, current_user, db) for a in absences]
+    items = _absences_out(absences, current_user, db)
     return APIListResponse.ok(items=items, total=total, page=page, page_size=limit or page_size)
 
 
@@ -65,7 +65,7 @@ def get_my_absences(
     current_user: User = Depends(get_current_user),
 ):
     absences = absence_service.get_my_absences(db, current_user.id)
-    items = [_absence_out(a, current_user, db) for a in absences]
+    items = _absences_out(absences, current_user, db)
     return APIListResponse.ok(items=items, page=page, page_size=page_size)
 
 @router.get("/my/vacation-balance", summary="Mi balance de vacaciones del año actual")
@@ -131,7 +131,7 @@ def get_team_absences(
     current_user: User = Depends(requiere_capacidad("ausencias.gestionar")),
 ):
     absences = absence_service.get_team_absences(db, month=month, user_id=user_id, status=status)
-    items = [_absence_out(a, current_user, db) for a in absences]
+    items = _absences_out(absences, current_user, db)
     return APIListResponse.ok(items=items, total=len(items))
 
 
@@ -143,7 +143,7 @@ def get_pending_absences(
     current_user: User = Depends(requiere_capacidad("ausencias.gestionar")),
 ):
     absences = absence_service.get_pending_absences(db)
-    items = [_absence_out(a, current_user, db) for a in absences]
+    items = _absences_out(absences, current_user, db)
     return APIListResponse.ok(items=items, page=page, page_size=page_size)
 
 
@@ -190,7 +190,7 @@ def get_absence_calendar(
 
     return APIResponse.ok(data={
         "year": year, "month": month,
-        "absences": [_absence_out(a, current_user, db) for a in absences],
+        "absences": _absences_out(absences, current_user, db),
         "holidays": [{"date": h.date, "name": h.name, "type": h.type} for h in holidays],
     })
 

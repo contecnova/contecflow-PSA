@@ -56,4 +56,18 @@ describe('useAvisosEnVivo', () => {
     unmount()
     expect(s.close).toHaveBeenCalled()
   })
+
+  it('el saludo `connected` del servidor no gasta la foto inicial (PENDIENTE 78)', async () => {
+    const log: string[] = []
+    render(<Uso id="campana" log={log} />)
+    await waitFor(() => expect(SocketDoble.creados).toHaveLength(1))
+    act(() => SocketDoble.creados[0].abrir())
+    const llega = (m: object) => act(() => SocketDoble.creados[0].onmessage?.({ data: JSON.stringify(m) }))
+    llega({ type: 'connected', user_id: 'u1' })
+    llega({ type: 'notifications', count: 1 })
+    llega({ type: 'pong' })
+    llega({ type: 'notifications', count: 2 })
+    expect(log).toEqual(['campana:connected:primero', 'campana:notifications:primero', 'campana:pong',
+                         'campana:notifications'])
+  })
 })

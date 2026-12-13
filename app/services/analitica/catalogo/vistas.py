@@ -46,9 +46,13 @@ class SemillaNoValida(Exception):
 
 @lru_cache(maxsize=8)
 def _leer(nombre: str) -> dict:
+    """La semilla leída una vez por proceso. PENDIENTE 78 (13-12-2026): con el cargador en C de libyaml si está
+    (`CSafeLoader`, las mismas reglas que `safe_load`): la primera consulta de analítica de cada worker tardaba
+    ~0,8 s solo en leer esta semilla con el cargador en Python."""
     import yaml
+    cargador = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
     with open(DIR_SEMILLA / f"{nombre}.yaml", encoding="utf-8") as f:
-        return yaml.safe_load(f) or {}
+        return yaml.load(f, Loader=cargador) or {}  # noqa: S506 - cargador seguro (Safe), en C si está
 
 
 def semilla(nombre: str = "entidades") -> dict:

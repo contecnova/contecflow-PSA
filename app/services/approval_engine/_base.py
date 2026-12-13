@@ -317,7 +317,11 @@ def _esta_en_el_grupo(step, current_user: User, db: Session) -> bool:
     """
     if not step.approver_group_id:
         return False
-    grupo = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
+    precarga = db.info.get(PRECARGA)
+    if precarga is not None and step.approver_group_id in precarga["grupos"]:
+        grupo = precarga["grupos"][step.approver_group_id]
+    else:
+        grupo = db.query(ApprovalGroup).filter(ApprovalGroup.id == step.approver_group_id).first()
     if not grupo:
         return False
     try:
@@ -351,18 +355,37 @@ def responsable_de_nivel(db: Session, usuario_id: str, nivel: int) -> Optional[s
     cadena es mas corta. Se corta ante un ciclo en la jerarquia."""
     actual, vistos = usuario_id, {usuario_id}
     for _ in range(max(1, nivel)):
-        fila = db.query(User.manager_id).filter(User.id == actual).first()
-        if not fila or not fila[0] or fila[0] in vistos:
+        jefe = _responsable_directo(db, actual)
+        if not jefe or jefe in vistos:
             return None
-        actual = fila[0]
+        actual = jefe
         vistos.add(actual)
     return actual
 
 
+#: PENDIENTE 78 (13-12-2026): lo que la bandeja de «pendientes de mí» ya ha
+#: leído en lote (responsables y grupos), en `db.info` solo mientras dura esa
+#: consulta. Antes, cada solicitud pendiente volvía a leer la ficha de quien
+#: pidió y su grupo aprobador: 1.154 consultas para 365 solicitudes.
+PRECARGA = "_precarga_de_aprobaciones"
+
+
+def _responsable_directo(db: Session, usuario_id: str) -> Optional[str]:
+    """El `manager_id` de un usuario (None si no existe o no tiene), de la precarga si está."""
+    precarga = db.info.get(PRECARGA)
+    if precarga is not None and usuario_id in precarga["responsables"]:
+        return precarga["responsables"][usuario_id]
+    fila = db.query(User.manager_id).filter(User.id == usuario_id).first()
+    jefe = fila[0] if fila else None
+    if precarga is not None:
+        precarga["responsables"][usuario_id] = jefe
+    return jefe
+
+
 def _es_su_responsable(current_user: User, requested_by: str, db: Session) -> bool:
     """Si quien aprueba es el responsable directo de quien pidió."""
-    solicitante = db.query(User).filter(User.id == requested_by).first()
-    return bool(solicitante and solicitante.manager_id == current_user.id)
+    jefe = _responsable_directo(db, requested_by)
+    return bool(jefe and jefe == current_user.id)
 
 
 def _is_authorized(step, current_user: User, requested_by: str, db: Session, req=None) -> bool:

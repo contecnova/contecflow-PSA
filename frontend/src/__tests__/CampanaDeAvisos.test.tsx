@@ -50,7 +50,7 @@ function servidor({ avisos = [] as Array<Record<string, unknown>>, contador = un
       return contador === 'sin-endpoint' ? no404() : Promise.resolve({ data: { unread_count: contador ?? sinLeer } })
     }
     if (url === '/enterprise/notifications') return Promise.resolve({ data: { notifications: avisos, unread_count: sinLeer } })
-    if (url === '/approvals/requests/pending-my-action') return Promise.resolve({ data: [] })
+    if (url === '/approvals/requests/pending-my-action/count') return Promise.resolve({ data: { pending_count: 0 } })
     return Promise.resolve({ data: {} })
   })
   h.alerts.list.mockResolvedValue({ data: alertas })

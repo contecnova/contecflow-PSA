@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Float, Integer, DateTime, Enum, Text, ForeignKey, Date, Boolean, UniqueConstraint
+from sqlalchemy import Column, String, Float, Integer, DateTime, Enum, Text, ForeignKey, Date, Boolean, Index, UniqueConstraint
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -114,6 +114,9 @@ class Task(Base):
     # audit #38: unique per-tenant (no global) — preserva semántica multi-tenant.
     __table_args__ = (
         UniqueConstraint("organization_id", "code", name="uq_task_code_per_org"),
+        # Migración 360 (PENDIENTE 78): cuentas de tareas por proyecto y estado.
+        Index("ix_tareas_proyecto_estado", "project_id", "status",
+              postgresql_include=["organization_id", "due_date"]),
     )
 
     # Relationships

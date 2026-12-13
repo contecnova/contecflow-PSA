@@ -11,12 +11,10 @@ Funciones exportadas:
 from __future__ import annotations
 
 from datetime import date, timedelta
-from threading import Lock
 from typing import Optional
 
-from cachetools import TTLCache
-from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy import and_, case, func
+from sqlalchemy.orm import Session, lazyload
 
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.models.alert import Alert
@@ -47,24 +45,59 @@ def _org_id(current_user: Optional[User]) -> Optional[str]:
 #: A25: marcador de «ninguna empresa» (ningún id real coincide).
 _SIN_EMPRESA = "__sin_empresa__"
 
-# ── KPI cache ──────────────────────────────────────────────────────────────────
-_kpi_cache: TTLCache = TTLCache(maxsize=64, ttl=60)
-_kpi_cache_lock = Lock()
+# ── Caché del panel ────────────────────────────────────────────────────────────
+# PENDIENTE 78 (13-12-2026): los KPIs (antes un `TTLCache` de 60 s por proceso: cada worker de Uvicorn calculaba el
+# suyo) y la salud de proyectos van a la caché común (`app.core.cache_compartida`: Redis si está, memoria si no), por
+# empresa y ámbito, con el TTL de `PANEL_CACHE_TTL_S` (0 = sin caché). Lo que cambia los datos se ve al caducar.
+_CACHE_KPIS = "panel.kpis"
+_CACHE_SALUD = "panel.salud_proyectos"
+
+
+def _ambito(db: Session, org: Optional[str]) -> tuple:
+    """(empresa de la clave, partes): lo que ve la sesión (la empresa de sus filtros, o todas en plataforma) y el día.
+
+    La empresa sale del contexto de la sesión (`rls.tenant_de`), no del usuario: un superadmin con una empresa
+    elegida ve esa empresa y comparte su entrada; sin elegir (libre), la de plataforma. El filtro `org` del cálculo
+    va también en las partes (un usuario sin empresa calcula con `_SIN_EMPRESA`).
+    """
+    from app.db.rls import tenant_de
+    vista = tenant_de(db.info) or None
+    return vista, {"dia": timeutil.today().isoformat(), "filtro": org, "plataforma": vista is None}
+
+
+def _ttl_del_panel() -> int:
+    from app.core.config import settings
+    return int(getattr(settings, "PANEL_CACHE_TTL_S", 60) or 0)
+
+
+def _con_cache(nombre: str, db: Session, org: Optional[str], calcular):
+    """`calcular()` (JSON) desde la caché común del panel, o calculado y guardado con su TTL."""
+    from app.core import cache_compartida as cache
+    ttl = _ttl_del_panel()
+    if ttl <= 0:
+        return calcular()
+    vista, partes = _ambito(db, org)
+    return cache.obtener_o_calcular(nombre, vista, calcular, ttl_s=ttl, partes=partes)
+
+
+def vaciar_cache_del_panel(org: Optional[str] = None) -> None:
+    """Borra los KPIs y la salud en caché (de una empresa o de todas): pruebas y quien quiera forzar el recálculo."""
+    from app.core import cache_compartida as cache
+    cache.invalidar("panel.", org)
 
 
 # ── KPIs ───────────────────────────────────────────────────────────────────────
 
 def get_global_kpis(db: Session, current_user: Optional[User] = None):
-
     org = _org_id(current_user)
     # Revision multitenant 2026-11b: superadmin (todas) y usuario sin empresa
-    # (ninguna) daban los dos `None` y compartian entrada.
-    plataforma = bool(getattr(current_user, "is_superadmin", False))
-    cache_key = f"{timeutil.today().isoformat()}:{org}:{'plataforma' if plataforma else 'empresa'}"
-    with _kpi_cache_lock:
-        if cache_key in _kpi_cache:
-            return _kpi_cache[cache_key]
+    # (ninguna) daban los dos `None` y compartian entrada (ahora: `_ambito`).
+    datos = _con_cache(_CACHE_KPIS, db, org,
+                       lambda: _calcular_kpis(db, org).model_dump(mode="json"))
+    return DashboardKPIs(**datos)
 
+
+def _calcular_kpis(db: Session, org: Optional[str]) -> DashboardKPIs:
     today = timeutil.today()
     week_start = today - timedelta(days=today.weekday())
 
@@ -72,26 +105,22 @@ def get_global_kpis(db: Session, current_user: Optional[User] = None):
     if org:
         proj_base = proj_base.filter(Project.organization_id == org)
 
-    total_budget = db.query(func.sum(Project.budget_amount)).filter(
-        Project.status == ProjectStatus.active,
-        *([Project.organization_id == org] if org else []),
-    ).scalar() or 0.0
-
     active_project_ids = proj_base.scalar_subquery()
 
     org_proj_filters = [Project.organization_id == org] if org else []
     org_user_filters = [User.organization_id == org] if org else []
 
-    projects_active = db.query(func.count(Project.id)).filter(
+    # PENDIENTE 78 (13-12-2026): presupuesto, activos y en riesgo salen de la lista de proyectos activos que el coste
+    # ya carga (antes tres consultas más sobre los mismos proyectos).
+    # Sin las fases (`selectin` en el modelo): aquí no se usan.
+    active_projects_list = db.query(Project).options(lazyload(Project.phases)).filter(
         Project.status == ProjectStatus.active,
         *org_proj_filters,
-    ).scalar() or 0
-
-    projects_at_risk = db.query(func.count(Project.id)).filter(
-        Project.status == ProjectStatus.active,
-        Project.risk_level.in_([ProjectRisk.high, ProjectRisk.critical]),
-        *org_proj_filters,
-    ).scalar() or 0
+    ).all()
+    presupuestos = [p.budget_amount for p in active_projects_list if p.budget_amount is not None]
+    total_budget = sum(presupuestos) if presupuestos else 0.0
+    projects_active = len(active_projects_list)
+    projects_at_risk = sum(1 for p in active_projects_list if p.risk_level in (ProjectRisk.high, ProjectRisk.critical))
 
     total_resources = db.query(func.count(User.id)).filter(
         User.is_active == True, User.status == UserStatus.active,
@@ -114,21 +143,17 @@ def get_global_kpis(db: Session, current_user: Optional[User] = None):
         *org_user_filters,
     ).scalar() or 0
 
-    tasks_open = db.query(func.count(Task.id)).filter(
-        Task.status.in_([TaskStatus.todo, TaskStatus.in_progress]),
-        *([Task.project_id.in_(active_project_ids)] if org else []),
-    ).scalar() or 0
+    # PENDIENTE 78 (13-12-2026): las tres cuentas de tareas en una sola pasada (antes tres consultas).
+    def _contar(condicion):
+        return func.coalesce(func.sum(case((condicion, 1), else_=0)), 0)
 
-    tasks_blocked = db.query(func.count(Task.id)).filter(
-        Task.status == TaskStatus.blocked,
+    tasks_open, tasks_blocked, tasks_overdue = db.query(
+        _contar(Task.status.in_([TaskStatus.todo, TaskStatus.in_progress])),
+        _contar(Task.status == TaskStatus.blocked),
+        _contar(and_(Task.due_date < today, Task.status.not_in([TaskStatus.done, TaskStatus.cancelled]))),
+    ).filter(
         *([Task.project_id.in_(active_project_ids)] if org else []),
-    ).scalar() or 0
-
-    tasks_overdue = db.query(func.count(Task.id)).filter(
-        Task.due_date < today,
-        Task.status.not_in([TaskStatus.done, TaskStatus.cancelled]),
-        *([Task.project_id.in_(active_project_ids)] if org else []),
-    ).scalar() or 0
+    ).one()
 
     hours_this_week = db.query(func.sum(Imputation.hours)).filter(
         Imputation.date >= week_start, Imputation.is_active.is_(True),
@@ -151,17 +176,14 @@ def get_global_kpis(db: Session, current_user: Optional[User] = None):
     # Auditoría 22-11-2026 (§7.2 / M8): el coste es el del cálculo único en
     # bloque (personal convertido + gastos + subcontrata + ALM; antes una
     # consulta por proyecto con borradas y sin convertir).
-    from app.services.margen_de_proyectos import margen_en_bloque
-    active_projects_list = db.query(Project).filter(
-        Project.status == ProjectStatus.active,
-        *org_proj_filters,
-    ).all()
-    cifras = margen_en_bloque(db, active_projects_list)
-    total_spent = round(sum(c["total_cost"] for c in cifras.values()), 2)
+    # PENDIENTE 78 (13-12-2026): solo el coste (`costes_en_bloque`), sin calcular el ingreso que aquí no se usa.
+    from app.services.margen_de_proyectos import costes_en_bloque
+    costes = costes_en_bloque(db, active_projects_list)
+    total_spent = round(sum(costes.values()), 2)
     budget_used_pct = round((total_spent / total_budget) * 100, 1) if total_budget > 0 else 0
     projects_over_budget = sum(
         1 for p in active_projects_list
-        if p.budget_amount and p.budget_amount > 0 and cifras[p.id]["total_cost"] > p.budget_amount)
+        if p.budget_amount and p.budget_amount > 0 and costes[p.id] > p.budget_amount)
 
     result = DashboardKPIs(
         total_budget=total_budget,
@@ -179,8 +201,6 @@ def get_global_kpis(db: Session, current_user: Optional[User] = None):
         avg_efficiency_ratio=avg_efficiency,
         hours_logged_this_week=hours_this_week,
     )
-    with _kpi_cache_lock:
-        _kpi_cache[cache_key] = result
     return result
 
 
@@ -218,9 +238,14 @@ def _project_health_score(
 
 
 def get_projects_health(db: Session, current_user: Optional[User] = None) -> list:
-
     org = _org_id(current_user)
-    proj_q = db.query(Project).filter(Project.status == ProjectStatus.active)
+    datos = _con_cache(_CACHE_SALUD, db, org,
+                       lambda: [i.model_dump(mode="json") for i in _calcular_salud(db, org)])
+    return [ProjectHealthItem(**d) for d in datos]
+
+
+def _calcular_salud(db: Session, org: Optional[str]) -> list:
+    proj_q = db.query(Project).options(lazyload(Project.phases)).filter(Project.status == ProjectStatus.active)
     if org:
         proj_q = proj_q.filter(Project.organization_id == org)
     projects = proj_q.all()
@@ -233,8 +258,10 @@ def get_projects_health(db: Session, current_user: Optional[User] = None) -> lis
     cortes_presupuesto = _cortes("presupuesto", db, org)
 
     # Auditoría 22-11-2026 (§7.2): el coste del cálculo único en bloque.
-    from app.services.margen_de_proyectos import margen_en_bloque
-    cost_by_pid = {pid: c["total_cost"] for pid, c in margen_en_bloque(db, projects).items()}
+    # PENDIENTE 78 (13-12-2026): solo el coste (`costes_en_bloque`), sin calcular el ingreso que aquí no se usa.
+    # El equipo (personas distintas con imputaciones activas) sale de la misma pasada que el coste de personal.
+    from app.services.margen_de_proyectos import costes_y_equipos_en_bloque
+    cost_by_pid, team_by_pid = costes_y_equipos_en_bloque(db, projects)
 
     task_total_rows = db.query(
         Task.project_id, func.count(Task.id).label("cnt"),
@@ -245,12 +272,6 @@ def get_projects_health(db: Session, current_user: Optional[User] = None) -> lis
         Task.project_id, func.count(Task.id).label("cnt"),
     ).filter(Task.project_id.in_(project_ids), Task.status == TaskStatus.done).group_by(Task.project_id).all()
     task_done_by_pid = {r.project_id: r.cnt for r in task_done_rows}
-
-    team_rows = db.query(
-        Imputation.project_id,
-        func.count(func.distinct(Imputation.user_id)).label("cnt"),
-    ).filter(Imputation.project_id.in_(project_ids), Imputation.is_active.is_(True)).group_by(Imputation.project_id).all()
-    team_by_pid = {r.project_id: r.cnt for r in team_rows}
 
     alert_rows = db.query(
         Alert.project_id, func.count(Alert.id).label("cnt"),

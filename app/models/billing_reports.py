@@ -443,6 +443,8 @@ class ApprovalStep(Base):
 class ApprovalRequest(Base):
     """Instancia de una solicitud de aprobación en curso."""
     __tablename__ = "approval_requests"
+    # PENDIENTE 78 (migración 361): la bandeja «pendientes de mí» y su contador filtran por empresa y estado.
+    __table_args__ = (Index("ix_approval_requests_organization_id_status", "organization_id", "status"),)
 
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
