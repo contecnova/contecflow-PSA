@@ -61,6 +61,14 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('pir.ver', ['/pir']),
   // Certificaciones (migración 212, docs/CERTIFICACIONES.md): panel, programas, matriz, auditorías y NIS2.
   ...con('certificaciones.ver', ['/certificaciones']),
+  // PENDIENTE 75 (docs/FDE.md): «Mis cuentas» del FDE (escritorio, despliegues, valor, campo, agenda…). La gestión
+  // (asignaciones, todas las cuentas, necesidades) la acota el servidor con `fde.gestionar`.
+  ...con('fde.trabajo', ['/fde']),
+  // PENDIENTE 76, bloques 5-7 (docs/portal/PORTAL_SERVICIO.md): el lado del equipo del portal de servicio. Cada ruta
+  // pide la capacidad de su API: alertas (`/portal-alertas`), formación (`/formacion-portal`) y autoservicio.
+  ...con('portal.alertas.gestionar', ['/portal-alertas']),
+  ...con('formacion.gestionar', ['/formacion-portal']),
+  ...con('clientes.gestionar', ['/portal-autoservicio']),
   // Auditorías (docs/AUDITORIAS.md): F1 formularios (§10); F2 (30-11-2026, §11) módulo en el menú (D1): bandeja,
   // lista, hallazgos y panel, y la ficha con el ejecutor. Lo que se puede hacer dentro lo acota el servidor.
   // PENDIENTE 37 (§17): la etiqueta QR del ámbito abre `/auditorias/qr/:codigo` (el ámbito y lo que hay por hacer).

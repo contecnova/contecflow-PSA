@@ -24,7 +24,7 @@ def metric_training_completion_rate(
     try:
         from app.models.training import Course, CourseEnrollment
 
-        courses = db.query(Course).limit(top_n).all()
+        courses = db.query(Course).filter(Course.destinatario == "interno").limit(top_n).all()  # sin los del portal
         course_ids = [c.id for c in courses]
         course_map = {c.id: c.title for c in courses}
 

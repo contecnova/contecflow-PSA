@@ -789,7 +789,9 @@ operación en [DESPLIEGUE.md «I»](DESPLIEGUE.md).
 3. **Aprobación** por otro superadministrador (SoD, `403 act_sod` si es quien propuso) o **rechazo** con motivo
    (`ACTUALIZACION_APROBADA` / `ACTUALIZACION_RECHAZADA`).
 4. **Orden firmada** (HMAC con la `SECRET_KEY`), descarga y verificación de la firma SSH del manifiesto y del SHA-256.
-5. **Copia previa** de la base y de los ficheros que cambian.
+5. **Copia previa** de la base y de los ficheros que cambian, con la aplicación **parada** antes (api, worker y beat;
+   13-12-2026): la copia es el último estado y volver atrás no pierde nada. En Docker la vuelta atrás restaura en una
+   base nueva.
 6. **Instalación y migraciones** (`scripts/migrar.py`).
 7. **Reinicio** (local o Docker) y **comprobación de salud**.
 8. **Completada o vuelta atrás automática** (ficheros, base, reinicio y salud otra vez); cada paso y el resultado
@@ -858,7 +860,84 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
   avisar a los administradores (`security_alert`) → `VERIFY audit_chain` en la cadena. El informe de cumplimiento
   verifica solo el tramo nuevo desde ese punto. Detalle: [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_BPM.md) §7.16.
 
-## Sin ids a la vista (30-11-2026)
+## 23. Contecflow para FDE (13-12-2026, PENDIENTE 75)
+
+Cinco procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`), módulo y capacidades `fde`.
+Detalle: [FDE.md](FDE.md).
+
+| Proceso | Pasos | Responsables |
+|---|---|---|
+| `fde_deployment_onboarding` | asignación del FDE (gestión) → alta del despliegue sin secretos → credenciales como referencia al PAM → integraciones y runbook → versiones en la cadena o desde Git → estado en «Mis cuentas» | gestión (dirección/PM) asigna; el FDE da de alta y mantiene |
+| `fde_value_tracking` | resultado comprometido → responsable del cliente y evidencia → mediciones → progreso, % cumplidos y ROI → publicación en el portal → foto mensual de salud y alerta en rojo | el FDE; el contacto del cliente responde del indicador; el líder y su responsable reciben la alerta |
+| `fde_data_onboarding` | alta de la fuente → acceso pedido y concedido → conectada → calidad revisada → mapeo → validada (firma del cliente) | el FDE marca las fases; el contacto del cliente valida |
+| `fde_field_to_product` | petición de campo → agrupación en necesidad → peso → decisión con épica → parches por cliente | el FDE propone; dirección/PM agrupa y decide |
+| `fde_client_stay` | registro → sin solape → calendario común → gastos del viaje → ausencias → retención y bloqueo | el FDE (o gestión) registra; gastos por su flujo de siempre |
+
+## 24. La IA y las herramientas como coste; tipos de cambio del BCE (13-12-2026, PENDIENTE 77)
+
+Detalle: [PRESUPUESTOS_Y_DIVISAS.md](PRESUPUESTOS_Y_DIVISAS.md). Va dentro del proceso `budget_management` que ya
+tenía el módulo `budgets` (no es un flujo nuevo: son pasos y datos del mismo ciclo); la actualización de divisas
+sigue sin proceso propio (`currency` en `SIN_PROCESO`: dato maestro sin ciclo de vida), con su rutina descrita aquí.
+
+**Presupuestar y seguir la IA y las herramientas** (dentro de `budget_management`):
+
+| Paso | Qué pasa | Quién |
+|---|---|---|
+| 1. Plantilla | toda plantilla nueva trae las partidas de `BUDGET_TEMPLATE_DEFAULT_TYPES` (de serie `ia` y `herramientas`) | quien gestiona presupuestos (`BUDGET_MANAGER_ROLES`) |
+| 2. Plan | asientos y suscripciones como «unidades × precio» con recurrencia y **moneda del precio** (cada mes al tipo de ese mes); consumo por uso como importe | gestor del presupuesto |
+| 3. Aprobación | la de siempre (bandeja o `BUDGET_APPROVER_ROLES`) | aprobador |
+| 4. Real, cada día | `ia`: `ai_usage_logs.cost_usd` del proyecto al tipo de su día (y el uso sin proyecto según `BUDGET_AI_UNATTRIBUTED_RULE`); `herramientas`: licencias y contratos de ALM de los meses pasados (cada licencia en su `partida_presupuesto`) y gastos de software | automático |
+| 5. Semáforo y previsión | consumido sobre el plan con el umbral `presupuesto` (Ajustes › Umbrales); la previsión de la IA va al ritmo real (`BUDGET_AI_FORECAST_METHOD`) y pone ámbar si pasa del plan | automático; lo mira el responsable |
+| 6. Cierre del mes y desviaciones | las de siempre (`BUDGET_VARIANCE_EXPLAIN_*`): una desviación de IA se explica antes de cerrar | responsable del presupuesto |
+
+**Actualización de divisas** (rutina):
+
+| Paso | Qué pasa | Quién |
+|---|---|---|
+| Carga inicial | «Cargar histórico» (Configuración → Divisas, `divisas.administrar`): `eurofxref-hist.xml` desde la fecha elegida o `EXCHANGE_RATES_HISTORY_FROM`; idempotente; en la cadena (`SYNC`) | administrador de divisas |
+| Cada día | trabajo `actualizar-tipos-de-cambio` (16:30) si `EXCHANGE_RATES_AUTO_UPDATE` (activo en la demo, recomendado) | automático |
+| Aviso | más de `EXCHANGE_RATES_STALE_DAYS` días sin tipos: aviso en Divisas y en la ficha de cada presupuesto | lo ve quien tenga `divisas.usar` |
+| A mano | «Actualizar ahora» (en la cadena, `SYNC`) o un tipo propio de la empresa (gana al del BCE el mismo día) | administrador de divisas |
+
+## 25. Portal de valor del cliente (13-12-2026, PENDIENTE 76, bloques 1-4)
+
+Cuatro procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`), categoría `proyectos`,
+módulos `portal` y `portal-valor`. Detalle: [portal/PORTAL_DE_VALOR.md](portal/PORTAL_DE_VALOR.md).
+
+| Proceso | Pasos | Responsables |
+|---|---|---|
+| `portal_client_approval` | el equipo pide la aprobación (motor común, aprobador «cliente») → aparece en la bandeja del portal → el cliente lee el documento → firma (nombre, cargo, aceptación; esign) o rechaza con motivo → decisión en el motor → aviso al equipo | el FDE o el PM pide; decide un usuario del cliente con `can_approve_deliverables` |
+| `portal_online_payment` | factura pendiente en el portal → «Pagar» → sesión en la pasarela configurada (`PORTAL_PASARELA_DE_PAGO`; doble de pruebas fuera de producción) → vuelta y confirmación → pago registrado → estado de cobro al día | usuario del cliente con `can_view_budget`; finanzas concilia |
+| `portal_executive_report` | preparación el día `PORTAL_INFORME_DIA_PREPARACION` (IA del catálogo, agnóstica) → borrador → revisión y edición del FDE → publicación → envío programado a los destinatarios con enlace firmado y caducidad → lectura en el portal o PDF | el FDE revisa y publica; el cliente lee |
+| `portal_request_voting` | petición del cliente → votos de su empresa (peso `PORTAL_VOTOS_PESO`) → suma en «necesidades de producto» del FDE → decisión con épica → estado visible en el portal | votan usuarios del cliente; dirección/PM decide en el FDE |
+
+## 27. Portal de servicio: alertas, formación, autoservicio y almacén local (13-12-2026, PENDIENTE 76, bloques 5-7)
+
+Procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`). Detalle:
+[portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md) y [portal/FORMACION_DEL_PORTAL.md](portal/FORMACION_DEL_PORTAL.md).
+
+| Proceso | Pasos | Responsables |
+|---|---|---|
+| `portal_security_alert` | redacción o borrador automático (CVE/CERT) → traducción → revisión → aprobación o rechazo por otra persona (motor común, SoD) → publicación (banner, campana, push, integraciones) → acuses «leída» y «medida aplicada» → seguimiento, reenvío y caducidad o retirada → retención de acuses | redacta `portal.alertas.gestionar`; aprueba `portal.alertas.aprobar`; acusan los usuarios del cliente |
+| `portal_training_assignment` | contenido y ficheros → aprobación por otra persona y publicación → asignación en 4 niveles o por reglas → avance en el visor y cuestionario → certificado y renovación → recordatorios, informe por cliente y retención | `formacion.gestionar`; responsable de formación del cliente; usuarios del portal |
+| `portal_self_service` | petición en el portal → aprobación interna del cliente (otro administrador) → equipo → en curso → hecha (aplica alta o baja) o rechazada → aviso e integraciones | usuarios y administradores del cliente; el equipo con `clientes.gestionar` |
+| `local_storage_migration` | aviso de cuota → configurar S3/MinIO → `setup migrar-almacen-s3` (o `--simular`) → copia y verificación SHA-256 → referencias al día → borrado local verificado, informe y auditoría | administración de la plataforma |
+
+## 26. Cobro, pago y conciliación (13-12-2026, PENDIENTE 74; migración 350)
+
+Detalle: [FACTURACION_COBROS.md](FACTURACION_COBROS.md). Son pasos de procesos que ya existían: el cobro cierra
+`invoice_workflow` (módulo `invoices`) y el pago cierra `subcontractor_invoice` (facturas de subcontrata); no hay flujo
+nuevo. Cada paso deja rastro en la cadena (`cobros` / `pagos`).
+
+| Paso | Qué pasa | Quién |
+|---|---|---|
+| 1. Cobro | se registra un cobro (importe ≤ saldo, fecha, medio, referencia) sobre una factura enviada o vencida; la factura pasa a `parcial` o `cobrada` (`paid`, fecha del último cobro); la pasarela (Stripe) y «marcar como cobrada» registran el cobro solos | facturación (`facturacion.gestionar`); automático |
+| 2. Vencimiento | con saldo y vencimiento pasado la factura queda `vencida` (`overdue`) al recalcular | automático |
+| 3. Pago a proveedor | sobre una factura de subcontrata aprobada; nunca quien la aprobó (segregación); al saldarla pasa a `paid` | administración (`empresa.gestionar`) |
+| 4. Conciliación | se marca el cobro o pago como conciliado con el extracto (fecha y persona); un conciliado no se quita sin deshacer antes la conciliación | facturación / administración |
+| 5. Corrección | quitar un cobro o pago no conciliado recalcula la factura; una factura con cobros no se anula (rectificativa) | facturación |
+
+
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
 

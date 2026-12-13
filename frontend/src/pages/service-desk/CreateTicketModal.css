@@ -1,9 +1,4 @@
 /* CreateTicketModal.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.crtimo-grid-1 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-4);
-}
 .crtimo-row-1 {
   grid-column: 1/-1;
   display: flex;

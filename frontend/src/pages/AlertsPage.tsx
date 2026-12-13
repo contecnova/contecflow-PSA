@@ -10,7 +10,7 @@ import PageShell from '../components/layout/PageShell'
 import SmartAlertsPanel from '../components/bi/SmartAlertsPanel'
 import {
   Bell, ExternalLink, Brain, Zap, CheckCircle2, Check, Flame, AlertTriangle, Wallet, Settings, Siren, CalendarClock,
-  Lock, Timer, ClipboardList, AlertOctagon, Info, Gauge,
+  Lock, Timer, ClipboardList, AlertOctagon, Info, Gauge, Briefcase,
 } from 'lucide-react'
 import { fmtRelative, fmtNumber, extractErr } from '../utils/helpers'
 import { useAuth } from '../context/AuthContext'
@@ -47,6 +47,8 @@ const TYPE_ICONS: Record<string, ReactNode> = {
   task_blocked: <Lock size={16} />,
   hours_deviation: <Timer size={16} />,
   no_imputation: <ClipboardList size={16} />,
+  // PENDIENTE 75 (docs/FDE.md §3): la salud de una cuenta FDE pasa a rojo.
+  fde_account_red: <Briefcase size={16} />,
 }
 
 export default function AlertsPage(): JSX.Element {

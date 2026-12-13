@@ -1,0 +1,42 @@
+{
+  "_doc": "Catálogo de configuración del perfil FDE (PENDIENTE 75, docs/FDE.md §1.9 y §2). Datos, no código: competencias FDE (en `skills`), ruta formativa (cursos de Training, categoría `fde`), plantilla de evaluación FDE (ciclo de evaluación en borrador con su cuestionario en el motor de formularios) y rol de ejemplo «FDE» con su menú reducido (Configuración › Menú por defecto). Lo que se crea en una empresa se edita después en sus pantallas de siempre.",
+  "rol": {
+    "nombre": "FDE",
+    "descripcion": {"es": "Forward deployed engineer: trabaja dentro del cliente", "en": "Forward deployed engineer: works inside the client", "zh": "前置部署工程师：在客户现场工作"},
+    "color": "#0ea5e9",
+    "menu_oculto": {
+      "negocio": ["/invoices", "/milestone-billing", "/revenue", "/budgets", "/scenarios", "/subcontractors", "/internal-clients"],
+      "trabajo": ["/supplier-portal"],
+      "cumplimiento": ["/certificaciones"],
+      "soporte": ["/cmdb", "/alm", "/alm/altas-y-bajas", "/agent-dashboard"],
+      "analisis": ["/data-platform", "/data-governance", "/metricas/catalogo"]
+    }
+  },
+  "competencias": [
+    {"clave": "producto", "categoria": "technical", "nombre": {"es": "FDE · Producto", "en": "FDE · Product", "zh": "FDE · 产品"}, "descripcion": {"es": "Conoce el producto a fondo y lo adapta al cliente", "en": "Knows the product in depth and adapts it to the client", "zh": "深入了解产品并为客户定制"}},
+    {"clave": "datos", "categoria": "technical", "nombre": {"es": "FDE · Datos", "en": "FDE · Data", "zh": "FDE · 数据"}, "descripcion": {"es": "Conecta, limpia y modela los datos del cliente", "en": "Connects, cleans and models client data", "zh": "连接、清洗并建模客户数据"}},
+    {"clave": "integraciones", "categoria": "technical", "nombre": {"es": "FDE · Integraciones", "en": "FDE · Integrations", "zh": "FDE · 集成"}, "descripcion": {"es": "Construye integraciones con los sistemas del cliente", "en": "Builds integrations with the client's systems", "zh": "构建与客户系统的集成"}},
+    {"clave": "despliegue", "categoria": "technical", "nombre": {"es": "FDE · Despliegue", "en": "FDE · Deployment", "zh": "FDE · 部署"}, "descripcion": {"es": "Despliega y opera el producto en el entorno del cliente", "en": "Deploys and runs the product in the client's environment", "zh": "在客户环境中部署并运行产品"}},
+    {"clave": "trato_cliente", "categoria": "soft", "nombre": {"es": "FDE · Trato con cliente", "en": "FDE · Client relationship", "zh": "FDE · 客户关系"}, "descripcion": {"es": "Gestiona expectativas y comunica con el cliente", "en": "Manages expectations and communicates with the client", "zh": "管理客户期望并与客户沟通"}},
+    {"clave": "descubrimiento", "categoria": "soft", "nombre": {"es": "FDE · Descubrimiento de negocio", "en": "FDE · Business discovery", "zh": "FDE · 业务发现"}, "descripcion": {"es": "Encuentra el problema de negocio y el valor medible", "en": "Finds the business problem and the measurable value", "zh": "发现业务问题和可衡量的价值"}}
+  ],
+  "cursos": [
+    {"clave": "fde_01", "horas": 8, "titulo": {"es": "FDE 101: trabajar dentro del cliente", "en": "FDE 101: working inside the client", "zh": "FDE 101：在客户现场工作"}},
+    {"clave": "fde_02", "horas": 12, "titulo": {"es": "Despliegue y operación del producto", "en": "Deploying and running the product", "zh": "产品的部署与运行"}},
+    {"clave": "fde_03", "horas": 12, "titulo": {"es": "Integraciones y datos del cliente", "en": "Client integrations and data", "zh": "客户集成与数据"}},
+    {"clave": "fde_04", "horas": 6, "titulo": {"es": "Descubrimiento de negocio y valor medible", "en": "Business discovery and measurable value", "zh": "业务发现与可衡量价值"}},
+    {"clave": "fde_05", "horas": 4, "titulo": {"es": "Del campo al producto: peticiones y necesidades", "en": "From the field to the product: requests and needs", "zh": "从现场到产品：需求与诉求"}}
+  ],
+  "categoria_de_curso": "fde",
+  "evaluacion": {
+    "nombre": {"es": "Evaluación FDE", "en": "FDE review", "zh": "FDE 考评"},
+    "preguntas": [
+      {"clave": "fde_valor", "tipo": "rating_5", "texto": {"es": "Valor entregado y medido en sus cuentas", "en": "Value delivered and measured in their accounts", "zh": "在其负责账户中交付并衡量的价值"}},
+      {"clave": "fde_cliente", "tipo": "rating_5", "texto": {"es": "Relación y confianza del cliente", "en": "Client relationship and trust", "zh": "客户关系与信任"}},
+      {"clave": "fde_tecnica", "tipo": "rating_5", "texto": {"es": "Calidad técnica de despliegues e integraciones", "en": "Technical quality of deployments and integrations", "zh": "部署与集成的技术质量"}},
+      {"clave": "fde_producto", "tipo": "rating_5", "texto": {"es": "Lo que devuelve al producto (necesidades y activos reutilizables)", "en": "What they bring back to the product (needs and reusable assets)", "zh": "反馈给产品的内容（需求与可复用资产）"}},
+      {"clave": "fde_autonomia", "tipo": "rating_5", "texto": {"es": "Autonomía y criterio en campo", "en": "Autonomy and judgement in the field", "zh": "现场的自主性与判断力"}},
+      {"clave": "fde_comentario", "tipo": "text_long", "texto": {"es": "Comentarios y siguiente paso en la carrera FDE", "en": "Comments and next step in the FDE career", "zh": "评语及 FDE 职业的下一步"}}
+    ]
+  }
+}

@@ -101,6 +101,8 @@ class Task(Base):
 
     # Blocker info
     blocked_reason = Column(Text, nullable=True)
+    # PENDIENTE 75 (migración 313, docs/FDE.md §5): «hecho solo para este cliente» (parche por cliente, deuda de fork).
+    solo_para_cliente = Column(Boolean, nullable=False, default=False, server_default="0")
 
     # Timestamps
     created_at = Column(DateTime(timezone=True), server_default=func.now())

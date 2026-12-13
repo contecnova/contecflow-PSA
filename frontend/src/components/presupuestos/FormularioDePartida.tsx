@@ -4,7 +4,7 @@
  * Cada partida es de gasto o de ingreso y se calcula de una de estas formas
  * (el servidor hace el cálculo; aquí sólo se recogen los datos):
  *  - importe (repartido por igual),
- *  - unidades × precio con recurrencia,
+ *  - unidades × precio con recurrencia (PENDIENTE 77: el precio puede ir en otra moneda; cada mes, a su tipo),
  *  - persona por coste cargado (estructura de costes vigente cada mes) × % de dedicación,
  *  - horas × coste/hora (persona o perfil),
  *  - vacante: salario anual + cargas del país, desde su alta.
@@ -45,7 +45,7 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
     sentido: inicial?.sentido ?? 'gasto', modo: inicial ? modoDe(inicial) : 'importe' as Modo,
     tipo: inicial?.tipo ?? p.tipos[0] ?? '', descripcion: inicial?.descripcion ?? '',
     importe: txt(inicial?.importe), unidades: txt(inicial?.unidades), precio_unitario: txt(inicial?.precio_unitario),
-    recurrencia: inicial?.recurrencia ?? 'mensual', user_id: inicial?.user_id ?? '', perfil: inicial?.perfil ?? '',
+    recurrencia: inicial?.recurrencia ?? 'mensual', moneda: inicial?.moneda ?? '', user_id: inicial?.user_id ?? '', perfil: inicial?.perfil ?? '',
     dedicacion_pct: txt(inicial?.dedicacion_pct ?? (inicial ? '' : 100)), horas: txt(inicial?.horas), coste_hora: txt(inicial?.coste_hora),
     salario_anual: txt(inicial?.salario_anual), pais: inicial?.pais ?? '', fecha_alta: inicial?.fecha_alta ?? '',
     naturaleza: inicial?.naturaleza ?? 'opex', vida_meses: txt(inicial?.vida_meses),
@@ -71,11 +71,12 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
       sentido: f.sentido, tipo: f.tipo, descripcion: f.descripcion, naturaleza: f.sentido === 'ingreso' ? 'opex' : f.naturaleza,
       vida_meses: f.naturaleza === 'capex' && f.sentido === 'gasto' ? n(f.vida_meses) : null,
       mes_desde: f.mes_desde || null, mes_hasta: f.mes_hasta || null, justificacion: f.justificacion || null,
-      unidades: null, precio_unitario: null, recurrencia: null, user_id: null, perfil: null, dedicacion_pct: null,
+      unidades: null, precio_unitario: null, recurrencia: null, moneda: null, user_id: null, perfil: null, dedicacion_pct: null,
       horas: null, coste_hora: null, salario_anual: null, pais: null, fecha_alta: null,
     }
     if (f.modo === 'importe') cuerpo.importe = n(f.importe)
-    if (f.modo === 'conductor') Object.assign(cuerpo, { unidades: n(f.unidades), precio_unitario: n(f.precio_unitario), recurrencia: f.recurrencia })
+    if (f.modo === 'conductor') Object.assign(cuerpo, { unidades: n(f.unidades), precio_unitario: n(f.precio_unitario), recurrencia: f.recurrencia,
+      moneda: f.moneda.trim() ? f.moneda.trim().toUpperCase() : null })
     if (f.modo === 'persona') Object.assign(cuerpo, { user_id: f.user_id, dedicacion_pct: n(f.dedicacion_pct) })
     if (f.modo === 'horas') Object.assign(cuerpo, { horas: n(f.horas), coste_hora: n(f.coste_hora), user_id: f.user_id || null, perfil: f.perfil || null })
     if (f.modo === 'vacante') Object.assign(cuerpo, { salario_anual: n(f.salario_anual), pais: f.pais.toUpperCase(), fecha_alta: f.fecha_alta || null,
@@ -115,6 +116,8 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
       {f.modo === 'conductor' && <>
         {entrada({ k: 'unidades', label: t('pres.unidades') })}
         {entrada({ k: 'precio_unitario', label: f.sentido === 'ingreso' ? t('pres.tarifa') : t('pres.precio_unitario') })}
+        <Input label={t('pres.moneda_del_precio')} value={f.moneda} maxLength={3} onChange={set('moneda')}
+          placeholder={p.currency} hint={t('pres.moneda_del_precio_ayuda')} />
         <Select label={t('pres.recurrencia')} aria-label={t('pres.recurrencia')} value={f.recurrencia} onChange={set('recurrencia')} placeholder={false}>
             {(['unica', 'mensual', 'trimestral', 'anual'] as const).map(r => <option key={r} value={r}>{t(`pres.rec_${r}`)}</option>)}
           </Select>

@@ -28,7 +28,6 @@
 /* Asistente de perfil */
 .uc-intro { font-size: var(--text-sm); color: var(--text-2); margin: 0; }
 .uc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
-.uc-grid-1-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-3); }
 .uc-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
 .uc-preview { background: var(--accent-muted); border: 1px solid var(--accent-glow); border-radius: var(--radius-md); padding: var(--space-4); }
 .uc-preview-title {

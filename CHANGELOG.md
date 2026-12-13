@@ -4,6 +4,273 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 13-12-2026 — Cierre: tablas del kit, vigilantes y demo sin cuentas vacías
+
+- **Tabla del kit:** la última fila dejaba una línea solo bajo la primera columna (la celda que titula la fila no
+  perdía su borde); la columna `codigo` ya no se parte en dos líneas («ALR-» / «0023»); `sinSalto` para otras
+  columnas. Vigilante `tablaUltimaFilaSinLinea.test.ts`.
+- **Portal (equipo):** la lista de elección usa la caja del kit (`ds-card ds-card--inset`), no una propia.
+- **Módulos:** `/api/v1/portal-valor` (parte del equipo del portal de valor) se cierra con el módulo `fde`.
+- **Textos de error:** `portal_periodo_no_valido` y `portal_informe_ya_publicado` iguales en la API y en la pantalla.
+- **Referencia de ajustes y `.env.example`:** los 12 `FDE_SALUD_*` y los 8 `PORTAL_*` del portal de valor con su fila.
+- **Demo:** las 7 personas de entrar en la demo lideran cada una una cuenta FDE vigente («Mis cuentas» ya no sale
+  vacío); las lecciones del proyecto Contecflow con tipo, categoría y origen válidos.
+
+## 13-12-2026 — Actualizaciones y restauraciones sin perder datos
+
+- **Actualizaciones (PENDIENTE 53):** paso nuevo `parada` antes de la copia previa: se paran api, worker y beat (local:
+  `setup dev stop`; o `ACTUALIZACIONES_CMD_PARAR`, ajuste nuevo). Antes la copia se hacía con la aplicación en marcha
+  y, si había que volver atrás, se perdía lo guardado entre la copia y el fallo. Si la parada falla, la aplicación se
+  vuelve a arrancar y no se toca nada.
+- **Restaurar en Docker** (`setup restore` y la vuelta atrás de una actualización): la base se borra y se crea antes de
+  `pg_restore --single-transaction --exit-on-error`. Con `--clean` quedaban las tablas que la copia no tenía (las de la
+  migración nueva) y una clave ajena desde ellas hacía fallar la restauración. Probado con PostgreSQL + pgvector:
+  la extensión y los permisos del rol de la aplicación se conservan y no queda nada de después de la copia.
+
+**Aviso al actualizar:** quien tenga `ACTUALIZACIONES_CMD_REINICIO` propio debe poner también
+`ACTUALIZACIONES_CMD_PARAR`; sin él la actualización no empieza (no se copia con la aplicación escribiendo).
+
+## 13-12-2026 — Repaso de diseño y usabilidad (móvil, FDE, rejillas) y arreglos encontrados
+
+- **Barra superior en móvil:** el botón del menú pasa a ser el primero de la barra (antes flotaba fijo y tapaba la
+  barra y la banda del aviso de MFA); a 640 px o menos los botones son cuadrados iguales, no se encogen (el «+», el
+  micro y el cuaderno quedaban de 18 px montados sobre el vecino), la campana y el perfil tienen la misma altura y
+  el perfil sube a la fila de la ruta para que la búsqueda y los botones quepan en una sola fila.
+- **Pestañas en móvil (`Tabs` del kit):** una fila con desplazamiento horizontal y la activa a la vista (FDE pasaba
+  de 10 pestañas en 4 filas).
+- **«Servicio no disponible» en toda la app (ABAC):** con una política con ventana de fechas guardadas con zona, la
+  comparación con fechas sin zona fallaba y el ABAC cerraba (403 `servicio_no_disponible_temporal`); ahora compara en
+  UTC (`as_utc`). Test `test_ventana_de_la_politica_con_fechas_con_zona`.
+- **FDE · Mis cuentas sin N+1:** el escritorio de cuentas, la salud, el valor, despliegues e incorporación se calculan
+  en lote para todas las cuentas. Medido con 15 cuentas: **884 → 65 consultas** (7,7 s → 1,7 s) y la misma respuesta.
+- **Errores 500 que salían en el recorrido** (toast «Error inesperado del servidor»): la marca de la empresa con
+  `custom_css_vars` que no era JSON daba 500 en cada pantalla (ahora sin variables); un nivel de clasificación propio
+  con una base que no es D6 tiraba la ficha de **todos los tickets** (ahora se ignora); el listado de **Documentos**
+  daba 500 con documentos sin estado de aprobación (ahora el estado puede ir vacío). La demo ya no genera esos datos
+  (`zz_relleno`: base D6 y JSON en `*_vars`).
+- **Panel de proyectos:** los KPI globales solo se piden con `panel.administrar` (antes cada jefe de proyecto veía
+  el toast «Acceso denegado» al abrir su panel) y la tarjeta de tareas vencidas no sale con un 0 falso.
+- **`Tabla` del kit:** la columna que titula la fila tiene un ancho mínimo (`--tabla-ancho-min-titulo`); en
+  Documentos el título y su ruta salían partidos palabra a palabra.
+- **Ficha de ticket:** «Reasignar» y «Corregir asignación» en una fila con su separación (antes pegados).
+- **Ruta de la barra superior:** una pantalla fuera del menú se nombra por su clave (`/imputar` → «Registrar horas»;
+  antes salía «imputar», el trozo de la URL) y no se repite el nombre cuando sección y pantalla coinciden
+  («Configuración › Configuración › Divisas»).
+- **Menú lateral en móvil:** la sombra solo con el menú abierto (cerrado asomaba una franja gris a la izquierda).
+- **SLA:** el rótulo de prioridad salía como `ticket.prioridad.TicketPriority.p3_medium`; `rotulo()` usa el valor del
+  enum.
+- **Épicas al 100 % «En progreso»:** la demo dejaba épicas con todas las tareas hechas en curso (71), con un estado no
+  válido (`todo`, 47) o «hechas» a medias (409). Nuevo paso `historia/p999_coherencia.py` que pone el estado según
+  el avance (848 corregidas).
+- **Desplegables con opción vacía propia** («Sin clasificar», «Todas»): el `Select` del kit ya no añade además
+  «Selecciona…».
+- **Pie de diálogo:** clase `modal-pie__izquierda` para la acción destructiva; Detalle de tarea y Configuración de SLA
+  usan `PieDeModal` (fuera `.tsk-footer`, `.tsk-edit-actions` y pies propios), y el botón de IA de la tarea va en
+  `ui-rejilla-campos__accion`.
+- **Restos de rejilla (PENDIENTE 73):** ~30 rejillas de columnas fijas con campos pasadas a `.ui-rejilla-campos`
+  (proyectos y plantillas `prj-grid-*`, gobierno, agenda, portal UAT, RACI, tarifas, informes, recursos, cambios,
+  tickets, colas, firma electrónica, habilidades, calendarios SLA, usuarios del portal, cartera, aprobaciones,
+  automatizaciones…) y «Externalizar tarea» con los `Select` del kit. El vigilante `rejillaDeCamposDelKit` gana una
+  **quinta regla** (clase de columnas fijas con campos dentro) con lista de excepciones con motivo.
+
+## 13-12-2026 — PENDIENTE 76 (bloques 5-7): autoservicio, centro de alertas, formación del portal y almacén local
+
+Detalle: [docs/portal/PORTAL_SERVICIO.md](docs/portal/PORTAL_SERVICIO.md),
+[docs/portal/FORMACION_DEL_PORTAL.md](docs/portal/FORMACION_DEL_PORTAL.md) y
+[docs/ALMACENAMIENTO.md §5 bis](docs/ALMACENAMIENTO.md) (migración `340_portal_alertas_formacion_y_autoservicio`).
+
+- **Centro de alertas** (`/portal-alertas`): redactar, traducir a los 8 idiomas, enviar a revisión, **aprobar con
+  SoD** (motor común, tipo `portal_alerta`; quien redacta no aprueba) y publicar a todos, clientes, afectados por la
+  CMDB o por despliegues, papel o persona; banner, campana, push, sección «Alertas» y acuses «leída» y «medida
+  aplicada» con seguimiento. Fuentes CVE/NVD y CERT opcionales que **solo crean borradores**.
+- **Formación del portal** (`/formacion-portal` y «Mi formación»): curso, documento, presentación, vídeo, enlace,
+  cuestionario y ruta; publicación con aprobación; asignación a todos, cliente, papel o persona, recomendada u
+  obligatoria con plazo; reglas automáticas; visor con avance, cuestionarios, certificados `CER-` en PDF,
+  recordatorios, responsable de formación del cliente e informe por cliente (CSV/PDF).
+- **Autoservicio y servicio** en el portal: documentación viva con comentarios y búsqueda, reuniones (agenda, actas con
+  tareas que pasan a petición, reservas con el equipo), usuarios y papeles, altas y bajas (con su SSO), catálogo con
+  precio y plazo, horas y bolsas con aprobación interna del cliente, integraciones Teams/Slack/webhook, claves de API
+  y exportación, cumplimiento (certificado de SLA con huella, evidencias), adopción y comparativa anónima, primer
+  acceso guiado, notificaciones push de la PWA, marca blanca y **modo demostración** para ventas
+  (`/portal-autoservicio`).
+- **Almacén local con cuota**: límite por fichero y tipo y cuota total del respaldo local con aviso en Configuración ›
+  Almacenamiento; **`setup migrar-almacen-s3`** pasa lo local a S3/MinIO verificando el SHA-256.
+- Demo: `historia/p72_portal_alertas_formacion.py` (10 años de alertas con su circuito y acuses, formación con
+  certificados, peticiones, reservas, comentarios).
+- BPM: 4 procesos nuevos en el catálogo (`portal_security_alert`, `portal_training_assignment`,
+  `portal_self_service`, `local_storage_migration`), enlazados a sus módulos. `.env.example` lleva los 21 ajustes
+  `PORTAL_*` nuevos con su valor de partida.
+
+**Avisos al actualizar**
+
+- La migración 340 crea 12 tablas `portal_*` (RLS) y amplía `training_courses`, `training_enrollments` y
+  `user_certifications` (`user_id` pasa a admitir nulo para los usuarios del portal). La formación interna no cambia:
+  filtra lo del portal.
+- Sin S3, el respaldo local tiene **cuota de 2 GB** por defecto (`ALMACEN_LOCAL_CUOTA_MB`; 0 = sin cuota) y límites por
+  tipo (`ALMACEN_LOCAL_MAX_MB_POR_TIPO`): una instalación que ya los pase rechazará subidas nuevas con
+  `almacen_local_lleno` hasta subir la cuota o migrar a S3 (`setup migrar-almacen-s3`).
+- Ajustes nuevos del grupo `portal_servicio` (Config. dinámica). Las fuentes automáticas de alertas y el modo
+  demostración van apagados.
+- Capacidades nuevas `portal.alertas.gestionar` y `portal.alertas.aprobar`; `formacion.gestionar` abre también la
+  formación del portal.
+
+## 13-12-2026 — PENDIENTE 76 (bloques 1-4): portal de valor del cliente
+
+Detalle: [docs/portal/PORTAL_DE_VALOR.md](docs/portal/PORTAL_DE_VALOR.md) (migración `330_portal_de_valor`).
+
+- **«Lo que hemos conseguido juntos»** (portal › Resumen › Lo conseguido): resultados FDE publicados con partida,
+  objetivo, real y evolución; objetivos cumplidos, tiempo hasta el primer valor, ahorro y ROI (solo si hay coste y
+  ahorro) y lo pendiente. **Informe ejecutivo mensual**: lo prepara la IA del catálogo (ruta `portal_valor`, sin
+  proveedor fijo) el día configurado, el FDE lo revisa, edita y publica en **FDE › Portal**, y se envía a la hora
+  configurada a los destinatarios que elige el cliente con un **enlace firmado que caduca**; PDF por `s3_service`.
+- **Aprobaciones con firma**: el equipo pide la aprobación (motor común `approval_engine`, aprobador externo
+  «cliente»); el cliente firma (nombre, cargo, aceptación; esign) o rechaza con motivo en **Entrega › Aprobaciones**.
+- **Facturas**: estado de cobro, descarga, previsión de lo que se facturará y **pago online** con pasarela
+  configurable (`PORTAL_PASARELA_DE_PAGO`: Stripe o el doble de pruebas, que no funciona en producción); el pago
+  confirmado apunta el cobro como la pasarela de P74.
+- **Estado del servicio privado** (sus servicios, disponibilidad, incidencias y mantenimientos con texto de negocio) y
+  **proyecto en vivo** (hoja de ruta entregado/en curso/próximo con demos, horas y previsión al cierre, riesgos
+  explicados por el equipo).
+- **Pregunta a tu cuenta**: asistente con herramientas que solo leen datos de su empresa y según sus permisos; puede
+  proponer una petición. **Votación de peticiones**: un voto por persona; el peso suma en las necesidades de producto
+  del FDE.
+- Demo (`historia/p71_portal_valor.py`): 10 años de informes, aprobaciones, pagos, peticiones del portal y votos.
+
+**Avisos al actualizar**
+
+- La migración 330 crea `portal_informes_ejecutivos`, `portal_informe_destinatarios`, `portal_aprobaciones`,
+  `portal_pagos` y `portal_votos` (RLS por empresa); la 350 (P74) va después.
+- Ajustes nuevos del grupo `portal_valor` (Ajustes avanzados): pasarela, día y hora del informe, caducidad del
+  enlace, tokens de la IA, peso de los votos, disponibilidad y retención de votos y destinatarios. Sin pasarela
+  configurada no se ofrece el pago online.
+- Nuevas rutas `/portal/valor/*` (portal) y `/portal-valor/*` (equipo, `fde.trabajo`/`fde.gestionar`).
+
+## 13-12-2026 — PENDIENTE 74: cobros y pagos; demo sin nada vacío (ficheros, justificantes, flujos)
+
+- **Cobros de facturas y pagos a proveedores** (docs/FACTURACION_COBROS.md, migración `350_cobros_y_pagos`): tablas
+  `cobros` y `pagos` (fecha, importe exacto, medio, referencia, conciliación); la factura calcula lo cobrado y su
+  estado de cobro (pendiente, parcial, cobrada, vencida). En **Facturas → ficha** sección **Cobros**: total, cobrado,
+  saldo, «Registrar cobro», conciliar y quitar. Rutas `GET/POST /invoices/{id}/cobros`, `POST …/conciliar`,
+  `DELETE …/cobros/{cobro}` (`facturacion.gestionar`) y las de pagos bajo
+  `/enterprise/subcontractors/{sub}/invoices/{inv}/pagos` (`empresa.gestionar`, con segregación de funciones).
+  El resumen de facturación cuenta los cobros parciales.
+- **Demo**: todo documento sembrado tiene su fichero real en el almacén (`historia/p985_ficheros.py`: 16.007
+  versiones, 36,3 MB), los gastos su justificante, las bajas y permisos su parte o justificante, y los tickets
+  resueltos su artículo de la KB; 10 años de cobros y pagos (parciales, retrasados, impagados) en vez de notas
+  internas; lecciones con categoría y tipo válidos; despliegues FDE con la fecha de su último despliegue; 0 tipos de
+  flujo sin instancias en una sola pasada (también los procesos BPMN de los editores); repetir la siembra completa ya
+  no duplica sprints, gastos ni reglas de automatización de la siembra base.
+
+**Avisos al actualizar**
+
+- La migración 350 crea un cobro (o pago) por el total de cada factura ya pagada, con su fecha de pago.
+- Una factura con cobros ya no se puede anular (código `factura_con_cobros_no_se_anula`): se emite una rectificativa.
+- «Marcar como cobrada» y el webhook de Stripe registran un cobro (medio `otro` / `pasarela`) en vez de cambiar solo
+  el estado.
+
+## 13-12-2026 — PENDIENTE 77: la IA y las herramientas como coste, tipos del BCE y el proyecto «Contecflow»
+
+- **Partidas `ia` y `herramientas`** en los presupuestos (docs/PRESUPUESTOS_Y_DIVISAS.md): real mes a mes de la IA
+  desde `ai_usage_logs.cost_usd` del proyecto (al tipo de cambio de su día; el uso sin proyecto según
+  `BUDGET_AI_UNATTRIBUTED_RULE`) y de las herramientas desde licencias y contratos de ALM y gastos de software;
+  semáforo de consumo con el umbral `presupuesto`, previsión al cierre (`BUDGET_AI_FORECAST_METHOD`, de serie al
+  ritmo real) y pestaña **IA y herramientas** en la ficha (por agente y modelo, por tarea y por recurso de ALM).
+  Las plantillas nuevas traen estas partidas (`BUDGET_TEMPLATE_DEFAULT_TYPES`). Precio con **moneda propia** en las
+  partidas «unidades × precio».
+- **Tipos de cambio del BCE**: carga del histórico `eurofxref-hist.xml` (`TIPOS_BCE_HISTORICO_URL`,
+  `EXCHANGE_RATES_HISTORY_FROM`), idempotente y en segundo plano; aviso de tipos antiguos
+  (`EXCHANGE_RATES_STALE_DAYS`) en Divisas y en cada presupuesto. Pantalla **Configuración → Divisas**
+  (`divisas.administrar`): estado, «Actualizar ahora», «Cargar histórico» y tabla con buscador. Rutas nuevas
+  `GET /currency/estado`, `GET /currency/tipos`, `POST /currency/cargar-historico`; actualizar y cargar quedan en la
+  cadena (`SYNC`).
+- **Demo**: `historia/p12_tipos_bce.py` activa la actualización automática y carga ~160.000 tipos;
+  `historia/p80_proyecto_contecflow.py` siembra el proyecto «Contecflow · plataforma PSA a medida» (PRJ-CFLOW) desde
+  el historial real del repositorio (`scripts/extraer_proyecto_contecflow.py` → `app/data/demo/proyecto_contecflow.json`):
+  épicas por módulo, tareas, sprints, presupuesto con IA y herramientas, UAT, PIR, wiki, de incidencia a código y
+  peticiones de cambio.
+- Diseño: leyenda y ayuda de los gráficos de presupuesto legibles en claro y oscuro; el nivel de riesgo del proyecto
+  se muestra traducido (antes salía `medium`); en móvil (≤ 480 px) los diálogos largos desplazan dentro del panel
+  (el contenido se salía del fondo).
+
+### Avisos al actualizar
+
+- Migración **320**: `ai_usage_logs.project_id` y `task_id`, `alm_licenses.partida_presupuesto`, `budget_lines.moneda`
+  (todas opcionales) y `ia,herramientas` añadidos a `BUDGET_LINE_TYPES` guardado. Nada se retira.
+- `BUDGET_ALM_LINE_TYPE` pasa de `licencias` a `herramientas` y `software` (gastos) va a `herramientas`; las licencias
+  de ALM de meses pasados cuentan ahora como **real** (antes solo comprometido). Quien quiera lo de antes, lo cambia en
+  Ajustes → Presupuestos.
+
+## 13-12-2026 — PENDIENTE 75: contecflow para FDE
+
+- **Módulo `fde` y pantalla `/fde`** (docs/FDE.md): «Mis cuentas» con una tarjeta por cliente (salud, valor,
+  despliegues, UAT pendiente, incidencias y SLA en riesgo, siguiente hito, horas, peticiones e incorporación),
+  despliegues con runbook e historial, valor entregado, del campo al producto, activos reutilizables, incorporación de
+  datos, agenda de campo, carrera FDE y asignaciones. Capacidades `fde.trabajo` (internos) y `fde.gestionar`
+  (dirección y PM). Reutiliza la salud de cliente, `FeatureRequest`, épicas, Git, integraciones, calendario, gastos,
+  competencias, formación, evaluaciones, roles personalizados y el menú por rol.
+- **Salud de la cuenta** sin tabla: pesos y penalizaciones en Ajustes → Salud (`FDE_SALUD_*`), semáforo en la métrica
+  `salud_cuenta` (verde desde 70, rojo por debajo de 45), foto mensual en la cadena y **alerta nueva**
+  `fde_account_red` al FDE líder y a su responsable.
+- **Rol «FDE» con menú reducido**: `POST /api/v1/fde/perfil/preparar` siembra competencias, cursos y la plantilla de
+  evaluación y, con `org.administrar`, el rol personalizado y su menú. El menú por defecto admite ahora claves de rol
+  personalizado (`personalizado:<nombre>`).
+- **Procesos BPM** `fde_deployment_onboarding`, `fde_value_tracking`, `fde_data_onboarding`, `fde_field_to_product` y
+  `fde_client_stay`; tipo de retención y bloqueo legal `estancias_en_cliente`. Demo: `historia/p70_fde.py`.
+
+### Avisos al actualizar
+
+- Migración **313**: 10 tablas nuevas y columnas `feature_requests.origen` (`portal` por defecto),
+  `tasks.solo_para_cliente` y `git_pull_requests.solo_para_cliente` (falso por defecto). Nada se retira.
+- El módulo `fde` entra en los módulos por defecto (encendido); quien no lo quiera, lo apaga en Ajustes → Módulos.
+- Nueva configuración de alerta `fde_account_red` (encendida) y 12 ajustes `FDE_SALUD_*` con valores por defecto.
+
+## 13-12-2026 — PENDIENTE 74: la demo con 10 años de uso
+
+- **`setup demo` siembra la historia** (`app/db/seed_parts/historia/`, al final de `python -m app.db.seed`; lo usan
+  `setup.sh`, `setup.bat` y la ruta Docker `scripts/docker_stack.py`): módulos por dominio descubiertos solos
+  (`ORDEN` + `sembrar(db, ctx)`), contexto común con semilla fija, fechas de 10 años, nombres ficticios e inserción
+  masiva que respeta la empresa (`_contexto.py`); `p90_completar` rellena huecos por proyecto, cliente y persona;
+  `zz_relleno` deja cada tabla con al menos 10 filas (miles en las de trabajo diario) por introspección de los
+  modelos. Medido: ~4 min, ~789.000 filas en 599 tablas, 0 tablas por debajo del mínimo (11 exentas con motivo),
+  0 personas, proyectos o clientes con algo vacío y 0 tipos de flujo sin instancias.
+- **Módulos de organización a flujos** (contrato y tabla en `historia/LEEME.md`): `p10_organizacion` (grupo de 3 empresas, sedes, festivos,
+  áreas y departamentos, ~230 personas con altas y bajas año a año, costes con IPC, tarifas por grado), `p30_clientes_proyectos`
+  (125 clientes externos e internos, oportunidades, ~250 proyectos con fases, tareas, sprints, entregables, UAT,
+  riesgos, cambios, contratos y lecciones), `p20_personas` (ausencias, ~350.000 imputaciones, partes, horas extra,
+  evaluaciones y formación), `p40_finanzas` (facturas y cobros, proveedores, gastos, presupuestos, cargos internos,
+  cierres) y `p50_aprobaciones_bpm` (todos los tipos de aprobación con sus pasos, decisiones y delegaciones, BPMN,
+  demanda y automatizaciones). Tres módulos `SIEMPRE` completan lo que falte en cada siembra: `p60_flujos_tardios`,
+  `p61_cobertura` (nadie, ni `admin`, entra y ve su bandeja, solicitudes, imputaciones, ausencias, tareas o avisos
+  vacíos) y `p62_proyectos_completos` (todo proyecto de la empresa, también los del seed base y los que crea
+  `p90_completar`, con épicas, tareas según sus horas, sprints si es ágil, hitos, dependencias, entregables, UAT,
+  riesgos, cambios y presupuesto con su aprobación, carpeta y documentos con versiones, imputaciones, comentarios y
+  actividad). Medido en una base limpia: personas sin flujo 0, tipos de flujo sin instancias 0, proyectos sin épicas,
+  tareas, documentos, imputaciones o flujos 0. Sin migraciones. Solo fuera de producción; datos ficticios. Los
+  documentos sembrados no tienen fichero en el almacén (solo ficha, versiones y enlaces).
+- **Service desk, conocimiento, CMDB, colaboración y ML/BI con datos propios** (`p63`…`p67`, tabla en
+  `historia/LEEME.md`; antes los cubría el relleno con textos plantilla): ~13.600 tickets de 10 años con conversación
+  real por escenario, SLA cumplidos e incumplidos, escalados, CSAT, problemas y errores conocidos, cambios con CAB,
+  incidentes graves y guardias; wikis por área y proyecto, KB con versiones y traducciones, lecciones, cuaderno y
+  gestor documental con 500 ficheros reales ligeros guardados por `s3_service`; ~1.200 CIs con grafo de dependencias,
+  software, vulnerabilidades, licencias y activos; chat interno y del portal, avisos, reuniones con actas, NPS,
+  formularios, auditorías, certificaciones, GRC y OKR; y para el ML/BI (`p65_ml`, ORDEN 69, tras todo lo anterior)
+  modelo de sobrecoste entrenado, riesgo de proyectos, predicciones de tickets que la evaluación da por buenas,
+  triaje y asignación, estimaciones y series de 10 años (métricas ITSM diarias, utilización, burnout, salud,
+  EVM, previsión de ingresos, seguridad) con rupturas y anomalías etiquetadas (`anomalia:<clave>`).
+- **Medidor** `scripts/medir_siembra_demo.py` y **vigilante** `tests/test_siembra_historia_postgres.py` (con
+  `SIEMBRA_DEMO_URL`; `scripts/test_postgres.py --con-siembra-demo` crea y siembra la base).
+- **Avisos al actualizar:** `setup demo` tarda ahora unos 4 minutos más y la base demo ocupa más (~800.000 filas).
+  `python -m app.db.seed --sin-historia` siembra solo lo de antes. Lo sembrado con efectos fuera (SSO, webhooks,
+  integraciones, políticas, retención) queda desactivado.
+
+## 13-12-2026 — `setup demo` siempre sobre una base nueva
+
+- `setup.bat demo` / `setup.sh demo` (modo Docker) ya no siembran encima de lo que haya: si la base tiene esquema
+  hacen una copia de seguridad (`backups/`, etiqueta `-antes-de-demo`; sin copia no se borra nada), borran y crean
+  la base vacía, el servicio `migrate` aplica el esquema y se carga la demo (`scripts/docker_stack.py`,
+  `rehacer_base_desde_cero`). La siembra no usa la cola de Redis (`segundo_plano.ejecutar_sin_cola`).
+- **Aviso al actualizar:** `setup demo` borra la base actual (con copia previa). Para conservar los datos, `setup start`.
+
 ## 12-12-2026 — Formularios alineados en todo el producto y fin del bucle de avisos
 
 - **Rejilla de campos del kit** (`.ui-rejilla-campos`, `components/ui/index.css`): cada campo ocupa 4 filas (etiqueta,

@@ -28,6 +28,8 @@ from app.core.config_groups import (
     ConectoresSettingsMixin,
     ActualizacionesSettingsMixin,
     CertificacionSettingsMixin,
+    PortalValorSettingsMixin,
+    PortalServicioSettingsMixin,
 )
 
 
@@ -54,6 +56,8 @@ class Settings(
     ConectoresSettingsMixin,
     ActualizacionesSettingsMixin,
     CertificacionSettingsMixin,
+    PortalValorSettingsMixin,
+    PortalServicioSettingsMixin,
     BaseSettings,
 ):
     """
@@ -800,9 +804,9 @@ class Settings(
     EXPENSE_MANAGER_ROLES: str = Field(default="admin,pm", env="EXPENSE_MANAGER_ROLES")
 
     # ── Presupuestos (revisión 2026-11) ───────────────────────────────────────
-    BUDGET_LINE_TYPES: str = Field(default="personal,licencias,subcontratacion,material,viajes,otros", env="BUDGET_LINE_TYPES")
+    BUDGET_LINE_TYPES: str = Field(default="personal,licencias,subcontratacion,material,viajes,otros,ia,herramientas", env="BUDGET_LINE_TYPES")
     BUDGET_EXPENSE_TYPE_MAP: str = Field(
-        default="travel:viajes,accommodation:viajes,meals:viajes,software:licencias,hardware:material,"
+        default="travel:viajes,accommodation:viajes,meals:viajes,software:herramientas,hardware:material,"
                 "training:otros,subcontract:subcontratacion,other:otros", env="BUDGET_EXPENSE_TYPE_MAP")
     BUDGET_APPROVER_ROLES: str = Field(default="admin", env="BUDGET_APPROVER_ROLES")
     BUDGET_MANAGER_ROLES: str = Field(default="admin,pm,hr", env="BUDGET_MANAGER_ROLES")
@@ -814,7 +818,15 @@ class Settings(
     BUDGET_CONTROL_POLICY: str = Field(default="avisar", env="BUDGET_CONTROL_POLICY")
     BUDGET_VARIANCE_EXPLAIN_PCT: float = Field(default=15.0, env="BUDGET_VARIANCE_EXPLAIN_PCT")
     BUDGET_VARIANCE_EXPLAIN_MIN_AMOUNT: float = Field(default=1000.0, env="BUDGET_VARIANCE_EXPLAIN_MIN_AMOUNT")
-    BUDGET_ALM_LINE_TYPE: str = Field(default="licencias", env="BUDGET_ALM_LINE_TYPE")
+    BUDGET_ALM_LINE_TYPE: str = Field(default="herramientas", env="BUDGET_ALM_LINE_TYPE")
+    # PENDIENTE 77 (docs/PRESUPUESTOS_Y_DIVISAS.md): la IA y las herramientas como coste.
+    BUDGET_AI_LINE_TYPE: str = Field(default="ia", env="BUDGET_AI_LINE_TYPE")
+    # Uso de IA sin proyecto: «ninguno» (no se reparte) u «horas» (a los proyectos de la persona, según sus horas del mes).
+    BUDGET_AI_UNATTRIBUTED_RULE: str = Field(default="horas", env="BUDGET_AI_UNATTRIBUTED_RULE")
+    # Método de previsión al cierre por defecto de la partida de IA (plan | ritmo): el ritmo de consumo real.
+    BUDGET_AI_FORECAST_METHOD: str = Field(default="ritmo", env="BUDGET_AI_FORECAST_METHOD")
+    # Partidas que una plantilla nueva trae siempre (CSV de tipos; vacío: ninguna).
+    BUDGET_TEMPLATE_DEFAULT_TYPES: str = Field(default="ia,herramientas", env="BUDGET_TEMPLATE_DEFAULT_TYPES")
     # Clientes internos (rev. 193): cuenta o centro de TI que recibe el haber del
     # asiento de los cargos internos. Sin valor, no se exportan asientos.
     INTERNAL_IT_ERP_ACCOUNT: str = Field(default="", env="INTERNAL_IT_ERP_ACCOUNT")
@@ -950,6 +962,10 @@ class Settings(
     # ── Exchange rates (v23.8) ────────────────────────────────────────────────
     OPEN_EXCHANGE_RATES_APP_ID: Optional[str] = Field(default=None, env="OPEN_EXCHANGE_RATES_APP_ID")
     EXCHANGE_RATES_AUTO_UPDATE: bool = Field(default=False, env="EXCHANGE_RATES_AUTO_UPDATE")
+    # PENDIENTE 77: días sin tipos nuevos a partir de los cuales se avisa (Configuración → Divisas, presupuestos).
+    EXCHANGE_RATES_STALE_DAYS: int = Field(default=5, env="EXCHANGE_RATES_STALE_DAYS")
+    # Primer día que se carga del histórico del BCE (AAAA-MM-DD; vacío: desde 1999).
+    EXCHANGE_RATES_HISTORY_FROM: str = Field(default="", env="EXCHANGE_RATES_HISTORY_FROM")
 
     # ── Rate limiting ─────────────────────────────────────────────────────────
     RATE_LIMIT_DEFAULT: str = Field(default="200/minute", env="RATE_LIMIT_DEFAULT")

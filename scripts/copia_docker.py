@@ -24,8 +24,10 @@ Restaurar
   1. Verifica huellas y paquete; si algo falla, no toca nada.
   2. Pide confirmación (escribir RESTAURAR) salvo `--si`.
   3. Hace antes una copia de lo actual (`...-antes-de-restaurar`).
-  4. Para api/worker/beat, `pg_restore --clean --if-exists --no-owner`, sustituye el volumen S3 y
-     vuelve a arrancarlos.
+  4. Para api/worker/beat, borra y crea la base (13-12-2026: con `--clean` quedaban las tablas que la copia no
+     tenía, p. ej. las de una migración más nueva al volver atrás de una actualización), `pg_restore --no-owner
+     --single-transaction --exit-on-error` (si falla, la base queda vacía, nunca a medias, y la copia sigue
+     ahí), sustituye el volumen S3 y vuelve a arrancarlos.
 
 Las copias contienen datos personales: misma protección y retención que la base (BACKUP_KEEP,
 14 por defecto; `backups/` está en .gitignore). Ver docs/DESPLIEGUE.md §H y README «Copias».
@@ -194,6 +196,16 @@ def verificar(ruta: str) -> tuple[Path, dict]:
     return carpeta, datos
 
 
+def _base_nueva(compose: list, usuario: str, base: str) -> None:
+    """Borra y crea la base vacía (desde la base de mantenimiento `postgres`), cortando antes las conexiones."""
+    for sql in (f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{base}' "
+                "AND pid <> pg_backend_pid()",
+                f'DROP DATABASE IF EXISTS "{base}"',
+                f'CREATE DATABASE "{base}" OWNER "{usuario}"'):
+        _ejecutar(compose + ["exec", "-T", "postgres", "psql", "-v", "ON_ERROR_STOP=1", "-tA", "-U", usuario,
+                             "-d", "postgres", "-c", sql], "rehacer la base", capturar=True)
+
+
 def restaurar(ruta: str, confirmado: bool) -> None:
     carpeta, datos = verificar(ruta)
     asegurar_docker()
@@ -215,10 +227,11 @@ def restaurar(ruta: str, confirmado: bool) -> None:
     info("Parando la aplicación (api, worker, beat)...")
     subprocess.run(compose + ["--profile", "app", "stop", "api", "worker", "beat"], cwd=RAIZ, capture_output=True)
     try:
-        info("Base de datos...")
+        info("Base de datos (nueva, desde la copia)...")
+        _base_nueva(compose, usuario, base)
         with open(carpeta / BASE, "rb") as f:
-            _ejecutar(compose + ["exec", "-T", "postgres", "pg_restore", "-U", usuario, "-d", base,
-                                 "--clean", "--if-exists", "--no-owner"], "pg_restore", entrada=f)
+            _ejecutar(compose + ["exec", "-T", "postgres", "pg_restore", "-U", usuario, "-d", base, "--no-owner",
+                                 "--single-transaction", "--exit-on-error"], "pg_restore", entrada=f)
         info("Ficheros...")
         with open(carpeta / FICHEROS, "rb") as f:
             _ejecutar(["docker", "run", "--rm", "-i", "-v", f"{volumen}:/datos", "alpine", "sh", "-c",

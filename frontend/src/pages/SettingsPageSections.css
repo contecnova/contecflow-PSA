@@ -648,9 +648,7 @@
   color: var(--text-3);
 }
 .set-status--ok { background: var(--success-bg); color: var(--success); }
-.set-grid2-mb14 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-4); }
 @media (width <= 720px) {
-  .set-grid2-mb14,
   .set-formula-grid { grid-template-columns: 1fr; }
 }
 .set-note {

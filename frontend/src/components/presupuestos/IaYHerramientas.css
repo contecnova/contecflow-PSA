@@ -1,0 +1,20 @@
+/* Ficha de presupuesto → IA y herramientas (PENDIENTE 77). Solo tokens del kit. */
+.iayh-pila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.iayh-grafico {
+  height: 220px;
+}
+.iayh-dos {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+/* Leyenda de los gráficos de presupuesto: texto legible (recharts lo pinta del color de la serie). */
+.iayh-leyenda {
+  color: var(--text-2);
+}

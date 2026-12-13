@@ -22,7 +22,6 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.core import timeutil
 from app.models.billing_reports import Invoice
 from app.core.codigos_de_error import error
 
@@ -143,11 +142,15 @@ def _aplicar_evento(db: Session, event: dict) -> dict:
     from app.db.contexto_de_tenant import fijar_contexto
     fijar_contexto(db, inv.organization_id, "stripe: factura sin empresa")
     if inv.status != "paid":
-        inv.status = "paid"
-        inv.paid_date = timeutil.today()
         inv.stripe_paid_at = datetime.now(timezone.utc)
         if data.get("payment_intent"):
             inv.stripe_payment_intent_id = data["payment_intent"]
+        # PENDIENTE 74: el cobro queda en `cobros` (medio pasarela) y la factura pasa a pagada al cubrirse.
+        from app.services.cobros_service import cobro_de_sistema
+        cobro_de_sistema(db, inv, medio="pasarela", referencia=data.get("payment_intent") or data.get("id"))
+        # PENDIENTE 76: el pago abierto desde el portal del cliente (`PAG-`) queda completado.
+        from app.services.portal_valor.facturas import cobro_confirmado
+        cobro_confirmado(db, inv)
         db.commit()
         logger.info("Factura %s pagada via webhook de Stripe", invoice_id)
     return {"received": True, "event_type": event_type, "applied": True}

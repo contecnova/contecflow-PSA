@@ -59,6 +59,9 @@ export interface ColumnaTabla<T> {
   alinear?: 'izquierda' | 'centro' | 'derecha'
   /** Ancho CSS de la columna (`'120px'`, `'20%'`). */
   ancho?: string
+  /** Sin saltos de línea en la celda (fechas, importes). La columna `codigo` ya lo lleva siempre (13-12-2026:
+   *  «ALR-0023» se partía en «ALR-» y «0023»). */
+  sinSalto?: boolean
   /** Primera celda como cabecera de fila (`<th scope="row">`). */
   cabeceraDeFila?: boolean
   className?: string
@@ -103,6 +106,11 @@ export interface TablaProps<T> {
 
 function claseAlinear(a?: ColumnaTabla<unknown>['alinear']) {
   return a === 'derecha' ? ' ui-tabla__num' : a === 'centro' ? ' ui-tabla__centro' : ''
+}
+
+/** Alineación más «sin salto» (la columna `codigo`, siempre; las demás con `sinSalto`). */
+function claseColumna(c: Pick<ColumnaTabla<unknown>, 'alinear' | 'key' | 'sinSalto'>) {
+  return `${claseAlinear(c.alinear)}${c.sinSalto || c.key === 'codigo' ? ' ui-tabla__sin-salto' : ''}`
 }
 
 function valorCrudo<T>(fila: T, key: string): unknown {
@@ -194,7 +202,7 @@ export function Tabla<T>({
               const ariaSort = activa ? (ordenActual.dir === 'asc' ? 'ascending' : 'descending') : undefined
               return (
                 <th key={c.key} scope="col" aria-sort={esOrdenable(c) ? (ariaSort ?? 'none') : undefined}
-                  className={`${c.ancho ? 'ui-tabla__ancho' : ''}${claseAlinear(c.alinear)}${c.className ? ` ${c.className}` : ''}`.trim() || undefined}
+                  className={`${c.ancho ? 'ui-tabla__ancho' : ''}${claseColumna(c)}${c.className ? ` ${c.className}` : ''}`.trim() || undefined}
                   style={c.ancho ? ({ '--tabla-ancho-col': c.ancho } as CSSProperties) : undefined}>
                   {esOrdenable(c) ? (
                     <button type="button" className={`ui-tabla__orden${activa ? ' ui-tabla__orden--activa' : ''}`} onClick={() => cambiarOrden(c.key)}>
@@ -243,7 +251,7 @@ export function Tabla<T>({
                   </td>
                 )}
                 {columnas.map(c => {
-                  const clase = `${claseAlinear(c.alinear)}${c.className ? ` ${c.className}` : ''}`.trim() || undefined
+                  const clase = `${claseColumna(c)}${c.className ? ` ${c.className}` : ''}`.trim() || undefined
                   const ed = c.editar
                   if (ed && (!ed.puede || ed.puede(f))) {
                     return (

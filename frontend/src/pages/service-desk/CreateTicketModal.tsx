@@ -307,24 +307,18 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
 
   return (
     <Modal open title={t('service_desk.new_ticket')} onClose={onClose} size="lg">
-      <div className="crtimo-grid-1">
-        <div>
-          <Select label={<>{t('service_desk.ticket_type')}*</>} placeholder={false} id={`${idPrefix}-ticket-type`} value={form.ticket_type} onChange={set('ticket_type')} aria-invalid={!!validation.errors.ticket_type}>
-            {[['incident', t('service_desk.type_incident')], ['service_request', t('service_desk.type_service_request')],
-              ['change', t('service_desk.type_change')], ['problem', t('service_desk.type_problem')], ['question', t('service_desk.type_question')]
-            ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-          {(validation.errors.ticket_type ?? campos.de('ticket_type')) && <div className="u-field-error">{validation.errors.ticket_type ?? campos.de('ticket_type')}</div>}
-        </div>
-        <div>
-          <Select label={traducir('createticket.servicio')} placeholder={false} id={`${idPrefix}-service-item`} value={form.service_item_id} onChange={set('service_item_id')}>
-            <option value="">{t('service_desk.ticket_no_service')}</option>
-            {catalog.flatMap(cat => cat.services?.map(s => (
-              <option key={s.id} value={String(s.id)}>{cat.name} → {s.name}</option>
-            )) || [])}
-          </Select>
-          {campos.de('service_item_id') && <div className="u-field-error">{campos.de('service_item_id')}</div>}
-        </div>
+      <div className="ui-rejilla-campos">
+        <Select error={validation.errors.ticket_type ?? campos.de('ticket_type')} label={<>{t('service_desk.ticket_type')}*</>} placeholder={false} id={`${idPrefix}-ticket-type`} value={form.ticket_type} onChange={set('ticket_type')} aria-invalid={!!validation.errors.ticket_type}>
+          {[['incident', t('service_desk.type_incident')], ['service_request', t('service_desk.type_service_request')],
+            ['change', t('service_desk.type_change')], ['problem', t('service_desk.type_problem')], ['question', t('service_desk.type_question')]
+          ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
+        <Select error={campos.de('service_item_id')} label={traducir('createticket.servicio')} placeholder={false} id={`${idPrefix}-service-item`} value={form.service_item_id} onChange={set('service_item_id')}>
+          <option value="">{t('service_desk.ticket_no_service')}</option>
+          {catalog.flatMap(cat => cat.services?.map(s => (
+            <option key={s.id} value={String(s.id)}>{cat.name} → {s.name}</option>
+          )) || [])}
+        </Select>
         <div className="u-col-full">
           <CatalogoInteligente texto={`${form.title} ${form.description}`.trim()} servicioId={form.service_item_id}
             onElegir={id => setForm(f => ({ ...f, service_item_id: id }))}
@@ -334,10 +328,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
               priority: esPrioridad(r.suggested_priority) ? r.suggested_priority : f.priority,
             }))} />
         </div>
-        <div className="u-col-full">
-          <Input label={<>{t('service_desk.ticket_title')} *</>} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} placeholder={t('service_desk.ticket_title')} />
-          {(validation.errors.title ?? campos.de('title')) && <div className="u-field-error">{validation.errors.title ?? campos.de('title')}</div>}
-        </div>
+        <Input className="ui-rejilla-campos__ancho" error={validation.errors.title ?? campos.de('title')} label={<>{t('service_desk.ticket_title')} *</>} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} placeholder={t('service_desk.ticket_title')} />
         <div className="u-col-full">
           <label htmlFor={`${idPrefix}-description`} className="campo-etiqueta">{t('common.description')} *</label>
           <AIInlineEditor
@@ -353,22 +344,16 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
           {(validation.errors.description ?? campos.de('description')) && <div className="u-field-error">{validation.errors.description ?? campos.de('description')}</div>}
         </div>
 
-        <div>
-          <Select label={t('service_desk.edit_urgency')} placeholder={false} id={`${idPrefix}-urgency`} value={form.urgency} onChange={set('urgency')} aria-invalid={!!validation.errors.urgency}>
-            {[['critical', t('service_desk.urgency_critical')], ['high', t('service_desk.urgency_high')],
-              ['medium', t('service_desk.urgency_medium')], ['low', t('service_desk.urgency_low')]
-            ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-          {(validation.errors.urgency ?? campos.de('urgency')) && <div className="u-field-error">{validation.errors.urgency ?? campos.de('urgency')}</div>}
-        </div>
-        <div>
-          <Select label={t('service_desk.edit_impact')} placeholder={false} id={`${idPrefix}-impact`} value={form.impact} onChange={set('impact')} aria-invalid={!!validation.errors.impact}>
-            {[['enterprise', t('service_desk.impact_enterprise')], ['department', t('service_desk.impact_department')],
-              ['user', t('service_desk.impact_user')], ['minimal', t('service_desk.impact_minimal')]
-            ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-          {(validation.errors.impact ?? campos.de('impact')) && <div className="u-field-error">{validation.errors.impact ?? campos.de('impact')}</div>}
-        </div>
+        <Select error={validation.errors.urgency ?? campos.de('urgency')} label={t('service_desk.edit_urgency')} placeholder={false} id={`${idPrefix}-urgency`} value={form.urgency} onChange={set('urgency')} aria-invalid={!!validation.errors.urgency}>
+          {[['critical', t('service_desk.urgency_critical')], ['high', t('service_desk.urgency_high')],
+            ['medium', t('service_desk.urgency_medium')], ['low', t('service_desk.urgency_low')]
+          ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
+        <Select error={validation.errors.impact ?? campos.de('impact')} label={t('service_desk.edit_impact')} placeholder={false} id={`${idPrefix}-impact`} value={form.impact} onChange={set('impact')} aria-invalid={!!validation.errors.impact}>
+          {[['enterprise', t('service_desk.impact_enterprise')], ['department', t('service_desk.impact_department')],
+            ['user', t('service_desk.impact_user')], ['minimal', t('service_desk.impact_minimal')]
+          ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
 
         <div className="crtimo-row-1">
           <div className="crtimo-sugerida">
@@ -435,21 +420,15 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
           </div>
         ))}
 
-        <div>
-          <Select label={t('common.assigned_to')} placeholder={false} id={`${idPrefix}-assigned-to`} value={form.assigned_to_user_id} onChange={set('assigned_to_user_id')}>
-            <option value="">{t('service_desk.ticket_auto_routing')}</option>
-            {users.map(u => <option key={u.id} value={String(u.id)}>{u.full_name}</option>)}
-          </Select>
-          {campos.de('assigned_to_user_id') && <div className="u-field-error">{campos.de('assigned_to_user_id')}</div>}
-        </div>
-        <div>
-          <Select label={traducir('createticket.cliente')} placeholder={false} id={`${idPrefix}-client`} value={form.client_id} onChange={set('client_id')}>
-            <option value="">{t('service_desk.ticket_no_client')}</option>
-            {clients.map(c =>
-              <option key={c.id} value={String(c.id)}>{c.name}</option>)}
-          </Select>
-          {campos.de('client_id') && <div className="u-field-error">{campos.de('client_id')}</div>}
-        </div>
+        <Select error={campos.de('assigned_to_user_id')} label={t('common.assigned_to')} placeholder={false} id={`${idPrefix}-assigned-to`} value={form.assigned_to_user_id} onChange={set('assigned_to_user_id')}>
+          <option value="">{t('service_desk.ticket_auto_routing')}</option>
+          {users.map(u => <option key={u.id} value={String(u.id)}>{u.full_name}</option>)}
+        </Select>
+        <Select error={campos.de('client_id')} label={traducir('createticket.cliente')} placeholder={false} id={`${idPrefix}-client`} value={form.client_id} onChange={set('client_id')}>
+          <option value="">{t('service_desk.ticket_no_client')}</option>
+          {clients.map(c =>
+            <option key={c.id} value={String(c.id)}>{c.name}</option>)}
+        </Select>
         {form.client_id && contactos.length > 0 && (
           <Select label={traducir('sd_cfg.req_contact')} placeholder={false} id={`${idPrefix}-contact`} aria-label={traducir('sd_cfg.req_contact')}
               value={contactos.find(x => x.full_name === solicitante.nombre && (x.email ?? '') === solicitante.correo)?.id ?? ''}
@@ -458,14 +437,8 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
               {contactos.map(c => <option key={c.id} value={c.id}>{c.full_name}{c.email ? ` · ${c.email}` : ''}</option>)}
             </Select>
         )}
-        <div>
-          <Input label={traducir('sd_cfg.req_name')} id={`${idPrefix}-req-name`} aria-label={traducir('sd_cfg.req_name')} value={solicitante.nombre} onChange={e => { campos.limpiar('requester_name'); setSolicitante(s => ({ ...s, nombre: e.target.value })) }} />
-          {campos.de('requester_name') && <div className="u-field-error">{campos.de('requester_name')}</div>}
-        </div>
-        <div>
-          <Input label={traducir('sd_cfg.req_email')} id={`${idPrefix}-req-email`} aria-label={traducir('sd_cfg.req_email')} type="email" value={solicitante.correo} onChange={e => { campos.limpiar('requester_email'); setSolicitante(s => ({ ...s, correo: e.target.value })) }} />
-          {campos.de('requester_email') && <div className="u-field-error">{campos.de('requester_email')}</div>}
-        </div>
+        <Input error={campos.de('requester_name')} label={traducir('sd_cfg.req_name')} id={`${idPrefix}-req-name`} aria-label={traducir('sd_cfg.req_name')} value={solicitante.nombre} onChange={e => { campos.limpiar('requester_name'); setSolicitante(s => ({ ...s, nombre: e.target.value })) }} />
+        <Input error={campos.de('requester_email')} label={traducir('sd_cfg.req_email')} id={`${idPrefix}-req-email`} aria-label={traducir('sd_cfg.req_email')} type="email" value={solicitante.correo} onChange={e => { campos.limpiar('requester_email'); setSolicitante(s => ({ ...s, correo: e.target.value })) }} />
         {!solicitante.correo.trim() && (
           <div className="crtimo-box-3">{traducir('sd_cfg.req_hint')}</div>
         )}

@@ -83,17 +83,16 @@ function ProviderCard({ provider, config, form, onChange, onSave, isSaving }: Pr
       </div>
 
       <form onSubmit={handleSubmit}>
-        <div className="set-grid2-mb14">
+        <div className="ui-rejilla-campos">
         {provider.fields.map(f => (
-          <div key={f.key}>
-            <Input label={f.label} id={`${idCampo}-${f.key}-c1934`}
-              type={f.secret ? 'password' : 'text'}
-              value={form[f.key] ?? ''}
-              onChange={e => onChange(f.key, e.target.value)}
-              placeholder={f.secret && form[f.key] === '***' ? t('settings_sections.guardado_cambiar') : f.placeholder}
-              autoComplete="off"
-            />
-          </div>
+          <Input key={f.key} label={f.label} id={`${idCampo}-${f.key}-c1934`}
+            type={f.secret ? 'password' : 'text'}
+            value={form[f.key] ?? ''}
+            onChange={e => onChange(f.key, e.target.value)}
+            placeholder={f.secret && form[f.key] === '***' ? t('settings_sections.guardado_cambiar') : f.placeholder}
+            autoComplete="off"
+          />
+
         ))}
         </div>
 

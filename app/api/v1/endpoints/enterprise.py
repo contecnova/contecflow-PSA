@@ -16,6 +16,7 @@ from app.core.periodo import CON_HORA, Periodo, periodo
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
+from app.schemas.cobros import CobroIn, ConciliacionIn
 from app.models.enterprise import WebhookEvent
 import app.services.enterprise_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
@@ -560,6 +561,40 @@ def update_sub_invoice(
         return APIResponse.ok(data=_svc.update_sub_invoice(sub_id, inv_id, payload, db, current_user))
     except ValueError:
         raise error_http(404, "no_encontrado", que="factura")
+
+
+# ── Pagos a proveedores (PENDIENTE 74, docs/FACTURACION_COBROS.md) ──────────
+
+@router.get("/subcontractors/{sub_id}/invoices/{inv_id}/pagos", summary="Pagos de una factura de proveedor")
+def listar_pagos(sub_id: str, inv_id: str, db: Session = Depends(get_db),
+                 current_user: User = Depends(requiere_capacidad("empresa.gestionar"))):
+    from app.services import cobros_service
+    return APIResponse.ok(data=cobros_service.listar_pagos(db, sub_id, inv_id))
+
+
+@router.post("/subcontractors/{sub_id}/invoices/{inv_id}/pagos", status_code=201,
+             summary="Registrar un pago (total o parcial) a un proveedor")
+def registrar_pago(sub_id: str, inv_id: str, payload: CobroIn, db: Session = Depends(get_db),
+                   current_user: User = Depends(requiere_capacidad("empresa.gestionar"))):
+    from app.services import cobros_service
+    return APIResponse.ok(data=cobros_service.registrar_pago(db, current_user, sub_id, inv_id, payload.model_dump()))
+
+
+@router.post("/subcontractors/{sub_id}/invoices/{inv_id}/pagos/{pago_id}/conciliar",
+             summary="Conciliar (o desconciliar) un pago con el banco")
+def conciliar_pago(sub_id: str, inv_id: str, pago_id: str, payload: ConciliacionIn, db: Session = Depends(get_db),
+                   current_user: User = Depends(requiere_capacidad("empresa.gestionar"))):
+    from app.services import cobros_service
+    return APIResponse.ok(data=cobros_service.conciliar_pago(db, current_user, sub_id, inv_id, pago_id,
+                                                             payload.conciliado))
+
+
+@router.delete("/subcontractors/{sub_id}/invoices/{inv_id}/pagos/{pago_id}",
+               summary="Quitar un pago mal apuntado (no conciliado)")
+def quitar_pago(sub_id: str, inv_id: str, pago_id: str, db: Session = Depends(get_db),
+                current_user: User = Depends(requiere_capacidad("empresa.gestionar"))):
+    from app.services import cobros_service
+    return APIResponse.ok(data=cobros_service.quitar_pago(db, current_user, sub_id, inv_id, pago_id))
 
 
 @router.get("/subcontractors-dashboard", summary="Dashboard global de subcontratistas")

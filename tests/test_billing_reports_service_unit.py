@@ -103,6 +103,8 @@ def _make_invoice(status: str, total: float, due_date=None):
     inv.currency = "EUR"          # el resumen convierte a la moneda de la empresa (EUR por defecto)
     inv.issue_date = date.today()
     inv.due_date = due_date or date.today() + timedelta(days=30)
+    # PENDIENTE 74: lo cobrado sale de los cobros; una pagada lo tiene entero.
+    inv.importe_cobrado = total if status == "paid" else 0
     return inv
 
 
@@ -274,6 +276,8 @@ class TestInvoiceSerializationConflicts:
             # Con la base simulada, el MagicMock pasaria por flujo de aprobacion
             # de facturas; aqui se mide solo el conflicto de serializacion.
             patch("app.services.billing_reports_service.facturas._aprobacion_antes_de_enviar"),
+            # PENDIENTE 74: el estado de cobro se recalcula con la base (aquí simulada); fuera de esta medida.
+            patch("app.services.cobros_service.recalcular_factura"),
         ):
             with pytest.raises((HTTPException, ErrorDeDominio)) as exc_info:
                 update_invoice_status("inv-1", {"status": "sent"}, current_user, db)

@@ -96,4 +96,17 @@ export const ESTRUCTURA_LINEAL: readonly EstructuraLineal[] = [
   { id: 'cmdb_zones_conduits', category: 'servicedesk', pasos: 5 },  // 09-12-2026: PENDIENTE 54
   { id: 'dr_drill', category: 'admin', pasos: 6 },  // 09-12-2026: PENDIENTE 54, prueba de recuperación
   { id: 'pentest_automatico', category: 'admin', pasos: 6 },  // 09-12-2026: PENDIENTE 54, intrusión automática
+  { id: 'fde_deployment_onboarding', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 75, FDE
+  { id: 'fde_value_tracking', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 75, FDE
+  { id: 'fde_data_onboarding', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 75, FDE
+  { id: 'fde_field_to_product', category: 'proyectos', pasos: 5 },  // 13-12-2026: PENDIENTE 75, FDE
+  { id: 'fde_client_stay', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 75, FDE
+  { id: 'portal_client_approval', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 76, portal de valor
+  { id: 'portal_online_payment', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 76, portal de valor
+  { id: 'portal_executive_report', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 76, portal de valor
+  { id: 'portal_request_voting', category: 'proyectos', pasos: 5 },  // 13-12-2026: PENDIENTE 76, portal de valor
+  { id: 'portal_security_alert', category: 'proyectos', pasos: 8 },  // 13-12-2026: PENDIENTE 76, centro de alertas
+  { id: 'portal_training_assignment', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 76, formación del portal
+  { id: 'portal_self_service', category: 'proyectos', pasos: 6 },  // 13-12-2026: PENDIENTE 76, autoservicio
+  { id: 'local_storage_migration', category: 'admin', pasos: 6 },  // 13-12-2026: PENDIENTE 76, almacén local → S3
 ]

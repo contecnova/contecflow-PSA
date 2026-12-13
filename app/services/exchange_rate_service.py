@@ -244,3 +244,135 @@ def get_rate(db: Session, from_c: str, to_c: str,
     # Auditoría 22-11-2026 (A41): delega en el resolutor único (None si no hay).
     from app.services.currency_rates_service import tipo_de_cambio
     return tipo_de_cambio(db, from_c, to_c, as_of or timeutil.today())
+
+
+# ── Histórico del BCE y estado (PENDIENTE 77, docs/PRESUPUESTOS_Y_DIVISAS.md) ─────────────────────
+
+#: Filas por INSERT al cargar el histórico.
+LOTE_HISTORICO = 2000
+
+
+def _cubos_por_dia(root) -> list[tuple[date, list[tuple[str, float]]]]:
+    """[(día, [(moneda, tipo EUR→moneda)])] de un XML del BCE (diario o histórico); sin cotizaciones no válidas."""
+    salida = []
+    for cubo in root.iter(f"{{{ECB_NS}}}Cube"):
+        dia = cubo.attrib.get("time")
+        if not dia:
+            continue
+        pares = []
+        for c in cubo.findall(f"{{{ECB_NS}}}Cube"):
+            try:
+                valor = float(c.attrib.get("rate", ""))
+            except ValueError:
+                continue
+            moneda = c.attrib.get("currency", "").upper()
+            if moneda and valor > 0:
+                pares.append((moneda, valor))
+        salida.append((date.fromisoformat(dia), pares))
+    return salida
+
+
+def _desde_por_defecto(db: Session) -> Optional[date]:
+    from app.services.settings_service import get_runtime_str
+    valor = (get_runtime_str(db, "EXCHANGE_RATES_HISTORY_FROM") or "").strip()
+    try:
+        return date.fromisoformat(valor) if valor else None
+    except ValueError:
+        logger.warning("EXCHANGE_RATES_HISTORY_FROM no es una fecha: %r", valor)
+        return None
+
+
+def _ya_cargados(db: Session, desde: Optional[date]) -> set:
+    q = solo_de(db.query(ExchangeRate.from_currency, ExchangeRate.to_currency, ExchangeRate.effective_date), None)
+    q = q.filter((ExchangeRate.from_currency == "EUR") | (ExchangeRate.to_currency == "EUR"))
+    if desde:
+        q = q.filter(ExchangeRate.effective_date >= desde)
+    return {(f, t, d) for f, t, d in q.all()}
+
+
+def _filas_nuevas(dias, existentes: set) -> list[dict]:
+    """Las filas globales EUR→moneda y moneda→EUR (y EUR→EUR) que aún no están."""
+    import uuid
+    filas = []
+    for dia, pares in dias:
+        for de, a, valor in [("EUR", "EUR", 1.0)] + [p for m, v in pares for p in (("EUR", m, v), (m, "EUR", 1.0 / v))]:
+            if (de, a, dia) not in existentes:
+                filas.append({"id": str(uuid.uuid4()), "organization_id": None, "from_currency": de, "to_currency": a,
+                              "rate": valor, "effective_date": dia, "source": "ecb"})
+    return filas
+
+
+def cargar_historico_bce(db: Session, desde: Optional[str] = None) -> dict:
+    """Carga el histórico del BCE (`TIPOS_BCE_HISTORICO_URL`, gratuito, desde 1999) en los tipos globales.
+
+    Idempotente: solo inserta los días y pares que faltan (los que ya están no se tocan, tampoco los de la
+    empresa). `desde` (AAAA-MM-DD) o `EXCHANGE_RATES_HISTORY_FROM` acotan el primer día. Devuelve
+    `{"ok", "dias", "insertados", "desde", "hasta"}`; un fallo de descarga, `{"ok": False, "error"}`."""
+    from app.core.config import settings
+    from app.core.reintentos_http import con_reintentos
+    from app.services.settings_service import outbound_http_timeout
+    primero = date.fromisoformat(desde) if desde else _desde_por_defecto(db)
+    try:
+        with httpx.Client(timeout=outbound_http_timeout(db, default=60.0)) as client:
+            resp = con_reintentos(lambda: client.get(settings.TIPOS_BCE_HISTORICO_URL), que="BCE histórico")
+            resp.raise_for_status()
+        dias = [d for d in _cubos_por_dia(_xml_fromstring(resp.content)) if not primero or d[0] >= primero]  # noqa: S314
+    except Exception as exc:
+        logger.error("Histórico del BCE: %s", exc)
+        return {"ok": False, "error": type(exc).__name__, "source": "ecb"}
+    if not dias:
+        return {"ok": False, "error": "sin_datos", "source": "ecb"}
+    with _escritura_de_tipos_publicos(db):
+        filas = _filas_nuevas(dias, _ya_cargados(db, primero or min(d for d, _ in dias)))
+        for i in range(0, len(filas), LOTE_HISTORICO):
+            db.execute(ExchangeRate.__table__.insert(), filas[i:i + LOTE_HISTORICO])
+        db.commit()
+    logger.info("Histórico del BCE: %d filas nuevas en %d días", len(filas), len(dias))
+    return {"ok": True, "source": "ecb", "dias": len(dias), "insertados": len(filas),
+            "desde": str(min(d for d, _ in dias)), "hasta": str(max(d for d, _ in dias))}
+
+
+def estado(db: Session) -> dict:
+    """Estado de los tipos de cambio para Configuración → Divisas y el aviso de tipos antiguos.
+
+    Última fecha publicada por el BCE (tipos globales), cuándo se escribió, primera fecha, monedas,
+    filas, si la actualización automática está activa y si los tipos son antiguos (más de
+    `EXCHANGE_RATES_STALE_DAYS` días)."""
+    from sqlalchemy import func as f
+
+    from app.services.settings_service import get_runtime_bool, get_runtime_int
+    globales = solo_de(db.query(ExchangeRate), None).filter(ExchangeRate.source == "ecb")
+    ultima, primera, escrita, filas = globales.with_entities(
+        f.max(ExchangeRate.effective_date), f.min(ExchangeRate.effective_date), f.max(ExchangeRate.created_at),
+        f.count(ExchangeRate.id)).one()
+    monedas = (globales.filter(ExchangeRate.from_currency == "EUR", ExchangeRate.effective_date == ultima)
+               .with_entities(f.count(ExchangeRate.id)).scalar() if ultima else 0)
+    limite = int(get_runtime_int(db, "EXCHANGE_RATES_STALE_DAYS", default=5) or 0)
+    dias = (timeutil.today() - ultima).days if ultima else None
+    return {"ultima_fecha": str(ultima) if ultima else None, "primera_fecha": str(primera) if primera else None,
+            "actualizado_en": escrita.isoformat() if escrita else None, "filas": int(filas or 0),
+            "monedas": int(monedas or 0), "dias_sin_actualizar": dias, "dias_aviso": limite,
+            "antiguos": ultima is None or (limite > 0 and dias is not None and dias > limite),
+            "actualizacion_automatica": bool(get_runtime_bool(db, "EXCHANGE_RATES_AUTO_UPDATE", default=False))}
+
+
+def buscar(db: Session, q: str = "", pagina: int = 1, por_pagina: int = 50) -> dict:
+    """Tabla de tipos con buscador (código de moneda o fecha AAAA-MM-DD), la más reciente primero."""
+    consulta = db.query(ExchangeRate)
+    texto = (q or "").strip().upper()
+    if len(texto) == 10 and texto[4] == "-":
+        try:
+            consulta = consulta.filter(ExchangeRate.effective_date == date.fromisoformat(texto))
+        except ValueError:
+            pass
+    elif texto:
+        consulta = consulta.filter((ExchangeRate.from_currency.like(f"%{texto}%"))
+                                   | (ExchangeRate.to_currency.like(f"%{texto}%")))
+    total = consulta.count()
+    filas = (consulta.order_by(ExchangeRate.effective_date.desc(), PROPIOS_PRIMERO, ExchangeRate.from_currency,
+                               ExchangeRate.to_currency)
+             .offset((max(pagina, 1) - 1) * por_pagina).limit(por_pagina).all())
+    return {"total": total, "pagina": max(pagina, 1), "por_pagina": por_pagina,
+            "items": [{"clave": r.id, "de": r.from_currency, "a": r.to_currency, "tipo": float(r.rate),
+                       "fecha": str(r.effective_date), "origen": r.source or "manual",
+                       "propio": r.organization_id is not None} for r in filas]}

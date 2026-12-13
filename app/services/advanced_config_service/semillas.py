@@ -23,6 +23,9 @@ DEFAULT_ALERT_CONFIGS = [
     # D-32 (01-12-2026): semáforo único del proyecto (`riesgo_de_proyecto`) en el nivel N o peor
     # (1 bajo, 2 medio, 3 alto, 4 crítico). Crítico sale siempre con gravedad crítica.
     ("project_risk", "Riesgo de proyecto", "Semáforo único del proyecto (estado actual y previsión) en el nivel N o peor: 1 bajo, 2 medio, 3 alto, 4 crítico", 3, "level", True, True, False, False, "warning"),
+    # PENDIENTE 75 (docs/FDE.md §3): salud de la cuenta FDE en rojo (por debajo de `FDE_SALUD_ROJO_POR_DEBAJO`; el
+    # umbral de aquí no se usa: el semáforo es el de Ajustes › Umbrales).
+    ("fde_account_red", "Cuenta FDE en rojo", "La salud de una cuenta FDE pasa a rojo: aviso al FDE líder y a su responsable", 45, "score", False, False, False, False, "critical"),
     ("no_imputation", "Sin imputaciones", "Recurso sin imputar durante N días laborables", 2, "days", False, False, True, True, "info"),
     ("task_blocked", "Tarea bloqueada", "Tarea bloqueada durante más de N días", 2, "days", False, True, False, False, "warning"),
     ("hours_deviation", "Desviación de horas", "Tarea supera el % de horas estimadas", 50, "%", False, True, False, False, "warning"),
@@ -42,6 +45,7 @@ DEFAULT_MODULES = [
     "dashboard", "projects", "tasks", "imputations", "timesheets", "resources",
     "capacity", "profitability", "pipeline", "contracts", "risks", "changes",
     "deliverables", "skills", "absences", "reports", "alerts", "exports", "settings",
+    "fde",  # PENDIENTE 75 (docs/FDE.md)
 ]
 
 # Los mismos modulos que aplica `app/core/modulos.py`.

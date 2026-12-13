@@ -78,6 +78,8 @@ class PartidaIn(BaseModel):
     unidades: Optional[float] = Field(None, ge=0)
     precio_unitario: Optional[float] = Field(None, ge=0)
     recurrencia: Optional[str] = Field(None, pattern="^(unica|mensual|trimestral|anual)$", max_length=largo_de_columna("budget_lines.recurrencia"))
+    # PENDIENTE 77: moneda del precio (vacío: la del presupuesto); cada mes, al tipo de ese mes.
+    moneda: Optional[str] = Field(None, pattern="^[A-Za-z]{3}$", max_length=3)
     mes_desde: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_lines.mes_desde"))
     mes_hasta: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_lines.mes_hasta"))
     dedicacion_pct: Optional[float] = Field(None, gt=0, le=100)

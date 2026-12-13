@@ -2,11 +2,7 @@
    16-11-2026: fuera los campos grises, el botón crudo y las filas cebreadas
    en línea; leyenda y tabla con tokens del tema. */
 
-.raci-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-3); }
-.raci-grid-2 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-3); }
-@media (width <= 560px) {
-  .raci-grid, .raci-grid-2 { grid-template-columns: minmax(0, 1fr); }
-}
+
 .raci-acciones-ficha { display: flex; justify-content: flex-end; }
 
 /* ── Leyenda ─────────────────────────────────────────────────────────────── */

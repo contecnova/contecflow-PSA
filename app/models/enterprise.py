@@ -510,6 +510,8 @@ class SubcontractorInvoice(Base):
     # quien la registra no la aprueba ni la paga).
     approved_by      = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     approved_at      = Column(DateTime(timezone=True), nullable=True)
+    # PENDIENTE 74 (migración 350): lo pagado (suma de `pagos`); al cubrir el total pasa a «paid».
+    importe_pagado   = Column(Money, nullable=False, default=0, server_default="0")
 
     subcontractor = relationship("Subcontractor")
     assignment    = relationship("SubcontractorAssignment")

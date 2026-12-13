@@ -132,10 +132,8 @@ export function TicketEditModal({ ticket, onClose, onSaved }: { ticket: TicketSh
   const set = (k: string) => (e: { target: { value: string } }) => setForm(f => ({ ...f, [k]: e.target.value }))
   return (
     <Modal open title={`${t('common.edit')} ${ticket.number}`} onClose={onClose} size="lg">
-      <div className="tkd-edit-grid">
-        <div className="u-col-full">
-          <Input label={<>{t('service_desk.ticket_title')}*</>} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />
-        </div>
+      <div className="ui-rejilla-campos tkd-edit-grid">
+        <Input className="ui-rejilla-campos__ancho" label={<>{t('service_desk.ticket_title')}*</>} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />
         <Select label={t('service_desk.ticket_type')} placeholder={false} id={`${idCampo}-2`} value={form.ticket_type} onChange={set('ticket_type')}>
             {[['incident', t('service_desk.type_incident')], ['service_request', t('service_desk.type_service_request')],
               ['change', t('service_desk.type_change')], ['problem', t('service_desk.type_problem')], ['question', t('service_desk.type_question')]
@@ -163,13 +161,9 @@ export function TicketEditModal({ ticket, onClose, onSaved }: { ticket: TicketSh
           <AIInlineEditor inputId={`${idCampo}-desc`} value={form.description} onChange={(val: string) => set('description')({ target: { value: val } })} rows={5} className="campo-form tkd-vertical" />
         </div>
         {ESTADOS_TICKET_RESUELTOS.includes(form.status) && (
-          <div className="u-col-full">
-            <Textarea label={t('service_desk.edit_resolution')} id={`${idCampo}-7`} value={form.resolution} onChange={set('resolution')} rows={3} />
-          </div>
+          <Textarea className="ui-rejilla-campos__ancho" label={t('service_desk.edit_resolution')} id={`${idCampo}-7`} value={form.resolution} onChange={set('resolution')} rows={3} />
         )}
-        <div className="u-col-full">
-          <Input label={t('service_desk.edit_tags')} id={`${idCampo}-8`} value={form.tags} onChange={set('tags')} />
-        </div>
+        <Input className="ui-rejilla-campos__ancho" label={t('service_desk.edit_tags')} id={`${idCampo}-8`} value={form.tags} onChange={set('tags')} />
         <div className="tkd-full-actions">
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => {
@@ -189,9 +183,7 @@ export function TicketEditModal({ ticket, onClose, onSaved }: { ticket: TicketSh
             {t('common.save')}
           </Button>
         </div>
-        <div className="u-col-full">
-          <Textarea label={t('ticketdetail.campos_dinamicos_json')} id={`${idCampo}-9`} value={dynamicFieldsText} onChange={e => setDynamicFieldsText(e.target.value)} rows={6} inputClassName="tkd-input--mono ds-campo-codigo" />
-        </div>
+        <Textarea className="ui-rejilla-campos__ancho" label={t('ticketdetail.campos_dinamicos_json')} id={`${idCampo}-9`} value={dynamicFieldsText} onChange={e => setDynamicFieldsText(e.target.value)} rows={6} inputClassName="tkd-input--mono ds-campo-codigo" />
       </div>
     </Modal>
   )

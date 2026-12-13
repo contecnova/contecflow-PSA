@@ -306,7 +306,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
         <Modal open title={traducir('clientstabs.responder_a', { titulo: responding.title })} onClose={() => setResponding(null)}>
           <div className="u-stack-14">
             <Textarea label={traducir('clients.respuesta_analisis')} value={responseForm.pm_response} onChange={e => setResponseForm(f => ({ ...f, pm_response: e.target.value }))} rows={3} placeholder={traducir('clients.respuesta_del_equipo_2')} aria-label={traducir('clients.respuesta_del_equipo_2')} />
-            <div className="clpata-grid-2">
+            <div className="ui-rejilla-campos">
               <Input label={traducir('clientstabs.horas_estimadas')} id={`${idCampo}-horas`} type="number" value={responseForm.estimated_hours} onChange={e => setResponseForm(f => ({ ...f, estimated_hours: e.target.value }))} placeholder={traducir('clientstabs.horas')} />
               <Input label={<>{traducir('clientstabs.coste_estimado')}({fmtMoneda.simbolo})</>} id={`${idCampo}-coste`} type="number" value={responseForm.estimated_cost} onChange={e => setResponseForm(f => ({ ...f, estimated_cost: e.target.value }))} placeholder={traducir('clientstabs.coste')} />
               <Input label={traducir('clientstabs.semanas_entrega')} id={`${idCampo}-semanas`} type="number" value={responseForm.estimated_delivery_weeks} onChange={e => setResponseForm(f => ({ ...f, estimated_delivery_weeks: e.target.value }))} placeholder={traducir('clientstabs.semanas')} />

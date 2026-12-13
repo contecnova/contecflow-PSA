@@ -94,7 +94,7 @@ copias y actualización. Necesita Docker Desktop (en Windows, si falta, el setup
 
 ```bash
 ./setup.sh install     # Linux / macOS (o Git Bash): controles, construye y arranca; base vacía: pregunta demo/clean
-./setup.sh demo        # igual, con datos de demostración
+./setup.sh demo        # base NUEVA desde cero (copia previa de la actual) + demo de 10 años
 ./setup.sh clean       # igual, con base vacía salvo el usuario admin
 ./setup.sh start       # arranques siguientes (conserva la base)
 ./setup.sh stop        # para los contenedores (conserva los datos)
@@ -171,7 +171,7 @@ contecflow es una plataforma **PSA + ITSM multiempresa**: una sola instalación 
 ```
 
 - **Planificador**: Celery beat (recomendado y el que usan los scripts y Docker) o APScheduler dentro del proceso de la API (`ENABLE_APSCHEDULER=1`, valor por defecto del código), que replica el mismo calendario. Nunca los dos ([13.3](#133-planificador-celery-beat-o-apscheduler)).
-- **Ficheros**: con `AWS_ACCESS_KEY` y `AWS_SECRET_KEY` van a S3 (en Docker, el servicio `s3`, versitygw); si no, a `uploads/` (`UPLOAD_DIR`).
+- **Ficheros**: con `AWS_ACCESS_KEY` y `AWS_SECRET_KEY` van a S3 (en Docker, el servicio `s3`, versitygw); si no, a `uploads/` (`UPLOAD_DIR`). Todo fichero pasa por `app/services/s3_service.py` con URL firmada. El respaldo local tiene límite por fichero y tipo y una cuota total (`ALMACEN_LOCAL_CUOTA_MB`, `ALMACEN_LOCAL_AVISO_PCT`, `ALMACEN_LOCAL_MAX_MB_POR_TIPO`): Configuración › Almacenamiento avisa de que se usa disco local y, lleno, se rechaza con `almacen_local_lleno`; `setup migrar-almacen-s3` lo pasa a S3 (PENDIENTE 76).
 - **IA**: `PROVIDER_CATALOG` (`app/services/ai_provider_service/catalogo.py`) declara 8 proveedores: `anthropic`, `openai`, `gemini`, `deepseek`, `groq`, `mistral`, `ollama` y `azure`.
 - **Almacén analítico**: un fichero DuckDB por empresa (`ANALITICA_ALMACEN_DIR`) que carga cada hora la tarea `analitica-carga-almacen` del motor analítico; el OLAP compartido entre empresas y su carga nocturna se retiraron el 29-11-2026 ([§33.10](#3310-motor-analítico-preguntar-a-los-datos-métricas-y-capa-semántica)).
 
@@ -277,6 +277,7 @@ Todos los puertos de Docker se publican solo en `127.0.0.1`.
 | `docker-clean` | Para Docker y borra los volúmenes **regenerables**; conserva PostgreSQL y S3. Solo en desarrollo o pruebas (`docker_stack.py limpiar`) |
 | `backup` | Copia local de la base (SQLite o PostgreSQL) y de `uploads/` en `backups/`, con verificación ([10.2](#102-scriptsbackupsh)) |
 | `restore <carpeta>` | Verifica la copia, para la app, guarda una copia de lo actual y restaura (pide confirmación; [10.4](#104-restaurar)) |
+| `migrar-almacen-s3 [--simular\|--sin-borrar\|--limite N\|--prefijos a,b]` | Pasa los ficheros del respaldo local (`uploads/`) al S3/MinIO de la plataforma con la misma clave: idempotente y reanudable, comprueba el SHA-256 releyendo de S3, olvida las URL firmadas guardadas y borra lo local solo tras verificar; con el stack Docker arrancado corre dentro de `contecflow-api` (`scripts/migrar_almacen_a_s3.py`, [docs/ALMACENAMIENTO.md](docs/ALMACENAMIENTO.md)) |
 | `test-postgres [args]` | Tests contra un PostgreSQL efímero en Docker ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
 | `cobertura [--solo backend\|frontend] [args]` | Informes de cobertura en `cobertura/`, sin umbrales ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
 | `lint-css` | stylelint sobre `frontend/src` ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
@@ -297,7 +298,8 @@ Variables que leen los dos lanzadores: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND
    - **`scripts/preparar_local.py base --rehacer-vacia`**: con SQLite, `PRAGMA quick_check` (si falla, quita `-wal`/`-shm` y repite; si sigue mal, se para) y, si la base no tiene usuarios, la rehace desde cero; migra con `scripts/migrar.py` (base vacía: esquema de los modelos + `stamp`; con datos: `upgrade head` con copia previa si hay migraciones destructivas, [5.4](#54-copia-automática-antes-de-migrar)), comprueba el esquema real con `scripts/comprobar_esquema.py` (si falla, **se para**), prepara el rol de aplicación sin privilegios con PostgreSQL (`scripts/rol_de_aplicacion.py`, [5.2](#52-rol-de-aplicación-y-rls)) y dice el estado de pgvector.
    - `sync_demo_passwords` (ver [3.9](#39-primer-acceso-y-usuarios-demo)).
 2. **`[PASO 2/3] Configurando frontend`**: instala Node si falta (avisa por debajo de 18) y ejecuta `npm install --no-fund --no-audit --prefer-offline --legacy-peer-deps` en `frontend/` solo si cambió `package.json` (huella en `node_modules/.pkg_hash`) o falta Vite.
-3. **Datos**: `demo` → `python -m app.db.seed`; `clean` → `python scripts/reset_to_admin_only.py`; `install` pregunta. Ambos se niegan (salida 2) si `ENVIRONMENT` no es `development`, `dev`, `local`, `test`, `testing` o `demo`. `update` no llega aquí: termina tras el paso 2.
+3. **Datos**: `demo` → `python -m app.db.seed` (siembra base y, al final, la **historia de 10 años**, ver
+   [«Datos de demostración»](#datos-de-demostración-10-años-de-uso)); `clean` → `python scripts/reset_to_admin_only.py`; `install` pregunta. Ambos se niegan (salida 2) si `ENVIRONMENT` no es `development`, `dev`, `local`, `test`, `testing` o `demo`. `update` no llega aquí: termina tras el paso 2.
 4. **`[PASO 3/3] Arrancando servicios`** (también lo hace `start`, que antes aplica `preparar_local.py base` sin rehacer nada):
    - Si falta el entorno virtual o el frontend, los prepara.
    - `sync_demo_passwords` y **modo de las tareas programadas** (`scripts/modo_tareas.py`): busca un Redis que responda — el de `REDIS_URL`, uno local en 6379 o el de Docker en `CF_REDIS_PORT` (6381) con `REDIS_PASSWORD` — y, si el `.env` no tenía `REDIS_URL`, escribe el que respondió. Con Redis: modo **celery**. Sin Redis: modo **integrado**, con un recuadro `[WARN]`, y no se lanzan procesos que fallarían. `CONTECFLOW_TAREAS=celery|integrado` lo fuerza.
@@ -309,6 +311,32 @@ Variables que leen los dos lanzadores: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND
 5. **`stop`**: para worker, beat, API y web y lo que quede en los dos puertos; si hay contenedores de Contecflow en marcha, lo recuerda (`preparar_local.py aviso-docker`), sin pararlos.
 
 Para abrir la API a la red local: `BACKEND_HOST=0.0.0.0 ./setup.sh start` o `set BACKEND_HOST=0.0.0.0` antes de `setup.bat start`.
+
+#### Datos de demostración (10 años de uso)
+
+`demo` siembra la base (`app/db/seed_parts/*`) y después la **historia** (`app/db/seed_parts/historia/`, contrato en su
+`LEEME.md`): la empresa demo como si llevase 10 años en uso, con datos ficticios y reproducibles (semilla fija). Medido
+el 13-12-2026 en PostgreSQL de Docker (este equipo): **~4 min** la siembra completa (233 s; más ~3 min de migraciones
+en una base vacía), **~789.000 filas** en 599 tablas: 324.000 imputaciones, 52.000 partes de horas, 26.000 solicitudes
+de aprobación con 43.000 pasos y 42.000 decisiones, 39.000 tareas en épicas y sprints, 23.000 eventos de ausencia,
+7.800 ausencias, 6.200 gastos, miles de tickets, comentarios, documentos y mensajes; 185 personas activas con
+jerarquía, 352 proyectos y 133 clientes. Ninguna tabla con menos de 10 filas salvo 11 exentas con motivo (cachés,
+colas, llaveros), ninguna persona activa con la bandeja, sus solicitudes, imputaciones, ausencias, tareas o avisos
+vacíos, ningún proyecto sin miembros, épicas, tareas, sprints (si es ágil), hitos, riesgos, documentos, imputaciones
+o aprobaciones, ningún cliente sin contactos, contratos, facturas, tickets o documentos, y todos los tipos de
+aprobación, flujo del BPM y disparador de automatización con instancias. Lo que se siembra con efectos fuera (SSO,
+integraciones, webhooks, políticas, retención) queda **desactivado**. Service desk, conocimiento, CMDB, colaboración
+y ML/BI llevan datos propios (`p63`-`p67`, ~517.000 filas, ~4 min): 13.600 tickets con conversación, SLA, CSAT,
+problemas y cambios con CAB; wikis, KB, cuaderno y documentos (500 con fichero real ligero en el almacén); 1.200 CIs
+con dependencias, software y vulnerabilidades; chat, portal, reuniones, NPS, auditorías y OKR; y modelo de sobrecoste
+entrenado, predicciones y series de 10 años con anomalías etiquetadas (`tags`/`raw_event` = `anomalia:<clave>`) para
+que cada pantalla de ML y BI tenga qué enseñar. Además (PENDIENTE 77): `p12_tipos_bce` activa la actualización
+automática de los tipos del BCE y carga su histórico (~160.000 tipos, ~24 s, necesita red) y `p80_proyecto_contecflow`
+siembra el proyecto **«Contecflow · plataforma PSA a medida»** (PRJ-CFLOW, ~5.800 filas, ~11 s) sacado del historial
+real del repositorio, con su presupuesto de IA y herramientas, UAT, PIR y wiki (docs/PRESUPUESTOS_Y_DIVISAS.md). Repetirlo no duplica (cada módulo deja su
+entrada `SEED_HISTORIA` en la auditoría). Comprobarlo: `python scripts/medir_siembra_demo.py` (sale con 1 si algo
+queda vacío). Solo la base: `python -m app.db.seed --sin-historia`; solo la historia:
+`python -m app.db.seed_parts.historia [módulo…] [--forzar]`.
 
 ### 3.3 Lo que cambia por sistema
 

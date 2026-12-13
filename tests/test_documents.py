@@ -54,6 +54,22 @@ def test_list_documents(db: Session, doc_client):
     assert len(items) >= 1
 
 
+def test_list_documents_sin_estado_de_aprobacion(db: Session, doc_client):
+    """13-12-2026: un documento que no pide aprobación puede tener el estado vacío; el listado daba 500."""
+    from app.models.documents import Document
+    client, token = doc_client
+    headers = {"Authorization": f"Bearer {token}"}
+    did = client.post("/api/v1/documents", json={"title": "Sin aprobación", "category": "proposal"},
+                      headers=headers).json()["data"]["id"]
+    db.query(Document).filter(Document.id == did).update({"approval_status": None})
+    db.commit()
+    response = client.get("/api/v1/documents", headers=headers)
+    assert response.status_code == 200
+    body = response.json()
+    items = body if isinstance(body, list) else body.get("items", [])
+    assert any(i["id"] == did and i["approval_status"] is None for i in items)
+
+
 def test_get_document(db: Session, doc_client):
     """Test getting document detail."""
     client, token = doc_client

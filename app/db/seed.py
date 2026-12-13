@@ -35,6 +35,9 @@ from app.db.seed_parts.chats_demo import seed_chats_demo  # 24-11-2026: chats de
 if __name__ == "__main__":
     from app.core.entorno import exigir_entorno_no_productivo
     exigir_entorno_no_productivo("Sembrar los datos de demostración")
+    # La siembra no encola: con el Redis caído cada `encolar` esperaba los reintentos.
+    from app.core.segundo_plano import ejecutar_sin_cola
+    ejecutar_sin_cola()
     # ── La consola de Windows no habla UTF-8, y el sembrado sí ───────────────
     #
     # Auditoría 2026-09. `python -m app.db.seed` reventaba en Windows con
@@ -79,3 +82,10 @@ if __name__ == "__main__":
     # 24-11-2026: conversaciones de ejemplo en el chat interno y los tres chats del
     # portal (idempotente; docs/portal/CHAT_DEL_PORTAL.md §12).
     seed_chats_demo()
+    # 13-12-2026: la demo «con 10 años de uso» (app/db/seed_parts/historia/LEEME.md):
+    # volumen por dominios y relleno hasta 10 filas en cada tabla. Idempotente por
+    # módulo. `--sin-historia` la omite (solo la siembra base, p. ej. para depurarla).
+    if "--sin-historia" not in sys.argv:
+        print("\n── Historia de la demo (10 años) ──")
+        from app.db.seed_parts.historia import sembrar_historia
+        sembrar_historia()

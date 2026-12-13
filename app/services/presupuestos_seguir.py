@@ -166,11 +166,14 @@ def comprometido_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
     # personas con cargo al proyecto), reparte el contrato entre sus licencias sin
     # contarlo dos veces y no cuenta un mes que ya tiene factura pagada con un gasto
     # (ese mes ya es real).
-    from app.services.alm_costes import comprometido_por_mes
+    # PENDIENTE 77: cada licencia en su partida (una suscripción de IA, en `ia`); las demás, en `tipo_alm`.
+    from app.services.alm_costes import por_mes_y_partida
+    validos = set(tipos(db, b.organization_id))
     meses = _meses_restantes(b, None, None)
-    for m, importe in comprometido_por_mes(db, meses, project_id=proyecto, cost_center_ids=centros,
-                                           moneda=getattr(b, "moneda", None)).items():
-        _sumar(salida, m, tipo_alm, importe)
+    for m, por_tipo in por_mes_y_partida(db, meses, project_id=proyecto, cost_center_ids=centros,
+                                         moneda=b.currency or None, partida_por_defecto=tipo_alm).items():
+        for tipo, importe in por_tipo.items():
+            _sumar(salida, m, tipo if tipo in validos else tipo_alm, importe)
     return salida
 
 
@@ -196,7 +199,16 @@ def prevision(b: Budget) -> dict:
         return {}
 
 
-def prevision_por_mes(b: Budget, meses: list[str], plan: dict, real: dict, cerrados: set) -> dict[str, dict[str, float]]:
+def metodos_por_defecto(db: Session, org) -> dict[str, str]:
+    """{tipo: método} de previsión por defecto (PENDIENTE 77): la IA, al ritmo de su consumo real
+    (`BUDGET_AI_FORECAST_METHOD`); el de cada presupuesto manda."""
+    metodo = _aj(db, "BUDGET_AI_FORECAST_METHOD", org).strip()
+    tipo = _aj(db, "BUDGET_AI_LINE_TYPE", org).strip()
+    return {tipo: metodo} if tipo and metodo in METODOS else {}
+
+
+def prevision_por_mes(b: Budget, meses: list[str], plan: dict, real: dict, cerrados: set,
+                      por_defecto: Optional[dict] = None) -> dict[str, dict[str, float]]:
     """{mes: {tipo: importe}}: real en los meses pasados o cerrados; previsto (por su método) en el resto."""
     actual = mes_actual()
     pasados = [m for m in meses if m < actual or m in cerrados]
@@ -204,7 +216,7 @@ def prevision_por_mes(b: Budget, meses: list[str], plan: dict, real: dict, cerra
     config = prevision(b)
     salida: dict[str, dict[str, float]] = {}
     for t in tipos:
-        metodo = (config.get(t) or {}).get("metodo", "plan")
+        metodo = (config.get(t) or {}).get("metodo") or (por_defecto or {}).get(t, "plan")
         manual = (config.get(t) or {}).get("meses") or {}
         ritmo = (round(sum(real.get(m, {}).get(t, 0.0) for m in pasados) / len(pasados), 2) if pasados else 0.0)
         for m in meses:
@@ -327,7 +339,7 @@ def seguimiento(db: Session, b: Budget) -> dict:
     """Plan, real (congelado en los meses cerrados), comprometido, disponible y previsión."""
     meses, plan, real, cerrados = _informe_base(db, b)
     comp = comprometido_mensual(db, b)
-    prev = prevision_por_mes(b, meses, plan, real, cerrados)
+    prev = prevision_por_mes(b, meses, plan, real, cerrados, metodos_por_defecto(db, b.organization_id))
     tipos = sorted({t for d in list(plan.values()) + list(real.values()) + list(comp.values()) for t in d})
     por_tipo = []
     for t in tipos:
@@ -435,7 +447,7 @@ def exportar_csv(db: Session, b: Budget) -> str:
     """Una fila por mes y tipo: plan, real, comprometido, previsión."""
     meses, plan, real, cerrados = _informe_base(db, b)
     comp = comprometido_mensual(db, b)
-    prev = prevision_por_mes(b, meses, plan, real, cerrados)
+    prev = prevision_por_mes(b, meses, plan, real, cerrados, metodos_por_defecto(db, b.organization_id))
     tipos = sorted({t for d in list(plan.values()) + list(real.values()) + list(comp.values()) for t in d})
     filas = []
     for m in meses:

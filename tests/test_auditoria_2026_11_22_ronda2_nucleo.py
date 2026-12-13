@@ -85,7 +85,7 @@ def test_las_capacidades_de_guarda_no_tienen_modulo_y_sus_roles_existen():
 def test_el_frontend_conoce_todas_las_capacidades():
     from app.core.capacidades import CAPACIDADES
     ts = (RAIZ / "frontend" / "src" / "permisos" / "capacidades.ts").read_text(encoding="utf-8")
-    lista = set(re.findall(r"'([a-z_]+\.[a-z_]+)'", ts[:ts.index("] as const")]))
+    lista = set(re.findall(r"'([a-z_]+(?:\.[a-z_]+)+)'", ts[:ts.index("] as const")]))  # portal.alertas.*
     assert lista == set(CAPACIDADES), (sorted(set(CAPACIDADES) - lista), sorted(lista - set(CAPACIDADES)))
 
 

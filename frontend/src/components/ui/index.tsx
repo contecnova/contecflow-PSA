@@ -172,11 +172,13 @@ interface LoadBarProps {
   height?: number
   /** Etiqueta accesible; sin ella se anuncia el porcentaje. */
   label?: string
+  /** `carga` (por defecto): verde, ámbar al 85 % y rojo al pasarse. `avance`: más es mejor, siempre en el color de acento. */
+  modo?: 'carga' | 'avance'
 }
 
-export function LoadBar({ value, max = 100, height = 5, label }: LoadBarProps) {
+export function LoadBar({ value, max = 100, height = 5, label, modo = 'carga' }: LoadBarProps) {
   const pct   = Math.min((value / max) * 100, 100)
-  const color = value > max ? 'var(--danger)' : value / max > 0.85 ? 'var(--warning)' : 'var(--success)'
+  const color = modo === 'avance' ? 'var(--accent)' : value > max ? 'var(--danger)' : value / max > 0.85 ? 'var(--warning)' : 'var(--success)'
   return (
     <div className="uiinde-box-14 ui-index-e2" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}
       aria-label={label || `${Math.round(pct)}%`}
@@ -692,6 +694,10 @@ export function Select({ label, value, onChange, options = [], children, classNa
   const t = useTextoUi()
   const { base, idHint, idError, describedBy } = useIdsDeCampo(id, hint, error)
   const vacio = value === undefined || value === null || value === ''
+  // 13-12-2026: si `options` ya trae su opción vacía («Por defecto», «Sin clasificación», «Todos»…) ESA es el estado
+  // vacío: el «Selecciona…» de más quedaba primero y era lo que se veía con el valor vacío (Clasificación).
+  const conVaciaPropia = options.some(o => o.value === '') || React.Children.toArray(children).some(c =>
+    React.isValidElement<{ value?: unknown }>(c) && c.type === 'option' && c.props.value === '')
   const control = (
     <select className={`uiinde-box-19 index-sx3 ui-index-e7 ${vacio ? 'ui-index-m9' : 'ui-index-m8'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
       {...resto}
@@ -703,7 +709,7 @@ export function Select({ label, value, onChange, options = [], children, classNa
       aria-describedby={[describedBy, ariaDescribedBy].filter(Boolean).join(' ') || undefined}
       style={{ ...(suelto ? style : null), '--ui-index-border': `1px solid ${error || ariaInvalid ? 'var(--danger-border)' : 'var(--surface-4)'}` } as CSSProperties}
     >
-      {placeholder !== false && <option value="">{placeholder ?? t('invoices.select')}</option>}
+      {placeholder !== false && !conVaciaPropia && <option value="">{placeholder ?? t('invoices.select')}</option>}
       {options.map(o => <option key={o.value} value={o.value} disabled={o.disabled || undefined}>{o.label}</option>)}
       {children}
     </select>

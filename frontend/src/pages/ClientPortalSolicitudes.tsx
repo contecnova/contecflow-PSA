@@ -103,7 +103,7 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
         <Modal open title={`${t('client_portal.fr_modal_title')}: ${responding.title}`} onClose={() => setResponding(null)}>
           <div className="u-stack-14">
             <Textarea label={<>{t('client_portal.fr_label_response')}*</>} id={`${idCampo}-1`} value={responseForm.pm_response} onChange={e => setResponseForm(f => ({ ...f, pm_response: e.target.value }))} rows={3} placeholder={t('client_portal.fr_response_placeholder')} />
-            <div className="cpp-grid-3">
+            <div className="ui-rejilla-campos">
               <Input label={t('client_portal.fr_label_hours')} id={`${idCampo}-2`} type="number" value={responseForm.estimated_hours} onChange={e => setResponseForm(f => ({ ...f, estimated_hours: e.target.value }))} placeholder={t('clientportalpage.ejemplo', { valor: 8 })} />
               <Input label={<>{t('client_portal.fr_label_cost')}({fmtMoneda.simbolo})</>} id={`${idCampo}-3`} type="number" value={responseForm.estimated_cost} onChange={e => setResponseForm(f => ({ ...f, estimated_cost: e.target.value }))} placeholder={t('clientportalpage.ejemplo', { valor: 1200 })} />
               <Input label={t('client_portal.fr_label_weeks')} id={`${idCampo}-4`} type="number" value={responseForm.estimated_delivery_weeks} onChange={e => setResponseForm(f => ({ ...f, estimated_delivery_weeks: e.target.value }))} placeholder={t('clientportalpage.ejemplo', { valor: 4 })} />

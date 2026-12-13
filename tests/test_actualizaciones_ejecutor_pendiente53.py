@@ -142,6 +142,7 @@ def entorno(tmp_path, monkeypatch):
         "ACTUALIZACIONES_ORIGEN": str(origen), "ACTUALIZACIONES_DIR": "backups/actualizaciones",
         "ACTUALIZACIONES_FIRMANTES": "versiones/firmantes_permitidos", "ACTUALIZACIONES_MODO": "local",
         "ACTUALIZACIONES_CMD_MIGRAR": f'"{sys.executable}" scripts/migrar.py',
+        "ACTUALIZACIONES_CMD_PARAR": f'"{sys.executable}" -c "pass"',
         "ACTUALIZACIONES_CMD_REINICIO": f'"{sys.executable}" -c "pass"',
         "ACTUALIZACIONES_URL_SALUD": f"http://127.0.0.1:{servidor.server_port}/health",
         "ACTUALIZACIONES_SALUD_INTENTOS": 2, "ACTUALIZACIONES_SALUD_ESPERA_S": 0, "ACTUALIZACIONES_TIMEOUT_S": 10,

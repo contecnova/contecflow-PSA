@@ -32,8 +32,12 @@ from app.core.config_groups.analitica_config import AnaliticaSettingsMixin
 from app.core.config_groups.conectores_config import ConectoresSettingsMixin
 from app.core.config_groups.actualizaciones_config import ActualizacionesSettingsMixin
 from app.core.config_groups.certificacion_config import CertificacionSettingsMixin
+from app.core.config_groups.portal_valor_config import PortalValorSettingsMixin
+from app.core.config_groups.portal_servicio_config import PortalServicioSettingsMixin
 
 __all__ = [
+    "PortalValorSettingsMixin",
+    "PortalServicioSettingsMixin",
     "ConectoresSettingsMixin",
     "ActualizacionesSettingsMixin",
     "CertificacionSettingsMixin",

@@ -3,7 +3,7 @@
 import enum
 import uuid
 from app.core.timeutil import utcnow
-from sqlalchemy import Column, Integer, String, Enum as SAEnum, DateTime, ForeignKey
+from sqlalchemy import Boolean, Column, Integer, String, Enum as SAEnum, DateTime, ForeignKey, false
 from sqlalchemy.orm import relationship
 from app.db.base import Base
 
@@ -47,6 +47,8 @@ class GitPullRequest(Base):
     status         = Column(SAEnum(PRStatus), default=PRStatus.open)
     merged_at      = Column(DateTime(timezone=True), nullable=True)
     closed_at      = Column(DateTime(timezone=True), nullable=True)
+    # PENDIENTE 75 (migración 313): «hecho solo para este cliente» (parche por cliente: deuda de fork, docs/FDE.md §5).
+    solo_para_cliente = Column(Boolean, nullable=False, default=False, server_default=false())
     created_at     = Column(DateTime(timezone=True), default=utcnow)
     updated_at     = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 

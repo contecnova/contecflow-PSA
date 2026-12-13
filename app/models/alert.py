@@ -19,6 +19,8 @@ class AlertType(str, enum.Enum):
     # D-32 (01-12-2026): el semáforo ÚNICO del proyecto (`riesgo_de_proyecto`, estado actual y previsión)
     # llega al nivel configurado por la empresa. Texto en `subtipo`: sin migración.
     project_risk = "project_risk"
+    # PENDIENTE 75 (docs/FDE.md §3): la salud de una cuenta FDE pasa a rojo (al FDE líder y a su responsable).
+    fde_account_red = "fde_account_red"
 
 
 class AlertSeverity(str, enum.Enum):

@@ -476,6 +476,8 @@ Detalle: [DESPLIEGUE.md «I»](DESPLIEGUE.md) y [BPM.md §16](BPM.md).
 - **Multitenant:** la versión es de la instalación; ninguna empresa la ve ni decide; lecturas de la cadena con
   `fila_de_plataforma`. `audit_tenant_isolation.py --strict`: 0 nuevas.
 - **BPM:** proceso nuevo `platform_update` (8 pasos, es/en/zh) en el módulo `plataforma`.
+- **13-12-2026 (integridad y disponibilidad):** la actualización para la aplicación antes de la copia previa y la
+  restauración en Docker se hace sobre una base nueva: la vuelta atrás no pierde datos ni deja restos de la migración.
 ## 7.6 Almacenamiento S3 por empresa (PENDIENTE 52, 09-12-2026; migración 284)
 
 Detalle: [ALMACENAMIENTO.md](ALMACENAMIENTO.md).
@@ -834,6 +836,147 @@ clave ajena llega más tarde). La 311 cierra las 31 diferencias reales de esquem
 - **RGPD y retención:** sin datos personales nuevos; misma retención que la ausencia (se borra con ella, `CASCADE`).
 - **Privilegios:** sin cambios.
 
+## 7.21 Demo con 10 años de uso (PENDIENTE 74, 13-12-2026; sin migración)
+
+- **Proceso:** ninguno nuevo. `setup demo` (`python -m app.db.seed`) siembra además la historia de 10 años
+  (`app/db/seed_parts/historia/`, contrato en su `LEEME.md`): módulos por dominio, completar huecos por proyecto,
+  cliente y persona (`p90_completar`) y relleno genérico de cada tabla (`zz_relleno`). Los flujos y aprobaciones de la
+  demo quedan con instancias de cada tipo registrado (medido por `scripts/medir_siembra_demo.py`).
+- **Auditoría:** una entrada `SEED_HISTORIA` por módulo en la cadena HMAC (`audit_logs`, recurso
+  `historia.<módulo>`, recuento por tabla): rastro de qué se sembró y cuándo, sin una entrada falsa por fila (como la
+  siembra base). Exentos del relleno, con motivo: llavero de cifrado, puntos de control de la cadena y permisos de
+  purga (inventarlos rompería la verificación o abriría la purga).
+- **RGPD y retención:** datos 100 % ficticios (nombres y empresas combinados de listas, correos `@example.com`), solo
+  fuera de producción (`exigir_entorno_no_productivo` en la siembra y en `sembrar_historia`). Políticas de retención,
+  retenciones legales y purgas sembradas **desactivadas** (no borran ni bloquean la historia).
+- **Privilegios:** sin rutas ni guardas nuevas. El relleno no crea superadministradores: las personas que inventa son
+  bajas antiguas, inactivas y sin contraseña; las elevaciones (PAM) van caducadas o rechazadas; SSO, claves de API,
+  OAuth, webhooks, integraciones, políticas ABAC y reglas SoD, sembradas apagadas o revocadas; las passkeys, exentas.
+- **Service desk, conocimiento, CMDB, colaboración y ML (`p63`-`p67`):** los eventos de ticket (bandeja de salida) se
+  siembran ya procesados (el trabajador no manda avisos ni webhooks); reglas de escalado y enrutado, bloqueos de
+  cambios, automatismos, proveedores de descubrimiento y planes de auditoría, **apagados**; ningún proveedor de IA
+  creado (IA agnóstica: el uso cita modelos del catálogo); nada con fecha futura. Los ficheros del gestor documental
+  van por `s3_service.file_storage` (almacén de la empresa), ligeros y ficticios. Las transcripciones de reuniones de
+  más de un año salen purgadas, como manda su retención.
+
+## 7.22 Contecflow para FDE (PENDIENTE 75, 13-12-2026; migración 313)
+
+Módulo `fde` (docs/FDE.md): el eje de la cuenta desplegada. Cinco procesos lineales nuevos en el catálogo BPM
+(`proyectos`), enlazados al módulo y a las capacidades `fde` en `app/core/procesos_de_modulo.py`:
+
+| Proceso | Control | Responsable |
+|---|---|---|
+| `fde_deployment_onboarding` (alta de despliegue) | credenciales solo como referencia al PAM (422 si parecen un secreto, también en URL y configuración); cada cambio de versión en la cadena (`DEPLOY`) o desde Git | FDE de la cuenta; gestión asigna |
+| `fde_value_tracking` (seguimiento de valor) | resultado con responsable del cliente y evidencia enlazada; foto mensual de salud en la cadena (`FDE_SALUD`); alerta `fde_account_red` al líder y a su responsable | FDE líder; responsable del líder |
+| `fde_data_onboarding` (incorporación de datos) | fases en orden (422 fuera de orden); la validación la firma un contacto del cliente; cada fase en la cadena (`PHASE`) | FDE; contacto del cliente firma |
+| `fde_field_to_product` (del campo al producto) | agrupar y decidir solo con `fde.gestionar`; aceptar enlaza una épica; parches por cliente medidos como deuda de fork | FDE propone; dirección/PM decide |
+| `fde_client_stay` (estancias en cliente) | sin solape por persona (409); solo la persona o gestión la cambian; gastos por el código de la estancia | FDE; gestión |
+
+- **Auditoría:** toda escritura en la cadena HMAC (`CREATE/UPDATE/DELETE`, `ASSIGN`, `DEPLOY`, `PHASE`, `FDE_SALUD`);
+  sin tablas de historial.
+- **RGPD y retención:** `estancias_en_cliente` (persona, fechas y lugar) es tipo de retención y bloqueo legal
+  (`app/db/bloqueo_legal.py`, desde `hasta`; bloqueo por estancia, persona o cliente); estancias y asignaciones salen
+  en la copia de «mis datos» por su `user_id` (`rgpd_cobertura`). El responsable del cliente es un `client_contacts`
+  (su retención, bloqueo y copia de siempre). Las credenciales nunca se guardan.
+- **Privilegios:** `fde.trabajo` (internos, solo sus cuentas: 403 `fde_sin_acceso_cuenta`) y `fde.gestionar`
+  (dirección y PM: asignaciones, necesidades, validar activos, preparar el perfil); el rol «FDE» y su menú, solo con
+  `org.administrar`. 25 rutas de escritura nuevas con guarda (`RUTAS_ESPERADAS` 1604 → 1629).
+
+## 7.23 La IA y las herramientas como coste; tipos de cambio del BCE (PENDIENTE 77, 13-12-2026; migración 320)
+
+Detalle: [PRESUPUESTOS_Y_DIVISAS.md](PRESUPUESTOS_Y_DIVISAS.md) y [BPM.md §24](BPM.md). Sin proceso nuevo: los pasos
+van en `budget_management` (`budgets`) y la actualización de divisas sigue en `SIN_PROCESO` con su rutina.
+
+| Control | Cómo se cumple |
+|---|---|
+| **Coste de IA controlado por proyecto** | `ai_usage_logs.project_id`/`task_id` (migración 320); el real de la partida `ia` es su suma al tipo de su día; lo no atribuido se reparte por horas (`BUDGET_AI_UNATTRIBUTED_RULE`) o no se reparte; el tope diario de gasto de IA (`AI_DAILY_BUDGET_USD`) sigue igual |
+| **Coste de herramientas controlado** | licencias, contratos y renting de ALM del ámbito: real en los meses pasados, comprometido en los que quedan, nunca dos veces un mes pagado con un gasto; cada licencia en su `partida_presupuesto` |
+| **Semáforo y previsión** | umbral `presupuesto` de Ajustes › Umbrales (una sola fuente); previsión de la IA al ritmo real |
+| **Tipos de cambio al día** | BCE diario (trabajo de las 16:30) e histórico; aviso si pasan `EXCHANGE_RATES_STALE_DAYS` días; cada conversión al tipo de su fecha (los meses del plan, al tipo de su mes) |
+
+- **Auditoría:** «Actualizar ahora» y «Cargar histórico» dejan entrada `SYNC` en la cadena HMAC (antes la
+  sincronización del BCE no dejaba rastro propio); las plantillas de presupuesto se auditan al crearlas o editarlas
+  (`CREATE/UPDATE budget_templates`; antes no); partidas y presupuestos, como siempre. Los tipos del BCE son filas
+  globales (sin empresa) que solo escribe el administrador de divisas.
+- **RGPD y retención:** sin datos personales nuevos. `ai_usage_logs` ya tenía `user_id` (su retención y copia de
+  siempre); `project_id`/`task_id` no identifican a nadie. El proyecto de ejemplo de la demo no contiene personas
+  reales (perfiles inventados, correos `@example.com`; vigilado en `tests/test_proyecto_contecflow_demo.py`).
+- **Privilegios:** `GET /currency/estado` y `GET /currency/tipos` con `divisas.usar`; `POST /currency/cargar-historico`
+  con `divisas.administrar` (como `sync-ecb`); la sección Configuración → Divisas solo con `divisas.administrar`.
+  3 rutas nuevas (una de escritura con guarda).
+
+## 7.24 Portal de valor del cliente (PENDIENTE 76 bloques 1-4, 13-12-2026; migración 330)
+
+Detalle: [portal/PORTAL_DE_VALOR.md](portal/PORTAL_DE_VALOR.md) y [BPM.md §25](BPM.md). Tablas nuevas:
+`portal_informes_ejecutivos`, `portal_informe_destinatarios`, `portal_aprobaciones`, `portal_pagos`, `portal_votos`
+(todas con `organization_id` y RLS). Procesos `portal_client_approval`, `portal_online_payment`,
+`portal_executive_report` y `portal_request_voting` en `app/core/procesos_de_modulo.py` (módulos `portal` y `portal-valor`).
+
+| Control | Cómo se cumple |
+|---|---|
+| **Aprobación del cliente con firma** | motor común (`approval_engine`, aprobador externo «cliente»); firma con nombre, cargo, aceptación, IP e instante (esign); la decisión cierra el paso del motor; sin `can_approve_deliverables` → 403 |
+| **Pago online** | pasarela configurable por empresa (`PORTAL_PASARELA_DE_PAGO`), nunca credenciales en código; el doble de pruebas se niega en producción; cada pago con su factura y su usuario |
+| **Informe ejecutivo** | IA del catálogo (ruta `portal_valor`, agnóstica, `rgpd_tratamiento.bloqueado` antes); solo se envía lo publicado por el FDE; enlace firmado (JWT con `kid`, empresa e informe) con caducidad `PORTAL_INFORME_ENLACE_DIAS`; PDF vía `s3_service` |
+| **Votación** | un voto por usuario y petición; alimenta `fde` necesidades de producto con su peso |
+
+- **Auditoría:** toda escritura (pedir, firmar, rechazar, pagar, publicar, enviar, votar, ajustes de visibilidad) y la
+  descarga del PDF de factura dejan entrada en la cadena HMAC con su actor (interno o del portal); sin tablas de historial.
+- **RGPD y retención:** votos, destinatarios, pagos y firmas son datos de usuarios del cliente; entran en la copia de
+  «mis datos» por sus columnas de persona (`rgpd_cobertura`) y en la supresión de siempre. Retención
+  (`PORTAL_VOTOS_RETENCION_DIAS`, `PORTAL_DESTINATARIOS_RETENCION_DIAS`) y bloqueo legal (`app/db/bloqueo_legal.py`:
+  tipos `portal_votos` y `portal_informe_destinatarios`).
+- **Privilegios:** el cliente solo ve su empresa y lo que abren `can_view_budget` / `can_approve_deliverables` (404/403);
+  el equipo, solo sus cuentas (`fde.trabajo`; todas con `fde.gestionar`). 10 rutas de escritura nuevas del equipo
+  con guarda (`RUTAS_ESPERADAS` 1630 → 1646, que suma también 6 de P74); superficie del portal 56 → 65.
+
+## 7.25 Cobros, pagos y conciliación (PENDIENTE 74, 13-12-2026; migración 350)
+
+Detalle: [FACTURACION_COBROS.md](FACTURACION_COBROS.md) y [BPM.md §26](BPM.md). Tablas nuevas `cobros` y `pagos` (con
+`organization_id` y RLS); columnas `invoices.importe_cobrado`, `invoices.estado_cobro` y
+`subcontractor_invoices.importe_pagado`. Procesos: los de siempre (`invoice_workflow`, `subcontractor_invoice`).
+
+- **Auditoría:** alta, conciliación, deshacer la conciliación y baja de cada cobro o pago en la cadena HMAC (recurso
+  `cobros` / `pagos`, nombre = número de factura, importe y medio), además del cambio de estado de la factura.
+- **RGPD y retención:** sin datos personales nuevos (solo quién registra o concilia); se conservan con su factura
+  (borrado en cascada, conservación fiscal y bloqueo legal de las facturas).
+- **Privilegios:** `facturacion.gestionar` (cobros) y `empresa.gestionar` (pagos); segregación de funciones en el pago
+  (`factura_subcontrata_misma_persona`); 6 escrituras nuevas contadas en `RUTAS_ESPERADAS`.
+- **Demo (sin proceso nuevo):** `historia/p40_finanzas.py` (cobros y pagos de 10 años) y `historia/p986_cobros.py`;
+  `historia/p985_ficheros.py` da fichero real a todo documento sembrado, justificantes a gastos y ausencias y enlaza
+  tickets con la KB (ver `historia/LEEME.md`).
+
+## 7.26 Portal de servicio: autoservicio, alertas y formación (PENDIENTE 76 bloques 5-7, 13-12-2026; migración 340)
+
+Detalle: [portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md), [portal/FORMACION_DEL_PORTAL.md](portal/FORMACION_DEL_PORTAL.md),
+[ALMACENAMIENTO.md §5 bis](ALMACENAMIENTO.md) y [BPM.md §27](BPM.md). Tablas nuevas (con `organization_id` y RLS):
+`portal_alertas`, `portal_alerta_acuses`, `portal_formacion_asignaciones`, `portal_formacion_reglas`, `portal_papeles`,
+`portal_peticiones`, `portal_reservas`, `portal_doc_comentarios`, `portal_integraciones`, `portal_api_claves`,
+`portal_primer_acceso`, `portal_push`; columnas nuevas en `training_courses`, `training_enrollments` y
+`user_certifications`. Procesos `portal_security_alert`, `portal_training_assignment`, `portal_self_service` y
+`local_storage_migration` (módulos `portal`, `portal-alertas`, `formacion-portal`, `portal-autoservicio` y `org`).
+
+| Control | Cómo se cumple |
+|---|---|
+| **Alerta con aprobación previa (SoD)** | motor común (`approval_engine`, tipo `portal_alerta`) o, sin flujo, `portal.alertas.aprobar`; quien redacta o envía no aprueba (`exigir_que_no_sea_suyo`); sin aprobar no se publica (409); las fuentes CVE/CERT solo crean borradores |
+| **Formación publicada con aprobación (SoD)** | quien crea el curso no lo aprueba; sin aprobar no se publica (409) |
+| **Aprobación interna del cliente** | pedidos de alta, baja, servicio, horas y bolsas los aprueba otro administrador del cliente (403 `portal_aprueba_otro` a quien pidió) |
+| **Integraciones y API** | URL validada (SSRF), webhook firmado con HMAC, secreto cifrado (`TextoCifrado`); claves de API solo con huella, revocables, usan contexto de sistema solo para encontrar la clave |
+| **Evidencias** | certificado de SLA con huella SHA-256 auditada; evidencias de alertas y formación descargables por el cliente |
+| **Almacenamiento** | todo fichero por `s3_service` con URL firmada; respaldo local con cuota y límites (413/507); migración a S3 verificada por SHA-256 antes de borrar |
+
+- **Auditoría:** cada escritura del equipo y del cliente (acuses, peticiones, decisiones, papeles, reservas,
+  comentarios, integraciones, claves, exportaciones, certificados, sesión de demostración) en la cadena HMAC; la
+  migración del almacén deja una entrada por empresa.
+- **RGPD y retención:** copia y supresión en `cab_service/gdpr.py` vía `portal_servicio/rgpd.py`; retención por ajuste y
+  bloqueo legal con los tipos `portal_alerta_acuses`, `portal_formacion`, `portal_formacion_certificados` y
+  `portal_doc_comentarios` (registrados en `RETENCIONES`).
+- **Privilegios:** `portal.alertas.gestionar` (admin, PM, jefe), `portal.alertas.aprobar` (admin), `formacion.gestionar`
+  (admin, RRHH; ya existía) y `clientes.gestionar`; 24 escrituras nuevas con guarda (`RUTAS_ESPERADAS` 1646 → 1670).
+  En el portal, papeles `administrador` y `responsable_formacion`.
+- **Demo:** `historia/p72_portal_alertas_formacion.py` (alertas de 10 años con su circuito de aprobación —aprobadas,
+  pendientes y una rechazada— y acuses, catálogo de formación con asignaciones en los 4 niveles, avance y
+  certificados, papeles, peticiones en todos los estados, reservas, comentarios, integraciones apagadas).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,
@@ -891,7 +1034,7 @@ entrada común si nadie más audita.
 | `conocimiento` | 4 | `portal_knowledge_question`, `document_media_transcription`, `document_image_analysis` | sí | en la ruta (+ común) |
 | `contracts` | 6 | `contract_management` | **no** (nuevo) | **hueco** → auditoría común |
 | `contracts-ai` | 2 | `contract_management` | **no** (nuevo) | **hueco** → auditoría común |
-| `currency` | 4 | — (sin proceso: dato maestro de tipos de cambio (alta y sincronización), sin ciclo de vida) | — | **hueco** → auditoría común |
+| `currency` | 5 | — (sin proceso: dato maestro de tipos de cambio (alta, sincronización e histórico del BCE, PENDIENTE 77), sin ciclo de vida) | — | en la ruta (`SYNC`) (+ común) |
 | `custom-fields` | 4 | — (sin proceso: configuración de campos personalizados por proyecto) | — | **hueco** → auditoría común |
 | `customers` | 0 | `churn_prediction` | sí | sin escrituras |
 | `dashboard` | 2 | — (sin proceso: vista y disposición personal del panel) | — | en servicios (+ común) |

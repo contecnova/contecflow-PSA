@@ -296,6 +296,8 @@ class ALMLicense(Base):
     amortization_months  = Column(Integer, nullable=True)
     # Por defecto, sus asignaciones se refacturan al cliente (fase 3).
     rebillable           = Column(Boolean, nullable=False, default=False, server_default="0")
+    # PENDIENTE 77 (migración 320): partida de presupuesto a la que cuenta (None: `BUDGET_ALM_LINE_TYPE`).
+    partida_presupuesto  = Column(String(30), nullable=True)
 
     # Clave cifrada en reposo (`app.core.encryption`): la columna guarda el
     # texto cifrado; la propiedad `license_key` cifra al escribir y descifra al

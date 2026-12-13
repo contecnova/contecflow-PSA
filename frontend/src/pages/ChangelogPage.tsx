@@ -150,19 +150,12 @@ function ManualEntryModal({ projectId, onClose, onSaved }: { projectId: string; 
 
   return (
     <div className="u-stack-14">
-      <div className="chl-grid3">
-        <div>
-          <Input label={t('changelog.version_tag')} id={`${idCampo}-1`} value={form.version_tag} onChange={e => { setForm(f => ({ ...f, version_tag: e.target.value })); validation.clearFieldError('version_tag') }} aria-invalid={!!validation.errors.version_tag} placeholder={t('changelog.version_tag_ph')} />{msg('version_tag')}
-        </div>
-        <div>
-          <DateInput label={t('changelog.date')} id={`${idCampo}-2`} value={form.entry_date} onChange={e => { setForm(f => ({ ...f, entry_date: e.target.value })); validation.clearFieldError('entry_date') }} aria-invalid={!!validation.errors.entry_date} />{msg('entry_date')}
-          {validation.errors.entry_date && <p className="u-field-error">{validation.errors.entry_date}</p>}
-        </div>
-        <div>
-          <Select label={t('changelog.type')} placeholder={false} id={`${idCampo}-3`} value={form.entry_type} onChange={e => { setForm((f) => ({ ...f, entry_type: e.target.value as EntryType })); validation.clearFieldError('entry_type') }} aria-invalid={!!validation.errors.entry_type}>
-            {Object.entries(typeMeta).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </Select>{msg('entry_type')}
-        </div>
+      <div className="ui-rejilla-campos">
+        <Input error={campos.de('version_tag') ?? validation.errors.version_tag} label={t('changelog.version_tag')} id={`${idCampo}-1`} value={form.version_tag} onChange={e => { setForm(f => ({ ...f, version_tag: e.target.value })); validation.clearFieldError('version_tag') }} aria-invalid={!!validation.errors.version_tag} placeholder={t('changelog.version_tag_ph')} />
+        <DateInput error={campos.de('entry_date') ?? validation.errors.entry_date} label={t('changelog.date')} id={`${idCampo}-2`} value={form.entry_date} onChange={e => { setForm(f => ({ ...f, entry_date: e.target.value })); validation.clearFieldError('entry_date') }} aria-invalid={!!validation.errors.entry_date} />
+        <Select error={campos.de('entry_type')} label={t('changelog.type')} placeholder={false} id={`${idCampo}-3`} value={form.entry_type} onChange={e => { setForm((f) => ({ ...f, entry_type: e.target.value as EntryType })); validation.clearFieldError('entry_type') }} aria-invalid={!!validation.errors.entry_type}>
+          {Object.entries(typeMeta).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+        </Select>
       </div>
       <div>
         <Input label={t('changelog.title_label')} id={`${idCampo}-4`} value={form.title} onChange={e => { setForm(f => ({ ...f, title: e.target.value })); validation.clearFieldError('title') }} aria-invalid={!!validation.errors.title} placeholder={t('changelog.title_ph')} />{msg('title')}

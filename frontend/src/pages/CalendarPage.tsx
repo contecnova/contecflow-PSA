@@ -1,15 +1,18 @@
 /**
  * CalendarPage v23 — Vista calendario global unificada
  * Muestra: tareas con fecha, milestones, sprints, ausencias, vencimientos
+ * y, con `fde.trabajo` (PENDIENTE 75, docs/FDE.md §1.8), las estancias en cliente de la agenda de campo.
  */
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { tasksApi, projectsApi, sprintsApi, absencesApi, unwrapList } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Calendar, ChevronLeft, ChevronRight, ListChecks, Flag, RefreshCw, Palmtree, FileText, KeyRound } from 'lucide-react'
+import { Calendar, ChevronLeft, ChevronRight, ListChecks, Flag, RefreshCw, Palmtree, FileText, KeyRound, MapPin } from 'lucide-react'
 import { Button, EstadoDeError, IconButton, Select } from '../components/ui'
 import { useAppLang } from '../i18n/AppLangContext'
+import { useAuth } from '../context/AuthContext'
+import { fdeApi } from '../services/api/fde'
 import { localeActivo } from '../utils/helpers'
 import { CALENDAR_ABSENCES_LIMIT, CALENDAR_SPRINTS_LIMIT, CALENDAR_TASKS_LIMIT } from '../constants/pagination'
 import './CalendarPage.css'
@@ -27,15 +30,28 @@ interface MilestoneItem { id: string | number; due_date?: string; title?: string
 interface SprintItem { id: string | number; start_date?: string; end_date?: string; name?: string }
 
 /** Tipos de evento: color (token), icono y clave i18n de la etiqueta. */
-const EVENT_TYPES: Record<'task' | 'milestone' | 'sprint' | 'absence' | 'contract' | 'license', { color: string; icon: ReactNode; labelKey: string }> = {
+const EVENT_TYPES: Record<'task' | 'milestone' | 'sprint' | 'absence' | 'contract' | 'license' | 'estancia', { color: string; icon: ReactNode; labelKey: string }> = {
   task:      { color: 'var(--success)', icon: <ListChecks size={12} />, labelKey: 'calendar.type_task' },
   milestone: { color: 'var(--accent)', icon: <Flag size={12} />, labelKey: 'calendar.type_milestone' },
   sprint:    { color: 'var(--purple)', icon: <RefreshCw size={12} />, labelKey: 'calendar.type_sprint' },
   absence:   { color: 'var(--warning)', icon: <Palmtree size={12} />, labelKey: 'calendar.type_absence' },
   contract:  { color: 'var(--danger)', icon: <FileText size={12} />, labelKey: 'calendar.type_contract' },
   license:   { color: 'var(--warning)', icon: <KeyRound size={12} />, labelKey: 'calendar.type_license' },
+  // PENDIENTE 75 (docs/FDE.md §1.8): estancia de un FDE en un cliente (solo con `fde.trabajo`).
+  estancia:  { color: 'var(--info)', icon: <MapPin size={12} />, labelKey: 'calendar.type_estancia' },
 }
 type EventType = keyof typeof EVENT_TYPES
+
+/** Días de un tramo [desde, hasta] dentro del mes [dateFrom, dateTo] (ausencias y estancias: un evento por día). */
+function diasDelMes(desde: string, hasta: string, dateFrom: string, dateTo: string): string[] {
+  const ini = desde > dateFrom ? desde : dateFrom
+  const fin = hasta < dateTo ? hasta : dateTo
+  const dias: string[] = []
+  for (let d = Number(ini.slice(8, 10)); d <= Number(fin.slice(8, 10)) && ini <= fin; d++) {
+    dias.push(`${dateFrom.slice(0, 8)}${String(d).padStart(2, '0')}`)
+  }
+  return dias
+}
 
 /** Color del tipo como custom property, consumida por las clases .cal-*. */
 const evColor = (color: string): CSSProperties => ({ '--ev-color': color } as CSSProperties)
@@ -50,6 +66,8 @@ function getFirstDayOfMonth(year: number, month: number) {
 
 export default function CalendarPage(): JSX.Element {
   const { t, lang } = useAppLang()
+  const verEstancias = useAuth().puede('fde.trabajo')
+  const tipos = (Object.keys(EVENT_TYPES) as EventType[]).filter(k => k !== 'estancia' || verEstancias)
   const idFiltro = useId()
   const locale = localeActivo(lang)
   const now = new Date()
@@ -112,24 +130,29 @@ export default function CalendarPage(): JSX.Element {
       // Una ausencia ocupa todos sus días del mes, no sólo el primero (revisión 2026-11).
       .then(r => r.data.flatMap((a): CalendarEvent[] => {
         if (!a.start_date) return []
-        const desde = a.start_date > dateFrom ? a.start_date : dateFrom
-        const fin = a.end_date || a.start_date
-        const hasta = fin < dateTo ? fin : dateTo
-        const dias: CalendarEvent[] = []
-        for (let d = Number(desde.slice(8, 10)); d <= Number(hasta.slice(8, 10)) && desde <= hasta; d++) {
-          dias.push({ date: `${dateFrom.slice(0, 8)}${String(d).padStart(2, '0')}`, type: 'absence',
-            title: t('calendar.absence_title', { user: a.user_name || t('calendar.team'), type: a.type || t('calendar.type_absence') }), id: `${a.id}_${d}` })
-        }
-        return dias
+        return diasDelMes(a.start_date, a.end_date || a.start_date, dateFrom, dateTo).map(date => ({
+          date, type: 'absence', id: `${a.id}_${date}`,
+          title: t('calendar.absence_title', { user: a.user_name || t('calendar.team'), type: a.type || t('calendar.type_absence') }) }))
       })),
+  })
+
+  // Estancias en cliente (agenda de campo FDE): solo con `fde.trabajo`; sin ella no se consulta.
+  const { data: estancias = [], isError: estanciasError, error: estanciasErr, refetch: refetchEstancias } = useQuery<CalendarEvent[]>({
+    queryKey: ['cal-estancias', year, month],
+    enabled: verEstancias,
+    queryFn: () => fdeApi.estancias({ desde: dateFrom, hasta: dateTo })
+      .then(filas => filas.flatMap(e => diasDelMes(e.desde, e.hasta || e.desde, dateFrom, dateTo).map((date): CalendarEvent => ({
+        date, type: 'estancia', id: `${e.codigo}_${date}`,
+        title: `${e.usuario ?? t('calendar.team')} · ${e.cliente ?? ''}` })))),
   })
   const errorDeCarga = tasksError ? { e: tasksErr, r: refetchTasks }
     : milestonesError ? { e: milestonesErr, r: refetchMilestones }
     : sprintsError ? { e: sprintsErr, r: refetchSprints }
-    : absencesError ? { e: absencesErr, r: refetchAbsences } : null
+    : absencesError ? { e: absencesErr, r: refetchAbsences }
+    : estanciasError ? { e: estanciasErr, r: refetchEstancias } : null
 
   // Todos los eventos del mes
-  const allEvents = [...tasks, ...milestones, ...sprints, ...absences]
+  const allEvents = [...tasks, ...milestones, ...sprints, ...absences, ...(verEstancias ? estancias : [])]
     .filter(e => e.date && e.date.startsWith(`${year}-${String(month+1).padStart(2,'0')}`))
     .filter(e => filter === 'all' || e.type === filter)
 
@@ -174,17 +197,17 @@ export default function CalendarPage(): JSX.Element {
         <div className="u-row-center-8">
           <Select label={t('calendar.filter_label')} placeholder={false} id={`${idFiltro}-tipo`} value={filter} onChange={e => setFilter(e.target.value as 'all' | EventType)}>
             <option value="all">{t('calendar.filter_all')}</option>
-            {(Object.keys(EVENT_TYPES) as EventType[]).map(k => <option key={k} value={k}>{t(EVENT_TYPES[k].labelKey)}</option>)}
+            {tipos.map(k => <option key={k} value={k}>{t(EVENT_TYPES[k].labelKey)}</option>)}
           </Select>
         </div>
       </div>
 
       {/* Leyenda */}
       <div className="cal-legend">
-        {Object.entries(EVENT_TYPES).map(([k, v]) => (
+        {tipos.map(k => (
           <span key={k} className="cal-legend__item">
-            <span className="cal-legend__dot" style={evColor(v.color)} aria-hidden="true" />
-            {t(v.labelKey)}
+            <span className="cal-legend__dot" style={evColor(EVENT_TYPES[k].color)} aria-hidden="true" />
+            {t(EVENT_TYPES[k].labelKey)}
           </span>
         ))}
         <span className="cal-legend__count">

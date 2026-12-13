@@ -65,16 +65,19 @@ export default function BiForecastingPanel() {
         title={<span className="bi-titulo"><TrendingUp size={16} aria-hidden />{t('prediccion_bi.prevision_titulo')}</span>}
         subtitle={t('biforecasting.predicciones_de_series_temporales')}
       >
-        <div className="bifopa-controles">
+        <div className="ui-rejilla-campos">
           <Select label={t('prediccion_bi.metrica')} value={metric} onChange={e => setMetric(e.target.value)}
             options={(metricsData?.metrics ?? METRICAS_POR_DEFECTO).map(m => ({ value: m, label: nombreMetrica(m) }))} />
           <Select label={t('prediccion_bi.metodo_campo')} value={method} onChange={e => setMethod(e.target.value)}
             options={(metricsData?.methods ?? METODOS_POR_DEFECTO).map(m => ({ value: m, label: nombreMetodo(m) }))} />
           <Input label={t('prediccion_bi.periodos')} type="number" value={periods}
             onChange={e => setPeriods(Math.min(24, Math.max(1, Number(e.target.value) || 1)))} />
-          <Button icon={<Play />} onClick={() => forecastMutation.mutate({ metric, method, periods })} loading={forecastMutation.isPending}>
-            {forecastMutation.isPending ? t('prediccion_bi.calculando') : t('prediccion_bi.calcular')}
-          </Button>
+          <div className="ui-rejilla-campos__accion">
+            <Button icon={<Play />} onClick={() => forecastMutation.mutate({ metric, method, periods })} loading={forecastMutation.isPending}>
+              {forecastMutation.isPending ? t('prediccion_bi.calculando') : t('prediccion_bi.calcular')}
+            </Button>
+          </div>
+
         </div>
 
         {chartData.length > 0 && (

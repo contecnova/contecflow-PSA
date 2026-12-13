@@ -361,3 +361,22 @@ from app.models.claves_de_cifrado import ClaveDeCifrado  # noqa: F401,E402
 # PENDIENTE 54 (09-12-2026, migración 289): cierre de periodos común y zonas y conductos de la CMDB (IEC 62443-3-2).
 from app.models.cierre_de_periodos import PeriodoCerrado, ReaperturaDePeriodo  # noqa: F401,E402
 from app.models.cmdb_zonas import ZonaDeSeguridad, ConductoDeSeguridad  # noqa: F401,E402
+# PENDIENTE 75 (13-12-2026, migración 313): contecflow para FDE (docs/FDE.md).
+from app.models.fde import (  # noqa: F401,E402
+    ActivoReutilizable, ActivoUso, AsignacionFde, ClienteDespliegue, EstanciaEnCliente, IncorporacionFuente,
+    NecesidadDeProducto, NecesidadPeticion, ValorMedicion, ValorResultado,
+)
+# PENDIENTE 76 (13-12-2026, migración 330): portal de valor del cliente, bloques 1-4 (docs/portal/PORTAL_DE_VALOR.md).
+from app.models.portal_valor import (  # noqa: F401,E402
+    AprobacionDelCliente, DestinatarioDeInforme, InformeEjecutivo, PagoDelPortal, VotoDelPortal,
+)
+# PENDIENTE 74 (13-12-2026, migración 350): cobros de facturas y pagos a proveedores (docs/FACTURACION_COBROS.md).
+from app.models.cobros import Cobro, Pago  # noqa: F401,E402
+# PENDIENTE 76 (13-12-2026, migración 340): portal del cliente, bloques 5-7 (docs/portal/PORTAL_SERVICIO.md y
+# docs/portal/FORMACION_DEL_PORTAL.md): alertas con acuses, formación del portal y autoservicio.
+from app.models.portal_alertas import AcuseDeAlerta, AlertaDelPortal  # noqa: F401,E402
+from app.models.portal_formacion import AsignacionDeFormacion, ReglaDeFormacion  # noqa: F401,E402
+from app.models.portal_autoservicio import (  # noqa: F401,E402
+    ClaveApiDelCliente, ComentarioDeDocumento, IntegracionDelCliente, PapelDelPortal, PeticionDelPortal,
+    PrimerAcceso, ReservaDelPortal, SuscripcionPushDelPortal,
+)

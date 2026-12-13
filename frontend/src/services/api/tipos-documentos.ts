@@ -93,7 +93,7 @@ export type DocumentoEnLista = {
   category: CategoriaDeDocumento
   is_archived: boolean
   requires_approval: boolean
-  approval_status: EstadoDeAprobacionDeDocumento
+  approval_status: EstadoDeAprobacionDeDocumento | null
   created_by_name: string
   created_at: string
   updated_at?: string | null
@@ -126,7 +126,7 @@ export type Documento = {
   project_id: string | null
   client_id: string | null
   milestone_id: string | null
-  approval_status: EstadoDeAprobacionDeDocumento
+  approval_status: EstadoDeAprobacionDeDocumento | null
   is_archived: boolean
   created_by: string
   created_by_name: string

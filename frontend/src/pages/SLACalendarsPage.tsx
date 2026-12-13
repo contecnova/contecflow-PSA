@@ -135,7 +135,6 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
   })
 
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate: addH, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: () => slaCalendarsApi.createHoliday(cal.id, {holiday_date:date, name:name||null}).then(r=>r.data),
@@ -171,16 +170,15 @@ function HolidaysModal({ cal, onClose }: { cal: SlaCalendar; onClose: () => void
     <Modal open onClose={onClose} title={t('sla_calendars_page.festivos_de', { nombre: cal.name })}>
       <div className="u-stack-14">
         {/* Añadir festivo */}
-        <div className="slac-add">
-          <div>
-            <DateInput label={t('sla_calendars_page.fecha')} id={`${idCampo}-1`} value={date} onChange={e => setDate(e.target.value)} />{msg('holiday_date')}
+        <div className="ui-rejilla-campos">
+          <DateInput error={campos.de('holiday_date')} label={t('sla_calendars_page.fecha')} id={`${idCampo}-1`} value={date} onChange={e => setDate(e.target.value)} />
+          <Input error={campos.de('name')} label={t('sla_calendars_page.nombre_opcional')} id={`${idCampo}-2`} value={name} onChange={e => setName(e.target.value)} placeholder={t('sla_calendars_page.festivo_ph')} />
+          <div className="ui-rejilla-campos__accion">
+            <Button icon={<Plus />} onClick={() => addH()} disabled={isPending || !date} loading={isPending}>
+              {t('sla_calendars_page.anadir')}
+            </Button>
           </div>
-          <div>
-            <Input label={t('sla_calendars_page.nombre_opcional')} id={`${idCampo}-2`} value={name} onChange={e => setName(e.target.value)} placeholder={t('sla_calendars_page.festivo_ph')} />{msg('name')}
-          </div>
-          <Button icon={<Plus />} onClick={() => addH()} disabled={isPending || !date} loading={isPending}>
-            {t('sla_calendars_page.anadir')}
-          </Button>
+
         </div>
 
         {/* Lista de festivos */}

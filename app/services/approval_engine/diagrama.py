@@ -40,7 +40,8 @@ TIPOS = ("start", "end", "approve", "inform", "condition", "split", "join")
 CAMPOS_DE_PASO = ("approver_type", "approver_role", "approver_user_id", "approver_department", "approver_group_id",
                   "approver_level", "required_approvals", "timeout_hours", "on_timeout", "escalate_to_user_id",
                   "reminder_hours", "requires_attachment")
-APROBADORES = ("user", "role", "manager", "manager_level", "any_in_department", "group")
+# PENDIENTE 76: `cliente`, aprobador externo (usuarios del portal del cliente; `approval_engine/externo.py`).
+APROBADORES = ("user", "role", "manager", "manager_level", "any_in_department", "group", "cliente")
 _FALTA = {"user": "approver_user_id", "role": "approver_role", "any_in_department": "approver_department",
           "group": "approver_group_id", "manager_level": "approver_level"}
 

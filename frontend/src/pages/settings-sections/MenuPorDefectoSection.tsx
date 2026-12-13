@@ -10,6 +10,11 @@
  *
  * Se edita el menú entero: cada persona verá solo lo que su rol permite
  * (ocultar no da ni quita permisos).
+ *
+ * PENDIENTE 75 (docs/FDE.md §2): además de los roles base, el servidor admite claves
+ * `personalizado:<nombre del rol personalizado>` (el rol de ejemplo «FDE» llega con su menú
+ * reducido). Las que vengan en los datos salen en el selector («Rol personalizado: FDE») y se
+ * guardan con el resto.
  */
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -26,6 +31,8 @@ import './MenuPorDefectoSection.css'
 
 /** Roles base (`users.role`, `app/core/capacidades.py::ROLES`). */
 const ROLES = ['admin', 'pm', 'team_lead', 'hr', 'employee', 'subcontractor'] as const
+/** Prefijo de la clave de un rol personalizado (`app/services/settings_service/menu_por_defecto.py`). */
+const PREFIJO_PERSONALIZADO = 'personalizado:'
 
 type PorRol = Record<string, PreferenciaDeMenu | null>
 
@@ -47,7 +54,11 @@ export default function MenuPorDefectoSection() {
   // Sin cambios, `borrador` es null y se ve lo guardado.
   const actual = useMemo<PorRol>(() => borrador ?? data ?? {}, [borrador, data])
   const cambiado = useMemo(() => JSON.stringify(actual) !== JSON.stringify(data ?? {}), [actual, data])
-  const opciones = ROLES.map(r => ({ value: r, label: t(`rol_usuario.${r}`) }))
+  const personalizados = Object.keys(actual).filter(k => k.startsWith(PREFIJO_PERSONALIZADO)).sort()
+  const opciones = [
+    ...ROLES.map(r => ({ value: r, label: t(`rol_usuario.${r}`) })),
+    ...personalizados.map(k => ({ value: k, label: t('menu_personal.rol_personalizado', { nombre: k.slice(PREFIJO_PERSONALIZADO.length) }) })),
+  ]
 
   const cambiar = (p: PreferenciaDeMenu | null) => setBorrador(b => ({ ...(b ?? data ?? {}), [rol]: p }))
 

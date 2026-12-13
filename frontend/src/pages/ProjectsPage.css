@@ -142,7 +142,6 @@
   resize: vertical;
 }
 
-
 .prj-row-4 {
   display: flex;
   gap: var(--space-2);
@@ -204,13 +203,6 @@
 
 .prj-card-4 {
   margin-bottom: var(--space-4);
-}
-
-.prj-grid-2 {
-  display: grid;
-  grid-template-columns: 2fr 1fr 80px;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
 }
 
 .prj-state-muted {
@@ -411,13 +403,6 @@
   margin-bottom: var(--space-3);
 }
 
-.prj-grid-3 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
 .prj-row-11 {
   display: flex;
   justify-content: flex-end;
@@ -476,12 +461,6 @@
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-sm);
   color: var(--text-2);
-}
-
-.prj-grid-5 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-3);
 }
 
 .prj-text-2 {

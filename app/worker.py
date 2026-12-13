@@ -458,6 +458,20 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.auditoria_verificar_cadena",
         "schedule": crontab(hour=settings.AUDIT_CHAIN_CHECKPOINT_HOUR, minute=settings.AUDIT_CHAIN_CHECKPOINT_MINUTE),
     },
+    # PENDIENTE 76 (portal de valor): cada hora prepara los borradores del informe ejecutivo del mes anterior (desde
+    # el día PORTAL_INFORME_DIA_PREPARACION), envía los publicados llegada su hora, avisa a quien votó una petición
+    # ya entregada y aplica la retención de votos y destinatarios (salvo bloqueo legal).
+    "portal-valor": {
+        "task": "app.worker.portal_valor",
+        "schedule": crontab(minute=15),
+    },
+    # PENDIENTE 76, bloques 5-7 (docs/portal/PORTAL_SERVICIO.md): cada hora caduca alertas, reenvía una vez las
+    # críticas sin leer y lee las fuentes CVE/CERT (solo borradores); a las 6:00 de la empresa, formación
+    # (asignaciones nuevas, reglas, recordatorios, renovaciones) y retención (acuses, formación, comentarios).
+    "portal-servicio": {
+        "task": "app.worker.portal_servicio",
+        "schedule": crontab(minute=25),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -1275,6 +1289,20 @@ def auditoria_verificar_cadena():
     """PENDIENTE 71: verificación completa de la cadena de auditoría; avanza el punto de control si no hay roturas."""
     from app.services.punto_de_control_de_la_cadena import verificar_y_avanzar
     return _por_organizacion("auditoria_verificar_cadena", verificar_y_avanzar)
+
+
+@celery_app.task(name="app.worker.portal_valor")
+def portal_valor():
+    """PENDIENTE 76: informe ejecutivo mensual, avisos de votos y retención del portal de valor."""
+    from app.services.portal_valor.tareas import cada_hora
+    return _por_organizacion("portal_valor", cada_hora)
+
+
+@celery_app.task(name="app.worker.portal_servicio")
+def portal_servicio():
+    """PENDIENTE 76, bloques 5-7: alertas, fuentes automáticas, formación del portal y retención."""
+    from app.services.portal_servicio.tareas import cada_hora
+    return _por_organizacion("portal_servicio", cada_hora)
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

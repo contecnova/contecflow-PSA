@@ -845,13 +845,15 @@ el resto, en este orden:
 | `orden` | firma de la orden, SoD y versión instalada = la de la solicitud | no se toca nada |
 | `descarga` | manifiesto, firma y paquete; N-1 otra vez con la lista publicada | no se toca nada |
 | `verificacion` | firma SSH del manifiesto contra `versiones/firmantes_permitidos` **de la instalación** y SHA-256 del paquete | no se toca nada |
-| `copia` | copia previa de la base (`copia_docker.py` / `copia_local.py`) y de los ficheros que cambian | no se toca nada |
+| `parada` | para lo que escribe en la base (Docker: api, worker y beat; local: `setup dev stop`; o `ACTUALIZACIONES_CMD_PARAR`) para que la copia sea el último estado (13-12-2026) | vuelve a arrancar la aplicación |
+| `copia` | copia previa de la base (`copia_docker.py` / `copia_local.py`) y de los ficheros que cambian | vuelve a arrancar la aplicación |
 | `instalacion` | código del paquete; nunca toca `ACTUALIZACIONES_CONSERVAR` (`.env`, `uploads`, `backups`…) | vuelta atrás |
 | `migracion` | `scripts/migrar.py` (en Docker, el servicio `migrate` al reiniciar) | vuelta atrás |
 | `reinicio` | local: `setup dev stop/start`; Docker: `scripts/docker_stack.py reconstruir` | vuelta atrás |
 | `salud` | `GET /health` hasta `ACTUALIZACIONES_SALUD_INTENTOS` veces | vuelta atrás |
 
-La **vuelta atrás** es automática: restaura ficheros y base de la copia previa, reinicia y vuelve a comprobar la salud
+La **vuelta atrás** es automática: restaura ficheros y base de la copia previa (en Docker, en una base **nueva**:
+se borra y se crea, así no queda nada de lo que creó la migración nueva; `pg_restore --single-transaction`), reinicia y vuelve a comprobar la salud
 (`revertir_ficheros`, `revertir_base`, `revertir_reinicio`, `revertir_salud`). Estado final: `completada`,
 `revertida`, `fallida` o `fallida_sin_revertir` (este último pide intervención: restaurar a mano con
 `setup restore` y la copia de `ACTUALIZACIONES_DIR`).
@@ -885,8 +887,8 @@ actualización; antes, `VERSION` del `.env` o la de fábrica (`VERSION_DE_FABRIC
 **Auditoría.** Cada consulta (`ACTUALIZACION_CONSULTA`, también si falla), propuesta, aprobación, rechazo, paso y
 resultado queda en la **cadena HMAC de la plataforma** (`audit_logs` sin empresa, recurso
 `actualizacion_de_plataforma`); no hay tabla nueva ni migración. Los pasos del ejecutor van a un diario
-(`solicitudes/<id>/diario.jsonl`) que la aplicación lleva a la cadena en cuanto vuelve a estar en marcha (si la base
-se restaura, lo escrito en ella durante la actualización se perdería; el diario no). Proceso BPM: `platform_update`
+(`solicitudes/<id>/diario.jsonl`) que la aplicación lleva a la cadena en cuanto vuelve a estar en marcha (la aplicación
+está parada desde antes de la copia, así que restaurar la base no pierde nada guardado por las personas). Proceso BPM: `platform_update`
 ([BPM.md §16](BPM.md)).
 
 **Ajustes** (`.env`, de la instalación; referencia en [REFERENCIA_DE_AJUSTES.md](REFERENCIA_DE_AJUSTES.md)):

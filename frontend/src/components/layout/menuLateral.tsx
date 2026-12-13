@@ -106,6 +106,8 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     { to: '/notebook',        icon: <NotebookPen size={SZ} />,  label: 'My notebook' },
     // PIR (migración 206): revisiones posteriores a la implantación asignadas, todas e informes.
     { to: '/pir',             icon: <ClipboardCheck size={SZ} />, label: 'PIR reviews' },
+    // PENDIENTE 75 (docs/FDE.md): «Mis cuentas» del FDE (solo con `fde.trabajo`).
+    { to: '/fde',             icon: <Briefcase size={SZ} />,    label: 'My accounts' },
     { to: '/absences',        icon: <Umbrella size={SZ} />,     label: 'Absences' },
     { to: '/overtime',        icon: <AlarmClockPlus size={SZ} />,label: 'Overtime' },
     { to: '/documents',       icon: <FileText size={SZ} />,     label: 'Documents' },
@@ -161,6 +163,10 @@ export const NAV_GROUPS: NavGroupConfig[] = [
     // 23-11-2026 (A1 del 04): gestión del portal de clientes (UAT, documentos, peticiones,
     // estadísticas). No es duplicado de la ficha del cliente: ahí no se crean UAT ni documentos.
     { to: '/client-portal',     icon: <Globe size={SZ} />,       label: 'Client portal' },
+    // PENDIENTE 76, bloques 5-7: alertas, formación y autoservicio del portal (lado del equipo).
+    { to: '/portal-alertas',      icon: <Bell size={SZ} />,      label: 'Portal alerts' },
+    { to: '/formacion-portal',    icon: <BookOpen size={SZ} />,  label: 'Portal training' },
+    { to: '/portal-autoservicio', icon: <Inbox size={SZ} />,     label: 'Portal self-service' },
     { to: '/pipeline',          icon: <Megaphone size={SZ} />,   label: 'Sales Pipeline' },
     { to: '/contracts',         icon: <ScrollText size={SZ} />,  label: 'Contracts' },
     { to: '/invoices',          icon: <CreditCard size={SZ} />,  label: 'Invoicing' },

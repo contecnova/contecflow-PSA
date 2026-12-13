@@ -11,7 +11,8 @@ from app.core.config import settings
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.models.user import User, UserRole
 from app.schemas.billing_reports import InvoiceCreate, InvoiceOut, InvoiceSummaryOut
-from app.services import billing_reports_service
+from app.services import billing_reports_service, cobros_service
+from app.schemas.cobros import CobroIn, ConciliacionIn
 from app.services.psa_flows import build_invoice_preview_from_timesheets_flow
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http
@@ -120,6 +121,33 @@ def delete_invoice(invoice_id: str, db: Session = Depends(get_db), current_user:
                    _rol: User = Depends(requiere_capacidad("facturacion.gestionar"))):
     billing_reports_service.borrar_factura(db, current_user, invoice_id)
     return APIResponse.ok(data={"deleted": invoice_id})
+
+# ── Cobros (PENDIENTE 74, docs/FACTURACION_COBROS.md) ───────────────────────
+
+@router.get("/{invoice_id}/cobros", summary="Cobros de una factura con lo cobrado y el saldo")
+def listar_cobros(invoice_id: str, db: Session = Depends(get_db),
+                  _rol: User = Depends(requiere_capacidad("facturacion.gestionar"))):
+    return APIResponse.ok(data=cobros_service.listar_cobros(db, invoice_id))
+
+
+@router.post("/{invoice_id}/cobros", status_code=201, summary="Registrar un cobro (total o parcial)")
+def registrar_cobro(invoice_id: str, payload: CobroIn, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("facturacion.gestionar"))):
+    return APIResponse.ok(data=cobros_service.registrar_cobro(db, current_user, invoice_id, payload.model_dump()))
+
+
+@router.post("/{invoice_id}/cobros/{cobro_id}/conciliar", summary="Conciliar (o desconciliar) un cobro con el banco")
+def conciliar_cobro(invoice_id: str, cobro_id: str, payload: ConciliacionIn, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("facturacion.gestionar"))):
+    return APIResponse.ok(data=cobros_service.conciliar_cobro(db, current_user, invoice_id, cobro_id,
+                                                              payload.conciliado))
+
+
+@router.delete("/{invoice_id}/cobros/{cobro_id}", summary="Quitar un cobro mal apuntado (no conciliado)")
+def quitar_cobro(invoice_id: str, cobro_id: str, db: Session = Depends(get_db),
+                 current_user: User = Depends(requiere_capacidad("facturacion.gestionar"))):
+    return APIResponse.ok(data=cobros_service.quitar_cobro(db, current_user, invoice_id, cobro_id))
+
 
 @router.post("/stripe/webhook", summary="Webhook de Stripe (cobro de facturas)")
 async def stripe_webhook(request: Request, db: Session = Depends(sesion_de_sistema("stripe: firma Stripe-Signature"))):

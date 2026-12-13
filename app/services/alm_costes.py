@@ -655,25 +655,46 @@ def meses_facturados(db: Session) -> dict:
     return salida
 
 
-def comprometido_por_mes(db: Session, meses: list[str], *, project_id: Optional[str] = None,
-                         cost_center_ids: Optional[list[str]] = None, moneda: Optional[str] = None) -> dict[str, float]:
-    """{mes: importe} que se pagará por licencias, contratos y renting imputados al ámbito
-    (sin amortizaciones: lo comprado ya no es compromiso), sin los meses ya facturados."""
+def _partidas_de_licencias(db: Session, ids: set) -> dict:
+    """{license_id: partida} de las licencias que dicen a qué partida cuentan (PENDIENTE 77)."""
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return {i: p for i, p in db.query(ALMLicense.id, ALMLicense.partida_presupuesto)
+            .filter(ALMLicense.id.in_(ids), ALMLicense.partida_presupuesto.isnot(None)).all() if p}
+
+
+def por_mes_y_partida(db: Session, meses: list[str], *, project_id: Optional[str] = None,
+                      cost_center_ids: Optional[list[str]] = None, moneda: Optional[str] = None,
+                      partida_por_defecto: str = "herramientas") -> dict[str, dict[str, float]]:
+    """{mes: {partida: importe}} que se paga por licencias, contratos y renting imputados al ámbito
+    (sin amortizaciones), sin los meses ya facturados con un gasto (ese mes ya es real por el gasto).
+
+    PENDIENTE 77: cada licencia cuenta en su `partida_presupuesto` (una suscripción de IA por asiento, en
+    `ia`); el resto, en `partida_por_defecto` (`BUDGET_ALM_LINE_TYPE`). Lo usan el comprometido (meses que
+    quedan) y el real (meses pasados) del presupuesto."""
     if not meses or (not project_id and not cost_center_ids):
         return {}
     moneda = (moneda or _pe.moneda_de_empresa(db)).upper()
     facturados = meses_facturados(db)
     fx: dict = {}
-    salida: dict[str, float] = {}
+    salida: dict[str, dict[str, float]] = {}
     for mes in meses:
         d0, d1 = _limites_de_mes(mes)
-        total = 0.0
-        for li in lineas(db, d0, d1, project_id=project_id, sin_amortizacion=True):
-            if not project_id and li.cost_center_id not in (cost_center_ids or []):
-                continue
+        lineas_del_mes = [li for li in lineas(db, d0, d1, project_id=project_id, sin_amortizacion=True)
+                          if project_id or li.cost_center_id in (cost_center_ids or [])]
+        partidas = _partidas_de_licencias(db, {li.license_id for li in lineas_del_mes})
+        for li in lineas_del_mes:
             if mes in facturados.get(li.contract_id or "", set()) or mes in facturados.get(li.license_id or "", set()):
                 continue
-            total += _convertir(db, li.amount, li.currency, moneda, d0, fx)
-        if total:
-            salida[mes] = round(total, 2)
-    return salida
+            tipo = partidas.get(li.license_id or "", partida_por_defecto)
+            fila = salida.setdefault(mes, {})
+            fila[tipo] = fila.get(tipo, 0.0) + _convertir(db, li.amount, li.currency, moneda, d0, fx)
+    return {m: {t: round(v, 2) for t, v in fila.items() if v} for m, fila in salida.items()}
+
+
+def comprometido_por_mes(db: Session, meses: list[str], *, project_id: Optional[str] = None,
+                         cost_center_ids: Optional[list[str]] = None, moneda: Optional[str] = None) -> dict[str, float]:
+    """{mes: importe} de `por_mes_y_partida`, sin separar por partida."""
+    por_partida = por_mes_y_partida(db, meses, project_id=project_id, cost_center_ids=cost_center_ids, moneda=moneda)
+    return {m: round(sum(f.values()), 2) for m, f in por_partida.items() if sum(f.values())}

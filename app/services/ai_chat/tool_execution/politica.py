@@ -120,6 +120,14 @@ POLITICAS_DEL_PORTAL: dict[str, PoliticaDelPortal] = {
     "portal_kb_search":       PoliticaDelPortal(_GET, "/sd/kb/suggest", False),
     "portal_catalog_request": PoliticaDelPortal(_POST, "/sd/tickets/client", True),
     "portal_password_reset":  PoliticaDelPortal(_POST, "/sd/tickets/client", True),
+    # PENDIENTE 76 (portal de valor, `app/services/portal_valor/asistente.py`): el asistente de SU cuenta, solo
+    # lectura acotada a la empresa cliente y a los permisos del usuario del portal.
+    "cuenta_incidencias":     PoliticaDelPortal(_GET, "/portal/valor/estado", False),
+    "cuenta_gasto":           PoliticaDelPortal(_GET, "/portal/valor/proyecto", False),
+    "cuenta_decisiones":      PoliticaDelPortal(_GET, "/portal/valor/asistente", False),
+    "cuenta_aprobaciones":    PoliticaDelPortal(_GET, "/portal/valor/aprobaciones", False),
+    "cuenta_facturas":        PoliticaDelPortal(_GET, "/portal/valor/facturas", False),
+    "cuenta_valor":           PoliticaDelPortal(_GET, "/portal/valor/portada", False),
 }
 
 

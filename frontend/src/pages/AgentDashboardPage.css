@@ -1,12 +1,5 @@
 /* AgentDashboardPage — rendimiento por agente */
 
-.agd-filters {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  align-items: flex-end;
-}
-
 .agd-charts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
@@ -19,6 +12,3 @@
   gap: var(--space-3);
 }
 
-@media (width <= 700px) {
-  .agd-filters { grid-template-columns: 1fr; }
-}

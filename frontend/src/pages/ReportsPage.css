@@ -374,13 +374,6 @@
   color: var(--accent);
 }
 
-.rep-grid-4 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
 .rep-label-sm {
   display: flex;
   gap: var(--space-2);

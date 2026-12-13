@@ -39,6 +39,8 @@ MODULOS_DE_IA = {
     # PENDIENTE 49 (09-12-2026): respuestas propuestas en la PIR (la persona acepta o edita).
     "pir": "Revisión posterior a la implantación (PIR): proponer respuestas (siempre propuesta)",
     "translation": "Traducción en tiempo real (operador ↔ cliente)",
+    # PENDIENTE 76 (portal de valor): informe ejecutivo mensual y asistente sobre los datos de la cuenta del cliente.
+    "portal_valor": "Portal de valor: informe ejecutivo y asistente de la cuenta del cliente",
 }
 _CLAVE_RUTAS = "ai_routing"
 

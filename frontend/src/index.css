@@ -185,8 +185,8 @@
   --alto-control-sm: 32px;
   --alto-control:    38px;
   --alto-control-lg: 44px;
-  /* Hueco a la izquierda de la barra superior para el botón del menú lateral en pantallas estrechas. */
-  --hueco-boton-menu: 56px;
+  /* Ancho mínimo de la columna que titula la fila en `Tabla` (13-12-2026): el título no se parte palabra a palabra. */
+  --tabla-ancho-min-titulo: 240px;
   /* Ancho mínimo de un desplegable (24-11-2026). Un <select> en una fila de
      filtros medía lo que su opción más larga: «Unidad» salía estrecha y
      «Proyecto» ancha en la misma pantalla. Todos miden este ancho
@@ -574,7 +574,9 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   color: var(--text-1);
 }
 .contecflow-table tr:hover td { background: var(--surface-3); }
-.contecflow-table tr:last-child td { border-bottom: none; }
+/* 13-12-2026: también la celda que titula la fila (`th` en el cuerpo); antes la última fila dejaba una línea solo
+   bajo la primera columna (Formación del portal, Mi formación). */
+.contecflow-table tr:last-child td, .contecflow-table tbody tr:last-child th { border-bottom: none; }
 
 /* ── Badge refined ────────────────────────────────────────────── */
 .contecflow-badge {
@@ -881,11 +883,13 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
     width: 222px !important;
     transform: translateX(-100%);
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1) !important;
-    box-shadow: var(--shadow-nav);
+    box-shadow: none;
   }
 
+  /* 13-12-2026: la sombra solo con el menú abierto; cerrado asomaba como una franja gris a la izquierda. */
   aside[aria-label="Navegación principal"].mobile-open {
     transform: translateX(0);
+    box-shadow: var(--shadow-nav);
   }
 
   /* Remove sidebar width from layout flow on mobile */
@@ -1474,12 +1478,14 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
     height: auto;
     min-height: 48px;
     flex-wrap: wrap;
-    padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-3) + var(--safe-right)) var(--space-3) calc(var(--hueco-boton-menu) + var(--safe-left));
+    padding: calc(var(--space-3) + var(--safe-top)) calc(var(--space-3) + var(--safe-right)) var(--space-3) calc(var(--space-3) + var(--safe-left));
     gap: var(--space-2);
   }
+  /* 13-12-2026: el botón del menú va dentro de la barra, en la fila de la ruta (antes flotaba fijo encima
+     de la barra y de la banda del MFA y montaba los iconos). La fila de botones usa todo el ancho. */
+  .app-topbar > .mobile-hamburger { order: 0; flex-shrink: 0; min-height: var(--alto-control-sm); }
   .app-topbar-breadcrumb {
-    width: 100%;
-    flex: 0 0 100%;
+    flex: 1 1 calc(100% - var(--alto-control-sm) - var(--space-2));
     order: 1;
   }
   .app-topbar-center {
@@ -1521,6 +1527,25 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   .app-topbar-right > div { height: var(--alto-control-sm) !important; min-height: var(--alto-control-sm); box-sizing: border-box; display: flex; align-items: center; }
   /* 24-11-2026: los contadores (BotonConContador) no se fuerzan al ancho fijo: el número va al lado del icono. */
   .app-topbar-right > button:not(:has(.app-topbar-texto), .ui-boton-contador) { width: var(--alto-control-sm) !important; justify-content: center; padding: 0 !important; }
+  /* 13-12-2026: los botones no se encogen (a 420 px el «+», el micro y el cuaderno quedaban de 18 px y el icono
+     se salía encima del vecino); el que lleva texto oculto también queda cuadrado; los botones metidos en una
+     caja (campana, perfil) a la misma altura (la regla táctil de 44 px los descuadraba). Si no caben, bajan a
+     otra fila alineada, nunca montados. */
+  .app-topbar-right { flex-wrap: wrap; row-gap: var(--space-2); gap: var(--space-1); }
+  .app-topbar-center > *, .app-topbar-right > *, .app-topbar-right > div > * { flex-shrink: 0; }
+  .app-topbar-right > button:has(.app-topbar-texto) { width: var(--alto-control-sm) !important; justify-content: center; padding: 0 !important; }
+  .app-topbar-right > div > button { box-sizing: border-box; height: var(--alto-control-sm); min-height: var(--alto-control-sm); }
+  .app-topbar-right > a:has(> svg:only-child) { width: var(--alto-control-sm); justify-content: center; padding: 0; }
+  /* El perfil sube a la fila de la ruta (a la derecha) y la búsqueda y los botones ocupan la segunda fila entera:
+     con la bandeja de pendientes no cabían y el perfil bajaba solo a una tercera fila. `display: contents` deja los
+     botones como hijos de la barra para poder ordenarlos; `::after` fuerza el salto de fila. */
+  .app-topbar { row-gap: var(--space-1); }
+  .app-topbar-breadcrumb { flex: 1 1 0; }
+  .app-topbar-right { display: contents; }
+  .app-topbar-right > * { order: 5; }
+  .app-topbar-right > .app-topbar-perfil { order: 2; }
+  .app-topbar::after { content: ''; order: 3; flex-basis: 100%; height: 0; }
+  .app-topbar-center { order: 4; }
 }
 
 /* ── Print media ──────────────────────────────────────────────── */
@@ -1598,13 +1623,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   .btn-primary, .btn-secondary { width: 100%; justify-content: center; }
 }
 
-@media (display-mode: standalone) and (width <= 1024px) {
-  .mobile-hamburger {
-    top: calc(12px + var(--safe-top)) !important;
-    left: calc(12px + var(--safe-left)) !important;
-  }
-}
-
 /* ══════════════════════════════════════════════════════════════
    Responsive — table → card en mobile, modal → fullscreen
    ══════════════════════════════════════════════════════════════ */
@@ -1613,6 +1631,9 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   [role="dialog"][aria-modal="true"] {
     max-width: 100vw !important;
     max-height: 100vh !important;
+    /* 13-12-2026 (PENDIENTE 77): con el alto limitado, el contenido largo se salía del panel
+       (sin fondo, encima del velo); el propio diálogo desplaza. */
+    overflow-y: auto;
     border-radius: 0 !important;
     margin: 0 !important;
   }
@@ -1706,6 +1727,9 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  /* 13-12-2026 (PENDIENTE 74): dentro de una rejilla o un flex, una tabla ancha de la sección desplaza en su marco
+     en vez de ensanchar la página (en móvil la ficha de factura salía a 1024 px por la tabla de cobros). */
+  min-width: 0;
 }
 .ds-section__head {
   display: flex;
@@ -2029,6 +2053,7 @@ textarea.ds-input { min-height: 76px; }
 .u-text2-base { color: var(--text-2); font-size: var(--text-base); }
 .u-row-center-10 { display: flex; align-items: center; gap: var(--space-3); }
 .u-stack-6 { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.u-lista { margin: 0; padding-left: var(--space-5); } /* lista con viñetas dentro de su tarjeta */
 .u-wrap-8 { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .u-mb-20 { margin-bottom: var(--space-5); }
 .u-hint { color: var(--text-3); font-size: var(--text-xs); margin-top: var(--space-1); }

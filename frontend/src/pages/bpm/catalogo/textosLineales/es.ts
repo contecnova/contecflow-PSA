@@ -1056,6 +1056,162 @@ const textos: TextosLineales = {
       "SL alcanzado y brecha por zona y conducto",
       "Revisión y evidencia para IEC 62443-3-2"
     ]
+  },
+  "fde_deployment_onboarding": {
+    "name": "Alta de un despliegue en cliente",
+    "description": "Gestión asigna el FDE a la cuenta. El FDE da de alta el despliegue (entorno, alojamiento, versión y URL sin secretos); las credenciales solo como referencia al PAM, nunca el secreto. Enlaza las integraciones del hub y el runbook (markdown o artículo de KB). Cada cambio de versión queda en la cadena de auditoría o sale de los despliegues de Git, y el estado (activo, degradado, caído o retirado) se sigue desde «Mis cuentas».",
+    "steps": [
+      "Asignación del FDE a la cuenta (gestión)",
+      "Alta del despliegue: entorno, alojamiento, versión y URL sin secretos",
+      "Credenciales solo como referencia al PAM",
+      "Integraciones del hub y runbook enlazados",
+      "Cada cambio de versión en la cadena o desde Git",
+      "Seguimiento del estado desde «Mis cuentas»"
+    ]
+  },
+  "fde_value_tracking": {
+    "name": "Seguimiento del valor entregado",
+    "description": "El FDE compromete con el cliente un resultado medible (indicador, partida, objetivo y fecha) con un responsable del cliente y su evidencia. Registra mediciones periódicas (manual, BI o integración); la herramienta calcula el progreso, el % de objetivos cumplidos, los días hasta el primer valor y el ROI frente al coste del proyecto. Lo que el FDE publica llega al portal del cliente, y la salud de la cuenta se fotografía cada mes y avisa al líder y a su responsable si pasa a rojo.",
+    "steps": [
+      "Resultado comprometido: indicador, partida, objetivo y fecha",
+      "Responsable del cliente y evidencia enlazada",
+      "Mediciones periódicas (manual, BI o integración)",
+      "Progreso, % cumplidos y ROI frente al coste",
+      "Publicación en el portal del cliente si el FDE lo decide",
+      "Foto mensual de la salud y alerta si pasa a rojo"
+    ]
+  },
+  "fde_data_onboarding": {
+    "name": "Incorporación de los datos del cliente",
+    "description": "Cada fuente de datos del cliente se da de alta con su responsable del cliente y avanza por fases en orden: acceso pedido, acceso concedido, conectada, calidad revisada (con resultado y notas), mapeo hecho y validada por el cliente, que la firma un contacto suyo. Cada fase deja fecha y quién en la cadena de auditoría; el avance por fuente y por cliente se ve en «Mis cuentas».",
+    "steps": [
+      "Alta de la fuente con su responsable del cliente",
+      "Acceso pedido y concedido",
+      "Fuente conectada",
+      "Calidad revisada con resultado y notas",
+      "Mapeo hecho",
+      "Validada: firma del contacto del cliente"
+    ]
+  },
+  "fde_field_to_product": {
+    "name": "Del campo al producto",
+    "description": "El FDE registra lo que el cliente necesita como petición de campo (la misma petición del portal, con origen campo) en un proyecto del cliente. Gestión agrupa las peticiones equivalentes en una necesidad, cuyo peso sale de la urgencia, el número de clientes y sus ingresos. La decisión es aceptarla (enlazando una épica existente o creando una), descartarla o darla por entregada. Lo hecho solo para un cliente se marca en tareas y PR para medir la deuda de fork.",
+    "steps": [
+      "Petición de campo del FDE en un proyecto del cliente",
+      "Agrupación en una necesidad (gestión)",
+      "Peso: urgencia, clientes e ingresos",
+      "Decisión: aceptada con épica, descartada o entregada",
+      "Parches solo para un cliente marcados como deuda de fork"
+    ]
+  },
+  "fde_client_stay": {
+    "name": "Estancias en cliente",
+    "description": "El FDE (o gestión) registra cada estancia en un cliente con fechas, modalidad (in situ o remoto) y lugar; no puede solaparse con otra de la misma persona. El calendario común muestra dónde está cada FDE, por cliente y por persona. La ficha reúne los gastos del viaje (por el código de la estancia) y las ausencias de esos días. La estancia es dato personal: tiene retención y bloqueo legal.",
+    "steps": [
+      "Registro: persona, cliente, fechas, modalidad y lugar",
+      "Sin solape con otra estancia de la misma persona",
+      "Calendario común: dónde está cada FDE",
+      "Gastos del viaje enlazados por el código de la estancia",
+      "Ausencias de esos días a la vista",
+      "Retención y bloqueo legal de la estancia"
+    ]
+  },
+  "portal_client_approval": {
+    "name": "Aprobación por el cliente con firma",
+    "description": "El equipo pide al cliente que apruebe un presupuesto, un cambio de alcance, un hito, un acta o un pase a producción. La solicitud entra en el motor de aprobaciones común con un paso cuyo aprobador es el cliente (aprobador externo): le llega a su bandeja del portal y a su campana. Un usuario del portal con permiso de aprobar entregables aprueba o rechaza firmando con su nombre, su cargo y la aceptación expresa; la firma guarda la huella del contenido, la fecha y la IP. La decisión cierra la solicitud del motor y avisa a quien la pidió. Todo queda en la cadena de auditoría.",
+    "steps": [
+      "Petición del equipo: tipo, proyecto, importe y fecha límite",
+      "Paso del cliente en el motor de aprobaciones común",
+      "Aviso en la bandeja y la campana del portal",
+      "Firma: nombre, cargo, aceptación y huella del contenido",
+      "Aprobada o rechazada (con motivo) en el motor",
+      "Aviso a quien la pidió y rastro en la auditoría"
+    ]
+  },
+  "portal_online_payment": {
+    "name": "Pago online de una factura",
+    "description": "El cliente con permiso de presupuesto ve sus facturas con su estado de cobro (pendiente, vencida con sus días o pagada), las descarga en PDF y ve la previsión de lo que se facturará. Si la empresa configura una pasarela (Stripe o, fuera de producción, el doble de pruebas), puede pagar online: se crea un pago del portal en curso y se le lleva a la pasarela. La confirmación llega por el webhook de la pasarela (o, con el doble, al volver), marca la factura como pagada y cierra el pago. Nunca se guardan datos de tarjeta.",
+    "steps": [
+      "Facturas con su estado de cobro y PDF",
+      "Previsión de facturación por hitos",
+      "Pagar: pago del portal en curso y pasarela configurada",
+      "Confirmación por el webhook de la pasarela",
+      "Factura pagada y pago completado",
+      "Sin datos de tarjeta en la plataforma"
+    ]
+  },
+  "portal_executive_report": {
+    "name": "Informe ejecutivo mensual",
+    "description": "Cada mes, el día configurado, se prepara en borrador el informe del mes anterior de cada cuenta: valor conseguido (lo que el FDE publica), servicio (incidencias y SLA) y avance del proyecto. El texto lo redacta la IA elegida en el catálogo (o una plantilla si no hay IA). El FDE lo revisa, lo corrige y lo publica: el cliente lo ve en su portal y, a la hora configurada, se envía por correo a los destinatarios que el cliente eligió, con un enlace firmado al PDF que caduca. Se puede retirar.",
+    "steps": [
+      "Borrador del mes anterior el día configurado",
+      "Cifras: valor publicado, servicio y proyecto",
+      "Texto con la IA del catálogo o plantilla",
+      "Revisión y corrección del FDE",
+      "Publicación en el portal",
+      "Correo a los destinatarios con enlace firmado que caduca"
+    ]
+  },
+  "portal_request_voting": {
+    "name": "Votación de peticiones del cliente",
+    "description": "Los usuarios del portal ven las peticiones de los proyectos de su empresa y votan (una vez por persona y petición; pueden quitar el voto). Los votos suben el peso de la necesidad de producto del FDE que agrupa esas peticiones (peso por voto configurable). Cuando la petición se entrega, quien la votó recibe un aviso. Los votos se borran pasado el plazo de retención tras cerrarse la petición, salvo bloqueo legal.",
+    "steps": [
+      "Peticiones de los proyectos de la empresa",
+      "Voto (o quitarlo), uno por persona y petición",
+      "Peso de la necesidad de producto del FDE",
+      "Aviso a quien votó cuando se entrega",
+      "Retención y bloqueo legal de los votos"
+    ]
+  },
+  "portal_security_alert": {
+    "name": "Alerta de seguridad a los clientes",
+    "description": "El equipo redacta la alerta (o entra como borrador desde la fuente CVE/NVD o del CERT), la traduce a los idiomas del portal y la envía a revisión. Un aprobador distinto de quien la redactó la aprueba o rechaza en el motor común (SoD). Publicada, llega a los destinatarios elegidos (todos, clientes, afectados por la CMDB o por despliegues, papel o persona) como banner, campana, push y por sus integraciones; cada usuario marca «leída» y «medida aplicada». El equipo sigue los acuses, reenvía a quien no la leyó y la alerta caduca o se retira; los acuses se borran al vencer su retención, salvo bloqueo legal.",
+    "steps": [
+      "Redacción o borrador automático (CVE/CERT)",
+      "Traducción a los idiomas del portal",
+      "Envío a revisión",
+      "Aprobación o rechazo por otra persona (SoD)",
+      "Publicación: banner, campana, push e integraciones",
+      "Acuses «leída» y «medida aplicada»",
+      "Seguimiento, reenvío y caducidad o retirada",
+      "Retención y bloqueo legal de los acuses"
+    ]
+  },
+  "portal_training_assignment": {
+    "name": "Formación del portal: publicar y asignar",
+    "description": "El equipo de formación crea el contenido (curso, documento, presentación, vídeo, enlace, cuestionario o ruta) con sus ficheros en el almacén y otra persona lo aprueba (SoD) antes de publicarlo. Se asigna a todos, a un cliente, a un papel o a una persona, recomendado u obligatorio con plazo, a mano o con reglas (alta de usuario, alerta, despliegue). El usuario lo hace en «Mi formación» con el visor; el cuestionario aprobado emite el certificado. Hay recordatorios antes del plazo, aviso al responsable de formación del cliente por lo vencido, informe por cliente en CSV/PDF y retención con bloqueo legal.",
+    "steps": [
+      "Contenido y ficheros en el almacén",
+      "Aprobación por otra persona (SoD) y publicación",
+      "Asignación en 4 niveles o por reglas",
+      "Avance en el visor y cuestionario",
+      "Certificado y renovación al caducar",
+      "Recordatorios, informe por cliente y retención"
+    ]
+  },
+  "portal_self_service": {
+    "name": "Autoservicio del cliente",
+    "description": "Un usuario del portal pide el alta o la baja de un usuario (con su SSO), un servicio del catálogo con precio y plazo, horas, una bolsa de horas o formación. Si su empresa tiene administradores y el pedido lo exige, otro administrador del cliente lo aprueba (quien pide no aprueba). La petición llega al equipo, que la pone en curso y la resuelve: el alta crea la cuenta con su papel y su formación de bienvenida; la baja la archiva. El solicitante recibe cada cambio en la campana y las integraciones de su empresa.",
+    "steps": [
+      "Petición en el portal",
+      "Aprobación interna del cliente (otro administrador)",
+      "Recepción por el equipo",
+      "En curso",
+      "Hecha (aplica alta o baja) o rechazada con nota",
+      "Aviso al solicitante e integraciones"
+    ]
+  },
+  "local_storage_migration": {
+    "name": "Migración del almacén local a S3",
+    "description": "Sin S3 los ficheros van al respaldo local con límite por tipo y cuota total; Configuración › Almacenamiento avisa al pasar el porcentaje y, lleno, se rechaza la subida con su código. Se configura S3/MinIO y se ejecuta `setup migrar-almacen-s3`: cada fichero se descifra, se sube con la misma clave, se relee y se compara el SHA-256; se olvidan las URL firmadas locales y solo entonces se borra lo local. Es idempotente y reanudable, deja un informe JSON y una entrada por empresa en la cadena de auditoría.",
+    "steps": [
+      "Aviso de cuota del almacén local",
+      "Configuración de S3/MinIO",
+      "Ejecución de setup migrar-almacen-s3 (o simulación)",
+      "Copia y verificación SHA-256 releyendo de S3",
+      "Referencias al día (URL firmadas)",
+      "Borrado local verificado, informe y auditoría"
+    ]
   }
 }
 

@@ -148,6 +148,23 @@ MENSAJES: dict[str, str] = {
     "portal_grabacion_sin_consentimiento": "El cliente no ha dado su consentimiento para grabar esta llamada",
     "portal_transcripcion_desactivada": "La empresa no permite transcribir las llamadas con clientes del portal",
     "portal_grabacion_sin_propuesta": "No hay ninguna propuesta de grabación para ti en esta llamada",
+    # PENDIENTE 76 (13-12-2026): portal de valor (docs/portal/PORTAL_DE_VALOR.md).
+    "portal_sin_cliente": "Tu usuario del portal no está asociado a ninguna empresa cliente",
+    "portal_sin_permiso": "Tu usuario del portal no tiene este permiso",
+    "portal_enlace_caducado": "El enlace del informe ha caducado o ya no es válido",
+    "portal_aprobacion_no_es_del_cliente": "Esta aprobación no está ahora en manos del cliente",
+    "portal_sin_pasarela": "El pago online no está disponible: no hay pasarela de pago configurada",
+    "portal_pasarela_de_pruebas": "La pasarela de pruebas no se puede usar en producción",
+    # PENDIENTE 76, bloques 5-7 (13-12-2026, migración 340, docs/portal/PORTAL_SERVICIO.md): alertas, formación,
+    # autoservicio y almacenamiento local (estos dos también pueden llegar al portal al subir un fichero).
+    "portal_formacion_no_asignada": "Este contenido no está asignado a tu usuario",
+    "portal_cuestionario_incompleto": "Responde a todas las preguntas del cuestionario",
+    "portal_reserva_ocupada": "Ese hueco ya no está libre; elige otro",
+    "portal_aprueba_otro": "Lo que pides tú lo tiene que aprobar otro administrador de tu empresa",
+    "portal_api_clave_no_valida": "La clave de API no es válida o está revocada",
+    "portal_usuario_ya_existe": "Ya hay un usuario del portal con ese correo",
+    "almacen_local_lleno": "El almacenamiento local está lleno ({usado_mb} de {cuota_mb} MB): hay que pasar los ficheros a S3",
+    "almacen_local_fichero_grande": "El fichero supera el máximo de {max_mb} MB para «{tipo}» en el almacenamiento local",
     # Validacion de la peticion (17-11-2026, `app/core/validacion.py`): el
     # detalle por campo va en `params.errores`; la interfaz pinta cada error
     # junto a su campo (`validacion.<tipo>`).
@@ -160,6 +177,12 @@ MENSAJES: dict[str, str] = {
 #: en castellano de siempre. 17-11-2026: canales, turnos/ausencias por horas y
 #: avisos (bloques 179-181).
 MENSAJES_DEL_OPERADOR: dict[str, str] = {
+    # PENDIENTE 76, bloques 5-7 (migración 340, docs/portal/PORTAL_SERVICIO.md): alertas y formación del portal.
+    "portal_alerta_sin_aprobar": "La alerta no está aprobada: nada llega al portal sin aprobar",
+    "portal_alerta_en_bandeja": "La alerta espera en la bandeja de aprobaciones: se decide allí",
+    "portal_alerta_sin_destinatarios": "La alerta no llega a ningún usuario del portal con esos destinatarios",
+    "portal_modo_demo_apagado": "El modo demostración del portal está apagado (o es producción)",
+    "formacion_curso_sin_aprobar": "El curso no está aprobado: no se puede publicar ni asignar",
     # SSO SAML (`app/api/v1/routers/auth_saml.py`, `enterprise_service/sso.py`); 23-11-2026: repuestos
     # (se habian perdido del catalogo; su texto en es/en/zh esta a mano en `err_srv`).
     "saml_rechazado": "Inicio de sesión SAML rechazado: {motivo}",
@@ -984,6 +1007,15 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "factura_sin_permiso_descarga": "No tienes permiso para descargar facturas",
     "factura_solo_borrador_editable": "Sólo se modifica un borrador: una factura emitida se anula y se hace otra",
     "factura_subcontrata_misma_persona": "Quien registró la factura no puede aprobarla ni pagarla",
+    "cobro_factura_no_cobrable": "Solo se registran cobros de facturas enviadas, vencidas o cobradas en parte (esta está «{estado}»)",
+    "cobro_supera_saldo": "El importe ({importe}) supera lo pendiente de cobro ({saldo})",
+    "pago_supera_saldo": "El importe ({importe}) supera lo pendiente de pago ({saldo})",
+    "cobro_importe_no_valido": "El importe tiene que ser mayor que cero",
+    "cobro_fecha_no_valida": "La fecha no puede ser futura ni anterior a la emisión de la factura",
+    "cobro_medio_no_valido": "Medio de cobro o pago no válido: {medio}",
+    "cobro_conciliado_no_se_quita": "Un cobro o pago conciliado con el banco no se puede quitar: deshaz antes la conciliación",
+    "pago_factura_no_pagable": "Solo se registran pagos de facturas de proveedor aprobadas (esta está «{estado}»)",
+    "factura_con_cobros_no_se_anula": "La factura tiene cobros: no se anula, se rectifica",
     "factura_subcontrata_transicion_no_valida": "La factura no puede pasar de «{desde}» a «{hasta}»",
     "factura_ya_pagada": "La factura ya está pagada.",
     "falta_origen": "Falta el origen",
@@ -1569,6 +1601,18 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "cmdb_zona_no_encontrada": "No existe la zona {zona}",
     "cmdb_conducto_no_encontrado": "No existe el conducto {conducto}",
     "cmdb_conducto_misma_zona": "Un conducto une dos zonas distintas",
+    # PENDIENTE 75 (13-12-2026): contecflow para FDE (docs/FDE.md).
+    "fde_sin_acceso_cuenta": "No llevas la cuenta de {cliente}: pide la asignación a tu responsable",
+    "fde_codigo_no_valido": "Código no válido: {codigo}",
+    "fde_valor_no_permitido": "{campo}: valor no permitido ({valor}). Válidos: {validos}",
+    "fde_credencial_con_secreto": "Las credenciales van en el gestor de accesos privilegiados: guarda solo su referencia, nunca el secreto",
+    "fde_fechas_no_validas": "La fecha de fin no puede ser anterior a la de inicio",
+    "fde_fase_fuera_de_orden": "La fase {fase} necesita antes la fase {anterior}",
+    "fde_estancia_solapada": "Ya hay una estancia de esa persona en esas fechas ({estancia})",
+    "fde_cliente_sin_proyecto": "El cliente {cliente} no tiene proyectos activos para registrar la petición",
+    # PENDIENTE 76 (13-12-2026): portal de valor, lo que ve el equipo (docs/portal/PORTAL_DE_VALOR.md).
+    "portal_periodo_no_valido": "El mes no es válido: usa el formato AAAA-MM",
+    "portal_informe_ya_publicado": "El informe de ese mes ya está publicado: retíralo antes de rehacerlo",
     # PENDIENTE 54 (09-12-2026): clasificación de la información.
     "clasificacion_nivel_no_valido": "Nivel de clasificación no válido: {nivel}. Válidos: {validos}",
     "clasificacion_clave_no_valida": "Clave de nivel no válida: {nivel} (minúsculas, cifras y _; de 2 a 20)",
@@ -1996,6 +2040,12 @@ QUE: dict[str, str] = {
     "clase": "Clase",
     "clasificacion_de_campo": "Clasificación de campo",
     "cliente": "Cliente",
+    "despliegue": "Despliegue",
+    "resultado_de_valor": "Resultado de valor",
+    "necesidad": "Necesidad de producto",
+    "fuente_de_datos": "Fuente de datos",
+    "estancia": "Estancia en cliente",
+    "peticion": "Petición",
     "cola": "Cola",
     "columna": "Columna",
     "comentario": "Comentario",
@@ -2046,6 +2096,8 @@ QUE: dict[str, str] = {
     "etiqueta_de_cuaderno": "Etiqueta",
     "evaluacion": "Evaluación",
     "factura": "Factura",
+    "cobro": "Cobro",
+    "pago": "Pago",
     "fase": "Fase",
     "fichero": "Fichero",
     "filtro": "Filtro",

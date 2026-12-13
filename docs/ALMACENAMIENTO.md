@@ -87,6 +87,36 @@ comprueba el tamaño (`copiado` o `fallido`, que no toca el origen) → se borra
   origen tras copiar (ninguna copia olvidada). El destino propio lo elige y responde de él la empresa (encargo de
   tratamiento con su proveedor de S3).
 
+## 5 bis. Respaldo local: límites, cuota y migración a S3 (PENDIENTE 76, 13-12-2026)
+
+Regla: **todo fichero va por `app/services/s3_service.py`** (`file_storage`) y se entrega con **URL firmada** con
+caducidad (en S3, la del bucket; en local, la de la API con token). Ningún módulo nuevo escribe en disco por su cuenta
+(los del portal —formación, certificados, alertas— usan `portal_servicio.comun.guardar_fichero`/`url_firmada`).
+
+Sin S3 configurado, los ficheros van al **respaldo local** `uploads/` (cifrados en sobre, PENDIENTE 54) con límites
+(`app/services/almacen_local.py`, llamado por `LocalFileStorage.upload_file` y `put_bytes` antes de escribir):
+
+| Límite | Ajuste (solo `.env`: el disco es de la plataforma) | Si se pasa |
+|---|---|---|
+| Por fichero y tipo (vídeo, presentación, documento, imagen, otro) | `ALMACEN_LOCAL_MAX_MB_POR_TIPO` (`video:200,presentacion:50,documento:50,imagen:10,otro:25`) | 413 `almacen_local_fichero_grande` (`{max_mb}`, `{tipo}`) |
+| Cuota total de `uploads/` (sin `collaboration/`) | `ALMACEN_LOCAL_CUOTA_MB` (2048; 0 = sin cuota) | 507 `almacen_local_lleno` (`{usado_mb}`, `{cuota_mb}`) |
+| Aviso | `ALMACEN_LOCAL_AVISO_PCT` (80) | aviso en Configuración › Empresa › Almacenamiento |
+
+El uso se mide recorriendo `uploads/` con caché de 60 s y se suma al escribir. `almacen_por_empresa.estado()` devuelve
+`local: {local, usado_mb, cuota_mb, pct, aviso_pct, aviso, lleno, limites_mb}` y la pantalla lo pinta (uso frente a
+cuota, límites por tipo y cómo migrar).
+
+**Migración del respaldo local a S3/MinIO**: `setup.sh migrar-almacen-s3` / `setup.bat migrar-almacen-s3`
+(`scripts/migrar_almacen_a_s3.py`; con el stack Docker arrancado se ejecuta dentro de `contecflow-api`, que tiene el
+volumen `uploads_data`). Por cada fichero: lee y descifra, SHA-256, sube con **la misma clave** (las referencias de la
+base no cambian), **relee de S3 y compara la huella**, olvida la URL firmada local guardada (`document_versions.s3_url`
+y `s3_url_expires_at` a NULL) y **solo entonces** borra lo local. Idempotente (lo que ya está en S3 con la misma huella
+no se vuelve a subir) y reanudable (`uploads/.migracion_s3/estado.json` tras cada fichero); informe JSON en la misma
+carpeta y una entrada por empresa en la cadena de auditoría (`MIGRATE almacen_local`). Opciones: `--simular`,
+`--sin-borrar`, `--limite N`, `--prefijos documents,portal_valor`, `--local`. Salida 0 bien, 1 con fallos (lo local de
+lo fallido no se toca), 2 sin S3. Un fichero con bloqueo legal no se pierde: se copia y verifica antes de borrar la copia
+local.
+
 ## 6. Pruebas
 
 `tests/test_almacen_por_empresa_pendiente52.py`, con un doble de S3 propio (moto no está en las dependencias):

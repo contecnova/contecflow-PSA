@@ -1,0 +1,53 @@
+{
+ "codigos": {
+  "cobro_factura_no_cobrable": {
+   "es": "Solo se registran cobros de facturas enviadas, vencidas o cobradas en parte (esta está «{estado}»)",
+   "en": "Payments can only be recorded on sent, overdue or partly collected invoices (this one is \"{estado}\")",
+   "zh": "只能为已发送、已逾期或部分收款的发票登记收款（此发票状态为“{estado}”）"
+  },
+  "cobro_supera_saldo": {
+   "es": "El importe ({importe}) supera lo pendiente de cobro ({saldo})",
+   "en": "The amount ({importe}) exceeds the outstanding balance ({saldo})",
+   "zh": "金额（{importe}）超过待收余额（{saldo}）"
+  },
+  "pago_supera_saldo": {
+   "es": "El importe ({importe}) supera lo pendiente de pago ({saldo})",
+   "en": "The amount ({importe}) exceeds the amount still to pay ({saldo})",
+   "zh": "金额（{importe}）超过待付余额（{saldo}）"
+  },
+  "cobro_importe_no_valido": {
+   "es": "El importe tiene que ser mayor que cero",
+   "en": "The amount must be greater than zero",
+   "zh": "金额必须大于零"
+  },
+  "cobro_fecha_no_valida": {
+   "es": "La fecha no puede ser futura ni anterior a la emisión de la factura",
+   "en": "The date cannot be in the future or before the invoice was issued",
+   "zh": "日期不能晚于今天，也不能早于发票开具日期"
+  },
+  "cobro_medio_no_valido": {
+   "es": "Medio de cobro o pago no válido: {medio}",
+   "en": "Invalid payment method: {medio}",
+   "zh": "无效的收付款方式：{medio}"
+  },
+  "cobro_conciliado_no_se_quita": {
+   "es": "Un cobro o pago conciliado con el banco no se puede quitar: deshaz antes la conciliación",
+   "en": "A payment reconciled with the bank cannot be removed: undo the reconciliation first",
+   "zh": "已与银行对账的收付款不能删除：请先撤销对账"
+  },
+  "pago_factura_no_pagable": {
+   "es": "Solo se registran pagos de facturas de proveedor aprobadas (esta está «{estado}»)",
+   "en": "Payments can only be recorded on approved supplier invoices (this one is \"{estado}\")",
+   "zh": "只能为已审批的供应商发票登记付款（此发票状态为“{estado}”）"
+  },
+  "factura_con_cobros_no_se_anula": {
+   "es": "La factura tiene cobros: no se anula, se rectifica",
+   "en": "The invoice has payments: it cannot be cancelled, issue a corrective invoice",
+   "zh": "该发票已有收款：不能作废，请开具更正发票"
+  }
+ },
+ "que": {
+  "cobro": {"es": "Cobro", "en": "Payment", "zh": "收款"},
+  "pago": {"es": "Pago", "en": "Payment", "zh": "付款"}
+ }
+}

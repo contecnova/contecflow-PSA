@@ -12,7 +12,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRightLeft, RotateCcw } from 'lucide-react'
 import {
-  Aviso, Button, EmptyState, FormField, Section, Segmentado, Select, Spinner, StatusBadge, Tabla,
+  Aviso, Button, EmptyState, FormField, LoadBar, Section, Segmentado, Select, Spinner, StatusBadge, Tabla,
   type ColumnaTabla, type StatusBadgeKind,
 } from '../../components/ui'
 import { confirmar } from '../../context/ConfirmContext'
@@ -20,7 +20,7 @@ import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import {
-  almacenApi, type EstadoDeMigracion, type MigracionDeAlmacen, type ModoDeAlmacen,
+  almacenApi, type AlmacenLocal, type EstadoDeMigracion, type MigracionDeAlmacen, type ModoDeAlmacen,
 } from '../../services/api/almacen'
 import { IntegrationProviderEditor } from './SettingsAdvancedSections'
 import './AlmacenamientoSection.css'
@@ -31,6 +31,39 @@ const TONO: Record<EstadoDeMigracion, StatusBadgeKind> = {
 const ABIERTAS: EstadoDeMigracion[] = ['pendiente', 'en_curso']
 const REANUDABLES: EstadoDeMigracion[] = ['interrumpida', 'fallida']
 const CLAVE = ['settings-almacen']
+/** Tipos de fichero con límite propio y texto en es/en/zh; uno configurado a mano se pinta como lo escribió la empresa. */
+const TIPOS_CON_LIMITE = ['video', 'presentacion', 'documento', 'imagen', 'otro']
+
+/**
+ * PENDIENTE 76: aviso cuando la plataforma guarda en disco local (sin S3): uso frente a la cuota, aviso al pasar del
+ * porcentaje configurado, error si está lleno y cómo migrar (`setup migrar-almacen-s3`).
+ */
+function AlmacenamientoLocal({ local }: { local: AlmacenLocal }) {
+  const { t } = useAppLang()
+  const tono = local.lleno ? 'peligro' : local.aviso ? 'aviso' : 'info'
+  const uso = local.cuota_mb
+    ? t('almacenLocal.uso_de', { usado: local.usado_mb, cuota: local.cuota_mb, pct: local.pct ?? 0 })
+    : t('almacenLocal.uso_sin_cuota', { usado: local.usado_mb })
+  const limites = Object.entries(local.limites_mb)
+  return (
+    <Section title={t('almacenLocal.titulo')} subtitle={t('almacenLocal.subtitulo')}>
+      <div className="almacen-panel">
+        <Aviso tono={tono} titulo={t(local.lleno ? 'almacenLocal.lleno' : local.aviso ? 'almacenLocal.casi_lleno' : 'almacenLocal.en_local', { pct: local.aviso_pct })}>
+          {t('almacenLocal.migrar')}
+        </Aviso>
+        <div>
+          <p className="almacen-tenue">{uso}</p>
+          {local.cuota_mb ? <LoadBar value={local.usado_mb} max={local.cuota_mb} height={8} label={uso} /> : null}
+        </div>
+        {limites.length > 0 && (
+          <p className="almacen-tenue">{t('almacenLocal.limites', {
+            lista: limites.map(([tipo, mb]) => `${TIPOS_CON_LIMITE.includes(tipo) ? t(`almacenLocal.tipo_${tipo}`) : tipo} ${mb} MB`).join(' · '),
+          })}</p>
+        )}
+      </div>
+    </Section>
+  )
+}
 
 export default function AlmacenamientoSection() {
   const { t } = useAppLang()
@@ -93,6 +126,7 @@ export default function AlmacenamientoSection() {
 
   return (
     <div className="almacen-panel">
+      {d.local?.local && <AlmacenamientoLocal local={d.local} />}
       <Section title={t('almacen.destino')} subtitle={t('almacen.destino_d')}>
         <IntegrationProviderEditor provider="almacen_empresa" label={t('integraciones_prov.almacen_empresa')} />
         <div className="almacen-fila">{verificacion}

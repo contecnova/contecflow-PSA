@@ -143,7 +143,6 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
   const campos = useErroresDeCampo()
   const camposEdit = useErroresDeCampo()
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
-  const msgEdit = (k: string) => camposEdit.de(k) ? <div className="u-field-error">{camposEdit.de(k)}</div> : null
 
   const { mutate: add, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
@@ -300,23 +299,11 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
         <Modal open title={t('portaluserstab.editar_nombre', { nombre: editUser.full_name })} onClose={() => setEditUser(null)}>
           {editForm && (
             <>
-          <div className="pousta-grid-1">
-            <div>
-              <Input label={<>{t('portaluserstab.nombre_completo')}*</>} id={`${idCampo}-1`} value={editForm?.full_name ?? ''} onChange={e => { camposEdit.limpiar('full_name'); setEditForm(f => f && ({ ...f, full_name: e.target.value })) }} />
-              {msgEdit('full_name')}
-            </div>
-            <div>
-              <Input label={<>{t('portaluserstab.email')}*</>} id={`${idCampo}-2`} type="email" value={editForm?.email ?? ''} onChange={e => { camposEdit.limpiar('email'); setEditForm(f => f && ({ ...f, email: e.target.value })) }} />
-              {msgEdit('email')}
-            </div>
-            <div>
-              <Input label={t('portaluserstab.cargo')} id={`${idCampo}-cargo-edit`} value={editForm?.job_title ?? ''} onChange={e => { camposEdit.limpiar('job_title'); setEditForm(f => f && ({ ...f, job_title: e.target.value })) }} placeholder={t('portaluserstab.cargo')} />
-              {msgEdit('job_title')}
-            </div>
-            <div>
-              <Input label={t('portalusers.telefono')} id={`${idCampo}-tel`} value={editForm?.phone ?? ''} onChange={e => { camposEdit.limpiar('phone'); setEditForm(f => f && ({ ...f, phone: e.target.value })) }} placeholder={t('portalusers.telefono')} />
-              {msgEdit('phone')}
-            </div>
+          <div className="ui-rejilla-campos">
+            <Input error={camposEdit.de('full_name')} label={<>{t('portaluserstab.nombre_completo')}*</>} id={`${idCampo}-1`} value={editForm?.full_name ?? ''} onChange={e => { camposEdit.limpiar('full_name'); setEditForm(f => f && ({ ...f, full_name: e.target.value })) }} />
+            <Input error={camposEdit.de('email')} label={<>{t('portaluserstab.email')}*</>} id={`${idCampo}-2`} type="email" value={editForm?.email ?? ''} onChange={e => { camposEdit.limpiar('email'); setEditForm(f => f && ({ ...f, email: e.target.value })) }} />
+            <Input error={camposEdit.de('job_title')} label={t('portaluserstab.cargo')} id={`${idCampo}-cargo-edit`} value={editForm?.job_title ?? ''} onChange={e => { camposEdit.limpiar('job_title'); setEditForm(f => f && ({ ...f, job_title: e.target.value })) }} placeholder={t('portaluserstab.cargo')} />
+            <Input error={camposEdit.de('phone')} label={t('portalusers.telefono')} id={`${idCampo}-tel`} value={editForm?.phone ?? ''} onChange={e => { camposEdit.limpiar('phone'); setEditForm(f => f && ({ ...f, phone: e.target.value })) }} placeholder={t('portalusers.telefono')} />
             <div className="u-col-full">
               <GrupoDeOpciones tipo="checkbox" forma="lista" className="pousta-proyectos" leyenda={t('portaluserstab.proyectos_asociados')}
                 valor={editForm.project_ids || []}
@@ -381,7 +368,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
           {inicial.modo === 'generar' && <div className="pousta-aviso">
             {t('portaluserstab.acceso_se_envia_por_correo')} <strong className="u-text1">{portalUrl}</strong>
           </div>}
-          <div className="pousta-grid-1">
+          <div className="ui-rejilla-campos">
             <div><Input label={<>{t('portaluserstab.nombre_completo')}*</>} id={`${idCampo}-4`} value={form.full_name} onChange={e => { campos.limpiar('full_name'); setForm(f => ({ ...f, full_name: e.target.value })) }} />{msg('full_name')}</div>
             <div><Input label={t('portalusers.email_sera_el_usuario_de_login')} id={`${idCampo}-mail`} type="email" value={form.email} onChange={e => { campos.limpiar('email'); setForm(f => ({ ...f, email: e.target.value })) }} placeholder={t('portalusers.email_de_acceso')} />{msg('email')}</div>
             <div><Input label={t('portaluserstab.cargo')} id={`${idCampo}-cargo`} value={form.job_title} onChange={e => { campos.limpiar('job_title'); setForm(f => ({ ...f, job_title: e.target.value })) }} placeholder={t('portaluserstab.cargo')} />{msg('job_title')}</div>

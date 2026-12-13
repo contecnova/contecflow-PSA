@@ -2,14 +2,7 @@
    16-11-2026: rehecho; fuera los campos grises, los botones propios, las
    filas cebreadas en línea y las cifras monoespaciadas. */
 
-.rc-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-}
-@media (width <= 520px) {
-  .rc-grid { grid-template-columns: minmax(0, 1fr); }
-}
+
 .rc-check {
   display: flex;
   align-items: center;

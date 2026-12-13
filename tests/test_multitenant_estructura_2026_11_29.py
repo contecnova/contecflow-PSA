@@ -34,6 +34,13 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "db/cadena_auditoria.py": "cabeza de la cadena de hash de auditoría, por empresa (`:org`), con `app.tenant` vacío a propósito",
     "db/migrate_to_pg.py": "migración SQLite→Postgres de un despliegue entero (script de operador)",
     "db/seed_parts/service_desk.py": "siembra de demostración: fija `created_at` de un ticket por id",
+    "db/seed_parts/historia/p80_proyecto_contecflow.py": ("siembra de demostración (PENDIENTE 77): actualiza importes "
+        "del proyecto, contrato y actas por id del propio proyecto, y lee tipos de documento con `organization_id = :o`"),
+    # PENDIENTE 74 (13-12-2026): la siembra de 10 años inserta y completa por lotes con SQL (cientos de miles de filas);
+    # solo fuera de producción (`exigir_entorno_no_productivo`) y siempre acotada por `organization_id` de la empresa
+    # que siembra (contrato en historia/LEEME.md). Cubre los módulos p62-p90, p985, p986 y los auxiliares.
+    "db/seed_parts/historia/": ("siembra de demostración de 10 años por lotes, fuera de producción y acotada por "
+                                "`organization_id` (historia/LEEME.md)"),
     "main.py": "`SELECT 1` de salud de la base",
     "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/marketplace.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
@@ -117,6 +124,8 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
     "core/metricas_negocio.py": (1, _PLATAFORMA),
     "core/modulos.py": (1, "rol personalizado del usuario acotado por `organization_id == org` activa"),
     "db/bloqueo_legal.py": (1, _RGPD),
+    # PENDIENTE 77: la demo activa la actualización de tipos del BCE (ajuste global, fila con organization_id NULL).
+    "db/seed_parts/historia/p12_tipos_bce.py": (1, _GLOBAL),
     "db/cadena_auditoria.py": (2, "cadena de hash por empresa (`organization_id` explícito)"),
     "db/cuaderno_baja.py": (2, _RGPD),
     "db/cuaderno_borrado.py": (1, _RGPD),

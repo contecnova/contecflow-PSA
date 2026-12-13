@@ -16,7 +16,10 @@ import { Bar, CartesianGrid, Legend, Line, ComposedChart, ResponsiveContainer, T
 import { Pencil, Trash2, MessageSquareText, AlertTriangle } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { ComparacionDePresupuestos, FichaPresupuesto, Partida } from '../../services/api'
-import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable, EmptyState } from '../ui'
+import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable, EmptyState, StatusBadge } from '../ui'
+import IaYHerramientas from './IaYHerramientas'
+import { Aviso } from '../ui'
+import { divisasApi } from '../../services/api/divisas'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtMonth, localeActivo } from '../../utils/helpers'
@@ -40,6 +43,14 @@ export function colorDeEstado(e: string) {
 
 type Dinero = (n?: number | null) => string
 
+/** PENDIENTE 77: la pestaña «IA y herramientas» sale si el presupuesto tiene plan o real de alguna de las dos. */
+function tieneIaOHerramientas(p: FichaPresupuesto): boolean {
+  const d = p.informe.ia_y_herramientas
+  if (!d) return false
+  const tipos = new Set([d.tipo_ia, d.tipo_herramientas])
+  return p.informe.por_tipo.some(x => tipos.has(x.tipo) && (x.plan > 0 || x.real > 0))
+}
+
 export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: string; onClose: () => void; onAbrir: (id: string) => void }) {
   const fmtMoneda = useFormatoMoneda()
   const t = useAppT()
@@ -51,6 +62,8 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
   const [motivo, setMotivo] = useState('')
   const [vincular, setVincular] = useState('')
   const proyectos = useListaDeProyectos()
+  // PENDIENTE 77: aviso de tipos de cambio antiguos (lo calcula Configuración → Divisas; sin permiso, no se enseña).
+  const divisas = useQuery({ queryKey: ['divisas', 'estado'], queryFn: divisasApi.estado, retry: false, staleTime: 300_000 })
   const p = q.data
   const dinero: Dinero = n => fmtMoneda(n ?? 0, { moneda: p?.currency, decimales: 0 })
   const accion = async (clave: string, f: () => Promise<FichaPresupuesto>) => {
@@ -91,6 +104,8 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
               <Button size="sm" variant="secondary" onClick={() => onAbrir(aprobada.id)}>{t('pres.abrir_aprobada')}</Button>
             </div>
           })()}
+          {divisas.data?.antiguos && divisas.data.ultima_fecha && (
+            <Aviso tono="aviso">{t('pres.aviso_tipos_antiguos', { dias: divisas.data.dias_sin_actualizar ?? 0 })}</Aviso>)}
           {p.aviso_techo_del_padre && <div role="alert" className="fidepr-txt-1"><AlertTriangle size={14} aria-hidden="true" /> {p.aviso_techo_del_padre}</div>}
           {p.motivo_rechazo && <div role="alert" className="fidepr-txt-2">{t('pres.rechazado_por')}: {p.motivo_rechazo}</div>}
           {p.puedo_aprobar && (
@@ -112,6 +127,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
           <Tabs active={tab} onChange={setTab} items={[
             { id: 'partidas', label: `${t('pres.tab_partidas')} · ${p.lineas.length}` },
             { id: 'seguimiento', label: t('pres.tab_seguimiento') },
+            ...(tieneIaOHerramientas(p) ? [{ id: 'ia', label: t('pres.tab_ia_herramientas') }] : []),
             ...(p.seguir ? [
               { id: 'control', label: t('pres.tab_control') },
               { id: 'cierre', label: `${t('pres.tab_cierre')}${p.seguir.desviaciones_sin_explicar.length ? ` · ${p.seguir.desviaciones_sin_explicar.length}` : ''}` },
@@ -123,6 +139,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
           ]} />
           {tab === 'partidas' && <Partidas p={p} dinero={dinero} onCambio={d => qc.setQueryData(['presupuesto', d.id], d)} />}
           {tab === 'seguimiento' && <Seguimiento p={p} dinero={dinero} />}
+          {tab === 'ia' && p.informe.ia_y_herramientas && <IaYHerramientas p={p} datos={p.informe.ia_y_herramientas} dinero={dinero} />}
           {tab === 'control' && p.seguir && <ControlDelPresupuesto p={p} dinero={dinero} accion={accion} ocupado={ocupado} />}
           {tab === 'cierre' && p.seguir && <CierreDelPresupuesto p={p} dinero={dinero} accion={accion} ocupado={ocupado} />}
           {tab === 'pedidos' && p.seguir && <PedidosYTraspasos p={p} dinero={dinero} onCambio={() => qc.invalidateQueries({ queryKey: ['presupuesto', p.id] })} />}
@@ -135,9 +152,10 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
   )
 }
 
-function resumenDelCalculo(l: Partida, t: (k: string, d?: string) => string, dinero: Dinero): string {
+function resumenDelCalculo(l: Partida, t: (k: string, d?: string) => string, dinero: Dinero, enSuMoneda: Dinero = dinero): string {
   const m = modoDe(l)
-  if (m === 'conductor') return `${l.unidades} × ${dinero(l.precio_unitario)} · ${t(`pres.rec_${l.recurrencia || 'unica'}`)}`
+  // PENDIENTE 77: el precio en su moneda (cada mes se convierte al tipo de ese mes).
+  if (m === 'conductor') return `${l.unidades} × ${enSuMoneda(l.precio_unitario)} · ${t(`pres.rec_${l.recurrencia || 'unica'}`)}`
   if (m === 'persona') return `${l.user_name ?? ''} · ${l.dedicacion_pct} % · ${t('pres.modo_persona')}`
   if (m === 'vacante') return `${l.perfil || t('pres.modo_vacante')} · ${dinero(l.salario_anual)}/${t('pres.anio')} · ${l.pais}${l.fecha_alta ? ` · ${t('pres.alta')} ${l.fecha_alta}` : ''}`
   if (m === 'horas') return `${l.user_name || l.perfil || ''} · ${l.horas} h × ${dinero(l.coste_hora)}`
@@ -146,6 +164,7 @@ function resumenDelCalculo(l: Partida, t: (k: string, d?: string) => string, din
 
 function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero; onCambio: (d: FichaPresupuesto) => void }) {
   const t = useAppT()
+  const fmtMoneda = useFormatoMoneda()
   const toast = useToast()
   const [guardando, setGuardando] = useState(false)
   const [editando, setEditando] = useState<Partida | null>(null)
@@ -182,7 +201,7 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
                   <div>{l.descripcion}{l.justificacion && <span title={l.justificacion} aria-label={t('pres.justificacion')} className="fidepr-box-4"><MessageSquareText size={12} /></span>}
                     {l.naturaleza === 'capex' && <span title={`${t('pres.vida_meses')}: ${l.vida_meses}`} className="fidepr-box-5">CAPEX</span>}</div>
                   <div className="u-text3-xs">
-                    {t(`pres.tipo_${l.tipo}`, l.tipo)} · {resumenDelCalculo(l, t, dinero)} · {Object.keys(l.meses).length} {t('pres.meses').toLowerCase()}{l.mes_desde || l.mes_hasta ? ` (${l.mes_desde ? fmtMonth(`${l.mes_desde.slice(0, 7)}-01`) : ''} – ${l.mes_hasta ? fmtMonth(`${l.mes_hasta.slice(0, 7)}-01`) : ''})` : ''}
+                    {t(`pres.tipo_${l.tipo}`, l.tipo)} · {resumenDelCalculo(l, t, dinero, n => fmtMoneda(n ?? 0, { moneda: l.moneda || p.currency, decimales: 2 }))} · {Object.keys(l.meses).length} {t('pres.meses').toLowerCase()}{l.mes_desde || l.mes_hasta ? ` (${l.mes_desde ? fmtMonth(`${l.mes_desde.slice(0, 7)}-01`) : ''} – ${l.mes_hasta ? fmtMonth(`${l.mes_hasta.slice(0, 7)}-01`) : ''})` : ''}
                   </div>
                 </td>
                 <td className="ficha-de-presupuesto-e8">{dinero(l.importe)}</td>
@@ -221,8 +240,8 @@ function Seguimiento({ p, dinero }: { p: FichaPresupuesto; dinero: Dinero }) {
             <CartesianGrid stroke="var(--surface-3)" vertical={false} />
             <XAxis dataKey="mes" tick={{ fill: 'var(--text-3)', fontSize: 'var(--text-xs)' }} />
             <YAxis tick={{ fill: 'var(--text-3)', fontSize: 'var(--text-xs)' }} />
-            <Tooltip contentStyle={TOOLTIP_SUPERFICIE_2} formatter={(v: number) => dinero(v)} />
-            <Legend />
+            <Tooltip contentStyle={TOOLTIP_SUPERFICIE_2} itemStyle={{ color: 'var(--text-1)' }} formatter={(v: number) => dinero(v)} />
+            <Legend formatter={(v: string) => <span className="iayh-leyenda">{v}</span>} />
             <Bar dataKey="plan" name={t('pres.plan')} fill="var(--surface-4)" radius={[3, 3, 0, 0]} />
             <Bar dataKey="real" name={t('pres.real')} fill="var(--accent)" radius={[3, 3, 0, 0]} />
             {conIngresos && <Line dataKey="ingreso_plan" name={t('pres.ingreso_plan')} stroke="var(--success)" strokeDasharray="4 3" dot={false} />}
@@ -248,11 +267,15 @@ function Seguimiento({ p, dinero }: { p: FichaPresupuesto; dinero: Dinero }) {
         </div>
         <div className="fidepr-tablaconscroll">
           <TablaSimple claseTabla="cabe u-table">
-            <thead><tr><th className="fidepr-th">{t('pres.tipo')}</th><th className="fidepr-th2">{t('pres.plan')}</th><th className="fidepr-th2">{t('pres.real')}</th><th className="fidepr-th2">%</th></tr></thead>
+            <thead><tr><th className="fidepr-th">{t('pres.tipo')}</th><th className="fidepr-th2">{t('pres.plan')}</th><th className="fidepr-th2">{t('pres.real')}</th><th className="fidepr-th2">{t('pres.consumo')}</th></tr></thead>
             <tbody>{inf.por_tipo.map(x => (
               <tr key={x.tipo}>
-                <td className="fidepr-td">{t(`pres.tipo_${x.tipo}`, x.tipo)}</td><td className="ficha-de-presupuesto-e8">{dinero(x.plan)}</td><td className="ficha-de-presupuesto-e8">{dinero(x.real)}</td>
-                <td className={`ficha-de-presupuesto-e8 ${(x.desviacion_pct ?? 0) > 0 ? 'ficha-de-presupuesto-m2' : ''}`}>{x.desviacion_pct == null ? '—' : `${x.desviacion_pct.toLocaleString(localeActivo())} %`}</td>
+                <td className="fidepr-td">{t(`pres.tipo_${x.tipo}`, x.tipo)}
+                  {x.prevision != null && <div className="u-text3-xs">{t('pres.prevision')}: {dinero(x.prevision)}</div>}</td>
+                <td className="ficha-de-presupuesto-e8">{dinero(x.plan)}</td><td className="ficha-de-presupuesto-e8">{dinero(x.real)}</td>
+                <td className="ficha-de-presupuesto-e8">{x.semaforo
+                  ? <StatusBadge kind={x.semaforo} dot caps={false}>{x.consumo_pct == null ? t('pres.sin_plan') : `${x.consumo_pct.toLocaleString(localeActivo())} %`}</StatusBadge>
+                  : '—'}</td>
               </tr>))}</tbody>
           </TablaSimple>
         </div>

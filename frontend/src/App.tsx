@@ -105,6 +105,12 @@ const CuadernoPage           = pantallaPerezosa(() => import('./pages/CuadernoPa
 const PirPage                = pantallaPerezosa(() => import('./pages/PirPage'))
 // Certificaciones (migración 212, docs/CERTIFICACIONES.md) y la vista pública del auditor externo.
 const CertificacionesPage    = pantallaPerezosa(() => import('./pages/CertificacionesPage'))
+// Contecflow para FDE (PENDIENTE 75, docs/FDE.md): «Mis cuentas» y el trabajo de campo.
+const FdePage                = pantallaPerezosa(() => import('./pages/FdePage'))
+// Portal de servicio, lado del equipo (PENDIENTE 76, bloques 5-7; docs/portal/PORTAL_SERVICIO.md).
+const PortalAlertasPage      = pantallaPerezosa(() => import('./pages/PortalAlertasPage'))
+const FormacionPortalPage    = pantallaPerezosa(() => import('./pages/FormacionPortalPage'))
+const PortalAutoservicioPage = pantallaPerezosa(() => import('./pages/PortalAutoservicioPage'))
 // Auditorías F1 (30-11-2026, docs/AUDITORIAS.md §10): formularios (constructor, versiones, biblioteca, bancos).
 // Solo por ruta hasta F2, que añade el menú «Auditorías» (D1).
 const FormulariosPage        = pantallaPerezosa(() => import('./pages/auditorias/FormulariosPage'))
@@ -543,6 +549,10 @@ function AppRoutes() {
       <Route path="/notebook" element={<ProtectedRoute><Layout><CuadernoPage /></Layout></ProtectedRoute>} />
       <Route path="/pir" element={<ProtectedRoute><Layout><PirPage /></Layout></ProtectedRoute>} />
       <Route path="/certificaciones" element={<ProtectedRoute><Layout><CertificacionesPage /></Layout></ProtectedRoute>} />
+      <Route path="/fde" element={<ProtectedRoute><Layout><FdePage /></Layout></ProtectedRoute>} />
+      <Route path="/portal-alertas" element={<ProtectedRoute><Layout><PortalAlertasPage /></Layout></ProtectedRoute>} />
+      <Route path="/formacion-portal" element={<ProtectedRoute><Layout><FormacionPortalPage /></Layout></ProtectedRoute>} />
+      <Route path="/portal-autoservicio" element={<ProtectedRoute><Layout><PortalAutoservicioPage /></Layout></ProtectedRoute>} />
       <Route path="/auditorias/formularios" element={<ProtectedRoute><Layout><FormulariosPage /></Layout></ProtectedRoute>} />
       {/* Auditorías F2 (docs/AUDITORIAS.md §11): bandeja, lista, hallazgos y panel; ficha y ejecutor. */}
       <Route path="/auditorias" element={<ProtectedRoute><Layout><AuditoriasPage /></Layout></ProtectedRoute>} />

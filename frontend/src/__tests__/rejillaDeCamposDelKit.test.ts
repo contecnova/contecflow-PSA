@@ -14,6 +14,10 @@
 // Cuarta regla (13-12-2026): tampoco hay campos de formulario dentro de las utilidades de columnas fijas `u-grid2-*` /
 // `u-grid3-*` (`<div className="u-grid2-14">` con `Input`/`Select`/… dentro): son 2 columnas sin móvil ni alineación de
 // etiquetas, ayudas y errores. Los campos van en `ui-rejilla-campos`; `u-grid2-*` queda para tarjetas, KPI y datos.
+// Quinta regla (13-12-2026): la segunda solo miraba el NOMBRE de la clase (`form`, `campo`…) y se escapaban `.prj-grid-5`,
+// `.rc-grid`, `.crtimo-grid-1`… (39 rejillas). Ahora se cruza el .css con el .tsx: ninguna clase propia de columnas fijas
+// puede contener campos del kit CON ETIQUETA (`label=`) como hijos o nietos. Sin etiqueta (filas de tabla editables,
+// cabeceras con casilla) no cuenta: esas no son formularios.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -111,7 +115,111 @@ function columnasFijasConCampos(tsx: string): string[] {
   return malas
 }
 
+/** Clases propias (selector de UNA clase) con columnas fijas en algún .css → hoja donde se declaran. */
+function clasesDeColumnasFijas(hojasCss: { rel: string; css: string }[]): Map<string, string> {
+  const salida = new Map<string, string>()
+  for (const { rel, css } of hojasCss) {
+    for (const r of reglas(css)) {
+      if (!COLUMNAS_FIJAS.test(r.cuerpo)) continue
+      for (const sel of r.selector.split(',')) {
+        const m = sel.trim().match(/^\.([\w-]+)$/)
+        if (m && !/^(ui-|u-grid)/.test(m[1])) salida.set(m[1], rel)
+      }
+    }
+  }
+  return salida
+}
+
+const campoConEtiqueta = (linea: string) => CAMPO_DE_FORMULARIO.test(linea) && /(^|\s)label=/.test(linea)
+
+/** `<div className="… clase …">` de un .tsx con un campo con etiqueta como hijo o nieto (`línea: clase`). */
+function clasesFijasConCampos(tsx: string, clases: Map<string, string>): string[] {
+  const lineas = tsx.replace(/\r\n/g, '\n').split('\n')
+  const malas: string[] = []
+  lineas.forEach((linea, i) => {
+    const m = linea.match(/<div\s+className=\{?["'`]([^"'`]*)["'`]/)
+    const clase = m?.[1].split(/\s+/).find(c => clases.has(c))
+    if (!clase) return
+    let profundidad = 0
+    for (let fin = i; fin < lineas.length; fin++) {
+      if (fin > i && profundidad <= 2 && campoConEtiqueta(lineas[fin])) { malas.push(`${i + 1}: ${clase}`); return }
+      profundidad += (lineas[fin].match(/<div[\s>]/g) || []).length - (lineas[fin].match(/<\/div>/g) || []).length
+      if (profundidad <= 0) return
+    }
+  })
+  return malas
+}
+
+/** `fichero.tsx::clase` → motivo. Diseños de dos zonas, o pendientes con motivo y fecha. */
+const FIJAS_CON_CAMPOS_PERMITIDAS: Record<string, string> = {
+  'pages/ClientsPage.tsx::cli-layout': 'dos zonas (lista de clientes de 320 px + ficha), no una rejilla de campos',
+  'pages/InvoicesPage.tsx::invs-grid-4': 'PENDIENTE 73: fichero en edición por otro agente el 13-12 (cobros); migrar a `ui-rejilla-campos`',
+  'pages/settings-sections/SeccionUsuariosYRoles.tsx::set-grid-2-1': 'PENDIENTE 73: fichero en edición por otro agente el 13-12; migrar',
+  'pages/settings-sections/SeccionUsuariosYRoles.tsx::set-grid-3': 'PENDIENTE 73: fichero en edición por otro agente el 13-12; migrar',
+}
+
+function clasesFijasConCamposEnSrc(): string[] {
+  const clases = clasesDeColumnasFijas(hojas(RAIZ).map(h => ({
+    rel: path.relative(RAIZ, h).split(path.sep).join('/'), css: fs.readFileSync(h, 'utf8') })))
+  const salida: string[] = []
+  for (const f of hojas(RAIZ, [], '.tsx')) {
+    if (f.includes(`${path.sep}__tests__${path.sep}`)) continue
+    const rel = path.relative(RAIZ, f).split(path.sep).join('/')
+    for (const m of clasesFijasConCampos(fs.readFileSync(f, 'utf8'), clases)) salida.push(`${rel}::${m.split(': ')[1]}`)
+  }
+  return [...new Set(salida)]
+}
+
 describe('rejillas de formulario: la del kit', () => {
+  it('detecta clases propias de columnas fijas con campos con etiqueta (sin falsos positivos)', () => {
+    const clases = clasesDeColumnasFijas([{ rel: 'x.css', css: `
+      .a-grid-5 { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+      .b-head, .b-row { display: grid; grid-template-columns: 28px 2fr 1fr; }
+      .c-kpis { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .d-fluida { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+      .e-hijo > .x { grid-template-columns: 1fr 1fr; }
+    ` }])
+    expect([...clases.keys()]).toEqual(['a-grid-5', 'b-head', 'b-row', 'c-kpis'])
+    expect(clasesFijasConCampos(`
+      <div className="a-grid-5">
+        <Input label="a" />
+      </div>
+      <div className="b-row">
+        <Checkbox aria-label="fila" checked />
+        <Input aria-label="celda" />
+      </div>
+      <div className="c-kpis">
+        <KpiCard label="x" />
+      </div>
+      <div className="d-fluida"><Input label="d" /></div>
+      <div className="c-kpis">
+        <div>
+          <Select label="b"><option /></Select>
+        </div>
+      </div>
+      <div className="a-grid-5">
+        <div className="ds-card">
+          <div className="u-stack">
+            <div><Input label="profundo" /></div>
+          </div>
+        </div>
+      </div>
+    `, clases)).toEqual(['2: a-grid-5', '13: c-kpis'])
+  })
+
+  it('ninguna clase propia de columnas fijas lleva campos con etiqueta (usa `ui-rejilla-campos`)', () => {
+    const malas = clasesFijasConCamposEnSrc().filter(k => !FIJAS_CON_CAMPOS_PERMITIDAS[k])
+    expect(malas, 'los campos con etiqueta van en `<div className="ui-rejilla-campos">` (botón de fila en '
+      + '`ui-rejilla-campos__accion`, campo a todo el ancho con `className="ui-rejilla-campos__ancho"`); si es un diseño de dos '
+      + 'zonas, añádelo a FIJAS_CON_CAMPOS_PERMITIDAS con el motivo').toEqual([])
+  })
+
+  it('las excepciones de clases fijas con campos siguen existiendo', () => {
+    const vivas = new Set(clasesFijasConCamposEnSrc())
+    expect(Object.keys(FIJAS_CON_CAMPOS_PERMITIDAS).filter(k => !vivas.has(k)), 'quita de FIJAS_CON_CAMPOS_PERMITIDAS lo que ya no existe')
+      .toEqual([])
+  })
+
   it('detecta campos dentro de columnas fijas `u-grid2-*` (sin falsos positivos)', () => {
     expect(columnasFijasConCampos(`
       <div className="u-grid2-14">

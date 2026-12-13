@@ -738,6 +738,20 @@ def _cambiar_estado_de_factura(inv, nuevo: str, payload: dict, current_user) -> 
     inv.status = nuevo
 
 
+def _pago_por_lo_pendiente(db: Session, inv, current_user) -> None:
+    from decimal import Decimal
+    from app.models.cobros import Pago
+    from app.services.cobros_service import dinero
+    pagado = dinero(db.query(func.coalesce(func.sum(Pago.importe), 0))
+                    .filter(Pago.subcontractor_invoice_id == inv.id).scalar())
+    saldo = dinero(inv.total) - pagado
+    if saldo > Decimal(0):
+        db.add(Pago(organization_id=inv.organization_id, subcontractor_invoice_id=inv.id, fecha=inv.paid_date,
+                    importe=saldo, moneda=(inv.currency or "EUR")[:3], medio="otro",
+                    registrado_por=getattr(current_user, "id", None)))
+    inv.importe_pagado = float(pagado + max(saldo, Decimal(0)))
+
+
 def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, current_user=None) -> dict:
     """Cambia estado, fecha de pago o descripción de una factura de subcontrata.
 
@@ -762,6 +776,9 @@ def update_sub_invoice(sub_id: str, inv_id: str, payload: dict, db: Session, cur
         inv.paid_date = payload["paid_date"]
     if "description" in payload:
         inv.description = payload["description"]
+    if nuevo == "paid" and antes["status"] != "paid":
+        # PENDIENTE 74: «pagada» sin detalle = un pago por lo pendiente en su fecha (queda en `pagos`).
+        _pago_por_lo_pendiente(db, inv, current_user)
     db.flush()
     if current_user is not None:
         audit_log(db, current_user, "UPDATE", "subcontractor_invoices", inv.id, inv.invoice_number,

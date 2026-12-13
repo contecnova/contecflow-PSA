@@ -25,6 +25,8 @@ export type Metrica =
   | 'sprint_completitud' | 'sprint_velocidad'
   | 'aprobacion_riesgo_sla' | 'aprobacion_rechazo' | 'vencimiento'
   | 'riesgo' | 'salud_proyecto' | 'salud_cliente' | 'evm'
+  // PENDIENTE 75 (docs/FDE.md §3): salud de la cuenta FDE.
+  | 'salud_cuenta'
 
 export type Tono = 'success' | 'warning' | 'danger'
 
@@ -58,6 +60,7 @@ export const UMBRALES_POR_DEFECTO: Umbrales = {
   salud_proyecto: { aviso: 70, critico: 45, mayor_peor: false },
   salud_cliente: { aviso: 60, critico: 40, mayor_peor: false },
   evm: { aviso: 0.9, critico: 0.85, mayor_peor: false },
+  salud_cuenta: { aviso: 70, critico: 45, mayor_peor: false },
   sueltos: {
     UMBRAL_SOBRECARGA_HORAS_SEMANA: 42,
     UMBRAL_APROBACION_PENDIENTES_CRITICO: 3,

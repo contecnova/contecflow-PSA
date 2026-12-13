@@ -145,7 +145,6 @@ export function ContactsTab({ cid }: { cid: string }) {
   const invalidar = () => invalidarContactosDelCliente(qc, cid)
   const camposB = useErroresDeCampo()
   const camposAcceso = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
   const { mutate: add } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: (d: ContactForm) => clientExtApi.createContact(cid, d).then(r => r.data),
@@ -251,22 +250,17 @@ export function ContactsTab({ cid }: { cid: string }) {
       {credenciales && <CredencialesDelPortal acceso={credenciales} onClose={() => setCredenciales(null)} />}
       {showAdd && (
         <Modal open title={traducir('clients.nuevo_contacto')} onClose={() => setShowAdd(false)} size="sm">
-          <div className="clpata-grid-1">
-            <div><Input label={<>{traducir('clientstabs.nombre_completo')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={e => { camposB.limpiar('full_name'); setForm(f => ({ ...f, full_name: e.target.value })) }} />{msgB('full_name')}</div>
-            <div><Input label={traducir('clicontactos.email_contacto')} id={`${idCampo}-2`} type="email" value={form.email} onChange={e => { camposB.limpiar('email'); setForm(f => ({ ...f, email: e.target.value })) }} />{msgB('email')}</div>
-            <div><Input label={traducir('clicontactos.telefono_contacto')} id={`${idCampo}-3`} value={form.phone} onChange={e => { camposB.limpiar('phone'); setForm(f => ({ ...f, phone: e.target.value })) }} />{msgB('phone')}</div>
-            <div><Input label={traducir('clientstabs.cargo')} id={`${idCampo}-4`} value={form.job_title} onChange={e => { camposB.limpiar('job_title'); setForm(f => ({ ...f, job_title: e.target.value })) }} />{msgB('job_title')}</div>
-            <div>
-              <Select label={traducir('clientstabs.rol')} placeholder={false} id={`${idCampo}-5`} value={form.role} onChange={e => { camposB.limpiar('role'); setForm(f => ({ ...f, role: e.target.value })) }}>
-                {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
-              </Select>{msgB('role')}
-            </div>
-            <div className="clpata-row-4">
-              <label className="u-row-center-8-pointer">
-                <Checkbox checked={form.is_primary} onChange={(_, e) => setForm(f => ({ ...f, is_primary: e.target.checked }))} />
-                {traducir('clientstabs.contacto_principal')}
-              </label>
-            </div>
+          <div className="ui-rejilla-campos">
+            <Input error={camposB.de('full_name')} label={<>{traducir('clientstabs.nombre_completo')}*</>} id={`${idCampo}-1`} value={form.full_name} onChange={e => { camposB.limpiar('full_name'); setForm(f => ({ ...f, full_name: e.target.value })) }} />
+            <Input error={camposB.de('email')} label={traducir('clicontactos.email_contacto')} id={`${idCampo}-2`} type="email" value={form.email} onChange={e => { camposB.limpiar('email'); setForm(f => ({ ...f, email: e.target.value })) }} />
+            <Input error={camposB.de('phone')} label={traducir('clicontactos.telefono_contacto')} id={`${idCampo}-3`} value={form.phone} onChange={e => { camposB.limpiar('phone'); setForm(f => ({ ...f, phone: e.target.value })) }} />
+            <Input error={camposB.de('job_title')} label={traducir('clientstabs.cargo')} id={`${idCampo}-4`} value={form.job_title} onChange={e => { camposB.limpiar('job_title'); setForm(f => ({ ...f, job_title: e.target.value })) }} />
+            <Select error={camposB.de('role')} label={traducir('clientstabs.rol')} placeholder={false} id={`${idCampo}-5`} value={form.role} onChange={e => { camposB.limpiar('role'); setForm(f => ({ ...f, role: e.target.value })) }}>
+              {roles.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
+            </Select>
+            <Checkbox label={traducir('clientstabs.contacto_principal')} checked={form.is_primary}
+              onChange={(_, e) => setForm(f => ({ ...f, is_primary: e.target.checked }))} />
+
           </div>
           <PieDeModal>
             <Button variant="secondary" onClick={() => setShowAdd(false)}>{traducir('common.cancel')}</Button>

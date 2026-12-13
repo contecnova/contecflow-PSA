@@ -19,7 +19,7 @@ _logger = logging.getLogger("ai_provider_service")
 
 
 def _registrar_uso(db: Session, p, result: dict, *, user_id, module,
-                   latency: int, error_msg, organization_id=None) -> None:
+                   latency: int, error_msg, organization_id=None, project_id=None, task_id=None) -> None:
     """Escribe la fila de `AIUsageLog`. Un fallo al registrar no rompe la llamada.
 
     El `rollback` del `except` no es opcional: sin el, una sesion en transaccion
@@ -49,6 +49,10 @@ def _registrar_uso(db: Session, p, result: dict, *, user_id, module,
         latency_ms=latency,
         success=error_msg is None,
         error_msg=error_msg,
+        # PENDIENTE 77 (migración 320): el proyecto y la tarea de la llamada, si quien llama los sabe
+        # (real de la partida `ia` de su presupuesto).
+        project_id=project_id,
+        task_id=task_id,
     ))
     try:
         db.commit()

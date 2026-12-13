@@ -1,0 +1,150 @@
+"""Piezas comunes del portal de valor (PENDIENTE 76, docs/portal/PORTAL_DE_VALOR.md §2).
+
+Acceso del cliente: el usuario del portal (`ClientUser`) ve SOLO lo de su empresa cliente (`client_org_id`; si no la
+tiene, la del primer proyecto que puede ver) y, dentro, lo que sus permisos de siempre dejan:
+
+- `can_view_budget`: facturas, pagos y presupuesto del proyecto;
+- `can_approve_deliverables`: decidir aprobaciones y elegir los destinatarios del informe;
+- cualquier usuario activo: valor, informes publicados, estado, proyecto (sin presupuesto), asistente y votos.
+
+Cada consulta va además acotada a la empresa (`organization_id`) y la sesión del portal lleva el contexto de tenant
+(`get_current_client` → `publicar_contexto_de_tenant`). Las escrituras dejan rastro en la cadena HMAC.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from typing import Iterable, Optional
+
+from app.core import timeutil
+from app.core.codigos_de_error import error
+
+#: (entidad de numeración, prefijo) de cada ficha con código.
+PREFIJOS = {"portal_informe": "INF-", "portal_aprobacion": "APC-", "portal_pago": "PAG-"}
+
+#: Ajustes en vivo del grupo `portal_valor` (tipo de cada uno).
+AJUSTES = {
+    "PORTAL_INFORME_DIA_PREPARACION": "int", "PORTAL_INFORME_HORA_ENVIO": "int", "PORTAL_INFORME_ENLACE_DIAS": "int",
+    "PORTAL_INFORME_MAX_TOKENS": "int", "PORTAL_PASARELA_DE_PAGO": "str", "PORTAL_VOTOS_PESO": "float",
+    "PORTAL_VOTOS_RETENCION_DIAS": "int", "PORTAL_DESTINATARIOS_RETENCION_DIAS": "int",
+    "PORTAL_ASISTENTE_CUENTA_MAX_TOKENS": "int", "PORTAL_DISPONIBILIDAD_DIAS": "int",
+}
+
+#: Función de la IA (Hub de IA → «Por función»): informe ejecutivo y asistente de la cuenta.
+MODULO_IA = "portal_valor"
+
+
+def ahora() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def hoy() -> date:
+    return timeutil.today()
+
+
+def iso(v) -> Optional[str]:
+    if v is None:
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def num(v) -> Optional[float]:
+    return None if v is None else float(v)
+
+
+def ajustes(db, org: str):
+    from app.services.settings_service import get_runtime_namespace
+    return get_runtime_namespace(db, AJUSTES, org_id=org)
+
+
+def codigo_nuevo(db, entidad: str, org: str) -> str:
+    """PREFIJO-0001 por empresa con la numeración común (`app/services/numbering.py`)."""
+    from app.services.numbering import siguiente_codigo
+    return siguiente_codigo(db, entidad, prefijo=PREFIJOS[entidad], relleno=4, org_id=org)
+
+
+def cliente_de(db, cliente) -> str:
+    """La empresa cliente del usuario del portal; 403 `portal_sin_cliente` si no tiene ninguna."""
+    if getattr(cliente, "client_org_id", None):
+        return cliente.client_org_id
+    from app.models.project import Project
+    ids = cliente.get_project_ids()
+    if ids:
+        fila = db.query(Project.client_id).filter(Project.organization_id == cliente.organization_id,
+                                                  Project.id.in_(ids), Project.client_id.isnot(None)).first()
+        if fila and fila[0]:
+            return fila[0]
+    raise error(403, "portal_sin_cliente")
+
+
+def exigir(cliente, permiso: str) -> None:
+    """403 `portal_sin_permiso` si el usuario del portal no tiene ese permiso (`can_*`)."""
+    if not getattr(cliente, permiso, False):
+        raise error(403, "portal_sin_permiso", permiso=permiso)
+
+
+def proyectos_visibles(db, cliente) -> list:
+    """Los proyectos del cliente que el usuario del portal puede ver (los suyos de siempre)."""
+    from app.models.project import Project
+    ids = cliente.get_project_ids()
+    if not ids:
+        return []
+    return (db.query(Project).filter(Project.organization_id == cliente.organization_id, Project.id.in_(ids))
+            .order_by(Project.code).all())
+
+
+def proyectos_de_la_empresa(db, org: str, client_id: str) -> list:
+    """Todos los proyectos de la empresa cliente (votos: las peticiones de su empresa)."""
+    from app.models.project import Project
+    return db.query(Project).filter(Project.organization_id == org, Project.client_id == client_id).all()
+
+
+def idioma_del_cliente(db, cliente) -> str:
+    from app.services.formato_regional import idioma_de_salida
+    return idioma_de_salida(db, org_id=cliente.organization_id, preferido=getattr(cliente, "language", None))
+
+
+def auditar_cliente(db, cliente, accion: str, recurso: str, ident: Optional[str], nombre: Optional[str],
+                    valores: Optional[dict] = None) -> None:
+    """Rastro en la cadena HMAC de lo que hace un usuario del portal (no es un `User`)."""
+    from app.services.audit import audit_log
+    audit_log(db, None, accion, recurso, ident, nombre, new_values=valores or {},
+              metadata={"client_user_id": cliente.id, "portal": True},
+              organization_id=cliente.organization_id, user_name=(cliente.full_name or cliente.email or "")[:120])
+
+
+def nombres_de_proyectos(db, org: str, ids: Iterable[Optional[str]]) -> dict:
+    from app.models.project import Project
+    ids = {i for i in ids if i}
+    if not ids:
+        return {}
+    return {p.id: {"codigo": p.code, "nombre": p.name}
+            for p in db.query(Project).filter(Project.organization_id == org, Project.id.in_(ids))}
+
+
+def usuarios_del_cliente(db, org: str, client_id: str, permiso: Optional[str] = None) -> list:
+    """Usuarios activos del portal de esa empresa cliente (por `client_org_id` o por sus proyectos)."""
+    from sqlalchemy import or_
+    from app.models.client_portal import ClientUser, client_user_projects
+    from app.models.project import Project
+    proyectos = db.query(Project.id).filter(Project.organization_id == org, Project.client_id == client_id)
+    con_proyecto = db.query(client_user_projects.c.client_user_id).filter(
+        client_user_projects.c.project_id.in_(proyectos))
+    q = db.query(ClientUser).filter(ClientUser.organization_id == org, ClientUser.is_active.isnot(False),
+                                    ClientUser.archived_at.is_(None),
+                                    or_(ClientUser.client_org_id == client_id, ClientUser.project_id.in_(proyectos),
+                                        ClientUser.id.in_(con_proyecto)))
+    if permiso:
+        q = q.filter(getattr(ClientUser, permiso).isnot(False))
+    return q.all()
+
+
+def avisar(db, org: str, client_id: str, clave: str, seccion: str, permiso: Optional[str] = None, **datos) -> int:
+    """Aviso en la campana del portal a los usuarios de la empresa cliente, cada uno en su idioma."""
+    from app.services.avisos_del_portal import avisar_al_cliente
+    from app.services.textos_de_salida import texto
+    n = 0
+    for u in usuarios_del_cliente(db, org, client_id, permiso):
+        avisar_al_cliente(db, organization_id=org, client_user_id=u.id, titulo=texto(clave, u.language, **datos)[:200],
+                          tipo="system", seccion=seccion)
+        n += 1
+    return n

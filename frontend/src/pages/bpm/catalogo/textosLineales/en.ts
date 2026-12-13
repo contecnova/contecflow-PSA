@@ -1055,6 +1055,162 @@ const textos: TextosLineales = {
       "Achieved SL and gap per zone and conduit",
       "Review and evidence for IEC 62443-3-2"
     ]
+  },
+  "fde_deployment_onboarding": {
+    "name": "Client deployment setup",
+    "description": "Management assigns the FDE to the account. The FDE registers the deployment (environment, hosting, version and a URL without secrets); credentials only as a reference to PAM, never the secret. The hub integrations and the runbook (markdown or KB article) are linked. Every version change is recorded in the audit chain or comes from Git deployments, and the status (active, degraded, down or retired) is followed from «My accounts».",
+    "steps": [
+      "FDE assigned to the account (management)",
+      "Deployment registered: environment, hosting, version and URL without secrets",
+      "Credentials only as a PAM reference",
+      "Hub integrations and runbook linked",
+      "Every version change in the chain or from Git",
+      "Status followed from «My accounts»"
+    ]
+  },
+  "fde_value_tracking": {
+    "name": "Delivered value tracking",
+    "description": "The FDE commits a measurable outcome with the client (indicator, baseline, target and date) with a client owner and its evidence. Periodic measurements are recorded (manual, BI or integration); the tool computes progress, the % of targets met, days to first value and ROI against project cost. What the FDE publishes reaches the client portal, and the account health is snapshotted every month and alerts the lead and their manager when it turns red.",
+    "steps": [
+      "Committed outcome: indicator, baseline, target and date",
+      "Client owner and linked evidence",
+      "Periodic measurements (manual, BI or integration)",
+      "Progress, % met and ROI against cost",
+      "Published to the client portal if the FDE decides",
+      "Monthly health snapshot and alert when it turns red"
+    ]
+  },
+  "fde_data_onboarding": {
+    "name": "Client data onboarding",
+    "description": "Each client data source is registered with its client owner and moves through ordered phases: access requested, access granted, connected, quality reviewed (with result and notes), mapping done and validated by the client, signed by one of its contacts. Each phase records date and who in the audit chain; progress per source and per client is shown in «My accounts».",
+    "steps": [
+      "Source registered with its client owner",
+      "Access requested and granted",
+      "Source connected",
+      "Quality reviewed with result and notes",
+      "Mapping done",
+      "Validated: signed by the client contact"
+    ]
+  },
+  "fde_field_to_product": {
+    "name": "From the field to the product",
+    "description": "The FDE records what the client needs as a field request (the same request as the portal, with field origin) in a client project. Management groups equivalent requests into a need, whose weight comes from urgency, number of clients and their revenue. The decision is to accept it (linking an existing epic or creating one), discard it or mark it delivered. Work done for a single client is flagged on tasks and PRs to measure fork debt.",
+    "steps": [
+      "FDE field request in a client project",
+      "Grouped into a need (management)",
+      "Weight: urgency, clients and revenue",
+      "Decision: accepted with epic, discarded or delivered",
+      "Single-client patches flagged as fork debt"
+    ]
+  },
+  "fde_client_stay": {
+    "name": "Client on-site stays",
+    "description": "The FDE (or management) records each stay at a client with dates, mode (on site or remote) and place; it cannot overlap another stay of the same person. The common calendar shows where each FDE is, by client and by person. The record gathers the trip expenses (by the stay code) and the absences on those days. The stay is personal data: it has retention and legal hold.",
+    "steps": [
+      "Record: person, client, dates, mode and place",
+      "No overlap with another stay of the same person",
+      "Common calendar: where each FDE is",
+      "Trip expenses linked by the stay code",
+      "Absences on those days shown",
+      "Retention and legal hold of the stay"
+    ]
+  },
+  "portal_client_approval": {
+    "name": "Client approval with signature",
+    "description": "The team asks the client to approve a quote, a scope change, a milestone, minutes or a go-live. The request enters the common approval engine with a step whose approver is the client (external approver): it reaches their portal inbox and bell. A portal user allowed to approve deliverables approves or rejects by signing with name, position and explicit acceptance; the signature stores the content fingerprint, date and IP. The decision closes the engine request and notifies the requester. Everything goes to the audit chain.",
+    "steps": [
+      "Team request: type, project, amount and deadline",
+      "Client step in the common approval engine",
+      "Notice in the portal inbox and bell",
+      "Signature: name, position, acceptance and content fingerprint",
+      "Approved or rejected (with reason) in the engine",
+      "Notice to the requester and audit trail"
+    ]
+  },
+  "portal_online_payment": {
+    "name": "Online invoice payment",
+    "description": "A client with budget permission sees their invoices with payment status (pending, overdue with its days, or paid), downloads them as PDF and sees the billing forecast. If the company configures a gateway (Stripe or, outside production, the test double), they can pay online: an in-progress portal payment is created and they are taken to the gateway. Confirmation arrives through the gateway webhook (or, with the double, on return), marks the invoice as paid and closes the payment. Card data is never stored.",
+    "steps": [
+      "Invoices with payment status and PDF",
+      "Billing forecast by milestones",
+      "Pay: in-progress portal payment and configured gateway",
+      "Confirmation through the gateway webhook",
+      "Invoice paid and payment completed",
+      "No card data in the platform"
+    ]
+  },
+  "portal_executive_report": {
+    "name": "Monthly executive report",
+    "description": "Every month, on the configured day, a draft of the previous month's report is prepared for each account: value achieved (what the FDE publishes), service (incidents and SLA) and project progress. The text is written by the AI chosen from the catalogue (or a template if there is no AI). The FDE reviews, corrects and publishes it: the client sees it in their portal and, at the configured hour, it is emailed to the recipients the client chose, with an expiring signed link to the PDF. It can be withdrawn.",
+    "steps": [
+      "Draft of the previous month on the configured day",
+      "Figures: published value, service and project",
+      "Text by the catalogue AI or a template",
+      "FDE review and correction",
+      "Publication in the portal",
+      "Email to the recipients with an expiring signed link"
+    ]
+  },
+  "portal_request_voting": {
+    "name": "Client request voting",
+    "description": "Portal users see the requests of their company's projects and vote (once per person and request; they can remove their vote). Votes raise the weight of the FDE product need that groups those requests (configurable weight per vote). When the request is delivered, whoever voted for it is notified. Votes are erased after the retention period once the request is closed, unless there is a legal hold.",
+    "steps": [
+      "Requests of the company's projects",
+      "Vote (or remove it), one per person and request",
+      "Weight of the FDE product need",
+      "Notice to voters when it is delivered",
+      "Retention and legal hold of votes"
+    ]
+  },
+  "portal_security_alert": {
+    "name": "Security alert to customers",
+    "description": "The team drafts the alert (or it arrives as a draft from the CVE/NVD or CERT source), translates it into the portal languages and sends it for review. An approver other than the author approves or rejects it in the common engine (SoD). Once published it reaches the chosen recipients (all, customers, those affected through the CMDB or deployments, role or person) as a banner, bell, push and through their integrations; each user marks it «read» and «action applied». The team follows the acknowledgements, re-sends to whoever has not read it and the alert expires or is withdrawn; acknowledgements are deleted when their retention ends, unless under legal hold.",
+    "steps": [
+      "Drafting or automatic draft (CVE/CERT)",
+      "Translation into the portal languages",
+      "Sent for review",
+      "Approval or rejection by someone else (SoD)",
+      "Publication: banner, bell, push and integrations",
+      "«Read» and «action applied» acknowledgements",
+      "Follow-up, re-send and expiry or withdrawal",
+      "Retention and legal hold of acknowledgements"
+    ]
+  },
+  "portal_training_assignment": {
+    "name": "Portal training: publish and assign",
+    "description": "The training team creates the content (course, document, presentation, video, link, quiz or path) with its files in storage and someone else approves it (SoD) before it is published. It is assigned to everyone, a customer, a role or a person, recommended or mandatory with a deadline, by hand or by rules (new user, alert, deployment). The user takes it in «My training» with the viewer; passing the quiz issues the certificate. There are reminders before the deadline, a notice to the customer's training lead about overdue items, a per-customer report in CSV/PDF and retention with legal hold.",
+    "steps": [
+      "Content and files in storage",
+      "Approval by someone else (SoD) and publication",
+      "Assignment at 4 levels or by rules",
+      "Progress in the viewer and quiz",
+      "Certificate and renewal on expiry",
+      "Reminders, per-customer report and retention"
+    ]
+  },
+  "portal_self_service": {
+    "name": "Customer self-service",
+    "description": "A portal user asks for a user to be added or removed (with their SSO), a catalogue service with price and lead time, hours, a bank of hours or training. If their company has administrators and the order requires it, another customer administrator approves it (the requester does not approve). The request reaches the team, which starts and resolves it: adding creates the account with its role and welcome training; removing archives it. The requester receives each change in the bell and through their company's integrations.",
+    "steps": [
+      "Request in the portal",
+      "Customer internal approval (another administrator)",
+      "Received by the team",
+      "In progress",
+      "Done (applies the addition or removal) or rejected with a note",
+      "Notice to the requester and integrations"
+    ]
+  },
+  "local_storage_migration": {
+    "name": "Local storage migration to S3",
+    "description": "Without S3 files go to the local fallback with a per-type limit and a total quota; Settings › Storage warns past the percentage and, when full, uploads are refused with their code. S3/MinIO is configured and `setup migrar-almacen-s3` is run: each file is decrypted, uploaded with the same key, read back and its SHA-256 compared; stored local signed URLs are dropped and only then is the local copy deleted. It is idempotent and resumable, and leaves a JSON report and one entry per company in the audit chain.",
+    "steps": [
+      "Local storage quota warning",
+      "S3/MinIO configuration",
+      "Running setup migrar-almacen-s3 (or a dry run)",
+      "Copy and SHA-256 check reading back from S3",
+      "References updated (signed URLs)",
+      "Verified local deletion, report and audit"
+    ]
   }
 }
 

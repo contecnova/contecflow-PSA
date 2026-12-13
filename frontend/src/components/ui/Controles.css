@@ -9,6 +9,9 @@
 .ds-toolbar > .sr { flex: 0 0 auto; max-width: 100%; }
 .ds-toolbar > .ui-buscador { flex: 1 1 240px; min-width: min(100%, 200px); max-width: 480px; }
 .ds-toolbar > .ds-segmented { flex: 0 0 auto; }
+/* 13-12-2026 (PENDIENTE 75): un desplegable de entidad (persona, cliente…) suelto en la barra mide lo que
+   su texto, como los demás; con etiqueta va dentro de su campo y no le afecta. */
+.ds-toolbar > select.ui-entity-select { width: auto; }
 
 /* FiltrosDeLista: filtros de una columna o panel estrecho. */
 .ui-filtros-lista { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; margin-bottom: var(--space-3); }

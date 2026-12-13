@@ -275,13 +275,13 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
               </label>
             </div>
             {isSchedule && (
-              <div className="aut-box aut-box--grid2">
+              <div className="aut-box ui-rejilla-campos">
                 <Input label={t('automations.cron_lbl')} id={`${idPrefix}-cron`} value={cron} onChange={e => setCron(e.target.value)} placeholder="0 9 * * 1-5" inputClassName="ds-codigo ds-campo-codigo" />
                 <Select label={t('automations.cron_preset')} placeholder={false} id={`${idPrefix}-cron-preset`} value={CRON_PLANTILLAS.find(([, c]) => c === cron.trim())?.[1] ?? ''} onChange={e => e.target.value && setCron(e.target.value)}>
                     <option value="">{t('automations.select_lbl')}</option>
                     {CRON_PLANTILLAS.map(([k, c]) => <option key={c} value={c}>{t('automations.' + k)}</option>)}
                   </Select>
-                <div className="aut-box-help">{t('automations.cron_help')}</div>
+                <div className="aut-box-help ui-rejilla-campos__ancho">{t('automations.cron_help')}</div>
               </div>
             )}
             {hasCondition && (

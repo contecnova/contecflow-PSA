@@ -28,6 +28,7 @@ import { useTono } from '../hooks/useOrgSettings'
 import { colorDeTono } from '../utils/umbrales'
 import { SIN_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
+import { useAuth } from '../context/AuthContext'
 import { colorDeEstado, etiquetaDeEstado } from '../constants/catalogos'
 import { STALE_DEFAULT_MS } from '../constants/timings'
 import type { FilaDeMetrica, KpisDelCuadroDeMando, SaludDeProyecto } from '../services/api/tipos-analitica'
@@ -65,10 +66,15 @@ export default function ProjectsDashboardPage() {
   })
   const byType: FilaDeMetrica[] = byTypeRaw ?? []
 
+  // 13-12-2026: los KPI globales exigen `panel.administrar`; sin él no se piden (antes un 403 y el toast «Acceso
+  // denegado» a cada jefe de proyecto que abría su panel) y la tarjeta de tareas vencidas no sale con un 0 falso.
+  const { puede } = useAuth()
+  const veKpisGlobales = puede('panel.administrar')
   const { data: kpis } = useQuery<KpisDelCuadroDeMando | null>({
     queryKey: ['proj-dash-kpis'],
     queryFn: () => dashboardApi.kpis().then(r => r.data),
     staleTime: STALE_DEFAULT_MS,
+    enabled: veKpisGlobales,
   })
 
   const { data: risks = [] } = useQuery({
@@ -156,7 +162,7 @@ export default function ProjectsDashboardPage() {
           <KpiCard icon={<AlertTriangle />} label={t('projects_dashboard.kpi_open_risks')} value={risks.length}
             danger={highRisks > 0} warning={highRisks === 0 && risks.length > 0}
             sub={highRisks > 0 ? `${highRisks} ${t('projects_dashboard.high_severity_sub')}` : undefined} />
-          <KpiCard icon={<ListTodo />} label={t('projects_dashboard.kpi_overdue_tasks')} value={overdue} warning={overdue > 0} />
+          {kpis && <KpiCard icon={<ListTodo />} label={t('projects_dashboard.kpi_overdue_tasks')} value={overdue} warning={overdue > 0} />}
         </div>
 
         {/* Gauges */}

@@ -137,10 +137,8 @@
   line-height: 1.6;
 }
 
+/* 13-12-2026: caja de color de cada lado de la regla SoD; la rejilla de sus campos es `.ui-rejilla-campos` del kit. */
 .grc-grid {
-  display: grid;
-  grid-template-columns: 1fr 80px;
-  gap: var(--space-3);
   background: var(--purple-bg);
   border: 1px solid var(--purple-border);
   border-radius: var(--radius-md);
@@ -154,9 +152,6 @@
 }
 
 .grc-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 80px;
-  gap: var(--space-3);
   background: var(--accent-muted);
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-md);

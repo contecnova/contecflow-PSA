@@ -201,6 +201,22 @@ def _sumar_subcontrata(db: Session, b: Budget, proyecto: str, desde: date, hasta
         sumar(log.log_date, tipo_sub, convertir(log.cost_amount, cur, log.log_date))
 
 
+def _sumar_ia_y_herramientas(db: Session, b: Budget, proyecto, usuarios, desde: date, hasta: date, real: dict,
+                             sumar, convertir, tipos_validos: set) -> None:
+    """PENDIENTE 77: el uso de IA del ámbito y lo pagado por ALM en los meses pasados (`presupuestos_ia`)."""
+    from app.services import presupuestos_ia as ia
+    from app.services.presupuestos_seguir import _centros_de_coste
+
+    def sumar_mes(mes, tipo, importe):
+        real.setdefault(mes, {})
+        real[mes][tipo] = real[mes].get(tipo, 0.0) + float(importe)
+
+    ia.sumar_real(db, b, proyecto, usuarios, desde, hasta, sumar, convertir, tipos_validos)
+    centros = [] if proyecto else _centros_de_coste(db, b)
+    ia.sumar_alm_pasado(db, b, proyecto, centros, meses_del_periodo(b.periodo_desde, b.periodo_hasta),
+                        sumar_mes, tipos_validos)
+
+
 def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
     """{mes: {tipo: importe}} calculado de imputaciones y gastos del ámbito."""
     if not (b.periodo_desde and b.periodo_hasta):
@@ -244,6 +260,7 @@ def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
         sumar(g.expense_date, tipo, convertir(importe, g.currency, g.expense_date))
     if proyecto:
         _sumar_subcontrata(db, b, proyecto, desde, hasta, sumar, convertir)
+    _sumar_ia_y_herramientas(db, b, proyecto, usuarios, desde, hasta, real, sumar, convertir, tipos_validos)
     # Pedidos facturados: real en el mes de su factura. Y un mes cerrado vale lo que se congeló.
     from app.services.presupuestos_seguir import cierres, real_de_pedidos
     for mes, por_tipo in real_de_pedidos(db, b).items():
@@ -270,8 +287,29 @@ def _real_ingresos(db: Session, b: Budget) -> dict[str, float]:
     return salida
 
 
-def informe(db: Session, b: Budget) -> dict:
-    """Plan contra real por mes y por tipo, desviación y previsión al cierre; ingresos y margen."""
+def _por_tipo(db: Session, b: Budget, plan: dict, real: dict, prev: dict) -> list[dict]:
+    """Plan, real, desviación, previsión al cierre y semáforo (consumido sobre el plan, umbral
+    `presupuesto`) de cada tipo de partida (PENDIENTE 77: el semáforo y la previsión por tipo)."""
+    from app.core.umbrales import cortes, tono_con
+    aviso, critico = cortes("presupuesto", db, b.organization_id)
+    salida = []
+    for t in sorted({t for d in list(plan.values()) + list(real.values()) for t in d}):
+        p = round(sum(d.get(t, 0) for d in plan.values()), 2)
+        r = round(sum(d.get(t, 0) for d in real.values()), 2)
+        f = round(sum(d.get(t, 0) for d in prev.values()), 2)
+        consumo = round(r / p * 100, 1) if p else None
+        tono = tono_con("presupuesto", consumo, aviso, critico) if p else ("danger" if r else None)
+        if p and f > p and tono == "success":
+            tono = "warning"        # aún dentro, pero la previsión al cierre pasa del plan
+        salida.append({"tipo": t, "plan": p, "real": r, "desviacion": round(r - p, 2),
+                       "desviacion_pct": round((r - p) / p * 100, 1) if p else None,
+                       "prevision": f, "consumo_pct": consumo, "semaforo": tono})
+    return salida
+
+
+def informe(db: Session, b: Budget, con_desglose: bool = False) -> dict:
+    """Plan contra real por mes y por tipo, desviación y previsión al cierre; ingresos y margen.
+    `con_desglose`: además, el detalle de IA y herramientas (solo la ficha)."""
     plan, real = _plan_mensual(b), _real_mensual(db, b)
     plan_ing = {m: round(sum(t.values()), 2) for m, t in _plan_mensual(b, "ingreso").items()}
     real_ing = _real_ingresos(db, b)
@@ -281,9 +319,10 @@ def informe(db: Session, b: Budget) -> dict:
     # Una sola previsión al cierre, la del seguimiento: real de lo pasado o cerrado, el mes en
     # curso por lo menos lo previsto, y el resto según el método de reprevisión de cada tipo.
     from app.models.mfa import BudgetClose
-    from app.services.presupuestos_seguir import origen, prevision_por_mes
+    from app.services.presupuestos_seguir import metodos_por_defecto, origen, prevision_por_mes
     cerrados = {c for (c,) in db.query(BudgetClose.mes).filter(BudgetClose.origen_id == origen(b)).all()} if b.id else set()
-    prevision = sum(sum(v.values()) for v in prevision_por_mes(b, meses, plan, real, cerrados).values())
+    prev = prevision_por_mes(b, meses, plan, real, cerrados, metodos_por_defecto(db, b.organization_id))
+    prevision = sum(sum(v.values()) for v in prev.values())
     filas = []
     for m in meses:
         p, r = round(sum(plan.get(m, {}).values()), 2), round(sum(real.get(m, {}).values()), 2)
@@ -291,17 +330,11 @@ def informe(db: Session, b: Budget) -> dict:
         filas.append({"mes": m, "plan": p, "real": r, "desviacion": round(r - p, 2), "cerrado": cerrado,
                       "en_curso": m == actual, "ingreso_plan": plan_ing.get(m, 0.0),
                       "ingreso_real": real_ing.get(m, 0.0), "amortizacion": amort.get(m, 0.0)})
-    todos_tipos = sorted({t for d in list(plan.values()) + list(real.values()) for t in d})
-    por_tipo = []
-    for t in todos_tipos:
-        p = round(sum(d.get(t, 0) for d in plan.values()), 2)
-        r = round(sum(d.get(t, 0) for d in real.values()), 2)
-        por_tipo.append({"tipo": t, "plan": p, "real": r, "desviacion": round(r - p, 2),
-                         "desviacion_pct": round((r - p) / p * 100, 1) if p else None})
+    por_tipo = _por_tipo(db, b, plan, real, prev)
     total_plan = round(sum(f["plan"] for f in filas), 2)
     total_real = round(sum(f["real"] for f in filas), 2)
     plan_a_hoy = round(sum(f["plan"] for f in filas if f["mes"] <= actual), 2)
-    return {"meses": filas, "por_tipo": por_tipo, "total_plan": total_plan, "total_real": total_real,
+    salida = {"meses": filas, "por_tipo": por_tipo, "total_plan": total_plan, "total_real": total_real,
             "plan_hasta_hoy": plan_a_hoy, "desviacion_hasta_hoy": round(total_real - plan_a_hoy, 2),
             "prevision_cierre": round(prevision, 2),
             "ingreso_plan": round(sum(plan_ing.values()), 2), "ingreso_real": round(sum(real_ing.values()), 2),
@@ -311,6 +344,10 @@ def informe(db: Session, b: Budget) -> dict:
             "capex_plan": round(sum(l.importe for l in b.lines if l.sentido != "ingreso" and l.naturaleza == "capex"), 2),
             "amortizacion_total": round(sum(amort.values()), 2),
             "sin_real": b.ambito == "proyecto_previsto" and not b.project_id}
+    if con_desglose:
+        from app.services.presupuestos_ia import desglose
+        salida["ia_y_herramientas"] = desglose(db, b, meses, plan, real)
+    return salida
 
 
 def _nombres(b: Budget) -> dict:
@@ -353,7 +390,7 @@ def detalle(db: Session, u, budget_id: str) -> dict:
     versiones = (db.query(Budget).filter(Budget.origen_id == (b.origen_id or b.id))
                  .order_by(Budget.version).all())
     hijos = prep.hijos(db, b)
-    return {**_cabecera(b), "lineas": [_linea_dict(l) for l in b.lines], "informe": informe(db, b),
+    return {**_cabecera(b), "lineas": [_linea_dict(l) for l in b.lines], "informe": informe(db, b, con_desglose=True),
             "versiones": [{"id": v.id, "version": v.version, "estado": v.estado,
                            "total_plan": prep.total_de_gasto(v)} for v in versiones],
             "hijos": [{"id": h.id, "name": h.name, "ambito": h.ambito, "estado": h.estado, "version": h.version,
@@ -544,7 +581,7 @@ def editar(db: Session, u, budget_id: str, datos: dict) -> dict:
 
 _CAMPOS_DE_LINEA = ("tipo", "descripcion", "user_id", "perfil", "horas", "coste_hora", "importe", "sentido",
                     "naturaleza", "vida_meses", "unidades", "precio_unitario", "recurrencia", "mes_desde", "mes_hasta",
-                    "dedicacion_pct", "pais", "salario_anual", "justificacion")
+                    "dedicacion_pct", "pais", "salario_anual", "justificacion", "moneda")
 
 
 def _validar_linea(db: Session, b: Budget, l: BudgetLine) -> None:
@@ -784,6 +821,20 @@ def guardar_plantilla(db: Session, u, datos: dict, plantilla_id: Optional[str] =
     for k in ("nombre", "ambito", "tipo_proyecto"):
         if k in datos:
             setattr(t, k, datos[k] or None)
+    _partidas_de_la_plantilla(db, u, t, datos)
+    if not plantilla_id:
+        t.partidas = json.dumps(_con_partidas_por_defecto(db, u.organization_id, json.loads(t.partidas or "[]")))
+    if not (t.nombre or "").strip():
+        raise error(400, "nombre_obligatorio", detail="Ponle un nombre a la plantilla")
+    db.flush()
+    audit_log(db, u, "UPDATE" if plantilla_id else "CREATE", "budget_templates", t.id, t.nombre,
+              new_values={"partidas": len(json.loads(t.partidas or "[]"))})
+    db.commit()
+    return _plantilla_dict(t)
+
+
+def _partidas_de_la_plantilla(db: Session, u, t, datos: dict) -> None:
+    """Las partidas de la plantilla: las de un presupuesto (`desde_presupuesto`) o las enviadas, validadas."""
     if datos.get("desde_presupuesto"):
         b = _cargar(db, datos["desde_presupuesto"])
         t.partidas = json.dumps([prep.partida_como_dict(l) for l in b.lines])
@@ -793,10 +844,20 @@ def guardar_plantilla(db: Session, u, datos: dict, plantilla_id: Optional[str] =
             if p.get("tipo") not in validos or not (p.get("descripcion") or "").strip():
                 raise error(400, "plantilla_partida_incompleta")
         t.partidas = json.dumps(datos["partidas"] or [])
-    if not (t.nombre or "").strip():
-        raise error(400, "nombre_obligatorio", detail="Ponle un nombre a la plantilla")
-    db.commit()
-    return _plantilla_dict(t)
+
+
+def _con_partidas_por_defecto(db: Session, org, partidas: list) -> list:
+    """PENDIENTE 77: una plantilla nueva trae siempre las partidas de `BUDGET_TEMPLATE_DEFAULT_TYPES`
+    (de serie, IA y herramientas) que no tenga, a cero, con su nombre en el idioma de la empresa."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto
+    validos = set(tipos(db, org))
+    presentes = {p.get("tipo") for p in partidas}
+    idioma = idioma_de_salida(db, org_id=org)
+    nuevas = [{"tipo": t, "descripcion": texto(f"presupuesto.partida_{t}", idioma) if t in ("ia", "herramientas") else t,
+               "importe": 0, "sentido": "gasto", "naturaleza": "opex"}
+              for t in _csv(db, "BUDGET_TEMPLATE_DEFAULT_TYPES", org) if t in validos and t not in presentes]
+    return partidas + nuevas
 
 
 def borrar_plantilla(db: Session, u, plantilla_id: str) -> dict:

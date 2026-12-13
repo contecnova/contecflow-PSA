@@ -1,0 +1,77 @@
+# La IA y las herramientas en los presupuestos; tipos de cambio del BCE
+
+PENDIENTE 77 (13-12-2026). Propuesta de origen: [propuestas/PROYECTO_EJEMPLO_CONTECFLOW.md](propuestas/PROYECTO_EJEMPLO_CONTECFLOW.md).
+Procesos: [BPM.md §24](BPM.md). GRC: [INVENTARIO_GRC_BPM.md §7.23](INVENTARIO_GRC_BPM.md).
+
+## 1. Partidas `ia` y `herramientas`
+
+Dos tipos de partida más en `BUDGET_LINE_TYPES` (la migración 320 los añade también al valor guardado en Ajustes).
+
+| Partida | Plan | Real (mes a mes) |
+|---|---|---|
+| `ia` (`BUDGET_AI_LINE_TYPE`) | asientos (unidades × precio, recurrencia y moneda) y consumo por uso (importe) | `ai_usage_logs.cost_usd` con el `project_id` del presupuesto, convertido al tipo de cambio **de su día**; el uso sin proyecto se reparte según `BUDGET_AI_UNATTRIBUTED_RULE` (`horas`: a los proyectos de la persona según sus horas imputadas del mes; `ninguno`: no se reparte) |
+| `herramientas` (`BUDGET_ALM_LINE_TYPE`) | licencias, suscripciones, contratos | licencias y contratos de ALM de los **meses pasados** (cada licencia en su `partida_presupuesto`; vacía = la de ajustes), más los gastos de tipo `software` (`BUDGET_EXPENSE_TYPE_MAP`) |
+
+- Los meses futuros de ALM siguen como **comprometido** (columna aparte), igual que antes.
+- `ai_usage_logs` guarda ahora `project_id` y `task_id` (migración 320; `SET NULL` al borrar). Los guardan los usos
+  que conocen su proyecto (el ticket → PR y quien llame a `_registrar_uso(..., project_id=, task_id=)`).
+- Previsión al cierre de la IA: `BUDGET_AI_FORECAST_METHOD` (`ritmo` = el consumo real medio hasta el cierre; también `plan`
+  o `manual`; el método fijado en cada presupuesto manda).
+- Semáforo por tipo: consumido / plan con los cortes del umbral `presupuesto` (Ajustes › Umbrales). Si la previsión
+  pasa del plan, ámbar aunque el consumo vaya bien.
+- Ficha del presupuesto → pestaña **IA y herramientas** (solo si hay plan o real): KPI plan, real, previsión y
+  desviación; gráfico plan/real por mes; IA por agente y modelo, y las 10 tareas que más gastan (código y título);
+  herramientas por recurso de ALM. En **Seguimiento**, columna «Consumo» con el semáforo y la previsión por tipo.
+- Plantillas nuevas: traen las partidas de `BUDGET_TEMPLATE_DEFAULT_TYPES` (de serie `ia,herramientas`); guardar
+  plantilla deja rastro en la cadena (`CREATE`/`UPDATE budget_templates`).
+- Moneda del precio (`budget_lines.moneda`, ISO de 3 letras): en las partidas «unidades × precio» cada mes se
+  convierte al tipo de ese mes a la moneda del presupuesto.
+
+## 2. Tipos de cambio del BCE
+
+Reutiliza `exchange_rate_service`, `currency_sync` y el trabajo `actualizar-tipos-de-cambio` del worker.
+
+| Ajuste | Para qué |
+|---|---|
+| `TIPOS_BCE_HISTORICO_URL` | URL de `eurofxref-hist.xml` (todos los días desde 1999) |
+| `EXCHANGE_RATES_HISTORY_FROM` | fecha desde la que cargar el histórico si no se indica otra (vacío = todo) |
+| `EXCHANGE_RATES_AUTO_UPDATE` | actualización diaria (activada en la demo; recomendada) |
+| `EXCHANGE_RATES_STALE_DAYS` | días sin tipos nuevos antes de avisar (de serie 5) |
+
+- `cargar_historico_bce(db, desde)`: inserta en lote solo los días/pares que faltan (idempotente); filas globales
+  (sin empresa), como la descarga diaria. En segundo plano (`encolar`).
+- Conversión: cada importe al tipo de **su fecha** (`get_rate` busca el último tipo ≤ fecha); un tipo propio de la
+  empresa gana al del BCE el mismo día.
+- Pantalla **Configuración → Divisas** (capacidad `divisas.administrar`): última fecha publicada, días sin
+  actualizar, monedas, histórico desde; «Actualizar ahora», «Cargar histórico» desde una fecha; tabla paginada con
+  buscador (moneda o fecha). Aviso de tipos antiguos también en la ficha de cada presupuesto.
+
+| Ruta | Capacidad | Cadena |
+|---|---|---|
+| `GET /api/v1/currency/estado` | `divisas.usar` | — |
+| `GET /api/v1/currency/tipos` | `divisas.usar` | — |
+| `POST /api/v1/currency/sync-ecb` | `divisas.administrar` | `SYNC` |
+| `POST /api/v1/currency/cargar-historico` | `divisas.administrar` | `SYNC` |
+
+## 3. GRC
+
+- **Auditoría**: actualizar y cargar histórico dejan `SYNC` en la cadena HMAC; las plantillas, `CREATE`/`UPDATE`.
+- **RGPD**: los tipos de cambio no son datos personales. `ai_usage_logs.project_id/task_id` no añaden datos
+  personales (el uso ya tenía `user_id`); su retención es la de `ai_usage_logs`.
+- **Privilegios**: lectura con `divisas.usar`, escritura con `divisas.administrar`; el desglose va dentro del
+  detalle del presupuesto (mismas guardas de siempre).
+- **Multitenant**: los tipos del BCE son globales (sin empresa) por diseño; la siembra de la demo los carga con
+  `sin_filtro_de_tenant` (permitido con motivo en el vigilante).
+
+## 4. Demo
+
+`historia/p12_tipos_bce.py` (ORDEN 12) activa la actualización automática y carga el histórico desde el inicio de
+la historia (~160.000 tipos). `historia/p80_proyecto_contecflow.py` (ORDEN 80) siembra el proyecto «Contecflow ·
+plataforma PSA a medida» con su presupuesto (partidas de IA y herramientas incluidas), consumo de IA por tarea y
+licencias de ALM, desde `app/data/demo/proyecto_contecflow.json` (`scripts/extraer_proyecto_contecflow.py`).
+
+## 5. Avisos al actualizar
+
+- `BUDGET_ALM_LINE_TYPE` pasa de `licencias` a `herramientas`, y `software` en `BUDGET_EXPENSE_TYPE_MAP` va a
+  `herramientas`. Quien quiera lo de antes, lo cambia en Ajustes.
+- Las licencias de ALM de meses pasados cuentan ahora como **real** (antes solo comprometido).

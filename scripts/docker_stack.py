@@ -683,6 +683,40 @@ def _base_con_esquema(env: "Env") -> bool:
     return r.returncode == 0 and (r.stdout or "").strip() not in ("", "0")
 
 
+def rehacer_base_desde_cero(env: "Env") -> None:
+    """`setup demo`: la demo se carga siempre sobre una base NUEVA (13-12-2026, decisión del usuario).
+
+    Antes sembraba encima de lo que hubiera. Ahora: copia de seguridad si la base tiene esquema (sin copia
+    no se borra nada), se paran los servicios que la usan, se borra y se crea la base vacía, y `preparar_base`
+    vuelve a activar pgvector. Las migraciones las aplica después el servicio `migrate` al levantar.
+    """
+    usuario = env.leer("POSTGRES_USER") or "postgres"
+    base = env.leer("POSTGRES_DB") or usuario
+    if _base_con_esquema(env):
+        info("Modo demo: copia de seguridad de la base actual antes de rehacerla...")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import copia_docker
+        try:
+            ruta = copia_docker.hacer_copia("-antes-de-demo")
+        except copia_docker.ErrorDeCopia as e:
+            fallo(f"No se ha podido hacer la copia previa ({e}); no se borra la base sin copia.")
+            raise SystemExit(1)
+        ok(f"Copia guardada: {ruta}")
+    if _estado_contenedor("contecflow-api")[0] != "ausente":
+        compose(*PERFILES, "stop", "api", "worker", "beat", "web", capturar=True)
+    info("Modo demo: base de datos nueva desde cero...")
+    for sql in (f"SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = '{base}' AND pid <> pg_backend_pid()",
+                f'DROP DATABASE IF EXISTS "{base}"',
+                f'CREATE DATABASE "{base}" OWNER "{usuario}"'):
+        r = subprocess.run(["docker", "exec", "contecflow-postgres", "psql", "-v", "ON_ERROR_STOP=1", "-tA",
+                            "-U", usuario, "-d", "postgres", "-c", sql], capture_output=True, text=True)
+        if r.returncode != 0:
+            fallo("No se ha podido rehacer la base: " + (r.stderr or r.stdout).strip()[:300])
+            raise SystemExit(1)
+    preparar_base(env)
+    ok("Base nueva lista: se migra y se carga la demo")
+
+
 def actualizar() -> None:
     comprobar()
     _traer_codigo()
@@ -690,6 +724,10 @@ def actualizar() -> None:
     asegurar_volumenes_persistentes()
     compose("up", "-d", "postgres", capturar=True)
     if esperar_sano("contecflow-postgres", 60) and _base_con_esquema(env):
+        # 13-12-2026: se para lo que escribe antes de copiar; si no, lo guardado entre la copia y la migración
+        # no estaría en la copia. `arrancar` lo vuelve a levantar.
+        if _estado_contenedor("contecflow-api")[0] != "ausente":
+            compose(*PERFILES, "stop", "api", "worker", "beat", capturar=True)
         info("Copia de seguridad antes de actualizar...")
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import copia_docker
@@ -697,6 +735,7 @@ def actualizar() -> None:
             copia_docker.hacer_copia("-antes-de-actualizar")
         except copia_docker.ErrorDeCopia as e:
             fallo(f"No se ha podido hacer la copia previa ({e}); no se actualiza sin copia.")
+            compose(*PERFILES, "start", "api", "worker", "beat", capturar=True)
             raise SystemExit(1)
     info("Descargando las versiones nuevas de las imágenes de terceros...")
     if compose(*PERFILES, "pull", "--ignore-buildable", "--quiet", capturar=True).returncode != 0:
@@ -724,6 +763,8 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
     asegurar_volumenes_persistentes()
     asegurar_carpeta_de_actualizaciones()
     preparar_base(env)
+    if modo == "demo":
+        rehacer_base_desde_cero(env)
 
     n = exportar_certificados_del_equipo()
     info(f"Certificados de confianza del equipo para construir las imágenes: {n}")

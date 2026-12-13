@@ -122,6 +122,22 @@ CODIGO_DE_ENTIDAD: dict[str, tuple[str, str, str]] = {
     # `change_request` (una sola secuencia `CR-` por empresa, migración 240).
     "portal_uat_session": ("app.models.client_portal", "UATSession", "code"),
     "internal_charge": ("app.models.clientes_internos", "InternalCharge", "number"),
+    # PENDIENTE 75 (docs/FDE.md): contecflow para FDE.
+    "fde_despliegue": ("app.models.fde", "ClienteDespliegue", "codigo"),
+    "fde_valor": ("app.models.fde", "ValorResultado", "codigo"),
+    "fde_necesidad": ("app.models.fde", "NecesidadDeProducto", "codigo"),
+    "fde_activo": ("app.models.fde", "ActivoReutilizable", "codigo"),
+    "fde_incorporacion": ("app.models.fde", "IncorporacionFuente", "codigo"),
+    "fde_estancia": ("app.models.fde", "EstanciaEnCliente", "codigo"),
+    # PENDIENTE 76 (docs/portal/PORTAL_DE_VALOR.md): portal de valor del cliente.
+    "portal_informe": ("app.models.portal_valor", "InformeEjecutivo", "codigo"),
+    "portal_aprobacion": ("app.models.portal_valor", "AprobacionDelCliente", "codigo"),
+    "portal_pago": ("app.models.portal_valor", "PagoDelPortal", "codigo"),
+    # PENDIENTE 76, bloques 5-7 (docs/portal/PORTAL_SERVICIO.md): alertas, peticiones, cursos y certificados.
+    "portal_alerta": ("app.models.portal_alertas", "AlertaDelPortal", "codigo"),
+    "portal_peticion": ("app.models.portal_autoservicio", "PeticionDelPortal", "codigo"),
+    "portal_curso": ("app.models.training", "Course", "codigo"),
+    "portal_certificado": ("app.models.training", "Certification", "cert_id"),
 }
 
 

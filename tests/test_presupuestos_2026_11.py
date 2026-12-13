@@ -89,7 +89,7 @@ def test_EL_HALLAZGO_el_real_sale_de_imputaciones_y_gastos_con_su_reparto(client
     feb = next(m for m in inf["meses"] if m["mes"] == "2026-02")
     assert feb["real"] == 400 + 99 + 300                       # 10 h × 40, lo guardado, 30 % de 1.000; el borrador no
     por_tipo = {t["tipo"]: t for t in inf["por_tipo"]}
-    assert por_tipo["personal"]["real"] == 499 and por_tipo["licencias"]["real"] == 300   # software → licencias
+    assert por_tipo["personal"]["real"] == 499 and por_tipo["herramientas"]["real"] == 300   # software → herramientas (PENDIENTE 77)
     assert inf["total_real"] == 799
 
 

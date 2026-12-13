@@ -266,6 +266,8 @@ class Deliverable(Base):
 
     # Billing link
     milestone_id = Column(String(36), ForeignKey("project_milestones.id", ondelete="SET NULL"), nullable=True, index=True)
+    # PENDIENTE 76 (migración 330): demo o vídeo de la entrega, en «Proyecto en vivo» del portal (http/https).
+    demo_url = Column(String(500), nullable=True)
 
     # Document
     document_url = Column(String(500), nullable=True)

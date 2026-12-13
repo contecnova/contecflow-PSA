@@ -150,14 +150,24 @@ def categoria(puntuacion: float, s, con_datos: bool = True) -> str:
 # ── Medidas (una consulta o un bloque por componente) ─────────────────────────
 
 def _medir_nps(db: Session, client_id: str, desde) -> Dict[str, Any]:
-    puntuaciones = [s for (s,) in db.query(ClientNPS.score).filter(
-        ClientNPS.client_id == client_id,
-        ClientNPS.created_at >= desde,
-        or_(ClientNPS.survey_type == "nps", ClientNPS.survey_type.is_(None)),
-    ).all()]
-    nps = nps_de_puntuaciones(puntuaciones)
-    return {"value": None if nps is None else round((nps + 100) / 2, 1),
-            "responses": len(puntuaciones), "raw_nps": nps}
+    return medir_nps_en_lote(db, [client_id], desde)[client_id]
+
+
+def medir_nps_en_lote(db: Session, client_ids: list, desde) -> Dict[str, Dict[str, Any]]:
+    """NPS de varios clientes en UNA consulta (13-12-2026: `/fde/cuentas` lo pedía cliente a cliente)."""
+    puntuaciones: Dict[str, list] = {c: [] for c in client_ids}
+    if client_ids:
+        for cid, score in db.query(ClientNPS.client_id, ClientNPS.score).filter(
+                ClientNPS.client_id.in_(client_ids),
+                ClientNPS.created_at >= desde,
+                or_(ClientNPS.survey_type == "nps", ClientNPS.survey_type.is_(None))).all():
+            puntuaciones.setdefault(cid, []).append(score)
+    salida = {}
+    for cid, lista in puntuaciones.items():
+        nps = nps_de_puntuaciones(lista)
+        salida[cid] = {"value": None if nps is None else round((nps + 100) / 2, 1),
+                       "responses": len(lista), "raw_nps": nps}
+    return salida
 
 
 def _proyectos_del_cliente(db: Session, client_id: str) -> list:
@@ -199,37 +209,72 @@ def _medir_presupuesto(db: Session, proyectos: list) -> Dict[str, Any]:
 
 
 def _medir_tickets(db: Session, client_id: str, desde) -> Dict[str, Any]:
+    return medir_tickets_en_lote(db, [client_id], desde)[client_id]
+
+
+def medir_tickets_en_lote(db: Session, client_ids: list, desde) -> Dict[str, Dict[str, Any]]:
+    """Resolución en plazo de varios clientes en DOS consultas (antes, dos por cliente)."""
     from app.models.service_desk import Ticket
     from app.models.service_desk._enums import ESTADOS_DE_TICKET_ABIERTOS, ESTADOS_DE_TICKET_RESUELTOS
-    resueltos = db.query(Ticket.sla_resolution_breached).filter(
-        Ticket.client_id == client_id,
-        Ticket.status.in_(ESTADOS_DE_TICKET_RESUELTOS),
-        func.coalesce(Ticket.resolved_at, Ticket.closed_at, Ticket.created_at) >= desde,
-    ).all()
-    abiertos_incumplidos = db.query(func.count(Ticket.id)).filter(
-        Ticket.client_id == client_id,
-        Ticket.status.in_(ESTADOS_DE_TICKET_ABIERTOS),
-        Ticket.sla_resolution_breached.is_(True),
-    ).scalar() or 0
-    en_plazo = sum(1 for (b,) in resueltos if not b)
-    evaluados = len(resueltos) + abiertos_incumplidos
-    return {"value": round(en_plazo / evaluados * 100, 1) if evaluados else None,
-            "resolved": len(resueltos), "within_sla": en_plazo, "open_breached": abiertos_incumplidos}
+    resueltos: Dict[str, list] = {c: [] for c in client_ids}
+    abiertos: Dict[str, int] = {}
+    if client_ids:
+        for cid, incumplido in db.query(Ticket.client_id, Ticket.sla_resolution_breached).filter(
+                Ticket.client_id.in_(client_ids),
+                Ticket.status.in_(ESTADOS_DE_TICKET_RESUELTOS),
+                func.coalesce(Ticket.resolved_at, Ticket.closed_at, Ticket.created_at) >= desde).all():
+            resueltos.setdefault(cid, []).append(incumplido)
+        abiertos = dict(db.query(Ticket.client_id, func.count(Ticket.id)).filter(
+            Ticket.client_id.in_(client_ids),
+            Ticket.status.in_(ESTADOS_DE_TICKET_ABIERTOS),
+            Ticket.sla_resolution_breached.is_(True)).group_by(Ticket.client_id).all())
+    salida = {}
+    for cid, lista in resueltos.items():
+        abiertos_incumplidos = int(abiertos.get(cid) or 0)
+        en_plazo = sum(1 for b in lista if not b)
+        evaluados = len(lista) + abiertos_incumplidos
+        salida[cid] = {"value": round(en_plazo / evaluados * 100, 1) if evaluados else None,
+                       "resolved": len(lista), "within_sla": en_plazo, "open_breached": abiertos_incumplidos}
+    return salida
 
 
 def _medir_portal(db: Session, client_id: str, desde, s) -> Dict[str, Any]:
+    return medir_portal_en_lote(db, [client_id], desde, s)[client_id]
+
+
+def medir_portal_en_lote(db: Session, client_ids: list, desde, s) -> Dict[str, Dict[str, Any]]:
+    """Actividad del portal de varios clientes en DOS consultas agrupadas."""
     # `ClientSession.client_id` apunta a `client_users.id`; la cadena es
     # Client.id <- ClientUser.client_org_id <- ClientSession.client_id.
     from app.models.client_portal import ClientSession, ClientUser
-    usuarios = db.query(func.count(ClientUser.id)).filter(ClientUser.client_org_id == client_id).scalar() or 0
-    if not usuarios:
-        return {"value": None, "portal_users": 0, "sessions": 0}
-    sesiones = (db.query(func.count(ClientSession.id))
-                .join(ClientUser, ClientUser.id == ClientSession.client_id)
-                .filter(ClientUser.client_org_id == client_id, ClientSession.created_at >= desde)
-                .scalar() or 0)
-    valor = min(100.0, float(s.HEALTH_PORTAL_BASE_SCORE) + sesiones * float(s.HEALTH_PORTAL_SCORE_PER_SESSION))
-    return {"value": round(valor, 1), "portal_users": usuarios, "sessions": sesiones}
+    usuarios: Dict[str, int] = {}
+    sesiones: Dict[str, int] = {}
+    if client_ids:
+        usuarios = dict(db.query(ClientUser.client_org_id, func.count(ClientUser.id))
+                        .filter(ClientUser.client_org_id.in_(client_ids)).group_by(ClientUser.client_org_id).all())
+        con_usuarios = [c for c in client_ids if usuarios.get(c)]
+        if con_usuarios:
+            sesiones = dict(db.query(ClientUser.client_org_id, func.count(ClientSession.id))
+                            .join(ClientUser, ClientUser.id == ClientSession.client_id)
+                            .filter(ClientUser.client_org_id.in_(con_usuarios), ClientSession.created_at >= desde)
+                            .group_by(ClientUser.client_org_id).all())
+    salida = {}
+    for cid in client_ids:
+        n = int(usuarios.get(cid) or 0)
+        if not n:
+            salida[cid] = {"value": None, "portal_users": 0, "sessions": 0}
+            continue
+        ses = int(sesiones.get(cid) or 0)
+        valor = min(100.0, float(s.HEALTH_PORTAL_BASE_SCORE) + ses * float(s.HEALTH_PORTAL_SCORE_PER_SESSION))
+        salida[cid] = {"value": round(valor, 1), "portal_users": n, "sessions": ses}
+    return salida
+
+
+def ventanas_de_salud(db: Session, org_id: Optional[str]):
+    """Ajustes de la salud del cliente de la empresa y sus ventanas: `(s, desde_nps, desde_tickets)`."""
+    s = get_runtime_namespace(db, _HEALTH_KEYS, org_id=org_id)
+    ahora = utcnow()
+    return s, ahora - timedelta(days=s.HEALTH_NPS_LOOKBACK_DAYS), ahora - timedelta(days=s.HEALTH_TICKET_LOOKBACK_DAYS)
 
 
 # ── Cálculo público ───────────────────────────────────────────────────────────

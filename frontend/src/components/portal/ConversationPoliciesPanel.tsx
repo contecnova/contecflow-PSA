@@ -77,37 +77,23 @@ export function ConversationPoliciesPanel() {
               <StatusBadge color={policy.is_active ? 'var(--success)' : 'var(--text-2)'}>{t(policy.is_active ? 'governedconversations.activa' : 'governedconversations.inactiva')}</StatusBadge>
             </div>
 
-            <div className="goveconv-grid-2">
-              <div>
-                <Select label={t('governedconversations.modo_de_asignacion')} placeholder={false} value={draft.assignment_mode || 'manual'} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], assignment_mode: event.target.value } }))}>
-                  <option value="manual">{t('governedconversations.manual')}</option>
-                  <option value="owner_based">{t('governedconversations.owner_del_proyecto')}</option>
-                  <option value="role_pool">{t('governedconversations.pool_rol')}</option>
-                </Select>
-              </div>
-              <div>
-                <Input label={t('governedconversations.rol_por_defecto')} value={draft.default_role_key || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], default_role_key: event.target.value } }))} placeholder="admin, manager, pm..." />
-              </div>
-              <div>
-                <Select label={t('governedconversations.pool_de_asignacion')} placeholder={t('governedconversations.sin_pool')} value={draft.default_group_id || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], default_group_id: event.target.value } }))}>
-                  {agentGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
-                </Select>
-              </div>
-              <div>
-                <Input label={t('governedconversations.primera_respuesta_sla_h')} type="number" min={0} value={draft.first_response_hours || 0} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], first_response_hours: Number(event.target.value) } }))} />
-              </div>
-              <div>
-                <Input label={t('governedconversations.escalado_sla_h')} type="number" min={0} value={draft.escalation_hours || 0} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], escalation_hours: Number(event.target.value) } }))} />
-              </div>
-              <div>
-                <Input label={t('governedconversations.rol_aprobador')} value={draft.approval_role_key || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], approval_role_key: event.target.value } }))} placeholder="admin" />
-              </div>
-              <div>
-                <Input label={t('governedconversations.keywords_sensibles')} value={draft.sensitive_keywords || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], sensitive_keywords: event.target.value } }))} placeholder="password, token, iban" />
-              </div>
+            <div className="ui-rejilla-campos">
+              <Select label={t('governedconversations.modo_de_asignacion')} placeholder={false} value={draft.assignment_mode || 'manual'} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], assignment_mode: event.target.value } }))}>
+                <option value="manual">{t('governedconversations.manual')}</option>
+                <option value="owner_based">{t('governedconversations.owner_del_proyecto')}</option>
+                <option value="role_pool">{t('governedconversations.pool_rol')}</option>
+              </Select>
+              <Input label={t('governedconversations.rol_por_defecto')} value={draft.default_role_key || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], default_role_key: event.target.value } }))} placeholder="admin, manager, pm..." />
+              <Select label={t('governedconversations.pool_de_asignacion')} placeholder={t('governedconversations.sin_pool')} value={draft.default_group_id || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], default_group_id: event.target.value } }))}>
+                {agentGroups.map(group => <option key={group.id} value={group.id}>{group.name}</option>)}
+              </Select>
+              <Input label={t('governedconversations.primera_respuesta_sla_h')} type="number" min={0} value={draft.first_response_hours || 0} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], first_response_hours: Number(event.target.value) } }))} />
+              <Input label={t('governedconversations.escalado_sla_h')} type="number" min={0} value={draft.escalation_hours || 0} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], escalation_hours: Number(event.target.value) } }))} />
+              <Input label={t('governedconversations.rol_aprobador')} value={draft.approval_role_key || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], approval_role_key: event.target.value } }))} placeholder="admin" />
+              <Input label={t('governedconversations.keywords_sensibles')} value={draft.sensitive_keywords || ''} onChange={(event) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], sensitive_keywords: event.target.value } }))} placeholder="password, token, iban" />
             </div>
 
-            <div className="goveconv-grid-3">
+            <div className="ui-rejilla-campos">
               {POLICY_FLAGS.map(([key, label]) => (
                 <Checkbox key={key} className="goveconv-row-9" label={t(label)} checked={Boolean(draft[key])} onChange={(marcado) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], [key]: marcado } }))} />
               ))}

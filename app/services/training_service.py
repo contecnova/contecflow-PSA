@@ -16,6 +16,8 @@ def list_courses(db: Session, category: Optional[str] = None) -> list[Course]:
         db.query(Course)
         .options(joinedload(Course.enrollments))
         .filter(Course.is_active == True)
+        # 13-12-2026 (PENDIENTE 76): los cursos del portal del cliente van por /formacion-portal.
+        .filter(Course.destinatario == "interno")
     )
     if category:
         q = q.filter(Course.category == category)
@@ -34,6 +36,7 @@ def get_course(db: Session, course_id: str) -> Optional[Course]:
     return db.query(Course).filter(
         Course.id == course_id,
         Course.is_active == True,
+        Course.destinatario == "interno",
     ).first()
 
 
@@ -62,7 +65,7 @@ def list_enrollments(
     q = db.query(CourseEnrollment).options(
         joinedload(CourseEnrollment.course),
         joinedload(CourseEnrollment.user),
-    )
+    ).filter(CourseEnrollment.client_user_id.is_(None))   # las del portal, en /formacion-portal (PENDIENTE 76)
     if user_id:
         q = q.filter(CourseEnrollment.user_id == user_id)
     if course_id:
@@ -84,7 +87,8 @@ def create_enrollment(db: Session, data: dict) -> CourseEnrollment:
 
 
 def get_enrollment(db: Session, enroll_id: str) -> Optional[CourseEnrollment]:
-    return db.query(CourseEnrollment).filter(CourseEnrollment.id == enroll_id).first()
+    return db.query(CourseEnrollment).filter(CourseEnrollment.id == enroll_id,
+                                             CourseEnrollment.client_user_id.is_(None)).first()
 
 
 def update_enrollment(db: Session, enrollment: CourseEnrollment, data: dict) -> CourseEnrollment:
@@ -106,7 +110,8 @@ def delete_enrollment(db: Session, enrollment: CourseEnrollment) -> None:
 def list_certifications(
     db: Session, user_id: Optional[str] = None
 ) -> list[Certification]:
-    q = db.query(Certification).options(joinedload(Certification.user))
+    q = db.query(Certification).options(joinedload(Certification.user)).filter(
+        Certification.client_user_id.is_(None))   # los del portal, en /formacion-portal (PENDIENTE 76)
     if user_id:
         q = q.filter(Certification.user_id == user_id)
     return q.order_by(Certification.expires_at).all()
@@ -121,7 +126,8 @@ def create_certification(db: Session, data: dict) -> Certification:
 
 
 def get_certification(db: Session, cert_id: str) -> Optional[Certification]:
-    return db.query(Certification).filter(Certification.id == cert_id).first()
+    return db.query(Certification).filter(Certification.id == cert_id,
+                                          Certification.client_user_id.is_(None)).first()
 
 
 def update_certification(db: Session, cert: Certification, data: dict) -> Certification:

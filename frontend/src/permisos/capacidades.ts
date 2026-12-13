@@ -95,6 +95,10 @@ export const CAPACIDADES = [
   // Certificar contecflow (PENDIENTE 54): elevación temporal (pedir, aprobar con SoD) y cifrado en reposo con KMS.
   'pam.pedir', 'pam.aprobar', 'cifrado.administrar', 'clasificacion.administrar', 'clasificacion.asignar',
   'cierre.gestionar', 'cierre.aprobar', 'cmdb.zonas',
+  // Contecflow para FDE (PENDIENTE 75, docs/FDE.md): trabajo de campo (internos) y gestión (dirección y PM).
+  'fde.trabajo', 'fde.gestionar',
+  // Centro de alertas del portal (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md §2): redactar y aprobar (SoD).
+  'portal.alertas.gestionar', 'portal.alertas.aprobar',
 ] as const
 
 export type Capacidad = typeof CAPACIDADES[number]

@@ -152,11 +152,27 @@ def cargas_del_pais(db: Session, org, pais: Optional[str]) -> float:
 
 # ── Cálculo de una partida ────────────────────────────────────────────────────
 
-def _meses_por_unidades(b: Budget, l: BudgetLine, rango: list[str]) -> dict[str, float]:
-    """Unidades × precio, una vez o cada mes, trimestre o año desde el primer mes, con inflación."""
+def _tipo_del_mes(db: Session, b: Budget, l: BudgetLine, mes: str, cache: dict) -> float:
+    """PENDIENTE 77: el precio en otra moneda (`l.moneda`) se convierte con el tipo del primer día de su mes."""
+    moneda = (b.currency or "").upper()
+    de = (l.moneda or moneda).upper()
+    if not moneda or de == moneda:
+        return 1.0
+    from app.services.profitability_service import get_fx_rate
+    return get_fx_rate(db, de, moneda, date.fromisoformat(f"{mes}-01"), _cache=cache)
+
+
+def _meses_por_unidades(db: Session, b: Budget, l: BudgetLine, rango: list[str]) -> dict[str, float]:
+    """Unidades × precio (en su moneda, al tipo de cada mes), una vez o cada mes, trimestre o año desde el
+    primer mes, con inflación."""
     paso = {"unica": None, "mensual": 1, "trimestral": 3, "anual": 12}[l.recurrencia or "unica"]
     cuando = [rango[0]] if paso is None else rango[::paso]
-    return {m: round(float(l.unidades) * float(l.precio_unitario) * _factor_inflacion(b, m), 2) for m in cuando}
+    if l.moneda and not (len(str(l.moneda)) == 3 and str(l.moneda).isalpha()):
+        raise error(400, "valor_no_valido", detail=f"Moneda no válida: {l.moneda}", valor=l.moneda)
+    l.moneda = str(l.moneda).upper() if l.moneda else None
+    cache: dict = {}
+    return {m: round(float(l.unidades) * float(l.precio_unitario) * _factor_inflacion(b, m)
+                     * _tipo_del_mes(db, b, l, m, cache), 2) for m in cuando}
 
 
 def _meses_por_persona(db: Session, l: BudgetLine, rango: list[str], ded: float) -> dict[str, float]:
@@ -206,7 +222,7 @@ def _meses_segun_modo(db: Session, b: Budget, l: BudgetLine, rango: list[str], d
                       meses_tecleados: Optional[dict]) -> dict[str, float]:
     """El reparto mensual según el modo de la partida (el primero que aplique, ver cabecera)."""
     if l.unidades is not None and l.precio_unitario is not None:
-        return _meses_por_unidades(b, l, rango)
+        return _meses_por_unidades(db, b, l, rango)
     if l.user_id and l.dedicacion_pct is not None and l.horas is None:
         return _meses_por_persona(db, l, rango, ded)
     if l.salario_anual is not None:
@@ -364,7 +380,7 @@ def exigir_justificaciones(db: Session, b: Budget) -> None:
 
 _CAMPOS_DE_PARTIDA = ("tipo", "descripcion", "sentido", "naturaleza", "vida_meses", "user_id", "perfil", "horas",
                       "coste_hora", "unidades", "precio_unitario", "recurrencia", "dedicacion_pct", "pais",
-                      "salario_anual", "justificacion")
+                      "salario_anual", "justificacion", "moneda")
 
 
 def partida_como_dict(l: BudgetLine) -> dict:

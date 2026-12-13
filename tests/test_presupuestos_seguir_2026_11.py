@@ -81,14 +81,17 @@ def test_comprometido_de_alm_y_pedidos_y_el_disponible(client, db, admin_token, 
     d = client.get(f"{URL}/{b['id']}", headers=auth(admin_token)).json()["data"]
     # contrato: 1200/año de abril a junio (91 días); licencia suelta: 240/año abril y mayo (61
     # días); el cancelado no. Reparto diario (antes 1/12 por mes: 300 + 40 = 340).
-    assert _fila(d, "licencias")["comprometido"] == pytest.approx(1200 * 91 / 365 + 240 * 61 / 365, abs=0.02)
+    # PENDIENTE 77: el ALM cuenta en `herramientas` (BUDGET_ALM_LINE_TYPE) y lo de los meses pasados ya es real.
+    assert _fila(d, "herramientas")["comprometido"] == pytest.approx(1200 * 91 / 365 + 240 * 61 / 365, abs=0.02)
     assert (_fila(d, "viajes")["comprometido"], _fila(d, "viajes")["disponible"]) == (150, 450)
     r = client.patch(f"/api/v1/budget-commitments/{pedido}", headers=auth(admin_token),
                      json={"estado": "facturado", "fecha_factura": "2026-03-10", "importe_facturado": 120})
     assert r.status_code == 200
     d = client.get(f"{URL}/{b['id']}", headers=auth(admin_token)).json()["data"]
     assert (_fila(d, "viajes")["real"], _fila(d, "viajes")["comprometido"]) == (120, 0)
-    assert next(m for m in d["informe"]["meses"] if m["mes"] == "2026-03")["real"] == 120
+    # PENDIENTE 77: marzo ya pasó, así que lo de ALM de marzo también es real (contrato 1200 y licencia 240 al año).
+    assert next(m for m in d["informe"]["meses"] if m["mes"] == "2026-03")["real"] == pytest.approx(
+        120 + (1200 + 240) * 31 / 365, abs=0.02)
 
 
 def test_control_al_aprobar_un_gasto_avisa_o_bloquea(client, db, admin_token, proyecto, abril):
@@ -200,7 +203,7 @@ def test_detalle_hasta_la_imputacion_y_csv(client, db, admin_token, proyecto, ab
     _gasto(db, 20, date(2026, 3, 6), categoria="software")
     r = client.get(f"{URL}/{b['id']}/drilldown", params={"mes": "2026-03"}, headers=auth(admin_token)).json()
     assert sorted((x["origen"], x["tipo"], x["importe"]) for x in r["items"]) == [
-        ("gasto", "licencias", 20), ("gasto", "viajes", 30), ("imputacion", "personal", 80)]
+        ("gasto", "herramientas", 20), ("gasto", "viajes", 30), ("imputacion", "personal", 80)]
     r = client.get(f"{URL}/{b['id']}/drilldown", params={"mes": "2026-03", "tipo": "viajes"}, headers=auth(admin_token)).json()
     assert [x["origen"] for x in r["items"]] == ["gasto"]
     csv = client.get(f"{URL}/{b['id']}/export.csv", headers=auth(admin_token)).text

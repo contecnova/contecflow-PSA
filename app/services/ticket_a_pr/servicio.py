@@ -343,7 +343,8 @@ def _apuntar_uso(db: Session, run: TicketPrRun, res: _motor.ResultadoMotor, mode
                       module=_config.MODULO, model=modelo.modelo, tokens_in=int(res.tokens_in or 0),
                       tokens_out=int(res.tokens_out or 0), cost_usd=float(res.coste_usd or 0),
                       latency_ms=int(res.segundos or 0) * 1000, success=bool(res.ok),
-                      error_msg=None if res.ok else (res.codigo or "")[:200]))
+                      error_msg=None if res.ok else (res.codigo or "")[:200],
+                      project_id=run.project_id))   # PENDIENTE 77: real de la partida `ia` del proyecto
 
 
 # ── Disponibilidad y lanzamiento ─────────────────────────────────────────────

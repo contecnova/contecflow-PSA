@@ -26,6 +26,24 @@ class HealthSettingsMixin:
     HEALTH_THRESHOLD_GOOD: float = Field(default=60.0, env="HEALTH_THRESHOLD_GOOD")
     HEALTH_THRESHOLD_AT_RISK: float = Field(default=40.0, env="HEALTH_THRESHOLD_AT_RISK")
 
+    # ── Salud de la cuenta FDE (PENDIENTE 75, docs/FDE.md §3) ────────────────
+    # Pesos de cada componente (se normalizan; un componente sin datos reparte su peso, como la salud del cliente)
+    # y semáforo: verde desde VERDE, rojo por debajo de ROJO (ámbar entre medias). Al pasar a rojo, alerta
+    # `fde_account_red` al FDE líder y a su responsable.
+    FDE_SALUD_PESO_USO: float = Field(default=0.10, env="FDE_SALUD_PESO_USO")
+    FDE_SALUD_PESO_INCIDENCIAS: float = Field(default=0.15, env="FDE_SALUD_PESO_INCIDENCIAS")
+    FDE_SALUD_PESO_SLA: float = Field(default=0.15, env="FDE_SALUD_PESO_SLA")
+    FDE_SALUD_PESO_NPS: float = Field(default=0.15, env="FDE_SALUD_PESO_NPS")
+    FDE_SALUD_PESO_UAT: float = Field(default=0.10, env="FDE_SALUD_PESO_UAT")
+    FDE_SALUD_PESO_VALOR: float = Field(default=0.15, env="FDE_SALUD_PESO_VALOR")
+    FDE_SALUD_PESO_HITOS: float = Field(default=0.10, env="FDE_SALUD_PESO_HITOS")
+    FDE_SALUD_PESO_RIESGOS: float = Field(default=0.10, env="FDE_SALUD_PESO_RIESGOS")
+    # Penalización por incidencia abierta según prioridad (P1…P4) y por riesgo abierto (puntos sobre 100).
+    FDE_SALUD_PENALIZACION_INCIDENCIA: str = Field(default="25,10,4,1", env="FDE_SALUD_PENALIZACION_INCIDENCIA")
+    FDE_SALUD_PENALIZACION_RIESGO: float = Field(default=10.0, env="FDE_SALUD_PENALIZACION_RIESGO")
+    FDE_SALUD_VERDE_DESDE: float = Field(default=70.0, env="FDE_SALUD_VERDE_DESDE")
+    FDE_SALUD_ROJO_POR_DEBAJO: float = Field(default=45.0, env="FDE_SALUD_ROJO_POR_DEBAJO")
+
     # ── Project health score ──────────────────────────────────────────────────
     PROJECT_HEALTH_WEIGHT_SCHEDULE: float = Field(default=0.30, env="PROJECT_HEALTH_WEIGHT_SCHEDULE")
     PROJECT_HEALTH_WEIGHT_BUDGET: float = Field(default=0.25, env="PROJECT_HEALTH_WEIGHT_BUDGET")

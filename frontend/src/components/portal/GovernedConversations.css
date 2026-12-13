@@ -31,17 +31,6 @@
   font-weight: 800;
 
 }
-.goveconv-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-.goveconv-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
-  margin-top: var(--space-4);
-}
 .goveconv-row-9 {
   display: flex;
   gap: var(--space-2);
@@ -65,8 +54,6 @@
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
 }
-
-
 
 /* ── Estilos estaticos extraidos de GovernedConversations.tsx (#17) ── */
 

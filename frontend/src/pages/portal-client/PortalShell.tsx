@@ -1,10 +1,13 @@
 // Marco del portal de cliente (navegacion lateral, cabecera y avisos). 23-11-2026: troceado de PortalUI sin cambio de comportamiento.
 import { useEffect, useState } from 'react'
 import type { CSSProperties, ComponentType, ReactNode } from 'react'
-import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Receipt, Headphones, MessageSquare, Settings, LogOut, Bell, Menu, Plus, Sparkles, PanelLeftClose, ClipboardCheck } from 'lucide-react'
+import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Receipt, Headphones, MessageSquare, Settings, LogOut, Bell, Menu, Plus, Sparkles, PanelLeftClose, ClipboardCheck, Trophy, FileSignature, ThumbsUp, Activity, Bot, GanttChart, UserCog, Plug, ShieldCheck } from 'lucide-react'
 import { useClientAuth, useLang } from './portalClientContext'
 import PortalQuickCreateMenu from './PortalQuickCreateMenu'
 import CampanaDelPortal from './CampanaDelPortal'
+// PENDIENTE 76, bloques 5-7: alertas (y su banner), mi formación, documentación viva y reuniones.
+import { BookOpenText, CalendarClock, GraduationCap, ShieldAlert } from 'lucide-react'
+import { BannerDeAlertas } from './BannerDeAlertas'
 import { Buscador, Contador, Pulsable } from '../../components/ui'
 
 // ── Section configuration (grouped like the backoffice) ──────────────────────
@@ -13,6 +16,8 @@ export const PORTAL_NAV_GROUPS = [
     label: 'Resumen', labelKey: 'group_overview',
     items: [
       { id: 'dashboard', icon: LayoutDashboard, labelKey: 'nav_dashboard', fallback: 'Inicio' },
+      // PENDIENTE 76 (portal de valor, docs/portal/PORTAL_DE_VALOR.md).
+      { id: 'valor', icon: Trophy, labelKey: 'pv.nav_valor', fallback: 'Lo conseguido' },
     ],
   },
   {
@@ -21,6 +26,9 @@ export const PORTAL_NAV_GROUPS = [
       { id: 'roadmap',  icon: Map,          labelKey: 'nav_roadmap',  fallback: 'Hoja de ruta' },
       { id: 'uat',      icon: FlaskConical, labelKey: 'nav_uat',      fallback: 'Pruebas UAT' },
       { id: 'requests', icon: Lightbulb,    labelKey: 'nav_requests', fallback: 'Solicitudes' },
+      { id: 'proyecto', icon: GanttChart, labelKey: 'pv.nav_proyecto', fallback: 'Proyecto en vivo' },
+      { id: 'aprobaciones', icon: FileSignature, labelKey: 'pv.nav_aprobaciones', fallback: 'Aprobaciones' },
+      { id: 'votaciones', icon: ThumbsUp, labelKey: 'pv.nav_votaciones', fallback: 'Votaciones' },
     ],
   },
   {
@@ -28,6 +36,10 @@ export const PORTAL_NAV_GROUPS = [
     items: [
       { id: 'support',  icon: Headphones,     labelKey: 'nav_support',  fallback: 'Autoservicio' },
       { id: 'messages', icon: MessageSquare,  labelKey: 'nav_messages', fallback: 'Mensajes' },
+      { id: 'estado', icon: Activity, labelKey: 'pv.nav_estado', fallback: 'Estado del servicio' },
+      { id: 'asistente_cuenta', icon: Bot, labelKey: 'pv.nav_asistente', fallback: 'Pregunta a tu cuenta' },
+      { id: 'alertas', icon: ShieldAlert, labelKey: 'ps.al.nav', fallback: 'Alertas' },
+      { id: 'reuniones', icon: CalendarClock, labelKey: 'ps.ag.nav', fallback: 'Reuniones' },
     ],
   },
   {
@@ -35,6 +47,8 @@ export const PORTAL_NAV_GROUPS = [
     items: [
       { id: 'documents', icon: FileText, labelKey: 'nav_documents', fallback: 'Documentos' },
       { id: 'wiki',      icon: BookOpen, labelKey: 'nav_wiki',      fallback: 'Wiki' },
+      { id: 'documentacion', icon: BookOpenText, labelKey: 'ps.doc.nav', fallback: 'Documentación viva' },
+      { id: 'formacion', icon: GraduationCap, labelKey: 'ps.fo.nav', fallback: 'Mi formación' },
       { id: 'invoices',  icon: Receipt,  labelKey: 'invoices_title', fallback: 'Facturas' },
     ],
   },
@@ -45,6 +59,10 @@ export const PORTAL_NAV_GROUPS = [
       { id: 'surveys', icon: Sparkles, labelKey: 'nav_surveys', fallback: 'Encuestas' },
       // Auditorías F5 (docs/AUDITORIAS.md §14): autoevaluaciones que la empresa asigna al cliente.
       { id: 'autoevaluaciones', icon: ClipboardCheck, labelKey: 'nav_autoevaluaciones', fallback: 'Autoevaluaciones' },
+      // PENDIENTE 76, bloque 5 (docs/portal/PORTAL_SERVICIO.md): autoservicio, integraciones y cumplimiento.
+      { id: 'autoservicio', icon: UserCog, labelKey: 'ps.srv.nav_autoservicio', fallback: 'Mi empresa' },
+      { id: 'integraciones', icon: Plug, labelKey: 'ps.srv.nav_integraciones', fallback: 'Integraciones' },
+      { id: 'cumplimiento', icon: ShieldCheck, labelKey: 'ps.srv.nav_cumplimiento', fallback: 'Cumplimiento' },
       { id: 'profile', icon: Settings, labelKey: 'profile_title', fallback: 'Mi perfil' },
     ],
   },
@@ -250,6 +268,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
 
         {/* Content */}
         <div className="page-content portui-box-15">
+          <BannerDeAlertas section={section} onSection={onSection} />
           {children}
         </div>
       </main>

@@ -57,5 +57,23 @@
 .uitabs-row-2--underline.is-active { border-bottom-color: var(--accent); }
 .is-active > .uitabs-box-1 { background: var(--accent); color: var(--on-accent); }
 
+/* 13-12-2026: en el móvil las pestañas van en UNA fila que se desplaza en horizontal (FDE: 9 pestañas ocupaban
+   4 filas a 420 px). La activa se trae a la vista al cambiar (Tabs.tsx). Vale para todas las pantallas. */
+@media (width <= 640px) {
+  :where(.uitabs) {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    max-width: 100%;
+    min-width: 0;
+    /* El anillo de foco y el borde de la activa no se cortan contra el borde del desplazamiento. */
+    padding: 2px;
+    margin-inline: -2px;
+  }
+  :where(.uitabs)::-webkit-scrollbar { display: none; }
+  .uitabs-row-2 { flex-shrink: 0; }
+}
+
 .uitabs-panel { padding-top: var(--space-3); }
 .uitabs-panel--plano { padding-top: 0; }

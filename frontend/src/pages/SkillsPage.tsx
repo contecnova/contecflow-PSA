@@ -250,25 +250,19 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
       {/* Add skill */}
       <div className="ds-card skl-add">
         <div className="skl-add__title">{t('skills.anadir_nuevo_skill')}</div>
-        <div className="skl-add__grid">
-          <div>
-            <Select label={t('skills.skill_req')} placeholder={false} id={`${idCampo}-1`} value={form.skill_id} onChange={e => { campos.limpiar('skill_id'); setForm(f => ({ ...f, skill_id: e.target.value })) }}>
-              <option value="">{t('skills.selecciona_un_skill')}</option>
-              {CATEGORIES.map(cat => (
-                <optgroup key={cat} label={catLabel(cat)}>
-                  {catalog.filter(s => s.category === cat).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </optgroup>
-              ))}
-            </Select>{msg('skill_id')}
-          </div>
-          <div>
-            <Select label={t('skills.nivel_req')} placeholder={false} id={`${idCampo}-2`} value={form.level} onChange={e => { campos.limpiar('level'); setForm(f => ({ ...f, level: e.target.value })) }}>
-              {LEVELS.map(l => <option key={l} value={l}>{t(LEVEL_CFG[l].label)}</option>)}
-            </Select>{msg('level')}
-          </div>
-          <div>
-            <Input label={t('skills.anos_exp')} id={`${idCampo}-3`} type="number" min="0" max="30" step="0.5" value={form.years_experience} onChange={e => { campos.limpiar('years_experience'); setForm(f => ({ ...f, years_experience: e.target.value })) }} placeholder={t('skills.anos_placeholder')} />{msg('years_experience')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('skill_id')} label={t('skills.skill_req')} placeholder={false} id={`${idCampo}-1`} value={form.skill_id} onChange={e => { campos.limpiar('skill_id'); setForm(f => ({ ...f, skill_id: e.target.value })) }}>
+            <option value="">{t('skills.selecciona_un_skill')}</option>
+            {CATEGORIES.map(cat => (
+              <optgroup key={cat} label={catLabel(cat)}>
+                {catalog.filter(s => s.category === cat).map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </optgroup>
+            ))}
+          </Select>
+          <Select error={campos.de('level')} label={t('skills.nivel_req')} placeholder={false} id={`${idCampo}-2`} value={form.level} onChange={e => { campos.limpiar('level'); setForm(f => ({ ...f, level: e.target.value })) }}>
+            {LEVELS.map(l => <option key={l} value={l}>{t(LEVEL_CFG[l].label)}</option>)}
+          </Select>
+          <Input error={campos.de('years_experience')} label={t('skills.anos_exp')} id={`${idCampo}-3`} type="number" min="0" max="30" step="0.5" value={form.years_experience} onChange={e => { campos.limpiar('years_experience'); setForm(f => ({ ...f, years_experience: e.target.value })) }} placeholder={t('skills.anos_placeholder')} />
         </div>
         <div className="skl-add__row">
           <Checkbox className="skl-check" checked={!!form.certified} onChange={v => { campos.limpiar('certified'); setForm(f => ({ ...f, certified: v })) }}

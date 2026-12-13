@@ -415,7 +415,7 @@ export default function ProjectDetailPage() {
           ) },
           ...(project.risk_level ? [{ value: (
             <span className="pd-box-6" style={{ '--pd-box-6-border': `1px solid ${alpha(riskColor, '35')}`, '--pd-box-6-background': alpha(riskColor, '15'), '--pd-box-6-color': riskColor } as CSSProperties}>
-              {t('project_detail.risk_label')} {project.risk_level}
+              {t('project_detail.risk_label')} {t(`project_detail.nivel_riesgo_${project.risk_level}`)}
             </span>
           ) }] : []),
           // PENDIENTE 54: marca de clasificación (y selector para quien asigna niveles).

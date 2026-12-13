@@ -148,11 +148,13 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rawUrl = event.notification.data?.url || '/chat';
   // Lista blanca: solo rutas internas del mismo origen.
-  const ALLOWED_PATH_RE = /^\/(?:chat|portal|dashboard|tickets|projects|reports)(?:\/[\w-]*)*$/;
+  // `?seccion=` de los avisos del portal (PENDIENTE 76): el push del portal abre `/portal?seccion=<id>`.
+  const ALLOWED_PATH_RE = /^\/(?:chat|portal|dashboard|tickets|projects|reports)(?:\/[\w-]*)*(?:\?seccion=[\w-]+)?$/;
   const targetUrl = ALLOWED_PATH_RE.test(rawUrl) ? rawUrl : '/chat';
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const existing = all.find((c) => c.url.includes('/chat'));
+    const raiz = targetUrl.startsWith('/portal') ? '/portal' : '/chat';
+    const existing = all.find((c) => c.url.includes(raiz));
     if (existing) {
       existing.focus();
       try { existing.navigate(targetUrl); } catch { /* noop */ }

@@ -81,10 +81,8 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
           }} />
           <Input error={campos.de('value')} label={t('issue_types.value_internal')} id={`${idCampo}-2`} value={form.value} onChange={e => set('value')(e.target.value)} disabled={isEdit} inputClassName="ds-codigo" />
         </div>
-        <div className="ityp-grid">
-          <div>
-            <Input label={t('issue_types.icon')} id={`${idCampo}-3`} value={form.icon} onChange={e => set('icon')(e.target.value)} />{msg('icon')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('icon')} label={t('issue_types.icon')} id={`${idCampo}-3`} value={form.icon} onChange={e => set('icon')(e.target.value)} />
           <div>
             <label className="uiinde-estiloetiqueta">{t('issue_types.color')}</label>
             <div className="ityp-row">

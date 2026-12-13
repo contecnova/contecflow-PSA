@@ -8,7 +8,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { CalendarDays, Pencil, Plus, Timer, Trash2 } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, StatusBadge, Pulsable, Select, Checkbox, Input } from '../../components/ui'
+import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, StatusBadge, Pulsable, Select, Checkbox, Input, PieDeModal } from '../../components/ui'
 import { settingsApi, sdSlaPoliciesApi, slaCalendarsApi, clientsApi, contractsApi } from '../../services/api'
 import { PBadge } from './sdUtils'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
@@ -138,9 +138,9 @@ function AsignarPolitica({ politica, onHecho }: { politica: Policy; onHecho: () 
           <option value="">—</option>
           {opciones.map(o => <option key={o.id} value={o.id}>{o.name ?? o.title ?? t('legible.sin_nombre')}</option>)}
         </Select>
-      <div className="u-row-end">
+      <PieDeModal>
         <Button disabled={!destino || asignar.isPending} loading={asignar.isPending} onClick={() => asignar.mutate()}>{t('common.save')}</Button>
-      </div>
+      </PieDeModal>
     </div>
   )
 }
@@ -240,7 +240,7 @@ function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Recor
           </div>
         </div>
       ))}
-      <div className="ds-card ds-card--compacto sdcfg-box--full">
+      <div className="ds-card ds-card--compacto ui-rejilla-campos__ancho sdcfg-box--full">
         <div className="ui-rejilla-campos">
           <Select className="ui-rejilla-campos__ancho" hint={<>{t('sd_cfg.schedule_hint')} <AvisoDeConfiguracion seccion="sla-calendars" variante="enlace" texto={t('sd_cfg.manage_calendars')} /></>} label={t('sd_cfg.schedule')} placeholder={false} id="sla-horario" value={horario} onChange={e => setHorario(e.target.value)}>
             <option value="247">{t('sd_cfg.schedule_247')}</option>
@@ -277,10 +277,11 @@ function NewSLAForm({ onSave, isPending, onClose, initial }: { onSave: (d: Recor
       </div>
       <Checkbox className="ui-rejilla-campos__ancho" aria-label={t('service_desk.sla_default_policy')} checked={!!form.is_default} onChange={v => setForm(f => ({...f, is_default: v}))} label={t('service_desk.sla_default_policy')} />
     </div>
-    <div className="u-actions-8">
+    <PieDeModal>
       <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
       <Button onClick={enviar} disabled={isPending || !valido} loading={isPending}>{initial ? t('common.save') : t('sd_cfg.cfg_sla_new')}</Button>
-    </div>
+    </PieDeModal>
+
     </>
   )
 }

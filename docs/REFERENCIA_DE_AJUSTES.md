@@ -20,7 +20,7 @@ Algunos módulos guardan su configuración por empresa en una tabla propia, fuer
 
 ## 2. Variables de entorno (`Settings`)
 
-Total medido: **913 campos de `Settings`**. Medido el 11-12-2026 importando `Settings` (PENDIENTE 72: +1 `RUTAS_RESUELTAS_EN_CACHE`; antes 912; PENDIENTE 71: +3 `AUDIT_CHAIN_CHECKPOINT_HOUR`, `AUDIT_CHAIN_CHECKPOINT_MINUTE`, `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS`, y +1 `MAX_TEXT_FIELD_CHARS` de otro agente el mismo día, ya con su fila; antes 908; PENDIENTE 67: +6 `VIGIA_BUCLE_ACTIVO`, `VIGIA_BUCLE_UMBRAL_S`, `VIGIA_BUCLE_INTERVALO_S`, `VIGIA_BUCLE_VOLCADO_S`, `VIGIA_GC_UMBRAL_S`, `GC_CONGELAR_TRAS_ARRANQUE`; antes 902; PENDIENTE 55 [A1]: +3 `DB_POOL_RECYCLE`, `DB_APPLICATION_NAME`, `PREDICTIONS_BATCH_MAX`; antes 899; PENDIENTE 55 [A3]: +1 `CSV_SEPARADOR`; antes 898; +6 de otros agentes el mismo día, ya con su fila; PENDIENTE 44 y 46: +9 `TICKET_PR_DOCKER_*`, `TICKET_PR_EGRESS_NETWORK`, `TICKET_PR_EGRESS_PROXY_USER`, `TICKET_PR_ORPHAN_MAX_AGE_MIN`, `TICKET_PR_UPSTREAM_PROXY`, `TICKET_PR_EXTRA_CA_FILE`; antes 883; PENDIENTE 45: +2 `TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`; antes 881; PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
+Total medido: **967 campos de `Settings`**. Medido el 13-12-2026 importando `Settings` (PENDIENTE 76, bloques 5-7: +24 de `config_groups/portal_servicio_config.py` (21 `PORTAL_*` y 3 `ALMACEN_LOCAL_*`), con su fila; PENDIENTE 76: las 10 `PORTAL_*` del portal de valor ya estaban en la cuenta y ahora tienen fila; PENDIENTE 77: +7 `BUDGET_AI_LINE_TYPE`, `BUDGET_AI_UNATTRIBUTED_RULE`, `BUDGET_AI_FORECAST_METHOD`, `BUDGET_TEMPLATE_DEFAULT_TYPES`, `EXCHANGE_RATES_STALE_DAYS`, `EXCHANGE_RATES_HISTORY_FROM`, `TIPOS_BCE_HISTORICO_URL`; los otros +22 desde el 11-12-2026 son de otros agentes (PENDIENTE 75 y otros), cada uno con su fila o pendiente de ella; antes 913, medido el 11-12-2026; PENDIENTE 72: +1 `RUTAS_RESUELTAS_EN_CACHE`; antes 912; PENDIENTE 71: +3 `AUDIT_CHAIN_CHECKPOINT_HOUR`, `AUDIT_CHAIN_CHECKPOINT_MINUTE`, `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS`, y +1 `MAX_TEXT_FIELD_CHARS` de otro agente el mismo día, ya con su fila; antes 908; PENDIENTE 67: +6 `VIGIA_BUCLE_ACTIVO`, `VIGIA_BUCLE_UMBRAL_S`, `VIGIA_BUCLE_INTERVALO_S`, `VIGIA_BUCLE_VOLCADO_S`, `VIGIA_GC_UMBRAL_S`, `GC_CONGELAR_TRAS_ARRANQUE`; antes 902; PENDIENTE 55 [A1]: +3 `DB_POOL_RECYCLE`, `DB_APPLICATION_NAME`, `PREDICTIONS_BATCH_MAX`; antes 899; PENDIENTE 55 [A3]: +1 `CSV_SEPARADOR`; antes 898; +6 de otros agentes el mismo día, ya con su fila; PENDIENTE 44 y 46: +9 `TICKET_PR_DOCKER_*`, `TICKET_PR_EGRESS_NETWORK`, `TICKET_PR_EGRESS_PROXY_USER`, `TICKET_PR_ORPHAN_MAX_AGE_MIN`, `TICKET_PR_UPSTREAM_PROXY`, `TICKET_PR_EXTRA_CA_FILE`; antes 883; PENDIENTE 45: +2 `TICKET_PR_DOWNLOAD_MODE`, `TICKET_PR_CLONE_TIMEOUT_S`; antes 881; PENDIENTE 54: +17 de `config_groups/certificacion_config.py`; antes 864; PENDIENTE 51: +5 `PORTAL_CHAT_RECORDING_*`/`PORTAL_CHAT_TRANSCRIPT_MAX_ATTEMPTS`; +2 de otros cambios del mismo día que ya tenían fila; antes 852; PENDIENTE 53: +20 `ACTUALIZACIONES_*`; PENDIENTE 50: +15 del índice: visión, vectores de imagen, tablas de PDF y datos personales; PENDIENTE 42: +16 `CONECTOR_*`; los otros +6 desde el 01-12-2026 ya tenían fila y faltaba subir el número; antes 795, medido el 01-12-2026; antes: 755; 30-11-2026: -8 con la retirada del conector con el gestor documental externo; +1 `DOCUMENTOS_MARCA_DESDE`, F4 del gestor documental; +12 de la F5 del gestor documental: 2 de marca de agua, 9 del índice y `CELERY_COLA_DOCUMENTOS`; contados leyendo `config.py`, sin ejecutar).
 
 Los valores por defecto son los del código, nunca valores del `.env`. Los significados se toman del nombre del campo, de su comentario en línea y del código que lo lee; el comportamiento descrito en negrita se comprobó en el código que consume la variable.
 
@@ -254,7 +254,9 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `STRIPE_PUBLISHABLE_KEY` | `None` | Stripe. |
 | `STRIPE_WEBHOOK_SECRET` | `None` | Firma del webhook de Stripe. |
 | `OPEN_EXCHANGE_RATES_APP_ID` | `None` | Proveedor de tipos de cambio. |
-| `EXCHANGE_RATES_AUTO_UPDATE` | `False` | Actualiza automáticamente los tipos de cambio. |
+| `EXCHANGE_RATES_AUTO_UPDATE` | `False` | Actualiza automáticamente los tipos de cambio (recomendado; activado en la demo). |
+| `EXCHANGE_RATES_STALE_DAYS` | `5` | Aviso de tipos de cambio antiguos: días sin tipos nuevos (PENDIENTE 77). |
+| `EXCHANGE_RATES_HISTORY_FROM` | `''` | Primer día que se carga del histórico del BCE (vacío: desde 1999; PENDIENTE 77). |
 | `RATE_LIMIT_DEFAULT` | `'200/minute'` | Límite de toda ruta sin su propio `@limiter.limit`, por ruta y por usuario (o IP). |
 | `RUTAS_RESUELTAS_EN_CACHE` | `4096` | Rutas ya resueltas (método y ruta concreta) que recuerda cada proceso de la API para el límite de peticiones y las métricas; al llenarse olvida las menos usadas (PENDIENTE 72). |
 | `CELERY_AGENT_TASK_TIME_LIMIT` | `300` | Límite duro de las tareas de agente (s). |
@@ -371,6 +373,18 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `HEALTH_THRESHOLD_EXCELLENT` | `80.0` | Pesos y umbrales de la puntuación de salud del cliente. |
 | `HEALTH_THRESHOLD_GOOD` | `60.0` | Pesos y umbrales de la puntuación de salud del cliente. |
 | `HEALTH_THRESHOLD_AT_RISK` | `40.0` | Pesos y umbrales de la puntuación de salud del cliente. |
+| `FDE_SALUD_PESO_USO` | `0.1` | Salud de la cuenta FDE: peso del componente «uso del producto por el cliente» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_INCIDENCIAS` | `0.15` | Salud de la cuenta FDE: peso del componente «incidencias abiertas» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_SLA` | `0.15` | Salud de la cuenta FDE: peso del componente «cumplimiento de SLA» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_NPS` | `0.15` | Salud de la cuenta FDE: peso del componente «NPS del cliente» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_UAT` | `0.1` | Salud de la cuenta FDE: peso del componente «aceptación (UAT)» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_VALOR` | `0.15` | Salud de la cuenta FDE: peso del componente «valor entregado» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_HITOS` | `0.1` | Salud de la cuenta FDE: peso del componente «hitos cumplidos» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PESO_RIESGOS` | `0.1` | Salud de la cuenta FDE: peso del componente «riesgos abiertos» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. |
+| `FDE_SALUD_PENALIZACION_INCIDENCIA` | `'25,10,4,1'` | Salud de la cuenta FDE: puntos que resta cada incidencia abierta según prioridad P1,P2,P3,P4. |
+| `FDE_SALUD_PENALIZACION_RIESGO` | `10.0` | Salud de la cuenta FDE: puntos que resta cada riesgo abierto. |
+| `FDE_SALUD_VERDE_DESDE` | `70.0` | Salud de la cuenta FDE: verde desde esta puntuación (0-100). |
+| `FDE_SALUD_ROJO_POR_DEBAJO` | `45.0` | Salud de la cuenta FDE: rojo por debajo de esta puntuación; al pasar a rojo, alerta `fde_account_red`. |
 | `PROJECT_HEALTH_WEIGHT_SCHEDULE` | `0.3` | Pesos y umbrales de la puntuación de salud del proyecto. |
 | `PROJECT_HEALTH_WEIGHT_BUDGET` | `0.25` | Pesos y umbrales de la puntuación de salud del proyecto. |
 | `PROJECT_HEALTH_WEIGHT_QUALITY` | `0.2` | Pesos y umbrales de la puntuación de salud del proyecto. |
@@ -657,6 +671,40 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `CONOCIMIENTO_DATOS_PERSONALES` | `detectar` | Índice P50 — datos personales antes de indexar: `no`, `detectar` o `enmascarar` |
 | `CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION` | `confidencial` | Índice P50 — clasificación de las llamadas de IA del indexado con datos personales detectados |
 | `CONOCIMIENTO_DATOS_PERSONALES_TIPOS` | email,phone_es,… | Índice P50 — tipos del detector que cuentan (sin nombres ni IP: heurísticos) |
+| `PORTAL_INFORME_DIA_PREPARACION` | `3` | Portal de valor (PENDIENTE 76) — Informe ejecutivo — día del mes en que se preparan los borradores del mes anterior (0: solo a mano) |
+| `PORTAL_INFORME_HORA_ENVIO` | `8` | Portal de valor (PENDIENTE 76) — Informe ejecutivo — hora desde la que se envía por correo un informe publicado |
+| `PORTAL_INFORME_ENLACE_DIAS` | `30` | Portal de valor (PENDIENTE 76) — Informe ejecutivo — días que vale el enlace firmado al PDF |
+| `PORTAL_INFORME_MAX_TOKENS` | `900` | Portal de valor (PENDIENTE 76) — Informe ejecutivo — tokens máximos del borrador con IA (ruta `portal_valor` del AI Hub) |
+| `PORTAL_PASARELA_DE_PAGO` | (vacío) | Portal de valor (PENDIENTE 76) — Pago online — pasarela: vacío (Stripe si está configurado; si no, apagado), `stripe` o `doble` (de pruebas; rechazada en producción) |
+| `PORTAL_VOTOS_PESO` | `0.02` | Portal de valor (PENDIENTE 76) — Votos — peso extra de una necesidad de producto por cada voto del portal a sus peticiones |
+| `PORTAL_VOTOS_RETENCION_DIAS` | `1095` | Portal de valor (PENDIENTE 76) — Votos — días que se guarda un voto tras cerrarse su petición (manda el bloqueo legal) |
+| `PORTAL_ALERTAS_ACUSES_RETENCION_DIAS` | `730` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — days the read/applied acknowledgements of an alert are kept after it expires or is withdrawn (personal data; legal hold prevails; 0: keep) |
+| `PORTAL_ALERTAS_REENVIO_DIAS` | `3` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — days after publication when a critical alert is re-sent once to whoever has not read it (0: only by hand) |
+| `PORTAL_ALERTAS_FUENTES` | `(vacío)` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — automatic sources that create DRAFTS, comma separated: nvd, cert (empty: off) |
+| `PORTAL_ALERTAS_FUENTE_NVD_URL` | `https://services.nvd.nist.gov/rest/json/cves/2.0` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — NVD CVE API 2.0 endpoint |
+| `PORTAL_ALERTAS_FUENTE_CERT_URL` | `(vacío)` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — RSS feed of the CERT whose notices become drafts (empty: off) |
+| `PORTAL_ALERTAS_CVSS_MINIMO` | `7.0` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — minimum CVSS score of an NVD vulnerability to become a draft |
+| `PORTAL_ALERTAS_FUENTES_HORAS` | `6` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal alerts — hours between two reads of the automatic sources |
+| `PORTAL_FORMACION_APROBADO_PCT` | `70` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal training — minimum % of right answers to pass a quiz |
+| `PORTAL_FORMACION_CERTIFICADO_MESES` | `24` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal training — months a certificate is valid when the course does not say (0: no expiry) |
+| `PORTAL_FORMACION_RECORDATORIO_DIAS` | `7` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal training — days before the deadline of a mandatory course when the reminder is sent (and every so many days once overdue) |
+| `PORTAL_FORMACION_RETENCION_DIAS` | `1825` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal training — days the progress, quiz marks and certificates of an archived portal user are kept (personal data; legal hold prevails; 0: keep) |
+| `PORTAL_PAPELES` | `administrador,usuario_clave,responsable_formacion` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Portal roles of the customer's users (comma separated); administrador and responsable_formacion have their own powers |
+| `PORTAL_AUTOSERVICIO_IMPORTE_SIN_APROBACION` | `0.0` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Self-service — orders of hours, packs or services up to this amount need no approval by the customer's administrator (0: always) |
+| `PORTAL_RESERVAS_MINUTOS` | `30` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Agenda — length of a slot booked from the portal (minutes) |
+| `PORTAL_RESERVAS_HORA_INICIO` | `9` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Agenda — first hour offered (company time zone) |
+| `PORTAL_RESERVAS_HORA_FIN` | `17` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Agenda — hour at which the last slot ends |
+| `PORTAL_RESERVAS_DIAS` | `14` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Agenda — working days ahead offered for booking |
+| `PORTAL_COMENTARIOS_RETENCION_DIAS` | `1095` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Shared documentation — days a comment is kept (personal data; legal hold prevails; 0: keep) |
+| `PORTAL_ADOPCION_DIAS` | `30` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Adoption — a portal user counts as active if they entered in the last so many days |
+| `PORTAL_COMPARATIVA_MINIMO` | `5` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Anonymous benchmark — minimum number of comparable customers for it to be shown (fewer: hidden, it would not be anonymous) |
+| `PORTAL_MODO_DEMO` | `False` | Portal de servicio (PENDIENTE 76, docs/portal/PORTAL_SERVICIO.md) — Sales demo mode — lets the team open the portal as a customer of the demo data (refused in production) |
+| `ALMACEN_LOCAL_CUOTA_MB` | `2048` | Almacén local (PENDIENTE 76, docs/ALMACENAMIENTO.md §local) — Local storage fallback (no S3) — total quota of uploads/ in MB; above it uploads are refused with almacen_local_lleno (0: no quota) |
+| `ALMACEN_LOCAL_AVISO_PCT` | `80` | Almacén local (PENDIENTE 76, docs/ALMACENAMIENTO.md §local) — Local storage fallback — % of the quota from which Settings → Storage warns |
+| `ALMACEN_LOCAL_MAX_MB_POR_TIPO` | `video:200,presentacion:50,documento:50,imagen:10,otro:25` | Almacén local (PENDIENTE 76, docs/ALMACENAMIENTO.md §local) — Local storage fallback — max MB per file by kind (video, presentacion, documento, imagen, otro); above it the upload is refused with almacen_local_fichero_grande |
+| `PORTAL_DESTINATARIOS_RETENCION_DIAS` | `365` | Portal de valor (PENDIENTE 76) — Informe ejecutivo — días que se guarda un destinatario dado de baja antes de borrarlo (manda el bloqueo legal) |
+| `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS` | `700` | Portal de valor (PENDIENTE 76) — Asistente de la cuenta — tokens máximos por respuesta (ruta `portal_valor`) |
+| `PORTAL_DISPONIBILIDAD_DIAS` | `30` | Portal de valor (PENDIENTE 76) — Página de estado — días sobre los que se mide la disponibilidad del servicio del cliente |
 | `SCENARIO_CAPACITY_ROLES` | `'pm,team_lead,employee,subcontractor'` | Escenarios — roles cuya capacidad cuenta (separados por comas) |
 | `RISK_WEIGHT_SCHEDULE` | `0.4` | Puntuación de riesgo — peso del calendario (0-1) |
 | `RISK_WEIGHT_BUDGET` | `0.3` | Puntuación de riesgo — peso del presupuesto (0-1) |
@@ -752,7 +800,11 @@ Los valores por defecto son los del código, nunca valores del `.env`. Los signi
 | `BUDGET_CONTROL_POLICY` | `'avisar'` | Presupuestos — aprobar un gasto o introducir un pedido por encima del importe disponible: no, avisar o bloquear |
 | `BUDGET_VARIANCE_EXPLAIN_PCT` | `15.0` | Presupuestos — una desviación mensual por tipo de este % o más necesita una explicación antes de cerrar el mes |
 | `BUDGET_VARIANCE_EXPLAIN_MIN_AMOUNT` | `1000.0` | Presupuestos — …y de este importe o más (deben cumplirse ambas) |
-| `BUDGET_ALM_LINE_TYPE` | `'licencias'` | Presupuestos — tipo de línea donde los contratos y licencias de ALM cuentan como comprometidos |
+| `BUDGET_ALM_LINE_TYPE` | `'herramientas'` | Presupuestos — tipo de línea donde los contratos y licencias de ALM cuentan como comprometidos y, en meses pasados, como real (PENDIENTE 77; antes `'licencias'`) |
+| `BUDGET_AI_LINE_TYPE` | `'ia'` | Presupuestos — tipo de partida del uso de IA del proyecto (PENDIENTE 77) |
+| `BUDGET_AI_UNATTRIBUTED_RULE` | `'horas'` | Presupuestos — reparto del uso de IA sin proyecto: `ninguno` u `horas` (PENDIENTE 77) |
+| `BUDGET_AI_FORECAST_METHOD` | `'ritmo'` | Presupuestos — previsión al cierre por defecto de la partida de IA (PENDIENTE 77) |
+| `BUDGET_TEMPLATE_DEFAULT_TYPES` | `'ia,herramientas'` | Presupuestos — partidas que trae siempre una plantilla nueva (PENDIENTE 77) |
 | `INTERNAL_IT_ERP_ACCOUNT` | `''` | Clientes internos (rev. 193): cuenta del ERP de TI o centro de coste que se abona en los asientos de cargo interno. En vivo (`presupuestos`); se edita en Configuración → Finanzas → Clientes internos. |
 | `ALM_HANDOVER_ACT_ENABLED` | `True` | Licencias y hardware — emite un acta de entrega y devolución (firmada) cuando un activo cambia de manos |
 | `ALM_HANDOVER_CHECKLIST` | `'charger,case,peripherals,no_visible_damage,data_wiped,accounts_removed'` | Licencias y hardware — elementos de la lista de comprobación de entrega/devolución (CSV de códigos) |
@@ -963,6 +1015,7 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 | `NVD_PAUSA_SIN_CLAVE_SEGUNDOS` | `6.0` | Pausa entre peticiones a NVD sin clave (límite público: 5 cada 30 s). PENDIENTE 47. |
 | `NVD_PAUSA_CON_CLAVE_SEGUNDOS` | `0.6` | Pausa entre peticiones a NVD con `nvd_api_key` (50 cada 30 s). |
 | `TIPOS_BCE_URL` | `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml` | Tipos de referencia diarios del BCE (antes fija en el código). |
+| `TIPOS_BCE_HISTORICO_URL` | `https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml` | Histórico completo de tipos del BCE desde 1999, gratuito («Cargar histórico»; PENDIENTE 77). |
 | `OPEN_EXCHANGE_RATES_URL` | `https://openexchangerates.org/api` | Base de la API de OpenExchangeRates (sincronización y prueba de conexión). |
 | `CONECTOR_DIAS_ATRAS` | `90` | Ventana hacia atrás de ausencias, candidatos, facturas, asientos, elementos de trabajo y eventos. |
 | `CONECTOR_DIAS_ADELANTE` | `180` | Ventana hacia delante de ausencias y eventos de calendario. |
@@ -989,6 +1042,7 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 | `ACTUALIZACIONES_MODO` | `'docker'` | docker o local: cómo se copian la base, se migra y se reinicia. |
 | `ACTUALIZACIONES_EJECUTOR` | `'anfitrion'` | anfitrion (setup actualizar / actualizar.py vigilar) o proceso (la API lo lanza al aprobar). |
 | `ACTUALIZACIONES_CMD_MIGRAR` | `''` | Orden de migración en modo local (vacío: python scripts/migrar.py). |
+| `ACTUALIZACIONES_CMD_PARAR` | `''` | Orden que para la aplicación antes de la copia previa (vacío: api, worker y beat en Docker; setup dev stop en local). |
 | `ACTUALIZACIONES_CMD_REINICIO` | `''` | Orden de reinicio (vacío: setup dev stop/start en local, docker_stack.py reconstruir en Docker). |
 | `ACTUALIZACIONES_URL_SALUD` | `''` | URL de salud tras reiniciar (vacío: BACKEND_URL/health). |
 | `ACTUALIZACIONES_SALUD_INTENTOS` | `30` | Intentos de la comprobación de salud. |
@@ -1027,7 +1081,7 @@ Las credenciales nunca van aquí: son de cada empresa, cifradas en el almacén c
 ## 3. Ajustes en vivo (Configuración → Sistema → Config. dinámica)
 
 
-La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 grupos, 538 claves** (medido el 09-12-2026; PENDIENTE 54: +1 grupo `certificacion` con 10 claves; antes 35 grupos y 528 claves; PENDIENTE 51: +5 del grupo `portal_chat`; +2 de otros cambios del mismo día que ya tenían fila; antes 521; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **38 grupos, 587 claves** (medido el 13-12-2026; PENDIENTE 76, bloques 5-7: +1 grupo `portal_servicio` con 21 claves; PENDIENTE 76: +1 grupo `portal_valor` con 10 claves; las otras +18 desde el 09-12-2026 son de otros agentes (las 12 `FDE_SALUD_*` del grupo `health`, PENDIENTE 75, con su fila desde el 13-12-2026); antes 36 grupos y 538 claves, medido el 09-12-2026; PENDIENTE 54: +1 grupo `certificacion` con 10 claves; antes 35 grupos y 528 claves; PENDIENTE 51: +5 del grupo `portal_chat`; +2 de otros cambios del mismo día que ya tenían fila; antes 521; PENDIENTE 50: +15 del grupo `conocimiento`; antes 506; antes 504: las 2 de más ya tenían fila). «Defecto» es el valor por defecto del código en `Settings` (`app/core/config.py` más `config_groups/*`); un valor del `.env` lo sobrescribe. Ejemplo medido: el `.env` local define `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
 
 «Uso» es lo que encontró un grep de `app/`:
 - **en vivo**: se lee en ejecución mediante `get_runtime_*`, de modo que un cambio en la interfaz surte efecto en 60 s.
@@ -1118,6 +1172,18 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 gru
 | health | HEALTH_NPS_LOOKBACK_DAYS | int | 90 | Salud del cliente: retrospectiva de NPS y de hitos de entrega (días) | en vivo |
 | health | HEALTH_TICKET_LOOKBACK_DAYS | int | 30 | Salud del cliente: retrospectiva de tickets (días) | en vivo |
 | health | HEALTH_DEFAULT_NO_DATA | float | 70.0 | Puntuación cuando NINGÚN componente tiene datos (0-100); un componente sin datos no puntúa y su peso se reparte | en vivo |
+| health | FDE_SALUD_PESO_USO | float | 0.1 | Salud de la cuenta FDE: peso del componente «uso del producto por el cliente» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_INCIDENCIAS | float | 0.15 | Salud de la cuenta FDE: peso del componente «incidencias abiertas» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_SLA | float | 0.15 | Salud de la cuenta FDE: peso del componente «cumplimiento de SLA» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_NPS | float | 0.15 | Salud de la cuenta FDE: peso del componente «NPS del cliente» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_UAT | float | 0.1 | Salud de la cuenta FDE: peso del componente «aceptación (UAT)» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_VALOR | float | 0.15 | Salud de la cuenta FDE: peso del componente «valor entregado» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_HITOS | float | 0.1 | Salud de la cuenta FDE: peso del componente «hitos cumplidos» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PESO_RIESGOS | float | 0.1 | Salud de la cuenta FDE: peso del componente «riesgos abiertos» (se normaliza; sin datos reparte su peso). docs/FDE.md §3. | en vivo |
+| health | FDE_SALUD_PENALIZACION_INCIDENCIA | str | 25,10,4,1 | Salud de la cuenta FDE: puntos que resta cada incidencia abierta según prioridad P1,P2,P3,P4. | en vivo |
+| health | FDE_SALUD_PENALIZACION_RIESGO | float | 10.0 | Salud de la cuenta FDE: puntos que resta cada riesgo abierto. | en vivo |
+| health | FDE_SALUD_VERDE_DESDE | float | 70.0 | Salud de la cuenta FDE: verde desde esta puntuación (0-100). | en vivo |
+| health | FDE_SALUD_ROJO_POR_DEBAJO | float | 45.0 | Salud de la cuenta FDE: rojo por debajo de esta puntuación; al pasar a rojo, alerta `fde_account_red`. | en vivo |
 | health | HEALTH_PORTAL_BASE_SCORE | float | 30.0 | Puntuación base del componente de portal | en vivo |
 | health | HEALTH_PORTAL_SCORE_PER_SESSION | float | 7.0 | Puntuación añadida por cada sesión del portal | en vivo |
 | health | HEALTH_WEIGHT_NPS | float | 0.4 | Peso, NPS | en vivo |
@@ -1273,7 +1339,9 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 gru
 | ai | GOOGLE_STT_LANGUAGE | str | `` (vacío) | Idioma de STT de Google — vacío = idioma del usuario/empresa | en vivo |
 | feature_flags | M365_CALENDAR_SYNC_ENABLED | bool | false | «Sincronización del calendario M365» | **solo informativo**: lo lee únicamente `GET /m365/status`; ningún endpoint depende de él |
 | feature_flags | M365_TEAMS_NOTIFICATIONS_ENABLED | bool | false | «Notificaciones de Teams de M365» | **solo informativo** (igual) |
-| feature_flags | EXCHANGE_RATES_AUTO_UPDATE | bool | false | «Actualizar automáticamente los tipos de cambio» | en vivo, ajuste de plataforma (fila global): el trabajo beat `actualizar-tipos-de-cambio` (16:30) descarga los tipos del BCE solo cuando está activado |
+| feature_flags | EXCHANGE_RATES_AUTO_UPDATE | bool | false | «Actualizar automáticamente los tipos de cambio» | en vivo, ajuste de plataforma (fila global): el trabajo beat `actualizar-tipos-de-cambio` (16:30) descarga los tipos del BCE solo cuando está activado (activado en la demo; recomendado) |
+| feature_flags | EXCHANGE_RATES_STALE_DAYS | int | 5 | Tipos de cambio — avisar cuando los últimos tipos tengan más de N días | en vivo (`exchange_rate_service.estado`; Configuración → Divisas y presupuestos) |
+| feature_flags | EXCHANGE_RATES_HISTORY_FROM | str | (empty) | Tipos de cambio — primer día que se carga del histórico del BCE (AAAA-MM-DD; vacío: desde 1999) | en vivo («Cargar histórico») |
 | storage | S3_URL_EXPIRATION_HOURS | int | 24 | TTL de las URL prefirmadas (h) | en vivo (`s3_service`, ficheros de colaboración) |
 | storage | DOCUMENT_CHECKOUT_HOURS | int | 24 | Check-out de documentos — la reserva caduca por sí sola tras (h) | en vivo |
 | storage | DOCUMENTOS_PAPELERA_DIAS | int | 30 | Gestor documental — días en la papelera antes de la purga (respeta el bloqueo legal) | en vivo |
@@ -1328,6 +1396,37 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 gru
 | conocimiento | CONOCIMIENTO_DATOS_PERSONALES | str | detectar | Índice — datos personales antes de indexar: `no`, `detectar` o `enmascarar` | en vivo, por empresa (`conocimiento/datos_personales.py`) |
 | conocimiento | CONOCIMIENTO_DATOS_PERSONALES_CLASIFICACION | str | confidencial | Índice — clasificación de las llamadas de IA del indexado con datos personales detectados | en vivo, por empresa (`conocimiento/datos_personales.py`) |
 | conocimiento | CONOCIMIENTO_DATOS_PERSONALES_TIPOS | str | email,phone_es,… | Índice — tipos del detector que cuentan (sin nombres ni IP: heurísticos) | en vivo, por empresa (`conocimiento/datos_personales.py`) |
+| portal_valor | PORTAL_INFORME_DIA_PREPARACION | int | 3 | Informe ejecutivo — día del mes en que se preparan los borradores del mes anterior (0: solo a mano) | en vivo, por empresa (`portal_valor/informes.py`) |
+| portal_valor | PORTAL_INFORME_HORA_ENVIO | int | 8 | Informe ejecutivo — hora desde la que se envía por correo un informe publicado | en vivo, por empresa (`portal_valor/informes.py`) |
+| portal_valor | PORTAL_INFORME_ENLACE_DIAS | int | 30 | Informe ejecutivo — días que vale el enlace firmado al PDF | en vivo, por empresa (`portal_valor/informes.py`) |
+| portal_valor | PORTAL_INFORME_MAX_TOKENS | int | 900 | Informe ejecutivo — tokens máximos del borrador con IA (ruta `portal_valor` del AI Hub) | en vivo, por empresa (`portal_valor/informes.py`) |
+| portal_valor | PORTAL_PASARELA_DE_PAGO | str | (vacío) | Pago online — pasarela: vacío (Stripe si está configurado; si no, apagado), `stripe` o `doble` (de pruebas; rechazada en producción) | en vivo, por empresa (`portal_valor/pasarelas.py`) |
+| portal_valor | PORTAL_VOTOS_PESO | float | 0.02 | Votos — peso extra de una necesidad de producto por cada voto del portal a sus peticiones | en vivo, por empresa (`fde/campo.py`) |
+| portal_valor | PORTAL_VOTOS_RETENCION_DIAS | int | 1095 | Votos — días que se guarda un voto tras cerrarse su petición (manda el bloqueo legal) | en vivo, por empresa (`portal_valor/votos.py`) |
+| portal_valor | PORTAL_DESTINATARIOS_RETENCION_DIAS | int | 365 | Informe ejecutivo — días que se guarda un destinatario dado de baja antes de borrarlo (manda el bloqueo legal) | en vivo, por empresa (`portal_valor/informes.py`) |
+| portal_valor | PORTAL_ASISTENTE_CUENTA_MAX_TOKENS | int | 700 | Asistente de la cuenta — tokens máximos por respuesta (ruta `portal_valor`) | en vivo, por empresa (`portal_valor/asistente.py`) |
+| portal_servicio | PORTAL_ALERTAS_ACUSES_RETENCION_DIAS | int | 730 | Portal alerts — days acknowledgements are kept after the alert ends (legal hold prevails; 0: keep) | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_ALERTAS_REENVIO_DIAS | int | 3 | Portal alerts — days after which a critical alert is re-sent once to whoever has not read it (0: by hand) | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_ALERTAS_FUENTES | str | (vacío) | Portal alerts — automatic sources that create drafts: nvd, cert (empty: off) | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_ALERTAS_FUENTE_NVD_URL | str | https://services.nvd.nist.gov/rest/json/cves/2.0 | Portal alerts — NVD CVE API 2.0 endpoint | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_ALERTAS_FUENTE_CERT_URL | str | (vacío) | Portal alerts — RSS feed of the CERT (empty: off) | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_ALERTAS_CVSS_MINIMO | float | 7.0 | Portal alerts — minimum CVSS score for an NVD vulnerability to become a draft | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_ALERTAS_FUENTES_HORAS | int | 6 | Portal alerts — hours between two reads of the automatic sources | en vivo, por empresa (`portal_servicio/alertas.py`) |
+| portal_servicio | PORTAL_FORMACION_APROBADO_PCT | int | 70 | Portal training — minimum % of right answers to pass a quiz | en vivo, por empresa (`portal_servicio/formacion_*.py`) |
+| portal_servicio | PORTAL_FORMACION_CERTIFICADO_MESES | int | 24 | Portal training — months a certificate is valid if the course does not say (0: no expiry) | en vivo, por empresa (`portal_servicio/formacion_*.py`) |
+| portal_servicio | PORTAL_FORMACION_RECORDATORIO_DIAS | int | 7 | Portal training — days before the deadline of a mandatory course when the reminder goes out | en vivo, por empresa (`portal_servicio/formacion_*.py`) |
+| portal_servicio | PORTAL_FORMACION_RETENCION_DIAS | int | 1825 | Portal training — days progress, marks and certificates of an archived portal user are kept (legal hold prevails; 0: keep) | en vivo, por empresa (`portal_servicio/formacion_*.py`) |
+| portal_servicio | PORTAL_PAPELES | str | administrador,usuario_clave,responsable_formacion | Portal roles of the customer's users, comma separated | en vivo, por empresa (`portal_servicio/comun.py`) |
+| portal_servicio | PORTAL_AUTOSERVICIO_IMPORTE_SIN_APROBACION | float | 0.0 | Self-service — orders up to this amount need no approval by the customer's administrator (0: always) | en vivo, por empresa (`portal_servicio/peticiones.py`) |
+| portal_servicio | PORTAL_RESERVAS_MINUTOS | int | 30 | Agenda — length of a slot booked from the portal (minutes) | en vivo, por empresa (`portal_servicio/agenda.py`) |
+| portal_servicio | PORTAL_RESERVAS_HORA_INICIO | int | 9 | Agenda — first hour offered | en vivo, por empresa (`portal_servicio/agenda.py`) |
+| portal_servicio | PORTAL_RESERVAS_HORA_FIN | int | 17 | Agenda — hour at which the last slot ends | en vivo, por empresa (`portal_servicio/agenda.py`) |
+| portal_servicio | PORTAL_RESERVAS_DIAS | int | 14 | Agenda — working days ahead offered for booking | en vivo, por empresa (`portal_servicio/agenda.py`) |
+| portal_servicio | PORTAL_COMENTARIOS_RETENCION_DIAS | int | 1095 | Shared documentation — days a comment is kept (legal hold prevails; 0: keep) | en vivo, por empresa (`portal_servicio/documentacion.py`) |
+| portal_servicio | PORTAL_ADOPCION_DIAS | int | 30 | Adoption — a portal user is active if they entered in the last so many days | en vivo, por empresa (`portal_servicio/apariencia.py`) |
+| portal_servicio | PORTAL_COMPARATIVA_MINIMO | int | 5 | Anonymous benchmark — minimum comparable customers for it to be shown | en vivo, por empresa (`portal_servicio/apariencia.py`) |
+| portal_servicio | PORTAL_MODO_DEMO | bool | False | Sales demo mode — the team can open the portal as a demo customer (refused in production) | en vivo, por empresa (`portal_servicio/apariencia.py`) |
+| portal_valor | PORTAL_DISPONIBILIDAD_DIAS | int | 30 | Página de estado — días sobre los que se mide la disponibilidad del servicio del cliente | en vivo, por empresa (`portal_valor/estado.py`) |
 | storage | MAX_FILE_SIZE_MB | int | 100 | Tamaño máximo de subida de documentos (MB) | en vivo en `documents.py`; `core/uploads.py` lee `settings` (estático) |
 | portal_chat | PORTAL_CHAT_CALLS_ENABLED | bool | true | El equipo puede llamar a clientes desde el chat del portal (el cliente nunca inicia) | en vivo (`portal_conversation_service/ajustes.py`) |
 | portal_chat | PORTAL_CHAT_VIDEO_ENABLED | bool | true | El equipo puede hacer videollamadas | en vivo |
@@ -1443,7 +1542,11 @@ La fuente es `RUNTIME_FLAG_GROUPS` en `app/services/settings_service/`: **36 gru
 | presupuestos | BUDGET_CONTROL_POLICY | str | avisar | Presupuestos — aprobar un gasto o introducir un pedido por encima del importe disponible: no, avisar o bloquear | en vivo (`presupuestos_seguir`) |
 | presupuestos | BUDGET_VARIANCE_EXPLAIN_PCT | float | 15.0 | Presupuestos — una desviación mensual por tipo de este % o más necesita una explicación antes de cerrar el mes | en vivo (`presupuestos_seguir`) |
 | presupuestos | BUDGET_VARIANCE_EXPLAIN_MIN_AMOUNT | float | 1000.0 | Presupuestos — …y de este importe o más (deben cumplirse ambas) | en vivo (`presupuestos_seguir`) |
-| presupuestos | BUDGET_ALM_LINE_TYPE | str | licencias | Presupuestos — tipo de línea donde los contratos y licencias de ALM cuentan como comprometidos | en vivo (`presupuestos_seguir`) |
+| presupuestos | BUDGET_ALM_LINE_TYPE | str | herramientas | Presupuestos — tipo de línea donde los contratos y licencias de ALM cuentan como comprometidos y, en los meses pasados, como real (PENDIENTE 77; antes `licencias`; una licencia puede indicar su propia partida) | en vivo (`presupuestos_seguir`, `budgets_service`) |
+| presupuestos | BUDGET_AI_LINE_TYPE | str | ia | Presupuestos — tipo de partida donde cuenta como real el uso de IA del proyecto (`ai_usage_logs.cost_usd`, al tipo de su día) | en vivo (`budgets_service`) |
+| presupuestos | BUDGET_AI_UNATTRIBUTED_RULE | str | horas | Presupuestos — uso de IA sin proyecto: `ninguno` (no se reparte) u `horas` (a los proyectos de la persona según sus horas imputadas del mes) | en vivo (`budgets_service`) |
+| presupuestos | BUDGET_AI_FORECAST_METHOD | str | ritmo | Presupuestos — método de previsión al cierre por defecto de la partida de IA (`plan` o `ritmo`); el de cada presupuesto manda | en vivo (`presupuestos_seguir`) |
+| presupuestos | BUDGET_TEMPLATE_DEFAULT_TYPES | str | ia,herramientas | Presupuestos — tipos de partida que trae siempre una plantilla nueva (CSV; vacío: ninguno) | en vivo (`budgets_service`) |
 | presupuestos | INTERNAL_IT_ERP_ACCOUNT | str | (empty) | Clientes internos — cuenta del ERP de TI o centro de coste que se abona en los asientos de cargo interno; vacío o 1-40 letras, dígitos, espacio . _ / -; sin ella se rechaza el CSV de asientos (409 `interno_sin_cuenta_ti`) | en vivo (`clientes_internos.cargos`) |
 | alm | ALM_HANDOVER_ACT_ENABLED | bool | True | Licencias y hardware — emite un acta de entrega y devolución (firmada) cuando un activo cambia de manos | en vivo (`alm_*`) |
 | alm | ALM_HANDOVER_CHECKLIST | str | charger,case,peripherals,no_visible_damage,data_wiped,accounts_removed | Licencias y hardware — elementos de la lista de comprobación de entrega/devolución (CSV de códigos) | en vivo (`alm_*`) |

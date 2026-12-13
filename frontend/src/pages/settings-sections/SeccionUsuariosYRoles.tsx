@@ -362,7 +362,8 @@ export function RolesSection() {
               {r.description && <div className="u-text2-sm">{r.description}</div>}
               <div className="set-modules">
                 {Object.entries(r.module_access || {}).filter(([, v]) => v).slice(0, 8).map(([m]) => (
-                  <span key={m} className="set-module-tag">{m}</span>
+                  // PENDIENTE 75: el módulo con su nombre traducido (`settings_sections.modulo_<clave>`), nunca la clave.
+                  <span key={m} className="set-module-tag">{t(`settings_sections.modulo_${m}`, m.replace(/_/g, ' '))}</span>
                 ))}
                 {activos > 8 && <span className="set-module-more">+{activos - 8}</span>}
               </div>
@@ -405,7 +406,7 @@ function RoleFormModal({ role, modules, onClose, onSave }: { role: CustomRole | 
           </div>
           <div className="set-grid-3">
             {modules.map(m => (
-              <Checkbox key={m.id} className={`set-check-tile${form.module_access[m.id] ? ' set-check-tile--on' : ''}`} label={m.label} checked={!!form.module_access[m.id]} onChange={() => toggleModule(m.id)} />
+              <Checkbox key={m.id} className={`set-check-tile${form.module_access[m.id] ? ' set-check-tile--on' : ''}`} label={t(`settings_sections.modulo_${m.id}`, m.label)} checked={!!form.module_access[m.id]} onChange={() => toggleModule(m.id)} />
             ))}
           </div>
         </div>

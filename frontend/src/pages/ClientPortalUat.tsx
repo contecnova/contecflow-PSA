@@ -13,7 +13,7 @@ import { useAppT } from '../i18n/AppLangContext'
 import { useFormValidation } from '../hooks/useFormValidation'
 import DateInput from '../components/ui/DateInput'
 import { isSafeUrl, sanitizeUrl } from '../utils/security'
-import { type CasoNuevo, type EventoDeCampo, type FormUat, MensajeError, type SesionUat, StatusBadge, colorVar, crearEsquemaUat, propsDeError } from './ClientPortalComun'
+import { type CasoNuevo, type EventoDeCampo, type FormUat, MensajeError, type SesionUat, StatusBadge, colorVar, crearEsquemaUat } from './ClientPortalComun'
 
 export function UATTab({ projectId }: { projectId: string }) {
   const t = useAppT()
@@ -93,7 +93,6 @@ function CreateUATModal({ projectId, deliverables, onClose }: { projectId: strin
   const esquema = React.useMemo(() => crearEsquemaUat(t), [t])
   const validation = useFormValidation(esquema)
   const errs = validation.errors as Record<string, string | undefined>
-  const err = (k: string) => propsDeError(errs, k, idCampo)
   const msg = (k: string) => (campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : <MensajeError errors={errs} campo={k} idBase={idCampo} />)
   const set = (k: keyof FormUat) => (e: EventoDeCampo) => {
     setForm(f => ({ ...f, [k]: e.target.value }))
@@ -123,16 +122,12 @@ function CreateUATModal({ projectId, deliverables, onClose }: { projectId: strin
   return (
     <Modal open title={t('client_portal.uat_modal_new_title')} onClose={onClose}>
       <div className="u-stack-14">
-        <div className="cpp-grid-2-1">
-          <div>
-            <Input label={<>{t('client_portal.uat_label_title')}*</>} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('client_portal.uat_placeholder_title')} {...err('title')} />{msg('title')}
-            {msg('title')}
-          </div>
-          <div>
-            <Select label={t('client_portal.uat_label_deliverable')} id={`${idCampo}-2`} placeholder={t('client_portal.uat_unlinked')} value={form.deliverable_id} onChange={set('deliverable_id')}>
-              {deliverables.map(d => <option key={d.id} value={d.id}>{d.code} — {d.name}</option>)}
-            </Select>{msg('deliverable_id')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input error={campos.de('title') ?? errs.title} label={<>{t('client_portal.uat_label_title')}*</>} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('client_portal.uat_placeholder_title')} />
+          <Select error={campos.de('deliverable_id') ?? errs.deliverable_id} label=
+{t('client_portal.uat_label_deliverable')} id={`${idCampo}-2`} placeholder={t('client_portal.uat_unlinked')} value={form.deliverable_id} onChange={set('deliverable_id')}>
+            {deliverables.map(d => <option key={d.id} value={d.id}>{d.code} — {d.name}</option>)}
+          </Select>
         </div>
         <div><Textarea label={t('client_portal.uat_label_description')} id={`${idCampo}-3`} value={form.description} onChange={set('description')} rows={2} />{msg('description')}</div>
         <div className="ui-rejilla-campos">

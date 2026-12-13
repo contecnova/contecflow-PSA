@@ -47,6 +47,8 @@ class InvoiceOut(BaseModel):
     due_date: Optional[date] = Field(default=None, description="Fecha de vencimiento de la factura")
     paid_date: Optional[date] = Field(default=None, description="Fecha de pago de la factura")
     status: Optional[str] = Field(default=None, description="Estado de la factura")
+    importe_cobrado: Optional[Dinero] = Field(default=None, description="Lo cobrado (suma de sus cobros)")
+    estado_cobro: Optional[str] = Field(default=None, description="pendiente | parcial | cobrada | vencida")
     notes: Optional[str] = Field(default=None, description="Notas internas de la factura")
     po_reference: Optional[str] = Field(default=None, description="Referencia de la orden de compra del cliente")
     period_from: Optional[date] = Field(default=None, description="Inicio del periodo facturado")

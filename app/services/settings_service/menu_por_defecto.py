@@ -102,8 +102,19 @@ def normalizar_menu(valor: Any) -> dict:
     }
 
 
+#: PENDIENTE 75 (docs/FDE.md §2): menú por defecto de un ROL PERSONALIZADO (`custom_roles.name`), con la clave
+#: `personalizado:<nombre>`. Manda sobre el de su rol base para quien tiene asignado ese rol personalizado (p. ej. el
+#: rol de ejemplo «FDE», con su menú reducido). Ocultar sigue sin quitar permisos.
+PREFIJO_PERSONALIZADO = "personalizado:"
+_MAX_NOMBRE_DE_ROL = 100
+
+
+def clave_personalizada(nombre: str) -> str:
+    return f"{PREFIJO_PERSONALIZADO}{nombre}"
+
+
 def normalizar_por_rol(valor: Any) -> dict:
-    """`{"version": 1, "roles": {rol: menú}}` con roles reales (`users.role`)."""
+    """`{"version": 1, "roles": {rol: menú}}` con roles reales (`users.role`) o `personalizado:<nombre>`."""
     from app.core.capacidades import ROLES
     if not isinstance(valor, dict):
         raise _no_valido("se esperaba un objeto")
@@ -112,7 +123,9 @@ def normalizar_por_rol(valor: Any) -> dict:
         raise _no_valido("roles: se esperaba un objeto por rol")
     salida: dict[str, dict] = {}
     for rol, menu in roles.items():
-        if rol not in ROLES:
+        personalizado = isinstance(rol, str) and rol.startswith(PREFIJO_PERSONALIZADO) and \
+            0 < len(rol) - len(PREFIJO_PERSONALIZADO) <= _MAX_NOMBRE_DE_ROL
+        if rol not in ROLES and not personalizado:
             raise _no_valido(f"rol desconocido {rol!r}")
         if menu is None:
             continue  # sin menú propio: el del código
@@ -133,10 +146,24 @@ def leer(db: Session, org_id: Optional[str]) -> dict:
         return {"version": VERSION, "roles": {}}
 
 
-def del_rol(db: Session, org_id: Optional[str], rol: Optional[str]) -> Optional[dict]:
-    """El menú por defecto del rol (`None`: el orden del código, todo visible)."""
+def del_rol(db: Session, org_id: Optional[str], rol: Optional[str],
+            rol_personalizado: Optional[str] = None) -> Optional[dict]:
+    """El menú por defecto del rol (`None`: el orden del código, todo visible). PENDIENTE 75: si la persona tiene un
+    rol personalizado con menú propio (`personalizado:<nombre>`), ese."""
     rol = str(getattr(rol, "value", rol) or "")
-    return leer(db, org_id)["roles"].get(rol)
+    roles = leer(db, org_id)["roles"]
+    if rol_personalizado and clave_personalizada(rol_personalizado) in roles:
+        return roles[clave_personalizada(rol_personalizado)]
+    return roles.get(rol)
+
+
+def nombre_del_rol_personalizado(db: Session, user: Any) -> Optional[str]:
+    """El nombre del rol personalizado asignado a la persona (`users.custom_role_id`), o None."""
+    rid = getattr(user, "custom_role_id", None)
+    if not rid:
+        return None
+    from app.models.advanced_config import CustomRole
+    return db.query(CustomRole.name).filter(CustomRole.id == rid).scalar()
 
 
 def guardar(db: Session, org_id: Optional[str], valor: Any, usuario: Any = None,

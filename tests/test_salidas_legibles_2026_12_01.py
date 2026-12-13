@@ -241,3 +241,16 @@ def test_cuerpo_del_pr_sin_marca_ni_idioma_fijos(db):
     assert texto("ticket_pr.pr.intro", idioma, marca=nombre_de_marca(db, "1")) in cuerpo
     assert f"| `a.py` | {texto('ticket_pr.accion.update', idioma)} |" in cuerpo
     assert "r1" not in cuerpo and "agente/sd-1" in cuerpo   # 01-12-2026: la rama, no el id de la ejecución
+
+
+def test_rotulo_de_un_enum_usa_su_valor_y_no_su_repr():
+    """13-12-2026: `ticket_out` de un ticket recién creado sacaba `ticket.prioridad.TicketPriority.p3_medium`."""
+    import re
+    from pathlib import Path
+    from app.models.service_desk._enums import TicketPriority, TicketStatus
+    from app.services.textos_de_salida import rotulo, texto
+    assert rotulo("ticket.prioridad", TicketPriority.p3_medium, "es") == texto("ticket.prioridad.p3_medium", "es")
+    assert "TicketStatus" not in rotulo("ticket.estado", list(TicketStatus)[0], "es")
+    # Y nadie vuelve a montar la clave con el enum en un f-string: para eso está `rotulo`.
+    fuente = Path("app/services/sla_service.py").read_text(encoding="utf-8")
+    assert not re.search(r'texto\(f"ticket\.prioridad\.\{', fuente)

@@ -29,7 +29,7 @@ import './Layout.css'
 // 23-11-2026 (menú personalizable): categorías y pestañas en `menuLateral.tsx`;
 // orden y ocultas de cada persona en `permisos/menuPersonal.ts`.
 import {
-  NAV_GROUPS, PANEL_DE_CATEGORIA, EVENTO_PERSONALIZAR_MENU, getGroupLabel, getNavLabel,
+  NAV_GROUPS, PANEL_DE_CATEGORIA, EVENTO_PERSONALIZAR_MENU, PATH_NAV_KEY, getGroupLabel, getNavLabel,
   type NavGroupConfig, type NavItemConfig, type TFn,
 } from './menuLateral'
 import useMenuPersonal from '../../hooks/useMenuPersonal'
@@ -449,9 +449,11 @@ interface TopAppBarProps {
   onVoiceOpen: () => void
   onNotebookToggle: () => void
   notebookOpen: boolean
+  /** 13-12-2026: botón del menú (solo ≤1024 px), primero de la barra; antes flotaba fijo y tapaba la barra y la banda del MFA. */
+  botonMenu?: React.ReactNode
 }
 
-function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, chatUnread, user, onProfileOpen, onLogout, alertCount, approvalCount, t, allNavItems, text, activeTimer, timerElapsed, onAlertsOpen: _onAlertsOpen, onQuickCreate, onVoiceOpen, onNotebookToggle, notebookOpen }: TopAppBarProps) {
+function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, chatUnread, user, onProfileOpen, onLogout, alertCount, approvalCount, t, allNavItems, text, activeTimer, timerElapsed, onAlertsOpen: _onAlertsOpen, onQuickCreate, onVoiceOpen, onNotebookToggle, notebookOpen, botonMenu }: TopAppBarProps) {
   const { puede } = useAuth()
   const { t: traducir } = useAppLang()
   const location = useLocation()
@@ -501,6 +503,8 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
     if (currentNavItem) {
       const baseLabel = getNavLabel(currentNavItem.to || '', currentNavItem.label, t)
       const isExactBase = pathname === currentNavItem.to
+      // 13-12-2026: si la sección y la pantalla se llaman igual («Configuración › Configuración › Divisas»), una sola.
+      if (section && baseLabel === section) items.pop()
       items.push({ label: baseLabel, to: isExactBase ? null : (currentNavItem.to ?? null) })
 
       if (!isExactBase) {
@@ -536,7 +540,11 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
       accPath += `/${seg}`
       const isLast = idx === segments.length - 1
       const isIdLike = /^\d+$/.test(seg) || /^[0-9a-fA-F-]{8,}$/.test(seg)
-      const label = isIdLike ? (t ? t('layout_texto', 'detalle') : seg) : decodeURIComponent(seg).replace(/-/g, ' ')
+      // 13-12-2026: una ruta fuera del menú con nombre propio (p. ej. /imputar → «Registrar horas») se nombra por
+      // su clave de navegación; antes salía el trozo de la URL («imputar»).
+      const label = isIdLike ? (t ? t('layout_texto', 'detalle') : seg)
+        : PATH_NAV_KEY[accPath] ? getNavLabel(accPath, decodeURIComponent(seg).replace(/-/g, ' '), t)
+        : decodeURIComponent(seg).replace(/-/g, ' ')
       items.push({ label, to: isLast ? null : accPath })
     })
     return items
@@ -544,6 +552,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
 
   return (
     <div className="app-topbar" role="banner">
+      {botonMenu}
       <Breadcrumbs items={breadcrumbs} />
       <div className="app-topbar-center">
         <Pulsable onClick={onSearchOpen} title={text.global_search_title} aria-label={text.open_global_search} className="layo-row-6">
@@ -625,7 +634,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         })()}
         {user && <SelectorDeEmpresa />}
         {user && (
-          <div className="layo-row-9"
+          <div className="layo-row-9 app-topbar-perfil"
           >
             <Pulsable onClick={onProfileOpen} title={user.full_name} className="layo-row-10">
               <Avatar name={user.full_name} size={24} url={undefined} />
@@ -991,16 +1000,16 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
       <main id="main-content" aria-label={text.main_content} role="main"
         className="app-main-shell layout-sx8"
         {...swipeHandlers}>
-        {!mobileOpen && (
-          <IconButton className="mobile-hamburger layout-e37" onClick={() => { setCollapsed(false); setMobileOpen(true) }}
-            ariaLabel={text.open_menu}
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-primary-nav"
-          >
-            <Menu size={18} color="var(--text-2)" />
-          </IconButton>
-        )}
         <TopAppBar
+          botonMenu={!mobileOpen && (
+            <IconButton variante="caja" className="mobile-hamburger" onClick={() => { setCollapsed(false); setMobileOpen(true) }}
+              ariaLabel={text.open_menu}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-primary-nav"
+            >
+              <Menu />
+            </IconButton>
+          )}
           onSearchOpen={() => setSearchOpen(true)}
           onAiToggle={() => setAiOpen(o => !o)}
           aiOpen={aiOpen}

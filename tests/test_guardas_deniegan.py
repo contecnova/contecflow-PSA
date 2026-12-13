@@ -318,7 +318,34 @@ RUTAS = _rutas_guardadas()
 # /supplier-portal/autoevaluaciones/{auditoria_id}/sin-conexion/copias y …/copias/{copia_id}/ficheros. Las del portal de
 # clientes van con su sesión y las del enlace sin sujeto (exentas en test_guardas_de_rol); las demás nuevas son GET.
 # 1544 + 1 (39) + 2 (40) + 6 (37) = 1553.
-RUTAS_ESPERADAS = 1604
+# 13-12-2026 (PENDIENTE 75, Contecflow para FDE, docs/FDE.md; MEDIDO con RUTAS): +25 = escrituras de
+# app/api/v1/endpoints/fde.py (prefijo /fde): con fde.gestionar POST /asignaciones, POST /asignaciones/{asignacion_id}/terminar,
+# POST y PATCH /necesidades[/{codigo}], DELETE /necesidades/{codigo}/peticiones/{peticion},
+# POST /necesidades/{codigo}/decision y POST /perfil/preparar; con fde.trabajo POST y PATCH /despliegues[/{codigo}],
+# POST y PATCH /valor[/{codigo}], POST /valor/{codigo}/mediciones, POST /peticiones, PUT /parches/tareas/{codigo} y
+# /parches/prs/{pr_id}, POST y PATCH /activos[/{codigo}], POST y DELETE /activos/{codigo}/usos[/{uso_id}],
+# POST y PATCH /incorporacion[/{codigo}], POST /incorporacion/{codigo}/fases, POST, PATCH y DELETE /estancias[/{codigo}]
+# (los 14 GET no cuentan). Antes 1604.
+# 13-12-2026 (PENDIENTE 77, docs/PRESUPUESTOS_Y_DIVISAS.md; MEDIDO con RUTAS): +1 = POST /currency/cargar-historico
+# (divisas.administrar); los GET /currency/estado y /currency/tipos no cuentan. Antes 1629.
+# 13-12-2026 (PENDIENTE 76, portal de valor, docs/portal/PORTAL_DE_VALOR.md; MEDIDO con RUTAS): +10 = escrituras de
+# app/api/v1/endpoints/portal_valor_equipo.py (prefijo /portal-valor, fde.trabajo): POST /informes, PUT
+# /informes/{codigo}/texto, POST /informes/{codigo}/publicar y /retirar, POST /aprobaciones y
+# /aprobaciones/{codigo}/retirar, POST /cuentas/{client_id}/mantenimientos, PUT …/mantenimientos/{ventana_id},
+# PUT …/riesgos y PUT …/demos (los 5 GET no cuentan). Las rutas /portal/valor del cliente van con la sesión del portal
+# (exentas, test_guardas_de_rol). Además +6 medidas el mismo día que no son del 76 (cobros y pagos, PENDIENTE 74:
+# POST y DELETE /invoices/{invoice_id}/cobros[/{cobro_id}], POST …/cobros/{cobro_id}/conciliar y POST, DELETE y
+# POST …/conciliar de /enterprise/subcontractors/{sub_id}/invoices/{inv_id}/pagos). Antes 1630.
+# 13-12-2026 (PENDIENTE 76, bloques 5-7, docs/portal/PORTAL_SERVICIO.md; MEDIDO con RUTAS): +24 = escrituras de
+# app/api/v1/endpoints/portal_servicio_equipo.py: con portal.alertas.gestionar POST /portal-alertas, PATCH
+# /portal-alertas/{codigo}, POST …/traducir, PUT …/traducciones, POST …/enviar, /publicar, /retirar y /reenviar; con
+# portal.alertas.aprobar POST …/decision; con formacion.gestionar POST /formacion-portal/cursos, PATCH
+# /cursos/{codigo}, POST /cursos/{codigo}/contenido, /aprobar, /publicar, /version y /retirar, POST y DELETE
+# /asignaciones[/{clave}], POST /reglas y /reglas/{clave}/activa; con clientes.gestionar POST
+# /portal-autoservicio/peticiones/{codigo}/resolver, /reservas/{clave}/decision, /comentarios/{doc} y /demo/sesion
+# (los GET no cuentan). Las de /portal/servicio van con la sesión del portal (exentas, test_guardas_de_rol). Antes 1646.
+RUTAS_ESPERADAS = 1670
+# Anterior: 1646
 # Anterior: 1590  # 10-12-2026 (PENDIENTE 62; MEDIDO con RUTAS): +14 = escrituras de /documents con `Depends(_LECTOR)` (`_LECTOR = requiere_capacidad("documentos.ver")` en el módulo) que el detector no veía y no se sondeaban: approve, checkin, checkout, permissions, submit-approval, tags, versions y las demás de documents.py; ninguna se pierde (diff medido viejo/nuevo).
 # 09-12-2026 (PENDIENTE 55 [A2]; MEDIDO con RUTAS): +1 = con analitica.gestionar POST /analytics/narrative/refresh
 # (regenerar con IA salió del GET). GET /currency/convert pasa a divisas.usar y el estado de rotación a

@@ -287,6 +287,8 @@ class BudgetLine(Base):
     pais        = Column(String(2), nullable=True)      # vacante: país (cargas sociales)
     salario_anual = Column(Money, nullable=True)        # vacante: bruto anual
     justificacion = Column(Text, nullable=True)
+    # PENDIENTE 77 (migración 320): moneda del precio de «unidades × precio» (None: la del presupuesto).
+    moneda      = Column(String(3), nullable=True)
 
     budget = relationship("Budget", back_populates="lines")
     user   = relationship("User")

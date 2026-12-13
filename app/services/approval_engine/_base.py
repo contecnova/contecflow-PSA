@@ -145,6 +145,11 @@ def notify_approver(
     o al *primero* del rol; con aprobador grupo, departamento o responsable no
     se avisaba a nadie.
     """
+    if step is not None and step.approver_type == "cliente" and not explicit_user_id:
+        # PENDIENTE 76: aprobador externo; el aviso va a la campana del portal del cliente.
+        from app.services.approval_engine.externo import avisar_al_cliente_aprobador
+        avisar_al_cliente_aprobador(request, step, db)
+        return
     try:
         from app.models.enterprise import Notification, NotificationType
         ids = {explicit_user_id} if explicit_user_id else aprobadores_del_paso(request, step, db)
@@ -501,7 +506,9 @@ def serialize_approval_request(r) -> dict:
             {
                 "step_order": d.step_order,
                 "approver_id": d.approver_id,
-                "approver_name": d.approver.full_name if d.approver else None,
+                "approver_name": (d.approver.full_name if d.approver else
+                                  d.approver_client.full_name if getattr(d, "approver_client", None) else None),
+                "externo": bool(getattr(d, "approver_client_user_id", None)),
                 "decision": d.decision,
                 "note": d.note,
                 "attachment_url": getattr(d, "attachment_url", None),

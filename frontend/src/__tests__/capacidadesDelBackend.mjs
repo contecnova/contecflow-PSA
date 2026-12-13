@@ -27,7 +27,7 @@ export const CATALOGO_DEL_BACKEND = (() => {
   const k = constantes()
   /** @type {Record<string, string[]>} */
   const res = {}
-  for (const m of fuente.matchAll(/^\s+"([a-z_]+\.[a-z_]+)": _c\(\s*(\([^)]*\)|[A-Z_]+)/gm)) {
+  for (const m of fuente.matchAll(/^\s+"([a-z_]+(?:\.[a-z_]+)+)": _c\(\s*(\([^)]*\)|[A-Z_]+)/gm)) {
     res[m[1]] = m[2].startsWith('(') ? [...m[2].matchAll(/"([a-z_]+)"/g)].map(x => x[1]) : k[m[2]]
   }
   return res

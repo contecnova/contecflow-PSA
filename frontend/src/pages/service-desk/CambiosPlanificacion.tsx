@@ -233,7 +233,7 @@ function FormVersion({ inicial, pendiente, onCancelar, onGuardar }: { inicial: V
     date: aLocal(inicial?.planned_date), notes: inicial?.notes ?? '' })
   return (
     <div className="u-stack-12">
-      <div className="cambplan-grid-1">
+      <div className="ui-rejilla-campos">
         <Input label={<>{t('sd_cfg.chg_name')}*</>} id="rel-name" aria-label={t('sd_cfg.chg_name')} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
         <Input label={t('sd_cfg.chg_version')} id="rel-version" aria-label={t('sd_cfg.chg_version')} value={f.version} onChange={e => setF({ ...f, version: e.target.value })} />
       </div>

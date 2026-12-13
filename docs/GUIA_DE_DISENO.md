@@ -387,7 +387,10 @@ No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
 - **Barra lateral** de 222 px, que se pliega a 46 px. A 1024 px o menos pasa a
   ser un panel superpuesto con hamburguesa y velo.
 - **Barra superior** con migas de pan, búsqueda (Cmd+K), creación rápida,
-  cronómetro, avisos y perfil.
+  cronómetro, avisos y perfil. A 1024 px o menos el **botón del menú es el primero de la barra**, en la fila de la
+  ruta (13-12-2026; antes flotaba fijo y tapaba la barra y la banda del MFA). A 640 px o menos los botones son
+  cuadrados de `--alto-control-sm` y no se encogen; el perfil y «Salir» suben a la fila de la ruta y la búsqueda y los
+  botones ocupan la segunda fila entera (si aún no caben, bajan alineados, nunca montados).
 - **Página:** `PageShell` (relleno y ancho máximo) más `PageHeader` (título,
   subtítulo, migas, acciones y exportar). Es el par más usado: 87 y 89
   ficheros. `<Page>` los combina en uno y lo usan 13 páginas.
@@ -614,7 +617,9 @@ Ahora el ancho lo da el kit, nunca la pantalla.
   y 125 con clase propia (de ellos 8 con la acción destructiva a la izquierda) y borradas 40 reglas CSS que quedaron sin uso.
   Excepciones: los botones dentro del cuerpo que no son el pie (acciones de fila, de un formulario incrustado en una pestaña
   o tarjeta, p. ej. `cert-acciones` y `almint-acciones` fuera de modales) se quedan como están. Un pie con dos grupos (p. ej. «Sugerencias
-  por IA» a la izquierda) va plano dentro de un solo `PieDeModal`, sin anidar.
+  por IA» a la izquierda) va plano dentro de un solo `PieDeModal`, sin anidar. La acción destructiva lleva la clase
+  `modal-pie__izquierda` (13-12-2026), que la empuja a la izquierda con `margin-right: auto`; nada de envoltorios ni
+  pies propios (`.tsk-footer`, `.tsk-edit-actions` y los de ConfigSla se migraron así).
 - **Vigilante `modales`** (`scripts/kit/comprobarModales.mjs`): `anchoSuelto` 0, `pieDeModalAMano` 0, `modalXl` 13. Solo bajan.
 - **Nada de `role="dialog"` propio** (30-11-2026, duplicados D-36): un diálogo es `Modal` (o `Drawer` si es un panel
   lateral de detalle). Se migraron 11 que se hacían a mano (planificación inteligente, atajos, comando de voz, nueva
@@ -730,6 +735,12 @@ con borde del perfil en la barra superior desaparece y «Salir» es
 
 ### 8.6 Datos: StatusBadge, KpiCard, DataTable y TableControls
 
+- **`Tabla`: columna que titula la fila (13-12-2026).** La celda `cabeceraDeFila` no baja de
+  `--tabla-ancho-min-titulo` (240 px) salvo que la columna lleve `ancho`; con muchas columnas el título ya no se
+  parte en una palabra por línea (lo demás se desplaza dentro del marco de la tabla).
+- **`Tabla`: códigos y última fila (13-12-2026).** La columna `codigo` nunca se parte («ALR-» / «0023»); otras
+  columnas que no deben partirse (fechas, importes) llevan `sinSalto`. La última fila no lleva línea en ninguna celda
+  (tampoco en la que titula la fila). Vigilante `tablaUltimaFilaSinLinea.test.ts`.
 - `<StatusBadge kind>`: `neutral`, `success`, `warning`, `danger`, `info`,
   `accent`, `purple` y `orange`, con punto opcional (`dot`), `outline`, `color` libre (el color de un dato) y
   `caps={false}` para etiquetas de texto (sin mayúsculas).
@@ -766,6 +777,8 @@ admite contador e icono. Sigue el patrón ARIA: `role="tablist"` y `role="tab"`,
 Inicio y Fin mueven el foco y seleccionan, saltando las deshabilitadas.
 `PortalTabs` usa el mismo teclado (`useTabListKeys`).
 Separación pestañas → contenido: `--space-5`, la del propio `Tabs`; no se sobrescribe con una clase (§7.1).
+**Móvil (13-12-2026):** a 640 px o menos las pestañas van en **una sola fila con desplazamiento horizontal** (sin barra
+visible) y la activa se trae a la vista al cambiar; antes las 10 de FDE ocupaban 4 filas. Lo hace `Tabs`, ninguna pantalla.
 
 ---
 
@@ -944,6 +957,17 @@ marca su uso en `style`.
 
 Detalle y ejemplos: `frontend/src/components/ui/DESIGN_SYSTEM.md`, «Alturas,
 campos con icono y filas de filtros».
+
+### 9.2 Rejilla de campos y desplegables con opción vacía (13-12-2026)
+
+- **Formularios de varios campos: `.ui-rejilla-campos`** del kit (con `__ancho` para un campo a todo el ancho,
+  `__accion` para un botón alineado con los campos y `--con-accion`), los campos del kit como hijos directos y el
+  error en `error=`, sin `<div>` envoltorios. Nada de rejillas de columnas fijas propias (`*-grid-2`, `*-grid-3`…).
+- **Vigilante `rejillaDeCamposDelKit.test.ts`, quinta regla:** una clase CSS de columnas fijas
+  (`grid-template-columns` con dos o más pistas fijas) usada en un contenedor que tiene campos con `label=` a
+  profundidad ≤ 2 falla. Lista `FIJAS_CON_CAMPOS_PERMITIDAS` con motivo (cupo que solo baja).
+- **`Select` con opción vacía propia:** si `options` o los hijos ya traen una opción `''` («Sin clasificar», «Todas»…),
+  el kit no añade el «Selecciona…»; así el valor vacío se ve con su nombre y no como un desplegable sin elegir.
 
 
 ---

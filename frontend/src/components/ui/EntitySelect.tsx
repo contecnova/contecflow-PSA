@@ -123,9 +123,11 @@ export interface ClientSelectProps {
   'aria-labelledby'?: string
   /** Etiqueta del campo (estándar del kit). */
   label?: ReactNode
+  /** Nombre accesible cuando va sin etiqueta visible (p. ej. en una barra de filtros). */
+  ariaLabel?: string
 }
 
-export function ClientSelect({ value = '', onChange, placeholder, required = false, className, style, id: idProp, 'aria-labelledby': ariaLabelledby, label }: ClientSelectProps) {
+export function ClientSelect({ value = '', onChange, placeholder, required = false, className, style, id: idProp, 'aria-labelledby': ariaLabelledby, label, ariaLabel }: ClientSelectProps) {
   const t = useTextoUi()
   const generado = useId()
   const id = idProp ?? (label ? generado : undefined)
@@ -151,6 +153,7 @@ export function ClientSelect({ value = '', onChange, placeholder, required = fal
     <select
       id={id}
       aria-labelledby={ariaLabelledby}
+      aria-label={label || ariaLabelledby ? undefined : ariaLabel}
       value={value}
       onChange={handleChange}
       required={required}
@@ -179,10 +182,12 @@ export interface UserSelectProps {
   filterFn?: (user: UserEntity) => boolean
   /** Etiqueta del campo (estándar del kit). */
   label?: ReactNode
+  /** Nombre accesible cuando va sin etiqueta visible (p. ej. en una barra de filtros). */
+  ariaLabel?: string
   id?: string
 }
 
-export function UserSelect({ value = '', onChange, placeholder, filterRole, required = false, className, style, filterFn, label, id: idProp }: UserSelectProps) {
+export function UserSelect({ value = '', onChange, placeholder, filterRole, required = false, className, style, filterFn, label, ariaLabel, id: idProp }: UserSelectProps) {
   const t = useTextoUi()
   const generado = useId()
   const id = idProp ?? generado
@@ -208,6 +213,7 @@ export function UserSelect({ value = '', onChange, placeholder, filterRole, requ
     <ConEtiqueta label={label} id={id}>
     <select
       id={id}
+      aria-label={label ? undefined : ariaLabel}
       value={value}
       onChange={handleChange}
       required={required}

@@ -79,6 +79,8 @@ METRICAS: dict[str, Metrica] = {
     "riesgo": Metrica("RISK_LEVEL_HIGH", "RISK_LEVEL_CRITICAL", True, maximo=100.0, inclusivo=True),
     "salud_proyecto": Metrica("PROJECT_HEALTH_TRAFFIC_GREEN", "PROJECT_HEALTH_TRAFFIC_YELLOW", False, maximo=100.0),
     "salud_cliente": Metrica("HEALTH_THRESHOLD_GOOD", "HEALTH_THRESHOLD_AT_RISK", False, maximo=100.0),
+    # PENDIENTE 75 (docs/FDE.md §3): semáforo de la salud de la cuenta FDE.
+    "salud_cuenta": Metrica("FDE_SALUD_VERDE_DESDE", "FDE_SALUD_ROJO_POR_DEBAJO", False, maximo=100.0),
     "evm": Metrica("EVM_INDEX_GREEN_MIN", "EVM_INDEX_RED_BELOW", False, maximo=10.0),
 }
 

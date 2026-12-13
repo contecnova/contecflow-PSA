@@ -124,7 +124,8 @@ class DocumentOut(DocumentBase):
     # cada clase) y la categoría de la clave del tipo; el documento ya no tiene esos atributos.
     task_id: Optional[str] = Field(default=None, description="ID de la tarea asociada")
     ticket_id: Optional[str] = Field(default=None, description="ID del ticket asociado")
-    approval_status: ApprovalStatus = Field(..., description="Estado de aprobación del documento")
+    # 13-12-2026: vacío en los documentos que no piden aprobación (antes el listado entero daba 500).
+    approval_status: Optional[ApprovalStatus] = Field(default=None, description="Estado de aprobación del documento")
     requires_approval: bool = Field(..., description="Indica si el documento requiere aprobación")
     is_archived: bool = Field(..., description="Indica si el documento está archivado")
     created_by: str = Field(..., description="ID del usuario que creó el documento")
@@ -164,7 +165,8 @@ class DocumentListOut(BaseModel):
     category: DocumentCategory = Field(..., description="Categoría del documento")
     is_archived: bool = Field(..., description="Indica si el documento está archivado")
     requires_approval: bool = Field(default=False, description="Indica si el documento requiere aprobación")
-    approval_status: ApprovalStatus = Field(..., description="Estado de aprobación del documento")
+    # 13-12-2026: vacío en los documentos que no piden aprobación (antes el listado entero daba 500).
+    approval_status: Optional[ApprovalStatus] = Field(default=None, description="Estado de aprobación del documento")
     created_by_name: str = Field(..., description="Nombre del usuario que creó el documento")
     created_at: datetime = Field(..., description="Fecha de creación del documento")
     updated_at: Optional[datetime] = Field(default=None, description="Fecha de la última actualización")

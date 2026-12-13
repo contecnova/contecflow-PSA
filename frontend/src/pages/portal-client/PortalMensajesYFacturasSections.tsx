@@ -70,7 +70,8 @@ export function PortalMessages() {
 // ════════════════════════════════════════════════════════════════════════════
 // PortalInvoices
 // ════════════════════════════════════════════════════════════════════════════
-export function PortalInvoices() {
+/** `incrustada` (PENDIENTE 76): dentro de la pestaña «Revisión» de Facturas, sin su propia cabecera. */
+export function PortalInvoices({ incrustada = false }: { incrustada?: boolean } = {}) {
   const traducir = useLang()
   const errorDe = useErrorDelPortal()
   const t = useLang()
@@ -106,7 +107,7 @@ export function PortalInvoices() {
 
   return (
     <div>
-      <PortalPageHeader
+      {!incrustada && <PortalPageHeader
         title={traducir('nav.invoices')}
         subtitle={traducir('portaladvanced.aprueba_o_rechaza_las_facturas_pendientes_y')}
         icon={Receipt}
@@ -116,7 +117,7 @@ export function PortalInvoices() {
           { value: formatMoney(totals.pending, currency), label: t('pas_meta_pending_amount'), color: 'var(--warning)' },
           totals.overdue > 0 && { value: formatMoney(totals.overdue, currency), label: t('pas_meta_overdue'), color: 'var(--danger)' },
         ])}
-      />
+      />}
 
       {isLoading ? (
         <Cargando />

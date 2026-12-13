@@ -216,7 +216,14 @@ def estado(db: Session, org: str) -> dict:
         "verificacion_ok": f.verificacion_ok if f is not None else None,
         "verificacion_detalle": f.verificacion_detalle if f is not None else None,
         "migraciones": publicas(db, org),
+        # PENDIENTE 76: aviso de almacenamiento local (sin S3) con su cuota (`app/services/almacen_local.py`).
+        "local": _estado_local(),
     }
+
+
+def _estado_local() -> dict:
+    from app.services.almacen_local import estado as estado_local
+    return estado_local()
 
 
 def guardar(db: Session, usuario, org: str, *, modo: Optional[str] = None, cifrado: Optional[str] = None) -> dict:

@@ -163,7 +163,7 @@ export function WorkflowTemplatesTab() {
           <div className="apv-pasos-lista">
             {scratch.steps.map((step, idx) => (
               <div key={idx} className="ds-card ds-card--inset">
-                <div className="apv-paso-borrador__fila">
+                <div className="ui-rejilla-campos">
                   <Input label={t('approvals.paso_n_nombre', { n: idx + 1 })} id={id(`step-name-${idx}`)} value={step.name} onChange={e => updateScratchStep(idx, 'name', e.target.value)} placeholder={t('approvals.nombre_del_paso')} />
                   <Select label={t('approvals.aprobador')} placeholder={false} id={id(`step-type-${idx}`)} value={step.approver_type} onChange={e => updateScratchStep(idx, 'approver_type', e.target.value)}>
                       <option value="role">{t('approvals.approver_role')}</option>
@@ -176,7 +176,10 @@ export function WorkflowTemplatesTab() {
                       <option value="auto_approve">{t('approvals.timeout_auto_approve')}</option>
                       <option value="reject">{t('approvals.timeout_reject')}</option>
                     </Select>
-                  <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => removeScratchStep(idx)} disabled={scratch.steps.length === 1}>{t('approvals.eliminar')}</Button>
+                  <div className="ui-rejilla-campos__accion">
+                    <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => removeScratchStep(idx)} disabled={scratch.steps.length === 1}>{t('approvals.eliminar')}</Button>
+                  </div>
+
                 </div>
 
                 {step.approver_type === 'role' && (

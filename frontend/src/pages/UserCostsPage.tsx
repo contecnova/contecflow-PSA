@@ -486,7 +486,7 @@ function CountryEditor({ preset, onClose, onSaved }: { preset: CountryRow; onClo
     <Modal open onClose={onClose}
            title={preset.id ? t('usercosts.editar_pais', { pais: preset.country_name ?? '' }) : t('usercosts.nuevo_pais')}>
       <div className="u-stack-12">
-        <div className="uc-grid-1-2">
+        <div className="ui-rejilla-campos">
           <Input label={t('usercosts.codigo_iso')} value={form.country_code}
                  onChange={(e: { target: { value: string } }) => setForm({ ...form, country_code: e.target.value.toUpperCase() })}
                  placeholder="ES" />

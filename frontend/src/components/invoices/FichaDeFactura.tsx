@@ -22,6 +22,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { redondear2 } from '../../utils/redondeo'
+import CobrosDeFactura from './CobrosDeFactura'
 import './FichaDeFactura.css'
 /** Línea del formulario: la de la ficha (InvoiceLineOut) o una nueva, sin id ni importe. `source_ids` se reenvía tal cual
  *  para que el servidor no libere las horas facturadas al guardar. */
@@ -149,6 +150,8 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
           </span><span className="fidefa-txt-3">{dinero(impuestos, f.currency || fmtMoneda.moneda)}</span>
           <strong>{t('invoices.total')}</strong><strong className="fidefa-txt-3">{dinero(total, f.currency || fmtMoneda.moneda)}</strong>
         </div>
+        {/* PENDIENTE 74: cobros (totales o parciales), saldo y conciliación de una factura emitida. */}
+        {!borrador && f.status !== 'cancelled' && <CobrosDeFactura id={id} onCambio={refrescar} />}
         <label>
           <div className="fidefa-etiqueta">{t('invoices.campo_notes')}</div>
           {editando ? <Textarea aria-label={t('invoices.campo_notes')} value={String(form.notes ?? '')} onChange={e => setForm(v => ({ ...v, notes: e.target.value }))} rows={2} inputClassName="fidefa-campo" />
@@ -162,7 +165,7 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
             {borrador && <Button onClick={() => setEditando(true)}>{t('invoices.ficha_editar')}</Button>}
             {borrador && <Button variant="secondary" onClick={() => onEstado('sent')}>{t('invoices.send')}</Button>}
             {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t('invoices.paid')}</Button>}
-            {['draft', 'sent', 'overdue'].includes(f.status) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
+            {['draft', 'sent', 'overdue'].includes(f.status) && !(Number(f.importe_cobrado) > 0) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
             <Button variant="secondary" icon={<Download />} onClick={onPdf}>{t('invoices.download_pdf')}</Button>
             {borrador && <Button variant="danger" icon={<Trash2 />} onClick={borrar}>{t('invoices.ficha_borrar')}</Button>}
           </>)}

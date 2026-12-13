@@ -1,6 +1,8 @@
 /* Tabla común del kit (Tabla.tsx). La base es `.contecflow-table` (index.css);
    aquí solo van los modificadores. Solo tokens de index.css. */
-.ui-tabla-marco { overflow-x: auto; max-width: 100%; }
+/* `position: relative`: el texto solo para lectores (`u-sr-only`, absoluto) de una cabecera fuera de la vista
+   se queda dentro del desplazamiento; sin ello ensanchaba la página entera en el móvil. */
+.ui-tabla-marco { overflow-x: auto; max-width: 100%; position: relative; }
 .ui-tabla-marco:has(.ui-tabla--cabecera-fija) { overflow-y: auto; max-height: var(--tabla-alto-max, 70vh); }
 .ui-tabla--cabecera-fija thead th { position: sticky; top: 0; z-index: var(--z-content); background: var(--surface-2); }
 
@@ -13,9 +15,14 @@
 .ui-tabla--comoda th { padding: var(--space-3) var(--space-4); }
 .ui-tabla--comoda td, .ui-tabla--comoda tbody th { padding: var(--space-4) var(--space-4); }
 
+/* 13-12-2026: la columna que titula la fila (`cabeceraDeFila`) no baja de un mínimo; antes, con muchas columnas,
+   el título y su ruta se partían en una palabra por línea (Documentos). Con `ancho` manda el de la pantalla. */
+.ui-tabla tbody th[scope="row"]:not(.ui-tabla__ancho) { min-width: var(--tabla-ancho-min-titulo); }
 .ui-tabla__ancho { width: var(--tabla-ancho-col); }
 .ui-tabla .ui-tabla__num { text-align: right; font-variant-numeric: tabular-nums; }
 .ui-tabla .ui-tabla__centro { text-align: center; }
+/* 13-12-2026: códigos (columna `codigo`) y columnas con `sinSalto`: nunca se parten («ALR-» / «0023»). */
+.ui-tabla .ui-tabla__sin-salto { white-space: nowrap; }
 .ui-tabla .ui-tabla__sel { width: 36px; padding-right: 0; }
 
 /* Cabecera ordenable: botón con el mismo texto que la cabecera. */

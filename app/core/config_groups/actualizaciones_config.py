@@ -22,6 +22,7 @@ class ActualizacionesSettingsMixin:
     ACTUALIZACIONES_MODO: str = Field(default=_D["ACTUALIZACIONES_MODO"], description="docker o local: cómo se copian la base, se migra y se reinicia.")
     ACTUALIZACIONES_EJECUTOR: str = Field(default=_D["ACTUALIZACIONES_EJECUTOR"], description="anfitrion (setup actualizar / actualizar.py vigilar) o proceso (la API lo lanza al aprobar).")
     ACTUALIZACIONES_CMD_MIGRAR: str = Field(default=_D["ACTUALIZACIONES_CMD_MIGRAR"], description="Orden de migración en modo local (vacío: python scripts/migrar.py).")
+    ACTUALIZACIONES_CMD_PARAR: str = Field(default=_D["ACTUALIZACIONES_CMD_PARAR"], description="Orden que para la aplicación antes de la copia previa (vacío: api, worker y beat en Docker; setup dev stop en local).")
     ACTUALIZACIONES_CMD_REINICIO: str = Field(default=_D["ACTUALIZACIONES_CMD_REINICIO"], description="Orden de reinicio (vacío: setup dev stop/start en local, docker_stack.py reconstruir en Docker).")
     ACTUALIZACIONES_URL_SALUD: str = Field(default=_D["ACTUALIZACIONES_URL_SALUD"], description="URL de salud tras reiniciar (vacío: BACKEND_URL/health).")
     ACTUALIZACIONES_SALUD_INTENTOS: int = Field(default=_D["ACTUALIZACIONES_SALUD_INTENTOS"], description="Intentos de la comprobación de salud.")

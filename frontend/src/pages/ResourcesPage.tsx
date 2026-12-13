@@ -374,7 +374,7 @@ function SmartMatchTab() {
             </Select>
           </div>
 
-          <div className="res-sm__grid">
+          <div className="ui-rejilla-campos">
             <Input label={t('resources_page.horas_necesarias')} id={`${idCampo}-2`} type="number" value={form.hours_needed} onChange={e => setForm(f => ({ ...f, hours_needed: +e.target.value }))} />
             <Input label={t('resources_page.tarifa_max')} id={`${idCampo}-5`} type="number" value={form.max_hourly_rate} onChange={e => setForm(f => ({ ...f, max_hourly_rate: e.target.value }))} placeholder={t('resources_page.tarifa_maxima')} />
             <DateInput label={t('resources_page.inicio')} id={`${idCampo}-3`} value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} />

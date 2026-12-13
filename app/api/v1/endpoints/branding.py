@@ -95,9 +95,19 @@ def _branding_out(b) -> dict:
         "hide_powered_by": b.hide_powered_by,
         "enable_portal": b.enable_portal,
         "enable_ai": b.enable_ai,
-        "custom_css_vars": json.loads(b.custom_css_vars) if b.custom_css_vars else {},
+        "custom_css_vars": _variables_css(b.custom_css_vars),
         "updated_at": str(b.updated_at) if b.updated_at else None,
     }
+
+
+def _variables_css(crudo: Optional[str]) -> dict:
+    """13-12-2026: el JSON de variables guardado; si no es un objeto JSON válido, ninguna (antes un 500 en cada
+    pantalla, porque la marca se pide al entrar)."""
+    try:
+        valor = json.loads(crudo) if crudo else {}
+    except ValueError:
+        return {}
+    return valor if isinstance(valor, dict) else {}
 
 
 # ── Los valores por defecto de la marca: una sola fuente ─────────────────────

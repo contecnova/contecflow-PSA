@@ -103,7 +103,6 @@ function EntryForm({ tableId, entry, onClose }: { tableId: string | number; entr
   const validation = useFormValidation(useMemo(() => makeRateEntrySchema(t), [t]))
 
   const campos = useErroresDeCampo()
-  const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: (d: Record<string, unknown>) => isEdit && entry
@@ -131,23 +130,15 @@ function EntryForm({ tableId, entry, onClose }: { tableId: string | number; entr
   return (
     <Modal open title={isEdit ? t('tarifas_ui.editar_tarifa') : t('tarifas_ui.nueva_tarifa')} onClose={onClose}>
       <div className="u-stack-16">
-        <div className="rc-grid">
-          <div className="u-col-full">
-            <Input error={campos.de('label')} label={t('tarifas_ui.rol_perfil_req')} value={form.label} onChange={e => setForm(f=>({...f,label:e.target.value}))} placeholder={t('tarifas_ui.rol_perfil')} />
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input className="ui-rejilla-campos__ancho" error={campos.de('label')} label={t('tarifas_ui.rol_perfil_req')} value={form.label} onChange={e => setForm(f=>({...f,label:e.target.value}))} placeholder={t('tarifas_ui.rol_perfil')} />
           <Input error={campos.de('billing_rate')} label={t('tarifas_ui.facturacion_moneda', { moneda: fmtMoneda.simbolo })} type="number" value={form.billing_rate} onChange={e => setForm(f=>({...f,billing_rate:e.target.value}))} />
           <Input error={campos.de('cost_rate')} label={t('tarifas_ui.coste_interno_moneda', { moneda: fmtMoneda.simbolo })} type="number" value={form.cost_rate} onChange={e => setForm(f=>({...f,cost_rate:e.target.value}))} />
           <Input error={campos.de('escalation_pct')} label={t('tarifas_ui.escalado_anual_pct')} type="number" value={form.escalation_pct} onChange={e => setForm(f=>({...f,escalation_pct:e.target.value}))} />
           <div />
-          <div className="ui-field">
-            <DateInput label={t('ratecards.valido_desde')} id="rc-desde" value={form.valid_from} onChange={e => setForm(f=>({...f,valid_from:e.target.value}))} />{msg('valid_from')}
-          </div>
-          <div className="ui-field">
-            <DateInput label={t('ratecards.valido_hasta')} id="rc-hasta" value={form.valid_to} onChange={e => setForm(f=>({...f,valid_to:e.target.value}))} />{msg('valid_to')}
-          </div>
-          <div className="u-col-full">
-            <Input error={campos.de('notes')} label={t('tarifas_ui.notas')} value={form.notes} onChange={e => setForm(f=>({...f,notes:e.target.value}))} placeholder={t('tarifas_ui.notas_internas')} />
-          </div>
+          <DateInput error={campos.de('valid_from')} label={t('ratecards.valido_desde')} id="rc-desde" value={form.valid_from} onChange={e => setForm(f=>({...f,valid_from:e.target.value}))} />
+          <DateInput error={campos.de('valid_to')} label={t('ratecards.valido_hasta')} id="rc-hasta" value={form.valid_to} onChange={e => setForm(f=>({...f,valid_to:e.target.value}))} />
+          <Input className="ui-rejilla-campos__ancho" error={campos.de('notes')} label={t('tarifas_ui.notas')} value={form.notes} onChange={e => setForm(f=>({...f,notes:e.target.value}))} placeholder={t('tarifas_ui.notas_internas')} />
         </div>
 
         {Number(form.billing_rate) > 0 && Number(form.cost_rate) > 0 && (

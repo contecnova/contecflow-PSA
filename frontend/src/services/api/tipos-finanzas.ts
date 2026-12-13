@@ -298,6 +298,9 @@ export type Factura = {
   due_date: string | null
   paid_date: string | null
   status: string | null
+  /** PENDIENTE 74: lo cobrado (suma de sus cobros) y el estado de cobro. */
+  importe_cobrado?: number | null
+  estado_cobro?: EstadoDeCobro | null
   notes: string | null
   po_reference: string | null
   period_from: string | null
@@ -305,6 +308,35 @@ export type Factura = {
   lines: LineaDeFactura[]
   created_at: string | null
 }
+
+/** PENDIENTE 74 (docs/FACTURACION_COBROS.md): cobros de una factura y pagos a proveedores. */
+export type EstadoDeCobro = 'pendiente' | 'parcial' | 'cobrada' | 'vencida'
+export type MedioDeCobro = 'transferencia' | 'domiciliacion' | 'tarjeta' | 'pasarela' | 'cheque' | 'efectivo' | 'compensacion' | 'otro'
+export type Cobro = {
+  id: string
+  fecha: string
+  importe: number
+  moneda: string
+  medio: MedioDeCobro
+  referencia: string | null
+  conciliado: boolean
+  conciliado_en: string | null
+  /** Nombres de persona (nunca identificadores). */
+  conciliado_por: string | null
+  registrado_por: string | null
+  nota: string | null
+  created_at: string | null
+}
+export type CobrosDeFactura = {
+  total: number
+  cobrado: number
+  saldo: number
+  moneda: string | null
+  estado_cobro: EstadoDeCobro | null
+  cobrable: boolean
+  cobros: Cobro[]
+}
+export type NuevoCobro = { importe: number; fecha?: string; medio: MedioDeCobro; referencia?: string; nota?: string }
 
 /** InvoiceSummaryOut. */
 export type ResumenDeFacturas = {

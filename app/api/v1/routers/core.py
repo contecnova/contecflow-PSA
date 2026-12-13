@@ -59,6 +59,20 @@ router.include_router(portal_demanda.router,  prefix="/portal/demand",   tags=["
 from app.api.v1.endpoints import mis_datos_rgpd  # noqa: E402
 router.include_router(mis_datos_rgpd.router_portal, prefix="/portal/mis-datos-rgpd", tags=["Portal Cliente — RGPD"])
 router.include_router(mis_datos_rgpd.router, prefix="/mis-datos-rgpd", tags=["Mis datos RGPD"])
+# PENDIENTE 76 (docs/portal/PORTAL_DE_VALOR.md): portal de valor del cliente (antes de client_portal por sus rutas
+# genéricas) y su lado del equipo (FDE → pestaña «Portal»).
+from app.api.v1.endpoints import portal_valor, portal_valor_equipo  # noqa: E402
+router.include_router(portal_valor.router, prefix="/portal/valor", tags=["Portal Cliente — valor"])
+router.include_router(portal_valor_equipo.router, prefix="/portal-valor", tags=["Portal de valor (equipo)"])
+# PENDIENTE 76, bloques 5-7 (docs/portal/PORTAL_SERVICIO.md): autoservicio, reuniones, documentación viva,
+# integraciones, cumplimiento, alertas y formación del portal (antes de client_portal por sus rutas genéricas).
+from app.api.v1.endpoints import portal_servicio, portal_servicio_equipo  # noqa: E402
+router.include_router(portal_servicio.router, prefix="/portal/servicio", tags=["Portal Cliente — servicio"])
+router.include_router(portal_servicio_equipo.router_alertas, prefix="/portal-alertas", tags=["Portal: alertas"])
+router.include_router(portal_servicio_equipo.router_formacion, prefix="/formacion-portal",
+                      tags=["Portal: formación"])
+router.include_router(portal_servicio_equipo.router_autoservicio, prefix="/portal-autoservicio",
+                      tags=["Portal: autoservicio"])
 # PENDIENTE 63 [M4]: entrar en el portal con Entra ID / OIDC (antes de client_portal por sus rutas genéricas).
 from app.api.v1.routers import portal_sso  # noqa: E402
 router.include_router(portal_sso.router, prefix="/portal", tags=["Portal Cliente"])
@@ -113,6 +127,9 @@ router.include_router(cmdb_software.router, prefix="/cmdb/software", tags=["CMDB
 # PENDIENTE 54 (docs/CMDB_ZONAS_Y_CONDUCTOS.md): zonas y conductos IEC 62443-3-2.
 from app.api.v1.endpoints import cmdb_zonas  # noqa: E402
 router.include_router(cmdb_zonas.router, prefix="/cmdb/zonas", tags=["CMDB: zonas y conductos"])
+# PENDIENTE 75 (13-12-2026, docs/FDE.md): contecflow para FDE.
+from app.api.v1.endpoints import fde  # noqa: E402
+router.include_router(fde.router, prefix="/fde", tags=["FDE: cuentas desplegadas"])
 # Índice de riesgo y gestión de vulnerabilidades (rev. 194, 22-11-2026).
 from app.api.v1.endpoints import cmdb_riesgo  # noqa: E402
 router.include_router(cmdb_riesgo.router, prefix="/cmdb/software/risk", tags=["Índice de riesgo y vulnerabilidades"])

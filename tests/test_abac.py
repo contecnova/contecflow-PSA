@@ -44,6 +44,20 @@ def test_engineer_user(db: Session, test_org: Organization, seed_multitenant) ->
 class TestABACEngine:
     """Test ABAC policy evaluation engine."""
 
+    def test_ventana_de_la_politica_con_fechas_con_zona(self):
+        """13-12-2026: en PostgreSQL `starts_at`/`expires_at` llegan con zona y `utcnow()` no: reventaba y el ABAC
+        (falla cerrado) devolvía 403 «servicio no disponible» en toda la aplicación."""
+        from datetime import timezone
+        from types import SimpleNamespace
+        ahora = datetime.now(timezone.utc)
+        p = SimpleNamespace(is_active=True, starts_at=ahora - timedelta(days=1), expires_at=ahora + timedelta(days=1),
+                            subject_users=None, applicable_roles=None, resource_types=None, resource_type=None)
+        assert ABACEngine.is_policy_applicable(p, "u", [], "setting") is not None   # no revienta
+        futura = SimpleNamespace(**{**vars(p), "starts_at": ahora + timedelta(days=1)})
+        assert ABACEngine.is_policy_applicable(futura, "u", [], "setting") is False
+        caducada = SimpleNamespace(**{**vars(p), "expires_at": ahora - timedelta(hours=1)})
+        assert ABACEngine.is_policy_applicable(caducada, "u", [], "setting", datetime.utcnow()) is False
+
     def test_evaluate_equals(self):
         """Test equals operator."""
         assert ABACEngine.evaluate_condition("us", {"operator": "equals", "value": "us"}) is True

@@ -702,6 +702,9 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
   padding-top: var(--space-4);
   border-top: 1px solid var(--surface-4);
 }
+/* 13-12-2026: una acción destructiva o secundaria del pie (Borrar) va sola a la izquierda; el resto, a la derecha.
+   Antes cada panel montaba su pie con `justify-content: space-between` y un `<span />` de relleno (DetalleDeTarea). */
+.modal-pie > .modal-pie__izquierda { margin-right: auto; }
 
 /* PENDIENTE 54: marca de clasificación (nivel y, si lo es, «Prototipo») en la misma línea. */
 .ui-marca-clasificacion {

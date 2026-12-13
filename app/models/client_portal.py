@@ -151,6 +151,9 @@ class FeatureRequest(Base):
     description = Column(Text, nullable=False)
     business_justification = Column(Text, nullable=True)
     affected_area = Column(String(100), nullable=True)  # Which part of the system
+    # PENDIENTE 75 (migración 313, docs/FDE.md §5): `campo` si la crea un FDE desde el cliente; `portal` si la pide
+    # el cliente. Las equivalentes se agrupan en `necesidades_de_producto`.
+    origen = Column(String(10), nullable=False, default="portal", server_default="portal", index=True)
     priority = Column(Enum(FeatureRequestPriority), default=FeatureRequestPriority.medium)
     status = Column(Enum(FeatureRequestStatus), default=FeatureRequestStatus.new, index=True)
 

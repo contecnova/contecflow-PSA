@@ -29,7 +29,9 @@ textarea.tkd-input { resize: vertical; }
 .tkd-canned__cancel { font-size: var(--text-xs); color: var(--text-3); background: none; border: none; cursor: pointer; font-family: inherit; }
 
 .tkd-note { display: block; font-size: var(--text-sm); color: var(--text-2); }
-.tkd-edit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); max-height: 75vh; overflow-y: auto; padding-right: var(--space-1); }
+/* 13-12-2026: la rejilla la pone `.ui-rejilla-campos` del kit; aquí solo el alto máximo con desplazamiento. */
+.tkd-edit-grid { max-height: 75vh; overflow-y: auto; padding-right: var(--space-1); }
+
 .tkd-full-actions { grid-column: 1/-1; display: flex; justify-content: flex-end; gap: var(--space-3); }
 
 /* Panel */

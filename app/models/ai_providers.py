@@ -98,3 +98,6 @@ class AIUsageLog(Base):
     success      = Column(Boolean, default=True)
     error_msg    = Column(Text, nullable=True)
     created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    # PENDIENTE 77 (migración 320): a qué proyecto y tarea se carga el consumo (partida `ia` de su presupuesto).
+    project_id   = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
+    task_id      = Column(String(36), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True)

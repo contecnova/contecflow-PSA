@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import './Tabs.css'
 
@@ -89,6 +89,15 @@ export default function Tabs({
   const size: TabsSize = 'md'
   const { listRef, onKeyDown, focusId } = useTabListKeys(
     items.filter(it => !it.disabled).map(it => it.id), active, onChange)
+  // 13-12-2026: en el móvil la fila se desplaza (Tabs.css); la activa se trae a la vista sin mover la página.
+  useEffect(() => {
+    const lista = listRef.current
+    const boton = Array.from(lista?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []).find(b => b.dataset.tabId === active)
+    if (!lista || !boton || lista.scrollWidth <= lista.clientWidth) return
+    const izq = boton.offsetLeft - lista.offsetLeft
+    if (izq < lista.scrollLeft || izq + boton.offsetWidth > lista.scrollLeft + lista.clientWidth)
+      lista.scrollTo?.({ left: Math.max(0, izq - lista.clientWidth / 2 + boton.offsetWidth / 2) })
+  }, [active, listRef])
 
   return (
     <div

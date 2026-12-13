@@ -1,0 +1,110 @@
+/**
+ * Cobros de una factura (PENDIENTE 74, docs/FACTURACION_COBROS.md).
+ *
+ * Dentro de la ficha de la factura: lo cobrado, el saldo y el estado de cobro (pendiente, parcial, cobrada o
+ * vencida), la lista de cobros con su conciliación bancaria y el alta de un cobro total o parcial. Solo piezas
+ * del kit (KpiCard, Tabla, FormField/Input/Select/DateInput en `.ui-rejilla-campos`, StatusBadge) y tokens.
+ * Nunca identificadores: las personas salen por nombre y los cobros por fecha, importe y referencia.
+ */
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Banknote, CheckCircle2, Hourglass, Landmark, Plus, Trash2, Undo2 } from 'lucide-react'
+import { invoicesApi } from '../../services/api'
+import type { Cobro, CobrosDeFactura as Datos, EstadoDeCobro, MedioDeCobro, NuevoCobro } from '../../services/api/tipos-finanzas'
+import { Button, IconButton, Input, KpiCard, Section, Select, Spinner, StatusBadge, Tabla, useErroresDeCampo } from '../ui'
+import type { ColumnaTabla, StatusBadgeKind } from '../ui'
+import DateInput from '../ui/DateInput'
+import { useAppT } from '../../i18n/AppLangContext'
+import { useToast } from '../../context/ToastContext'
+import { openConfirmGlobal } from '../../context/ConfirmContext'
+import { extractErr, fmtDate, formatearMoneda } from '../../utils/helpers'
+import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
+
+export const MEDIOS_DE_COBRO: MedioDeCobro[] = ['transferencia', 'domiciliacion', 'tarjeta', 'pasarela', 'cheque', 'efectivo', 'compensacion', 'otro']
+export const TONO_DE_COBRO: Record<EstadoDeCobro, StatusBadgeKind> = { pendiente: 'info', parcial: 'warning', cobrada: 'success', vencida: 'danger' }
+
+const hoy = () => new Date().toISOString().slice(0, 10)
+
+export default function CobrosDeFactura({ id, onCambio }: { id: string; onCambio: () => void }) {
+  const t = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const campos = useErroresDeCampo()
+  const { data, isLoading } = useQuery<Datos>({ queryKey: ['invoice-cobros', id], queryFn: () => invoicesApi.cobros(id).then(r => r.data) })
+  const [abierto, setAbierto] = useState(false)
+  const [form, setForm] = useState({ importe: '', fecha: hoy(), medio: 'transferencia' as MedioDeCobro, referencia: '', nota: '' })
+  useEffect(() => { if (data && !abierto) setForm(f => ({ ...f, importe: String(data.saldo || '') })) }, [data, abierto])
+
+  const listo = (d: Datos) => { qc.setQueryData(['invoice-cobros', id], d); onCambio() }
+  const registrar = useMutation({
+    mutationFn: (d: NuevoCobro) => invoicesApi.registrarCobro(id, d).then(r => r.data),
+    onMutate: () => campos.limpiar(),
+    onSuccess: d => { listo(d); setAbierto(false); setForm({ importe: '', fecha: hoy(), medio: 'transferencia', referencia: '', nota: '' }); toast.success(t('cobros.registrado')) },
+    onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
+  })
+  const conciliar = useMutation({
+    mutationFn: ({ c, valor }: { c: Cobro; valor: boolean }) => invoicesApi.conciliarCobro(id, c.id, valor).then(r => r.data),
+    onSuccess: listo,
+    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
+  const quitar = (c: Cobro) => openConfirmGlobal({
+    title: t('cobros.quitar_titulo'), message: t('cobros.quitar_msg', { fecha: fmtDate(c.fecha), importe: formatearMoneda(c.importe, c.moneda) }),
+    confirmLabel: t('cobros.quitar'), danger: true,
+    onConfirm: async () => {
+      try { listo((await invoicesApi.quitarCobro(id, c.id)).data); toast.success(t('cobros.quitado')) }
+      catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
+    },
+  })
+
+  if (isLoading || !data) return <Spinner />
+  const moneda = data.moneda || 'EUR'
+  const dinero = (n: number) => formatearMoneda(n, moneda)
+  const columnas: Array<ColumnaTabla<Cobro>> = [
+    { key: 'fecha', label: t('cobros.fecha'), render: (_v, c) => fmtDate(c.fecha) },
+    { key: 'importe', label: t('cobros.importe'), alinear: 'derecha', render: (_v, c) => dinero(c.importe) },
+    { key: 'medio', label: t('cobros.medio'), render: (_v, c) => t(`cobros.medio_${c.medio}`) },
+    { key: 'referencia', label: t('cobros.referencia'), render: (_v, c) => c.referencia || '—' },
+    { key: 'registrado_por', label: t('cobros.registrado_por'), render: (_v, c) => c.registrado_por || t('cobros.sistema') },
+    { key: 'conciliado', label: t('cobros.conciliacion'), render: (_v, c) => c.conciliado
+      ? <StatusBadge kind="success" caps={false} title={c.conciliado_por ? t('cobros.conciliado_por', { quien: c.conciliado_por, fecha: fmtDate(c.conciliado_en ?? '') }) : undefined}>{t('cobros.conciliado')}</StatusBadge>
+      : <StatusBadge kind="neutral" caps={false}>{t('cobros.sin_conciliar')}</StatusBadge> },
+    { key: 'acciones', label: <span className="u-sr-only">{t('cobros.acciones')}</span>, alinear: 'derecha', render: (_v, c) => (
+      <span className="u-row-6">
+        <Button size="sm" variant="ghost" icon={c.conciliado ? <Undo2 /> : <Landmark />} loading={conciliar.isPending && conciliar.variables?.c.id === c.id}
+          onClick={() => conciliar.mutate({ c, valor: !c.conciliado })}>{c.conciliado ? t('cobros.desconciliar') : t('cobros.conciliar')}</Button>
+        {!c.conciliado && <IconButton variante="caja" tono="peligro" ariaLabel={t('cobros.quitar')} onClick={() => quitar(c)}><Trash2 /></IconButton>}
+      </span>) },
+  ]
+  const estado = data.estado_cobro
+  return (
+    <Section title={t('cobros.titulo')}
+      actions={data.cobrable && !abierto ? <Button icon={<Plus />} onClick={() => setAbierto(true)}>{t('cobros.registrar')}</Button> : null}>
+      <div className="ds-grid-stats">
+        <KpiCard icon={<Banknote />} label={t('cobros.total')} value={dinero(data.total)} />
+        <KpiCard icon={<CheckCircle2 />} label={t('cobros.cobrado')} value={dinero(data.cobrado)} />
+        <KpiCard icon={<Hourglass />} label={t('cobros.saldo')} value={dinero(data.saldo)} warning={data.saldo > 0 && estado !== 'vencida'} danger={estado === 'vencida'}
+          sub={estado ? <StatusBadge kind={TONO_DE_COBRO[estado]} caps={false}>{t(`cobros.estado_${estado}`)}</StatusBadge> : undefined} />
+      </div>
+      {abierto && (
+        <form className="ds-stack-sm" onSubmit={e => { e.preventDefault(); registrar.mutate({ importe: Number(form.importe), fecha: form.fecha, medio: form.medio, referencia: form.referencia || undefined, nota: form.nota || undefined }) }}>
+          <div className="ui-rejilla-campos">
+            <Input label={t('cobros.importe')} type="number" required value={form.importe} error={campos.de('importe')}
+              hint={t('cobros.saldo_pendiente', { saldo: dinero(data.saldo) })} onChange={e => setForm(f => ({ ...f, importe: e.target.value }))} />
+            <DateInput label={t('cobros.fecha')} required value={form.fecha} error={campos.de('fecha')} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} />
+            <Select label={t('cobros.medio')} placeholder={false} value={form.medio} error={campos.de('medio')} onChange={e => setForm(f => ({ ...f, medio: e.target.value as MedioDeCobro }))}>
+              {MEDIOS_DE_COBRO.map(m => <option key={m} value={m}>{t(`cobros.medio_${m}`)}</option>)}
+            </Select>
+            <Input label={t('cobros.referencia')} value={form.referencia} error={campos.de('referencia')} onChange={e => setForm(f => ({ ...f, referencia: e.target.value }))} />
+            <Input label={t('cobros.nota')} value={form.nota} error={campos.de('nota')} className="ui-rejilla-campos__ancho" onChange={e => setForm(f => ({ ...f, nota: e.target.value }))} />
+          </div>
+          <div className="u-row-6">
+            <Button type="submit" loading={registrar.isPending} disabled={!(Number(form.importe) > 0)}>{t('cobros.guardar')}</Button>
+            <Button variant="secondary" onClick={() => { setAbierto(false); campos.limpiar() }}>{t('invoices.cancel')}</Button>
+          </div>
+        </form>
+      )}
+      <Tabla columnas={columnas} filas={data.cobros} etiqueta={t('cobros.titulo')} densidad="compacta"
+        vacio={{ icono: <Banknote />, titulo: t('cobros.vacio'), descripcion: data.cobrable ? t('cobros.vacio_desc') : undefined }} />
+    </Section>
+  )
+}

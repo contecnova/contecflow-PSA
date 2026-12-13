@@ -61,6 +61,8 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clasificacion": ("information_classification",),  # PENDIENTE 54: clasificación de la información
     "cierre": ("period_close",),                       # PENDIENTE 54: cierre de periodos común
+    "fde": ("fde_deployment_onboarding", "fde_value_tracking", "fde_data_onboarding", "fde_field_to_product",
+            "fde_client_stay"),  # PENDIENTE 75: contecflow para FDE (docs/FDE.md)
     "changes": ("scope_change",),
     "clients": ("churn_prediction",),
     "cmdb": ("change_impact_analysis", "software_vulnerability_management", "software_license_compliance",
@@ -119,7 +121,13 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "plataforma": ("superadmin_company_access", "platform_update"),  # PENDIENTE 53: actualizaciones
     "policies": ("flujo:politica",),
     "portal": ("portal_conversation", "portal_knowledge_question", "service_request", "supplier_audit", "portal_user_access",
-               "feature_request"),
+               "feature_request", "portal_client_approval", "portal_online_payment", "portal_executive_report",
+               "portal_request_voting", "portal_security_alert", "portal_training_assignment",
+               "portal_self_service"),  # PENDIENTE 76: /portal/valor y /portal/servicio (docs/portal/)
+    "portal-valor": ("portal_executive_report", "portal_client_approval"),  # PENDIENTE 76: lado del equipo
+    "portal-alertas": ("portal_security_alert",),            # PENDIENTE 76, bloque 6: centro de alertas
+    "formacion-portal": ("portal_training_assignment",),     # PENDIENTE 76, bloque 7: formación del portal
+    "portal-autoservicio": ("portal_self_service",),         # PENDIENTE 76, bloque 5: autoservicio y agenda
     "portal-ai": ("portal_knowledge_question",),
     "portal-call-recording": ("portal_conversation",),
     "portfolio-intake": ("portfolio_review",),
@@ -215,6 +223,8 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "cifrado": ("encryption_key_rotation",),           # PENDIENTE 54: cifrado en reposo con KMS
     "clasificacion": ("information_classification",),  # PENDIENTE 54: clasificación de la información
     "cierre": ("period_close",),                       # PENDIENTE 54: cierre de periodos común
+    "fde": ("fde_deployment_onboarding", "fde_value_tracking", "fde_data_onboarding", "fde_field_to_product",
+            "fde_client_stay"),  # PENDIENTE 75: contecflow para FDE (docs/FDE.md)
     "clientes": ("churn_prediction", "portal_conversation"),
     "cmdb": ("change_impact_analysis", "cmdb_zones_conduits"),  # PENDIENTE 54
     "colaboracion": ("legal_hold_ediscovery",),
@@ -242,7 +252,7 @@ PROCESOS_DE_CAPACIDAD: dict[str, tuple[str, ...]] = {
     "interno": ("internal_chargeback", "flujo:demanda"),
     "mcp": ("ai_assistant_action",),
     "okr": ("okr_cycle",),
-    "org": ("user_onboarding", "storage_destination_change"),   # PENDIENTE 52: almacenamiento de la empresa
+    "org": ("user_onboarding", "storage_destination_change", "local_storage_migration"),   # PENDIENTE 52: almacenamiento de la empresa
     "partes": ("timesheet_approval",),
     "personas": ("user_onboarding", "user_offboarding"),
     "pir": ("post_implementation_review", "form_ai_answers"),

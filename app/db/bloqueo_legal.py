@@ -134,6 +134,11 @@ def _cargo_interno():
     return InternalCharge
 
 
+def _estancia_en_cliente():
+    from app.models.fde import EstanciaEnCliente
+    return EstanciaEnCliente
+
+
 def _contacto_de_cliente():
     from app.models.clients import ClientContact
     return ClientContact
@@ -448,6 +453,38 @@ def _ip_de_acceso_externo():
     return IpDeAccesoExterno
 
 
+# PENDIENTE 76 (migración 330, portal de valor): definidas ANTES de TIPOS.
+def _voto_del_portal():
+    from app.models.portal_valor import VotoDelPortal
+    return VotoDelPortal
+
+
+def _destinatario_de_informe():
+    from app.models.portal_valor import DestinatarioDeInforme
+    return DestinatarioDeInforme
+
+
+# PENDIENTE 76, bloques 5-7 (migración 340, docs/portal/PORTAL_SERVICIO.md): definidas ANTES de TIPOS.
+def _acuse_de_alerta():
+    from app.models.portal_alertas import AcuseDeAlerta
+    return AcuseDeAlerta
+
+
+def _inscripcion_del_portal():
+    from app.models.training import CourseEnrollment
+    return CourseEnrollment
+
+
+def _certificado_del_portal():
+    from app.models.training import Certification
+    return Certification
+
+
+def _comentario_de_documento():
+    from app.models.portal_autoservicio import ComentarioDeDocumento
+    return ComentarioDeDocumento
+
+
 #: Cada borrado por antigüedad del código (función que purga), con el tipo de `TIPOS` cuyo bloqueo
 #: respeta o, si no guarda nada que deba poder bloquearse, el motivo. El vigilante
 #: `tests/test_vigilantes_grc_bpm_2026_11_30.py` busca en `app/` las funciones que purgan
@@ -463,6 +500,11 @@ RETENCIONES: dict[str, str] = {
     "app/worker.py::documentos_purgar_adjuntos_huerfanos": "tipo:*",
     "app/services/acceso_de_superadmin.py::cerrar_caducados_y_purgar": "tipo:superadmin_accesses",
     "app/services/ip_de_accesos_externos.py::purgar_vencidas": "tipo:ip_de_accesos_externos",
+    "app/services/portal_valor/votos.py::purgar": "tipo:portal_votos",
+    "app/services/portal_valor/informes.py::purgar_destinatarios": "tipo:portal_informe_destinatarios",
+    "app/services/portal_servicio/alertas.py::purgar_acuses": "tipo:portal_alerta_acuses",
+    "app/services/portal_servicio/formacion_informe.py::purgar": "tipo:portal_formacion",
+    "app/services/portal_servicio/documentacion.py::purgar_comentarios": "tipo:portal_doc_comentarios",
     "app/services/reuniones/trabajos.py::retencion": "tipo:meetings",
     "app/services/portal_conversation_service/grabacion.py::purgar_caducadas": "tipo:collaboration_recordings",
     "app/services/documentos/papelera.py::purgar": "tipo:documents",
@@ -542,6 +584,25 @@ TIPOS: dict[str, Tipo] = {
     # 01-12-2026 (migración 260): IP de las consultas de los externos por enlace, desde la consulta; se bloquea
     # por fila, por acceso o por la clave del externo (`auditor:<id>`, `cliente:<cliente>:<persona>`).
     "ip_de_accesos_externos": Tipo(_ip_de_acceso_externo, lambda M: M.created_at, None, ("id", "acceso_id", "externo")),
+    # PENDIENTE 76 (migración 330): votos del portal (quién votó qué: dato personal), desde que se votó; y
+    # destinatarios del informe ejecutivo dados de baja, desde que se dieron de alta. Por voto, petición,
+    # usuario del portal o empresa cliente; por destinatario, empresa cliente o correo.
+    "portal_votos": Tipo(_voto_del_portal, lambda M: M.created_at, None,
+                         ("id", "feature_request_id", "client_user_id", "client_id")),
+    "portal_informe_destinatarios": Tipo(_destinatario_de_informe, lambda M: M.created_at,
+                                         lambda M: M.activo.is_(False), ("id", "client_id", "email")),
+    # PENDIENTE 76, bloques 5-7 (migración 340): acuses de alertas del portal (quién leyó y aplicó la medida), desde
+    # el aviso; avance y certificados de formación de usuarios del portal, solo de cuentas archivadas; comentarios
+    # de la documentación compartida, desde que se escribieron. Por fila, alerta, usuario del portal o empresa.
+    "portal_alerta_acuses": Tipo(_acuse_de_alerta, lambda M: M.created_at, None,
+                                 ("id", "alerta_id", "client_user_id", "client_id")),
+    "portal_formacion": Tipo(_inscripcion_del_portal, lambda M: M.created_at, lambda M: M.client_user_id.isnot(None),
+                             ("id", "course_id", "client_user_id", "client_id")),
+    "portal_formacion_certificados": Tipo(_certificado_del_portal, lambda M: M.created_at,
+                                          lambda M: M.client_user_id.isnot(None),
+                                          ("id", "course_id", "client_user_id", "client_id")),
+    "portal_doc_comentarios": Tipo(_comentario_de_documento, lambda M: M.created_at, None,
+                                   ("id", "document_id", "client_user_id", "client_id")),
     # Sólo tickets cerrados, contando desde el cierre.
     "tickets": Tipo(_ticket, lambda M: M.closed_at, lambda M: M.closed_at.isnot(None),
                     ("id", "client_id", "project_id", "requester_user_id", "created_by_user_id")),
@@ -642,6 +703,9 @@ TIPOS: dict[str, Tipo] = {
     "internal_charges": Tipo(_cargo_interno, lambda M: func.coalesce(M.issued_at, M.cancelled_at, M.created_at),
                              lambda M: M.status.in_(("emitido", "exportado", "anulado")),
                              ("id", "client_id", "period")),
+    # 13-12-2026 (PENDIENTE 75, migración 313): estancias de un FDE en casa del cliente (persona, fechas
+    # y lugar), desde el último día de la estancia; se bloquean por estancia, persona o cliente.
+    "estancias_en_cliente": Tipo(_estancia_en_cliente, lambda M: M.hasta, None, ("id", "user_id", "client_id")),
     # Migracion 194: índice de riesgo. Histórico diario (desde el día; además lo
     # poda el trabajo diario según `risk_settings.history_days`), intentos de
     # explotación importados (desde que se vieron) y avisos mandados.

@@ -17,16 +17,33 @@ export interface Partida {
   unidades?: number | null; precio_unitario?: number | null; recurrencia?: Recurrencia | null
   mes_desde?: string | null; mes_hasta?: string | null; dedicacion_pct?: number | null
   fecha_alta?: string | null; pais?: string | null; salario_anual?: number | null; justificacion?: string | null
+  /** PENDIENTE 77: moneda del precio de «unidades × precio» (vacío: la del presupuesto). */
+  moneda?: string | null
 }
 export interface MesInforme {
   mes: string; plan: number; real: number; desviacion: number; cerrado: boolean; en_curso: boolean
   ingreso_plan: number; ingreso_real: number; amortizacion: number
 }
+/** PENDIENTE 77: semáforo con el umbral «presupuesto» (consumido sobre el plan) y previsión al cierre por tipo. */
+export type Tono = 'success' | 'warning' | 'danger'
+export interface TipoDelInforme {
+  tipo: string; plan: number; real: number; desviacion: number; desviacion_pct: number | null
+  prevision?: number; consumo_pct?: number | null; semaforo?: Tono | null
+}
+export interface MesPlanReal { mes: string; plan: number; real: number }
+/** PENDIENTE 77: la IA y las herramientas como coste (solo en la ficha). */
+export interface IaYHerramientas {
+  tipo_ia: string; tipo_herramientas: string
+  ia: { meses: MesPlanReal[]; peticiones: number; por_agente: { agente: string; modelo: string; coste: number; peticiones: number }[]
+    por_tarea: { tarea: string; coste: number }[] }
+  herramientas: { meses: MesPlanReal[]; recursos: { nombre: string; partida: string; moneda: string; coste_anual: number | null }[] }
+}
 export interface Informe {
-  meses: MesInforme[]; por_tipo: { tipo: string; plan: number; real: number; desviacion: number; desviacion_pct: number | null }[]
+  meses: MesInforme[]; por_tipo: TipoDelInforme[]
   total_plan: number; total_real: number; plan_hasta_hoy: number; desviacion_hasta_hoy: number; prevision_cierre: number; sin_real: boolean
   ingreso_plan: number; ingreso_real: number; margen_plan: number; margen_real: number
   opex_plan: number; capex_plan: number; amortizacion_total: number
+  ia_y_herramientas?: IaYHerramientas
 }
 export interface Supuestos { inflacion_pct?: number; [k: string]: unknown }
 export interface Presupuesto {

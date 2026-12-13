@@ -28,6 +28,9 @@ class ConectoresSettingsMixin:
     # PENDIENTE 47: direcciones de los tipos de cambio (antes fijas en el código). Públicas por defecto.
     TIPOS_BCE_URL: str = Field(default="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml",
                                env="TIPOS_BCE_URL")
+    # PENDIENTE 77: histórico completo del BCE (desde 1999), gratuito.
+    TIPOS_BCE_HISTORICO_URL: str = Field(default="https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.xml",
+                                         env="TIPOS_BCE_HISTORICO_URL")
     OPEN_EXCHANGE_RATES_URL: str = Field(default="https://openexchangerates.org/api", env="OPEN_EXCHANGE_RATES_URL")
     # Ventana de fechas de ausencias y eventos de calendario (días hacia atrás y hacia delante).
     CONECTOR_DIAS_ATRAS: int = Field(default=90, env="CONECTOR_DIAS_ATRAS")

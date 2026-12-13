@@ -139,6 +139,8 @@ def invoice_out(inv: Invoice) -> dict:
         due_date=inv.due_date,
         paid_date=inv.paid_date,
         status=inv.status,
+        importe_cobrado=inv.importe_cobrado or 0,
+        estado_cobro=_estado_de_cobro_vigente(inv),
         notes=pintar_campo(inv, "notes"),
         po_reference=inv.po_reference,
         period_from=inv.period_from,
@@ -154,6 +156,14 @@ def invoice_out(inv: Invoice) -> dict:
         ],
         created_at=inv.created_at.date() if inv.created_at else None,
     ).model_dump()
+
+
+def _estado_de_cobro_vigente(inv: Invoice):
+    """El estado de cobro a hoy (lo guardado puede haber vencido desde el último cobro)."""
+    if _estado(inv) in ("draft", "cancelled"):
+        return None
+    from app.services.cobros_service import estado_de_cobro
+    return estado_de_cobro(inv.total, inv.importe_cobrado or 0, inv.due_date)
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -462,9 +472,16 @@ def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db
         raise error(400, "transicion_no_permitida", detail=f"Transición de estado no permitida: {old_status} → {new_status}", desde=old_status, hasta=new_status)
     if old_status == "draft" and new_status == "sent":
         _aprobacion_antes_de_enviar(inv, current_user, db)
-    _poner_estado(inv, new_status)
+    # PENDIENTE 74: lo cobrado manda. «Pagada» sin detalle = un cobro por lo pendiente (queda en `cobros`);
+    # una factura con cobros no se anula (se rectifica); el resto recalcula el estado de cobro.
+    from app.services import cobros_service
+    if new_status == "cancelled" and float(inv.importe_cobrado or 0) > 0:
+        raise error(409, "factura_con_cobros_no_se_anula")
     if new_status == "paid":
-        inv.paid_date = timeutil.today()
+        cobros_service.cobro_de_sistema(db, inv, medio="otro", user=current_user)
+    else:
+        _poner_estado(inv, new_status)
+        cobros_service.recalcular_factura(db, inv)
     if new_status == "cancelled":
         liberar_lo_facturado(db, inv)
     audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number,
@@ -510,15 +527,23 @@ def get_invoice_summary(db: Session) -> dict:
 
     def suma(lista):
         return round(sum(convertido[i.id] for i in lista), 2)
-    overdue = [i for i in invoices if i.status == "sent" and i.due_date and i.due_date < hoy]
+
+    # PENDIENTE 74: lo cobrado sale de los cobros (también los parciales); lo pendiente, del saldo. Una factura
+    # cobrada cuenta entera aunque no tenga el detalle de sus cobros (datos importados o anteriores a la 350).
+    def cobrado(i) -> float:
+        if _estado(i) == "paid":
+            return convertido[i.id]
+        return convertido[i.id] * (float(i.importe_cobrado or 0) / float(i.total)) if i.total else 0.0
+    abiertas = [i for i in invoices if _estado(i) in ("sent", "overdue")]
+    overdue = [i for i in abiertas if i.due_date and i.due_date < hoy]
     return {
         "currency": base,
         "by_status": {k: {"count": v["count"], "total": round(v["total"], 2)} for k, v in by_status.items()},
         "total_invoiced": suma(invoices),
-        "total_paid": suma([i for i in invoices if i.status == "paid"]),
-        "total_pending": suma([i for i in invoices if i.status in ["sent", "overdue"]]),
+        "total_paid": round(sum(cobrado(i) for i in invoices if _estado(i) not in ("draft", "cancelled")), 2),
+        "total_pending": round(sum(convertido[i.id] - cobrado(i) for i in abiertas), 2),
         "overdue_count": len(overdue),
-        "overdue_amount": suma(overdue),
+        "overdue_amount": round(sum(convertido[i.id] - cobrado(i) for i in overdue), 2),
         "sin_tipo_de_cambio": sin_tipo,
     }
 

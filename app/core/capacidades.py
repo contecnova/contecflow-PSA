@@ -210,7 +210,9 @@ CAPACIDADES: dict[str, Capacidad] = {
                                 sonda=_get("/api/v1/overtime/summary")),
     "horas_extra.config": _c(ADMIN_RRHH, "Configurar y liquidar horas extra"),
     "competencias.gestionar": _c(ADMIN_RRHH, "Matriz de competencias", "skills", _get("/api/v1/skills/matrix", True)),
-    "formacion.gestionar": _c(ADMIN_RRHH, "Gestionar cursos y certificaciones"),
+    # 13-12-2026 (PENDIENTE 76): también la formación del portal (catálogo, publicación, asignaciones, informe).
+    "formacion.gestionar": _c(ADMIN_RRHH, "Gestionar cursos y certificaciones (también los del portal del cliente)",
+                              sonda=_get("/api/v1/formacion-portal/cursos", True)),
     "evaluaciones.gestionar": _c(ADMIN_RRHH, "Gestionar ciclos de evaluación"),
     "alm.personas": _c(ADMIN_PM_RRHH, "Altas y bajas de equipos (kits, bajas)",
                        sonda=_get("/api/v1/alm/integracion/bajas", True)),
@@ -483,6 +485,22 @@ CAPACIDADES: dict[str, Capacidad] = {
                      sonda=_get("/api/v1/cmdb/zonas", True)),
     "conocimiento.preguntar": _c(INTERNOS, "Documentos: preguntar a los documentos que puedo leer (respuesta con cita)",
                                  sonda=_get("/api/v1/conocimiento/preguntas", True)),
+    # ── Contecflow para FDE (PENDIENTE 75, 13-12-2026, migración 313, docs/FDE.md) ─────────────────────────────
+    # Trabajo de campo (internos): «Mis cuentas», despliegues, valor, peticiones de campo, activos, incorporación de
+    # datos y estancias de las cuentas asignadas (el servicio lo acota a las asignaciones vigentes). Gestión
+    # (dirección y PM): asignaciones, todas las cuentas, agrupar necesidades y aceptarlas, validar activos y
+    # preparar el perfil FDE (rol de ejemplo, menú reducido y carrera). Módulo `fde`: el rol personalizado lo cierra.
+    "fde.trabajo": _c(INTERNOS, "FDE: mis cuentas desplegadas (despliegues, valor, campo, activos, datos y agenda)",
+                      modulo="fde", sonda=_get("/api/v1/fde/cuentas", True)),
+    "fde.gestionar": _c(ADMIN_PM, "FDE: asignaciones, todas las cuentas, necesidades de producto y catálogo de activos",
+                        modulo="fde", sonda=_get("/api/v1/fde/asignaciones", True)),
+    # ── Portal del cliente, bloques 6-7 (PENDIENTE 76, 13-12-2026, migración 340, docs/portal/PORTAL_SERVICIO.md) ───
+    # Alertas: redactar, enviar a revisión, publicar lo aprobado, retirar y seguir los acuses (gestionar); aprobar
+    # (separado: quien redacta no aprueba, SoD). La formación del portal usa `formacion.gestionar` (arriba).
+    "portal.alertas.gestionar": _c(ADMIN_PM_JEFE, "Portal: centro de alertas (redactar, publicar lo aprobado, seguir acuses)",
+                                   sonda=_get("/api/v1/portal-alertas", True)),
+    "portal.alertas.aprobar": _c(ADMIN, "Portal: aprobar alertas antes de que lleguen a los clientes (SoD)",
+                                 sonda=_get("/api/v1/portal-alertas/pendientes", True)),
 }
 
 

@@ -84,11 +84,6 @@
   color: var(--text-1);
 }
 .cambplan-box-7:hover { border-color: var(--accent); }
-.cambplan-grid-1 {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: var(--space-3);
-}
 .cambplan-stack-2 {
   margin-bottom: var(--space-4);
   display: flex;

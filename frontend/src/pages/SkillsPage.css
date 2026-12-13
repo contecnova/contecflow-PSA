@@ -48,8 +48,7 @@
 
 .skl-add { display: block; }
 .skl-add__title { font-size: var(--text-base); font-weight: 600; color: var(--text-1); margin-bottom: var(--space-4); }
-.skl-add__grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: var(--space-3); margin-bottom: var(--space-3); }
-@media (width <= 560px) { .skl-add__grid { grid-template-columns: 1fr; } }
+
 .skl-add__row { display: flex; gap: var(--space-3); align-items: center; margin-bottom: var(--space-4); flex-wrap: wrap; }
 .skl-check { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; font-size: var(--text-base); color: var(--text-1); }
 

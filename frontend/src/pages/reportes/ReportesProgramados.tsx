@@ -132,7 +132,7 @@ export function ScheduledReportsTab() {
           <div className="rep-text-accent-md-strong">
             {traducir('reports.nuevo_informe_programado')}
           </div>
-          <div className="rep-grid-4">
+          <div className="ui-rejilla-campos">
             <Input label={traducir('reportes_ui.nombre_req')} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={traducir('reports.report_name')} />
             <Select label={traducir('reports.metrica_2')} placeholder={false} id={`${idCampo}-2`} value={form.metric} onChange={e => setForm(f => ({ ...f, metric: e.target.value }))}>
                 {METRICS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}

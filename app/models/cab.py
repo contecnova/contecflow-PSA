@@ -75,6 +75,13 @@ class MaintenanceWindow(Base):
     recurrence  = Column(String(50), nullable=True)  # weekly_sunday_02am etc.
     created_by  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
     created_at  = Column(DateTime(timezone=True), server_default=func.now())
+    # PENDIENTE 76 (migración 330): el mantenimiento de un cliente o de uno de sus despliegues, visible en su página
+    # de estado del portal (`visible_en_portal`); sin cliente ni despliegue y visible, es general (todos los clientes).
+    client_id   = Column(String(36), ForeignKey("clients.id", ondelete="SET NULL"), nullable=True, index=True)
+    despliegue_id = Column(String(36), ForeignKey("cliente_despliegues.id", ondelete="SET NULL"), nullable=True, index=True)
+    visible_en_portal = Column(Boolean, nullable=False, default=False, server_default="0")
+    impacto     = Column(String(12), nullable=True)    # sin_corte | degradado | corte
+    nota_cliente = Column(Text, nullable=True)
 
     creator     = relationship("User", foreign_keys=[created_by])
     # Link to change requests scheduled in this window

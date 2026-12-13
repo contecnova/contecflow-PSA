@@ -49,6 +49,11 @@ TEXTOS: dict[str, dict[str, str]] = {
     "cuaderno.recordatorio": {"es": "Recordatorio: {texto}", "en": "Reminder: {texto}", "zh": "提醒：{texto}"},
     "cuaderno.recordatorio_cuerpo": {"es": "En tu nota «{pagina}»", "en": "In your note «{pagina}»",
                                      "zh": "在你的笔记「{pagina}」中"},
+    # ── Presupuestos: la IA y las herramientas como coste (PENDIENTE 77) ──
+    "presupuesto.partida_ia": {"es": "Consumo de IA (modelos y asientos)", "en": "AI usage (models and seats)",
+                               "zh": "AI 使用（模型与席位）"},
+    "presupuesto.partida_herramientas": {"es": "Herramientas y suscripciones de software",
+                                         "en": "Tools and software subscriptions", "zh": "工具与软件订阅"},
     # ── Del ticket al PR (migración 203, docs/integraciones/TICKET_A_PR.md) ──
     "ticket_pr.plan_listo": {"es": "Plan del agente listo para revisar ({ref}, {repo})",
                              "en": "Agent plan ready for review ({ref}, {repo})",
@@ -531,6 +536,23 @@ TEXTOS.update(_TEXTOS_CONT)
 # PENDIENTE 54 (09-12-2026): elevación temporal, cierre de periodos y clasificación en exportaciones.
 from app.services.textos_de_salida_certificar import TEXTOS_CERTIFICAR as _TEXTOS_CERTIFICAR  # noqa: E402
 TEXTOS.update(_TEXTOS_CERTIFICAR)
+# PENDIENTE 75 (13-12-2026, docs/FDE.md §3): alerta de cuenta FDE en rojo.
+TEXTOS.update({
+    "alerta.cuenta_fde_roja.titulo": {"es": "Cuenta en rojo: {cliente}", "en": "Account in the red: {cliente}",
+                                      "zh": "账户亮红灯：{cliente}"},
+    "alerta.cuenta_fde_roja.mensaje": {
+        "es": "La salud de la cuenta {cliente} ha bajado a {puntuacion} (rojo por debajo de {umbral}). Peor: {peor}.",
+        "en": "The health of the {cliente} account has dropped to {puntuacion} (red below {umbral}). Worst: {peor}.",
+        "zh": "客户 {cliente} 的账户健康度降至 {puntuacion}（低于 {umbral} 为红色）。最差项：{peor}。"},
+    "fde.salud.uso": {"es": "uso", "en": "usage", "zh": "使用情况"},
+    "fde.salud.incidencias": {"es": "incidencias abiertas", "en": "open incidents", "zh": "未结事件"},
+    "fde.salud.sla": {"es": "cumplimiento de SLA", "en": "SLA compliance", "zh": "SLA 达成"},
+    "fde.salud.nps": {"es": "NPS", "en": "NPS", "zh": "NPS"},
+    "fde.salud.uat": {"es": "avance de UAT", "en": "UAT progress", "zh": "UAT 进度"},
+    "fde.salud.valor": {"es": "valor entregado", "en": "delivered value", "zh": "交付价值"},
+    "fde.salud.hitos": {"es": "hitos vencidos", "en": "overdue milestones", "zh": "逾期里程碑"},
+    "fde.salud.riesgos": {"es": "riesgos abiertos", "en": "open risks", "zh": "未关闭风险"},
+})
 
 # 30-11-2026 (F5b del motor analítico, docs/MOTOR_ANALITICO.md §17.4): rótulos del Excel y del PowerPoint de
 # paneles de BI (`/bi/export/*`, `exportar_panel`), en el idioma de quien descarga.
@@ -628,7 +650,11 @@ def rotulo(prefijo: str, codigo, idioma: Optional[str] = None) -> str:
 
     30-11-2026: para las tablas código -> etiqueta (estados, tipos, prioridades...). Un código
     que no está en el catálogo sale tal cual (mejor el dato que una clave interna).
+
+    13-12-2026: un enum (`TicketPriority.p3_medium`, `str, Enum`) cuenta por su valor; su `format` da
+    `Clase.miembro` y la clave no existía (salía `ticket.prioridad.TicketPriority.p3_medium`).
     """
+    codigo = getattr(codigo, "value", codigo)
     clave = f"{prefijo}.{codigo}"
     return texto(clave, idioma) if clave in TEXTOS else str(codigo)
 
@@ -678,3 +704,14 @@ def nombre_de_marca(db=None, org_id: Optional[str] = None) -> str:
     finally:
         if propia is not None:
             propia.close()
+
+
+# 13-12-2026: portal de valor (PENDIENTE 76, migración 330, docs/portal/PORTAL_DE_VALOR.md), 8 idiomas del portal.
+from app.services.textos_de_salida_portal_valor import TEXTOS_PORTAL_VALOR as _TEXTOS_PV  # noqa: E402
+
+TEXTOS.update(_TEXTOS_PV)
+
+# 13-12-2026: bloques 5-7 del portal (PENDIENTE 76, migración 340, docs/portal/PORTAL_SERVICIO.md).
+from app.services.textos_de_salida_portal_servicio import TEXTOS_PORTAL_SERVICIO as _TEXTOS_PS  # noqa: E402
+
+TEXTOS.update(_TEXTOS_PS)

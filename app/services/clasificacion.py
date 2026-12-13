@@ -57,7 +57,10 @@ def catalogo(db, org) -> list[dict]:
                  "color": COLOR_POR_DEFECTO[clave], "exportable": True, "prototipo": False, "activo": True,
                  "propio": False}
         niveles.append(d)
-    niveles += [_fila_a_dict(f, propio=True) for c, f in filas.items() if c not in CLASIFICACIONES]
+    # 13-12-2026: un nivel propio con una base que no es D6 (dato corrupto) se ignora; antes `index()` reventaba
+    # el catálogo y con él la ficha de cada ticket (500).
+    niveles += [_fila_a_dict(f, propio=True) for c, f in filas.items()
+                if c not in CLASIFICACIONES and f.base in CLASIFICACIONES]
     maximo = CLASIFICACIONES.index(_max_exportacion(db, org))
     for d in niveles:
         d["sale_en_exportaciones"] = d["exportable"] and CLASIFICACIONES.index(d["base"]) <= maximo

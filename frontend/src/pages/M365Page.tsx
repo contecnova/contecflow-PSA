@@ -90,13 +90,15 @@ function CalendarTab() {
     <div className="u-stack-16">
       <Card>
         <Section title={<span className="m365-titulo"><CalendarDays size={16} aria-hidden />{t('m365.pull_eventos_de_calendario')}</span>}>
-          <div className="m365-fila">
+          <div className="ui-rejilla-campos">
             <Input label={t('m365.upn_del_usuario_usuario_empresa_com')} value={upn}
               onChange={e => setUpn(e.target.value)} placeholder={t('pagina_m365.usuario_empresa_com')} />
             <Input label={t('m365.dias')} type="number" value={days} onChange={e => setDays(Number(e.target.value))} />
-            <Button icon={<RefreshCw />} onClick={pullCalendar} disabled={!upn} loading={syncLoading}>
-              {syncLoading ? t('pagina_m365.sincronizando') : t('pagina_m365.pull_eventos')}
-            </Button>
+            <div className="ui-rejilla-campos__accion">
+              <Button icon={<RefreshCw />} onClick={pullCalendar} disabled={!upn} loading={syncLoading}>
+                {syncLoading ? t('pagina_m365.sincronizando') : t('pagina_m365.pull_eventos')}
+              </Button>
+            </div>
           </div>
           {synced && !synced.error && (
             <div className="u-stack-8">
@@ -117,13 +119,16 @@ function CalendarTab() {
 
       <Card>
         <Section title={<span className="m365-titulo"><CalendarPlus size={16} aria-hidden />{t('pagina_m365.sincronizar_milestones_calendario')}</span>}>
-          <div className="m365-fila">
+          <div className="ui-rejilla-campos">
             <Input label={t('pagina_m365.calendario_destino_upn')} value={msUpn}
               onChange={e => setMsUpn(e.target.value)} placeholder={t('pagina_m365.usuario_empresa_com')} />
             <Input label={t('m365.dias')} type="number" value={msDays} onChange={e => setMsDays(Number(e.target.value))} />
-            <Button icon={<Send />} onClick={pushMilestones} disabled={!msUpn} loading={msLoading}>
-              {msLoading ? t('pagina_m365.creando_eventos') : t('pagina_m365.push_milestones')}
-            </Button>
+            <div className="ui-rejilla-campos__accion">
+              <Button icon={<Send />} onClick={pushMilestones} disabled={!msUpn} loading={msLoading}>
+                {msLoading ? t('pagina_m365.creando_eventos') : t('pagina_m365.push_milestones')}
+              </Button>
+            </div>
+
           </div>
           {msResult && !msResult.error && (
             <Aviso tipo="ok">

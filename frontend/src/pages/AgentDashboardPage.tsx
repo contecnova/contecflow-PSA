@@ -54,7 +54,7 @@ export default function AgentDashboardPage(): JSX.Element {
     >
       {/* Filters */}
       <div className="ds-card">
-        <div className="agd-filters">
+        <div className="ui-rejilla-campos">
           <Select label={t('agent_dashboard.agent')} placeholder={false} id={`${idCampo}-1`} value={agentId} onChange={e => setAgentId(e.target.value)}>
               <option value="">{t('agent_dashboard.select_agent')}</option>
               {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}

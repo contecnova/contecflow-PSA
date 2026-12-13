@@ -13,15 +13,6 @@
 }
 
 /* Campo principal, días y botón en una fila; en pantalla estrecha, apilados. */
-.m365-fila {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px auto;
-  gap: var(--space-3);
-  align-items: end;
-}
-@media (width <= 640px) {
-  .m365-fila { grid-template-columns: minmax(0, 1fr); }
-}
 
 .m365-pista {
   font-size: var(--text-sm);

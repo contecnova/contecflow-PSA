@@ -456,20 +456,6 @@
   transition: all 0.1s;
   width: 100%;
 }
-.layout-e37 {
-  position: fixed;
-  top: calc(12px + var(--safe-top));
-  left: calc(12px + var(--safe-left));
-  z-index: var(--z-mobile-nav);
-  background: var(--surface-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  width: 36px;
-  height: 36px;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
 .layout-m4 {
   color: var(--text-3);
 }

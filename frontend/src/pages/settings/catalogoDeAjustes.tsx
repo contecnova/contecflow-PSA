@@ -143,6 +143,8 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   // PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): cierre de periodos común (imputaciones, gastos, facturas, ingresos) y
   // reapertura con aprobación de otra persona.
   { id: 'cierre-de-periodos', grupo: 'finanzas', capacidad: 'cierre.gestionar', envolver: true, componente: pagina(() => import('../settings-sections/CierreDePeriodosSection')) },
+  // PENDIENTE 77 (docs/PRESUPUESTOS_Y_DIVISAS.md): tipos de cambio del BCE (última actualización, actualizar, histórico).
+  { id: 'divisas', grupo: 'finanzas', capacidad: 'divisas.administrar', envolver: true, componente: pagina(() => import('../settings-sections/DivisasSection')) },
   { id: 'user-costs', grupo: 'finanzas', capacidad: 'costes.config', rutaAntigua: '/user-costs', componente: pagina(() => import('../UserCostsPage')) },
   // 19-11-2026 (migración 189): plantillas de contrato, tipos de servicio, unidades de cobro y umbrales de proveedores.
   { id: 'proveedores', grupo: 'finanzas', capacidad: 'proveedores.config', componente: pagina(() => import('../proveedores/ConfigProveedores')) },

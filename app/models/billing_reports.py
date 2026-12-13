@@ -214,6 +214,10 @@ class Invoice(Base):
     notes_key    = Column(String(120), nullable=True)
     notes_params = Column(JSON, nullable=True)
     internal_notes = Column(Text, nullable=True)
+    # PENDIENTE 74 (migración 350): lo cobrado (suma de `cobros`) y el estado de cobro
+    # (pendiente | parcial | cobrada | vencida); los mantiene `app/services/cobros_service.py`.
+    importe_cobrado = Column(Money, nullable=False, default=0, server_default="0")
+    estado_cobro = Column(String(12), nullable=True, index=True)
     # Decision del cliente en el portal: None, approved o rejected (auditoria 2026-11).
     client_approval_status = Column(String(20), nullable=True)
     po_reference = Column(String(100), nullable=True)
@@ -476,7 +480,9 @@ class ApprovalDecision(Base):
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
     request_id   = Column(String(36), ForeignKey("approval_requests.id", ondelete="CASCADE"), nullable=False, index=True)
     step_order   = Column(Integer, nullable=False)
-    approver_id  = Column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True)
+    # PENDIENTE 76 (migración 330): nulo cuando decide un aprobador externo (usuario del portal del cliente).
+    approver_id  = Column(String(36), ForeignKey("users.id", ondelete="RESTRICT"), nullable=True, index=True)
+    approver_client_user_id = Column(String(36), ForeignKey("client_users.id", ondelete="SET NULL"), nullable=True, index=True)
     decision     = Column(String(20), nullable=False)   # approved | rejected | delegated
     # En una delegacion: a quien se pasa el paso (ese usuario puede decidirlo).
     delegate_to  = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
@@ -489,6 +495,8 @@ class ApprovalDecision(Base):
 
     request  = relationship("ApprovalRequest", back_populates="decisions")
     approver = relationship("User", foreign_keys=[approver_id])
+    # PENDIENTE 76 (migración 330): aprobador externo, un usuario del portal del cliente.
+    approver_client = relationship("ClientUser", foreign_keys=[approver_client_user_id])
 
 
 class ApprovalRequestStep(Base):

@@ -168,22 +168,17 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
           {/* Formulario añadir */}
           {showAdd && (
             <div className="ds-card prj-card-4">
-              <div className="prj-grid-2">
-                <div>
-                  <Select label={traducir('proyectos_ui.persona_req')} placeholder={false} id={`${idCampo}-1`} value={addForm.user_id} onChange={setAddField('user_id')}>
-                    <option value="">{traducir('proyectos_ui.seleccionar_persona')}</option>
-                    {availableUsers.map(u => <option key={u.id} value={u.id}>{etiquetaDePersona(traducir, u)}{u.job_title ? ` (${u.job_title})` : ''}</option>)}
-                  </Select>
-                  {addValidation.errors.user_id && <div className="u-field-error">{addValidation.errors.user_id}</div>}
-                </div>
+              <div className="ui-rejilla-campos">
+                <Select label={traducir('proyectos_ui.persona_req')} placeholder={false} id={`${idCampo}-1`} value={addForm.user_id} onChange={setAddField('user_id')} error={addValidation.errors.user_id}>
+                  <option value="">{traducir('proyectos_ui.seleccionar_persona')}</option>
+                  {availableUsers.map(u => <option key={u.id} value={u.id}>{etiquetaDePersona(traducir, u)}{u.job_title ? ` (${u.job_title})` : ''}</option>)}
+                </Select>
                 <Select label={traducir('proyectos_ui.rol')} placeholder={false} id={`${idCampo}-2`} value={addForm.role} onChange={setAddField('role')}>
                     {Object.entries(MEMBER_ROLES).map(([k, v]) => <option key={k} value={k}>{traducir(v)}</option>)}
                   </Select>
-                <div>
-                  <Input label={traducir('proyectos_ui.dedicacion')} id={`${idCampo}-3`} type="number" min="1" max="100" value={addForm.allocation_pct}
-                    onChange={setAddField('allocation_pct')} />
-                  {addValidation.errors.allocation_pct && <div className="u-field-error">{addValidation.errors.allocation_pct}</div>}
-                </div>
+                <Input label={traducir('proyectos_ui.dedicacion')} id={`${idCampo}-3`} type="number" min="1" max="100" value={addForm.allocation_pct}
+                  onChange={setAddField('allocation_pct')} error={addValidation.errors.allocation_pct} />
+
               </div>
               <div className="u-row-end">
                 <Button
@@ -307,7 +302,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                     {isResponding && (
                       <div className="prj-box-6">
                         <div className="prj-text-muted-sm-strong">{traducir('projects.respuesta_del_pm')}</div>
-                        <div className="prj-grid-3">
+                        <div className="ui-rejilla-campos">
                           <Input label={traducir('proyectos_ui.coste_estimado_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-${fr.id}-resp828`} type="number" min="0" value={respondForm.estimated_cost} onChange={e => setRespondForm(f => ({ ...f, estimated_cost: e.target.value }))} placeholder="0" />
                           <Input label={traducir('proyectos_ui.horas_estimadas')} id={`${idCampo}-${fr.id}-resp832`} type="number" min="0" value={respondForm.estimated_hours} onChange={e => setRespondForm(f => ({ ...f, estimated_hours: e.target.value }))} placeholder="0" />
                           <Input label={traducir('proyectos_ui.semanas_entrega')} id={`${idCampo}-${fr.id}-resp836`} type="number" min="0" max="104" value={respondForm.estimated_delivery_weeks} onChange={e => setRespondForm(f => ({ ...f, estimated_delivery_weeks: e.target.value }))} placeholder="0" />

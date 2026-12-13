@@ -129,7 +129,11 @@ function InvoicesTab() {
   })
   const { mutate: updateStatus } = useMutation({
     mutationFn: ({ id, status }: { id: string | number; status: InvoiceStatus }) => invoicesApi.updateStatus(id, status),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['invoices'] }); qc.invalidateQueries({ queryKey: ['invoice-summary'] }) },
+    onSuccess: (_r, { id }) => {
+      qc.invalidateQueries({ queryKey: ['invoices'] }); qc.invalidateQueries({ queryKey: ['invoice-summary'] })
+      // PENDIENTE 74: «Pagada» apunta un cobro por lo pendiente: la ficha y sus cobros se recargan.
+      qc.invalidateQueries({ queryKey: ['invoice', String(id)] }); qc.invalidateQueries({ queryKey: ['invoice-cobros', String(id)] })
+    },
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
@@ -280,7 +284,13 @@ function InvoicesTab() {
                 <span className="u-text2-sm">{fmtDate(inv.issue_date)}</span>
                 <span className={`u-sm invs-vence ${isOverdue ? 'invoices-sx6' : 'invoices-sx7'}`}>{fmtDate(inv.due_date)}{isOverdue && <AlertTriangle size={12} aria-label={t('invoices.status_overdue')} />}</span>
                 <span className="invs-label-2">{fmtMoneda(inv.total||0, { moneda: inv.currency })}</span>
-                <span><StatusBadge color={cfg.color} caps={false}>{cfg.label}</StatusBadge></span>
+                <span>
+                  <StatusBadge color={cfg.color} caps={false}>{cfg.label}</StatusBadge>
+                  {/* PENDIENTE 74: cobrada en parte (vencida o no): cuánto lleva cobrado. */}
+                  {inv.status !== 'paid' && (inv.importe_cobrado ?? 0) > 0 && (
+                    <div className="u-text3-xs">{t('cobros.cobrado_en_parte', { importe: fmtMoneda(inv.importe_cobrado ?? 0, { moneda: inv.currency }) })}</div>
+                  )}
+                </span>
                 <div className="u-row-6">
                   {inv.status === 'draft' && <Button size="sm" variant="secondary" onClick={() => updateStatus({id:inv.id,status:'sent'})}>{t('invoices.send')}</Button>}
                   {inv.status === 'draft' && <Button size="sm" variant="ghost" onClick={() => setAbierta(String(inv.id))}>{t('invoices.ficha_editar')}</Button>}

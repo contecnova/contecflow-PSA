@@ -386,3 +386,18 @@ def test_zonas_conductos_y_ci(client, db, admin_token, dev_token):
         AuditLog.resource.in_(("cmdb_zonas", "cmdb_conductos", "sd_configuration_items")))}
     assert {("cmdb_zonas", "CREATE"), ("cmdb_conductos", "CREATE"), ("sd_configuration_items", "ZONE_ASSIGN"),
             ("cmdb_zonas", "DELETE")} <= acciones
+
+
+def test_clasificacion_un_nivel_con_base_no_d6_no_tira_el_catalogo(db):
+    """13-12-2026: un nivel propio con una base que no es D6 (dato corrupto de la demo) tiraba el catálogo y con él
+    la ficha de cada ticket (500 en `index()`); ahora se ignora."""
+    from app.models.clasificacion import NivelDeClasificacion
+    from app.services import clasificacion
+    org = _usuario(db, "admin").organization_id
+    db.add(NivelDeClasificacion(organization_id=org, clave="corrupto", nombre="Corrupto", base="texto inventado"))
+    db.flush()
+    clasificacion._olvidar(db)
+    claves = [n["clave"] for n in clasificacion.catalogo(db, org)]
+    assert "corrupto" not in claves and claves[:4] == ["publico", "interno", "confidencial", "restringido"]
+    assert clasificacion.marca(db, org, None)["base"] in claves
+    db.rollback()

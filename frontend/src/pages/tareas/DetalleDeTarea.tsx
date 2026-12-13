@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useInvalidate } from '../../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi, customFieldsApi, semanticApi, issueTypesApi, usersApi, type PersonaVisible } from '../../services/api'
-import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea, EmptyState } from '../../components/ui'
+import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea, EmptyState, PieDeModal } from '../../components/ui'
 import { Ban, Brain, Building2, CalendarClock, CheckCircle2, Clock, Pencil, Save, Trash2, X } from 'lucide-react'
 import { fmtDate, fmtNumber, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -340,15 +340,16 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           )}
 
           {/* Footer actions */}
-          <div className="tsk-footer">
+          {/* 13-12-2026: el pie del kit (`PieDeModal`), igual en lectura y en edición; borrar a la izquierda. */}
+          <PieDeModal>
             {/* Borrar exige admin o pm en el servidor (revisión 2026-11) */}
-            {puedeBorrar ? (
-            <Button variant="ghost" className="tsk-borrar" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
+            {puedeBorrar && (
+            <Button variant="ghost" className="tsk-borrar modal-pie__izquierda" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
               {deleting ? t('tasks.deleting') : t('common.delete')}
             </Button>
-            ) : <span />}
+            )}
             <Button icon={<Pencil />} onClick={() => setIsEditing(true)}>{t('common.edit')}</Button>
-          </div>
+          </PieDeModal>
         </div>
       )}
 
@@ -378,11 +379,13 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
             <option value="">{t('tasks.no_assignee')}</option>
             {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
           </Select>
-          <div className="ui-rejilla-campos__ancho">
+          {/* 13-12-2026: el botón de IA va en la fila del asignado (`__accion` del kit), centrado con su caja. */}
+          <div className="ui-rejilla-campos__accion">
             <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
               {t('tasks.ai_suggest')}
             </Button>
           </div>
+
           {(semSuggestion || semEffort) && !semSuggestion?.error && (
             <div className="ui-rejilla-campos__ancho tsk-ai" role="status">
               <div>
@@ -412,7 +415,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
 
           {/* Externalizar a un proveedor de outsourcing (excluyente con el asignado) */}
           <ExternalizarTarea projectId={task.project_id} supplierId={form.supplier_id} paqueteId={form.supplier_work_package_id}
-            nombreActual={task.supplier_name} onChange={asignar} idBase={idCampo} claseEtiqueta="tsk-label" claseControl="tsk-input" error={msg} />
+            nombreActual={task.supplier_name} onChange={asignar} idBase={idCampo} error={campos.de} />
 
           <Select error={campos.de('issue_type')} label={t('tasks.issue_type')} placeholder={false} id={`${idCampo}-tipo`} value={form.issue_type} onChange={set('issue_type')}>
             <option value="">—</option>
@@ -479,20 +482,18 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
         </div>
 
         {/* Acciones edición */}
-        <div className="tsk-edit-actions">
+        <PieDeModal>
           {/* Borrar exige admin o pm en el servidor (revisión 2026-11) */}
-          {puedeBorrar ? (
-          <Button variant="ghost" className="tsk-borrar" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
+          {puedeBorrar && (
+          <Button variant="ghost" className="tsk-borrar modal-pie__izquierda" icon={<Trash2 />} onClick={() => { openConfirmGlobal({ message: t('tasks.confirmar_eliminar'), onConfirm: () => deleteTask(), danger: true }) }} disabled={deleting}>
             {deleting ? t('tasks.deleting') : t('common.delete')}
           </Button>
-          ) : <span />}
-          <div className="u-row-8">
-            <Button variant="secondary" onClick={cancelEdit}>{t('common.cancel')}</Button>
-            <Button icon={<Save />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
-              {saving ? t('common.saving') : t('tasks.save_changes')}
-            </Button>
-          </div>
-        </div>
+          )}
+          <Button variant="secondary" onClick={cancelEdit}>{t('common.cancel')}</Button>
+          <Button icon={<Save />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
+            {saving ? t('common.saving') : t('tasks.save_changes')}
+          </Button>
+        </PieDeModal>
         </>
       )}
 

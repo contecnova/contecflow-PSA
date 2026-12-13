@@ -97,6 +97,85 @@ valor entregado, despliegues y salud de la cuenta.
   - Comparativa anónima con clientes similares (mínimo de clientes para que sea anónima, configurable).
 - **Modo demostración para ventas:** con los datos de la demo de 10 años (fila 74).
 
+### 6. Centro de alertas (seguridad y avisos)
+
+**En el back:**
+- **Contenido de cada alerta:**
+  - tipo: `amenaza`, `vulnerabilidad`, `phishing`, `mantenimiento`, `novedad` o `buenas_practicas`;
+  - gravedad: `info`, `aviso` o `critica`;
+  - título y cuerpo en los 8 idiomas, con traducción asistida;
+  - pasos para el usuario y enlaces;
+  - vigencia desde/hasta y fuente (CVE, CERT, fabricante o equipo propio).
+- **Destinatarios:**
+  - todos los clientes o una lista de clientes;
+  - los clientes con un producto o despliegue afectado (`cliente_despliegues` del FDE y productos de la CMDB);
+  - un rol dentro del cliente;
+  - personas concretas.
+- **Circuito obligatorio:** borrador → revisión → **aprobación** → publicada → caducada o retirada. Va con el motor
+  de aprobaciones común, en un tipo nuevo, con SoD: quien redacta no aprueba. **Nada llega al portal sin aprobar.**
+- **Entrada automática opcional:** de fuentes de amenazas (CVE/NVD, CERT, fabricantes, configurables). Entran solo
+  como **borradores**, cruzadas con la CMDB de cada cliente para proponer destinatarios.
+
+**En el portal:**
+- **Dónde se ve:** banner si es crítica, campana (bandeja común `notifications`) y sección «Alertas» con las vigentes
+  y el historial.
+- **Acuse de cada usuario:** «leída» y, si se pide, «medida aplicada».
+- **Seguimiento en el back:** de lectura y aplicación por cliente y por persona, con reenvío a quien no la ha visto.
+
+### 7. Formación del portal (gestión en el back, por cliente y por usuario)
+
+- **Reutiliza** `Course`, `CourseEnrollment` y `Certification`, ampliados con destinatario cliente o usuario del
+  portal.
+- **Tipos de contenido:** curso, documento, presentación, vídeo, enlace, cuestionario y ruta (serie ordenada).
+  Cada uno lleva idioma, duración, nivel, etiquetas, versión y caducidad.
+- **Circuito de publicación con aprobación:** borrador → aprobado → publicado.
+- **Asignación en 4 niveles:**
+  1. todos los clientes;
+  2. un cliente;
+  3. un grupo o rol del cliente (p. ej. usuarios clave o administradores);
+  4. una persona.
+
+  Cada asignación es **recomendada u obligatoria**, con plazo.
+- **Reglas automáticas:**
+  - ruta de bienvenida al dar de alta un usuario del portal;
+  - curso asociado a una alerta (p. ej. phishing);
+  - formación de uso al crear un despliegue.
+- **Seguimiento:**
+  - avance por persona y por cliente;
+  - notas de cuestionarios;
+  - certificados emitidos y caducados;
+  - recordatorios.
+- **Informe por cliente:** sirve de evidencia para su auditor y alimenta la «adopción» del bloque 5.
+- **En el portal, «Mi formación»:**
+  - primero lo obligatorio con su plazo, después lo recomendado;
+  - visor integrado de documentos, presentaciones y vídeos con avance guardado;
+  - cuestionarios, certificados descargables y «Mis certificados».
+- **Responsable de formación del cliente:** ve el avance de su gente y puede pedir formación.
+- **Capacidades:**
+  - `portal.alertas.gestionar`, `portal.alertas.aprobar` y `formacion.gestionar`;
+  - en el cliente, el papel «responsable de formación».
+
+### Almacenamiento de contenidos (regla para todo el portal)
+
+**Todo fichero va por `app/services/s3_service.py`.** Eso incluye vídeos, presentaciones, documentos, adjuntos,
+informes ejecutivos, certificados y evidencias. Nunca se escribe directo a disco desde un servicio nuevo.
+- **Con S3 configurado** (`AWS_S3_*`, incluido `AWS_S3_ENDPOINT_URL` para MinIO u otro S3 compatible):
+  - todo va al bucket;
+  - la descarga y el *streaming* de vídeo se hacen con URL firmada y caducidad (`S3_URL_EXPIRATION_HOURS`), sin pasar
+    por la API.
+- **Sin S3:** respaldo local en `uploads/`, solo para pruebas y demo, con:
+  - límite de tamaño por fichero y por tipo, desde ajustes;
+  - **cuota total local** con aviso al llegar a un % configurable y rechazo con código de error al superarla, para
+    que el disco no se llene;
+  - aviso visible en Configuración de que se está en almacenamiento local.
+- **Paso a S3 en cuanto se pueda:**
+  - herramienta de migración idempotente (`scripts/migrar_almacen_a_s3.py` y opción en `setup`) que sube lo de
+    `uploads/` al bucket;
+  - verifica el *checksum*, actualiza las referencias y borra lo local solo tras verificar;
+  - reanudable y con informe.
+- **Demo:** ficheros pequeños generados (PDF y PPTX ligeros). Los vídeos van como enlaces o clips mínimos; nada de
+  binarios grandes.
+
 ## Demo
 
 La siembra de 10 años añade, para cada cliente de ejemplo:
@@ -105,7 +184,9 @@ La siembra de 10 años añade, para cada cliente de ejemplo:
 - facturas con cobros;
 - estado y mantenimientos;
 - votos;
-- cursos y adopción.
+- cursos y adopción;
+- alertas de 10 años (amenazas de cada época) con acuses;
+- catálogo de formación con asignaciones en los 4 niveles, avance y certificados por usuario del portal.
 
 ## Documentación
 

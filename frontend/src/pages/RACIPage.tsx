@@ -119,7 +119,6 @@ function AddEntryModal({ projectId, users, onClose, onSaved }: { projectId: IdTy
   const [form, setForm] = useState({ item_type: 'deliverable', item_label: '', user_id: '', role: 'R' })
 
   const camposB = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
   const { mutate: save, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: () => raciApi.guardar(projectId, {
@@ -135,28 +134,20 @@ function AddEntryModal({ projectId, users, onClose, onSaved }: { projectId: IdTy
 
   return (
     <div className="u-stack-14">
-      <div className="raci-grid">
-        <div className="ui-field">
-          <Select label={t('raci_ui.tipo')} placeholder={false} id={`${idCampo}-1`} value={form.item_type} onChange={onField('item_type')}>
-            {ITEM_TYPES.map(it => <option key={it.value} value={it.value}>{t(it.label)}</option>)}
-          </Select>{msgB('item_type')}
-        </div>
-        <div className="ui-field">
-          <Input label={traducir('raci.nombre_del_elemento')} id={`${idCampo}-4`} value={form.item_label} onChange={onField('item_label')} placeholder={traducir('raci.nombre_del_elemento')} />{msgB('item_label')}
-        </div>
+      <div className="ui-rejilla-campos">
+        <Select error={camposB.de('item_type')} label={t('raci_ui.tipo')} placeholder={false} id={`${idCampo}-1`} value={form.item_type} onChange={onField('item_type')}>
+          {ITEM_TYPES.map(it => <option key={it.value} value={it.value}>{t(it.label)}</option>)}
+        </Select>
+        <Input error={camposB.de('item_label')} label={traducir('raci.nombre_del_elemento')} id={`${idCampo}-4`} value={form.item_label} onChange={onField('item_label')} placeholder={traducir('raci.nombre_del_elemento')} />
       </div>
-      <div className="raci-grid-2">
-        <div className="ui-field">
-          <Select label={t('raci_ui.persona')} placeholder={false} id={`${idCampo}-2`} value={form.user_id} onChange={onField('user_id')}>
-            <option value="">{t('raci_ui.selecciona_persona')}</option>
-            {users.map(u => <option key={u.id} value={u.id}>{u.full_name}{(u.job_title || u.role) ? ` (${u.job_title || u.role})` : ''}</option>)}
-          </Select>{msgB('user_id')}
-        </div>
-        <div className="ui-field">
-          <Select label={t('raci_ui.rol_raci')} placeholder={false} id={`${idCampo}-3`} value={form.role} onChange={onField('role')}>
-            {Object.entries(ROLES_META).map(([k, v]) => <option key={k} value={k}>{k} — {t(v.label)}</option>)}
-          </Select>{msgB('role')}
-        </div>
+      <div className="ui-rejilla-campos">
+        <Select error={camposB.de('user_id')} label={t('raci_ui.persona')} placeholder={false} id={`${idCampo}-2`} value={form.user_id} onChange={onField('user_id')}>
+          <option value="">{t('raci_ui.selecciona_persona')}</option>
+          {users.map(u => <option key={u.id} value={u.id}>{u.full_name}{(u.job_title || u.role) ? ` (${u.job_title || u.role})` : ''}</option>)}
+        </Select>
+        <Select error={camposB.de('role')} label={t('raci_ui.rol_raci')} placeholder={false} id={`${idCampo}-3`} value={form.role} onChange={onField('role')}>
+          {Object.entries(ROLES_META).map(([k, v]) => <option key={k} value={k}>{k} — {t(v.label)}</option>)}
+        </Select>
       </div>
       <div className="u-actions-10">
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>

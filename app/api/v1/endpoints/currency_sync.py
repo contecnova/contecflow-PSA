@@ -1,4 +1,6 @@
 import logging
+from datetime import date
+from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
@@ -22,6 +24,9 @@ def sync_ecb_exchange_rates(
     # cola: 202 `{status: "queued"}` (un fallo queda en el log del worker, ya no
     # es un 502). Sin cola, como siempre.
     from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "SYNC", "exchange_rates", None, "BCE", new_values={"force": force})  # PENDIENTE 77
+    db.commit()
     result = encolar(sync_ecb_rates, force=force, _sesion=db)
     if result is EN_COLA:
         return respuesta_en_cola()
@@ -48,4 +53,48 @@ def sync_openexchangerates(
     if not result.get("ok"):
         logging.getLogger(__name__).warning("Sync OpenExchangeRates: %s", result.get("error"))
         raise error_http(502, "servicio_externo_fallo", servicio="OpenExchangeRates")
+    return APIResponse.ok(data=result)
+
+
+# ── PENDIENTE 77: Configuración → Divisas (docs/PRESUPUESTOS_Y_DIVISAS.md) ─────────────────────────
+
+@router.get("/currency/estado", summary="Estado de los tipos de cambio (última actualización, aviso de tipos antiguos)")
+def estado_de_divisas(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("divisas.usar")),
+):
+    from app.services.exchange_rate_service import estado
+    return APIResponse.ok(data=estado(db))
+
+
+@router.get("/currency/tipos", summary="Tabla de tipos de cambio con buscador y páginas")
+def tabla_de_tipos(
+    q: str = Query(default="", max_length=20),
+    pagina: int = Query(default=1, ge=1),
+    por_pagina: int = Query(default=50, ge=1, le=200),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("divisas.usar")),
+):
+    from app.services.exchange_rate_service import buscar
+    return APIResponse.ok(data=buscar(db, q, pagina, por_pagina))
+
+
+@router.post("/currency/cargar-historico", summary="Cargar el histórico del BCE (idempotente)")
+def cargar_historico(
+    desde: Optional[date] = Query(default=None, description="Primer día (vacío: EXCHANGE_RATES_HISTORY_FROM)"),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("divisas.administrar")),
+):
+    from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
+    from app.services.audit import audit_log
+    from app.services.exchange_rate_service import cargar_historico_bce
+    audit_log(db, current_user, "SYNC", "exchange_rates", None, "BCE histórico",
+              new_values={"desde": str(desde) if desde else None})
+    db.commit()
+    result = encolar(cargar_historico_bce, desde=str(desde) if desde else None, _sesion=db)
+    if result is EN_COLA:
+        return respuesta_en_cola()
+    if not result.get("ok"):
+        logging.getLogger(__name__).warning("Histórico BCE: %s", result.get("error"))
+        raise error_http(502, "servicio_externo_fallo", servicio="ECB")
     return APIResponse.ok(data=result)

@@ -24,6 +24,28 @@ import {
 } from './portal-client/portalClientContext'
 import { CambioDeContrasenaObligatorio } from './portal-client/CambioDeContrasenaObligatorio'
 import { PortalMisDatosRgpd } from './portal-client/PortalMisDatosRgpd'
+import { PortalValor } from './portal-client/PortalValor'
+import { PortalAprobaciones } from './portal-client/PortalAprobaciones'
+import { PortalFacturas } from './portal-client/PortalFacturas'
+import { PortalEstado } from './portal-client/PortalEstado'
+import { PortalProyectoEnVivo } from './portal-client/PortalProyectoEnVivo'
+import { PortalAsistenteCuenta } from './portal-client/PortalAsistenteCuenta'
+import { PortalVotaciones } from './portal-client/PortalVotaciones'
+import { CLAVES_PV, portalValorApi } from './portal-client/portalValorApi'
+// PENDIENTE 76, bloque 5 (docs/portal/PORTAL_SERVICIO.md): autoservicio, integraciones, cumplimiento, inicio guiado y marca.
+import { PortalAutoservicio } from './portal-client/PortalAutoservicio'
+import { PortalIntegraciones } from './portal-client/PortalIntegraciones'
+import { PortalCumplimiento } from './portal-client/PortalCumplimiento'
+import { PortalInicioGuiado } from './portal-client/PortalInicioGuiado'
+import { CLAVES_PS, conMarca, portalServicioApi } from './portal-client/portalServicioApi'
+// PENDIENTE 76, bloques 5-7: alertas, mi formación, documentación viva y reuniones.
+import { PortalAlertas } from './portal-client/PortalAlertas'
+import { PortalFormacion } from './portal-client/PortalFormacion'
+import { PortalDocumentacionViva } from './portal-client/PortalDocumentacionViva'
+import { PortalReuniones } from './portal-client/PortalReuniones'
+
+/** Secciones a las que lleva un enlace `?seccion=` (avisos y correos). */
+const SECCIONES_POR_ENLACE = new Set(['autoevaluaciones', 'valor', 'aprobaciones', 'invoices', 'estado', 'proyecto', 'votaciones', 'asistente_cuenta', 'autoservicio', 'integraciones', 'cumplimiento', 'alertas', 'formacion', 'documentacion', 'reuniones'])
 import {
   PortalShell, PortalPageHeader,
   PortalCard, PortalSection, PortalTabs,
@@ -70,7 +92,7 @@ interface PortalDashboardData {
 import { PortalDashboard } from './portal-client/PortalDashboard'
 import {
   PortalUAT, PortalFeatureRequests, PortalMessages,
-  PortalInvoices, PortalRoadmap, PortalDocuments, PortalWiki,
+  PortalRoadmap, PortalDocuments, PortalWiki,
 } from './portal-client/PortalAdvancedSections'
 import { PortalSupportDesk } from './portal-client/PortalSupportDesk'
 import { PortalSurveys } from './portal-client/PortalSurveys'
@@ -113,7 +135,9 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
   // Auditorías F5: `?seccion=autoevaluaciones` viene del correo de una autoevaluación asignada.
   const [section, setSection] = useState(() => {
     const q = new URLSearchParams(window.location.search)
-    return q.has('ticket') ? 'support' : q.get('seccion') === 'autoevaluaciones' ? 'autoevaluaciones' : 'dashboard'
+    // PENDIENTE 76: `?seccion=` de los avisos del portal de valor (informes, aprobaciones, facturas, votaciones…).
+    const seccion = q.get('seccion')
+    return q.has('ticket') ? 'support' : seccion && SECCIONES_POR_ENLACE.has(seccion) ? seccion : 'dashboard'
   })
   // F5 (gestor documental): documento que abre una cita de «Preguntar a la documentación» (Wiki → Documentos).
   const [docCitado, setDocCitado] = useState<string | null>(null)
@@ -124,6 +148,8 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
     queryFn: () => CLIENT_API.get('/portal/branding').then(r => r.data),
     enabled: !!client,
   })
+  // Marca blanca de la empresa proveedora (logotipo, nombre y color) cuando el cliente no tiene logotipo propio.
+  const { data: marca } = useQuery({ queryKey: CLAVES_PS.marca, queryFn: portalServicioApi.marca, enabled: !!client, staleTime: STALE_DEFAULT_MS })
 
   const { data: surveys = [] } = useQuery<PortalListItem[]>({
     queryKey: ['portal-surveys'],
@@ -163,6 +189,12 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
     enabled: !!client, staleTime: STALE_SHORT_MS,
   })
 
+  // PENDIENTE 76: aprobaciones pendientes de la empresa (bandeja del portal de valor).
+  const { data: aprobaciones = [] } = useQuery({
+    queryKey: CLAVES_PV.aprobaciones, queryFn: () => portalValorApi.aprobaciones(),
+    enabled: !!client, staleTime: STALE_SHORT_MS,
+  })
+
   const pendingSurveys = surveys.filter(s => s.status === 'pending').length
 
   const badges = {
@@ -173,6 +205,7 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
     uat:       uats.filter(u => ['pending', 'in_progress'].includes(String(u.status))).length,
     messages:  dash?.kpis?.unread_messages || 0,
     surveys:   pendingSurveys,
+    aprobaciones: aprobaciones.filter(a => a.estado === 'pendiente').length,
   }
 
   // WebSocket del portal, compartido (`usePortalEnVivo`, 17-11-2026: también lo
@@ -180,13 +213,13 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
   const avisosEnVivo = usePortalEnVivo(!!client, (msg) => {
     if (msg?.type !== 'portal_notifications') return
     for (const clave of ['portal-dashboard', 'portal-messages-client', 'portal-conversations-client', 'portal-sd-tickets',
-      'portal-invoices', 'portal-docs-client', 'portal-frs-client', 'portal-uat', 'portal-surveys', CLAVE_AVISOS_DEL_PORTAL]) {
+      'portal-invoices', 'portal-docs-client', 'portal-frs-client', 'portal-uat', 'portal-surveys', CLAVE_AVISOS_DEL_PORTAL, 'portal-valor', 'portal-servicio']) {
       qc.invalidateQueries({ queryKey: [clave] })
     }
   })
 
   return (
-    <PortalShell section={section} onSection={setSection} branding={branding} badges={badges} avisosEnVivo={avisosEnVivo}>
+    <PortalShell section={section} onSection={setSection} branding={conMarca(branding, marca)} badges={badges} avisosEnVivo={avisosEnVivo}>
       {pendingSurveys > 0 && section !== 'profile' && section !== 'surveys' && (
         <Pulsable className="pcl-btn-ghost"
           onClick={() => setSection('surveys')}
@@ -200,6 +233,7 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
         </Pulsable>
       )}
 
+      {section === 'dashboard'  && <PortalInicioGuiado onNavigate={setSection} />}
       {section === 'dashboard'  && <PortalDashboard onNavigate={setSection} />}
       {section === 'roadmap'    && <PortalRoadmap />}
       {section === 'uat'        && <PortalUAT />}
@@ -208,7 +242,20 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
       {section === 'messages'   && <PortalMessages />}
       {section === 'documents'  && <PortalDocuments resaltado={docCitado} />}
       {section === 'wiki'       && <PortalWiki onAbrirDocumento={id => { setDocCitado(id); setSection('documents') }} />}
-      {section === 'invoices'   && <PortalInvoices />}
+      {section === 'invoices'   && <PortalFacturas />}
+      {section === 'valor'      && <PortalValor onNavigate={setSection} />}
+      {section === 'aprobaciones' && <PortalAprobaciones />}
+      {section === 'estado'     && <PortalEstado />}
+      {section === 'proyecto'   && <PortalProyectoEnVivo />}
+      {section === 'asistente_cuenta' && <PortalAsistenteCuenta />}
+      {section === 'votaciones' && <PortalVotaciones />}
+      {section === 'autoservicio' && <PortalAutoservicio />}
+      {section === 'integraciones' && <PortalIntegraciones />}
+      {section === 'cumplimiento' && <PortalCumplimiento onNavigate={setSection} />}
+      {section === 'alertas'    && <PortalAlertas onNavigate={setSection} />}
+      {section === 'formacion'  && <PortalFormacion />}
+      {section === 'documentacion' && <PortalDocumentacionViva />}
+      {section === 'reuniones'  && <PortalReuniones />}
       {section === 'surveys'    && <PortalSurveys />}
       {section === 'autoevaluaciones' && <PortalAutoevaluaciones />}
       {section === 'notifications' && <PortalNotificaciones onSection={setSection} enVivo={avisosEnVivo} />}

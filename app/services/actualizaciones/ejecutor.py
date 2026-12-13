@@ -10,18 +10,22 @@ Corre fuera de la petición web: en el anfitrión (`setup.sh actualizar`, `setup
    con la lista publicada.
 3. `verificacion`: firma SSH del manifiesto contra los firmantes permitidos de la instalación, producto y versión
    del manifiesto, y SHA-256 del paquete igual al del manifiesto.
-4. `copia`: copia previa de la base (`scripts/copia_local.py` o `scripts/copia_docker.py`, las mismas de
+4. `parada`: para la aplicación (api, worker y beat en Docker; `setup dev stop` en local; o
+   `ACTUALIZACIONES_CMD_PARAR`) para que nadie escriba entre la copia y el final: sin esto, lo que se guardara durante
+   la actualización se perdería al volver atrás (13-12-2026).
+5. `copia`: copia previa de la base (`scripts/copia_local.py` o `scripts/copia_docker.py`, las mismas de
    `setup backup`) y de los ficheros que se van a cambiar o borrar.
-5. `instalacion`: sustituye el código por el del paquete (nunca toca `ACTUALIZACIONES_CONSERVAR`: `.env`, datos,
+6. `instalacion`: sustituye el código por el del paquete (nunca toca `ACTUALIZACIONES_CONSERVAR`: `.env`, datos,
    copias, entornos) y borra lo que la versión anterior traía y la nueva ya no.
-6. `migracion`: `scripts/migrar.py` de la versión nueva (en Docker lo ejecuta el servicio `migrate` al reiniciar).
-7. `reinicio`: local (`setup dev stop` + `setup dev start` en segundo plano) o Docker (`docker_stack.py reconstruir`).
-8. `salud`: `GET /health` hasta `ACTUALIZACIONES_SALUD_INTENTOS` veces.
+7. `migracion`: `scripts/migrar.py` de la versión nueva (en Docker lo ejecuta el servicio `migrate` al reiniciar).
+8. `reinicio`: local (`setup dev stop` + `setup dev start` en segundo plano) o Docker (`docker_stack.py reconstruir`).
+9. `salud`: `GET /health` hasta `ACTUALIZACIONES_SALUD_INTENTOS` veces.
 
 Si falla cualquier paso desde la copia, **vuelve atrás sola**: restaura los ficheros y la base de la copia previa,
-reinicia y comprueba la salud otra vez. Cada paso se apunta en un diario (`solicitudes/<id>/diario.jsonl`) que la
-aplicación lleva a la cadena de auditoría HMAC en cuanto vuelve a estar en marcha (si la base se restaura, lo escrito
-en ella durante la actualización se perdería; el diario no).
+reinicia y comprueba la salud otra vez. En Docker la base se restaura en una base NUEVA (borrar y crear), así
+no queda nada de lo que hubiera creado la migración de la versión nueva. Cada paso se apunta en un diario (`solicitudes/<id>/diario.jsonl`) que la
+aplicación lleva a la cadena de auditoría HMAC en cuanto vuelve a estar en marcha (con la aplicación parada desde antes de la
+copia, restaurar la base no pierde nada guardado por las personas).
 """
 from __future__ import annotations
 
@@ -48,7 +52,7 @@ from app.services.actualizaciones import versiones as ver
 
 INSTALADA = "instalada.json"
 ESTADOS_FINALES = ("completada", "revertida", "fallida", "fallida_sin_revertir")
-PASOS = ("orden", "descarga", "verificacion", "copia", "instalacion", "migracion", "reinicio", "salud")
+PASOS = ("orden", "descarga", "verificacion", "parada", "copia", "instalacion", "migracion", "reinicio", "salud")
 PASOS_DE_VUELTA = ("revertir_ficheros", "revertir_base", "revertir_reinicio", "revertir_salud")
 _CONTEXTO_HMAC = b"contecflow-actualizaciones-orden"
 CODIGO_SCRIPTS = Path(__file__).resolve().parents[3] / "scripts"
@@ -366,6 +370,25 @@ def migrar(ajustes: Mapping, raiz: Path) -> str:
     return _ejecutar(orden, raiz, aj.entero(ajustes, "ACTUALIZACIONES_PASO_TIMEOUT_S"), "migraciones")
 
 
+def _lanzador(raiz: Path) -> list[str]:
+    return ["cmd", "/c", str(Path(raiz) / "setup.bat")] if os.name == "nt" else [str(Path(raiz) / "setup.sh")]
+
+
+def parar_aplicacion(ajustes: Mapping, raiz: Path) -> str:
+    """Para lo que escribe en la base antes de la copia previa: así la copia es el último estado y volver atrás no
+    pierde nada. La base (postgres) sigue en marcha para la copia y las migraciones."""
+    timeout = aj.entero(ajustes, "ACTUALIZACIONES_PASO_TIMEOUT_S")
+    if ajustes.get("ACTUALIZACIONES_CMD_PARAR"):
+        return _ejecutar(_orden_de(str(ajustes["ACTUALIZACIONES_CMD_PARAR"])), raiz, timeout, "parar la aplicación")
+    if ajustes.get("ACTUALIZACIONES_MODO") == "docker":
+        compose = _modulo_de_copias("docker")._compose_base()
+        return _ejecutar([*compose, "--profile", "app", "stop", "api", "worker", "beat"], raiz, timeout,
+                         "parar api, worker y beat")
+    if ajustes.get("ACTUALIZACIONES_CMD_REINICIO"):
+        raise PasoFallido("hay orden de reinicio propia pero no ACTUALIZACIONES_CMD_PARAR: sin parar no se copia")
+    return _ejecutar([*_lanzador(raiz), "dev", "stop"], raiz, timeout, "parar los servicios")
+
+
 def reiniciar(ajustes: Mapping, raiz: Path, trabajo: Path) -> str:
     timeout = aj.entero(ajustes, "ACTUALIZACIONES_PASO_TIMEOUT_S")
     if ajustes.get("ACTUALIZACIONES_CMD_REINICIO"):
@@ -373,7 +396,7 @@ def reiniciar(ajustes: Mapping, raiz: Path, trabajo: Path) -> str:
     if ajustes.get("ACTUALIZACIONES_MODO") == "docker":
         return _ejecutar([sys.executable, str(Path(raiz) / "scripts" / "docker_stack.py"), "reconstruir"],
                          raiz, timeout, "reinicio del stack Docker")
-    lanzador = ["cmd", "/c", str(Path(raiz) / "setup.bat")] if os.name == "nt" else [str(Path(raiz) / "setup.sh")]
+    lanzador = _lanzador(raiz)
     _ejecutar([*lanzador, "dev", "stop"], raiz, timeout, "parar los servicios")
     registro = open(trabajo / "reinicio.log", "a", encoding="utf-8")  # noqa: SIM115 - lo hereda el proceso hijo
     opciones = {"creationflags": 0x00000008} if os.name == "nt" else {"start_new_session": True}
@@ -526,7 +549,12 @@ def aplicar(raiz: Path, ajustes: Mapping, orden: Mapping) -> dict:
 
     protegidos = _protegidos(ajustes, raiz, trabajo)
     anteriores = ficheros_anteriores(raiz, instalada)
+    parada = False
     try:
+        paso = "parada"
+        diario.apuntar(paso, "inicio")
+        parada = True  # aunque falle a medias, la vuelta atrás vuelve a arrancar la aplicación
+        diario.apuntar(paso, "ok", parar_aplicacion(ajustes, raiz))
         paso = "copia"
         diario.apuntar(paso, "inicio")
         tocados = sorted(r for r in set(anteriores) | set(nuevos) if not _es_protegido(r, protegidos))
@@ -546,7 +574,7 @@ def aplicar(raiz: Path, ajustes: Mapping, orden: Mapping) -> dict:
     except Exception as e:  # noqa: BLE001 - vuelta atrás automática
         logging.getLogger(__name__).warning("actualizar: paso %s fallido", paso, exc_info=True)
         diario.apuntar(paso, "fallo", str(e))
-        bien = _volver_atras(diario, ajustes, raiz, trabajo, copia) if copia.get("ficheros") else True
+        bien = _volver_atras(diario, ajustes, raiz, trabajo, copia) if parada else True
         return diario.terminar("revertida" if bien else "fallida_sin_revertir", paso=paso, motivo=str(e), **datos)
 
     historial = list(instalada.get("historial") or []) + [{"desde": instalada["version"], "hasta": destino,

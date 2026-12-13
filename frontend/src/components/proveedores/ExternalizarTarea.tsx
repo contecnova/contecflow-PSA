@@ -23,8 +23,11 @@ export interface ExternalizarTareaProps {
   nombreActual?: string | null
   onChange: (campo: 'supplier_id' | 'supplier_work_package_id', valor: string) => void
   idBase: string
+  /** @deprecated Se ignora (13-12-2026): los campos son los del kit. */
   claseEtiqueta?: string
+  /** @deprecated Se ignora (13-12-2026). */
   claseControl?: string
+  /** Mensaje de error de un campo (`campos.de`), en texto: lo pinta el campo del kit. */
   error?: (campo: string) => ReactNode
 }
 
@@ -40,26 +43,25 @@ export default function ExternalizarTarea({ projectId, supplierId, paqueteId, no
   if (!projectId || ((isError || proveedores.length === 0) && !supplierId)) return null
   const elegido = proveedores.find(p => p.id === supplierId)
   const paquetes = (elegido?.work_packages || []).filter(w => w.project_id === projectId)
+  // 13-12-2026 (PENDIENTE 73): los dos desplegables son campos del kit, hijos directos de la `ui-rejilla-campos` del
+  // formulario (a todo el ancho, ayuda en `hint` y error en `error`): antes iban en `<div className="u-col-full">` con
+  // la ayuda y el error escritos a mano y no compartían las filas de etiqueta, control y ayuda con los demás campos.
+  // Un proveedor que ya no está en la lista sale por su nombre (nunca por su id).
   return (
     <>
-      <div className="u-col-full">
-        <Select label={t('proveedores.externalizar_a')} placeholder={false} id={`${idBase}-prov`} aria-describedby={`${idBase}-prov-ayuda`} value={supplierId}
-          onChange={e => onChange('supplier_id', e.target.value)}>
-          <option value="">{t('proveedores.no_externalizada')}</option>
-          {proveedores.map(p => <option key={p.id} value={p.id}>{p.code ? `${p.code} — ${p.name}` : p.name}</option>)}
-          {supplierId && !elegido && <option value={supplierId}>{nombreActual || supplierId}</option>}
-        </Select>
-        <div id={`${idBase}-prov-ayuda`} className="u-text3-xs">{t('proveedores.externalizar_a_d')}</div>
-        {error?.('supplier_id')}
-      </div>
+      <Select className="ui-rejilla-campos__ancho" label={t('proveedores.externalizar_a')} placeholder={false} id={`${idBase}-prov`}
+        hint={t('proveedores.externalizar_a_d')} error={error?.('supplier_id')} value={supplierId}
+        onChange={e => onChange('supplier_id', e.target.value)}>
+        <option value="">{t('proveedores.no_externalizada')}</option>
+        {proveedores.map(p => <option key={p.id} value={p.id}>{p.code ? `${p.code} — ${p.name}` : p.name}</option>)}
+        {supplierId && !elegido && nombreActual && <option value={supplierId}>{nombreActual}</option>}
+      </Select>
       {supplierId && (
-        <div className="u-col-full">
-          <Select label={t('proveedores.paquete_de_trabajo')} placeholder={false} id={`${idBase}-paq`} value={paqueteId} onChange={e => onChange('supplier_work_package_id', e.target.value)}>
-            <option value="">{t('proveedores.sin_paquete')}</option>
-            {paquetes.map(w => <option key={w.id} value={w.id}>{w.title}</option>)}
-          </Select>
-          {error?.('supplier_work_package_id')}
-        </div>
+        <Select className="ui-rejilla-campos__ancho" label={t('proveedores.paquete_de_trabajo')} placeholder={false} id={`${idBase}-paq`}
+          error={error?.('supplier_work_package_id')} value={paqueteId} onChange={e => onChange('supplier_work_package_id', e.target.value)}>
+          <option value="">{t('proveedores.sin_paquete')}</option>
+          {paquetes.map(w => <option key={w.id} value={w.id}>{w.title}</option>)}
+        </Select>
       )}
     </>
   )

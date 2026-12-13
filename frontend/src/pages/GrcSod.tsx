@@ -75,30 +75,22 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
           {t('grc.sod_rule_desc1')} <strong className="u-text1">{t('grc.sod_rule_desc2')}</strong>. {t('grc.sod_rule_desc3')}
         </div>
 
-        <div className="grc-grid">
-          <div>
-            <Select label={t('grc.module_a')} placeholder={false} id={`${idCampo}-1`} value={form.module_a} onChange={e => { camposB.limpiar('module_a'); setForm(f => ({ ...f, module_a: e.target.value })) }}>
-              {MODULES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </Select>{msgB('module_a')}
-          </div>
-          <div>
-            <Select label={t('grc.action_a')} placeholder={false} id={`${idCampo}-2`} value={form.action_a} onChange={e => { camposB.limpiar('action_a'); setForm(f => ({ ...f, action_a: e.target.value })) }}>
-              {acciones.map(a => <option key={a} value={a}>{accionDe(t)(a)}</option>)}
-            </Select>{msgB('action_a')}
-          </div>
+        <div className="ui-rejilla-campos grc-grid">
+          <Select error={camposB.de('module_a')} label={t('grc.module_a')} placeholder={false} id={`${idCampo}-1`} value={form.module_a} onChange={e => { camposB.limpiar('module_a'); setForm(f => ({ ...f, module_a: e.target.value })) }}>
+            {MODULES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </Select>
+          <Select error={camposB.de('action_a')} label={t('grc.action_a')} placeholder={false} id={`${idCampo}-2`} value={form.action_a} onChange={e => { camposB.limpiar('action_a'); setForm(f => ({ ...f, action_a: e.target.value })) }}>
+            {acciones.map(a => <option key={a} value={a}>{accionDe(t)(a)}</option>)}
+          </Select>
         </div>
         <div className="grc-box">{traducir('grc.en_conflicto_con')}</div>
-        <div className="grc-grid-2">
-          <div>
-            <Select label={t('grc.module_b')} placeholder={false} id={`${idCampo}-3`} value={form.module_b} onChange={e => { camposB.limpiar('module_b'); setForm(f => ({ ...f, module_b: e.target.value })) }}>
-              {MODULES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
-            </Select>{msgB('module_b')}
-          </div>
-          <div>
-            <Select label={t('grc.action_b')} placeholder={false} id={`${idCampo}-4`} value={form.action_b} onChange={e => { camposB.limpiar('action_b'); setForm(f => ({ ...f, action_b: e.target.value })) }}>
-              {acciones.map(a => <option key={a} value={a}>{accionDe(t)(a)}</option>)}
-            </Select>{msgB('action_b')}
-          </div>
+        <div className="ui-rejilla-campos grc-grid-2">
+          <Select error={camposB.de('module_b')} label={t('grc.module_b')} placeholder={false} id={`${idCampo}-3`} value={form.module_b} onChange={e => { camposB.limpiar('module_b'); setForm(f => ({ ...f, module_b: e.target.value })) }}>
+            {MODULES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+          </Select>
+          <Select error={camposB.de('action_b')} label={t('grc.action_b')} placeholder={false} id={`${idCampo}-4`} value={form.action_b} onChange={e => { camposB.limpiar('action_b'); setForm(f => ({ ...f, action_b: e.target.value })) }}>
+            {acciones.map(a => <option key={a} value={a}>{accionDe(t)(a)}</option>)}
+          </Select>
         </div>
 
         <div className="ui-rejilla-campos">

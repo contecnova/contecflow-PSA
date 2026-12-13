@@ -54,17 +54,15 @@ export function ModalEditarContacto({ cid, contacto, onClose }: { cid: string; c
   return (
     <Modal open title={t('clicontactos.editar_contacto_titulo', { nombre: contacto.full_name })} onClose={onClose}>
       <form onSubmit={e => { e.preventDefault(); if (form.full_name.trim()) guardar(form) }}>
-        <div className="clpata-grid-1">
+        <div className="ui-rejilla-campos">
           {campo('full_name', `${t('clicontactos.nombre_contacto')} *`)}
           {campo('job_title', t('clicontactos.cargo_contacto'))}
           {campo('email', t('clicontactos.email_contacto'), 'email')}
           {campo('phone', t('clicontactos.telefono_contacto'))}
-          <div>
-            <Select label={t('clicontactos.rol')} placeholder={false} value={form.role} disabled={esPrincipal}
-              hint={esPrincipal ? t('clicontactos.rol_fijo_principal') : undefined} error={campos.de('role')}
-              onChange={e => { campos.limpiar('role'); setForm(f => ({ ...f, role: e.target.value })) }}
-              options={roles.map(r => ({ value: r.id, label: r.label }))} />
-          </div>
+          <Select label={t('clicontactos.rol')} placeholder={false} value={form.role} disabled={esPrincipal}
+            hint={esPrincipal ? t('clicontactos.rol_fijo_principal') : undefined} error={campos.de('role')}
+            onChange={e => { campos.limpiar('role'); setForm(f => ({ ...f, role: e.target.value })) }}
+            options={roles.map(r => ({ value: r.id, label: r.label }))} />
         </div>
         <div className="u-mb-16">
           <Textarea label={t('clicontactos.notas')} id={`${idCampo}-notes`} value={form.notes} aria-invalid={campos.de('notes') ? true : undefined} onChange={e => { campos.limpiar('notes'); setForm(f => ({ ...f, notes: e.target.value })) }} />

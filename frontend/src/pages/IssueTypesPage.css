@@ -1,11 +1,5 @@
 /* IssueTypesPage: estilos de la pagina. Solo tokens de index.css. */
 
-.ityp-grid {
-  display: grid;
-  grid-template-columns: 80px 1fr;
-  gap: var(--space-3);
-}
-
 .ityp-row {
   display: flex;
   gap: var(--space-2);

@@ -156,14 +156,15 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
           <option value="">{t('tasks.no_assignee')}</option>
           {users.map(u => <option key={u.id} value={u.id}>{u.full_name}</option>)}
         </Select>
-        <div className="ui-rejilla-campos__ancho">
+        <div className="ui-rejilla-campos__accion">
           <Button size="sm" variant="ghost" icon={<Brain />} onClick={analyzeWithAI} disabled={!form.title} loading={suggesting}>
+
             {t('tasks.ai_analyze')}
           </Button>
         </div>
         {/* Externalizar a un proveedor de outsourcing (excluyente con el asignado) */}
         <ExternalizarTarea projectId={form.project_id} supplierId={form.supplier_id} paqueteId={form.supplier_work_package_id}
-          onChange={asignar} idBase={idCampo} claseEtiqueta="tsk-label tsk-label--lg" claseControl="tsk-input tsk-input--lg" error={msg} />
+          onChange={asignar} idBase={idCampo} error={campos.de} />
         {/* Banner de sugerencia IA */}
         {(semSuggestion || semEffort) && !semSuggestion?.error && (
           <div className="tsk-ai tsk-ai--modal" role="status">

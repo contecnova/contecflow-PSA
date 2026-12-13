@@ -51,7 +51,13 @@ TIPOS = ("expense", "timesheet", "leave", "change_request", "invoice", "budget",
          "internal_charge",
          # BPM (migración 204, docs/BPM.md): tarea de servicio `action="approval"`
          # de un proceso (`app/services/bpmn_acciones.py`, entity_id = el paso).
-         "bpmn_step")
+         "bpmn_step",
+         # Portal de valor (PENDIENTE 76, migración 330): lo que aprueba el CLIENTE desde su portal
+         # (`app/services/portal_valor/aprobaciones.py`; paso con aprobador `cliente`, `externo.py`).
+         "portal_aprobacion",
+         # Portal, bloque 6 (PENDIENTE 76, migración 340): alerta para los clientes antes de publicarla
+         # (`app/services/portal_servicio/alertas.py`; SoD: quien la redacta o envía no la aprueba).
+         "portal_alerta")
 
 
 def abrir(db: Session, tipo: str, entidad_id: str, resumen: str, solicitante_id: str,
@@ -228,6 +234,16 @@ def _aplicar_factura(req, decision, aprobado, nota, actor, db) -> None:
         db.commit()
 
 
+def _aplicar_alerta_del_portal(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.portal_servicio.alertas import aplicar_decision as aplicar_alerta
+    aplicar_alerta(db, req, aprobado, nota, actor)
+
+
+def _aplicar_aprobacion_del_cliente(req, decision, aprobado, nota, actor, db) -> None:
+    from app.services.portal_valor.aprobaciones import aplicar_decision
+    aplicar_decision(db, req, aprobado, nota, actor)
+
+
 _APLICAR = {
     "expense": _aplicar_gasto,
     "timesheet": _aplicar_parte_de_horas,
@@ -246,6 +262,8 @@ _APLICAR = {
     "internal_charge": _aplicar_cargo_interno,
     "bpmn_step": _aplicar_paso_bpmn,
     "invoice": _aplicar_factura,
+    "portal_aprobacion": _aplicar_aprobacion_del_cliente,
+    "portal_alerta": _aplicar_alerta_del_portal,
 }
 
 
@@ -389,6 +407,10 @@ _ENTIDADES = {
     "internal_charge": ("app.models.clientes_internos", "InternalCharge",
                         lambda c: {"amount": _num(c.total), "currency": c.currency, "category": "internal_charge",
                                    "_solicitante": c.created_by}),
+    "portal_aprobacion": ("app.models.portal_valor", "AprobacionDelCliente",
+                          lambda a: {"amount": _num(a.importe), "currency": a.moneda, "category": a.tipo,
+                                     "project_id": a.project_id, "client_id": a.client_id,
+                                     "_solicitante": a.solicitado_por}),
     "supplier_statement": ("app.models.proveedores", "SupplierStatement",
                            lambda s: {"amount": _num(s.invoice_amount if s.invoice_amount is not None
                                                      else s.expected_amount), "currency": s.currency}),

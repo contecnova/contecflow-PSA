@@ -6,7 +6,7 @@ that work in conjunction with RBAC (role-based access control).
 """
 import re
 from datetime import datetime, timedelta
-from app.core.timeutil import utcnow
+from app.core.timeutil import as_utc, utcnow
 from typing import Dict, List, Any, Optional, Tuple
 from sqlalchemy.orm import Session
 from app.models.abac import ABACPolicy, UserAttribute, AttributeDefinition
@@ -283,12 +283,15 @@ class ABACEngine:
         if not policy.is_active:
             return False
 
-        now = current_time or utcnow()
+        # 13-12-2026: todo en UTC con zona. En PostgreSQL las columnas son `timestamptz` (llegan con zona) y `utcnow()`
+        # no la lleva: comparar reventaba (`can't compare offset-naive and offset-aware`) y `enforce_abac`, que falla
+        # cerrado, devolvía 403 «servicio no disponible» en TODA la app en cuanto una política tenía fechas.
+        now = as_utc(current_time or utcnow())
 
         # Check temporal constraints
-        if policy.starts_at and now < policy.starts_at:
+        if policy.starts_at and now < as_utc(policy.starts_at):
             return False
-        if policy.expires_at and now > policy.expires_at:
+        if policy.expires_at and now > as_utc(policy.expires_at):
             return False
 
         # Check subject users (if specified, user must be in list)
@@ -365,7 +368,7 @@ class ABACService:
         result = {}
         for attr in attrs:
             # Skip expired attributes
-            if attr.expires_at and attr.expires_at < now:
+            if attr.expires_at and as_utc(attr.expires_at) < as_utc(now):
                 continue
 
             # Aggregate multiple values for same attribute

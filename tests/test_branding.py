@@ -12,3 +12,12 @@ def test_update_branding_all_fields(client, admin_token, db):
     data = res.json()["data"]
     for k, v in payload.items():
         assert data[k] == v
+
+
+def test_variables_css_que_no_son_json_no_dan_500():
+    """13-12-2026: un `custom_css_vars` que no es un objeto JSON (texto de la demo) daba 500 en cada pantalla."""
+    from app.api.v1.endpoints.branding import _variables_css
+    assert _variables_css("Org brandings 1135") == {}
+    assert _variables_css("[1, 2]") == {}
+    assert _variables_css(None) == {}
+    assert _variables_css('{"--main-bg": "#fff"}') == {"--main-bg": "#fff"}

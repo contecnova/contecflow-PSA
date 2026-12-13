@@ -93,6 +93,7 @@ FUNCIONES_ENCOLABLES: frozenset[str] = frozenset({
     "app.services.portal_conversation_service.grabacion_en_servidor:transcribir_en_fondo",
     "app.services.collaboration._email_digest:run",
     "app.services.exchange_rate_service:sync_ecb_rates",
+    "app.services.exchange_rate_service:cargar_historico_bce",  # PENDIENTE 77: histórico del BCE (idempotente)
     "app.services.jira_service:empujar_tareas_a_jira",
     "app.services.notification_service:NotificationService.send_email",
     "app.services.notification_service:send_email_notification",
@@ -171,10 +172,24 @@ def enviar_tarea(nombre: str, args: list | tuple = (), kwargs: Optional[dict] = 
     return _celery().send_task(nombre, args=list(args), kwargs=kwargs or {}, **opciones)
 
 
+_SIN_COLA = False
+
+
+def ejecutar_sin_cola() -> None:
+    """Todo `encolar` de este proceso se ejecuta en el momento (13-12-2026).
+
+    Para procesos por lotes como la siembra de la demo: con `REDIS_URL` puesto
+    pero el Redis caído, cada `encolar` esperaba los reintentos del broker y la
+    siembra pasaba de 4 a más de 10 minutos o se quedaba parada.
+    """
+    global _SIN_COLA
+    _SIN_COLA = True
+
+
 def _hay_cola() -> bool:
     from app.core.config import settings
 
-    return bool(settings.REDIS_URL) and not en_pruebas()
+    return bool(settings.REDIS_URL) and not en_pruebas() and not _SIN_COLA
 
 
 class _EnCola:

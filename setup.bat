@@ -18,6 +18,7 @@ setlocal EnableDelayedExpansion
 ::   setup.bat restore ^<carpeta^> - restaura una copia (verifica integridad antes)
 ::   setup.bat prueba-recuperacion [^<carpeta^>] - prueba de recuperacion en entorno limpio (RTO/RPO, acta)
 ::   setup.bat pruebas-intrusion ^<url^> - ZAP y nuclei en Docker; informe para CAPA
+::   setup.bat migrar-almacen-s3 [--simular^|--sin-borrar^|--limite N] - ficheros locales (uploads) a S3/MinIO
 ::   setup.bat docker-clean - borra los volumenes regenerables (conserva PostgreSQL y S3)
 ::   setup.bat dev [install^|demo^|clean^|start^|stop^|update^|backup^|restore] - modo programador
 ::   setup.bat test-postgres / cobertura / lint-css - calidad a mano (ver README)
@@ -97,6 +98,7 @@ if /I "%CMD%"=="backup"        goto :docker_backup
 if /I "%CMD%"=="restore"       goto :docker_restore
 if /I "%CMD%"=="prueba-recuperacion" goto :docker_dr
 if /I "%CMD%"=="pruebas-intrusion" goto :docker_intrusion
+if /I "%CMD%"=="migrar-almacen-s3" goto :migrar_almacen_s3
 
 echo [ERROR] Opcion desconocida: %CMD%
 echo.
@@ -136,6 +138,7 @@ echo   setup.bat backup             -^> copia de la base y los ficheros en backu
 echo   setup.bat restore ^<carpeta^>  -^> verifica la copia, para la app y la restaura ^(pide confirmacion^)
 echo   setup.bat prueba-recuperacion [^<carpeta^>] -^> restaura en un entorno limpio, mide RTO/RPO y deja el acta
 echo   setup.bat pruebas-intrusion ^<url^> -^> ZAP y nuclei en Docker contra la instalacion; informe para CAPA
+echo   setup.bat migrar-almacen-s3 [--simular^|--sin-borrar^|--limite N] -^> ficheros locales a S3/MinIO ^(verifica SHA-256^)
 echo   setup.bat docker-clean       -^> borra los volumenes regenerables ^(conserva PostgreSQL y S3^)
 echo.
 echo Modo programador ^(API y web en el equipo con recarga en caliente; PostgreSQL y Redis en Docker^):
@@ -293,6 +296,15 @@ REM Pruebas de intrusion automaticas (PENDIENTE 54): ZAP y nuclei en Docker.
 call :docker_stack_python
 if errorlevel 1 goto :error
 "!DS_PY!" "%SCRIPT_DIR%\scripts\pruebas_intrusion.py" %ARG%
+set "DS_RC=!errorlevel!"
+endlocal & exit /b %DS_RC%
+
+REM PENDIENTE 76 (docs/ALMACENAMIENTO.md): uploads a S3/MinIO, idempotente y reanudable; borra lo local tras verificar.
+REM Con el stack arrancado corre dentro de contecflow-api (su volumen de ficheros).
+:migrar_almacen_s3
+call :docker_stack_python
+if errorlevel 1 goto :error
+"!DS_PY!" "%SCRIPT_DIR%\scripts\migrar_almacen_a_s3.py" %2 %3 %4 %5 %6
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 

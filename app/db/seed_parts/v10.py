@@ -28,7 +28,15 @@ def seed_v10():
     # Fetch the first active project
     project = db.query(Project).filter(Project.status == PS.active).first()
 
-    if project:
+    # 13-12-2026 (PENDIENTE 74): repetir la siembra no duplica (antes, cada `setup demo` sumaba 3 sprints,
+    # 6 gastos y 6 reglas, y la historia completaba después ejecuciones de las reglas repetidas).
+    ya_sprints = bool(project) and db.query(Sprint.id).filter(
+        Sprint.project_id == project.id, Sprint.name == "Sprint 1 — Setup y arquitectura").first() is not None
+    ya_gastos = db.query(Expense.id).filter(Expense.code == "EXP-0001",
+                                            Expense.description == "Vuelo Madrid-Barcelona cliente Acme").first() is not None
+    ya_reglas = db.query(AutomationRule.id).filter(AutomationRule.name == "Alerta presupuesto al 85%").first() is not None
+
+    if project and not ya_sprints:
         tasks = db.query(Task).filter(Task.project_id == project.id).limit(12).all()
 
         # ── SPRINTS ────────────────────────────────────────────────────────
@@ -84,7 +92,7 @@ def seed_v10():
         print("    ✓ 3 sprints creados")
 
     # ── EXPENSES ───────────────────────────────────────────────────────────
-    if project and luis and ana and sara:
+    if project and luis and ana and sara and not ya_gastos:
         expenses_data = [
             Expense(code="EXP-0001", user_id=luis.id, project_id=project.id,
                 category=ExpenseCategory.travel, description="Vuelo Madrid-Barcelona cliente Acme",
@@ -188,8 +196,9 @@ def seed_v10():
             run_count=0, created_by=admin.id if admin else None,
         ),
     ]
-    db.add_all(rules); db.flush()
-    print("    ✓ 6 reglas de automatización creadas")
+    if not ya_reglas:
+        db.add_all(rules); db.flush()
+        print("    ✓ 6 reglas de automatización creadas")
 
     db.commit()
     db.close()

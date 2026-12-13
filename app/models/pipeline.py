@@ -319,6 +319,9 @@ class Risk(Base):
     schedule_impact_days = Column(Integer, nullable=True)
 
     notes = Column(Text, nullable=True)
+    # PENDIENTE 76 (migración 330): el riesgo que ve el cliente en «Proyecto en vivo», en lenguaje de negocio.
+    visible_en_portal = Column(Boolean, nullable=False, default=False, server_default="0")
+    descripcion_cliente = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
     updated_at = Column(DateTime(timezone=True), onupdate=func.now())
 

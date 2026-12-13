@@ -23,14 +23,5 @@
   color: var(--danger);
 }
 
-/* Métrica, método, periodos y botón en una fila; los campos y el botón
-   alineados por abajo para que tengan la misma altura visual. */
-.bifopa-controles {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 110px auto;
-  gap: var(--space-3);
-  align-items: end;
-}
-@media (width <= 760px) {
-  .bifopa-controles { grid-template-columns: minmax(0, 1fr); }
-}
+/* 13-12-2026: métrica, método, periodos y botón van en `.ui-rejilla-campos` del kit (botón en `__accion`). */
+

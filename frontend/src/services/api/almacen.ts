@@ -20,6 +20,13 @@ export interface EstadoDeAlmacen {
   destino: IntegrationField[]; completo: boolean
   verificado_en: string | null; verificacion_ok: boolean | null; verificacion_detalle: string | null
   migraciones: MigracionDeAlmacen[]
+  /** Almacenamiento local de la plataforma (sin S3): uso, cuota y avisos (app/services/almacen_local.py `estado()`). */
+  local?: AlmacenLocal
+}
+
+export interface AlmacenLocal {
+  local: boolean; usado_mb: number; cuota_mb: number | null; pct: number | null; aviso_pct: number
+  aviso: boolean; lleno: boolean; limites_mb: Record<string, number>
 }
 
 export interface PruebaDeAlmacen { ok: boolean; codigo?: string; cifrado_aplicado?: string; pasos: { paso: string; ok: boolean; detalle?: string }[] }

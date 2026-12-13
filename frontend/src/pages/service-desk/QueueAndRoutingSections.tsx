@@ -499,7 +499,6 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
   })
 
   const camposB = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: (data: Record<string, unknown>): Promise<unknown> => isEdit
@@ -629,13 +628,9 @@ function NewRoutingRuleModal({ onClose, onSaved, rule }: { onClose: () => void; 
   return (
     <Modal open size="lg" title={isEdit ? t('queueandrouting.editar_regla', { name: rule.name }) : t('service_desk.routing_new_title')} onClose={onClose}>
       <div className="sdqr-modal-body">
-        <div className="sdqr-name-row">
-          <div>
-            <Input label={<>{t('service_desk.routing_name_lbl')}*</>} id={`${idCampo}-1`} value={form.name} onChange={e => { camposB.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} autoFocus />{msgB('name')}
-          </div>
-          <div>
-            <Input label={t('service_desk.routing_order_lbl')} id={`${idCampo}-2`} type="number" value={form.priority} onChange={e => { camposB.limpiar('priority'); setForm(f => ({ ...f, priority: e.target.value })) }} />{msgB('priority')}
-          </div>
+        <div className="ui-rejilla-campos">
+          <Input error={camposB.de('name')} label={<>{t('service_desk.routing_name_lbl')}*</>} id={`${idCampo}-1`} value={form.name} onChange={e => { camposB.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} autoFocus />
+          <Input error={camposB.de('priority')} label={t('service_desk.routing_order_lbl')} id={`${idCampo}-2`} type="number" value={form.priority} onChange={e => { camposB.limpiar('priority'); setForm(f => ({ ...f, priority: e.target.value })) }} />
         </div>
 
         <div className="sdqr-box">

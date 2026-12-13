@@ -115,6 +115,9 @@ class AlertEngine:
         generated += self._check_no_imputation()
         generated += self._check_deadline()
         generated += self._check_project_risk()
+        # PENDIENTE 75 (docs/FDE.md §3): cuentas FDE que pasan a rojo (servicio de salud de la cuenta).
+        from app.services.fde.salud import revisar_alertas as revisar_cuentas_fde
+        generated += revisar_cuentas_fde(self)
         return generated
 
     def _alert_exists(self, alert_type: AlertType, user_id=None, project_id=None, task_id=None) -> bool:
@@ -148,8 +151,9 @@ class AlertEngine:
 
     def _create_alert(self, alert_type, severity, title, description=None,
                       user_id=None, project_id=None, task_id=None,
-                      value=None, threshold=None):
-        dedup_key = f"{alert_type}:{user_id or ''}:{project_id or ''}:{task_id or ''}"[:200]
+                      value=None, threshold=None, dedup_key=None):
+        # PENDIENTE 75: `dedup_key` propia para situaciones sin proyecto ni tarea (la cuenta FDE de un cliente).
+        dedup_key = (dedup_key or f"{alert_type}:{user_id or ''}:{project_id or ''}:{task_id or ''}")[:200]
         from app.services.textos_guardados import por_clave_json
         t_clave, t_params = por_clave_json(title.clave, **title.params) if isinstance(title, _TextoPorClave) else (None, None)
         d_clave, d_params = (por_clave_json(description.clave, **description.params)
@@ -172,6 +176,7 @@ class AlertEngine:
             dedup_key=dedup_key,
         )
         self.db.add(alert)
+        return alert
 
     def _check_overload(self) -> int:
         today = timeutil.today()

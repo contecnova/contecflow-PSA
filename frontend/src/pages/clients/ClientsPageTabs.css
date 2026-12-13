@@ -74,16 +74,7 @@
   cursor: pointer;
   font-size: var(--text-md);
 }
-.clpata-grid-1 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-.clpata-row-4 {
-  display: flex;
-  align-items: flex-end;
-}
+
 .clpata-row-5 {
   display: flex;
   justify-content: space-between;
@@ -191,11 +182,6 @@
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1-5);
-}
-.clpata-grid-2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: var(--space-3);
 }
 .clpata-sp-1 {
   margin-right: var(--space-3);

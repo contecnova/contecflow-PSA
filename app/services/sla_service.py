@@ -718,10 +718,11 @@ def _params_del_sistema(t) -> dict | None:
 
 def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bool = False) -> dict:
     """Serialize a Ticket ORM object to a response dict."""
-    from app.services.textos_de_salida import texto
-    pri = ({**PRIORITY_LABELS[t.priority], "label": texto(f"ticket.prioridad.{t.priority}")} if t.priority in PRIORITY_LABELS
-           else {"label": t.priority, "color": "#7a8aaa"})
+    # 13-12-2026: `rotulo` y no `texto(f"...{t.priority}")`: recién creado, `t.priority` es el enum y su
+    # `format` daba la clave `ticket.prioridad.TicketPriority.p3_medium` (la clave salía en pantalla).
     from app.services.textos_de_salida import rotulo
+    pri = ({**PRIORITY_LABELS[t.priority], "label": rotulo("ticket.prioridad", t.priority)} if t.priority in PRIORITY_LABELS
+           else {"label": t.priority, "color": "#7a8aaa"})
     sta = {**STATUS_LABELS.get(t.status, {"color": "#7a8aaa"}), "label": rotulo("ticket.estado", t.status)}
     typ = {**TYPE_LABELS.get(t.ticket_type, {"icon": "📋"}), "label": rotulo("ticket.tipo", t.ticket_type)}
 

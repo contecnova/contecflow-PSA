@@ -57,6 +57,7 @@ def test_los_valores_por_defecto_son_los_documentados():
         "margen": (50, 30), "sprint_completitud": (80, 50), "sprint_velocidad": (85, 50),
         "aprobacion_riesgo_sla": (50, 80), "aprobacion_rechazo": (10, 25), "vencimiento": (30, 14),
         "riesgo": (50, 75), "salud_proyecto": (70, 45), "salud_cliente": (60, 40), "evm": (0.90, 0.85),
+        "salud_cuenta": (70, 45),  # PENDIENTE 75 (docs/FDE.md §3)
     }
     assert set(esperados) == set(u.METRICAS)
     for metrica, cortes in esperados.items():

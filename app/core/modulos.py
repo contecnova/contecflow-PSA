@@ -51,6 +51,9 @@ MODULOS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "alerts":        (("/api/v1/alerts",), ("/alerts",)),
     "exports":       (("/api/v1/pdf",), ("/exports",)),
     "settings":      (("/api/v1/settings", "/api/v1/advanced-config"), ("/settings",)),
+    # PENDIENTE 75 (docs/FDE.md): contecflow para FDE. PENDIENTE 76: la parte del equipo del portal de valor
+    # (`/portal-valor`, pestaña «Portal del cliente» de FDE) usa `fde.trabajo` y se cierra con el módulo.
+    "fde":           (("/api/v1/fde", "/api/v1/portal-valor"), ("/fde",)),
 }
 
 #: Lecturas que la propia aplicacion necesita para arrancar, aunque el modulo

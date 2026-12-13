@@ -128,7 +128,7 @@ export function TemplatesTab() {
           <div className="u-stack-14">
             <Input label={traducir('proyectos_ui.nombre_req')} id={`${idCampo}-nombre`} value={newTpl.name} onChange={e => setNewTpl(f=>({...f,name:e.target.value}))} placeholder={traducir('projects.nombre_de_la_plantilla')} aria-label={traducir('projects.nombre_de_la_plantilla')} />
             <Textarea label={traducir('projects.label_description')} id={`${idCampo}-5`} value={newTpl.description||''} onChange={e => setNewTpl(f=>({...f,description:e.target.value}))} rows={2} />
-            <div className="prj-grid-5">
+            <div className="ui-rejilla-campos">
               <Select label={traducir('proyectos_ui.col_tipo')} placeholder={false} id={`${idCampo}-6`} value={newTpl.project_type} onChange={e => setNewTpl(f=>({...f,project_type:e.target.value}))}>
                   {['consulting','development','maintenance','rd','internal'].map(t => <option key={t} value={t}>{t}</option>)}
                 </Select>

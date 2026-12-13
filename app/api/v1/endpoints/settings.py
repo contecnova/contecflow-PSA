@@ -73,7 +73,8 @@ def put_app_translations(payload: dict, db: Session = Depends(get_db), current_u
 @router.get("/menu-default/mine", summary="Menú lateral por defecto de mi rol (orden y pestañas ocultas)")
 def get_my_menu_default(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     from app.services.settings_service import menu_por_defecto as _menu
-    return APIResponse.ok(data=_menu.del_rol(db, current_user.organization_id, current_user.role))
+    return APIResponse.ok(data=_menu.del_rol(db, current_user.organization_id, current_user.role,
+                                             _menu.nombre_del_rol_personalizado(db, current_user)))
 
 
 @router.get("/menu-default", summary="Menú lateral por defecto de cada rol de la empresa (admin)")

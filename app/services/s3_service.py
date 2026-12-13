@@ -4,6 +4,9 @@ Document storage service.
 Uses AWS S3 when credentials are configured (AWS_ACCESS_KEY + AWS_SECRET_KEY),
 otherwise falls back to local disk storage under ``<project_root>/uploads/``.
 
+PENDIENTE 76 (docs/ALMACENAMIENTO.md §local): el respaldo local es solo para pruebas y demo, con límite por tipo
+de fichero y cuota total (`app/services/almacen_local.py`); `scripts/migrar_almacen_a_s3.py` lo pasa al bucket.
+
 Both backends expose the same interface so the rest of the codebase never
 needs to know which backend is active.
 """
@@ -72,6 +75,9 @@ class LocalFileStorage:
         content_type: str = "application/octet-stream",
         organization_id: Optional[str] = None,
     ) -> Tuple[str, int]:
+        # PENDIENTE 76 (docs/ALMACENAMIENTO.md §local): el respaldo local tiene límite por tipo y cuota total.
+        from app.services import almacen_local
+        almacen_local.comprobar(len(file_content), file_name)
         # Key mirrors the S3 path convention so switching backends is painless
         relative_key = clave_de_documento(file_name, document_id, version_num, organization_id)
         raiz = _LOCAL_UPLOAD_ROOT.resolve()
@@ -83,6 +89,7 @@ class LocalFileStorage:
         from app.services.cifrado.sobres import cifrar_bytes
         with open(full_path, "xb") as destino:   # 29-11-2026: nunca pisa un fichero existente
             destino.write(cifrar_bytes(organization_id, file_content))
+        almacen_local.sumar(len(file_content))
         logger.info(f"File saved locally: {full_path}")
         return relative_key, len(file_content)
 
@@ -123,6 +130,8 @@ class LocalFileStorage:
 
     def put_bytes(self, file_key: str, contenido: bytes, content_type: str = "application/octet-stream") -> int:
         """Escribe `contenido` en esa clave exacta (PENDIENTE 52: la migración entre destinos conserva la clave)."""
+        from app.services import almacen_local   # PENDIENTE 76: límite por tipo y cuota total
+        almacen_local.comprobar(len(contenido), file_key)
         raiz = _LOCAL_UPLOAD_ROOT.resolve()
         ruta = (raiz / file_key).resolve()
         if not ruta.is_relative_to(raiz):
@@ -131,6 +140,7 @@ class LocalFileStorage:
         # PENDIENTE 54: lo que llega de otro destino se guarda cifrado con la clave de la empresa de la clave.
         from app.services.cifrado.sobres import cifrar_bytes
         ruta.write_bytes(cifrar_bytes(empresa_de_la_clave(file_key), contenido))
+        almacen_local.sumar(len(contenido))
         return len(contenido)
 
 

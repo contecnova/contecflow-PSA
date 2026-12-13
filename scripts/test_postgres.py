@@ -32,6 +32,11 @@ Este script les da una de usar y tirar, sin tocar nada del usuario:
    repartidas entre workers se pisarían.
 5. Para y borra el contenedor al terminar, también si algo falla o con Ctrl+C.
 
+`--con-siembra-demo` (13-12-2026, PENDIENTE 74) crea además `contecflow_demo`, la migra y ejecuta la
+siembra de demostración completa (`python -m app.db.seed`, con la historia de 10 años) y pasa
+`SIEMBRA_DEMO_URL` a `tests/test_siembra_historia_postgres.py` (ninguna tabla con menos de 10 filas).
+Tarda lo que la siembra (ver README, «Datos de demostración»).
+
 `--sin-migrar` se salta el paso de Alembic (unos 2 min) cuando no se van a
 correr las pruebas de RLS. `--imagen` cambia la imagen (debe traer pgvector).
 
@@ -53,6 +58,7 @@ IMAGEN = "pgvector/pgvector:pg16"
 ROL_APP = "contecflow_app_test"
 BASE_RLS = "contecflow_rls"
 BASE_KB = "contecflow_kb"
+BASE_DEMO = "contecflow_demo"
 PYTEST_POR_DEFECTO = ["tests/", "-n", "auto", "--dist", "loadfile", "--tb=short"]
 
 
@@ -169,6 +175,28 @@ def preparar_bases(servidor: str, *, migrar: bool) -> dict[str, str]:
     return variables
 
 
+def preparar_demo(servidor: str) -> dict[str, str]:
+    """Base aparte con la siembra de demostración completa (migrar + `python -m app.db.seed`)."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.engine import make_url
+
+    base = make_url(servidor)
+    admin = create_engine(base.set(database="postgres"), isolation_level="AUTOCOMMIT")
+    with admin.connect() as c:
+        c.exec_driver_sql(f'CREATE DATABASE "{BASE_DEMO}"')
+    admin.dispose()
+    url = base.set(database=BASE_DEMO).render_as_string(hide_password=False)
+    for paso in (["-m", "alembic", "upgrade", "head"], ["-m", "app.db.seed"]):
+        t0 = time.monotonic()
+        print(f"[test-postgres] demo: python {' '.join(paso)}...", flush=True)
+        r = subprocess.run([sys.executable, *paso], cwd=RAIZ, env=_entorno_app(url),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if r.returncode != 0:
+            raise RuntimeError(f"{' '.join(paso)} falló:\n{r.stdout[-3000:]}\n{r.stderr[-3000:]}")
+        print(f"[test-postgres] demo: hecho en {time.monotonic() - t0:.0f} s", flush=True)
+    return {"SIEMBRA_DEMO_URL": url}
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(
         allow_abbrev=False,  # que una opción de pytest no se tome por abreviatura de las nuestras
@@ -176,6 +204,8 @@ def main(argv: list[str] | None = None) -> int:
         epilog="Lo que no reconoce se pasa a pytest. Sin nada: " + " ".join(PYTEST_POR_DEFECTO),
     )
     p.add_argument("--sin-migrar", action="store_true", help="no migra la base de RLS (sus pruebas se saltan)")
+    p.add_argument("--con-siembra-demo", action="store_true",
+                   help="crea y siembra una base demo completa para tests/test_siembra_historia_postgres.py")
     p.add_argument("--imagen", default=os.environ.get("CONTECFLOW_TEST_PG_IMAGE", IMAGEN),
                    help=f"imagen de PostgreSQL con pgvector (por defecto {IMAGEN})")
     a, resto = p.parse_known_args(argv)
@@ -210,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             esperar_postgres(servidor)
             variables = preparar_bases(servidor, migrar=not a.sin_migrar)
+            if a.con_siembra_demo:
+                variables.update(preparar_demo(servidor))
         except Exception as exc:  # noqa: BLE001
             print(f"[test-postgres] ERROR preparando la base: {exc}", file=sys.stderr)
             return 3

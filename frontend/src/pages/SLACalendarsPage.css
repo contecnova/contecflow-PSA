@@ -52,15 +52,6 @@ fieldset.slac-days legend { padding: 0; }
 }
 
 /* Festivos */
-.slac-add {
-  display: grid;
-  grid-template-columns: 1fr 1fr auto;
-  gap: var(--space-2);
-  align-items: flex-end;
-}
-@media (width <= 520px) {
-  .slac-add { grid-template-columns: 1fr; }
-}
 .slac-list {
   max-height: 200px;
   overflow-y: auto;
