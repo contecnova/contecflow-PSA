@@ -950,6 +950,7 @@ Sin procesos de negocio nuevos ni cambiados. Detalle en [RENDIMIENTO.md](RENDIMI
 | Particiones de `security_events` y `ai_usage_logs` (372) | la retención borra particiones enteras vencidas, respetando el bloqueo legal | dentro de `aplicar_retencion` (02:55) |
 | Mantenimiento de la base (374) | reindexado sin bloqueo y aviso de crecimiento en «Estado del sistema» | semanal (`mantenimiento_reindexar`, domingo 04:30 por defecto); superadmin |
 | Auditoría inmutable en bases nuevas | el setup instala los disparadores de `audit_logs` si faltan | `setup` (instalación y actualización) |
+| Estadísticas de consultas (PENDIENTE 13, 14-12-2026) | el setup activa `pg_stat_statements` en cada arranque; `make consultas-lentas` lee con el rol propietario y tapa los valores; sin cambio en ningún proceso de negocio | `setup` (cada arranque); superadmin a petición |
 | Demo de 10 años (74) | `setup demo` siembra datos de todos los módulos; no toca instalaciones reales | a petición |
 | Rentabilidad de la cartera y panel de finanzas (14-12-2026) | mismas cifras, con un número fijo de consultas (antes ~6 por proyecto) | a petición |
 | Export de imputaciones (14-12-2026) | mismo fichero, ahora con un número fijo de consultas (antes tres por fila) | a petición, desde Exportaciones |
