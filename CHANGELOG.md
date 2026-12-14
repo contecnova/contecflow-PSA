@@ -4,6 +4,22 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Pila de observabilidad verificada en Docker (PENDIENTE 13 y 47)
+
+- **Setup**: cada arranque asegura `pg_stat_statements` como ya hacía con pgvector. La pila se encontró con la
+  librería precargada y SIN la extensión (la migración 265 la crea una sola vez y, si falla, solo deja un aviso):
+  el exportador no publicaba `pg_stat_statements_*`, los paneles de consultas lentas salían vacíos y
+  `make consultas-lentas` no servía, sin que nada lo dijera.
+- `make consultas-lentas`: lee con el rol propietario (`DATABASE_MIGRATIONS_URL`) si existe; con el de la aplicación
+  las consultas de los demás roles salían como `<insufficient privilege>`. Y **tapa los literales** (`?`): PostgreSQL
+  no garantiza normalizarlos y se vio una entrada con los valores a la vista. Test:
+  `tests/test_consultas_lentas_tapa_literales.py`.
+- Verificado con la pila levantada por `setup.bat start`: 9/9 objetivos de Prometheus `up`, 26/26 reglas sanas (con
+  `ConsultasEnBucle`), `contecflow_http_db_queries` con tráfico real (6–12 consultas por petición en `/auth/me`,
+  `/projects`, `/users`, `/clients`, `/tasks`, `/notifications`), Grafana con sus 6 paneles y la consulta del p95
+  por ruta respondiendo, Alertmanager recibiendo alertas de Prometheus y leído desde Grafana.
+- `pytest -m red_publica`: 4/4 contra BCE, NVD, OSV, EPSS y KEV reales.
+
 ## 14-12-2026 — Rentabilidad de la cartera sin consultas por proyecto
 
 - `GET /profitability/summary`, `/profitability/projects` y la tesela de ingresos y costes del panel de finanzas: el

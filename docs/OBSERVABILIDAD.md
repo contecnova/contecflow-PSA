@@ -93,9 +93,14 @@ ops/grafana/generar_dashboards.py       cómo se escriben los JSON (regenerar tr
   por contenedor o no arrancan. Si falla, `setup docker` avisa y el resto sigue;
   los paneles de contenedores quedan vacíos y la alerta informativa
   `ObjetivoDeMetricasCaido` lo señala.
-- **No verificado en esta máquina**: la pila de observabilidad se validó con
-  `docker compose config` (sintaxis y perfiles); no se ha levantado aquí porque
-  Docker Desktop estaba parado.
+- **Verificado en Docker Desktop (14-12-2026)** con `setup.bat start`: los 9 objetivos
+  de Prometheus `up` (cAdvisor y node-exporter incluidos), 26/26 reglas sanas,
+  Grafana con sus paneles y Alertmanager recibiendo las alertas. La comprobación de
+  salud del origen de datos Alertmanager en Grafana dice «Plugin unavailable»: ese
+  tipo no tiene comprobación en el servidor; su proxy responde (`ready`).
+- Grafana tiene la autenticación básica desactivada (`GF_AUTH_BASIC_ENABLED=false`):
+  para la API, entrar por `POST /login` (sesión), no con usuario y contraseña en
+  la cabecera.
 
 ## 4. Métricas
 
@@ -218,7 +223,7 @@ Tres capas que miran lo mismo, de más barata a más cara:
    Grafana · Plataforma y la alerta `ConsultasEnBucle`.
 3. **En la base**: `pg_stat_statements` (lo carga `docker-compose.yml`; extensión en la migración 265). El exportador
    lo publica (`--collector.stat_statements`) y `make consultas-lentas` (`scripts/consultas_lentas.py`; `--orden
-   media|llamadas`, `--reiniciar`) saca el texto normalizado de las consultas, sin valores. Con una base que ya
+   media|llamadas`, `--reiniciar`) saca el texto de las consultas con los valores tapados (`?`; PostgreSQL no garantiza normalizarlos) y lee con el rol propietario (`DATABASE_MIGRATIONS_URL`) si existe. El setup asegura la extensión en cada arranque. Con una base que ya
    existía, el cambio de `command` de postgres entra al recrear el contenedor (`setup update` o `docker compose up -d`).
 
 ## 7. Alertas

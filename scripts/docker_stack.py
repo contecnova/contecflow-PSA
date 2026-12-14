@@ -489,6 +489,15 @@ def preparar_base(env: "Env") -> None:
             aviso("pgvector disponible pero no se pudo activar: " + a.stderr.strip()[:200])
     else:
         aviso("La imagen de la base no trae pgvector: el índice de documentos buscará por texto completo")
+    # 14-12-2026 (PENDIENTE 13): la migración 265 crea `pg_stat_statements` una sola vez y, si falla, solo
+    # deja un NOTICE. Al verificar la pila se encontró una base CON la librería precargada y SIN la extensión:
+    # el exportador no daba `pg_stat_statements_*`, los paneles de Grafana salían vacíos y `make
+    # consultas-lentas` no funcionaba, sin que nada lo dijera. Como pgvector, se asegura en cada arranque.
+    e = _psql(env, "CREATE EXTENSION IF NOT EXISTS pg_stat_statements")
+    if e.returncode == 0:
+        ok("pg_stat_statements activo (consultas lentas y paneles de rendimiento)")
+    else:
+        aviso("pg_stat_statements no se pudo activar (sin consultas lentas en Grafana): " + e.stderr.strip()[:200])
 
 
 CERTIFICADOS_DEL_EQUIPO = RAIZ / "deploy" / "ca" / "equipo.pem"

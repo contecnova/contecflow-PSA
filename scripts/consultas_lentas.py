@@ -1,8 +1,14 @@
 """Las consultas SQL que más tiempo se llevan (PENDIENTE 13, 04-12-2026).
 
 Lee `pg_stat_statements` de la base del `.env` (PostgreSQL con `shared_preload_libraries=pg_stat_statements`, como
-en docker-compose.yml) y saca las N con más tiempo total, con llamadas, media y filas. El texto sale normalizado
-por PostgreSQL (los valores son `$1`, `$2`…): no muestra datos de nadie.
+en docker-compose.yml) y saca las N con más tiempo total, con llamadas, media y filas.
+
+14-12-2026 (verificación de la pila, PENDIENTE 13):
+- Lee con el rol PROPIETARIO (`DATABASE_MIGRATIONS_URL`) si el `.env` lo tiene. Con el de la aplicación, las
+  consultas de los demás roles (migraciones, analítica) salían como `<insufficient privilege>`.
+- Los literales se TAPAN aquí (`?`). PostgreSQL normaliza casi siempre (`$1`, `$2`…), pero no lo garantiza: si la
+  entrada se recicla entre el análisis y la ejecución guarda el texto tal cual. Se vio una entrada de 3 792
+  llamadas con los valores a la vista. Ninguna cadena ni número del texto sale por pantalla.
 
     python scripts/consultas_lentas.py [--n 20] [--orden total|media|llamadas] [--reiniciar]
     make consultas-lentas
@@ -12,6 +18,7 @@ por PostgreSQL (los valores son `$1`, `$2`…): no muestra datos de nadie.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -19,6 +26,15 @@ RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
 
 ORDEN = {"total": "total_exec_time", "media": "mean_exec_time", "llamadas": "calls"}
+
+# Cadenas SQL ('...' con '' dentro, también E'...') y números sueltos; los `$1` de PostgreSQL se quedan.
+_CADENA = re.compile(r"[Ee]?'(?:[^']|'')*'")
+_NUMERO = re.compile(r"(?<![\w$.])-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?\b")
+
+
+def tapar_literales(sql: str) -> str:
+    """El texto de la consulta sin ningún valor: cadenas y números pasan a `?`."""
+    return _NUMERO.sub("?", _CADENA.sub("?", sql))
 
 
 def main(argv=None) -> int:
@@ -31,7 +47,7 @@ def main(argv=None) -> int:
     import sqlalchemy as sa
 
     from app.core.config import settings
-    url = settings.DATABASE_URL
+    url = getattr(settings, "DATABASE_MIGRATIONS_URL", None) or settings.DATABASE_URL
     if not url.startswith("postgresql"):
         print("Solo con PostgreSQL (la base del .env es otra).")
         return 1
@@ -55,7 +71,7 @@ def main(argv=None) -> int:
         motor.dispose()
     print(f"{'llamadas':>10} {'total s':>10} {'media ms':>10} {'filas':>10}  consulta")
     for calls, total, media, filas_, consulta in filas:
-        texto = " ".join(str(consulta).split())[:160]
+        texto = tapar_literales(" ".join(str(consulta).split()))[:160]
         print(f"{calls:>10} {total / 1000:>10.1f} {media:>10.2f} {filas_:>10}  {texto}")
     return 0
 

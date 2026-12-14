@@ -52,6 +52,8 @@ def test_base_nueva_con_version_igual_no_reindexa_y_activa_pgvector(monkeypatch)
     ejecutadas = _preparar(monkeypatch, estado)
     assert not any(s.startswith("REINDEX DATABASE") for s in ejecutadas)
     assert "CREATE EXTENSION IF NOT EXISTS vector" in ejecutadas
+    # 14-12-2026 (PENDIENTE 13): una base sin la extensión dejaba vacíos los paneles de consultas lentas.
+    assert "CREATE EXTENSION IF NOT EXISTS pg_stat_statements" in ejecutadas
 
 
 def test_cambio_de_glibc_con_version_guardada_reindexa_y_refresca(monkeypatch):

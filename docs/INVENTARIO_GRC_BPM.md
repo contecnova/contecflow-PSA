@@ -159,6 +159,14 @@ Límite conocido (decisión, no olvido): el texto libre escrito por la persona (
 seudonimizado con la ficha; se tachan solo las copias exactas de su correo y su nombre. Es lo que ya hacía la
 supresión.
 
+**Estadísticas de consultas (PENDIENTE 13, 14-12-2026).** `pg_stat_statements` guarda el texto de cada consulta y
+PostgreSQL no garantiza quitarle los valores (se vio una entrada con ellos a la vista). `make consultas-lentas` los
+tapa antes de enseñarlos (`tests/test_consultas_lentas_tapa_literales.py`); el exportador de Prometheus solo publica
+`queryid` y tiempos, nunca el texto. Privilegios: la herramienta lee con el rol propietario
+(`DATABASE_MIGRATIONS_URL`), que es de administración y vive solo en el `.env` local; la aplicación no gana permisos.
+Retención: las estadísticas viven en memoria de PostgreSQL (tope `pg_stat_statements.max=5000`, se pierden al
+reiniciar; `--reiniciar` las borra).
+
 ## 5. Retención y bloqueo legal
 
 - `collaboration_messages` (por mensaje, autor o conversación): la retención del chat ya miraba los bloqueos de esa
