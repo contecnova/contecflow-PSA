@@ -76,40 +76,42 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
                 const hecha = a.is_created || !!a.task_id
                 return (
                   <li key={a.id} className="reu-accion">
-                    <div className="u-flex1-min0">
-                      <div className="reu-accion__texto">{a.description}</div>
-                      {gestor && !hecha ? (
-                        <div className="reu-accion__edicion">
-                          <UserSelect value={a.assignee_id ?? ''} placeholder={a.assignee_name || t('reuniones.acciones.sin_responsable')}
-                            onChange={id => editar.mutate({ aid: a.id, assignee_id: id || null })} />
-                          <Input aria-label={t('reuniones.acciones.fecha')} type="date" value={a.due_date ?? ''}
-                            onChange={e => editar.mutate({ aid: a.id, due_date: e.target.value || null })} />
-                          {a.due_date_text && !a.due_date && <span className="u-text3-xs">{t('reuniones.acciones.dicho', { texto: a.due_date_text })}</span>}
-                        </div>
-                      ) : (
-                        <div className="reu-accion__meta">
-                          {a.assignee_name && <span className="reu-meta"><User size={14} aria-hidden />{a.assignee_name}</span>}
-                          {(a.due_date || a.due_date_text) && (
-                            <span className="reu-meta"><CalendarDays size={14} aria-hidden />{a.due_date ? fmtDate(a.due_date) : a.due_date_text}</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="reu-accion__botones">
-                      {hecha && <StatusBadge kind="success" caps={false}><CheckCircle2 size={12} aria-hidden /> {t('reuniones.acciones.tarea')}</StatusBadge>}
-                      {a.ticket_id && <StatusBadge kind="info" caps={false}><Ticket size={12} aria-hidden /> {t('reuniones.acciones.ticket')}</StatusBadge>}
-                      {gestor && !hecha && (
-                        <Button size="sm" variant="secondary" icon={<ListPlus />} loading={tarea.isPending && tarea.variables === a.id}
-                          onClick={() => tarea.mutate(a.id)}>
-                          {t('reuniones.acciones.crear_tarea')}
-                        </Button>
-                      )}
-                      {gestor && !a.ticket_id && (
-                        <Button size="sm" variant="ghost" icon={<Ticket />} loading={ticket.isPending && ticket.variables === a.id}
-                          onClick={() => ticket.mutate(a.id)}>
-                          {t('reuniones.acciones.crear_ticket')}
-                        </Button>
-                      )}
+                    <div className="reu-accion__texto">{a.description}</div>
+                    <div className="reu-accion__fila">
+                      <div className="u-flex1-min0">
+                        {gestor && !hecha ? (
+                          <div className="reu-accion__edicion">
+                            <UserSelect value={a.assignee_id ?? ''} placeholder={a.assignee_name || t('reuniones.acciones.sin_responsable')}
+                              onChange={id => editar.mutate({ aid: a.id, assignee_id: id || null })} />
+                            <Input aria-label={t('reuniones.acciones.fecha')} type="date" value={a.due_date ?? ''}
+                              onChange={e => editar.mutate({ aid: a.id, due_date: e.target.value || null })} />
+                            {a.due_date_text && !a.due_date && <span className="u-text3-xs">{t('reuniones.acciones.dicho', { texto: a.due_date_text })}</span>}
+                          </div>
+                        ) : (
+                          <div className="reu-accion__meta">
+                            {a.assignee_name && <span className="reu-meta"><User size={14} aria-hidden />{a.assignee_name}</span>}
+                            {(a.due_date || a.due_date_text) && (
+                              <span className="reu-meta"><CalendarDays size={14} aria-hidden />{a.due_date ? fmtDate(a.due_date) : a.due_date_text}</span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      <div className="reu-accion__botones">
+                        {hecha && <StatusBadge kind="success" caps={false}><CheckCircle2 size={12} aria-hidden /> {t('reuniones.acciones.tarea')}</StatusBadge>}
+                        {a.ticket_id && <StatusBadge kind="info" caps={false}><Ticket size={12} aria-hidden /> {t('reuniones.acciones.ticket')}</StatusBadge>}
+                        {gestor && !hecha && (
+                          <Button size="sm" variant="secondary" icon={<ListPlus />} loading={tarea.isPending && tarea.variables === a.id}
+                            onClick={() => tarea.mutate(a.id)}>
+                            {t('reuniones.acciones.crear_tarea')}
+                          </Button>
+                        )}
+                        {gestor && !a.ticket_id && (
+                          <Button size="sm" variant="ghost" icon={<Ticket />} loading={ticket.isPending && ticket.variables === a.id}
+                            onClick={() => ticket.mutate(a.id)}>
+                            {t('reuniones.acciones.crear_ticket')}
+                          </Button>
+                        )}
+                      </div>
                     </div>
                   </li>
                 )

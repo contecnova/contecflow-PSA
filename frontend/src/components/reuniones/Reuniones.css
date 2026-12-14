@@ -195,6 +195,16 @@
   padding: var(--space-3) 0;
   border-bottom: 1px solid var(--surface-4);
 }
+/* Acción: el texto en su línea y, debajo, campos y botones en la misma fila y centrados
+   (con flex-start los botones subían a la altura del texto y quedaban desalineados). */
+.reu-accion { display: block; }
+.reu-accion__fila {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
 .reu-accion:last-child,
 .reu-participante:last-child { border-bottom: none; }
 .reu-accion__texto,
