@@ -5,6 +5,7 @@ usuarios de portal y acceso al Service Desk independientemente de
 si tiene proyectos vinculados.
 """
 from fastapi import APIRouter, Depends, Body, Query, Response
+from app.core.config import settings
 from sqlalchemy.orm import Session
 from typing import List, Optional
 from pydantic import BaseModel, Field
@@ -34,7 +35,7 @@ def list_clients(
     q: Optional[str] = None,
     status: Optional[str] = None,
     industry: Optional[str] = None,
-    limit: Optional[int] = None,
+    limit: Optional[int] = Query(None, ge=1, le=settings.LIST_MAX_ROWS),  # «solo las N primeras»
     kind: Optional[str] = Query(None, pattern="^(externo|interno)$"),
     pagina: Paginacion = Depends(paginacion),
     db: Session = Depends(get_db),

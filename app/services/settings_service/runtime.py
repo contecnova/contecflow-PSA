@@ -211,7 +211,7 @@ def outbound_ai_timeout(db=None, default: Optional[float] = None) -> float:
 #: sólo en global está aquí (o se arregla su lectura).
 AJUSTES_DE_PLATAFORMA = frozenset({
     # Tipos de cambio del BCE: una tabla global para toda la instalacion (2026-11)
-    "EXCHANGE_RATES_AUTO_UPDATE",
+    "EXCHANGE_RATES_AUTO_UPDATE", "EXCHANGE_RATES_HISTORY_FROM", "EXCHANGE_RATES_STALE_DAYS",
     # Claves y firma de tokens
     "KEY_ROTATION_ENABLED", "JWT_KEY_ROTATION_DAYS", "JWT_KEY_RETENTION_COUNT", "INTEGRATION_SECRET_ROTATION_DAYS",
     "DEVELOPER_TOKEN_TTL_MINUTES", "PASSKEY_PASSWORDLESS_ENABLED", "REFRESH_TOKEN_EXPIRE_DAYS",

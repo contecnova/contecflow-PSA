@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
 
+from app.db.lectura import sesion_de_lectura
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.periodo import SIN_HORA, Periodo, periodo
@@ -38,7 +39,9 @@ def get_kpis(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("panel.administrar")),
 ):
-    return APIResponse.ok(data=get_global_kpis(db, current_user))
+    # PENDIENTE 79 (pieza 8): lecturas pesadas, en la réplica si la hay (app/db/lectura.py).
+    with sesion_de_lectura(db, "dashboard.kpis") as lectura:
+        return APIResponse.ok(data=get_global_kpis(lectura, current_user))
 
 
 @router.get("/projects-health", response_model=APIListResponse[ProjectHealthItem], summary="Salud de todos los proyectos")
@@ -48,8 +51,9 @@ def projects_health_endpoint(
     current_user: User = Depends(requiere_capacidad("panel.gestionar")),
 ):
     from app.services.clientes_internos.unidades import filtrar_por_proyecto
-    items = filtrar_por_proyecto(db, svc_get_projects_health(db, current_user), client_kind)
-    return APIListResponse.ok(items=items, total=len(items))
+    with sesion_de_lectura(db, "dashboard.projects-health") as lectura:
+        items = filtrar_por_proyecto(lectura, svc_get_projects_health(lectura, current_user), client_kind)
+        return APIListResponse.ok(items=items, total=len(items))
 
 
 @router.get("/resource-load", response_model=APIListResponse[ResourceLoadItem], summary="Carga detallada por recurso")
@@ -59,8 +63,9 @@ def get_resource_load_endpoint(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("panel.gestionar")),
 ):
-    items = get_resource_load(week_start, department, db, current_user)
-    return APIListResponse.ok(items=items, total=len(items))
+    with sesion_de_lectura(db, "dashboard.resource-load") as lectura:
+        items = get_resource_load(week_start, department, lectura, current_user)
+        return APIListResponse.ok(items=items, total=len(items))
 
 
 @router.get("/profitability", summary="Rentabilidad por proyecto (solo admin)")
@@ -71,7 +76,8 @@ def get_profitability_endpoint(
     current_user: User = Depends(requiere_capacidad("panel.administrar")),
 ):
     date_from, date_to = _fechas(p)
-    return APIResponse.ok(data=get_profitability(date_from, date_to, db, current_user))
+    with sesion_de_lectura(db, "dashboard.profitability") as lectura:
+        return APIResponse.ok(data=get_profitability(date_from, date_to, lectura, current_user))
 
 
 @router.get("/productivity/team", summary="Productividad del equipo completo")

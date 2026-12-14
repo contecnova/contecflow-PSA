@@ -5,7 +5,8 @@ import csv
 import io
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -94,7 +95,7 @@ def get_dynamic_forms_context_options(
     client_id: Optional[str] = None,
     service_item_id: Optional[str] = None,
     q: Optional[str] = None,
-    limit: int = 40,
+    limit: int = Query(40, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -114,7 +115,7 @@ def get_dynamic_forms_context_options(
 def get_dynamic_forms_public_context_options(
     service_item_id: Optional[str] = None,
     q: Optional[str] = None,
-    limit: int = 40,
+    limit: int = Query(40, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     client=Depends(get_current_portal_client),
 ):

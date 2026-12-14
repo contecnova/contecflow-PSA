@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Float, Integer, DateTime, Enum, Text, ForeignKey, Date, Boolean, Index, UniqueConstraint
+from sqlalchemy import Column, String, Float, Integer, DateTime, Enum, Text, ForeignKey, Date, Boolean, Index, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -117,6 +117,11 @@ class Task(Base):
         # Migración 360 (PENDIENTE 78): cuentas de tareas por proyecto y estado.
         Index("ix_tareas_proyecto_estado", "project_id", "status",
               postgresql_include=["organization_id", "due_date"]),
+        # PENDIENTE 79 (pieza 4, migración 373): las abiertas de una persona (Mi trabajo, carga, sprints) sin recorrer
+        # sus terminadas de todos los años; el índice solo tiene lo abierto y no crece con el histórico.
+        Index("ix_tareas_abiertas_por_persona", "assignee_id",
+              postgresql_where=text("status NOT IN ('done', 'cancelled')"),
+              sqlite_where=text("status NOT IN ('done', 'cancelled')")),
     )
 
     # Relationships

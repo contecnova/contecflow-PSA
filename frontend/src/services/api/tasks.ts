@@ -92,6 +92,8 @@ export interface TaskListParams {
   due_date_from?: string
   due_date_to?: string
   sprint_id?: string
+  /** PENDIENTE 79: `activos`, `archivados` o `todos` (`FiltroArchivado` del kit); sin él, el servidor decide. */
+  archivo?: 'activos' | 'archivados' | 'todos'
   /** Alias viejo de `page_size`. */
   limit?: number
   page?: number

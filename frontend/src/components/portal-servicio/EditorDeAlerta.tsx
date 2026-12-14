@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { Button, CampoFecha, Checkbox, IconButton, Input, Modal, PieDeModal, Select, Textarea } from '../ui'
-import { useAppT } from '../../i18n/AppLangContext'
+import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import {
@@ -30,9 +30,9 @@ interface Formulario {
 
 const DESTINO_VACIO: Required<Destino> = { modo: 'todos', clientes: [], productos: [], despliegues: false, papeles: [], personas: [] }
 
-function inicial(a: AlertaFicha | null): Formulario {
+function inicial(a: AlertaFicha | null, idioma: string): Formulario {
   return {
-    tipo: a?.tipo ?? 'novedad', gravedad: a?.gravedad ?? 'info', idioma: a?.idioma ?? 'es', titulo: a?.titulo ?? '',
+    tipo: a?.tipo ?? 'novedad', gravedad: a?.gravedad ?? 'info', idioma: a?.idioma ?? idioma, titulo: a?.titulo ?? '',
     cuerpo: a?.cuerpo ?? '', pasos: a?.pasos ?? '', enlaces: a?.enlaces ?? [], vigente_desde: a?.vigente_desde ?? '',
     vigente_hasta: a?.vigente_hasta ?? '', pide_medida: a?.pide_medida ?? false, curso: a?.curso?.codigo ?? '',
     destino: { ...DESTINO_VACIO, ...(a?.destino ?? {}) },
@@ -58,7 +58,8 @@ export default function EditorDeAlerta({ alerta, onClose, onGuardada }: {
   const qc = useQueryClient()
   const papel = useTextoPapel()
   const conCursos = useAuth().puede('formacion.gestionar')
-  const [f, setF] = useState<Formulario>(() => inicial(alerta))
+  const { lang } = useAppLang()
+  const [f, setF] = useState<Formulario>(() => inicial(alerta, lang))
   const poner = <K extends keyof Formulario>(k: K, v: Formulario[K]) => setF(x => ({ ...x, [k]: v }))
   const ponerDestino = (cambios: Partial<Destino>) => setF(x => ({ ...x, destino: { ...x.destino, ...cambios } }))
 

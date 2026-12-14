@@ -607,23 +607,44 @@ else:
 
 
 _engine_analitica = None
+_engine_analitica_replica = None
 _engine_analitica_lock = threading.Lock()
 
 
-def motor_de_analitica():
+def _url_de_replica_analitica() -> str:
+    """`ANALITICA_DATABASE_URL` (la suya) o, si no, `DATABASE_READ_URL` (PENDIENTE 79, pieza 8); vacío: ninguna."""
+    return (settings.ANALITICA_DATABASE_URL or settings.DATABASE_READ_URL or "").strip()
+
+
+def motor_de_analitica(*, principal: bool = False):
     """Motor del motor analítico (solo PostgreSQL): pool propio y limitado, y réplica si hay.
 
     Separado del pool principal para que las consultas pesadas de analítica no agoten las
     conexiones del login y la operativa (incidente 02-12-2026). En SQLite devuelve `engine`.
+    PENDIENTE 79 (pieza 8): con réplica (`ANALITICA_DATABASE_URL` o `DATABASE_READ_URL`) la usa
+    mientras responda y vaya al día (`DATABASE_READ_MAX_LAG_S`, `app/db/lectura.py`); si no, el
+    pool propio en la principal, como sin réplica. `principal=True` salta la réplica.
     """
-    global _engine_analitica
+    global _engine_analitica, _engine_analitica_replica
     if _is_sqlite:
         return engine
+    replica = "" if principal else _url_de_replica_analitica()
+    if replica:
+        from app.db import lectura as _lectura
+        if _engine_analitica_replica is None:
+            with _engine_analitica_lock:
+                if _engine_analitica_replica is None:
+                    _engine_analitica_replica = _lectura.crear_motor(
+                        replica, nombre=f"{settings.DB_APPLICATION_NAME}-analitica",
+                        pool_size=settings.ANALITICA_POOL_SIZE, max_overflow=settings.ANALITICA_MAX_OVERFLOW,
+                        pool_timeout=settings.ANALITICA_POOL_TIMEOUT)
+        if _lectura.disponible(_engine_analitica_replica, "analitica"):
+            return _engine_analitica_replica
     if _engine_analitica is None:
         with _engine_analitica_lock:
             if _engine_analitica is None:
                 _engine_analitica = create_engine(
-                    settings.ANALITICA_DATABASE_URL or _url,
+                    _url,
                     pool_size=settings.ANALITICA_POOL_SIZE,
                     max_overflow=settings.ANALITICA_MAX_OVERFLOW,
                     pool_timeout=settings.ANALITICA_POOL_TIMEOUT,

@@ -370,6 +370,21 @@ de los `PARTICIONES_ANTELACION` años siguientes, y la pasada nocturna de retenc
 `SELECT inhrelid::regclass FROM pg_inherits WHERE inhparent = 'security_events'::regclass ORDER BY 1;` (histórica,
 un año por partición y `_default`). Las copias (`pg_dump`/`pg_restore`) las incluyen sin hacer nada más.
 
+Migraciones con volumen (PENDIENTE 79, piezas 6 y 7): `scripts/migrar.py` (setup y servicio `migrate`) migra con
+`lock_timeout` = `MIGRATION_LOCK_TIMEOUT_MS` (5 s): si una migración no consigue el bloqueo de una tabla porque hay
+transacciones largas, no deja a la aplicación en cola detrás de ella; se deshace y se reintenta desde la última
+revisión aplicada (`MIGRATION_LOCK_RETRIES` = 5, esperas de 15, 30, 60… s). Si se agotan, el setup para con el error:
+repetir en una hora tranquila o subir el límite. Al acabar avisa de los **índices inválidos** (un
+`CREATE INDEX CONCURRENTLY` cortado); se rehacen con `python -m app.db.mantenimiento reindexar` o en la pasada
+semanal. Quien lance `alembic upgrade` a mano no tiene ese límite: usar `scripts/migrar.py` o
+`PGOPTIONS="-c lock_timeout=5000"`. Medido a ×10 (demo de 10 años multiplicada, 2,9 GB): de la 340 a la cabeza, 47-97 s (caché caliente / fría), de
+los que solo ~3 s bloquean escrituras (docs/RENDIMIENTO.md «Migraciones seguras con volumen»).
+
+La migración 374 pone autovacuum propio a las tablas grandes (`AUTOVACUUM_*`; solo catálogo, no bloquea). Si se
+cambian esos ajustes después: `python -m app.db.mantenimiento autovacuum`. Comprobar:
+`SELECT relname, reloptions FROM pg_class WHERE reloptions::text LIKE '%autovacuum%';`. Tamaño por tabla:
+`python -m app.db.mantenimiento tamanos` o Ajustes → Estado del sistema (superadmin).
+
 | Revisión | Qué hace | ¿Lenta o con bloqueos en PostgreSQL? |
 |---|---|---|
 | 158 `obligaciones_asc606_precio_y_metodo` | Añade a `rev_obligations` tres columnas que admiten nulos: `method`, `standalone_price` y `notes`. | Rápida: solo cambia el catálogo. |
@@ -816,6 +831,38 @@ vez de 38 ([informe](auditoria/55_RENDIMIENTO.md)).
 `max_connections` con margen. Con varios servidores, poner **PgBouncer en modo transaction**
 delante de PostgreSQL y apuntar `DATABASE_URL` a él; el `SET LOCAL`/`set_config(..., true)` que
 usan RLS y analítica es de transacción y es compatible con ese modo.
+
+**Réplica de lectura (PENDIENTE 79, pieza 8; 14-12-2026).** Opcional. Con `DATABASE_READ_URL` el BI, los informes y
+las exportaciones pesadas (lista y medida en [RENDIMIENTO.md](RENDIMIENTO.md#réplica-de-lectura-pendiente-79-pieza-8-14-12-2026))
+leen de una réplica de PostgreSQL; sin ella todo va a la principal, como siempre. Lo que esas rutas escriben de rebote
+(auditoría de la exportación, recibos) sigue yendo a la principal. Si la réplica no responde
+(`DATABASE_READ_CONNECT_TIMEOUT_S`), su pool está lleno o va más atrasada que `DATABASE_READ_MAX_LAG_S` (30 s), la
+ruta lee de la principal y queda un aviso `contecflow.lectura` en el registro; la comprobación se repite cada
+`DATABASE_READ_CHECK_S`. El motor analítico la usa también si no tiene `ANALITICA_DATABASE_URL` propia.
+
+- **En Docker** (una máquina): `docker compose --profile replica up -d postgres-replica` levanta
+  `contecflow-postgres-replica`, una réplica en streaming de PostgreSQL 16 que comparte la red del servicio
+  `postgres` (copia la base por 127.0.0.1 con la regla de replicación que la imagen trae de serie: la principal no
+  se toca). La primera vez hace `pg_basebackup` (con la demo de 907 MB, 16 s medido) en el volumen regenerable
+  `contecflow_postgres_replica_data`. En el `.env`:
+  `DATABASE_READ_URL=postgresql+psycopg2://<APP_DB_USER>:<APP_DB_PASSWORD>@postgres:5433/<POSTGRES_DB>` y
+  reiniciar api, worker y beat. Es el **mismo rol de aplicación**: nunca el superusuario.
+- **En otra máquina** (lo que de verdad quita carga a la principal): rol con `REPLICATION` en la principal
+  (`CREATE ROLE replicador WITH REPLICATION LOGIN PASSWORD '…'`), una línea
+  `host replication replicador <ip-de-la-réplica>/32 scram-sha-256` en su `pg_hba.conf`, y en la réplica
+  `pg_basebackup -h <principal> -U replicador -D <datos> -X stream -R` y arrancar con `hot_standby=on`.
+  `max_connections` (y `max_worker_processes`, `max_wal_senders`, `max_locks_per_transaction`) de la réplica,
+  **iguales o mayores** que los de la principal: PostgreSQL no arranca la réplica si no.
+- **RLS en la réplica**: la replicación física copia la base entera, roles y políticas incluidos; no hay nada que
+  configurar aparte. Comprobado el 14-12-2026 con la demo: el rol de aplicación sin superusuario ni `BYPASSRLS` en
+  las dos, 626 tablas con RLS y 626 políticas en las dos, la empresa ninguna (`app.tenant='-'`) ve 0 proyectos en
+  las dos, y en la réplica cualquier escritura falla (`cannot execute UPDATE in a read-only transaction`).
+- **Conexiones**: el pool de lectura (`DATABASE_READ_POOL_SIZE` + `_MAX_OVERFLOW`, 3 + 2 por proceso) se abre en la
+  réplica, no en la principal; con el perfil, api + worker + beat suman como mucho 81 de 200 en la réplica (91 con el margen de 10 de administración)
+  (`tests/test_presupuesto_de_conexiones.py`). En la principal no cambia nada.
+- **Consultas largas**: la réplica del perfil va con `hot_standby_feedback=on` para que un informe largo no se
+  cancele por lo que llega de la principal; a cambio, la principal retrasa la limpieza de filas muertas mientras
+  dura. Si la réplica se queda muy atrás (parada días), se borra su volumen y se vuelve a copiar al arrancar.
 
 **Dirección pública (`PUBLIC_URL`).** El compose la pasa como `FRONTEND_URL` y `BACKEND_URL`; `setup` la rellena
 con la web local (`http://localhost:8080`). **En producción, la dirección real** (`https://…`): la usan la URL para

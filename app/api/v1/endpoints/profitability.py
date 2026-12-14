@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date, timedelta
 
+from app.db.lectura import sesion_de_lectura
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
@@ -39,6 +40,22 @@ def _milestone_out(m) -> dict:
     }
 
 
+def _rentabilidad_de_todos(db: Session, status, client_kind, date_from, date_to) -> list:
+    """Rentabilidad de cada proyecto (lista de dicts). PENDIENTE 79 (pieza 8): lectura pesada (el histórico entero
+    sin periodo), en la réplica si la hay (app/db/lectura.py); no escribe nada."""
+    from app.services.clientes_internos.unidades import filtrar_proyectos
+    # Auditoría 22-11-2026 (§7.2): el dinero de todos en bloque (cálculo único).
+    from app.services.margen_de_proyectos import margen_en_bloque
+    with sesion_de_lectura(db, "profitability.summary") as lectura:
+        projects = filtrar_proyectos(lectura, profitability_service.get_summary_projects(lectura, status), client_kind)
+        cifras = margen_en_bloque(lectura, projects, date_from, date_to)
+        return [
+            profitability_service.calc_project_profitability(
+                pr, lectura, desde=date_from, hasta=date_to, cifras=cifras[pr.id])
+            for pr in projects
+        ]
+
+
 @router.get("/summary", summary="Rentabilidad de todos los proyectos")
 def get_profitability_summary(
     status: Optional[str] = None,
@@ -51,19 +68,7 @@ def get_profitability_summary(
     response: Response = None,
 ):
     date_from, date_to = _fechas(p)
-    projects = profitability_service.get_summary_projects(db, status)
-    from app.services.clientes_internos.unidades import filtrar_proyectos
-    projects = filtrar_proyectos(db, projects, client_kind)
-
-    # Auditoría 22-11-2026 (§7.2): el dinero de todos en bloque (cálculo único).
-    from app.services.margen_de_proyectos import margen_en_bloque
-    cifras = margen_en_bloque(db, projects, date_from, date_to)
-
-    results = [
-        profitability_service.calc_project_profitability(
-            pr, db, desde=date_from, hasta=date_to, cifras=cifras[pr.id])
-        for pr in projects
-    ]
+    results = _rentabilidad_de_todos(db, status, client_kind, date_from, date_to)
 
     total_revenue = sum(r["billing_revenue"] for r in results)
     total_cost = sum(r["total_cost"] for r in results)
@@ -97,19 +102,7 @@ def get_profitability_projects(
 ):
     """Returns a flat list of projects with profitability metrics (margin_pct, revenue, cost, etc.)."""
     date_from, date_to = _fechas(p)
-    projects = profitability_service.get_summary_projects(db, status)
-    from app.services.clientes_internos.unidades import filtrar_proyectos
-    projects = filtrar_proyectos(db, projects, client_kind)
-
-    # Auditoría 22-11-2026 (§7.2): el dinero de todos en bloque (cálculo único).
-    from app.services.margen_de_proyectos import margen_en_bloque
-    cifras = margen_en_bloque(db, projects, date_from, date_to)
-
-    results = [
-        profitability_service.calc_project_profitability(
-            pr, db, desde=date_from, hasta=date_to, cifras=cifras[pr.id])
-        for pr in projects
-    ]
+    results = _rentabilidad_de_todos(db, status, client_kind, date_from, date_to)
 
     return APIListResponse.ok(items=sorted(results, key=lambda x: -(x.get("gross_margin") or 0)))
 

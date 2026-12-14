@@ -4,6 +4,101 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Cierre del PENDIENTE 79 (contecflow a 20 años)
+
+- Rentabilidad (`/profitability/summary` y `/projects`) daba 500 en PostgreSQL: el presupuesto de respaldo del EVM multiplicaba un `float` por un `Decimal` (`evm_service._bac_de_respaldo`). Corregido.
+- Ajustes del portal de servicio: grupo «Portal de servicio» en Configuración dinámica y etiquetas de sus 31 claves en es/en/zh.
+- `EXCHANGE_RATES_HISTORY_FROM` y `EXCHANGE_RATES_STALE_DAYS` declarados de plataforma (tabla de tipos global).
+- Sin valores fijos: idioma por defecto de una alerta del portal = idioma del operador; prioridades del asistente de la cuenta desde el enum de tickets; tope de página de tipos de cambio desde `MAX_TAMANO_DE_PAGINA`.
+
+## 14-12-2026 — Caliente y frío y reglas de consulta (PENDIENTE 79, piezas 4 y 5)
+
+- **Lo terminado hace años sale de las listas por defecto**: proyectos terminados, tareas hechas o canceladas, tickets
+  resueltos, cerrados o cancelados y avisos leídos hace más de `ARCHIVADO_TRAS_ANIOS` años (ajuste nuevo, 3 por
+  defecto; `0` = como antes) no salen en `/projects`, `/tasks`, `/sd/tickets` ni `/enterprise/notifications`. Nada se
+  borra ni se mueve: se ven con el parámetro `archivo=archivados|todos` y con el filtro **«Archivado»** del kit
+  (`FiltroArchivado`: Activos · Archivados · Todos, es/en/zh) en Proyectos, Tareas, Service Desk («Todos») y Avisos.
+  Sin `archivo`, si la petición ya está acotada (proyecto, fase, sprint, búsqueda o fechas) se incluye todo: la ficha
+  de un proyecto antiguo sigue enseñando sus tareas y tickets, y el buscador encuentra lo antiguo.
+- **Índices parciales sobre lo abierto** (migración `373_indices_parciales_de_lo_activo`, `CONCURRENTLY`): avisos sin
+  leer por persona (la campana), tickets abiertos por agente (Mi cola) y tareas abiertas por persona. No crecen con
+  los años.
+- **Toda lista paginada lleva tope**: 12 rutas GET aceptaban cualquier `limit`/`page_size` (BI drilldown, clientes,
+  decisiones y auditoría de colaboración, búsqueda full-text, registros de integraciones, historial de predicciones,
+  opciones de formularios dinámicos, cola de revisión semántica, auditoría de ajustes, alias `limit` de tareas); ahora
+  `le=200` (`MAX_TAMANO_DE_PAGINA`; `/clients`: `LIST_MAX_ROWS`; `/tasks`: 500). Vigilante estático
+  `tests/test_listas_con_tope.py`.
+- Medidas antes y después a ×1 y ×10: docs/RENDIMIENTO.md, «Caliente y frío».
+
+### Avisos al actualizar
+
+- **Cambia lo que devuelven por defecto** `GET /projects`, `/tasks`, `/sd/tickets` y `/enterprise/notifications`
+  (y su `total`): sin `archivo`, lo archivado no viene. Afecta también a los selectores que listan proyectos (un
+  proyecto cerrado hace más de N años ya no aparece para elegir). Para volver a lo de antes,
+  `ARCHIVADO_TRAS_ANIOS=0`; una integración que necesite todo, `archivo=todos`.
+- Las 12 rutas de arriba responden **422** si se pide más del tope (antes devolvían lo pedido o lo recortaban en
+  silencio). `limit`/`page_size` menores que 1 también dan 422.
+- La migración 373 crea índices con `CONCURRENTLY` (no bloquea escrituras).
+
+## 14-12-2026 — Réplica de lectura opcional para el BI, los informes y las exportaciones (PENDIENTE 79, pieza 8)
+
+- **`DATABASE_READ_URL`** (opcional; vacío = todo a la principal, como siempre): el panel de dirección (KPIs, salud
+  de proyectos, carga de recursos, rentabilidad), el OLAP (`analytics/olap/kpis`, `portfolio-health`,
+  `margin-evolution` y su desglose), la rentabilidad (`profitability/summary` y `/projects`) y las exportaciones de
+  imputaciones, proyectos y recursos leen de una réplica de PostgreSQL. Elegidas midiendo con la demo: las que pasan
+  de 300 ms (de 0,7 a 86 s a ×1); las ligeras siguen en la principal. El motor analítico la usa también si no tiene
+  `ANALITICA_DATABASE_URL` propia.
+- **Misma seguridad**: sesión `TenantSession` con la empresa de la petición y RLS, el mismo rol de aplicación,
+  `SET TRANSACTION READ ONLY` y corte en el flush. Lo que esas rutas escriben (auditoría de la exportación, recibos)
+  sigue yendo a la principal.
+- **Si la réplica no responde, se llena su pool o va más atrasada que `DATABASE_READ_MAX_LAG_S` (30 s)**, la ruta
+  lee de la principal y deja un aviso `contecflow.lectura` en el registro; vuelve sola cuando la réplica se pone al día.
+- **Perfil `replica` en `docker-compose.yml`**: `docker compose --profile replica up -d postgres-replica`, réplica
+  en streaming de PostgreSQL 16 (volumen regenerable `contecflow_postgres_replica_data`) sin tocar la principal.
+  Cómo conectarla y cómo montarla en otra máquina: docs/DESPLIEGUE.md §H «Réplica de lectura».
+- 7 ajustes nuevos `DATABASE_READ_*` (docs/REFERENCIA_DE_AJUSTES.md). Sin rutas ni migraciones nuevas.
+
+### Avisos al actualizar
+
+- Nada cambia sin `DATABASE_READ_URL`. Con ella, `DATABASE_READ_URL` debe usar el **rol de aplicación** (como
+  `DATABASE_URL`), nunca el superusuario; dentro de Docker, `postgres:5433` (no `localhost`).
+- `ANALITICA_DATABASE_URL` ahora también se comprueba: si esa réplica no responde o va atrasada, el motor analítico
+  lee de la principal con su pool propio (antes fallaba la consulta).
+- El pool de lectura (`DATABASE_READ_POOL_SIZE` + `_MAX_OVERFLOW`, 3 + 2 por proceso) abre conexiones en la réplica,
+  que necesita `max_connections` igual o mayor que la principal (el perfil usa la misma `POSTGRES_MAX_CONNECTIONS`).
+
+## 14-12-2026 — Escala a 20 años: migraciones seguras con volumen y mantenimiento de la base (PENDIENTE 79, piezas 6 y 7)
+
+- **Migraciones con `lock_timeout` y reintentos** (`scripts/migrar.py`): una migración que no consigue el bloqueo de
+  una tabla en `MIGRATION_LOCK_TIMEOUT_MS` (5 s) se deshace y se reintenta (`MIGRATION_LOCK_RETRIES`,
+  `MIGRATION_LOCK_RETRY_WAIT_S`), en vez de dejar a toda la aplicación en cola detrás. Al acabar avisa de los índices
+  inválidos.
+- **Vigilante de migraciones** (`tests/test_migraciones_seguras_con_volumen.py`): desde la 373, índices
+  `CONCURRENTLY`, columnas nuevas sin default volátil, `UPDATE`/`DELETE` en lotes sobre tablas grandes y tiempos de
+  espera prudentes, o justificación en la migración. Las 92 anteriores que no cumplen, congeladas con su motivo.
+- **Autovacuum propio de las tablas grandes** (migración 374, `AUTOVACUUM_*`), **`ANALYZE` tras cargas masivas**
+  (histórico del BCE y resumen mensual de imputaciones, `ANALIZAR_TRAS_CARGA_MIN_FILAS`), **reindexado concurrente
+  semanal** de los índices inválidos o hinchados (tarea `mantenimiento_reindexar`, `REINDEX_*`) y **tamaño por tabla
+  con aviso de crecimiento** en Ajustes → Estado del sistema, solo superadmin (`CRECIMIENTO_*`). Orden nueva:
+  `python -m app.db.mantenimiento autovacuum|reindexar|tamanos`. En SQLite no hace nada.
+- 17 ajustes nuevos (docs/REFERENCIA_DE_AJUSTES.md). Una ruta nueva: `GET /settings/db-growth`.
+
+Medido con la demo de 10 años ×10 (2,9 GB): `alembic upgrade` de la 340 a la cabeza en 47-97 s (caché caliente / fría), ~3 s con bloqueo de
+escrituras (docs/RENDIMIENTO.md «Migraciones seguras con volumen»).
+
+### Avisos al actualizar
+
+- Migración `374_autovacuum_de_tablas_grandes` (PostgreSQL): solo cambia parámetros de 11 tablas en el catálogo
+  (`SHARE UPDATE EXCLUSIVE`: no para lecturas ni escrituras); a ×10, 6 s con la RLS. Vuelta atrás con `RESET`.
+  Cuelga de la 372, como la 373 de otro trabajo: hasta encadenarlas hay **dos cabezas** y `scripts/migrar.py` se para
+  con su aviso.
+- `scripts/migrar.py` ya **no espera sin límite** a un bloqueo: con transacciones largas abiertas (informes, copias
+  con `pg_dump` en marcha) una actualización puede pararse tras los reintentos. Repetir en una hora tranquila o subir
+  `MIGRATION_LOCK_TIMEOUT_MS` (0 = como antes). Quien migre con `alembic upgrade` a mano no tiene el límite.
+- El límite también puede cortar un `CREATE INDEX CONCURRENTLY` y dejar el índice **inválido**: `migrar.py` lo avisa
+  y lo rehace la tarea semanal o `python -m app.db.mantenimiento reindexar`.
+- El beat lee `REINDEX_DIA_SEMANA`, `REINDEX_HORA` y `REINDEX_MINUTO` al arrancar: reiniciarlo tras cambiarlos.
+
 ## 14-12-2026 — Auditoría inmutable también en las bases creadas desde cero (PENDIENTE 79)
 
 Las bases nuevas se crean desde los modelos y se marcan en la última migración (`scripts/migrar.py`, desde el 01-12-2026), así que no corría la migración 199, que instala los disparadores que impiden modificar, borrar o vaciar `audit_logs` (`app/db/auditoria_inmutable.py`). Comprobado en solo lectura: la base de una instalación local con la demo no los tenía. Ahora `scripts/migrar.py` (setup local y servicio `migrate` de Docker) los instala si faltan, en bases nuevas y existentes, y en una base nueva aplica también el particionado por tiempo de la migración 372 (`convertir`). Si no puede instalarlos, el setup se para: sin ellos la auditoría no es inmutable.

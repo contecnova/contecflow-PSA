@@ -36,6 +36,7 @@ from app.services.project_service import (
     remove_member_record,
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.archivo import Archivo, filtrar as filtrar_archivo
 from app.services import politica_de_visibilidad
 from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
@@ -49,6 +50,7 @@ def list_projects(
     project_type: Optional[str] = None,  # clave del catÃ¡logo (19-11-2026)
     pm_id: Optional[str] = None,
     search: Optional[str] = None,
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     response: Response = None,
@@ -57,6 +59,8 @@ def list_projects(
 ):
     q = get_projects_base_query(db)
     q = scope_projects_query(q, db, current_user)
+    # PENDIENTE 79 (pieza 4): sin `archivo`, lo terminado hace más de N años sale de la lista (salvo búsqueda).
+    q = filtrar_archivo(q, Project, archivo, acotada=bool(search))
 
     if status:
         q = q.filter(Project.status == status)

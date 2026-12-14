@@ -163,6 +163,43 @@ export function Segmentado({ opciones, valor, onChange, 'aria-label': ariaLabel,
   )
 }
 
+// ── FiltroArchivado ──────────────────────────────────────────────────────────
+
+/** Valor del filtro «Archivado» (`archivo` de la API: `app/core/archivo.py`). */
+export type ValorArchivo = 'activos' | 'archivados' | 'todos'
+
+/** Lo que la lista pide por defecto: solo lo activo. */
+export const ARCHIVO_POR_DEFECTO: ValorArchivo = 'activos'
+
+/** Lee el valor de la URL o de un estado: lo desconocido vale el de por defecto. */
+export function valorDeArchivo(texto: string | null | undefined): ValorArchivo {
+  return texto === 'archivados' || texto === 'todos' ? texto : ARCHIVO_POR_DEFECTO
+}
+
+export interface FiltroArchivadoProps {
+  valor: ValorArchivo
+  onChange: (valor: ValorArchivo) => void
+  className?: string
+}
+
+/**
+ * Filtro «Archivado» (PENDIENTE 79, caliente y frío): lo terminado hace más de N años (ajuste
+ * `ARCHIVADO_TRAS_ANIOS`) sale de las listas; aquí se elige verlo. El mismo en todas las listas que archivan
+ * (proyectos, tareas, tickets, avisos): la pantalla manda siempre `archivo` con el valor elegido.
+ */
+export function FiltroArchivado({ valor, onChange, className }: FiltroArchivadoProps) {
+  const t = useTextoUi()
+  return (
+    <Segmentado aria-label={t('uikit.archivo_filtro')} valor={valor} onChange={v => onChange(valorDeArchivo(v))}
+      className={className}
+      opciones={[
+        { valor: 'activos', etiqueta: t('uikit.archivo_activos') },
+        { valor: 'archivados', etiqueta: t('uikit.archivo_archivados') },
+        { valor: 'todos', etiqueta: t('uikit.archivo_todos') },
+      ]} />
+  )
+}
+
 // ── Pulsable ─────────────────────────────────────────────────────────────────
 
 export interface PulsableProps {

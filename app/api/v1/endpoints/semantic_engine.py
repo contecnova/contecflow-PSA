@@ -1,7 +1,8 @@
 """
 semantic_engine.py — API del motor de asignacion semantica (thin router)
 """
-from fastapi import APIRouter, Depends, Body
+from fastapi import APIRouter, Depends, Body, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from sqlalchemy.orm import Session
 from app.schemas.semantic_engine import SemConfigPatch
 from app.db.session import get_db
@@ -167,7 +168,7 @@ def prioritize_queue(data: dict = Body(...),
 
 
 @router.get("/review-queue", summary="Sugerencias pendientes de la empresa, las más útiles de revisar primero")
-def review_queue(limit: int = 50, db: Session = Depends(get_db),
+def review_queue(limit: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA), db: Session = Depends(get_db),
                  _rol=Depends(requiere_capacidad("ia.asignacion"))):
     """23-11-2026: el `ActiveLearningPrioritizer` aplicado a las sugerencias sin
     veredicto: un experto confirma o corrige las primeras (`POST /feedback`)."""

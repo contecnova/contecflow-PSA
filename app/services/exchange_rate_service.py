@@ -334,6 +334,8 @@ def cargar_historico_bce(db: Session, desde: Optional[str] = None) -> dict:
                                  monedas={m for f in filas for m in (f["from_currency"], f["to_currency"])})
         db.commit()
     logger.info("Histórico del BCE: %d filas nuevas en %d días", len(filas), len(dias))
+    from app.db.estadisticas import analizar_tablas  # PENDIENTE 79, pieza 7: carga en bloque → estadísticas ya
+    analizar_tablas(["exchange_rates"], len(filas))
     return {"ok": True, "source": "ecb", "dias": len(dias), "insertados": len(filas),
             "desde": str(min(d for d, _ in dias)), "hasta": str(max(d for d, _ in dias))}
 

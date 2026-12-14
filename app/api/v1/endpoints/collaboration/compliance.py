@@ -1,6 +1,7 @@
 """Retention policies, legal hold, audit, eDiscovery."""
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
@@ -119,7 +120,7 @@ def ediscovery_export(payload: EDiscoveryRequest, current_user: User = Depends(g
 
 # ── Audit ────────────────────────────────────────────────────────────────────
 @router.get("/decisions", response_model=APIListResponse[dict], summary="Listado de decisiones gobernadas")
-def list_decisions(limit: int = 100, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_decisions(limit: int = Query(100, ge=1, le=MAX_TAMANO_DE_PAGINA), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     """Decisiones registradas por comando de decision, extraidas del audit log."""
     out = svc.list_decisions(db, current_user, limit)
     return APIListResponse.ok(items=out, total=len(out))
@@ -128,7 +129,7 @@ def list_decisions(limit: int = 100, current_user: User = Depends(get_current_us
 @router.get("/audit", response_model=APIListResponse[AuditEventOut], summary="Eventos de auditoría",
             dependencies=[Depends(requiere_capacidad("colaboracion.administrar"))])
 @limiter.limit("30/minute")
-def list_audit(request: Request, limit: int = 200, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def list_audit(request: Request, limit: int = Query(200, ge=1, le=MAX_TAMANO_DE_PAGINA), current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     from app.services.collaboration.etiquetas import etiquetas_de_auditoria
     filas = svc.list_audit(db, current_user, limit)
     entidades, personas = etiquetas_de_auditoria(db, _org(current_user), filas)

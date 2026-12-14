@@ -176,7 +176,7 @@ def _bac_de_respaldo(db: Session, proyecto: Project, horas: float) -> float:
     from app.models.imputation import Imputation
     tarifa = db.query(func.avg(Imputation.hourly_rate_snapshot)).filter(
         Imputation.project_id == proyecto.id, Imputation.hourly_rate_snapshot.isnot(None)).scalar() or 0.0
-    return (horas or 0) * tarifa
+    return float(horas or 0) * float(tarifa)
 
 
 def _pv_a(partidas: list[_Partida], dia: date, cal) -> Optional[float]:

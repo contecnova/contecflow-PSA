@@ -163,6 +163,15 @@ export interface AuditLogEntry {
   at: string
 }
 
+/** Respuesta de `/settings/db-growth`: `codigo` es la tabla (la pantalla enseña su nombre traducido). */
+export interface CrecimientoDeLaBase {
+  disponible: boolean
+  umbral_bytes: number
+  total_bytes: number | null
+  superan: number
+  tablas: { codigo: string; bytes: number; filas: number; supera: boolean }[]
+}
+
 export const settingsApi = {
   general: (): Promise<AxiosResponse<GeneralSetting[]>> =>
     api.get('/settings/general'),
@@ -200,6 +209,9 @@ export const settingsApi = {
   /** ¿Está armado el aislamiento entre empresas en la base (RLS)? */
   dbIsolation: (): Promise<AxiosResponse<{ armed: boolean; role?: string; tables_with_rls?: number; tables_expected?: number; reason?: string | null }>> =>
     api.get('/settings/db-isolation'),
+
+  /** Tamaño de la base por tabla y aviso de crecimiento (PENDIENTE 79, pieza 7; solo superadmin). */
+  dbGrowth: (): Promise<AxiosResponse<CrecimientoDeLaBase>> => api.get('/settings/db-growth'),
 
   /** Fusiona por clave; un texto vacío quita la personalización. Devuelve todas. */
   saveAppTranslations: (translations: Record<string, unknown>): Promise<AxiosResponse<Record<string, Record<string, Record<string, string>>>>> =>

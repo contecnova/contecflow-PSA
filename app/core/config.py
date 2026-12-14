@@ -30,6 +30,7 @@ from app.core.config_groups import (
     CertificacionSettingsMixin,
     PortalValorSettingsMixin,
     PortalServicioSettingsMixin,
+    MantenimientoBaseSettingsMixin,
 )
 
 
@@ -58,6 +59,7 @@ class Settings(
     CertificacionSettingsMixin,
     PortalValorSettingsMixin,
     PortalServicioSettingsMixin,
+    MantenimientoBaseSettingsMixin,
     BaseSettings,
 ):
     """
@@ -153,6 +155,9 @@ class Settings(
     # PENDIENTE 79 (13-12-2026, pieza 2): el panel y la lista de proyectos leen los meses cerrados del resumen
     # mensual de imputaciones (app/services/resumen_de_imputaciones.py); False = todo en vivo, como antes.
     RESUMEN_IMPUTACIONES_ACTIVO: bool = Field(default=True, env="RESUMEN_IMPUTACIONES_ACTIVO")
+    # PENDIENTE 79 (pieza 4, caliente y frío; app/core/archivo.py): proyectos, tareas y tickets terminados y avisos
+    # leídos hace más de estos años salen de las listas por defecto (filtro «Archivado»). 0 = nada se archiva.
+    ARCHIVADO_TRAS_ANIOS: int = Field(default=3, ge=0, env="ARCHIVADO_TRAS_ANIOS")
     # Motor analítico: pool APARTE para que un panel pesado nunca deje sin conexiones al
     # login ni a la operativa. ANALITICA_DATABASE_URL apunta a una réplica de lectura
     # (vacío: la base principal, pero con su propio pool limitado).
@@ -160,6 +165,18 @@ class Settings(
     ANALITICA_POOL_SIZE: int = Field(default=5, env="ANALITICA_POOL_SIZE")
     ANALITICA_MAX_OVERFLOW: int = Field(default=5, env="ANALITICA_MAX_OVERFLOW")
     ANALITICA_POOL_TIMEOUT: int = Field(default=5, env="ANALITICA_POOL_TIMEOUT")
+    # PENDIENTE 79 (14-12-2026, pieza 8): réplica de lectura OPCIONAL para el BI, los informes y las exportaciones
+    # pesadas (app/db/lectura.py). Vacío: todo a la principal, como antes. Si la réplica no responde o va más
+    # atrasada que DATABASE_READ_MAX_LAG_S, esas rutas leen de la principal y queda un aviso en el registro. El motor
+    # analítico la usa también si no tiene ANALITICA_DATABASE_URL propia. El pool es POR PROCESO y abre conexiones en
+    # la réplica, no en la principal (vigilante: tests/test_presupuesto_de_conexiones.py).
+    DATABASE_READ_URL: str = Field(default="", env="DATABASE_READ_URL")
+    DATABASE_READ_MAX_LAG_S: float = Field(default=30, ge=0, env="DATABASE_READ_MAX_LAG_S")
+    DATABASE_READ_CHECK_S: int = Field(default=5, ge=0, env="DATABASE_READ_CHECK_S")
+    DATABASE_READ_CONNECT_TIMEOUT_S: int = Field(default=2, ge=1, env="DATABASE_READ_CONNECT_TIMEOUT_S")
+    DATABASE_READ_POOL_SIZE: int = Field(default=3, ge=1, env="DATABASE_READ_POOL_SIZE")
+    DATABASE_READ_MAX_OVERFLOW: int = Field(default=2, ge=0, env="DATABASE_READ_MAX_OVERFLOW")
+    DATABASE_READ_POOL_TIMEOUT: int = Field(default=3, ge=1, env="DATABASE_READ_POOL_TIMEOUT")
     # Aviso en el registro si una petición pasa de tantas consultas (consultas en bucle); 0 lo apaga (02-12-2026).
     DB_QUERIES_WARN_PER_REQUEST: int = Field(default=100, env="DB_QUERIES_WARN_PER_REQUEST")
     # Segundos que se reutilizan el rol, la casilla GRC y «hay políticas ABAC» de cada empresa (PENDIENTE 14,

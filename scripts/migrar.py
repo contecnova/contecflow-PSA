@@ -12,6 +12,13 @@ Por qué no `python -m alembic upgrade head` a pelo:
 3. Con migraciones destructivas pendientes, antes copia la base (SQLite: el
    fichero; PostgreSQL: `pg_dump` si existe, si no avisa). Ver
    scripts/copia_antes_de_migrar.py y `MIGRATION_BACKUP_MODE`.
+4. En PostgreSQL migra con `lock_timeout` (`MIGRATION_LOCK_TIMEOUT_MS`): una
+   migración que espera un bloqueo no deja la aplicación en cola detrás de ella
+   (PENDIENTE 79, pieza 6). Si se agota, Alembic deshace lo que iba haciendo y se
+   reintenta desde la última revisión aplicada (`MIGRATION_LOCK_RETRIES`, con
+   espera creciente `MIGRATION_LOCK_RETRY_WAIT_S`). Al final avisa de los índices
+   inválidos (los deja un `CREATE INDEX CONCURRENTLY` cortado; los rehace la tarea
+   semanal `mantenimiento_reindexar`).
 
 Uso: python scripts/migrar.py
 """
@@ -88,16 +95,88 @@ def main() -> int:
                                conservar=int(settings.MIGRATION_BACKUP_KEEP)):
         return 1
     try:
-        command.upgrade(cfg, "head")
+        migrar_con_reintentos(cfg, url)
     except Exception as e:  # noqa: BLE001 — cualquier fallo de migración para el setup
         print(f"[ERROR] Las migraciones han fallado: {type(e).__name__}: {e}")
         return 1
     print(f"[OK] Migraciones aplicadas hasta {cabezas[0]}")
+    _avisar_indices_invalidos(url)
     _asegurar_vistas_analiticas(url)
     if not _asegurar_lo_que_solo_crean_migraciones(url, base_nueva=False):
         return 1
     _asignar_filas_globales()
     return 0
+
+
+def opciones_de_bloqueo(url: str, lock_timeout_ms: int, previas: str = "") -> str | None:
+    """`PGOPTIONS` con el `lock_timeout` de las migraciones (libpq lo aplica a cada conexión que abre Alembic), o
+    None si no toca (SQLite, o 0 = sin límite)."""
+    if not url.startswith("postgres") or int(lock_timeout_ms) <= 0:
+        return None
+    return f"{previas} -c lock_timeout={int(lock_timeout_ms)}".strip()
+
+
+def es_espera_de_bloqueo(exc: BaseException) -> bool:
+    """¿Falló por agotar el `lock_timeout`? (SQLSTATE 55P03, `lock_not_available`)."""
+    while exc is not None:
+        if getattr(exc, "pgcode", None) == "55P03" or "lock timeout" in str(exc).lower():
+            return True
+        exc = getattr(exc, "orig", None) or exc.__cause__
+    return False
+
+
+def migrar_con_reintentos(cfg, url: str, upgrade=None, dormir=None) -> int:
+    """`alembic upgrade head` con `lock_timeout` y reintentos si se agota; devuelve los reintentos usados."""
+    import time
+    from alembic import command
+    from app.core.config import settings
+    upgrade = upgrade or (lambda: command.upgrade(cfg, "head"))
+    dormir = dormir or time.sleep
+    previas = os.environ.get("PGOPTIONS")
+    opciones = opciones_de_bloqueo(url, settings.MIGRATION_LOCK_TIMEOUT_MS, previas or "")
+    reintentos = max(0, int(settings.MIGRATION_LOCK_RETRIES))
+    if opciones:
+        os.environ["PGOPTIONS"] = opciones
+    try:
+        for intento in range(reintentos + 1):
+            try:
+                upgrade()
+                return intento
+            except Exception as e:  # noqa: BLE001 - solo se reintenta la espera de bloqueo; lo demás sube
+                if not opciones or intento == reintentos or not es_espera_de_bloqueo(e):
+                    raise
+                espera = max(0, int(settings.MIGRATION_LOCK_RETRY_WAIT_S)) * 2 ** intento
+                print(f"[AVISO] Una migración no consiguió su bloqueo en {settings.MIGRATION_LOCK_TIMEOUT_MS} ms "
+                      f"(hay transacciones largas sobre la tabla); reintento {intento + 1}/{reintentos} en {espera} s")
+                dormir(espera)
+        return reintentos
+    finally:
+        if opciones:
+            if previas is None:
+                os.environ.pop("PGOPTIONS", None)
+            else:
+                os.environ["PGOPTIONS"] = previas
+
+
+def _avisar_indices_invalidos(url: str) -> None:
+    """Índices inválidos (un `CREATE INDEX CONCURRENTLY` cortado): no se usan y frenan las escrituras."""
+    if not url.startswith("postgres"):
+        return
+    import sqlalchemy as sa
+    motor = sa.create_engine(url)
+    try:
+        with motor.connect() as conexion:
+            invalidos = conexion.execute(sa.text(
+                "SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid "
+                "WHERE NOT i.indisvalid AND c.relnamespace = current_schema()::regnamespace ORDER BY 1")).scalars().all()
+    except Exception as e:  # noqa: BLE001 - es un aviso
+        print(f"[AVISO] No se pudieron revisar los índices inválidos: {type(e).__name__}: {e}")
+        return
+    finally:
+        motor.dispose()
+    if invalidos:
+        print(f"[AVISO] Índices inválidos: {', '.join(invalidos)}. Los rehace la tarea semanal o ya: "
+              "python -m app.db.mantenimiento reindexar")
 
 
 def _asegurar_lo_que_solo_crean_migraciones(url: str, base_nueva: bool) -> bool:

@@ -224,7 +224,7 @@ def fts_search(
     q: str,
     project_id: Optional[str] = None,
     entity_types: Optional[str] = None,
-    limit: int = 30,
+    limit: int = Query(30, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     cu: User = Depends(get_current_user),
 ):

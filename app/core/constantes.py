@@ -30,6 +30,9 @@ NOMBRE_COMPLETO_DEL_PRODUCTO = f"{NOMBRE_DEL_PRODUCTO} PSA"
 #: Tope de `page_size` / `limit` que acepta un listado paginado de la API. El
 #: valor por defecto de cada listado lo decide cada endpoint; el tope es comun.
 MAX_TAMANO_DE_PAGINA = 200
+#: Tope propio de `/tasks` (PENDIENTE 78: el tablero y la lista piden UNA página de hasta 500 con el aviso de
+#: «se muestran N de M»); antes era un 500 literal en el endpoint.
+MAX_TAREAS_POR_PAGINA = 500
 
 # Las horas productivas al año y el sobrecoste de empresa por defecto vivian
 # aqui; desde 2026-11 son ajustes (`DEFAULT_PRODUCTIVE_HOURS_YEAR`,

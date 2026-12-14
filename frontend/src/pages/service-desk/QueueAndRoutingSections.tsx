@@ -18,7 +18,8 @@ import { useToast } from '../../context/ToastContext'
 import { sdRoutingApi, sdGroupsApi, sdSlaPoliciesApi, ticketsApi } from '../../services/api'
 import type { SdIncidenteMayor, SdReglaDeEnrutado, SdTicket } from '../../services/api/tipos-sd'
 import type { AxiosResponse } from 'axios'
-import { Buscador, Button, IconButton, Pulsable, Select, GrupoDeOpciones, TablaSimple, EmptyState, Modal, PieDeModal, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
+import { Buscador, Button, IconButton, Pulsable, Select, GrupoDeOpciones, TablaSimple, EmptyState, Modal, PieDeModal, useSort, SortableTH, ariaSort, useErroresDeCampo, Input, Textarea, Cargando, FiltroArchivado, ARCHIVO_POR_DEFECTO } from '../../components/ui'
+import type { ValorArchivo } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import Pagination from '../../components/ui/Pagination'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -83,6 +84,8 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
   const [filterPrio, setFilterPrio] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [filterType, setFilterType] = useState('')
+  // PENDIENTE 79: los cerrados hace más de N años salen de «Todos» salvo que se pidan (`FiltroArchivado` del kit).
+  const [archivo, setArchivo] = useState<ValorArchivo>(ARCHIVO_POR_DEFECTO)
   // Auditoria 2026-11: «Mi cola» se quedaba en 25 y «Todos» en 100, y la
   // busqueda solo miraba esos 100. Ahora se pagina en el servidor y, en
   // «Todos», la busqueda va al servidor.
@@ -92,10 +95,10 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
     const espera = setTimeout(() => { setBusqueda(search.trim()); setPage(1) }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(espera)
   }, [search])
-  useEffect(() => { setPage(1) }, [filterPrio, filterStatus, filterType])
+  useEffect(() => { setPage(1) }, [filterPrio, filterStatus, filterType, archivo])
 
   const { data: pagina, isLoading } = useQuery<{ items: Ticket[]; total: number }>({
-    queryKey: ['sd-tickets', queueOnly, filterPrio, filterStatus, filterType, queueOnly ? '' : busqueda, page],
+    queryKey: ['sd-tickets', queueOnly, filterPrio, filterStatus, filterType, queueOnly ? '' : busqueda, queueOnly ? '' : archivo, page],
     queryFn: () => {
       // El interceptor deja la lista en `data` y la paginación en `meta`.
       const leer = (r: AxiosResponse<Ticket[]> & { meta?: { total?: number } }) =>
@@ -108,6 +111,7 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
         status: filterStatus || undefined,
         ticket_type: filterType || undefined,
         search: busqueda || undefined,
+        archivo,
         page,
         page_size: TICKETS_POR_PAGINA,
       }).then(leer)
@@ -133,7 +137,7 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
   }, [tickets, search, queueOnly])
 
   const { sort: ticketSort, setSort: setTicketSort, sortedData: sortedTickets } = useSort(filtered, 'number')
-  const hayFiltro = !!(search.trim() || filterPrio || filterStatus || filterType)
+  const hayFiltro = !!(search.trim() || filterPrio || filterStatus || filterType || (!queueOnly && archivo !== ARCHIVO_POR_DEFECTO))
 
   return (
     <div>
@@ -154,6 +158,8 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
           {['incident', 'service_request', 'change', 'problem', 'question'].map(tk =>
             <option key={tk} value={tk}>{etiquetaSd('type', tk)}</option>)}
         </Select>
+        {/* «Mi cola» solo tiene abiertos: no hay archivo que elegir. */}
+        {!queueOnly && <FiltroArchivado valor={archivo} onChange={setArchivo} />}
       </div>
 
       {isLoading ? <Cargando /> :

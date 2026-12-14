@@ -6,6 +6,7 @@
 # App:    api · worker · beat · web (nginx + frontend construido)
 # Opt-in: prometheus · alertmanager · grafana · exporters   (--profile observability)
 # Opt-in: node-exporter · cadvisor   (--profile host-metrics; ver docs/OBSERVABILIDAD.md)
+# Opt-in: postgres-replica (--profile replica; réplica de lectura, ver docs/DESPLIEGUE.md)
 #
 # TODO EN DOCKER (app + observabilidad + métricas de máquina), con migraciones,
 # espera de salud y URLs:   ./setup.sh docker   ·   setup.bat docker
@@ -669,6 +670,56 @@ services:
     devices:
       - /dev/kmsg
 
+  # ── Réplica de lectura (opt-in: --profile replica; PENDIENTE 79, pieza 8) ────
+  # Réplica en streaming de PostgreSQL 16 para el BI, los informes y las exportaciones pesadas
+  # (`DATABASE_READ_URL`, app/db/lectura.py; docs/DESPLIEGUE.md «Réplica de lectura»). Comparte la red del
+  # servicio `postgres` (`network_mode`): copia la base con la regla de replicación por 127.0.0.1 que la imagen
+  # trae de serie, así que la principal no se toca (ni pg_hba ni parámetros). Escucha en el puerto
+  # POSTGRES_REPLICA_PORT (5433) de ese mismo nombre: en el .env,
+  #   DATABASE_READ_URL=postgresql+psycopg2://<APP_DB_USER>:<APP_DB_PASSWORD>@postgres:5433/<POSTGRES_DB>
+  # Mismo rol de aplicación y mismas políticas RLS que la principal (se replican con los datos). Solo lectura
+  # (hot standby). `max_connections` igual que la principal (PostgreSQL lo exige en una réplica). Si se borra su
+  # volumen (regenerable), vuelve a copiar la principal al arrancar. Una réplica en OTRA máquina (lo que de verdad
+  # quita carga) se monta igual con `pg_basebackup -R` y un rol con REPLICATION: docs/DESPLIEGUE.md.
+  postgres-replica:
+    profiles: ["replica"]
+    image: pgvector/pgvector:pg16
+    container_name: contecflow-postgres-replica
+    restart: unless-stopped
+    network_mode: "service:postgres"
+    depends_on:
+      postgres: {condition: service_healthy}
+    user: postgres
+    shm_size: ${POSTGRES_SHM_SIZE:-512mb}
+    environment:
+      PGDATA: /var/lib/postgresql/data/replica
+      PGUSER: ${POSTGRES_USER:?define POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
+    volumes:
+      - postgres_replica_data:/var/lib/postgresql/data
+    entrypoint: ["sh", "-c"]
+    # hot_standby_feedback: las consultas largas del BI no se cancelan por conflicto con lo que llega de la
+    # principal (a cambio, la principal retrasa la limpieza de filas muertas mientras duran).
+    command:
+      - >-
+        set -e;
+        if [ ! -s "$$PGDATA/PG_VERSION" ]; then
+        rm -rf "$$PGDATA"; pg_basebackup -h 127.0.0.1 -p 5432 -D "$$PGDATA" -X stream -R -c fast;
+        fi;
+        chmod 700 "$$PGDATA";
+        exec postgres -p ${POSTGRES_REPLICA_PORT:-5433} -c hot_standby=on -c hot_standby_feedback=on
+        -c shared_preload_libraries=pg_stat_statements -c max_connections=${POSTGRES_MAX_CONNECTIONS:-200}
+        -c shared_buffers=${POSTGRES_REPLICA_SHARED_BUFFERS:-512MB}
+        -c effective_cache_size=${POSTGRES_EFFECTIVE_CACHE_SIZE:-3GB} -c work_mem=${POSTGRES_WORK_MEM:-16MB}
+        -c random_page_cost=${POSTGRES_RANDOM_PAGE_COST:-1.1} -c jit=${POSTGRES_JIT:-off}
+        -c log_min_duration_statement=${POSTGRES_LOG_LENTAS_MS:-1000}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p ${POSTGRES_REPLICA_PORT:-5433}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
 # Raíces de confianza del equipo que construye (las exporta scripts/docker_stack.py a
 # deploy/ca/equipo.pem, fuera de git). Sirven para que npm/pip funcionen detrás de un proxy
 # corporativo que inspecciona TLS. docs/DESPLIEGUE.md §Docker detrás de un proxy.
@@ -706,6 +757,9 @@ volumes:
   # desde PostgreSQL), pero conviene copiarlo para no esperar la carga completa (docs/DESPLIEGUE.md §E).
   analitica_data:
     name: contecflow_analitica_data
+  # Réplica de lectura (perfil `replica`): regenerable, se vuelve a copiar de la principal si falta.
+  postgres_replica_data:
+    name: contecflow_postgres_replica_data
   prometheus_data:
     name: contecflow_prometheus_data
   alertmanager_data:

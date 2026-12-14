@@ -23,6 +23,7 @@ from typing import Optional
 
 from app.core.codigos_de_error import error
 from app.services.portal_valor import comun
+from app.services.traduccion.idiomas import IDIOMA_DE_RESPALDO
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +134,7 @@ def redactar(db, org: str, datos: dict, idioma: Optional[str]) -> tuple[str, str
     if not rt.bloqueado(db, org, rt.IA, "ia/portal-informe-ejecutivo"):
         try:
             salida = call_ai(db, [{"role": "user", "content": json.dumps(datos, ensure_ascii=False, default=str)}],
-                             system=_SISTEMA_IA.format(idioma=idioma or "es"), module=comun.MODULO_IA,
+                             system=_SISTEMA_IA.format(idioma=idioma or IDIOMA_DE_RESPALDO), module=comun.MODULO_IA,
                              max_tokens=tope, organization_id=org)
             if salida and not es_aviso_de_ia(salida):
                 return salida.strip(), "ia"

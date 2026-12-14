@@ -55,6 +55,7 @@ from app.services.service_desk.semantic_feedback_service import (
     enqueue_profile_refresh, enqueue_reassign_feedback, enqueue_routing_outcome, enqueue_cierre_semantico,
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.archivo import Archivo
 from app.core.topes_de_texto import TextoCodigo
 
 router = APIRouter()
@@ -67,6 +68,7 @@ def list_tickets(
     group_id: Optional[str] = None, project_id: Optional[str] = None,
     support_level: Optional[str] = None, sla_breached: Optional[bool] = None,
     search: Optional[str] = None,
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
     page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
@@ -75,7 +77,7 @@ def list_tickets(
         status=status, priority=priority, ticket_type=ticket_type,
         assigned_to=assigned_to, group_id=group_id, project_id=project_id,
         support_level=support_level, sla_breached=sla_breached,
-        search=search, page=page, page_size=page_size,
+        search=search, page=page, page_size=page_size, archivo=archivo,
     )
     return APIListResponse.ok(
         items=payload["tickets"], total=payload["total"],

@@ -94,6 +94,8 @@ export interface ProjectListParams {
   project_type?: ProjectType
   pm_id?: string
   search?: string
+  /** PENDIENTE 79: `activos` (por defecto en el servidor), `archivados` o `todos` (`FiltroArchivado` del kit). */
+  archivo?: 'activos' | 'archivados' | 'todos'
   page?: number
   page_size?: number
 }

@@ -74,3 +74,26 @@ def test_la_zona_de_la_peticion_no_consulta_la_base_en_el_bucle_de_eventos():
     assert any(getattr(f, "id", "") == "run_in_threadpool" for f in llamadas)
     sobre_db = [f.attr for f in llamadas if isinstance(f, ast.Attribute) and getattr(f.value, "id", "") == "db"]
     assert not sobre_db, f"consultas a la base dentro del bucle de eventos: {sobre_db}"
+
+
+def test_la_replica_de_lectura_cabe_en_su_max_connections():
+    """PENDIENTE 79 (pieza 8): `DATABASE_READ_URL` abre su pool en la RÉPLICA (perfil `replica`), nunca en la principal
+    (si la réplica cae, la ruta usa la sesión de la petición, del pool principal ya contado arriba). En la réplica
+    caben, por proceso, el pool de lectura (valores por defecto de `Settings`: los servicios no lo cambian) y el del
+    motor analítico, que también va a la réplica si no tiene la suya."""
+    from app.core.config import Settings
+    campos = Settings.model_fields
+    lectura = campos["DATABASE_READ_POOL_SIZE"].default + campos["DATABASE_READ_MAX_OVERFLOW"].default
+    for servicio in ("api", "worker", "beat"):
+        assert "DATABASE_READ_POOL_SIZE" not in _servicio(servicio), f"{servicio}: contar su valor aquí"
+
+    def _analitica(prefijo):
+        return _defecto(f"{prefijo}_ANALITICA_POOL_SIZE") + _defecto(f"{prefijo}_ANALITICA_MAX_OVERFLOW")
+    api = _defecto("API_WORKERS") * (lectura + _analitica("API"))
+    worker = (_defecto("WORKER_CONCURRENCY") + 1) * (lectura + _analitica("WORKER"))
+    beat = lectura + _analitica("BEAT")
+    replica = _servicio("postgres-replica")
+    m = re.search(r"max_connections=\$\{POSTGRES_MAX_CONNECTIONS:-(\d+)\}", replica)
+    assert m, "la réplica debe usar el mismo max_connections que la principal (PostgreSQL lo exige)"
+    total = api + worker + beat + FUERA_DE_LA_APP
+    assert total <= int(m.group(1)), f"réplica: api {api} + worker {worker} + beat {beat} + {FUERA_DE_LA_APP} = {total}"

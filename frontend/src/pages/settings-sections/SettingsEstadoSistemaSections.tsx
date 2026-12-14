@@ -8,7 +8,8 @@ import { extractErr } from '../../utils/helpers'
 import SeccionDeAjustes from './SeccionDeAjustes'
 import { settingsApi, type LogLevel, type SettingOut } from '../../services/api/settings'
 import { alpha } from '../../constants/theme'
-import { Pulsable, StatusBadge, Cargando, EmptyState } from '../../components/ui'
+import { Pulsable, StatusBadge, Cargando, EmptyState, Aviso, Tabla } from '../../components/ui'
+import { formatearBytes } from '../../components/analitica/comun'
 import { AlertTriangle, BarChart3, Bot, FileText, Lock, MonitorSmartphone, Package, Phone, Plug, Server, ShieldAlert, Wrench, Zap } from 'lucide-react'
 
 type VentanaConLogger = Window & { __contecflowLogger?: { setLevel: (level: string) => void } }
@@ -230,6 +231,59 @@ function AislamientoEnLaBase() {
   )
 }
 
+// PENDIENTE 79, pieza 7 (14-12-2026): tamaño de la base por tabla y aviso de crecimiento
+// (`CRECIMIENTO_UMBRAL_TABLA_MB`). Solo superadmin (la base es de todas las empresas): a los demás la petición les
+// da 403 y el bloque no aparece. Las tablas sin nombre traducido se suman en «Otras tablas»: nunca el nombre técnico.
+const SIN_NOMBRE = '\u0000'
+
+function CrecimientoDeLaBaseBloque() {
+  const { t } = useAppLang()
+  const { data } = useQuery({
+    queryKey: ['db-growth'],
+    queryFn: () => settingsApi.dbGrowth().then(r => r.data),
+    retry: false,
+  })
+  if (!data) return null
+  if (!data.disponible) return <Aviso tono="info">{t('settingsadvanced.crecimiento_sqlite')}</Aviso>
+  const conNombre: { nombre: string; bytes: number; filas: number; supera: boolean }[] = []
+  const otras = { n: 0, bytes: 0, filas: 0, supera: false }
+  for (const fila of data.tablas) {
+    const nombre = (t as unknown as (c: string, r: string) => string)(`tablasDeLaBase.${fila.codigo}`, SIN_NOMBRE)
+    if (nombre === SIN_NOMBRE) {
+      otras.n += 1; otras.bytes += fila.bytes; otras.filas += fila.filas; otras.supera = otras.supera || fila.supera
+    } else {
+      conNombre.push({ nombre, bytes: fila.bytes, filas: fila.filas, supera: fila.supera })
+    }
+  }
+  const filas = otras.n ? [...conNombre, { nombre: t('settingsadvanced.crecimiento_otras', { n: otras.n }), ...otras }] : conNombre
+  const numero = new Intl.NumberFormat()
+  return (
+    <div className="seadse-stack-1">
+      <strong className="seadse-con-icono"><Server size={14} aria-hidden /> {t('settingsadvanced.crecimiento_titulo')}</strong>
+      <div className="u-text3-xs-mt2">
+        {data.umbral_bytes
+          ? t('settingsadvanced.crecimiento_total', { total: formatearBytes(data.total_bytes), umbral: formatearBytes(data.umbral_bytes) })
+          : t('settingsadvanced.crecimiento_sin_umbral', { total: formatearBytes(data.total_bytes) })}
+      </div>
+      {data.superan > 0 && <Aviso tono="aviso">{t('settingsadvanced.crecimiento_supera', { n: data.superan })}</Aviso>}
+      <Tabla
+        etiqueta={t('settingsadvanced.crecimiento_titulo')}
+        densidad="compacta"
+        filas={filas}
+        claveDeFila={f => f.nombre}
+        columnas={[
+          { key: 'nombre', label: t('settingsadvanced.crecimiento_tabla'), cabeceraDeFila: true,
+            render: (_v: never, f) => (f.supera ? <StatusBadge kind="warning">{f.nombre}</StatusBadge> : f.nombre) },
+          { key: 'bytes', label: t('settingsadvanced.crecimiento_tamano'), alinear: 'derecha', sinSalto: true,
+            render: (_v: never, f) => formatearBytes(f.bytes) },
+          { key: 'filas', label: t('settingsadvanced.crecimiento_filas'), alinear: 'derecha', sinSalto: true,
+            render: (_v: never, f) => numero.format(f.filas) },
+        ]}
+      />
+    </div>
+  )
+}
+
 export function SystemStateSection() {
   const { t } = useAppLang()
   const { data: settings = [], isLoading } = useQuery<FilaAjuste[]>({
@@ -252,6 +306,7 @@ export function SystemStateSection() {
   return (
     <SeccionDeAjustes icon={<Wrench size={18} />} title={t('settingsadvanced.estado_del_sistema')} description={t('settingsadvanced.lectura_del_estado_interno_persistido_por_servicios')}>
       <AislamientoEnLaBase />
+      <CrecimientoDeLaBaseBloque />
       {isLoading ? (
         <Cargando compacto />
       ) : internal.length === 0 ? <EmptyState compacto title={t('settingsadvanced.sin_estado_interno_registrado')} /> : (

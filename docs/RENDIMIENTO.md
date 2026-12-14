@@ -472,3 +472,196 @@ idas y vueltas (una con filas en 2027 y en la partición por defecto, que la baj
 recoloca) con **recuento y suma de comprobación idénticos** (`security_events` 201 285 ·
 115967859596148098729943; `ai_usage_logs` 93 260 · 53458106228132805720540). `scripts/paridad_postgres.py` sobre la
 base migrada: 0 diferencias reales (las particiones quedan fuera de la comparación; la madre coincide con el modelo).
+
+### Migraciones seguras con volumen y mantenimiento de la base (PENDIENTE 79, piezas 6 y 7, 14-12-2026)
+
+Medido en una base propia (`c74pg`, PostgreSQL 16 `pgvector/pgvector:pg16`, mismos parámetros que la prueba de volumen)
+con la demo de 10 años restaurada **en la 340** y multiplicada ×10 **antes** de migrar (3 293 220 imputaciones,
+1 611 780 tipos de cambio, 524 960 hojas, 320 740 avisos; base de 2,9 GB), con una copia plantilla para repetir.
+
+**`alembic upgrade` de la 340 a la cabeza a ×10** (revisión a revisión, con el `lock_timeout` de `scripts/migrar.py`;
+0 reintentos). Pasada 1: base recién multiplicada (caché fría), 340 → 374. Pasada 2: la misma base rehecha desde la
+plantilla, `upgrade heads` (340 → 373 y 374, que cuelgan las dos de la 372):
+
+| Revisión | Pasada 1 | Pasada 2 | Qué cuesta |
+|---|---:|---:|---|
+| arranque de Alembic (importar modelos, conexión) | 14,1 s | 7,3 s | fijo |
+| 360 `indices_de_rendimiento_demo_10_anos` | 63,5 s | 26,4 s | índices `CONCURRENTLY` sobre `imputations`, `exchange_rates`…: **no bloquean** escrituras |
+| 361 `indices_de_rendimiento` | 0,3 s | 0,2 s | índices sin `CONCURRENTLY` (congelada en el vigilante): tablas pequeñas |
+| 370 `indices_bandejas_y_pendientes` | 0,7 s | 0,3 s | ídem |
+| 371 `resumen_mensual_de_imputaciones` | 10,6 s | 5,7 s | índice `CONCURRENTLY` `(project_id, date)` de `imputations` |
+| 372 `particionado_por_tiempo` | 1,9 s | 1,2 s | bloquea `security_events` y `ai_usage_logs` (la demo no las multiplica) |
+| 374 `autovacuum_de_tablas_grandes` | 6,0 s con RLS y particiones de `env.py` | 0,04 s | catálogo (`SHARE UPDATE EXCLUSIVE`, no para nada) |
+| 373 `indices_parciales_de_lo_activo` (otro agente) | — | 5,7 s con RLS y particiones | |
+| **Total** | **96,9 s** | **46,8 s** | con bloqueo que pare escrituras: ~2-3 s (361, 370, 372) |
+
+La cifra que más pesa es la de los índices concurrentes: crecen con las filas (entre 8 y 20 s por millón de
+imputaciones según la caché) pero la aplicación sigue funcionando mientras tanto. Ida y vuelta de la 374 a ×10:
+bajada 10-18 s y subida 15 s de orden completa (5-7 s el cuerpo con RLS y particiones), tablas con parámetros
+11 → 0 → 11.
+
+**Vigilante** (`tests/test_migraciones_seguras_con_volumen.py`, estático): índices `CONCURRENTLY` en
+`autocommit_block` (salvo tabla creada en la misma migración o rama solo de SQLite), sin default volátil en columnas
+nuevas (reescribe la tabla), `UPDATE`/`DELETE` con `LIMIT` sobre las tablas grandes, y ningún `lock_timeout` /
+`statement_timeout` a 0 ni `lock_timeout` por encima de 60 s. Justificar con `# migracion-segura: <regla>: <motivo>`.
+Las 92 migraciones anteriores que no cumplen quedan congeladas con su motivo (`CONGELADAS`); una excepción que deja de
+hacer falta hace fallar el test. Límites conocidos: no sigue `sa.update()`/`table.update()` del ORM ni SQL montado
+en varias variables; no sabe el tamaño real de una tabla (usa la lista `TABLAS_GRANDES`, medida en la demo).
+
+**`lock_timeout` de las migraciones** (`scripts/migrar.py`, `MIGRATION_LOCK_TIMEOUT_MS` = 5000): se pasa con
+`PGOPTIONS` a cada conexión de Alembic. Probado: con otra sesión reteniendo `imputations` 12 s y 2000 ms de límite,
+la 374 falla a los 2 s, se reintenta a los 5 s y entra (1 reintento, versión 374, 11 tablas). Sin límite, la
+migración se habría quedado en cola **y todas las consultas que llegaran detrás de ella también**. Ojo: el límite
+también corta un `CREATE INDEX CONCURRENTLY` que espera a transacciones largas y lo deja **inválido** (probado: con
+una transacción abierta y `lock_timeout` de 1 s, `c74_prueba_id` quedó con `indisvalid = false`). `migrar.py` avisa al
+acabar y la tarea semanal los rehace.
+
+**Autovacuum por tabla grande** (migración 374, `app/db/mantenimiento.py`): con 0,2 por defecto, `imputations` a ×10
+esperaría ~660 000 filas muertas para limpiarse; con `AUTOVACUUM_VACUUM_SCALE_FACTOR` 0,02, ~66 000 (y ANALYZE con
+0,01, ~33 000 cambios). Solo tablas normales: en PostgreSQL las particionadas no admiten estos parámetros (cada
+partición es pequeña y el defecto les vale).
+
+**ANALYZE tras cargas masivas** (`app/db/estadisticas.analizar_tablas`, desde `ANALIZAR_TRAS_CARGA_MIN_FILAS`):
+además de la siembra de la demo (ya existía), la carga del histórico del BCE (`exchange_rates`, 1,6 M filas a ×10:
+0,6 s) y el resumen mensual de imputaciones (sus dos tablas, tras `actualizar`/`reconstruir`: `reconstruir` a ×10
+rehízo 400 685 filas en 73 s y dejó `last_analyze` puesto al acabar). La pasada nocturna del resumen (pocas filas)
+no lo lanza.
+
+**Reindexado concurrente semanal** (tarea `mantenimiento_reindexar`, domingo 04:30 por defecto, `REINDEX_*`): estima
+la hinchazón de cada índice B-tree con el catálogo y `pg_stats` (sin extensiones; 3 326 índices en 0,4 s a ×10) y
+rehace con `REINDEX INDEX CONCURRENTLY` los inválidos y los que pasan de 40 % y 50 MB (como mucho 10 por pasada).
+Contraste con `pgstattuple` en `imputations_pkey` (ids de texto aleatorios): estimado 31 %, real 29 % (densidad de
+hoja 63,6 % frente al 90 % de fillfactor). Con la deduplicación de B-tree (PostgreSQL 13+) los índices de columnas
+con muchos repetidos ocupan menos de lo que calcula la fórmula: la estimación sale 0 (por lo bajo, nunca rehace de
+más). Probado: índice de 84 MB con el 90 % de filas borradas → estimado 90 %, rehecho en 0,45 s a 8,5 MB; índice
+inválido de un `CONCURRENTLY` cortado → rehecho y válido. En la demo ×10 recién migrada ninguno pasa del umbral.
+
+**Alerta de crecimiento** (Ajustes → Estado del sistema, solo superadmin con empresa elegida;
+`GET /settings/db-growth`): tamaño total y de las `CRECIMIENTO_TABLAS_MOSTRAR` tablas mayores (con índices y
+TOAST; las particionadas suman sus particiones), con aviso si alguna pasa de `CRECIMIENTO_UMBRAL_TABLA_MB`. Nombres
+traducidos (es/en/zh, `tablasDeLaBase`); las tablas sin nombre se suman en «Otras tablas», nunca el nombre técnico.
+API real a ×10 con el rol de aplicación (RLS): 141-259 ms y 8 consultas en caliente (la primera petición tras
+arrancar, 580 ms); un usuario normal, 403. A ×10 tras migrar avisa de `imputations` (2,7 GB > 2 GB). La tarea semanal
+deja el mismo aviso en el registro. En SQLite todo esto no hace nada (el panel dice que no se mide).
+
+### Réplica de lectura (PENDIENTE 79, pieza 8, 14-12-2026)
+
+`DATABASE_READ_URL` opcional (`app/db/lectura.py`): las lecturas pesadas van a una réplica de PostgreSQL; sin ella,
+todo a la principal como antes. La sesión de lectura es la misma `TenantSession` (filtro de empresa y RLS con la
+empresa de la petición copiada), con `SET TRANSACTION READ ONLY` y corte en el flush; lo que la ruta escribe de rebote
+(auditoría de la exportación de proyectos, filtro RGPD de la de recursos, recibos del motor analítico) va por la
+sesión de la petición a la principal. Si la réplica no responde (`DATABASE_READ_CONNECT_TIMEOUT_S`), su pool está
+lleno o su retraso pasa de `DATABASE_READ_MAX_LAG_S`, la ruta lee de la principal y deja un aviso
+`contecflow.lectura`; la comprobación se guarda `DATABASE_READ_CHECK_S` por proceso. **Retraso**: 0 si no es réplica
+o si ya aplicó todo lo recibido con el receptor de WAL conectado; si no, desde la última transacción aplicada (cuenta
+de más tras una principal parada, nunca de menos: en caso de duda, a la principal).
+
+**Qué rutas, medido** con `scripts/datos_de_volumen.py presupuesto` (base propia con la demo ×1, 907 MB, API real con
+el rol de aplicación y RLS; Windows compartido con otros agentes: los ms varían ±30 %). Se pasan a la réplica las que
+superan los 300 ms; las ligeras siguen en la principal (`analytics/query/*` 74-142 ms, `olap/pipeline-funnel` 108 ms,
+`olap/utilization` 138 ms, `dashboard/productivity/team` 184 ms, `bi/export/excel` 252 ms). Vigilante de la lista:
+`tests/test_replica_de_lectura_p79.py`.
+
+| Ruta (lee en la réplica) | Antes (mediana de 2) | Sin réplica, código nuevo | Con réplica | Respuesta |
+|---|---:|---:|---:|---|
+| `GET /dashboard/kpis` | 3 882 ms / 31 | 5 312 / 31 | 6 624 / 34 | idéntica |
+| `GET /dashboard/projects-health` | 4 079 / 31 | 5 098 / 31 | 6 233 / 34 | idéntica |
+| `GET /dashboard/resource-load` | 749 / 24 | 898 / 24 | 945 / 30 | idéntica |
+| `GET /dashboard/profitability` | 32 726 / 45 | 30 970 / 45 | 38 551 / 51 | idéntica |
+| `GET /analytics/olap/kpis` | 9 811 / 43 | 8 594 / 42 | 11 197 / 46 | idéntica |
+| `GET /analytics/olap/portfolio-health` | 1 240 / 18 | 858 / 18 | 1 532 / 20 | idéntica |
+| `GET /analytics/olap/margin-evolution` | 10 672 / 88 | 11 476 / 97 | 15 974 / 97 | idéntica |
+| `GET /analytics/olap/margin-evolution/breakdown` | 12 558 / 92 | 9 742 / 89 | 12 785 / 98 | idéntica |
+| `GET /analytics/exports/imputations-csv` (un año) | 36 074 / 4 248 | 51 061 / 4 244 | 52 467 / 4 245 | idéntica (7 MB) |
+| `GET /analytics/exports/projects-csv` | 737 / 106 | 919 / 106 | 1 554 / 108 | idéntica |
+| `GET /analytics/exports/resources-csv` | 4 692 / 255 | 6 486 / 258 | 6 504 / 259 | idéntica (2,7 MB) |
+| `GET /profitability/summary` | 86 038 / 1 556 (500) | 107 162 / 1 558 (500) | 64 661 / 1 559 (500) | mismo 500 |
+| `GET /profitability/projects` | — | 88 428 / 1 556 (500) | 60 033 / 1 552 (500) | mismo 500 |
+
+- **No es para ir más rápido**: es para que estas lecturas (de 1 a 100 s) no compitan con la operativa en la
+  principal. Aquí la réplica está en la misma máquina y se llega a ella por un reenvío de puerto (el contenedor
+  comparte la red de la principal, como en el perfil `replica`), así que cada consulta paga un salto más; en una
+  réplica en otra máquina, la principal deja de hacer ese trabajo.
+- **+2 a +6 consultas** por petición con réplica: `SET TRANSACTION READ ONLY` y `app.tenant` de la transacción de
+  lectura (y la de la petición, que sigue abierta para la sesión y los permisos).
+- **Comprobado que lee de la réplica**: durante la pasada, `pg_stat_activity` de la réplica con
+  `application_name = contecflow-lectura` y el rol de aplicación, y `pg_stat_statements` de la réplica con las
+  consultas de imputaciones del panel y la rentabilidad (la mayor, 15,3 s en 4 llamadas). En el registro de la API,
+  ningún aviso `contecflow.lectura`. Respuestas guardadas y comparadas byte a byte (solo difieren `last_login` y la
+  hora del periodo de rutas que no van a la réplica).
+- **Vuelta a la principal**, con la misma base y `DATABASE_READ_MAX_LAG_S=3`: al día → lee de la réplica (puerto
+  5433, `pg_is_in_recovery`, `transaction_read_only=on`, `app.tenant` = la empresa); con `pg_wal_replay_pause()` y
+  una escritura en la principal → retraso 46,9 s, lee de la principal con aviso; reanudada → vuelve a la réplica con
+  aviso «de nuevo en uso»; reenvío parado → «no responde (timeout expired)», a la principal. Motor analítico: a la
+  réplica (`contecflow-analitica` en su `pg_stat_activity`) y, caída, a la principal con el mismo resultado.
+- `profitability/summary` y `/projects` dan **500 antes y después** de este cambio, con y sin réplica:
+  `evm_service._bac_de_respaldo` multiplica `float` por `Decimal` (`TypeError`) en un proyecto de la demo sin
+  presupuesto. Fallo previo, fuera de esta pieza; anotado aquí para el 55.
+- `exports/imputations-csv` hace **4 245 consultas** para un año (carga perezosa de persona, proyecto y tarea por fila):
+  con réplica o sin ella; consultas en bucle, fuera de esta pieza.
+
+### Caliente y frío y reglas de consulta (PENDIENTE 79, piezas 4 y 5, 14-12-2026)
+
+Base propia (`c73pg`, PostgreSQL 16) con la demo tal cual (×1) y multiplicada (×10: `datos_de_volumen.py preparar
+--factor 10`, 4,5 GB; multiplica avisos, no proyectos, tareas ni tickets), API real (uvicorn, rol con RLS, sin caché
+común, `VIGIA_BUCLE_ACTIVO=0`), persona del presupuesto, 1 de calentamiento + 5; ms = mediana. «Antes» a ×1 = el código
+anterior; «antes» a ×10 = `ARCHIVADO_TRAS_ANIOS=0` y la base bajada a la 372 (sin los índices). La máquina la
+compartían otros agentes: a ×1 las medianas variaron hasta ±40 % entre pasadas con el mismo código.
+
+**Qué devuelve** (lo que cambia a propósito; `ARCHIVADO_TRAS_ANIOS=3`):
+
+| Lista | Total ×1 antes → después | Total ×10 antes → después |
+|---|---:|---:|
+| `GET /projects` | 366 → 244 | 366 → 244 |
+| `GET /tasks` | 42 705 → 20 206 | 42 705 → 20 206 |
+| `GET /sd/tickets` | 13 753 → 5 548 (la primera página, idéntica) | igual |
+| `GET /enterprise/notifications` (la persona) | 91 → 26 | **910 → 26** |
+
+Los avisos son lo que la prueba multiplica: sin archivo, la lista de la persona crece con cada año de historia; con
+él, se queda en lo de los últimos N años.
+
+**Tiempo** (ms, mediana / consultas; las consultas no cambian):
+
+| Petición | ×1 antes | ×1 después | ×10 antes | ×10 después |
+|---|---:|---:|---:|---:|
+| `/projects?page=1&page_size=200` | 352 / 17 | 202 / 17 | 185 / 17 | 218 / 17 |
+| `/projects?page=2&page_size=200` | 466 / 17 | 115 / 17 | 157 / 17 | 105 / 17 |
+| `/tasks?page=1&page_size=500` | 560 / 25 | 410 / 25 | 408 / 25 | 350 / 25 |
+| `/sd/tickets?page=1&page_size=25` | 255 / 18 | 175 / 18 | 123 / 18 | 122 / 18 |
+| `/sd/tickets/my-queue` | 96 / 10 | 69 / 10 | 43 / 10 | 48 / 10 |
+| `/enterprise/notifications?page_size=50` | 96 / 12 | 79 / 12 | 66 / 12 | 53 / 12 |
+| `/enterprise/notifications/unread-count` | 66 / 10 | 46 / 10 | 31 / 10 | 35 / 10 |
+
+A nivel de petición la diferencia está dentro del ruido de la máquina (salvo la segunda página de proyectos, que
+ahora tiene 44 filas y no 166). Lo medible está en la base:
+
+**Índices parciales** (migración `373_indices_parciales_de_lo_activo`, `EXPLAIN ANALYZE`, ×10, en caliente):
+
+| Consulta | Sin índice parcial | Con él | Tamaño del índice ×1 → ×10 |
+|---|---:|---:|---:|
+| Avisos sin leer de una persona (la campana, en cada pantalla) | 0,33-0,40 ms (`ix_notifications_user_id`, 2,8 MB a ×10, descarta los leídos) | 0,04-0,09 ms | 176 kB → 176 kB |
+| Cola de un agente (abiertos asignados; el agente con más tickets: 1 173, 4 abiertos) | 1,4-1,6 ms | 0,03-0,04 ms | 16 kB |
+| Abiertas de una persona (la que más tareas tiene: 1 155, 35 abiertas) | 0,7-0,8 ms | 0,04-0,07 ms | 56 kB |
+
+En frío (primera ejecución) 2,6 / 5,8 / 4,1 ms → 0,09 / 0,56 / 0,57 ms. El índice parcial de avisos no crece de ×1 a
+×10 (el de `user_id`, ×11). Migración a ×10: subida y bajada de la 373 y la 374 juntas, 13 s cada una (con el arranque
+de Alembic); 0 índices inválidos.
+
+**Recuentos.** Los `COUNT` de las listas (`total`) se quedan exactos: el usuario los ve («N tickets», «se muestran
+500 de N» en tareas) y un recuento estimado cambiaría esa cifra. Medido a ×1: `COUNT` de tareas de la empresa 10-19
+ms (antes) y 14-19 ms con el filtro de archivo; de tickets 1,2-1,3 ms → 8-21 ms (deja de poder contarse solo con el
+índice: tiene que mirar estado y fechas). Están lejos de pesar en la petición y, con el archivo, el número que se
+cuenta deja de crecer con los años; el coste de recorrer lo archivado sí sigue creciendo (sin índice sobre la fecha
+de cierre: se añadirá si la prueba de volumen multiplica tareas o tickets y el recuento pasa de unos ms). En
+`/enterprise/audit-log` el total no lo enseña ninguna pantalla, pero está en el JSON: no se ha cambiado.
+
+**Paginación por clave**: no se ha cambiado ninguna. Las pantallas de listas grandes paginan por número de página
+con total (tickets, con `Pagination`) o piden una sola página (tareas, avisos, auditoría): pasar a clave cambiaría la
+experiencia (saltar a la página N, el total). Con el archivo, el `OFFSET` de esas listas recorre como mucho lo de los
+últimos N años.
+
+**Tope de tamaño** (pieza 5): barrido de las rutas GET de la aplicación cargada: 176 parámetros de tamaño, 12 sin tope
+(BI drilldown, `/clients?limit`, decisiones y auditoría de colaboración, `/fts/search`, registros de integraciones,
+historial de predicciones, opciones de formularios dinámicos ×2, cola de revisión semántica, auditoría de ajustes,
+alias `limit` de `/tasks`); ahora 0. Vigilante estático `tests/test_listas_con_tope.py` (AST de `app/api`, con la
+excepción de `/portal/conocimiento/preguntas`, que pagina sin parámetro de tamaño).

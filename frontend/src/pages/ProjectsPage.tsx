@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi, tasksApi } from '../services/api'
 import type { ProjectStatus } from '../services/api'
-import { Buscador, Badge, Button, EmptyState, useSort, SortableTH, Pulsable, Select, SelectorDeContexto } from '../components/ui'
+import { Buscador, Badge, Button, EmptyState, useSort, SortableTH, Pulsable, Select, SelectorDeContexto, FiltroArchivado, valorDeArchivo, ARCHIVO_POR_DEFECTO } from '../components/ui'
 import { SkeletonProjects } from '../components/ui/Skeletons'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -40,11 +40,14 @@ export default function ProjectsPage() {
   const search = searchParams.get('search') || ''
   const statusFilter = searchParams.get('status') || ''
   const typeFilter = searchParams.get('type') || ''
+  // PENDIENTE 79: lo terminado hace más de N años sale de la lista salvo que se pida (`FiltroArchivado` del kit).
+  const archivo = valorDeArchivo(searchParams.get('archivo'))
   const view = searchParams.get('view') || 'grid'
   const setParam = (k: string, v: string) => setSearchParams((p: URLSearchParams) => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); return n }, { replace: true })
   const setSearch = (v: string) => setParam('search', v)
   const setStatusFilter = (v: string) => setParam('status', v)
   const setTypeFilter = (v: string) => setParam('type', v)
+  const setArchivo = (v: string) => setParam('archivo', v === ARCHIVO_POR_DEFECTO ? '' : v)
   const setView = (v: string) => setParam('view', v)
   const [showCreate, setShowCreate] = useState(false)
   const [editTarget, setEditTarget] = useState<ProjectSummary | null>(null)
@@ -54,9 +57,9 @@ export default function ProjectsPage() {
   const { visibleCols, colTemplate, ColToggle, visible: visCols } = useColVisibility(projCols, 'projects')
 
   const { data: projects = [], isLoading } = useQuery({
-    queryKey: ['projects', search, statusFilter],
+    queryKey: ['projects', search, statusFilter, archivo],
     // `statusFilter` sale de un select: texto que el servidor valida contra `ProjectStatus`.
-    queryFn: () => projectsApi.list({ search: search || undefined, status: (statusFilter || undefined) as ProjectStatus }).then(r => r.data as ProjectSummary[]),
+    queryFn: () => projectsApi.list({ search: search || undefined, status: (statusFilter || undefined) as ProjectStatus, archivo }).then(r => r.data as ProjectSummary[]),
   })
 
   const { data: projectDetail } = useQuery({
@@ -149,6 +152,7 @@ export default function ProjectsPage() {
           <option value="">{traducir('projects.todos_los_tipos')}</option>
           <OpcionesDeCatalogo catalogo="project-types" />
         </Select>
+        <FiltroArchivado valor={archivo} onChange={setArchivo} />
       </div>
 
       {isLoading ? (

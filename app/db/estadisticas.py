@@ -39,3 +39,33 @@ def analizar_todo(url: str | None = None) -> float | None:
     finally:
         motor.dispose()
     return time.perf_counter() - inicio
+
+
+def analizar_tablas(tablas: list[str], filas: int, url: str | None = None) -> float | None:
+    """`ANALYZE` de esas tablas tras una carga en bloque de `filas` filas (PENDIENTE 79, pieza 7).
+
+    Solo en PostgreSQL y solo si `filas` llega a `ANALIZAR_TRAS_CARGA_MIN_FILAS` (0 = nunca): por debajo, el
+    autovacuum (ajustado por tabla grande en la migración 374) llega a tiempo. Lo usan la carga del histórico del BCE
+    (`exchange_rates`) y el resumen mensual de imputaciones al reconstruirse. Devuelve los segundos o `None` si no se
+    lanzó; nunca rompe la carga."""
+    minimo = int(settings.ANALIZAR_TRAS_CARGA_MIN_FILAS or 0)
+    url = url or _url_de_mantenimiento()
+    if not tablas or minimo <= 0 or filas < minimo or not url.startswith("postgres"):
+        return None
+    inicio = time.perf_counter()
+    motor = create_engine(url, isolation_level="AUTOCOMMIT", pool_pre_ping=True)
+    try:
+        with motor.connect() as conexion:
+            existentes = conexion.execute(text(
+                "SELECT relname FROM pg_class WHERE relnamespace = current_schema()::regnamespace "
+                "AND relkind IN ('r', 'p') AND relname = ANY(:t)"), {"t": list(tablas)}).scalars().all()
+            for tabla in existentes:
+                conexion.execute(text(f'ANALYZE "{tabla}"'))
+    except Exception as exc:  # noqa: BLE001 - las estadísticas son una mejora, no una condición de la carga
+        logger.warning("ANALYZE tras la carga de %s no se pudo lanzar: %s", ", ".join(tablas), exc)
+        return None
+    finally:
+        motor.dispose()
+    segundos = time.perf_counter() - inicio
+    logger.info("ANALYZE tras la carga (%d filas) de %s: %.1f s", filas, ", ".join(existentes), segundos)
+    return segundos

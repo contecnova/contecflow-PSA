@@ -1,4 +1,5 @@
-from fastapi import APIRouter, status, Depends, Body
+from fastapi import APIRouter, status, Depends, Body, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_current_org_id, get_db
@@ -139,8 +140,8 @@ def sync_instance(
 def instance_records(
     instance_id: str,
     entidad: str = None,
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(100, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    offset: int = Query(0, ge=0),
     org_id: str = Depends(get_current_org_id),
     db: Session = Depends(get_db),
     user=Depends(requiere_capacidad("integraciones.administrar")),

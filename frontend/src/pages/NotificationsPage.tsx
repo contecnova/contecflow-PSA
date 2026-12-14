@@ -8,7 +8,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../constants/queryKeys'
 import { alertsApi } from '../services/api'
 import type { Alerta } from '../services/api/tipos-documentos'
-import { Button, Pulsable, Spinner, EmptyState, KpiCard, Tabs } from '../components/ui'
+import { Button, Pulsable, Spinner, EmptyState, KpiCard, Tabs, BarraDeFiltros, FiltroArchivado, ARCHIVO_POR_DEFECTO } from '../components/ui'
+import type { ValorArchivo } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Bell, Check } from 'lucide-react'
@@ -201,6 +202,8 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
   const toastRef = useRef(toast)
   const qc = useQueryClient()
   const [filter, setFilter] = useState<FilterType>('all')
+  // PENDIENTE 79: los leídos hace más de N años salen de la lista salvo que se pidan (`FiltroArchivado` del kit).
+  const [archivo, setArchivo] = useState<ValorArchivo>(ARCHIVO_POR_DEFECTO)
   const lastWsNotifRef = useRef<{ count: number | null; firstId: string | number | null }>({ count: null, firstId: null })
 
   useEffect(() => {
@@ -208,8 +211,8 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
   }, [toast])
 
   const { data, isLoading } = useQuery<NotificationsResponse>({
-    queryKey: ['notifications-page', filter],
-    queryFn: () => avisosApi.listar<NotificationsResponse>({ page_size: DEFAULT_PAGE_SIZE, ...(filter !== 'all' && { is_read: filter === 'read' }) }),
+    queryKey: ['notifications-page', filter, archivo],
+    queryFn: () => avisosApi.listar<NotificationsResponse>({ page_size: DEFAULT_PAGE_SIZE, archivo, ...(filter !== 'all' && { is_read: filter === 'read' }) }),
     refetchInterval: POLL_DEFAULT_MS,
   })
 
@@ -314,6 +317,9 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
 
       {/* Filtros (Tabs del kit) */}
       <Tabs items={FILTERS} active={filter} onChange={id => setFilter(id as FilterType)} ariaLabel={t('notifications.title')} />
+      <BarraDeFiltros>
+        <FiltroArchivado valor={archivo} onChange={setArchivo} />
+      </BarraDeFiltros>
 
       {(isLoading && alertsLoading) ? <Spinner /> : filtered.length === 0 ? (
         <EmptyState icon={<Bell strokeWidth={1.5} aria-hidden />} title={t('notifications.sin_notificaciones')}

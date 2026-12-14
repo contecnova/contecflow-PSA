@@ -1,6 +1,8 @@
 """Sesión de ejecución de solo lectura en la base principal (PostgreSQL; SQLite en desarrollo).
 
-Docs: docs/MOTOR_ANALITICO.md §5 (capa 3). Conexión propia por consulta y transacción:
+Docs: docs/MOTOR_ANALITICO.md §5 (capa 3). Conexión propia por consulta y transacción, del pool
+propio del motor (`motor_de_analitica`): en la réplica de lectura si la hay y va al día
+(`ANALITICA_DATABASE_URL` o `DATABASE_READ_URL`, PENDIENTE 79 pieza 8; si no, la principal):
 
 - `SET TRANSACTION READ ONLY`;
 - `statement_timeout` local (ajuste `ANALITICA_TIEMPO_MAX_MS` de la empresa);
@@ -104,9 +106,19 @@ def ejecutar_principal(db, sql: str, org_id: str, *, limite: int, tiempo_max_ms:
     from app.services.analitica.sql.coste import comprobar_coste
     from sqlalchemy.exc import TimeoutError as PoolAgotado
     from app.db.session import motor_de_analitica
+    from sqlalchemy.exc import OperationalError
     avisos: list[str] = []
     try:
-        conexion_ctx = motor_de_analitica().connect()
+        motor = motor_de_analitica()
+        try:
+            conexion_ctx = motor.connect()
+        except OperationalError as exc:
+            # PENDIENTE 79 (pieza 8): la réplica cae entre comprobaciones → a la principal, con aviso.
+            if motor is motor_de_analitica(principal=True):
+                raise
+            from app.db import lectura
+            lectura.marcar_caida(motor, "analitica", exc)
+            conexion_ctx = motor_de_analitica(principal=True).connect()
     except PoolAgotado as exc:
         # Pool propio de analítica lleno: se rechaza esta consulta y el resto de la app sigue.
         from app.core.codigos_de_error import error

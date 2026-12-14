@@ -479,6 +479,14 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.resumen_imputaciones_actualizar",
         "schedule": crontab(hour=2, minute=45),
     },
+    # PENDIENTE 79 (14-12-2026, pieza 7; docs/RENDIMIENTO.md «Mantenimiento de la base»): una vez por semana,
+    # `REINDEX INDEX CONCURRENTLY` de los índices inválidos o con hinchazón medida (`REINDEX_*`) y aviso de
+    # crecimiento al registro. En SQLite no hace nada.
+    "mantenimiento-reindexar": {
+        "task": "app.worker.mantenimiento_reindexar",
+        "schedule": crontab(day_of_week=settings.REINDEX_DIA_SEMANA, hour=settings.REINDEX_HORA,
+                            minute=settings.REINDEX_MINUTO),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -539,6 +547,9 @@ TAREAS_GLOBALES = {
                                              "activos y encola `sync_connector_data` con su organizacion",
     "app.worker.purgar_empresas_caducadas": "borra organizaciones enteras cuya baja vencio",
     "app.worker.actualizar_tipos_de_cambio": "tipos del BCE: filas globales (sin organizacion) que ven todas",
+    "app.worker.mantenimiento_reindexar": "reindexado de la base entera (indices de todas las organizaciones)",
+    "app.worker.resumen_imputaciones_actualizar": "recorre las empresas con `actualizar_empresa`, que fija "
+                                                  "`app.tenant` de cada una antes de su SQL (RLS)",
     "app.worker.colaboracion_purgar_suscripciones_push": "retencion: una sola sentencia que borra las "
                                                          "suscripciones push inactivas de mas de 30 dias "
                                                          "de todas las organizaciones (D-24)",
@@ -1325,6 +1336,13 @@ def resumen_imputaciones_actualizar():
     """PENDIENTE 79, pieza 2: avanza el resumen mensual de imputaciones de cada empresa (incremental)."""
     from app.services.resumen_de_imputaciones import actualizar
     return actualizar()
+
+
+@celery_app.task(name="app.worker.mantenimiento_reindexar")
+def mantenimiento_reindexar():
+    """PENDIENTE 79, pieza 7: rehace en concurrente los índices inválidos o hinchados (`app/db/mantenimiento.py`)."""
+    from app.db.mantenimiento import reindexar
+    return reindexar()
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

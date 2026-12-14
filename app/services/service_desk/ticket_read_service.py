@@ -57,7 +57,9 @@ def list_tickets_payload(
     search: Optional[str] = None,
     page: int = 1,
     page_size: int = 25,
+    archivo=None,
 ) -> dict:
+    from app.core.archivo import filtrar as filtrar_archivo
     query = build_ticket_list_query(
         db=db,
         current_user=current_user,
@@ -71,6 +73,9 @@ def list_tickets_payload(
         sla_breached=sla_breached,
         search=search,
     )
+    # PENDIENTE 79 (pieza 4): sin `archivo`, los cerrados hace más de N años salen de la lista general; con proyecto o
+    # búsqueda la petición ya está acotada y se incluyen.
+    query = filtrar_archivo(query, Ticket, archivo, acotada=bool(project_id or search))
 
     total = query.count()
     tickets = query.order_by(Ticket.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()

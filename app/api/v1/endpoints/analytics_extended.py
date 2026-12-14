@@ -1,6 +1,7 @@
 
 
 from fastapi import status, Body, APIRouter, Depends, HTTPException, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 from datetime import date
@@ -12,6 +13,7 @@ from app.core.errores import ErrorDeDominio
 # su propio módulo.
 from app.services import adhoc_analytics_service, analytics_service
 from app.api.descargas import respuesta_de_descarga
+from app.db.lectura import sesion_de_lectura
 from app.services.analitica.salida.exportar import respuesta_tabular
 from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
@@ -81,8 +83,8 @@ def analytics_drilldown(
     metric: str,
     dimension: str,
     value: str,
-    page: int = 1,
-    page_size: int = 100,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(100, ge=1, le=MAX_TAMANO_DE_PAGINA),
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     db: Session = Depends(get_db),
@@ -459,7 +461,10 @@ def export_imputations_csv(
         date_from = date_to = None
     else:
         date_from, date_to = p.fecha_desde, p.fecha_hasta
-    imputations = analytics_service.get_imputations_for_export(db, query_user_id, date_from, date_to)
+    # PENDIENTE 79 (pieza 8): la lectura y las filas, en la réplica si la hay (app/db/lectura.py).
+    with sesion_de_lectura(db, "exports.imputations") as lectura:
+        filas_leidas = _filas_de_imputaciones(
+            analytics_service.get_imputations_for_export(lectura, query_user_id, date_from, date_to), con_costes)
 
     # 01-12-2026 (barrido de cabeceras técnicas): cabecera y «Yes/No» en inglés fijo; ahora en el
     # idioma de quien descarga.
@@ -469,6 +474,12 @@ def export_imputations_csv(
     if con_costes:
         cabecera += [texto("export.col.tarifa"), texto("export.col.coste")]
     cabecera += [texto("export.col.descripcion")]
+    return respuesta_de_descarga(respuesta_tabular(
+        formato, nombre="imputations", cabecera=cabecera, filas=filas_leidas))
+
+
+def _filas_de_imputaciones(imputations, con_costes: bool) -> list:
+    from app.services.textos_de_salida import texto
     si, no = texto("export.si"), texto("export.no")
     filas = []
     for imp in imputations:
@@ -493,9 +504,7 @@ def export_imputations_csv(
         if con_costes:
             fila += [imp.hourly_rate_snapshot or "", imp.cost_amount or ""]
         filas.append(fila + [imp.description or ""])
-
-    return respuesta_de_descarga(respuesta_tabular(
-        formato, nombre="imputations", cabecera=cabecera, filas=filas))
+    return filas
 
 
 @router.get("/exports/projects-csv", summary="Export projects to CSV")
@@ -521,7 +530,44 @@ def export_projects_csv(
     `include_costs` sale del formulario de esa pantalla. Los importes son datos
     sensibles, asi que **es opcional y por defecto no van**.
     """
+    # PENDIENTE 79 (pieza 8): los proyectos y sus filas, en la réplica si la hay (app/db/lectura.py); las máscaras
+    # (que leen la configuración) y la auditoría de la descarga, por `db` (la principal).
+    with sesion_de_lectura(db, "exports.projects") as lectura:
+        filas, excluidos, include_costs = _filas_de_proyectos(lectura, current_user, include_costs)
+    org = getattr(current_user, "organization_id", None)
+
+    # 01-12-2026 (barrido de cabeceras técnicas): cabecera en el idioma de quien descarga.
+    from app.services.textos_de_salida import texto
+    cabecera = [texto(f"export.col.{c}") for c in ("codigo", "nombre", "cliente", "tipo", "estado", "inicio",
+                                                    "fin_previsto", "responsable", "clasificacion")]
+    if include_costs:
+        cabecera += [texto("export.col.presupuesto"), texto("export.col.importe_contrato"), texto("export.col.moneda")]
+
+    # 01-12-2026: las máscaras RGPD del conjunto `projects` (Gobierno del dato → Máscaras). Las
+    # aplicaba solo el constructor de entidades retirado (`/reports/*`); desde entonces se guardaban
+    # y ninguna exportación las respetaba. Cada columna se nombra con su campo del modelo.
+    from app.services.bi_gdpr_service import aplicar_mascaras
+    campos = ["code", "name", "client_name", "project_type", "status", "start_date", "end_date_planned",
+              "project_manager", "clasificacion"]
+    if include_costs:
+        campos += ["budget_amount", "contract_amount", "currency"]
+    con_mascara = aplicar_mascaras(db, org, "projects", [dict(zip(campos, f, strict=False)) for f in filas])
+    filas = [[d[c] for c in campos] for d in con_mascara]
+    from app.services.audit import auditar_y_confirmar
+    auditar_y_confirmar(db, current_user, "EXPORT", "projects", None, "projects-csv",
+                        new_values={"filas": len(filas), "excluidas_por_clasificacion": excluidos,
+                                    "formato": formato}, organization_id=org)
+
+    return respuesta_de_descarga(respuesta_tabular(
+        formato, nombre="projects", cabecera=cabecera, filas=filas))
+
+
+def _filas_de_proyectos(db: Session, current_user: User, include_costs: bool) -> tuple:
+    """(filas, cuántos excluidos por clasificación, `include_costs` efectivo) de la exportación de proyectos. Solo lee.
+
+    El ámbito sale de `proyectos_para_exportar` (`scope_projects_query`, el del listado de proyectos)."""
     from app.services.project_service import proyectos_para_exportar
+    from app.services.textos_de_salida import rotulo
 
     proyectos = proyectos_para_exportar(db, current_user)
     # PENDIENTE 54 (docs/seguridad/clasificacion_de_la_informacion.md): no salen los proyectos de un nivel no
@@ -532,14 +578,6 @@ def export_projects_csv(
     proyectos = [p for p in proyectos if p not in excluidos]
     # Revisión 2026-11: los importes, sólo para admin (antes sólo lo frenaba la pantalla).
     include_costs = include_costs and getattr(current_user.role, "value", current_user.role) == "admin"
-
-    # 01-12-2026 (barrido de cabeceras técnicas): cabecera en inglés fijo y tipo y estado en crudo
-    # (`str(enum)`); ahora en el idioma de quien descarga, con su rótulo del catálogo.
-    from app.services.textos_de_salida import rotulo, texto
-    cabecera = [texto(f"export.col.{c}") for c in ("codigo", "nombre", "cliente", "tipo", "estado", "inicio",
-                                                    "fin_previsto", "responsable", "clasificacion")]
-    if include_costs:
-        cabecera += [texto("export.col.presupuesto"), texto("export.col.importe_contrato"), texto("export.col.moneda")]
 
     filas = []
     for p in proyectos:
@@ -561,25 +599,7 @@ def export_projects_csv(
                 p.currency or "",
             ]
         filas.append(fila)
-
-    # 01-12-2026: las máscaras RGPD del conjunto `projects` (Gobierno del dato → Máscaras). Las
-    # aplicaba solo el constructor de entidades retirado (`/reports/*`); desde entonces se guardaban
-    # y ninguna exportación las respetaba. Cada columna se nombra con su campo del modelo.
-    from app.services.bi_gdpr_service import aplicar_mascaras
-    campos = ["code", "name", "client_name", "project_type", "status", "start_date", "end_date_planned",
-              "project_manager", "clasificacion"]
-    if include_costs:
-        campos += ["budget_amount", "contract_amount", "currency"]
-    con_mascara = aplicar_mascaras(db, getattr(current_user, "organization_id", None), "projects",
-                                   [dict(zip(campos, f, strict=False)) for f in filas])
-    filas = [[d[c] for c in campos] for d in con_mascara]
-    from app.services.audit import auditar_y_confirmar
-    auditar_y_confirmar(db, current_user, "EXPORT", "projects", None, "projects-csv",
-                        new_values={"filas": len(filas), "excluidas_por_clasificacion": len(excluidos),
-                                    "formato": formato}, organization_id=org)
-
-    return respuesta_de_descarga(respuesta_tabular(
-        formato, nombre="projects", cabecera=cabecera, filas=filas))
+    return filas, len(excluidos), include_costs
 
 
 @router.get("/exports/resources-csv", summary="Export resource data to CSV")
@@ -588,18 +608,20 @@ def export_resources_csv(
     current_user: User = Depends(requiere_capacidad("analitica.responsables")),
 ):
     """Export resource utilization data to CSV."""
-    snapshots = analytics_service.get_all_resource_snapshots(db)
-    # PENDIENTE 7b: sin las personas fuera de la analítica (limitación o consentimiento retirado).
     from app.services import rgpd_tratamiento as rt
-    snapshots = rt.quitar_personas(db, current_user.organization_id, rt.ANALITICA, snapshots, "exports/resources-csv",
-                                   current_user, id_de=lambda s: s.user_id, unidad="filas")
+    # PENDIENTE 79 (pieza 8): las instantáneas, en la réplica si la hay; el filtro RGPD (que puede auditar), por `db`.
+    with sesion_de_lectura(db, "exports.resources") as lectura:
+        snapshots = analytics_service.get_all_resource_snapshots(lectura)
+        # PENDIENTE 7b: sin las personas fuera de la analítica (limitación o consentimiento retirado).
+        snapshots = rt.quitar_personas(db, current_user.organization_id, rt.ANALITICA, snapshots,
+                                       "exports/resources-csv", current_user, id_de=lambda s: s.user_id, unidad="filas")
+        filas = [[s.user.full_name if s.user else "", s.week_iso, s.planned_hours, s.actual_hours, s.billable_hours,
+                  s.utilization_pct or "", s.billable_pct or ""] for s in snapshots]
     # F5 del motor analítico (29-11-2026): por el exportador único (antes un `csv.writer` propio).
     # 01-12-2026 (barrido de cabeceras técnicas): en el idioma de quien descarga (antes, inglés fijo).
     from app.services.textos_de_salida import texto
     cabecera = [texto(f"export.col.{c}") for c in ("persona", "semana", "horas_previstas", "horas_reales",
                                                     "horas_facturables", "ocupacion", "facturable_pct")]
-    filas = [[s.user.full_name if s.user else "", s.week_iso, s.planned_hours, s.actual_hours, s.billable_hours,
-              s.utilization_pct or "", s.billable_pct or ""] for s in snapshots]
     return respuesta_de_descarga(respuesta_tabular("csv", nombre="resources", cabecera=cabecera, filas=filas))
 
 

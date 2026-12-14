@@ -33,6 +33,7 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "db/auditoria_inmutable.py": "disparadores del registro inmutable y permisos de purga POR empresa (`:o`)",
     "db/cadena_auditoria.py": "cabeza de la cadena de hash de auditoría, por empresa (`:org`), con `app.tenant` vacío a propósito",
     "db/estadisticas.py": "ANALYZE de todo el esquema tras la siembra (PENDIENTE 78): mantenimiento, sin leer ni escribir filas",
+    "db/mantenimiento.py": ("mantenimiento de la base (PENDIENTE 79, pieza 7): catálogo (`pg_class`, `pg_stats`), parámetros de autovacuum, REINDEX y tamaños por tabla; nunca lee ni escribe filas de una empresa"),
     "db/particiones.py": ("particiones por tiempo (PENDIENTE 79, migración 372): esquema con el dueño; la retención por "
                           "particiones cuenta filas POR empresa y aplica la política y el bloqueo legal de cada una"),
     "db/migrate_to_pg.py":"migración SQLite→Postgres de un despliegue entero (script de operador)",
@@ -47,6 +48,9 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "main.py": "`SELECT 1` de salud de la base",
     "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/financial.py": "`postgresql_where`/`sqlite_where` del índice parcial de hojas pendientes (" + _ESQUEMA + ")",
+    "models/avisos.py": "`postgresql_where`/`sqlite_where` del índice parcial de avisos sin leer (PENDIENTE 79, " + _ESQUEMA + ")",
+    "models/service_desk/tickets.py": "`postgresql_where`/`sqlite_where` del índice parcial de tickets abiertos (PENDIENTE 79, " + _ESQUEMA + ")",
+    "models/task.py": "`postgresql_where`/`sqlite_where` del índice parcial de tareas abiertas (PENDIENTE 79, " + _ESQUEMA + ")",
     "models/marketplace.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/revenue.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     # Revisados el 01-12-2026 (prueba general): índices parciales de la ronda (D-29, D-16, D-17).

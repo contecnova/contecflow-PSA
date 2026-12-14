@@ -1060,6 +1060,74 @@ particiona.
 - **BPM:** sin procesos nuevos (la pasada diaria `app.worker.aplicar_retencion` hace antes el mantenimiento de las
   particiones: crear las futuras y borrar las vencidas).
 
+## 7.31 Migraciones seguras con volumen y mantenimiento de la base (PENDIENTE 79 piezas 6 y 7, 14-12-2026; migración 374)
+
+Vigilante de migraciones (`tests/test_migraciones_seguras_con_volumen.py`), `lock_timeout` con reintentos en
+`scripts/migrar.py`, autovacuum por tabla grande (migración 374), `ANALYZE` tras cargas masivas (histórico del BCE y
+resumen de imputaciones), reindexado concurrente semanal (`mantenimiento_reindexar`) y tamaño por tabla con aviso de
+crecimiento en Ajustes → Estado del sistema. Detalle y medidas en [RENDIMIENTO.md](RENDIMIENTO.md). Solo PostgreSQL;
+en SQLite nada de esto hace nada.
+
+- **Auditoría:** nada de esto cambia datos de negocio: parámetros de tablas, estadísticas e índices (estructuras
+  derivadas que PostgreSQL rehace igual). Por eso no deja entradas en la cadena `audit_logs`; el reindexado deja su
+  resultado (índices, tamaños antes y después, fallos) en el registro del worker, y la 374 queda en `alembic_version`.
+- **RGPD y retención:** sin datos personales nuevos; el panel muestra tamaños y filas aproximadas por tabla, no
+  contenido. El aviso de crecimiento sirve para revisar la retención o el archivado de la tabla que crece; no borra
+  nada. El bloqueo legal no se toca.
+- **Privilegios:** `GET /settings/db-growth` solo para el superadmin de plataforma (`require_superadmin`, con empresa
+  elegida como cualquier ruta de datos): la base es de todas las empresas y su tamaño por tabla dice cuánto trabajan
+  todas; un administrador de empresa recibe 403 y no ve el bloque. El reindexado y el autovacuum usan el dueño del
+  esquema (`DATABASE_MIGRATIONS_URL`); el rol de la aplicación no puede hacerlo.
+- **Multitenant:** tarea global (`TAREAS_GLOBALES`: mantenimiento de la base entera); sin tablas nuevas.
+- **BPM:** sin procesos nuevos (tarea técnica, docs/WORKER_TASKS.md).
+
+## 7.32 Réplica de lectura para BI, informes y exportaciones (PENDIENTE 79 pieza 8, 14-12-2026; sin migración)
+
+`DATABASE_READ_URL` opcional (`app/db/lectura.py`): las rutas pesadas de lectura (panel, OLAP y margen,
+rentabilidad, exportaciones de imputaciones, proyectos y recursos) y el motor analítico leen de una réplica de
+PostgreSQL si está al día; si no, de la principal. Perfil `replica` en `docker-compose.yml`. Detalle y medidas en
+[RENDIMIENTO.md](RENDIMIENTO.md) y [DESPLIEGUE.md](DESPLIEGUE.md) §H.
+
+- **Auditoría:** sin cambios. Lo que estas rutas escriben (la auditoría de la exportación de proyectos, el filtro RGPD
+  de la de recursos, los recibos y la auditoría del motor analítico) sigue yendo por la sesión de la petición a la
+  principal; la sesión de lectura es `SET TRANSACTION READ ONLY` y corta en el flush (`tests/test_replica_de_lectura_p79.py`
+  vigila además que en esas rutas no se audite ni se escriba por ella). En la réplica toda escritura falla.
+- **RGPD y retención:** la réplica es una copia física de la misma base: mismos datos personales, misma retención y
+  bloqueo legal (un borrado o anonimización en la principal llega a la réplica en segundos; si va atrasada más de
+  `DATABASE_READ_MAX_LAG_S` no se lee de ella). Su volumen (`contecflow_postgres_replica_data`) contiene datos
+  personales: mismas medidas que el de la principal (acceso, cifrado de disco); no hace falta copiarlo en las copias
+  de seguridad (se regenera desde la principal).
+- **Privilegios:** la aplicación lee de la réplica con **el mismo rol de aplicación** (`APP_DB_USER`, sin
+  superusuario ni `BYPASSRLS`) y la misma empresa en `app.tenant` (las tres capas del filtro de empresa y RLS, con
+  el contexto de la petición copiado). Roles y políticas viajan con la replicación física: comprobado en la réplica
+  del perfil (626 tablas con RLS y 626 políticas, igual que la principal; la empresa ninguna ve 0 filas). La copia
+  inicial (`pg_basebackup`) usa el superusuario de la base (`POSTGRES_USER`) solo por 127.0.0.1 dentro de la red del
+  servicio `postgres`, con la regla de replicación que la imagen trae de serie; en otra máquina, un rol aparte con
+  solo `REPLICATION` (DESPLIEGUE.md §H). Sin rutas ni permisos nuevos.
+- **Multitenant:** misma `TenantSession`; el vigilante `tests/test_multitenant_estructura_2026_11_29.py` no cambia
+  (sin SQL a mano: el retraso se mide con `exec_driver_sql` sobre funciones del sistema, sin filas de empresa).
+- **BPM:** sin procesos nuevos ni cambiados.
+
+## 7.33 Caliente y frío y reglas de consulta (PENDIENTE 79 piezas 4 y 5, 14-12-2026; migración 373)
+
+Lo terminado hace más de `ARCHIVADO_TRAS_ANIOS` años (proyectos, tareas, tickets y avisos leídos) sale de las listas
+por defecto y se ve con el filtro «Archivado» del kit (`app/core/archivo.py`, `FiltroArchivado`). Índices parciales
+sobre lo abierto (migración `373_indices_parciales_de_lo_activo`). Toda ruta GET de lista paginada lleva tope de
+tamaño (vigilante `tests/test_listas_con_tope.py`). Medidas en [RENDIMIENTO.md](RENDIMIENTO.md), «Caliente y frío».
+
+- **Auditoría:** sin cambios. Archivar es un filtro de lectura: no cambia, mueve ni borra filas, así que no hay nada
+  que encadenar; la migración solo crea índices.
+- **RGPD y retención:** sin cambios. Lo archivado sigue en la base con la misma retención y bloqueo legal
+  (`app/db/bloqueo_legal.py`); los derechos del interesado (acceso, exportación, olvido) lo siguen encontrando porque
+  no usan estas listas. «Archivado» no es borrado ni anonimización.
+- **Privilegios:** sin rutas ni permisos nuevos. `archivo=archivados|todos` aplica después del ámbito de siempre
+  (empresa, RLS, permisos por proyecto, ABAC): no deja ver nada que no se viera antes
+  (`tests/test_archivo_caliente_frio.py::test_otra_empresa_no_ve_lo_archivado_ajeno`). Los topes de `page_size` /
+  `limit` nuevos solo rechazan (422) tamaños por encima de 200 (o de `LIST_MAX_ROWS` en `/clients`).
+- **Multitenant:** las condiciones de los índices parciales son SQL de esquema en los modelos (añadidos a
+  `SQL_A_MANO_PERMITIDO` con su motivo); no leen filas de empresa.
+- **BPM:** sin procesos nuevos ni cambiados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

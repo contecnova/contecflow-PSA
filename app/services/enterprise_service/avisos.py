@@ -15,13 +15,16 @@ from app.services.textos_de_salida import texto
 
 # ── Notifications ─────────────────────────────────────────────────────────────
 
-def get_my_notifications(current_user, unread_only: bool, page: int, page_size: int, db: Session) -> dict:
+def get_my_notifications(current_user, unread_only: bool, page: int, page_size: int, db: Session, archivo=None) -> dict:
+    from app.core.archivo import filtrar as filtrar_archivo
     q = db.query(Notification).filter(
         Notification.user_id == current_user.id,
         Notification.is_active == True,
     )
     if unread_only:
         q = q.filter(Notification.is_read == False)
+    # PENDIENTE 79 (pieza 4): sin `archivo`, los leídos hace más de N años salen de la lista.
+    q = filtrar_archivo(q, Notification, archivo)
     total = q.count()
     unread_count = count_unread_notifications(current_user, db)
     items = q.order_by(Notification.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()

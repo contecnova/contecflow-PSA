@@ -1,6 +1,6 @@
 """service_desk.tickets models — split from the former 1385-LOC god-file."""
 
-from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Text, Boolean, Integer, Enum, Index, UniqueConstraint
+from sqlalchemy import Column, String, Float, DateTime, ForeignKey, Text, Boolean, Integer, Enum, Index, UniqueConstraint, text
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import false as sa_false, func
 import uuid
@@ -18,7 +18,12 @@ class Ticket(Base):
     # primera en cuanto coincidian numeros.
     # PENDIENTE 78 (migración 361): la lista ordena por fecha dentro de la empresa.
     __table_args__ = (UniqueConstraint("organization_id", "number", name="uq_sd_tickets_org_number"),
-                      Index("ix_sd_tickets_organization_id_created_at", "organization_id", "created_at"))
+                      Index("ix_sd_tickets_organization_id_created_at", "organization_id", "created_at"),
+                      # PENDIENTE 79 (pieza 4, migración 373): la cola de cada agente (abiertos asignados) sin
+                      # recorrer sus cerrados de todos los años.
+                      Index("ix_sd_tickets_abiertos_por_agente", "assigned_to_user_id",
+                            postgresql_where=text("status NOT IN ('resolved', 'closed', 'cancelled')"),
+                            sqlite_where=text("status NOT IN ('resolved', 'closed', 'cancelled')")))
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

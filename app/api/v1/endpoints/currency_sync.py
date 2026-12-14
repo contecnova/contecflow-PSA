@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.deps import get_db, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
@@ -71,7 +72,7 @@ def estado_de_divisas(
 def tabla_de_tipos(
     q: str = Query(default="", max_length=20),
     pagina: int = Query(default=1, ge=1),
-    por_pagina: int = Query(default=50, ge=1, le=200),
+    por_pagina: int = Query(default=50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("divisas.usar")),
 ):

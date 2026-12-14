@@ -1,13 +1,14 @@
 """
 settings — thin router delegating to app.services.settings_service
 """
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from sqlalchemy.orm import Session
 from typing import Optional
 import logging
 
 from app.db.session import get_db
-from app.core.deps import get_current_user, requiere_capacidad
+from app.core.deps import get_current_user, requiere_capacidad, require_superadmin
 from app.core.abac_enforce import enforce_abac
 from app.core.config import settings as app_settings
 from app.models.user import User
@@ -52,6 +53,14 @@ def setup_checklist(db: Session = Depends(get_db), current_user: User = Depends(
 def db_isolation(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
     from app.db import rls
     return APIResponse.ok(data=rls.estado(db.connection()))
+
+
+# ── Tamaño de la base y aviso de crecimiento (PENDIENTE 79, pieza 7) ──────────
+# Solo superadmin: la base es de todas las empresas y el tamaño de cada tabla dice cuánto trabajan todas.
+@router.get("/db-growth", summary="Tamaño de la base por tabla y aviso de crecimiento (superadmin)")
+def db_growth(db: Session = Depends(get_db), current_user: User = Depends(require_superadmin)):
+    from app.db import mantenimiento
+    return APIResponse.ok(data=mantenimiento.tamanos(db.connection()))
 
 
 # ── Traducciones del back-office (revisión 2026-11) ───────────────────────────
@@ -195,8 +204,8 @@ def read_audit_log(
     key: Optional[str] = None,
     provider: Optional[str] = None,
     actor_id: Optional[str] = None,
-    limit: int = 100,
-    offset: int = 0,
+    limit: int = Query(100, ge=1, le=MAX_TAMANO_DE_PAGINA),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("org.administrar")),
 ):

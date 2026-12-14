@@ -3,7 +3,8 @@ from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
 import logging
-from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.constantes import MAX_TAMANO_DE_PAGINA, MAX_TAREAS_POR_PAGINA
+from app.core.archivo import Archivo, filtrar as filtrar_archivo
 from app.core.codigos_de_error import error_http
 
 logger = logging.getLogger(__name__)
@@ -108,9 +109,10 @@ def list_tasks(
     # Revisión 2026-11: el servicio ya filtraba por sprint (tabla sprint_tasks); el
     # endpoint no lo dejaba pedir y el Kanban comparaba un `task.sprint_id` inexistente.
     sprint_id: Optional[str] = None,
-    limit: Optional[int] = None,             # alias de page_size para compatibilidad
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
+    limit: Optional[int] = Query(None, ge=1, le=MAX_TAREAS_POR_PAGINA),  # alias de page_size para compatibilidad
     page: int = Query(1, ge=1),
-    page_size: int = Query(50, ge=1, le=500),
+    page_size: int = Query(50, ge=1, le=MAX_TAREAS_POR_PAGINA),
     response: Response = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -136,6 +138,10 @@ def list_tasks(
         q = q.filter(Task.due_date >= due_date_from)
     if due_date_to:
         q = q.filter(Task.due_date <= due_date_to)
+    # PENDIENTE 79 (pieza 4): sin `archivo`, las terminadas hace más de N años salen de la lista general; con proyecto,
+    # fase, sprint, búsqueda o ventana de fechas la petición ya está acotada y se incluyen.
+    q = filtrar_archivo(q, Task, archivo, acotada=bool(project_id or phase_id or sprint_id or search
+                                                       or due_date_from or due_date_to))
 
     total = q.count()
     # PENDIENTE 60 (caso 6): personas, comentarios y horas en lote (antes 64 consultas y 927 objetos por página).

@@ -969,6 +969,17 @@ campos con icono y filas de filtros».
 - **`Select` con opción vacía propia:** si `options` o los hijos ya traen una opción `''` («Sin clasificar», «Todas»…),
   el kit no añade el «Selecciona…»; así el valor vacío se ve con su nombre y no como un desplegable sin elegir.
 
+### 9.3 Filtro «Archivado» (PENDIENTE 79, 14-12-2026)
+
+- **Lo terminado hace años no sale en las listas por defecto** (ajuste `ARCHIVADO_TRAS_ANIOS`, `app/core/archivo.py`).
+  Toda lista que archiva lleva **`FiltroArchivado`** del kit (`components/ui/Controles.tsx`): un `Segmentado` con
+  «Activos» (por defecto) · «Archivados» · «Todos» (`uikit.archivo_*`, es/en/zh), en la barra de filtros de la
+  pantalla, y manda siempre `archivo` a la API. Hoy: proyectos, tareas (no en «Carga»), tickets («Todos»; «Mi cola»
+  solo tiene abiertos) y avisos.
+- En la URL, el valor por defecto no se escribe (`valorDeArchivo` lee lo que venga; lo desconocido es «Activos»).
+- **Vigilante** `src/__tests__/kitFiltroArchivado.test.tsx`: las cuatro pantallas usan la pieza y mandan `archivo`, y
+  ninguna fuera del kit escribe los valores a mano.
+
 
 ---
 

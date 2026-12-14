@@ -84,6 +84,7 @@ const RUNTIME_GROUPS = [
   { id: 'certificacion',   label: '', description: '' },  // PENDIENTE 54: textos en settingsadvanced.rt_certificacion(_desc)
   { id: 'conocimiento',    label: 'Índice de documentos', description: 'Vectores (modelo local o proveedor de IA), qué proveedores cuentan como locales para lo confidencial, troceado, búsqueda híbrida, umbral de abstención, límites y gasto de las preguntas con cita.' },
   { id: 'portal_valor',    label: '', description: '' },  // PENDIENTE 76: textos en settingsadvanced.rt_portal_valor(_desc)
+  { id: 'portal_servicio', label: '', description: '' },  // PENDIENTE 76: textos en settingsadvanced.rt_portal_servicio(_desc)
 ]
 
 

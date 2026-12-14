@@ -12,7 +12,8 @@ Routes:
 """
 import logging
 
-from fastapi import APIRouter, Body, Depends
+from fastapi import APIRouter, Body, Depends, Query
+from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from sqlalchemy.orm import Session
 from typing import Optional, Dict, Any
 
@@ -128,7 +129,7 @@ def list_models(
 @router.get("/logs", summary="Historial de predicciones ML")
 def prediction_logs(
     project_id: Optional[str] = None,
-    limit: int = 50,
+    limit: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):

@@ -276,9 +276,15 @@ def actualizar(organizaciones: Optional[Iterable[str]] = None, *, reconstruir: b
     from app.services.trabajos_de_fondo import en_cada_organizacion
     if not activo():
         return {"omitido": "RESUMEN_IMPUTACIONES_ACTIVO=0"}
-    return en_cada_organizacion("resumen_imputaciones",
-                                lambda db, org: actualizar_empresa(db, org, reconstruir=reconstruir),
-                                organizaciones=organizaciones)
+    resultado = en_cada_organizacion("resumen_imputaciones",
+                                     lambda db, org: actualizar_empresa(db, org, reconstruir=reconstruir),
+                                     organizaciones=organizaciones)
+    # PENDIENTE 79, pieza 7: tras rehacer muchos meses (primera vez, `reconstruir`), estadísticas al momento.
+    from app.db.estadisticas import analizar_tablas
+    filas = sum(int((r or {}).get("filas") or 0) for r in (resultado.get("por_organizacion") or {}).values()
+                if isinstance(r, dict))
+    analizar_tablas(["resumen_imputaciones_mes", "resumen_imputaciones_total"], filas)
+    return resultado
 
 
 def main(argv=None) -> int:

@@ -131,7 +131,9 @@ Todas con `organization_id` NOT NULL (FK a `organizations`, `ON DELETE CASCADE`,
    `ANALITICA_FILAS_MAX`.
 3. **Sesión** (`sql/sesion.py`): conexión propia, `SET TRANSACTION READ ONLY`, `statement_timeout`,
    `app.tenant` local, `SET LOCAL ROLE contecflow_analitica` si existe, rollback al final. En SQLite,
-   `PRAGMA query_only`.
+   `PRAGMA query_only`. Con réplica de lectura (`ANALITICA_DATABASE_URL` o `DATABASE_READ_URL`, PENDIENTE 79
+   pieza 8) lee de ella mientras responda y vaya al día (`DATABASE_READ_MAX_LAG_S`); si no, de la principal
+   con su pool propio y un aviso en el registro (`app/db/lectura.py`, docs/RENDIMIENTO.md).
 4. **Coste** (`sql/coste.py`): `EXPLAIN (FORMAT JSON)`; por encima de `ANALITICA_COSTE_MAX`, rechazo legible.
    En DuckDB: filas y tiempo máximo (`interrupt()`), conexión `read_only` con `enable_external_access=false`.
 5. **Alcance de filas** (`gobierno/alcance.py`): con `analitica.ver` o `analitica.auditar`, toda la empresa;

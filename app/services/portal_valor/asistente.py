@@ -22,6 +22,7 @@ from datetime import timedelta
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.models.service_desk._enums import PRIORIDADES_DE_TICKET
 from app.services.portal_valor import comun
 
 logger = logging.getLogger(__name__)
@@ -114,7 +115,7 @@ def _herramientas() -> dict:
     dias = {"type": "integer", "minimum": 1, "maximum": 3650, "default": 90}
     defs = [
         ("cuenta_incidencias", "Incidencias de la cuenta en los últimos N días (por prioridad, abiertas, últimas).",
-         {"dias": dias, "prioridad": {"type": "string", "enum": ["p1_critical", "p2_high", "p3_medium", "p4_low"]}},
+         {"dias": dias, "prioridad": {"type": "string", "enum": list(PRIORIDADES_DE_TICKET)}},
          _incidencias, None),
         ("cuenta_gasto", "Horas previstas y consumidas por proyecto y fase.", {}, _gasto, "can_view_budget"),
         ("cuenta_decisiones", "Decisiones de las últimas reuniones con el cliente.",

@@ -20,6 +20,7 @@ from app.schemas.cobros import CobroIn, ConciliacionIn
 from app.models.enterprise import WebhookEvent
 import app.services.enterprise_service as _svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.archivo import Archivo
 from app.core.codigos_de_error import error_http, desde_valor
 
 router = APIRouter()
@@ -285,10 +286,11 @@ def test_sso(
 
 @router.get("/notifications", summary="Mis notificaciones")
 def my_notifications(
-    unread_only: bool = False, page: int = Query(1, ge=1), page_size: int = Query(20, le=100),
+    unread_only: bool = False, page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+    archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
 ):
-    return APIResponse.ok(data=_svc.get_my_notifications(current_user, unread_only, page, page_size, db))
+    return APIResponse.ok(data=_svc.get_my_notifications(current_user, unread_only, page, page_size, db, archivo=archivo))
 
 
 @router.get("/notifications/unread-count", summary="Cuántos avisos sin leer tengo")

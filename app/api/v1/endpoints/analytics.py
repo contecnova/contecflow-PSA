@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from typing import Optional
 import logging
 
+from app.db.lectura import sesion_de_lectura
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.periodo import SIN_HORA, Periodo, periodo
@@ -377,7 +378,8 @@ def get_olap_kpis(
 ):
     from app.services.olap.query_engine import get_kpi_summary
     org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=get_kpi_summary(org_id, db=db))
+    with sesion_de_lectura(db, "analytics.olap") as lectura:   # PENDIENTE 79 (pieza 8)
+        return APIResponse.ok(data=get_kpi_summary(org_id, db=lectura))
 
 
 @router.get("/olap/pipeline-funnel", summary="Embudo del pipeline (PostgreSQL)")
@@ -401,7 +403,8 @@ def get_olap_portfolio_health(
 ):
     from app.services.olap.query_engine import get_portfolio_health
     org_id = getattr(current_user, "organization_id", None)
-    return APIListResponse.ok(items=get_portfolio_health(org_id, db=db))
+    with sesion_de_lectura(db, "analytics.olap") as lectura:
+        return APIListResponse.ok(items=get_portfolio_health(org_id, db=lectura))
 
 
 def _periodo_de_margen(p: Periodo, months: Optional[int], db: Session, org_id) -> Periodo:
@@ -438,7 +441,8 @@ def get_olap_margin_evolution(
     from app.services import evolucion_del_margen as _em
     org_id = getattr(current_user, "organization_id", None)
     p = _periodo_de_margen(p, months, db, org_id)
-    return APIListResponse.ok(items=_em.serie(db, org_id, p, proyecto_id=proyecto_id, cliente_id=cliente_id))
+    with sesion_de_lectura(db, "analytics.margen") as lectura:
+        return APIListResponse.ok(items=_em.serie(lectura, org_id, p, proyecto_id=proyecto_id, cliente_id=cliente_id))
 
 
 @router.get("/olap/margin-evolution/breakdown", summary="Evolución del margen: totales del periodo por proyecto o cliente")
@@ -458,8 +462,9 @@ def get_olap_margin_breakdown(
     from app.services import evolucion_del_margen as _em
     org_id = getattr(current_user, "organization_id", None)
     p = _periodo_de_margen(p, months, db, org_id)
-    return APIListResponse.ok(items=_em.desglose(db, org_id, p, por, limite=limit,
-                                                 proyecto_id=proyecto_id, cliente_id=cliente_id))
+    with sesion_de_lectura(db, "analytics.margen") as lectura:
+        return APIListResponse.ok(items=_em.desglose(lectura, org_id, p, por, limite=limit,
+                                                     proyecto_id=proyecto_id, cliente_id=cliente_id))
 
 
 @router.get("/olap/utilization", summary="Utilización por usuario (PostgreSQL)")

@@ -36,7 +36,7 @@ import enum
 import uuid
 
 from sqlalchemy import (JSON, Boolean, Column, Date, DateTime, Enum, Float, ForeignKey, Index, Integer, String,
-                        Text, UniqueConstraint)
+                        Text, UniqueConstraint, text)
 from sqlalchemy.orm import validates
 from sqlalchemy.sql import func
 from sqlalchemy.types import TypeDecorator
@@ -112,6 +112,11 @@ class Aviso(Base):
     __table_args__ = (
         UniqueConstraint("organization_id", "canal", "clave_unica", name="uq_notifications_clave_unica"),
         Index("ix_notifications_bandeja", "canal", "user_id", "is_read"),
+        # PENDIENTE 79 (pieza 4, migración 373): la campana (`unread-count`, en cada pantalla) y «sin leer» solo
+        # miran los no leídos de la persona; el índice no crece con los avisos leídos de todos los años.
+        Index("ix_notifications_sin_leer", "user_id",
+              postgresql_where=text("is_read = false AND is_active = true"),
+              sqlite_where=text("is_read = 0 AND is_active = 1")),
     )
 
     id = Column(String(36), primary_key=True, default=_uuid)

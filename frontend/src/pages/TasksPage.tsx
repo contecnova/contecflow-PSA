@@ -15,7 +15,7 @@ import { pedirTexto } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { sprintsApi, cmdbApi, usersApi, type PersonaVisible } from '../services/api'
-import { Buscador, Button, EmptyState, useSort, Tabs, Select, Chip, BarraDeFiltros } from '../components/ui'
+import { Buscador, Button, EmptyState, useSort, Tabs, Select, Chip, BarraDeFiltros, FiltroArchivado, valorDeArchivo, ARCHIVO_POR_DEFECTO } from '../components/ui'
 import { SkeletonTable } from '../components/ui/Skeletons'
 import VistasDeTrabajo, { VISTAS_DE_TRABAJO, type FiltrosDeVistas, type VistaDeTrabajo } from '../components/planificador/VistasDeTrabajo'
 import PageHeader from '../components/layout/PageHeader'
@@ -148,6 +148,8 @@ export default function TasksPage() {
   const overdueOnly    = searchParams.get('overdue') === '1'
   const mineOnly       = searchParams.get('mine') === '1'
   const sprintFilter   = searchParams.get('sprint') || ''
+  // PENDIENTE 79: las terminadas hace más de N años salen de la lista salvo que se pidan (`FiltroArchivado` del kit).
+  const archivo        = valorDeArchivo(searchParams.get('archivo'))
   const carriles       = searchParams.get('lanes') || ''
   const setTaskParam = (k: string, v: string) => setSearchParams(p => { const n = new URLSearchParams(p); v ? n.set(k, v) : n.delete(k); return n }, { replace: true })
   const setView           = (v: string) => setTaskParam('view', v === 'kanban' ? '' : v)
@@ -157,6 +159,7 @@ export default function TasksPage() {
   const setPriorityFilter = (v: string) => setTaskParam('priority', v)
   const setAssigneeFilter = (v: string) => setTaskParam('assignee', v)
   const setSprintFilter   = (v: string) => setTaskParam('sprint', v)
+  const setArchivo        = (v: string) => setTaskParam('archivo', v === ARCHIVO_POR_DEFECTO ? '' : v)
   const clearQuickFilters = () => setSearchParams(p => {
     const n = new URLSearchParams(p)
     n.delete('mine')
@@ -195,7 +198,7 @@ export default function TasksPage() {
   // y los mismos filtros). Antes el tablero con proyecto usaba otro endpoint que
   // ignoraba persona, vencidas y «mías», y la lista se cortaba en 50 sin avisar.
   const { data: tasksData, isLoading } = useQuery<{ items: Task[]; total: number }>({
-    queryKey: ['tasks', view, projectFilter, statusFilter, search, priorityFilter, assigneeFilter, overdueOnly, mineOnly, sprintFilter],
+    queryKey: ['tasks', view, projectFilter, statusFilter, search, priorityFilter, assigneeFilter, overdueOnly, mineOnly, sprintFilter, archivo],
     queryFn: () => {
       const effectiveStatus = statusFilter === 'open'
         ? ESTADOS_ABIERTOS
@@ -209,6 +212,7 @@ export default function TasksPage() {
         overdue_only: overdueOnly || undefined,
         assigned_to_me: mineOnly || undefined,
         sprint_id: (projectFilter && sprintFilter) || undefined,
+        archivo,
         // PENDIENTE 78 (13-12-2026): con `page` es UNA petición de hasta TAREAS_MAXIMAS (y el aviso de «cortadas»
         // con el total real). Sin ella, `todasLasPaginas` ignoraba el tope y recorría todo: con la demo de 10 años
         // eran 191 peticiones de 200 tareas y 93 s de servidor para abrir /tasks.
@@ -421,6 +425,7 @@ export default function TasksPage() {
           {STATUSES.map(v => <option key={v} value={v}>{nombreDeEstado(t, v, estadosDeTarea.etiqueta)}</option>)}
         </Select>
       )}
+      {!soloProyecto && <FiltroArchivado valor={archivo} onChange={setArchivo} />}
     </>
   )
 
