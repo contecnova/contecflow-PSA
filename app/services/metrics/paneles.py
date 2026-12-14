@@ -57,8 +57,11 @@ def _rentabilidad(db, d_from: date, d_to: date) -> tuple[float, float]:
     from app.services import profitability_service
     from app.services.margen_de_proyectos import margen_en_bloque
     proyectos = profitability_service.get_summary_projects(db, None)
+    from app.services.evm_service import precargar
     cifras = margen_en_bloque(db, proyectos, d_from, d_to)
-    filas = [profitability_service.calc_project_profitability(p, db, desde=d_from, hasta=d_to, cifras=cifras[p.id])
+    pre = precargar(db, proyectos)  # 14-12-2026: sin consultas por proyecto, como `/profitability/summary`
+    filas = [profitability_service.calc_project_profitability(p, db, desde=d_from, hasta=d_to, cifras=cifras[p.id],
+                                                             precarga=pre)
              for p in proyectos]
     return (sum(float(r["billing_revenue"] or 0) for r in filas), sum(float(r["total_cost"] or 0) for r in filas))
 

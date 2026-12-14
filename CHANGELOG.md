@@ -4,6 +4,14 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Rentabilidad de la cartera sin consultas por proyecto
+
+- `GET /profitability/summary`, `/profitability/projects` y la tesela de ingresos y costes del panel de finanzas: el
+  valor ganado de cada proyecto (tareas, línea base vigente y sus filas, tarifa media, calendario) se precarga una
+  vez para toda la lista (`evm_service.precargar`). Antes ~6 consultas por proyecto (1.556 y 60-100 s con la demo);
+  ahora un número fijo. Mismas cifras: el test `tests/test_rentabilidad_consultas.py` las compara con el cálculo de
+  un solo proyecto.
+
 ## 14-12-2026 — Export de imputaciones sin consultas por fila; peticiones de campo completas en la demo
 
 - `GET /analytics/exports/imputations-csv`: persona, proyecto y tarea se cargan de una vez (`selectinload`); antes

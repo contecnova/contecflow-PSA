@@ -1141,6 +1141,9 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **14-12-2026, export de imputaciones** (`get_imputations_for_export`): carga anticipada de persona, proyecto y
   tarea; mismas filas, mismo alcance (admin/hr todas, el resto las suyas; RLS de la empresa) y mismas columnas de
   coste solo para admin/hr. Sin escrituras, datos ni retención nuevos; sin rutas ni permisos nuevos.
+- **14-12-2026, rentabilidad de la cartera** (`evm_service.precargar`, `/profitability/summary` y `/projects`, panel
+  de finanzas): lectura en bloque de lo mismo que antes se leía por proyecto, con la sesión de lectura (RLS de la
+  empresa) y la misma guarda (`finanzas.gestionar`). Sin escrituras, datos, retención, rutas ni permisos nuevos.
 - **14-12-2026, demo:** las peticiones de campo (FDE) se siembran con explicación, justificación y área; datos
   ficticios, solo con `setup demo`.
 

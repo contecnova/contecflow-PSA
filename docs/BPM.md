@@ -951,6 +951,7 @@ Sin procesos de negocio nuevos ni cambiados. Detalle en [RENDIMIENTO.md](RENDIMI
 | Mantenimiento de la base (374) | reindexado sin bloqueo y aviso de crecimiento en «Estado del sistema» | semanal (`mantenimiento_reindexar`, domingo 04:30 por defecto); superadmin |
 | Auditoría inmutable en bases nuevas | el setup instala los disparadores de `audit_logs` si faltan | `setup` (instalación y actualización) |
 | Demo de 10 años (74) | `setup demo` siembra datos de todos los módulos; no toca instalaciones reales | a petición |
+| Rentabilidad de la cartera y panel de finanzas (14-12-2026) | mismas cifras, con un número fijo de consultas (antes ~6 por proyecto) | a petición |
 | Export de imputaciones (14-12-2026) | mismo fichero, ahora con un número fijo de consultas (antes tres por fila) | a petición, desde Exportaciones |
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

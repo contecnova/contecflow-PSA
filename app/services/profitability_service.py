@@ -188,7 +188,7 @@ class _IndicadoresEVM:
     bac: float
 
 
-def _indicadores_evm(project: Project, db: Session, total_cost: float) -> _IndicadoresEVM:
+def _indicadores_evm(project: Project, db: Session, total_cost: float, precarga=None) -> _IndicadoresEVM:
     """Valor ganado del proyecto con el cálculo único (`evm_service`, rev. 173).
 
     Rentabilidad solo aporta su AC (el coste del rango pedido): PV sale de la
@@ -197,7 +197,7 @@ def _indicadores_evm(project: Project, db: Session, total_cost: float) -> _Indic
     el porcentaje de tareas terminadas.
     """
     from app.services.evm_service import evm_de_proyecto
-    d = evm_de_proyecto(db, project, ac=total_cost)
+    d = evm_de_proyecto(db, project, ac=total_cost, precarga=precarga)
     return _IndicadoresEVM(
         pv=d["pv"], ev=d["ev"], ac=d["ac"], cpi=d["cpi"], spi=d["spi"], eac=d["eac"],
         etc=d["etc"], vac=d["vac"], cv=d["cv"], sv=d["sv"], bac=d["bac"],
@@ -228,6 +228,7 @@ def calc_project_profitability(
     desde=None,
     hasta=None,
     cifras: Optional[dict] = None,
+    precarga=None,
 ) -> dict:
     """La cuenta de resultados y, en `fx_warnings`, los tipos de cambio que
     faltaron (auditoría 22-11-2026, A41: antes se contaban 1:1 en silencio).
@@ -245,12 +246,12 @@ def calc_project_profitability(
         if cifras is None:
             from app.services.margen_de_proyectos import margen_en_bloque
             cifras = margen_en_bloque(db, [project], desde, hasta)[project.id]
-        res = _calc_project_profitability(project, db, cifras)
+        res = _calc_project_profitability(project, db, cifras, precarga)
     res["fx_warnings"] = sorted(set(faltan) | set(cifras.get("fx_warnings") or ()))
     return res
 
 
-def _calc_project_profitability(project: Project, db: Session, cifras: dict) -> dict:
+def _calc_project_profitability(project: Project, db: Session, cifras: dict, precarga=None) -> dict:
     """Calculate full P&L for a project from the shared figures (`cifras`)."""
     org_currency = cifras.get("currency") or _pe.moneda_de_empresa(db, registro=project)
     project_currency = getattr(project, "currency", org_currency) or org_currency
@@ -274,7 +275,7 @@ def _calc_project_profitability(project: Project, db: Session, cifras: dict) -> 
     forecast_cost = _coste_previsto(
         total_cost, progress, total_hours, project.budget_hours
     )
-    evm = _indicadores_evm(project, db, total_cost)
+    evm = _indicadores_evm(project, db, total_cost, precarga)
 
     margin_at_completion = 0
     if billing_revenue > 0 and evm.eac > 0:

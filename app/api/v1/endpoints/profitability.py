@@ -49,9 +49,12 @@ def _rentabilidad_de_todos(db: Session, status, client_kind, date_from, date_to)
     with sesion_de_lectura(db, "profitability.summary") as lectura:
         projects = filtrar_proyectos(lectura, profitability_service.get_summary_projects(lectura, status), client_kind)
         cifras = margen_en_bloque(lectura, projects, date_from, date_to)
+        # 14-12-2026: el valor ganado de todos con una precarga (antes ~6 consultas por proyecto).
+        from app.services.evm_service import precargar
+        pre = precargar(lectura, projects)
         return [
             profitability_service.calc_project_profitability(
-                pr, lectura, desde=date_from, hasta=date_to, cifras=cifras[pr.id])
+                pr, lectura, desde=date_from, hasta=date_to, cifras=cifras[pr.id], precarga=pre)
             for pr in projects
         ]
 

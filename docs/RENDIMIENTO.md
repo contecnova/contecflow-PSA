@@ -606,6 +606,8 @@ superan los 300 ms; las ligeras siguen en la principal (`analytics/query/*` 74-1
   con réplica o sin ella; consultas en bucle, fuera de esta pieza.
   **Corregido el 14-12-2026**: `selectinload` de persona, proyecto y tarea; el número de consultas ya no depende de
   las filas (6 con 4 filas y con 52; test `tests/test_export_imputaciones_consultas.py`).
+- `profitability/summary` y `/projects` hacían **1.556 consultas** (~6 por proyecto, del valor ganado). **Corregido el
+  14-12-2026** con `evm_service.precargar`: número fijo (test `tests/test_rentabilidad_consultas.py`, mismas cifras).
 
 ### Caliente y frío y reglas de consulta (PENDIENTE 79, piezas 4 y 5, 14-12-2026)
 

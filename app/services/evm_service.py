@@ -131,19 +131,25 @@ def _avance(t: Task) -> float:
     return PESO_DE_PROGRESO_POR_ESTADO.get(t.status, 0.0)
 
 
-def _partidas(db: Session, proyecto: Project) -> tuple[list[_Partida], float, str, Optional[str]]:
+def _partidas(db: Session, proyecto: Project, pre: Optional["PrecargaEVM"] = None
+              ) -> tuple[list[_Partida], float, str, Optional[str]]:
     """Presupuesto por tarea, BAC, de dónde sale el PV y la línea base usada."""
-    tareas = {t.id: t for t in db.query(Task).filter(
-        Task.project_id == proyecto.id, Task.is_active.is_(True), Task.status != TaskStatus.cancelled).all()}
-    base = (db.query(GanttBaseline)
-            .filter(GanttBaseline.project_id == proyecto.id, GanttBaseline.is_current.is_(True)).first())
-    filas = (db.query(GanttBaselineTask).filter(GanttBaselineTask.baseline_id == base.id).all()
-             if base else [])
+    if pre is not None:
+        tareas = {t.id: t for t in pre.tareas.get(proyecto.id, ())}
+        base = pre.bases.get(proyecto.id)
+        filas = pre.filas.get(base.id, []) if base else []
+    else:
+        tareas = {t.id: t for t in db.query(Task).filter(
+            Task.project_id == proyecto.id, Task.is_active.is_(True), Task.status != TaskStatus.cancelled).all()}
+        base = (db.query(GanttBaseline)
+                .filter(GanttBaseline.project_id == proyecto.id, GanttBaseline.is_current.is_(True)).first())
+        filas = (db.query(GanttBaselineTask).filter(GanttBaselineTask.baseline_id == base.id).all()
+                 if base else [])
 
     if filas:
         coste_base = sum(f.planned_cost or 0 for f in filas)
         horas_base = sum(f.estimated_hours or 0 for f in filas)
-        bac = coste_base or proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas_base)
+        bac = coste_base or proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas_base, pre)
         partidas = []
         for f in filas:
             peso = ((f.planned_cost or 0) / coste_base) if coste_base else (
@@ -153,7 +159,7 @@ def _partidas(db: Session, proyecto: Project) -> tuple[list[_Partida], float, st
         return _con_ventana_del_proyecto(partidas, proyecto), bac, "baseline", base.id
 
     horas = sum(t.estimated_hours or 0 for t in tareas.values())
-    bac = proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas)
+    bac = proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas, pre)
     n = len(tareas) or 1
     partidas = [_Partida(t.id, bac * (((t.estimated_hours or 0) / horas) if horas else 1 / n),
                          t.start_date, t.due_date, _avance(t)) for t in tareas.values()]
@@ -171,11 +177,14 @@ def _con_ventana_del_proyecto(partidas: list[_Partida], proyecto: Project) -> li
     return partidas
 
 
-def _bac_de_respaldo(db: Session, proyecto: Project, horas: float) -> float:
+def _bac_de_respaldo(db: Session, proyecto: Project, horas: float, pre: Optional["PrecargaEVM"] = None) -> float:
     """Sin presupuesto: horas estimadas × tarifa media imputada (lo de siempre)."""
     from app.models.imputation import Imputation
-    tarifa = db.query(func.avg(Imputation.hourly_rate_snapshot)).filter(
-        Imputation.project_id == proyecto.id, Imputation.hourly_rate_snapshot.isnot(None)).scalar() or 0.0
+    if pre is not None:
+        tarifa = pre.tarifas.get(proyecto.id) or 0.0
+    else:
+        tarifa = db.query(func.avg(Imputation.hourly_rate_snapshot)).filter(
+            Imputation.project_id == proyecto.id, Imputation.hourly_rate_snapshot.isnot(None)).scalar() or 0.0
     return float(horas or 0) * float(tarifa)
 
 
@@ -194,17 +203,69 @@ def _pv_a(partidas: list[_Partida], dia: date, cal) -> Optional[float]:
     return pv
 
 
+@dataclass
+class PrecargaEVM:
+    """Lo que el valor ganado lee de cada proyecto, cargado de una vez para una lista (14-12-2026).
+
+    Rentabilidad de la cartera hacía unas 6 consultas por proyecto (tareas, línea base vigente, sus filas, tarifa
+    media y calendario): 1.556 consultas y 60-100 s con la demo. Con la precarga son un número fijo.
+    """
+    tareas: dict
+    bases: dict
+    filas: dict
+    tarifas: dict
+    calendarios: dict
+
+    def calendario(self, db: Session, org_id: Optional[str]):
+        from app.services.planificador.calendario import calendario_de_empresa
+        if org_id not in self.calendarios:
+            self.calendarios[org_id] = calendario_de_empresa(db, org_id)
+        return self.calendarios[org_id]
+
+
+def _en_trozos(ids: list, tam: int = 500):
+    for i in range(0, len(ids), tam):
+        yield ids[i:i + tam]
+
+
+def precargar(db: Session, proyectos: list) -> PrecargaEVM:
+    """Tareas activas, línea base vigente con sus filas y tarifa media imputada de todos los `proyectos`."""
+    from collections import defaultdict
+    from app.models.imputation import Imputation
+
+    ids = [p.id for p in proyectos]
+    tareas, bases, filas, tarifas = defaultdict(list), {}, defaultdict(list), {}
+    for trozo in _en_trozos(ids):
+        for t in db.query(Task).filter(Task.project_id.in_(trozo), Task.is_active.is_(True),
+                                       Task.status != TaskStatus.cancelled):
+            tareas[t.project_id].append(t)
+        for b in db.query(GanttBaseline).filter(GanttBaseline.project_id.in_(trozo),
+                                                GanttBaseline.is_current.is_(True)):
+            bases.setdefault(b.project_id, b)  # una vigente por proyecto; si hubiera dos, la primera, como antes
+        for pid, media in (db.query(Imputation.project_id, func.avg(Imputation.hourly_rate_snapshot))
+                           .filter(Imputation.project_id.in_(trozo), Imputation.hourly_rate_snapshot.isnot(None))
+                           .group_by(Imputation.project_id)):
+            tarifas[pid] = media
+    ids_base = [b.id for b in bases.values()]
+    for trozo in _en_trozos(ids_base):
+        for f in db.query(GanttBaselineTask).filter(GanttBaselineTask.baseline_id.in_(trozo)):
+            filas[f.baseline_id].append(f)
+    return PrecargaEVM(tareas=dict(tareas), bases=bases, filas=dict(filas), tarifas=tarifas, calendarios={})
+
+
 def evm_de_proyecto(db: Session, proyecto: Project, *, dia: Optional[date] = None,
-                    ac: Optional[float] = None) -> dict:
+                    ac: Optional[float] = None, precarga: Optional[PrecargaEVM] = None) -> dict:
     """El valor ganado de un proyecto a una fecha (hoy por defecto).
 
-    `ac` permite a rentabilidad pasar el coste de su rango de fechas.
+    `ac` permite a rentabilidad pasar el coste de su rango de fechas; `precarga` (de `precargar`), calcular una
+    lista sin consultas por proyecto.
     """
     from app.services.planificador.calendario import calendario_de_empresa
 
     dia = dia or timeutil.today()
-    partidas, bac, fuente, base_id = _partidas(db, proyecto)
-    cal = calendario_de_empresa(db, proyecto.organization_id)
+    partidas, bac, fuente, base_id = _partidas(db, proyecto, precarga)
+    cal = (precarga.calendario(db, proyecto.organization_id) if precarga is not None
+           else calendario_de_empresa(db, proyecto.organization_id))
     pv = _pv_a(partidas, dia, cal)
     ev = sum(p.presupuesto * p.avance for p in partidas)
     ac = coste_real(db, proyecto.id, proyecto) if ac is None else ac
