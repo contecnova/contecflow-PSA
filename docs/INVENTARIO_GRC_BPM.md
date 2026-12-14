@@ -715,20 +715,6 @@ Detalle medido: [auditoria/55_RENDIMIENTO.md](auditoria/55_RENDIMIENTO.md).
   orden, OpenAPI idéntica byte a byte; `test_rutas_tapadas` y `test_guardas_deniegan` en verde sin recontar.
 - **BPM:** sin procesos nuevos ni cambiados.
 
-## 7.18 Plataforma de rendimiento con la demo de 10 años (PENDIENTE 78, 13-12-2026; sin migración)
-
-Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
-
-- **Auditoría:** sin escrituras nuevas (parámetros de PostgreSQL, compresión, cabeceras, valores de react-query); el
-  `ANALYZE` tras la siembra no cambia datos.
-- **Multitenant:** la caché común (`app/core/cache_compartida.py`) lleva siempre la empresa en la clave (`None` solo
-  para datos de plataforma) y se invalida por empresa; con test que comprueba que no se cruzan empresas.
-- **RGPD y retención:** `Cache-Control: no-store` por defecto en `/api/` (antes sin cabecera: un proxy o la caché del
-  navegador podían guardar datos personales). La caché común es una copia temporal con TTL obligatorio de lo que la
-  persona ya puede leer; lo que dependa de permisos va en la clave. Sin datos ni plazos nuevos de retención.
-- **Privilegios:** sin rutas ni permisos nuevos.
-- **BPM:** sin procesos nuevos ni cambiados.
-
 ## 7.14 Entrada con Entra ID en la aplicación y el portal (PENDIENTE 63 [M4], 09-12-2026; migración 308)
 
 Detalle y guía: [integraciones/SSO_ENTRA_ID.md](integraciones/SSO_ENTRA_ID.md).
@@ -1033,12 +1019,9 @@ coste, nº de imputaciones y coste convertido a la moneda de la empresa) y suman
   (`python -m app.db.rls`); la lectura va por `TenantSession`. Sin rutas ni permisos nuevos. Interruptor
   `RESUMEN_IMPUTACIONES_ACTIVO` (False = todo en vivo, como antes).
 - **BPM:** sin procesos nuevos (tarea técnica `resumen_imputaciones_actualizar` del worker, docs/WORKER_TASKS.md).
-
-## 7.30 Auditoría inmutable en bases creadas desde cero (PENDIENTE 79, 14-12-2026)
-
-- **Hallazgo:** las bases nuevas («modelos + `stamp head`», desde el 01-12-2026) nacían sin los disparadores de inmutabilidad de `audit_logs` (migración 199). El informe de cumplimiento (`seguridad_de_cuentas/cumplimiento.py`, `auditoria_inmutable.instalados`) lo habría marcado como no cumplido.
-- **Control:** `scripts/migrar.py::_asegurar_lo_que_solo_crean_migraciones` los instala si faltan en cada setup/migrate; si falla, el setup se para. En una base nueva aplica además el particionado de la 372.
-- **Auditoría, RGPD y privilegios:** sin datos personales nuevos; se instalan con el dueño del esquema (`DATABASE_MIGRATIONS_URL`).
+- **Migración 375 (14-12-2026):** `coste` y `coste_convertido` pasan a decimal exacto (`Rate`, NUMERIC(18,6)), como
+  `imputations`; la migración vacía las tablas derivadas y la tarea nocturna o `reconstruir` las rehacen. Sin cambios
+  de auditoría, RGPD ni privilegios.
 
 ## 7.29 Particionado por tiempo de `security_events` y `ai_usage_logs` (PENDIENTE 79 pieza 3, 14-12-2026; migración 372)
 
@@ -1067,6 +1050,12 @@ particiona.
   privilegios: empresa ajena → 0 filas en la madre y en la histórica). Sin rutas ni permisos nuevos.
 - **BPM:** sin procesos nuevos (la pasada diaria `app.worker.aplicar_retencion` hace antes el mantenimiento de las
   particiones: crear las futuras y borrar las vencidas).
+
+## 7.30 Auditoría inmutable en bases creadas desde cero (PENDIENTE 79, 14-12-2026)
+
+- **Hallazgo:** las bases nuevas («modelos + `stamp head`», desde el 01-12-2026) nacían sin los disparadores de inmutabilidad de `audit_logs` (migración 199). El informe de cumplimiento (`seguridad_de_cuentas/cumplimiento.py`, `auditoria_inmutable.instalados`) lo habría marcado como no cumplido.
+- **Control:** `scripts/migrar.py::_asegurar_lo_que_solo_crean_migraciones` los instala si faltan en cada setup/migrate; si falla, el setup se para. En una base nueva aplica además el particionado de la 372.
+- **Auditoría, RGPD y privilegios:** sin datos personales nuevos; se instalan con el dueño del esquema (`DATABASE_MIGRATIONS_URL`).
 
 ## 7.31 Migraciones seguras con volumen y mantenimiento de la base (PENDIENTE 79 piezas 6 y 7, 14-12-2026; migración 374)
 
@@ -1134,6 +1123,20 @@ tamaño (vigilante `tests/test_listas_con_tope.py`). Medidas en [RENDIMIENTO.md]
   `limit` nuevos solo rechazan (422) tamaños por encima de 200 (o de `LIST_MAX_ROWS` en `/clients`).
 - **Multitenant:** las condiciones de los índices parciales son SQL de esquema en los modelos (añadidos a
   `SQL_A_MANO_PERMITIDO` con su motivo); no leen filas de empresa.
+- **BPM:** sin procesos nuevos ni cambiados.
+
+## 7.34 Plataforma de rendimiento con la demo de 10 años (PENDIENTE 78, 13-12-2026; sin migración)
+
+Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
+
+- **Auditoría:** sin escrituras nuevas (parámetros de PostgreSQL, compresión, cabeceras, valores de react-query); el
+  `ANALYZE` tras la siembra no cambia datos.
+- **Multitenant:** la caché común (`app/core/cache_compartida.py`) lleva siempre la empresa en la clave (`None` solo
+  para datos de plataforma) y se invalida por empresa; con test que comprueba que no se cruzan empresas.
+- **RGPD y retención:** `Cache-Control: no-store` por defecto en `/api/` (antes sin cabecera: un proxy o la caché del
+  navegador podían guardar datos personales). La caché común es una copia temporal con TTL obligatorio de lo que la
+  persona ya puede leer; lo que dependa de permisos va en la clave. Sin datos ni plazos nuevos de retención.
+- **Privilegios:** sin rutas ni permisos nuevos.
 - **BPM:** sin procesos nuevos ni cambiados.
 
 ## 8. Descartado (no es proceso de negocio)

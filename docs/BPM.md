@@ -911,18 +911,6 @@ módulos `portal` y `portal-valor`. Detalle: [portal/PORTAL_DE_VALOR.md](portal/
 | `portal_executive_report` | preparación el día `PORTAL_INFORME_DIA_PREPARACION` (IA del catálogo, agnóstica) → borrador → revisión y edición del FDE → publicación → envío programado a los destinatarios con enlace firmado y caducidad → lectura en el portal o PDF | el FDE revisa y publica; el cliente lee |
 | `portal_request_voting` | petición del cliente → votos de su empresa (peso `PORTAL_VOTOS_PESO`) → suma en «necesidades de producto» del FDE → decisión con épica → estado visible en el portal | votan usuarios del cliente; dirección/PM decide en el FDE |
 
-## 27. Portal de servicio: alertas, formación, autoservicio y almacén local (13-12-2026, PENDIENTE 76, bloques 5-7)
-
-Procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`). Detalle:
-[portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md) y [portal/FORMACION_DEL_PORTAL.md](portal/FORMACION_DEL_PORTAL.md).
-
-| Proceso | Pasos | Responsables |
-|---|---|---|
-| `portal_security_alert` | redacción o borrador automático (CVE/CERT) → traducción → revisión → aprobación o rechazo por otra persona (motor común, SoD) → publicación (banner, campana, push, integraciones) → acuses «leída» y «medida aplicada» → seguimiento, reenvío y caducidad o retirada → retención de acuses | redacta `portal.alertas.gestionar`; aprueba `portal.alertas.aprobar`; acusan los usuarios del cliente |
-| `portal_training_assignment` | contenido y ficheros → aprobación por otra persona y publicación → asignación en 4 niveles o por reglas → avance en el visor y cuestionario → certificado y renovación → recordatorios, informe por cliente y retención | `formacion.gestionar`; responsable de formación del cliente; usuarios del portal |
-| `portal_self_service` | petición en el portal → aprobación interna del cliente (otro administrador) → equipo → en curso → hecha (aplica alta o baja) o rechazada → aviso e integraciones | usuarios y administradores del cliente; el equipo con `clientes.gestionar` |
-| `local_storage_migration` | aviso de cuota → configurar S3/MinIO → `setup migrar-almacen-s3` (o `--simular`) → copia y verificación SHA-256 → referencias al día → borrado local verificado, informe y auditoría | administración de la plataforma |
-
 ## 26. Cobro, pago y conciliación (13-12-2026, PENDIENTE 74; migración 350)
 
 Detalle: [FACTURACION_COBROS.md](FACTURACION_COBROS.md). Son pasos de procesos que ya existían: el cobro cierra
@@ -937,7 +925,32 @@ nuevo. Cada paso deja rastro en la cadena (`cobros` / `pagos`).
 | 4. Conciliación | se marca el cobro o pago como conciliado con el extracto (fecha y persona); un conciliado no se quita sin deshacer antes la conciliación | facturación / administración |
 | 5. Corrección | quitar un cobro o pago no conciliado recalcula la factura; una factura con cobros no se anula (rectificativa) | facturación |
 
+## 27. Portal de servicio: alertas, formación, autoservicio y almacén local (13-12-2026, PENDIENTE 76, bloques 5-7)
 
+Procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLineales/`). Detalle:
+[portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md) y [portal/FORMACION_DEL_PORTAL.md](portal/FORMACION_DEL_PORTAL.md).
+
+| Proceso | Pasos | Responsables |
+|---|---|---|
+| `portal_security_alert` | redacción o borrador automático (CVE/CERT) → traducción → revisión → aprobación o rechazo por otra persona (motor común, SoD) → publicación (banner, campana, push, integraciones) → acuses «leída» y «medida aplicada» → seguimiento, reenvío y caducidad o retirada → retención de acuses | redacta `portal.alertas.gestionar`; aprueba `portal.alertas.aprobar`; acusan los usuarios del cliente |
+| `portal_training_assignment` | contenido y ficheros → aprobación por otra persona y publicación → asignación en 4 niveles o por reglas → avance en el visor y cuestionario → certificado y renovación → recordatorios, informe por cliente y retención | `formacion.gestionar`; responsable de formación del cliente; usuarios del portal |
+| `portal_self_service` | petición en el portal → aprobación interna del cliente (otro administrador) → equipo → en curso → hecha (aplica alta o baja) o rechazada → aviso e integraciones | usuarios y administradores del cliente; el equipo con `clientes.gestionar` |
+| `local_storage_migration` | aviso de cuota → configurar S3/MinIO → `setup migrar-almacen-s3` (o `--simular`) → copia y verificación SHA-256 → referencias al día → borrado local verificado, informe y auditoría | administración de la plataforma |
+
+## 28. Demo, rendimiento y escala a 20 años (13/14-12-2026, PENDIENTE 74, 78 y 79)
+
+Sin procesos de negocio nuevos ni cambiados. Detalle en [RENDIMIENTO.md](RENDIMIENTO.md),
+[propuestas/ESCALA_20_ANIOS.md](propuestas/ESCALA_20_ANIOS.md) e [INVENTARIO_GRC_BPM.md](INVENTARIO_GRC_BPM.md)
+§7.21 y §7.27-7.34. Lo que sí cambia en el día a día:
+
+| Qué | Efecto en los procesos | Quién / cuándo |
+|---|---|---|
+| Archivado de lo terminado (migración 373) | proyectos, tareas, tickets y avisos leídos terminados hace más de `ARCHIVADO_TRAS_ANIOS` años salen de listas y selectores; se ven con el filtro «Archivados»; ningún flujo en marcha se ve afectado (solo lo cerrado) | automático; 0 = desactivado |
+| Resumen mensual de imputaciones (371, 375) | el panel y la lista de proyectos leen los meses cerrados del resumen; corregir una imputación de un mes cerrado lo rehace en el mismo guardado | tarea nocturna 02:45 (`resumen_imputaciones_actualizar`) |
+| Particiones de `security_events` y `ai_usage_logs` (372) | la retención borra particiones enteras vencidas, respetando el bloqueo legal | dentro de `aplicar_retencion` (02:55) |
+| Mantenimiento de la base (374) | reindexado sin bloqueo y aviso de crecimiento en «Estado del sistema» | semanal (`mantenimiento_reindexar`, domingo 04:30 por defecto); superadmin |
+| Auditoría inmutable en bases nuevas | el setup instala los disparadores de `audit_logs` si faltan | `setup` (instalación y actualización) |
+| Demo de 10 años (74) | `setup demo` siembra datos de todos los módulos; no toca instalaciones reales | a petición |
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
 
