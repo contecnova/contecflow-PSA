@@ -499,6 +499,9 @@ RETENCIONES: dict[str, str] = {
     "app/services/documentos/adjuntos.py::purgar_huerfanos": "tipo:*",
     "app/worker.py::documentos_purgar_adjuntos_huerfanos": "tipo:*",
     "app/services/acceso_de_superadmin.py::cerrar_caducados_y_purgar": "tipo:superadmin_accesses",
+    # PENDIENTE 79 (migración 372): particiones enteras de `security_events` y `ai_usage_logs`, solo si todas sus
+    # filas vencen por la política de su empresa y ningún bloqueo de su tipo las retiene (`app/db/particiones.py`).
+    "app/db/particiones.py::purgar_particiones_vencidas": "tipo:*",
     "app/services/ip_de_accesos_externos.py::purgar_vencidas": "tipo:ip_de_accesos_externos",
     "app/services/portal_valor/votos.py::purgar": "tipo:portal_votos",
     "app/services/portal_valor/informes.py::purgar_destinatarios": "tipo:portal_informe_destinatarios",

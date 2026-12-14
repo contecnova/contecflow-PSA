@@ -360,6 +360,16 @@ servicio `migrate`) lanzan `python -m app.services.resumen_de_imputaciones actua
 no falla si ya existe. Para rehacerlo entero (p. ej. tras cargar datos a mano en la base):
 `python -m app.services.resumen_de_imputaciones reconstruir [--empresa ID]` (demo ×10, 3,3 M imputaciones: ~40 s).
 
+Particionado por tiempo (PENDIENTE 79, migración 372; `app/db/particiones.py`): en PostgreSQL, `security_events` y
+`ai_usage_logs` pasan a particionadas por año. La migración bloquea esas dos tablas mientras convierte cada una (a ×10,
+201 285 y 93 260 filas: 0,37 s y 0,23 s; del orden de 2 s por millón de filas): lánzala en una hora de poca carga si
+son muy grandes. No copia filas (la tabla de siempre queda como `<tabla>_historico`) y tiene vuelta atrás sin pérdida.
+Cada `alembic upgrade` (servicio `migrate`, `setup update`, ejecutor de actualizaciones) deja creadas las particiones
+de los `PARTICIONES_ANTELACION` años siguientes, y la pasada nocturna de retención también (con el dueño del esquema,
+`DATABASE_MIGRATIONS_URL`). Comprobar tras migrar:
+`SELECT inhrelid::regclass FROM pg_inherits WHERE inhparent = 'security_events'::regclass ORDER BY 1;` (histórica,
+un año por partición y `_default`). Las copias (`pg_dump`/`pg_restore`) las incluyen sin hacer nada más.
+
 | Revisión | Qué hace | ¿Lenta o con bloqueos en PostgreSQL? |
 |---|---|---|
 | 158 `obligaciones_asc606_precio_y_metodo` | Añade a `rev_obligations` tres columnas que admiten nulos: `method`, `standalone_price` y `notes`. | Rápida: solo cambia el catálogo. |

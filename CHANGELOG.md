@@ -4,6 +4,43 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Auditoría inmutable también en las bases creadas desde cero (PENDIENTE 79)
+
+Las bases nuevas se crean desde los modelos y se marcan en la última migración (`scripts/migrar.py`, desde el 01-12-2026), así que no corría la migración 199, que instala los disparadores que impiden modificar, borrar o vaciar `audit_logs` (`app/db/auditoria_inmutable.py`). Comprobado en solo lectura: la base de una instalación local con la demo no los tenía. Ahora `scripts/migrar.py` (setup local y servicio `migrate` de Docker) los instala si faltan, en bases nuevas y existentes, y en una base nueva aplica también el particionado por tiempo de la migración 372 (`convertir`). Si no puede instalarlos, el setup se para: sin ellos la auditoría no es inmutable.
+
+Probado en PostgreSQL 16 temporal: base nueva → 3 disparadores y `security_events`/`ai_usage_logs` particionadas; copia de la demo en la 340 → `upgrade` hasta la 372, disparadores instalados, 677 filas de auditoría y 20.128 eventos de seguridad intactos.
+
+**Aviso al actualizar:** el primer `setup update` tras este cambio escribe «Disparadores de inmutabilidad de la auditoría instalados (faltaban)» en las instalaciones afectadas. Es lo esperado.
+
+## 14-12-2026 — Escala a 20 años: particionado por tiempo de `security_events` y `ai_usage_logs` (PENDIENTE 79, pieza 3)
+
+Medidas todas las tablas candidatas en la demo de 10 años y a ×10; se particionan solo las dos donde compensa (tabla
+«particionar / no particionar y por qué» en [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md)). `audit_logs`,
+`notifications`, `email_logs`, `ml_prediction_logs`, `exchange_rates` y las instantáneas **no** se particionan.
+
+- En PostgreSQL, `security_events` (por `occurred_at`) y `ai_usage_logs` (por `created_at`) pasan a tablas
+  particionadas por año: la tabla de siempre queda como partición histórica (`<tabla>_historico`, sin copiar filas),
+  una partición por año con dos de antelación y una por defecto. En SQLite (pruebas) no cambia nada.
+- La retención de esos dos tipos borra **años enteros** de golpe cuando todas sus filas han vencido según las
+  políticas de cada empresa y **ningún bloqueo legal** las retiene; si no, sigue fila a fila como hasta ahora. Cada
+  partición borrada deja `RETENTION_PARTITION_DROP` en la cadena de auditoría.
+- Ajustes nuevos: `PARTICIONES_PERIODO` (`anual`), `PARTICIONES_ANTELACION` (`2`), `PARTICIONES_ESPERA_BLOQUEO_MS`
+  (`5000`).
+
+### Avisos al actualizar
+
+- Migración `372_particionado_por_tiempo` (PostgreSQL). Bloquea `security_events` y `ai_usage_logs` (lectura y
+  escritura) mientras convierte cada una: recorre la tabla tres veces (índice único `(id, fecha)`, `NOT NULL` y
+  comprobación del rango). **Medido a ×10** (201 285 y 93 260 filas): 0,37 s y 0,23 s; vuelta atrás 0,51 s y 0,29 s;
+  la orden entera de Alembic, unos 8 s. Escala con las filas de esas dos tablas (del orden de 2 s por millón,
+  extrapolado). Ida y vuelta con recuento y suma de comprobación idénticos.
+- La clave primaria de esas dos tablas pasa a `(id, fecha)` en PostgreSQL. Nada apunta a ellas; el ORM no cambia.
+- Las operaciones de particiones necesitan al dueño de las tablas: la pasada diaria usa `DATABASE_MIGRATIONS_URL`
+  (o `DATABASE_URL` si la aplicación conecta como dueña). Sin él, la retención sigue fila a fila y las particiones
+  futuras las crea el siguiente `alembic upgrade` (las filas sin partición van a la de por defecto: no se pierde nada).
+- Las copias (`pg_dump`/`pg_restore` de `setup backup|restore` y del ejecutor de actualizaciones) incluyen las
+  particiones; probado volcar y restaurar la base ×10 migrada.
+
 ## 14-12-2026 — Rendimiento: la bandeja de ausencias de quien aprueba, dentro del presupuesto (PENDIENTE 79)
 
 `scripts/datos_de_volumen.py presupuesto` sobre la demo ×10 (API en frío, sin caché común, 1 de calentamiento + 5;

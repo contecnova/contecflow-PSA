@@ -97,7 +97,9 @@ class AIUsageLog(Base):
     latency_ms   = Column(Integer, nullable=True)
     success      = Column(Boolean, default=True)
     error_msg    = Column(Text, nullable=True)
-    created_at   = Column(DateTime(timezone=True), server_default=func.now())
+    # PENDIENTE 79 (migración 372): columna de partición en PostgreSQL (`app/db/particiones.py`), NOT NULL; la clave
+    # primaria allí es `(id, created_at)`, el ORM sigue identificando por `id`.
+    created_at   = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     # PENDIENTE 77 (migración 320): a qué proyecto y tarea se carga el consumo (partida `ia` de su presupuesto).
     project_id   = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
     task_id      = Column(String(36), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True)

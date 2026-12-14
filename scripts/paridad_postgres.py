@@ -23,6 +23,8 @@ con su motivo:
   app/services/conocimiento/vectores_pg.py). La columna de la KB
   (`sd_kb_articles.embedding_vec`) se retiro en la migracion 226 (F4).
 * Tablas de modelos de test (prefijo `_test_`).
+* Las PARTICIONES de las tablas particionadas por tiempo (PENDIENTE 79, migracion 372,
+  `app/db/particiones.py`): no son modelos; se compara la tabla madre, que es la del modelo.
 
 Uso (lo rapido es comparar una base ya migrada, ~35 s; migrar desde cero son
 ~2 min mas):
@@ -193,14 +195,25 @@ def comparar(url: str) -> dict:
     eng = create_engine(url)
     try:
         with eng.connect() as conn:
+            from sqlalchemy import text
+            particiones = {n for (n,) in conn.execute(text(
+                "SELECT relname FROM pg_class WHERE relispartition AND relkind = 'r' "
+                "AND relnamespace = current_schema()::regnamespace"))}
+
+            def _incluir(objeto, nombre, tipo, reflejado, _comparado):
+                tabla = nombre if tipo == "table" else getattr(getattr(objeto, "table", None), "name", None)
+                return not (reflejado and tabla in particiones)
+
             ctx = MigrationContext.configure(
-                conn, opts={"compare_type": True, "compare_server_default": True})
+                conn, opts={"compare_type": True, "compare_server_default": True, "include_object": _incluir})
             diffs = compare_metadata(ctx, Base.metadata)
             enums = _diferencias_de_enum(conn, Base.metadata)
     finally:
         eng.dispose()
 
     reales, ruido = [], {}
+    if particiones:
+        ruido["particiones de tablas particionadas (PENDIENTE 79), fuera de la comparacion"] = len(particiones)
     for d in diffs:
         motivo = _es_ruido(d, Base.metadata)
         if motivo is None:

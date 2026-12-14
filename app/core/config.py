@@ -232,6 +232,12 @@ class Settings(
     COMPLIANCE_MIN_PASSWORD_LENGTH: int = Field(default=12, env="COMPLIANCE_MIN_PASSWORD_LENGTH")
     # Revisión 2026-11: ninguna política de retención puede guardar menos días que esto.
     RETENTION_MIN_DAYS: int = Field(default=30, env="RETENTION_MIN_DAYS")
+    # PENDIENTE 79 (migración 372, `app/db/particiones.py`): tablas particionadas por tiempo en PostgreSQL. Tamaño
+    # de cada partición (`anual` | `mensual`; medido: cientos de filas al mes, anual), cuántos periodos por delante
+    # se dejan creados y cuánto espera como mucho la retención por particiones a coger la tabla (ms).
+    PARTICIONES_PERIODO: str = Field(default="anual", env="PARTICIONES_PERIODO")
+    PARTICIONES_ANTELACION: int = Field(default=2, env="PARTICIONES_ANTELACION")
+    PARTICIONES_ESPERA_BLOQUEO_MS: int = Field(default=5000, env="PARTICIONES_ESPERA_BLOQUEO_MS")
     # Aprobaciones: horas que vale el enlace de aprobar/rechazar del correo.
     APPROVAL_EMAIL_LINK_HOURS: int = Field(default=72, env="APPROVAL_EMAIL_LINK_HOURS")
     # «Entrar como» (soporte de plataforma): activo y duracion maxima de la sesion.

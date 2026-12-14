@@ -1026,6 +1026,40 @@ coste, nº de imputaciones y coste convertido a la moneda de la empresa) y suman
   `RESUMEN_IMPUTACIONES_ACTIVO` (False = todo en vivo, como antes).
 - **BPM:** sin procesos nuevos (tarea técnica `resumen_imputaciones_actualizar` del worker, docs/WORKER_TASKS.md).
 
+## 7.30 Auditoría inmutable en bases creadas desde cero (PENDIENTE 79, 14-12-2026)
+
+- **Hallazgo:** las bases nuevas («modelos + `stamp head`», desde el 01-12-2026) nacían sin los disparadores de inmutabilidad de `audit_logs` (migración 199). El informe de cumplimiento (`seguridad_de_cuentas/cumplimiento.py`, `auditoria_inmutable.instalados`) lo habría marcado como no cumplido.
+- **Control:** `scripts/migrar.py::_asegurar_lo_que_solo_crean_migraciones` los instala si faltan en cada setup/migrate; si falla, el setup se para. En una base nueva aplica además el particionado de la 372.
+- **Auditoría, RGPD y privilegios:** sin datos personales nuevos; se instalan con el dueño del esquema (`DATABASE_MIGRATIONS_URL`).
+
+## 7.29 Particionado por tiempo de `security_events` y `ai_usage_logs` (PENDIENTE 79 pieza 3, 14-12-2026; migración 372)
+
+En PostgreSQL las dos tablas pasan a particionadas por año (`app/db/particiones.py`); la decisión tabla a tabla, con
+lo medido, en [RENDIMIENTO.md](RENDIMIENTO.md) («particionar / no particionar y por qué»). `audit_logs` **no** se
+particiona.
+
+- **Retención:** misma regla que la retención fila a fila (`app/services/retencion.py`), aplicada a una partición
+  entera: se separa y se borra (`DETACH` + `DROP`) solo si **todas** sus filas las borraría ya la política activa de su
+  empresa (tipos `security_events` por `occurred_at` y `ai_usage_logs` por `created_at`, `RETENTION_MIN_DAYS` como
+  siempre). Si una sola fila no vence o la retiene un bloqueo, la partición no se toca y la pasada fila a fila sigue
+  como antes. No alarga ni acorta ningún plazo.
+- **Bloqueo legal:** se comprueba con `legal_holds` bloqueada en modo `SHARE` en la misma transacción que el `DROP`
+  (nadie puede crear un bloqueo entre la comprobación y el borrado); con un bloqueo activo que coincida con una sola
+  fila, no se borra la partición (probado a ×10: bloqueo por persona → nada borrado; sin él → borrada).
+- **Auditoría:** cada partición borrada deja `RETENTION_PARTITION_DROP` (recurso `retention`, nombre de la partición,
+  tabla, filas, rango) en la cadena HMAC de cada empresa afectada, además de la entrada `RETENTION_PURGE` de la pasada
+  fila a fila. Los cambios de esquema los hace el dueño de las tablas (`DATABASE_MIGRATIONS_URL`); el rol de la
+  aplicación no puede separar ni borrar particiones (probado: «must be owner»). `audit_logs` sigue igual: disparadores
+  de inmutabilidad, permisos de purga por empresa y cadena sin tocar.
+- **RGPD:** sin datos personales nuevos (IP, agente de usuario y persona de los eventos de seguridad; persona del uso
+  de la IA, como antes). La supresión y la anonimización siguen igual (por la tabla madre). Borrar por particiones
+  hace que lo vencido desaparezca entero y a tiempo (antes, fila a fila).
+- **Multitenant:** la política RLS `aislamiento_por_empresa` de la madre se copia a cada partición (también a las que
+  se crean después): leer una partición directamente tampoco se salta el aislamiento (probado con el rol sin
+  privilegios: empresa ajena → 0 filas en la madre y en la histórica). Sin rutas ni permisos nuevos.
+- **BPM:** sin procesos nuevos (la pasada diaria `app.worker.aplicar_retencion` hace antes el mantenimiento de las
+  particiones: crear las futuras y borrar las vencidas).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

@@ -100,7 +100,9 @@ class SecurityEvent(Base):
     detection_id = Column(String(36), ForeignKey("security_detections.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Timestamps
-    occurred_at  = Column(DateTime, default=utcnow, index=True)  # when it happened
+    # PENDIENTE 79 (migración 372): columna de partición en PostgreSQL (`app/db/particiones.py`), NOT NULL; la clave
+    # primaria allí es `(id, occurred_at)`, el ORM sigue identificando por `id`.
+    occurred_at  = Column(DateTime, default=utcnow, nullable=False, index=True)  # when it happened
     ingested_at  = Column(DateTime, default=utcnow)              # when we stored it
 
     __table_args__ = (

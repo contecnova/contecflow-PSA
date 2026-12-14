@@ -73,6 +73,10 @@ def run_migrations_online() -> None:
             # desde los modelos, así que una tabla nueva no se queda sin la suya.
             from app.db import rls
             rls.aplicar(connection)
+            # PENDIENTE 79 (migración 372): cada `upgrade` (setup, actualización, arranque de Docker) deja
+            # creadas las particiones de los próximos periodos (`PARTICIONES_ANTELACION`).
+            from app.db import particiones
+            particiones.asegurar_futuras(connection)
 
 
 if context.is_offline_mode():

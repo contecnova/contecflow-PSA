@@ -892,8 +892,16 @@ def aplicar_retencion():
 
     Auditoría 22-11-2026 (A64): y borra las copias RGPD (acceso/portabilidad)
     caducadas (`COMPLIANCE_GDPR_EXPORT_TTL_DAYS`).
+
+    PENDIENTE 79 (migración 372): antes, las tablas particionadas (`app/db/particiones.py`): crea las particiones de
+    los próximos periodos y borra enteras las que la retención borraría fila a fila (nunca con un bloqueo legal).
+    Lo que queda se borra fila a fila, como siempre. Un fallo de las particiones no para la retención.
     """
+    from app.db.particiones import mantener
     from app.services.retencion import pasada_diaria
+    particiones = mantener()
+    if particiones.get("created") or particiones.get("dropped") or particiones.get("error"):
+        _worker_logger.info("aplicar_retencion: particiones %s", particiones)
     return _por_organizacion("aplicar_retencion", pasada_diaria)
 
 

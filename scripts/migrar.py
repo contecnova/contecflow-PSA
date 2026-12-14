@@ -77,6 +77,8 @@ def main() -> int:
             print(f"[ERROR] No se pudo crear el esquema de la base nueva: {type(e).__name__}: {e}")
             return 1
         print(f"[OK] Base nueva: esquema creado desde los modelos ({n_vistas} vistas analíticas) y marcado en {cabezas[0]}")
+        if not _asegurar_lo_que_solo_crean_migraciones(url, base_nueva=True):
+            return 1
         return 0
 
     directorio = settings.MIGRATION_BACKUP_DIR
@@ -92,8 +94,41 @@ def main() -> int:
         return 1
     print(f"[OK] Migraciones aplicadas hasta {cabezas[0]}")
     _asegurar_vistas_analiticas(url)
+    if not _asegurar_lo_que_solo_crean_migraciones(url, base_nueva=False):
+        return 1
     _asignar_filas_globales()
     return 0
+
+
+def _asegurar_lo_que_solo_crean_migraciones(url: str, base_nueva: bool) -> bool:
+    """Lo que no sale de los modelos y una base nueva («modelos + stamp head») no recibe (14-12-2026, PENDIENTE 79).
+
+    - Disparadores de inmutabilidad de `audit_logs` (migración 199, `app/db/auditoria_inmutable.py`): las bases
+      nuevas desde el 01-12-2026 nacieron sin ellos, así que se instalan si faltan, también en bases ya existentes.
+    - Particionado por tiempo (migración 372): en una base nueva las tablas están vacías y la conversión es inmediata.
+
+    Sin los disparadores la auditoría se podría borrar: si no se pueden instalar, el setup se para."""
+    import sqlalchemy as sa
+    from app.db import auditoria_inmutable
+    motor = sa.create_engine(url)
+    try:
+        with motor.begin() as conexion:
+            if not auditoria_inmutable.instalados(conexion):
+                auditoria_inmutable.instalar(conexion)
+                print("[OK] Disparadores de inmutabilidad de la auditoría instalados (faltaban)")
+            if base_nueva:
+                import importlib.util
+                ruta = os.path.join(RAIZ, "alembic", "versions", "372_particionado_por_tiempo.py")
+                spec = importlib.util.spec_from_file_location("migracion_372", ruta)
+                modulo = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(modulo)
+                modulo.convertir(conexion)
+    except Exception as e:  # noqa: BLE001 - se informa y se para: sin esto la auditoría no es inmutable
+        print(f"[ERROR] No se pudo asegurar la auditoría inmutable o el particionado: {type(e).__name__}: {e}")
+        return False
+    finally:
+        motor.dispose()
+    return True
 
 
 def _asegurar_vistas_analiticas(url: str) -> None:

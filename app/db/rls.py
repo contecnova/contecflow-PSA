@@ -89,6 +89,13 @@ def aplicar(conexion) -> int:
         conexion.execute(text(f'DROP POLICY IF EXISTS {POLITICA} ON "{tabla}"'))
         conexion.execute(text(f'CREATE POLICY {POLITICA} ON "{tabla}" USING ({usar}) WITH CHECK ({comprobar})'))
         n += 1
+    # PENDIENTE 79 (migración 372): en las tablas particionadas, la misma política en cada partición (leer una
+    # partición directamente tampoco se salta el aislamiento). Las nuevas la copian al crearse.
+    from app.db import particiones
+    for t in particiones.TABLAS:
+        if particiones.particionada(conexion, t.tabla):
+            for p in particiones.particiones(conexion, t.tabla):
+                particiones.copiar_rls(conexion, t.tabla, p["nombre"])
     return n
 
 
@@ -121,8 +128,8 @@ def estado(conexion) -> dict:
     rol, superusuario, salta = conexion.execute(text(
         "SELECT rolname, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user")).first()
     con_rls = conexion.execute(text(
-        "SELECT count(*) FROM pg_class WHERE relkind = 'r' AND relrowsecurity "
-        "AND relnamespace = current_schema()::regnamespace")).scalar()
+        "SELECT count(*) FROM pg_class WHERE relkind IN ('r', 'p') AND NOT relispartition AND relrowsecurity "
+        "AND relnamespace = current_schema()::regnamespace")).scalar()  # 'p' y sin particiones: PENDIENTE 79
     esperadas = len(politicas())
     armada = not superusuario and not salta and con_rls >= esperadas
     motivo = None

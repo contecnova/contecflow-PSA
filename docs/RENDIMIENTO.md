@@ -423,3 +423,52 @@ Qué se hizo:
 Lo que **sigue creciendo** con los años en estas peticiones (no multiplicado por la prueba de volumen): gastos,
 subcontrata y estados de proveedor (`costes_de_proyecto.partidas_externas`) se leen de toda la historia; con 20 años de
 gastos reales harán falta su propio resumen (pieza «gasto por partida» de la propuesta).
+
+### Particionado por tiempo de las tablas de solo añadir (PENDIENTE 79, pieza 3, 14-12-2026)
+
+Medido en una base propia (`b73pg`, PostgreSQL 16) con la demo de 10 años tal cual (×1) y multiplicada (×10:
+`scripts/datos_de_volumen.py` multiplica imputaciones, hojas, avisos, auditoría y tipos de cambio; `security_events` y
+`ai_usage_logs` se multiplicaron aparte con el mismo método, 9 copias con fechas desplazadas e id `md5`). Filas/mes =
+filas entre el rango de fechas de la tabla ×1.
+
+| Tabla | ×1 | ×10 | Filas/mes | Decisión y por qué |
+|---|---:|---:|---:|---|
+| `security_events` | 20 128 · 11 MB | 201 280 · 115 MB | 559 | **Particionar (anual).** Solo añadir, sin claves ajenas hacia ella, sin más clave única que la primaria, retención por `occurred_at` (tipo `security_events`) y crece con personas × accesos sin techo. El SOC lee por ventana de fecha (poda). |
+| `ai_usage_logs` | 9 326 · 3,6 MB | 93 260 · 32 MB | 259 | **Particionar (anual).** Igual: solo añadir, retención por `created_at` (tipo `ai_usage_logs`), crece con el uso de la IA. |
+| `audit_logs` | 677 · 0,9 MB | 6 770 · 9,8 MB | (sembrada en un día) | **No.** No tiene retención (es la evidencia; `retencion.py` la excluye a propósito), así que lo que da el particionado —borrar años enteros— no aplica. La cabeza de la cadena se busca por `(organization_id, seq)` en **cada escritura** y no se puede podar por fecha: medido con una copia particionada en 23 particiones anuales, 0,03-0,05 ms → 0,20-0,35 ms de ejecución y 0,05-0,10 → 1,2-1,5 ms de planificación por escritura. Y el disparador que niega `TRUNCATE` es de sentencia: no se hereda a las particiones (habría que ponerlo en cada una). La verificación ya es incremental (punto de control, PENDIENTE 71). |
+| `notifications` | 32 074 · 19 MB | 320 740 · 174 MB | 152 | **No.** La clave única de deduplicación `(organization_id, canal, clave_unica)` tendría que llevar la fecha (PostgreSQL lo exige) y dejaría duplicar avisos; la bandeja lee por persona y no leídos, sin fecha (recorrería todas las particiones); las filas cambian (leído, resuelto). Lo que toca es la pieza 4 (índices parciales de no leídos). |
+| `email_logs` | 3 464 · 2 MB | igual | 29 | **No.** Volumen mínimo, y 494 filas (14 %) sin `created_at`: particionar obligaría a inventarles fecha (cambiar datos). |
+| `ml_prediction_logs` | 914 · 0,8 MB | igual | 8 | **No.** Volumen mínimo, sin tipo de retención; la consulta es «la última de cada proyecto» (no poda). |
+| `exchange_rates` | 161 178 · 37 MB | 1 611 780 · 464 MB | 1 337 | **No.** Es la mayor, pero el último tipo ≤ fecha de un par tarda 0,11 ms y un año de un par 1,8 ms a ×10 con el índice cubriente (`ix_tipos_de_cambio_par_fecha`); «el último anterior» no poda por fecha y no hay retención (dato financiero que se conserva). No crece con el tamaño del cliente (es por par y día). |
+| Instantáneas (`resource_utilization_snapshots` 50 038 · 14 MB; `burnout_risk_snapshots` 16 795 · 5 MB; `client_health_snapshots` 8 622; `sd_itsm_metric_snapshots` 3 652; `task_state_snapshots` 3 000; `sw_risk_snapshots` 2 706; `evm_snapshots` y `project_health_snapshots` 2 630; `security_metric_snapshots` 2 073; `sw_config_snapshots` 1 545; `sd_ai_drift_snapshots` 471; `document_collab_snapshots` y `sd_ticket_hold_snapshots` 10) | ≤ 14 MB | igual | ≤ 708 | **No.** Ninguna pasa de 50 000 filas en 10 años y casi ninguna tiene retención; se leen por persona/semana o por elemento. Se revisa si la prueba de volumen las ve crecer. |
+
+**Cómo queda** (`app/db/particiones.py`, migración `372_particionado_por_tiempo`): `PARTITION BY RANGE` por la fecha
+que cuenta para la retención; clave primaria `(id, fecha)` (el ORM sigue identificando por `id`); la tabla de antes
+enganchada con `ATTACH` como `<tabla>_historico` `(MINVALUE) TO (inicio del periodo siguiente)` (no copia filas;
+PostgreSQL reutiliza sus índices y claves ajenas); una partición por periodo (`PARTICIONES_PERIODO`, anual por lo
+medido) con `PARTICIONES_ANTELACION` periodos creados de antemano (la migración, cada `alembic upgrade` y la pasada
+diaria de retención); partición por defecto (lo que caiga ahí se mueve a la suya al crearla). Sin extensiones (no hay
+`pg_partman` en la imagen).
+
+**RLS**: la política de la madre (la pone `app/db/rls.py` como a todas) se copia a cada partición; leer una partición
+directamente tampoco se salta el aislamiento. Probado con el rol de aplicación (`volumen_app`, sin superusuario ni
+BYPASSRLS): con la empresa propia, 201 285 eventos en la madre y 201 280 en la histórica; con otra empresa, 0 y 0
+(igual en `ai_usage_logs`); `DETACH` con ese rol, denegado («must be owner»). API real (uvicorn, ese rol): un login
+fallido y uno bueno escriben 2 eventos por la madre (caen en la histórica); `GET /security-observability/soc/events`
+200 (96 ms), `/soc/overview` 200, `/ai-providers/stats` 200 con 93 260 llamadas por módulo (todas las de la empresa).
+
+**Retención por particiones**: cada noche (`app.worker.aplicar_retencion`, antes de la pasada fila a fila) se separa y
+borra una partición entera solo si la retención fila a fila borraría **todas** sus filas (empresa con política activa
+del tipo, fecha anterior a su corte, sin bloqueo legal que la retenga), con `legal_holds` bloqueada en modo `SHARE`
+durante la comprobación y el `DROP`. Solo se miran las particiones que acaban antes del corte más generoso de las
+políticas activas (no se recorre cada noche una partición que no puede vencer) y nunca la vacía ni la de por defecto.
+Probado (en una transacción deshecha al final, ahora = 2031): sin políticas, nada; con política de 365 días y un
+bloqueo legal sobre una persona con eventos en la histórica, nada; sin el bloqueo, se borran la histórica (201 280) y
+2027 (3), con una entrada `RETENTION_PARTITION_DROP` encadenada por partición y empresa; `ai_usage_logs` intacta.
+
+**Migración a ×10** (201 285 + 93 260 filas; cuerpo de la migración, sin el arranque de Alembic ni la RLS de las
+más de 600 tablas, que suman unos 7 s): subida 0,32-0,37 s + 0,16-0,23 s; bajada 0,42-0,51 s + 0,24-0,29 s. Dos
+idas y vueltas (una con filas en 2027 y en la partición por defecto, que la bajada devuelve a la tabla y la subida
+recoloca) con **recuento y suma de comprobación idénticos** (`security_events` 201 285 ·
+115967859596148098729943; `ai_usage_logs` 93 260 · 53458106228132805720540). `scripts/paridad_postgres.py` sobre la
+base migrada: 0 diferencias reales (las particiones quedan fuera de la comparación; la madre coincide con el modelo).

@@ -33,6 +33,8 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "db/auditoria_inmutable.py": "disparadores del registro inmutable y permisos de purga POR empresa (`:o`)",
     "db/cadena_auditoria.py": "cabeza de la cadena de hash de auditoría, por empresa (`:org`), con `app.tenant` vacío a propósito",
     "db/estadisticas.py": "ANALYZE de todo el esquema tras la siembra (PENDIENTE 78): mantenimiento, sin leer ni escribir filas",
+    "db/particiones.py": ("particiones por tiempo (PENDIENTE 79, migración 372): esquema con el dueño; la retención por "
+                          "particiones cuenta filas POR empresa y aplica la política y el bloqueo legal de cada una"),
     "db/migrate_to_pg.py":"migración SQLite→Postgres de un despliegue entero (script de operador)",
     "db/seed_parts/service_desk.py": "siembra de demostración: fija `created_at` de un ticket por id",
     "db/seed_parts/historia/p80_proyecto_contecflow.py": ("siembra de demostración (PENDIENTE 77): actualiza importes "
