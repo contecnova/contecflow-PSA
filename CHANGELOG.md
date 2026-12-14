@@ -4,6 +4,12 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Limpieza de scripts sin uso
+
+- Retirados 6 scripts de abril y mayo que nadie usaba ni citaba (`clean_deploy_artifacts.sh`, `pg_trgm_latency_report.py`,
+  `poblar_training_ejemplo.sh`, `run_regression_suite.sh`, `smoke_test_i18n.py`, `validate_nexusassist_role_qa.py`):
+  los sustituyen `setup demo`, la suite (`setup test`) y `scripts/consultas_lentas.py`. Sin efecto en instalaciones.
+
 ## 14-12-2026 — Punto 62: arreglos del portal de servicio, del portal de valor y del FDE (PENDIENTE 75 y 76)
 
 - **Subida del contenido de un curso** (`POST /formacion-portal/cursos/{codigo}/contenido`): ahora síncrona (la sesión
