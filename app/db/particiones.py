@@ -60,6 +60,18 @@ TABLAS: tuple[Particionada, ...] = (
     Particionada("ai_usage_logs", "created_at", "ai_usage_logs"),
 )
 PERIODOS = ("anual", "mensual")
+#: Lo que puede ser un nombre de tabla, partición o columna aquí (todos salen de `TABLAS` o del catálogo).
+_IDENTIFICADOR = re.compile(r"[a-z_][a-z0-9_]{0,62}")
+
+
+def _id(nombre: str) -> str:
+    """El identificador entre comillas dobles, validado: los nombres no vienen de la persona (salen de `TABLAS` o del
+    catálogo de PostgreSQL), pero se comprueban antes de ir al SQL (no se pueden pasar como parámetro)."""
+    if not _IDENTIFICADOR.fullmatch(nombre or ""):
+        raise ValueError(f"identificador no válido para el particionado: {nombre!r}")
+    return f'"{nombre}"'
+
+
 _HASTA = re.compile(r"TO \('([^']+)'\)")
 _DESDE = re.compile(r"FROM \('([^']+)'\)")
 
@@ -161,15 +173,17 @@ def _crear_particion(conexion, t: Particionada, desde: date, hasta: date, cada: 
     defecto = f"{t.tabla}_default"
     hay_en_defecto = False
     if conexion.execute(text("SELECT to_regclass(:t)"), {"t": defecto}).scalar():
+        # S608: los identificadores salen de `TABLAS` validados con `_id`; los valores van por parámetro.
         hay_en_defecto = conexion.execute(text(
-            f'SELECT 1 FROM "{defecto}" WHERE "{t.clave}" >= :d AND "{t.clave}" < :h LIMIT 1'),
+            f"SELECT 1 FROM {_id(defecto)} WHERE {_id(t.clave)} >= :d AND {_id(t.clave)} < :h LIMIT 1"),  # noqa: S608
             {"d": desde, "h": hasta}).first() is not None
     if hay_en_defecto:
         # Lo que cayó en la partición por defecto se mueve a la suya (si no, PostgreSQL no deja crearla).
         conexion.execute(text(f'CREATE TABLE "{nombre}" (LIKE "{t.tabla}" INCLUDING DEFAULTS INCLUDING CONSTRAINTS)'))
+        # S608: identificadores validados con `_id` (de `TABLAS`); los valores van por parámetro.
         conexion.execute(text(
-            f'WITH m AS (DELETE FROM "{defecto}" WHERE "{t.clave}" >= :d AND "{t.clave}" < :h RETURNING *) '
-            f'INSERT INTO "{nombre}" SELECT * FROM m'), {"d": desde, "h": hasta})
+            f"WITH m AS (DELETE FROM {_id(defecto)} WHERE {_id(t.clave)} >= :d AND {_id(t.clave)} < :h RETURNING *) "  # noqa: S608
+            f"INSERT INTO {_id(nombre)} SELECT * FROM m"), {"d": desde, "h": hasta})
         conexion.execute(text(f'ALTER TABLE "{t.tabla}" ATTACH PARTITION "{nombre}" FOR VALUES {rango}'))
     else:
         conexion.execute(text(f'CREATE TABLE "{nombre}" PARTITION OF "{t.tabla}" FOR VALUES {rango}'))
@@ -220,7 +234,9 @@ def _borrable(db, t: Particionada, p: dict, ahora: datetime) -> Optional[dict]:
     if p["desde"]:
         rango.append(clave >= _instante(p["desde"]))
     rango.append(clave < _instante(p["hasta"]))
-    por_empresa = dict(db.execute(text(f'SELECT organization_id, count(*) FROM "{p["nombre"]}" GROUP BY 1')).all())
+    # S608: el nombre de la partición sale del catálogo de PostgreSQL y se valida con `_id`.
+    por_empresa = dict(db.execute(text(
+        f"SELECT organization_id, count(*) FROM {_id(p['nombre'])} GROUP BY 1")).all())  # noqa: S608
     if not por_empresa or None in por_empresa:  # vacía: no se gana nada y dejaría un hueco en los rangos
         return None
     politicas = {r.organization_id: r for r in db.query(RetentionPolicy).filter(

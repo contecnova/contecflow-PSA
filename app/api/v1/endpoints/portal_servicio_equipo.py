@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core.deps import requiere_capacidad
 from app.core.responses import APIResponse
+from app.core.uploads import UploadProfile, read_and_validate_upload_sync
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas import portal_servicio as s
@@ -158,9 +159,11 @@ def editar_curso(codigo: str, payload: s.CursoIn, db: Session = Depends(get_db),
 
 
 @router_formacion.post("/cursos/{codigo}/contenido", summary="Subir el fichero del contenido (almacén con URL firmada)")
-async def subir_contenido(codigo: str, fichero: UploadFile = File(...), db: Session = Depends(get_db),
-                          user: User = Depends(_FORMACION)):
-    contenido = await fichero.read()
+def subir_contenido(codigo: str, fichero: UploadFile = File(...), db: Session = Depends(get_db),
+                    user: User = Depends(_FORMACION)):
+    # Síncrona (FastAPI la corre en el pool de hilos): la sesión no toca el bucle de eventos y la lectura va con
+    # tope y validación de tipo real por el validador común de subidas.
+    contenido = read_and_validate_upload_sync(fichero, UploadProfile.DOCUMENT)
     return APIResponse.ok(data=formacion.subir_contenido(db, user, codigo, contenido, fichero.filename or "contenido",
                                                          fichero.content_type or "application/octet-stream"))
 

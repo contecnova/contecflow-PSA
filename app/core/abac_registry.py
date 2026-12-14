@@ -285,6 +285,19 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # enforce_abac() además hace early-return para resource_type 'collaboration_*'.
     "/api/v1/collaboration":   "membresía por canal es la autoridad",
 
+    # 14-12-2026 (PENDIENTE 75 y 76): lado del equipo del FDE y de los portales de servicio y de valor. Sin recurso
+    # ABAC por ruta: cada ruta exige su capacidad (`requiere_capacidad`), las decisiones tienen SoD en el servicio
+    # (quien redacta o crea no aprueba) y todo se acota por organización (TenantSession) y por cliente.
+    "/api/v1/fde":                 "capacidades fde.trabajo/fde.gestionar; acotado por organización y cuenta; "
+                                   "sin recurso ABAC por ruta",
+    "/api/v1/formacion-portal":    "capacidad formacion.gestionar; aprobar con SoD (quien crea no aprueba); "
+                                   "acotado por organización",
+    "/api/v1/portal-alertas":      "capacidades portal.alertas.gestionar/aprobar con SoD (quien redacta no aprueba); "
+                                   "acotado por organización",
+    "/api/v1/portal-autoservicio": "capacidad clientes.gestionar; acotado por organización y cliente",
+    "/api/v1/portal-valor":        "capacidad fde.trabajo; acotado por organización "
+                                   "y cliente",
+
     # Sin usuario autenticado en la request: el middleware se salta la comprobación
     # cuando request.state.user es None, así que registrarlos no aportaría nada.
     # Revisión GRC 2026-11b: el prefijo es mixto. Sólo `/fire/{slug}` y

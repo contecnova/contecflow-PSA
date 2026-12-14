@@ -21,6 +21,8 @@ Idempotente: la marca `SEED_HISTORIA` del módulo y, además, el código del pro
 """
 from __future__ import annotations
 
+import logging
+
 import hashlib
 import json
 from collections import Counter, defaultdict
@@ -30,6 +32,8 @@ from pathlib import Path
 from sqlalchemy import select, text
 
 from app.db.seed_parts.historia._util_b import Lote, M, Recuento, fin_de_mes, js, meses, plantilla, usuario_admin, utc
+
+logger = logging.getLogger(__name__)
 
 ORDEN = 80
 
@@ -1036,6 +1040,7 @@ class _Siembra:
                 self.subidos += 1
                 return clave, tam
         except Exception as exc:  # el almacén puede no estar: queda el documento con sus metadatos
+            logger.debug("siembra p80_proyecto_contecflow: excepción tolerada", exc_info=True)
             self.avisos.append(f"subida de {nombre} falló ({type(exc).__name__})")
         self.sin_fichero += 1
         return clave_de_documento(nombre, did, 1, self.ctx.org_id), len(contenido)

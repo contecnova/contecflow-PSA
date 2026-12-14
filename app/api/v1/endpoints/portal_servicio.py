@@ -16,6 +16,7 @@ from app.api.v1.endpoints.client_portal import get_current_client
 from app.core.responses import APIResponse
 from app.db.session import get_db, publicar_contexto_de_tenant, sesion_de_sistema
 from app.models.client_portal import ClientUser
+from app.models.portal_autoservicio import ClaveApiDelCliente
 from app.schemas import portal_servicio as s
 from app.services.portal_servicio import (agenda, alertas, apariencia, cumplimiento, documentacion,
                                           formacion_avance, integraciones, peticiones)
@@ -59,7 +60,8 @@ def adopcion(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_cu
 
 # ── PWA: notificaciones push ────────────────────────────────────────────────────────────────────────────────────────
 @router.get("/push/clave", summary="Clave pública VAPID para suscribirse a las notificaciones")
-def push_clave(cliente: ClientUser = Depends(get_current_client)):
+def push_clave(_cliente: ClientUser = Depends(get_current_client)):
+    # Solo autentica: la clave pública VAPID es la misma para todos (no hay dato del cliente que acotar).
     return APIResponse.ok(data=apariencia.clave_publica())
 
 
@@ -255,12 +257,25 @@ def exportar(formato: Literal["json", "csv"] = Query("json"), db: Session = Depe
     return APIResponse.ok(data=datos)
 
 
-@router.get("/api/exportar", summary="Exportación con clave de API (X-Api-Key), sin sesión")
-def exportar_con_clave(formato: Literal["json", "csv"] = Query("json"),
-                       x_api_key: str = Header(..., max_length=200),
-                       db: Session = Depends(sesion_de_sistema("portal: exportación con clave de API"))):
+#: Sesión de la exportación con clave de API: la búsqueda de la clave corre entre empresas (con nombre) y, en cuanto
+#: se resuelve, se publica la empresa y el cliente de la clave. Una sola instancia: FastAPI la reutiliza en la
+#: dependencia de autenticación y en la ruta (misma sesión en la misma petición).
+_SESION_CLAVE_API = sesion_de_sistema("portal: exportación con clave de API")
+
+
+def get_portal_api_key(x_api_key: str = Header(..., max_length=200),
+                       db: Session = Depends(_SESION_CLAVE_API)) -> ClaveApiDelCliente:
+    """Autenticación por clave de API del cliente (cabecera `X-Api-Key`, se guarda solo su huella), como dependencia:
+    visible en OpenAPI y para los vigilantes. 401 si no existe o está revocada."""
     k = integraciones.cliente_por_clave(db, x_api_key)
     publicar_contexto_de_tenant(db, k, es_cliente=True)
+    return k
+
+
+@router.get("/api/exportar", summary="Exportación con clave de API (X-Api-Key), sin sesión")
+def exportar_con_clave(formato: Literal["json", "csv"] = Query("json"),
+                       k: ClaveApiDelCliente = Depends(get_portal_api_key),
+                       db: Session = Depends(_SESION_CLAVE_API)):
     datos = integraciones.exportar(db, k.organization_id, k.client_id, formato)
     if formato == "csv":
         return _fichero(datos.encode("utf-8-sig"), "portal.csv", "text/csv")

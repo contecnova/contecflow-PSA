@@ -244,7 +244,7 @@ def traducir(db, user, codigo: str) -> dict:
         if idioma == a.idioma:
             continue
         res = _traducir(db, user.organization_id, textos, idioma, canal="portal", origen=a.idioma, user_id=user.id)
-        if all(r.texto for r, t in zip(res, textos) if t):
+        if all(r.texto for r, t in zip(res, textos, strict=False) if t):
             salida[idioma] = {"titulo": res[0].texto or "", "cuerpo": res[1].texto or "", "pasos": res[2].texto or ""}
             hechas += 1
     a.traducciones = salida

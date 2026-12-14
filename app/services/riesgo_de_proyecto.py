@@ -162,5 +162,6 @@ def vigentes(db: Session, proyectos: list) -> dict:
         try:
             salida[p.id] = vigente(db, p)
         except Exception as e:  # noqa: BLE001 - quien llama decide (la cartera cuenta el proyecto sin datos)
+            logger.debug("riesgo de proyecto: sin cálculo para %s", p.id, exc_info=True)
             salida[p.id] = e
     return salida

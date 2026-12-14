@@ -103,16 +103,21 @@ def retraso_s(conexion) -> Optional[float]:
     return None if valor is None else float(valor)
 
 
+#: Motivo para el log de operación (no llega a la persona): la réplica aún no ha aplicado nada.
+MOTIVO_SIN_TRANSACCIONES = "retraso desconocido (no ha aplicado ninguna transacción)"
+
+
 def _comprobar(motor) -> tuple[bool, str]:
     try:
         with motor.connect() as conexion:
             retraso = retraso_s(conexion)
             conexion.rollback()
     except Exception as exc:  # noqa: BLE001 — no responde: se lee de la principal
+        logger.debug("réplica de lectura: la comprobación falló", exc_info=True)  # el motivo lo registra quien llama
         return False, f"no responde ({type(exc).__name__}: {str(exc).splitlines()[0][:160] if str(exc) else ''})"
     maximo = float(settings.DATABASE_READ_MAX_LAG_S)
     if retraso is None:
-        return False, "retraso desconocido (no ha aplicado ninguna transacción)"
+        return False, MOTIVO_SIN_TRANSACCIONES
     if retraso > maximo:
         return False, f"retraso {retraso:.1f} s > {maximo:g} s"
     return True, f"retraso {retraso:.1f} s"

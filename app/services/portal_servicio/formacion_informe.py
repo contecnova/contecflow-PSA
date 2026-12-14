@@ -11,14 +11,13 @@
 """
 from __future__ import annotations
 
-import csv
-import io
 from datetime import timedelta
 from typing import Optional
 
 from sqlalchemy import and_, case, func
 
 from app.models.training import Certification, Course, CourseEnrollment, CourseStatus
+from app.services.analitica.salida.exportar import csv_texto
 from app.services.portal_servicio import comun
 
 
@@ -117,14 +116,11 @@ def informe_cliente(db, org: str, client_id: str) -> dict:
 
 def informe_csv(db, org: str, client_id: str, idioma: Optional[str] = None) -> str:
     from app.services.textos_de_salida import texto
-    salida = io.StringIO()
-    w = csv.writer(salida)
     cols = ("persona", "correo", "curso", "titulo", "obligatoria", "plazo", "estado", "avance_pct", "nota",
             "completado")
-    w.writerow([texto(f"ps.csv.{c}", idioma) for c in cols])
-    for p in personas(db, org, client_id):
-        w.writerow([p[c] for c in cols])
-    return salida.getvalue()
+    # El exportador único: separador regional y fórmulas neutralizadas (`celdas_seguras`).
+    return csv_texto([texto(f"ps.csv.{c}", idioma) for c in cols],
+                     ([p[c] for c in cols] for p in personas(db, org, client_id)), idioma=idioma)
 
 
 def informe_pdf(db, org: str, client_id: str, idioma: Optional[str] = None) -> bytes:

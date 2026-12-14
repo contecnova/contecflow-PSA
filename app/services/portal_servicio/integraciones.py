@@ -10,16 +10,15 @@
 """
 from __future__ import annotations
 
-import csv
 import hashlib
 import hmac
-import io
 import json
 import logging
 import secrets
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.services.analitica.salida.exportar import csv_texto
 from app.models.portal_autoservicio import (EVENTOS_DE_INTEGRACION, TIPOS_DE_INTEGRACION, ClaveApiDelCliente,
                                             IntegracionDelCliente)
 from app.services.portal_servicio import comun
@@ -196,13 +195,14 @@ def exportar(db, org: str, client_id: str, formato: str = "json"):
     datos = {"peticiones": peticiones, "alertas": alertas, "formacion": formacion}
     if formato != "csv":
         return datos
-    salida = io.StringIO()
-    w = csv.writer(salida)
+    lineas: list[list] = []
     for seccion, filas in datos.items():
         if not filas:
             continue
         cols = list(filas[0].keys())
-        w.writerow([seccion] + cols)
-        for f in filas:
-            w.writerow([""] + [f.get(c) for c in cols])
-    return salida.getvalue()
+        lineas.append([seccion] + cols)
+        lineas.extend([""] + [f.get(c) for c in cols] for f in filas)
+    if not lineas:
+        return ""
+    # El exportador único: separador regional y fórmulas neutralizadas (`celdas_seguras`).
+    return csv_texto(lineas[0], lineas[1:])

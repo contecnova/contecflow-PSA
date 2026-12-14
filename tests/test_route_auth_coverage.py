@@ -38,6 +38,8 @@ AUTH_DEPENDENCY_NAMES = frozenset({
     # Tokens de máquina / integraciones
     "_require_scim_token",
     "get_bi_token",
+    # Clave de API del cliente del portal (X-Api-Key, solo su huella; PENDIENTE 76): exportación para su BI.
+    "get_portal_api_key",
 })
 
 
@@ -57,6 +59,7 @@ PUBLIC_ROUTES: dict[tuple[str, str], str] = {
     # Auditoria 2026-11: acceso con passkey sin contrasena; la passkey es la credencial.
     ("POST", "/api/v1/auth/passkey/login/start"): "reto WebAuthn del acceso sin contraseña",
     ("POST", "/api/v1/auth/passkey/login/finish"): "acceso sin contraseña: verifica la passkey",
+    ("GET", "/api/v1/portal/valor/informe-firmado"): "PDF del informe ejecutivo por el enlace firmado del correo (PENDIENTE 76): token JWT de tipo propio con empresa, informe y huella del PDF; caduca y deja de valer si se retira o cambia el PDF",
     ("GET", "/api/v1/approvals/email-decision"): "enlace del correo de aprobación: el token firmado identifica al aprobador y solo enseña el resumen",
     ("POST", "/api/v1/approvals/email-decision"): "decidir con el enlace del correo: token firmado, de un aprobador y un paso, con caducidad",
     ("POST", "/api/v1/auth/select-organization"): "elegir empresa tras la contraseña: exige el token de elección firmado",

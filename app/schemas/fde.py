@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.topes_de_texto import TextoCodigo, TextoId
 from app.schemas._dinero import Dinero
+from app.schemas._enlaces import UrlHttpOpcional
 
 _ID = 36
 _CODIGO = 30
@@ -38,7 +39,7 @@ class DespliegueIn(_Base):
     alojamiento: Optional[str] = Field(default=None, max_length=20)
     region: Optional[str] = Field(default=None, max_length=60)
     version: Optional[str] = Field(default=None, max_length=60)
-    url: Optional[str] = Field(default=None, max_length=500)
+    url: UrlHttpOpcional = Field(default=None, max_length=500)
     estado: Optional[str] = Field(default=None, max_length=12)
     responsable_user_id: Optional[str] = Field(default=None, max_length=_ID)
     configuracion: Optional[dict] = None

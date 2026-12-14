@@ -7666,6 +7666,8 @@ const zh = {
     bloqueo_campo_edited_by_user_id: "编辑者（团队）",
     bloqueo_campo_initiated_by_user_id: "发起人",
     bloqueo_campo_answered_by_client_id: "接听人",
+    bloqueo_campo_alerta_id: "门户警报（编号和标题）",
+    bloqueo_campo_course_id: "课程（编号和标题）",
     retencion_tipo_password_history: "密码历史（哈希）",
     retencion_tipo_trusted_devices: "已撤销或过期的受信任设备",
     retencion_tipo_security_change_requests: "已处理的安全变更请求",

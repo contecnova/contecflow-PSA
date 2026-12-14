@@ -18,6 +18,7 @@ from typing import Optional
 from sqlalchemy import func
 
 from app.core.codigos_de_error import error
+from app.core.errores import ErrorDeDominio
 from app.models.portal_autoservicio import ComentarioDeDocumento
 from app.services.portal_servicio import comun
 
@@ -35,7 +36,7 @@ def _visibles(db, cliente) -> dict:
                             "fecha": None}
     try:
         client_id = comun.cliente_de(db, cliente)
-    except Exception:  # noqa: BLE001 - sin empresa cliente, solo lo de sus proyectos
+    except ErrorDeDominio:  # 403 portal_sin_cliente: sin empresa cliente, solo lo de sus proyectos
         client_id = None
     if client_id:
         from app.services.portal_servicio.agenda import _reuniones_q

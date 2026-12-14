@@ -19,6 +19,9 @@ EXCEPCIONES_CSV_XLSX: set[str] = set()
 EXCEPCIONES_PDF = {
     # La marca de agua se estampa sobre un PDF que ya existe (no es un documento propio).
     "app/services/documentos/marca_de_agua.py",
+    # 14-12-2026 (punto 62): los PDF de la demo imitan documentos que la empresa SUBE a su gestor documental (actas,
+    # contratos, informes de terceros); no son documentos que emita contecflow, así que no llevan su marca.
+    "app/db/seed_parts/historia/_util_c.py",
 }
 
 

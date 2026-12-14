@@ -95,7 +95,9 @@ def test_no_queda_ninguna_ruta_bajo_api_v1_mfa_ni_un_segundo_almacen(client, adm
     assert client.post("/api/v1/mfa/setup", headers=auth(admin_token)).status_code in (404, 405)
     assert "mfa_configs" not in Base.metadata.tables and not hasattr(modelos, "MFAConfig")
     assert not (RAIZ / "app" / "services" / "mfa_service.py").exists()
-    cliente = (RAIZ / "frontend" / "src" / "services" / "api" / "_core.ts").read_text(encoding="utf-8")
+    # PENDIENTE 72 repartió el cliente de la API en ficheros por área: se mira la carpeta entera.
+    cliente = "\n".join(f.read_text(encoding="utf-8")
+                         for f in sorted((RAIZ / "frontend" / "src" / "services" / "api").glob("*.ts")))
     assert "'/mfa/" not in cliente and "'/auth/mfa/verify-setup'" in cliente
 
 

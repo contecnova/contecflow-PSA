@@ -24,12 +24,15 @@ from app.services.portal_servicio import comun
 logger = logging.getLogger(__name__)
 
 
-def _descargar(url: str, params: Optional[dict] = None) -> Optional[bytes]:
-    """GET con el cliente de salida validado. Devuelve None si falla (se reintenta en la siguiente vuelta)."""
+def _descargar(url: str, params: Optional[dict] = None, db=None) -> Optional[bytes]:
+    """GET con el cliente de salida validado. Devuelve None si falla (se reintenta en la siguiente vuelta).
+
+    La espera sale del ajuste común `OUTBOUND_HTTP_TIMEOUT_SECONDS` (20 s mientras el operador no lo fije)."""
     from app.core.outbound_url import cliente_httpx, validate_outbound_url
+    from app.services.settings_service import outbound_http_timeout
     try:
         destino = validate_outbound_url(url, field="fuente")
-        with cliente_httpx(timeout=20.0) as cliente:
+        with cliente_httpx(timeout=outbound_http_timeout(db, default=20.0)) as cliente:
             r = cliente.get(destino, params=params or {}, headers={"User-Agent": "contecflow-alertas"})
         if r.status_code != 200:
             logger.warning("fuente de alertas %s -> HTTP %s", url, r.status_code)
@@ -88,7 +91,7 @@ def leer_nvd(db, org: str, aj, desde) -> int:
     if not url:
         return 0
     crudo = _descargar(url, {"lastModStartDate": desde.strftime("%Y-%m-%dT%H:%M:%S.000"),
-                             "lastModEndDate": comun.ahora().strftime("%Y-%m-%dT%H:%M:%S.000")})
+                             "lastModEndDate": comun.ahora().strftime("%Y-%m-%dT%H:%M:%S.000")}, db=db)
     if not crudo:
         return 0
     try:
@@ -136,7 +139,7 @@ def leer_cert(db, org: str, aj) -> int:
     url = str(aj.PORTAL_ALERTAS_FUENTE_CERT_URL or "")
     if not url:
         return 0
-    crudo = _descargar(url)
+    crudo = _descargar(url, db=db)
     if not crudo:
         return 0
     items = [i for i in _rss(crudo) if i["ref"] and i["titulo"]]

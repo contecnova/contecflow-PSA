@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from app.core.errores import ErrorDeDominio
 from app.services.portal_servicio import comun
 
 
@@ -80,7 +81,7 @@ def resolver(db, org: str, destino: Optional[dict]) -> dict[str, str]:
                                               ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None)):
             try:
                 salida[cu.id] = comun.cliente_de(db, cu)
-            except Exception:  # noqa: BLE001 - sin empresa cliente no puede recibirla
+            except ErrorDeDominio:  # 403 portal_sin_cliente: sin empresa cliente no puede recibirla
                 continue
         return salida
     return {}

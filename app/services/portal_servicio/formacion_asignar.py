@@ -20,7 +20,6 @@ from app.models.portal_formacion import (EVENTOS_DE_REGLA, NIVELES_DE_ASIGNACION
                                          ReglaDeFormacion)
 from app.models.training import Course, CourseEnrollment, CourseStatus
 from app.services.portal_servicio import comun
-from app.services.portal_servicio.formacion import curso as _curso
 
 
 # ── A quién llega ──────────────────────────────────────────────────────────────────────────────────────────────────
@@ -129,7 +128,7 @@ def listar(db, org: str, curso_codigo: Optional[str] = None, client_id: Optional
     q = db.query(AsignacionDeFormacion).filter(AsignacionDeFormacion.organization_id == org,
                                                AsignacionDeFormacion.activa.is_(True))
     if curso_codigo:
-        q = q.filter(AsignacionDeFormacion.course_id == _curso(db, org, curso_codigo).id)
+        q = q.filter(AsignacionDeFormacion.course_id == comun.curso_del_portal(db, org, curso_codigo).id)
     if client_id:
         q = q.filter(AsignacionDeFormacion.client_id == client_id)
     filas = q.order_by(AsignacionDeFormacion.created_at.desc()).limit(1000).all()
@@ -142,7 +141,7 @@ def listar(db, org: str, curso_codigo: Optional[str] = None, client_id: Optional
 
 def asignar(db, user, datos: dict) -> dict:
     org = user.organization_id
-    c = _curso(db, org, datos["curso"])
+    c = comun.curso_del_portal(db, org, datos["curso"])
     if c.estado_publicacion != "publicado":
         raise error(409, "formacion_curso_sin_aprobar")
     nivel = datos.get("nivel")
@@ -197,7 +196,7 @@ def crear_regla(db, user, datos: dict) -> dict:
     org = user.organization_id
     if datos.get("evento") not in EVENTOS_DE_REGLA:
         raise error(422, "valor_no_valido", valor=datos.get("evento"))
-    c = _curso(db, org, datos["curso"])
+    c = comun.curso_del_portal(db, org, datos["curso"])
     r = ReglaDeFormacion(organization_id=org, evento=datos["evento"], course_id=c.id,
                          tipo_alerta=datos.get("tipo_alerta") or None, obligatoria=bool(datos.get("obligatoria", True)),
                          plazo_dias=datos.get("plazo_dias"), activa=True, creado_por=user.id)

@@ -196,13 +196,17 @@ def _docx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) ->
 
 
 def _xlsx(titulo: str, parrafos: list[str], tabla: Optional[list[list[Any]]]) -> bytes:
+    """Hoja de los documentos de la demo: se descargan desde el gestor documental, así que las celdas pasan por
+    `celdas_seguras` como cualquier Excel que abre una persona (A39)."""
     import openpyxl
+
+    from app.core.celdas_seguras import fila_segura
     wb = openpyxl.Workbook()
     ws = wb.active
     ws.title = "Datos"
-    ws.append([titulo])
+    ws.append(fila_segura([titulo]))
     for fila in tabla or [[p] for p in parrafos]:
-        ws.append(list(fila))
+        ws.append(fila_segura(fila))
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()

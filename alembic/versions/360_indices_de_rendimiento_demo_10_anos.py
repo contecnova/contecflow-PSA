@@ -19,13 +19,12 @@ empresa y la política RLS encima). Con estos índices son recorridos solo de í
 parcial con su condición). Idempotente (IF NOT EXISTS) y ``CONCURRENTLY`` en PostgreSQL, como la 073 y la 163: no
 bloquea las escrituras de una base con datos. Los mismos índices están declarados en los modelos.
 """
-from typing import Union
 
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "360_indices_de_rendimiento_demo_10_anos"
-down_revision: Union[str, None] = "340_portal_alertas_formacion_y_autoservicio"
+revision = "360_indices_de_rendimiento_demo_10_anos"
+down_revision = "340_portal_alertas_formacion_y_autoservicio"
 branch_labels = None
 depends_on = None
 

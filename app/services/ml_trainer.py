@@ -258,7 +258,7 @@ def predict_projects(db: Session, project_ids: list, organization_id: str,
     modelo = _modelo_para_predecir(db, organization_id)
     probabilidades = _probabilidades_ml(modelo, [features[p.id] for p in validos])
     resultados = {}
-    for proyecto, prob in zip(validos, probabilidades):
+    for proyecto, prob in zip(validos, probabilidades, strict=True):
         resultados[proyecto.id] = _prediccion_de_proyecto(
             db, proyecto, features[proyecto.id], cargas[proyecto.id]["load_pct"] or 0.0,
             modelo if prob is not None else None, prob, organization_id)

@@ -294,6 +294,9 @@ LECTURAS_SENSIBLES_ABIERTAS: dict[str, str] = {
         "Metadatos del catálogo de datos (linaje, clasificación de campos), sin datos; sus escrituras piden `bi.administrar`",
     "GET /bookings/api-keys":
         "Claves de API propias (filtradas por el usuario de la sesión)",
+    "GET /fde/cuentas/{client_id}/salud":
+        "Salud de la cuenta para el ingeniero FDE (`fde.trabajo`): el servicio exige la asignación vigente a esa cuenta "
+        "o `fde.gestionar` (`fde.comun.exigir_cuenta` → 403 `fde_sin_acceso_cuenta`); sin datos personales",
     "GET /internal-portal/units/{cid}/cost":
         "Coste de su propia unidad para el cliente interno (`interno.portal`, el servicio acota a sus unidades)",
     "GET /mis-datos-rgpd/solicitudes":
@@ -360,6 +363,23 @@ APROBACIONES_SIN_SOD: dict[str, str] = {
         "SoD en el servicio (`actualizaciones.servicio.aprobar`: `sol[\"propuesta_por\"] == user.id` → 403 `act_sod`); el detector no lee la forma de diccionario",
     "POST /plataforma/actualizaciones/solicitudes/{codigo}/rechazar":
         "Rechazar una actualización propuesta no aprueba nada: si la rechaza quien la propuso equivale a retirarla (solo superadmin)",
+    "POST /fde/necesidades/{codigo}/decision":
+        "Decisión de producto (`fde.gestionar`) sobre peticiones de clientes agrupadas: el solicitante es el cliente, "
+        "no quien agrupa ni quien decide; rastro en la cadena de auditoría (PENDIENTE 75)",
+    "POST /portal-autoservicio/reservas/{clave}/decision":
+        "La cita la pide el cliente del portal y solo la confirma o rechaza la persona del equipo con quien es "
+        "(`con_user_id == user.id`, si no 403): quien pide no es quien decide (PENDIENTE 76)",
+    "POST /portal/servicio/peticiones/{codigo}/decision":
+        "SoD en el servicio (`peticiones.decidir_cliente`: `solicitado_por == cliente.id` → 403 `portal_aprueba_otro`; "
+        "solo el administrador de la empresa cliente); el detector no reconoce esa comparación (PENDIENTE 76)",
+    "POST /portal/valor/aprobaciones/{codigo}/decision":
+        "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
+    "POST /portal/valor/asistente/{accion_id}/confirmar":
+        "Confirmar o descartar una propuesta del asistente del portal: no hay solicitante humano (la crea como "
+        "petición del propio cliente, con `can_request_changes`)",
+    "POST /portal/valor/pagos/{codigo}/confirmar":
+        "Confirmar el propio pago del doble de pruebas (sin dinero, solo si la pasarela de pruebas está disponible y "
+        "el pago es de esa persona): no aprueba nada de otro",
     "POST /portal/autoevaluaciones/{auditoria_id}/firmas":
         "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
     "POST /portal/collaboration/calls/{call_id}/accept":

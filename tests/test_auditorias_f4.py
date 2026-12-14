@@ -379,7 +379,10 @@ def test_rutas_contadas_pantallas_y_pwa():
     assert "lib/formularios/evaluar" in movil and "ZonaDeBotones" in movil       # evaluación común y botones grandes
     almacen = (REPO / "frontend/src/lib/auditorias/almacenSinConexion.ts").read_text(encoding="utf-8")
     assert "contecflow_auditorias_" in almacen and "cifrarJson" in almacen
-    assert "borrarCopiasDeAuditorias" in (REPO / "frontend/src/context/AuthContext.tsx").read_text(encoding="utf-8")
+    # 14-12-2026 (punto 62): PENDIENTE 72 (ad0516bf) carga el almacén al salir (import dinámico, fuera del primer
+    # pintado) y borra con `borrarAlSalirDe(previo)`; el alias `borrarCopiasDeAuditorias` ya no existe.
+    auth = (REPO / "frontend/src/context/AuthContext.tsx").read_text(encoding="utf-8")
+    assert "import('../lib/auditorias/almacenSinConexion')" in auth and "borrarAlSalirDe(previo)" in auth
     assert "almacenSinConexion" in (REPO / "frontend/src/utils/limpiezaDeSesion.ts").read_text(encoding="utf-8")
     # v27 vació los estáticos de antes de F4; cualquier versión posterior también (02-12-2026: v28).
     version_sw = re.search(r"contecflow-pwa-v(\d+)", (REPO / "frontend/public/sw.js").read_text(encoding="utf-8"))

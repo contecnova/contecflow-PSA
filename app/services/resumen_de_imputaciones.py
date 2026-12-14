@@ -34,7 +34,7 @@ from collections import defaultdict
 from datetime import date
 from typing import Iterable, Optional
 
-from sqlalchemy import and_, bindparam, func, literal, null, or_, select, union_all, update
+from sqlalchemy import bindparam, func, literal, null, select, union_all, update
 from sqlalchemy.orm import Session
 
 from app.db import resumen_de_imputaciones as motor

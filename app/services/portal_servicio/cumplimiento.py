@@ -11,14 +11,13 @@ Lo que el cliente descarga para su auditor, sin pedirlo al equipo:
 """
 from __future__ import annotations
 
-import csv
 import hashlib
-import io
 import json
 from datetime import date
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.services.analitica.salida.exportar import csv_texto
 from app.services.portal_servicio import comun
 
 
@@ -96,15 +95,13 @@ def evidencia_alertas(db, cliente) -> str:
     client_id = comun.cliente_de(db, cliente)
     idioma = getattr(cliente, "language", None)
     filas = exportar(db, cliente.organization_id, client_id)["alertas"]
-    salida = io.StringIO()
-    w = csv.writer(salida)
     cols = ("codigo", "tipo", "gravedad", "publicada", "destinatarios", "leidas", "aplicadas")
-    w.writerow([texto(f"ps.csv.{c}", idioma) for c in cols])
-    for f in filas:
-        w.writerow([f[c] for c in cols])
+    # El exportador único: separador regional y fórmulas neutralizadas (`celdas_seguras`).
+    contenido = csv_texto([texto(f"ps.csv.{c}", idioma) for c in cols], ([f[c] for c in cols] for f in filas),
+                          idioma=idioma)
     comun.auditar_cliente(db, cliente, "export", "portal_cumplimiento", client_id, "alertas", {"filas": len(filas)})
     db.commit()
-    return salida.getvalue()
+    return contenido
 
 
 def evidencia_formacion(db, cliente, formato: str = "pdf") -> tuple[bytes, str, str]:

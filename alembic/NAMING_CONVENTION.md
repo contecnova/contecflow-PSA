@@ -192,6 +192,14 @@ were applied without the automatic backup. Names are revision ids. `downgrade: p
 | `271_retirada_de_compatibilidad` | |
 | `280_procesos_bpm_siempre_de_una_empresa` | |
 | `306_retirar_rules_json_del_disenador` | |
+| `372_particionado_por_tiempo` | |
+| `375_dinero_exacto_en_el_resumen_de_imputaciones` | |
+
+`372_particionado_por_tiempo` (14-12-2026): the old table becomes the history partition; the rows dated from
+the cut-off are set aside with `DELETE ... RETURNING` into a temporary table and inserted back once their
+partitions exist (no data is lost; `downgrade` merges everything back). `375_dinero_exacto_en_el_resumen_de_imputaciones` (14-12-2026): empties the three
+DERIVED tables of the timesheet summary (`TRUNCATE`) to change `coste`/`coste_convertido` from `Float` to `Numeric`;
+`python -m app.services.resumen_de_imputaciones actualizar` (setup, Docker migrate step and beat) rebuilds them.
 
 A new destructive revision must be added here (`tests/test_auditoria_2026_11_22_ronda2_nucleo.py`
 compares this table with the detector).

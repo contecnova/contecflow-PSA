@@ -21,6 +21,7 @@ from datetime import timedelta
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.core.errores import ErrorDeDominio
 from app.models.portal_autoservicio import PrimerAcceso, SuscripcionPushDelPortal
 from app.services.portal_servicio import comun
 
@@ -41,7 +42,7 @@ def resumen_de_inicio(db, cliente) -> dict:
             PeticionDelPortal.organization_id == cliente.organization_id, PeticionDelPortal.client_id == client_id,
             PeticionDelPortal.estado.in_(("pendiente_cliente", "pendiente", "en_curso"))).count()
         proxima = (agenda.agenda(db, cliente)["proximas"] or [None])[0]
-    except Exception:  # noqa: BLE001 - sin empresa cliente no hay peticiones ni agenda
+    except ErrorDeDominio:  # 403 portal_sin_cliente: sin empresa cliente no hay peticiones ni agenda
         abiertas, proxima = 0, None
     return {"alertas_sin_leer": al["sin_leer"], "alertas_criticas": len(alertas.banner(db, cliente)),
             "formacion_pendiente": len(pendientes),
@@ -104,21 +105,6 @@ def desuscribir(db, cliente, endpoint: str) -> dict:
                                                   SuscripcionPushDelPortal.endpoint == endpoint).delete()
     db.commit()
     return {"suscrito": False, "borradas": n}
-
-
-def push_al_usuario(db, client_user_id: str, titulo: str, seccion: str) -> int:
-    from app.services.collaboration import _push
-    if not _push.is_configured():
-        return 0
-    n = 0
-    for s in db.query(SuscripcionPushDelPortal).filter(SuscripcionPushDelPortal.client_user_id == client_user_id,
-                                                       SuscripcionPushDelPortal.activa.is_(True)).limit(10):
-        ok = _push.send({"endpoint": s.endpoint, "keys": {"p256dh": s.p256dh, "auth": s.auth}},
-                        {"title": titulo, "url": f"/portal?seccion={seccion}"})
-        if not ok:
-            s.activa = False
-        n += 1 if ok else 0
-    return n
 
 
 # ── Comparativa anónima ────────────────────────────────────────────────────────────────────────────────────────────

@@ -18,6 +18,7 @@ from datetime import date, timedelta
 
 from sqlalchemy import select, update
 
+from app.db.buscar_texto import termina_en
 from app.db.seed_parts.historia._util_b import M, Recuento, festivos_nacionales, ipc, js, utc
 
 ORDEN = 10
@@ -152,7 +153,7 @@ def _grado_en(p: dict, anio: int) -> str:
 
 def sembrar(db, ctx) -> dict[str, int]:
     from app.models.user import User
-    if db.execute(select(User.id).where(User.email.like(f"%@{DOMINIO_CORREO}")).limit(1)).first():
+    if db.execute(select(User.id).where(termina_en(User.email, f"@{DOMINIO_CORREO}")).limit(1)).first():
         return {}
     r = Recuento(db, ctx)
     _empresas_del_grupo(db, ctx, r)
@@ -404,7 +405,7 @@ class _Plantilla:
         """Las personas de la siembra base cuelgan de la jerarquía y entran en la plantilla."""
         User = M("users")
         base = self.db.query(User).filter(User.organization_id == self.ctx.org_id, User.username != "admin",
-                                          ~User.email.like(f"%@{DOMINIO_CORREO}")).all()
+                                          ~termina_en(User.email, f"@{DOMINIO_CORREO}")).all()
         for u in base:
             dep = u.department if u.department in self.departamentos else None
             jefe = self.departamentos[dep]["jefe"] if dep else self.ceo
@@ -530,7 +531,7 @@ def _roles_propios(db, ctx, r: Recuento, personas: list[dict]) -> None:
     for dep, rol in destino.items():
         if rol in por_nombre:
             db.execute(update(User).where(User.organization_id == ctx.org_id, User.department == dep,
-                                          User.email.like(f"%@{DOMINIO_CORREO}")).values(custom_role_id=por_nombre[rol]))
+                                          termina_en(User.email, f"@{DOMINIO_CORREO}")).values(custom_role_id=por_nombre[rol]))
 
 
 def _jornadas(db, ctx, r: Recuento, personas: list[dict], sedes: list[dict]) -> None:

@@ -409,6 +409,11 @@ Qué se hizo:
   `python -m app.services.resumen_de_imputaciones actualizar|reconstruir [--empresa ID]`: `setup` lo lanza tras sembrar
   la demo y el servicio `migrate` tras migrar (si falla, avisa y sigue); `reconstruir` rehace todo (×10: ~40 s;
   ×1: 7 s).
+- **Tipo del coste** (migración `375_dinero_exacto_en_el_resumen_de_imputaciones`, 14-12-2026): `coste` y
+  `coste_convertido` en `NUMERIC(18, 6)` (`Rate`), no `Float`. No `NUMERIC(18, 2)`: medido con el volcado de la demo
+  (×1, 366 proyectos de la empresa principal), con 2 decimales 15 proyectos quedaban hasta 0,03 € lejos de la cifra en
+  vivo (cada fila del resumen redondeaba); con 6, 0 diferencias en coste, lista y equipo. La 375 vacía las tres tablas
+  y cambia el tipo con ellas vacías (sin reescribir filas); `actualizar` las rehace (×1: 9-15 s).
 - **Tipos de cambio** (`TablaDeTipos(desde=...)`): con resumen solo hace falta convertir desde la frontera, así que se
   cargan los tipos desde ahí más el último anterior de cada par (`LATERAL ... LIMIT 1` por par en PostgreSQL), no la
   serie entera (1,6 M filas a ×10); si luego se pide una fecha anterior, la tabla se amplía sola.

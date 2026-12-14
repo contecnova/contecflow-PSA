@@ -987,6 +987,14 @@ Detalle: [portal/PORTAL_SERVICIO.md](portal/PORTAL_SERVICIO.md), [portal/FORMACI
 - **Privilegios:** `portal.alertas.gestionar` (admin, PM, jefe), `portal.alertas.aprobar` (admin), `formacion.gestionar`
   (admin, RRHH; ya existía) y `clientes.gestionar`; 24 escrituras nuevas con guarda (`RUTAS_ESPERADAS` 1646 → 1670).
   En el portal, papeles `administrador` y `responsable_formacion`.
+  Revisión del 14-12-2026 (punto 62): la clave de API del cliente (`X-Api-Key`) autentica como dependencia
+  (`get_portal_api_key`, visible en OpenAPI y en `test_route_auth_coverage`); `GET /portal/valor/informe-firmado` es
+  ruta pública a propósito (enlace firmado con empresa, informe y huella del PDF; caduca) — rutas anónimas 124 → 126;
+  `/fde`, `/formacion-portal`, `/portal-alertas`, `/portal-autoservicio` y `/portal-valor` exentos de ABAC con su
+  motivo (capacidad por ruta, SoD en el servicio, acotado por organización y cliente); las 6 decisiones del FDE y los
+  portales y la lectura de salud de cuenta FDE clasificadas con su motivo en `scripts/privilegios_clasificados.py`
+  (ninguna necesitaba SoD nueva: la petición del portal ya la tenía en el servicio y el resto decide un tercero o el
+  propio interesado). El contenido de un curso se sube con tope y tipo real (`app/core/uploads.py`).
 - **Demo:** `historia/p72_portal_alertas_formacion.py` (alertas de 10 años con su circuito de aprobación —aprobadas,
   pendientes y una rechazada— y acuses, catálogo de formación con asignaciones en los 4 niveles, avance y
   certificados, papeles, peticiones en todos los estados, reservas, comentarios, integraciones apagadas).

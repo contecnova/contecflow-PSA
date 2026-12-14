@@ -21,6 +21,11 @@ def contiene(columna, texto: str):
     return columna.ilike(f"%{escapar_like(texto)}%", escape=ESCAPE)
 
 
+def termina_en(columna, sufijo: str):
+    """``columna`` termina en ``sufijo`` literal (p. ej. el dominio de correo de la demo, 14-12-2026)."""
+    return columna.like(f"%{escapar_like(sufijo)}", escape=ESCAPE)
+
+
 def empieza_por(columna, prefijo: str, *, sin_mayusculas: bool = False):
     """``columna`` empieza por ``prefijo`` literal (``%`` y ``_`` del prefijo no son comodines).
 

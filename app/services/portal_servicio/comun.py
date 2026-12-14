@@ -14,7 +14,11 @@ import hashlib
 import logging
 from typing import Iterable, Optional
 
+from sqlalchemy import or_
+
 from app.core.codigos_de_error import error
+from app.models.portal_autoservicio import SuscripcionPushDelPortal
+from app.models.training import Course
 from app.services.portal_valor.comun import (ahora, auditar_cliente, cliente_de, hoy, iso, num,  # noqa: F401
                                              usuarios_del_cliente)
 
@@ -106,6 +110,33 @@ def ref_persona_portal(cu) -> Optional[dict]:
     return {"nombre": cu.full_name, "correo": cu.email}
 
 
+def curso_del_portal(db, org: str, codigo: str) -> Course:
+    """El curso del catálogo del portal por su código (o su clave interna, al elegir). Aquí y no en `formacion`:
+    lo usan `formacion` y `formacion_asignar`, que se llaman entre sí, y así no hay ciclo de imports."""
+    c = db.query(Course).filter(Course.organization_id == org, Course.destinatario == "portal",
+                                or_(Course.codigo == codigo, Course.id == codigo)).first()   # ficha: id
+    if c is None:
+        raise error(404, "no_encontrado", que="curso")
+    return c
+
+
+def push_al_usuario(db, client_user_id: str, titulo: str, seccion: str) -> int:
+    """Push de la PWA a las suscripciones activas del usuario (aquí y no en `apariencia`: lo usa `avisar_usuario`
+    y así no hay ciclo de imports)."""
+    from app.services.collaboration import _push
+    if not _push.is_configured():
+        return 0
+    n = 0
+    for s in db.query(SuscripcionPushDelPortal).filter(SuscripcionPushDelPortal.client_user_id == client_user_id,
+                                                       SuscripcionPushDelPortal.activa.is_(True)).limit(10):
+        ok = _push.send({"endpoint": s.endpoint, "keys": {"p256dh": s.p256dh, "auth": s.auth}},
+                        {"title": titulo, "url": f"/portal?seccion={seccion}"})
+        if not ok:
+            s.activa = False
+        n += 1 if ok else 0
+    return n
+
+
 def avisar_usuario(db, org: str, client_user, clave: str, seccion: str, **datos) -> None:
     """Campana del portal (bandeja `notifications`) en el idioma del usuario y, si la tiene, push de la PWA."""
     from app.services.avisos_del_portal import avisar_al_cliente
@@ -114,7 +145,6 @@ def avisar_usuario(db, org: str, client_user, clave: str, seccion: str, **datos)
     avisar_al_cliente(db, organization_id=org, client_user_id=client_user.id, titulo=titulo, tipo="system",
                       seccion=seccion)
     try:
-        from app.services.portal_servicio.apariencia import push_al_usuario
         push_al_usuario(db, client_user.id, titulo, seccion)
     except Exception:  # noqa: BLE001 - el push es un extra; la campana ya tiene el aviso
         logger.debug("push del portal no enviado a %s", client_user.id, exc_info=True)

@@ -10,7 +10,7 @@ _L = ("es", "en", "fr", "de", "pt", "it", "pl", "zh")
 
 
 def _t(*traducciones: str) -> dict:
-    return dict(zip(_L, traducciones))
+    return dict(zip(_L, traducciones, strict=True))
 
 
 TEXTOS_PORTAL_VALOR: dict[str, dict[str, str]] = {

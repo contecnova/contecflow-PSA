@@ -16,6 +16,8 @@ existentes (forma válida) o vacío con la forma que indica el nombre.
 """
 from __future__ import annotations
 
+import logging
+
 import re
 import time as _time
 import uuid
@@ -25,6 +27,8 @@ from decimal import Decimal
 import sqlalchemy as sa
 from sqlalchemy import func, select
 from sqlalchemy.types import TypeDecorator
+
+logger = logging.getLogger(__name__)
 
 ORDEN = 999
 SIEMPRE = True
@@ -413,6 +417,7 @@ class _Generador:
             try:
                 columnas = sa.inspect(self.db.connection()).get_columns(col.table.name)
             except Exception:  # noqa: BLE001 — sin reflexión, sin límite
+                logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
                 columnas = []
             self._largos[col.table.name] = {c["name"]: getattr(c["type"], "length", None) for c in columnas}
         return self._largos[col.table.name].get(col.name)
@@ -746,6 +751,7 @@ def _una_fila(gen: _Generador, plan: _Plan, indice: int) -> tuple[dict | None, s
             with gen.db.begin_nested():
                 _insertar(gen, plan, fila)
         except Exception as exc:  # noqa: BLE001 — cualquier rechazo de la base: otro intento
+            logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
             motivo = f"{type(exc).__name__}: {str(exc).splitlines()[0][:240]}"
             continue
         plan.anotar(fila)
@@ -768,6 +774,7 @@ def _lote(gen: _Generador, plan: _Plan, desde: int, cuantas: int) -> int:
                 with (con_empresa(gen.db, org) if org else nullcontext()):
                     gen.db.execute(sa.insert(plan.tabla), grupo)
     except Exception:  # noqa: BLE001 — el lote entero se deshace; se sigue fila a fila
+        logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
         return 0
     for fila in filas:
         plan.anotar(fila)
@@ -828,6 +835,7 @@ def sembrar(db, ctx) -> dict[str, int]:
             with db.begin_nested():
                 faltan = minimo_de(tabla.name) - gen.contar(tabla)
         except Exception as exc:  # noqa: BLE001 — la tabla no existe en la base, p. ej.
+            logger.debug("siembra zz_relleno: excepción tolerada", exc_info=True)
             fallos[tabla.name] = f"no se pudo contar: {str(exc).splitlines()[0][:200]}"
             continue
         if faltan <= 0:

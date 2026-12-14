@@ -104,6 +104,17 @@ GLOBALES_A_PROPOSITO = {
     # 23-11-2026 (rev. 201, M31): índice PARCIAL (`ended_at IS NULL`): un solo cronómetro
     # abierto por persona, que es una persona en todas sus empresas (no puede cronometrar dos cosas a la vez).
     ("timer_sessions", ("user_id",)): "un solo cronómetro abierto por persona (índice parcial, ended_at IS NULL)",
+    # 14-12-2026 (PENDIENTE 75 FDE y 76 portales de servicio y valor): la clave empieza por el UUID de un padre que ya
+    # es de una sola organización (activo, necesidad, alerta, usuario del portal, petición, curso).
+    ("activo_usos", ("activo_id", "client_id", "despliegue_id")): "un uso por activo, cliente y despliegue; " + _DEL_PADRE,
+    ("necesidad_peticiones", ("necesidad_id", "feature_request_id")): "una petición una vez por necesidad; " + _DEL_PADRE,
+    ("portal_alerta_acuses", ("alerta_id", "client_user_id")): "un acuse por alerta y persona; " + _DEL_PADRE,
+    ("portal_papeles", ("client_user_id", "papel")): "un papel una vez por persona del portal; " + _DEL_PADRE,
+    ("portal_primer_acceso", ("client_user_id",)): "un primer acceso por persona del portal; " + _DEL_PADRE,
+    ("portal_votos", ("feature_request_id", "client_user_id")): "un voto por petición y persona; " + _DEL_PADRE,
+    ("training_enrollments", ("course_id", "client_user_id")): "una inscripción por curso y persona del portal; " + _DEL_PADRE,
+    # Huella de la clave de API del cliente del portal: se resuelve sin sesión ni empresa (cabecera X-Api-Key).
+    ("portal_api_claves", ("huella",)): _IDENTIDAD,
 }
 
 

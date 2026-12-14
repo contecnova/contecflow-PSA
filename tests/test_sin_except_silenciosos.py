@@ -25,6 +25,10 @@ DELEGADOS = {
     "_fallo": "services/olap/query_engine.py",
     "_ev_sin_empezar": "services/analitica/pregunta/flujo.py",
     "_ev_de_fallo": "services/analitica/pregunta/flujo.py",
+    # 14-12-2026 (punto 62): el fallo de Redis de la caché común y el de la réplica de lectura se registran (warning)
+    # en una sola función para no repetir el mensaje en cada `except`.
+    "_fallo_redis": "core/cache_compartida.py",
+    "marcar_caida": "db/lectura.py",
 }
 
 

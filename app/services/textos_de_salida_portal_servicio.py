@@ -10,11 +10,11 @@ _O = ("es", "en", "zh")
 
 
 def _t(*traducciones: str) -> dict:
-    return dict(zip(_L, traducciones))
+    return dict(zip(_L, traducciones, strict=True))
 
 
 def _o(*traducciones: str) -> dict:
-    return dict(zip(_O, traducciones))
+    return dict(zip(_O, traducciones, strict=True))
 
 
 TEXTOS_PORTAL_SERVICIO: dict[str, dict[str, str]] = {

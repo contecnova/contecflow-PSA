@@ -19,6 +19,7 @@ from decimal import Decimal
 
 from sqlalchemy import select, text
 
+from app.db.buscar_texto import empieza_por
 from app.db.seed_parts.historia import _completitud as C
 
 ORDEN = 970
@@ -55,7 +56,7 @@ CARGOS = ("Director de TI", "Responsable de compras", "Jefa de proyecto", "Admin
 # ── Utilidades ────────────────────────────────────────────────────────────────
 def _correlativos(db, columna, prefijo: str, n: int) -> list[str]:
     """`n` códigos `PREFIJO-00001…` que no existen aún (sigue la numeración de la base)."""
-    valores = db.execute(select(columna).where(columna.like(f"{prefijo}-%"))).scalars().all()
+    valores = db.execute(select(columna).where(empieza_por(columna, f"{prefijo}-"))).scalars().all()
     maximo = max((int(m.group(1)) for v in valores if (m := re.search(r"(\d+)$", v or ""))), default=0)
     return [f"{prefijo}-{maximo + i + 1:05d}" for i in range(n)]
 

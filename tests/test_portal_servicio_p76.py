@@ -196,7 +196,7 @@ def test_fuente_nvd_solo_crea_borradores_sin_repetir(db, monkeypatch):
         {"cve": {"id": "CVE-2099-0002", "descriptions": [{"lang": "en", "value": "Minor"}],
                  "metrics": {"cvssMetricV31": [{"cvssData": {"baseScore": 3.1}}]}}}]}
     monkeypatch.setattr(comun, "ajustes", lambda db, org: Aj)
-    monkeypatch.setattr(alertas_fuentes, "_descargar", lambda url, params=None: json.dumps(datos).encode())
+    monkeypatch.setattr(alertas_fuentes, "_descargar", lambda url, params=None, db=None: json.dumps(datos).encode())
     assert alertas_fuentes.leer(db, "1") == 1
     assert alertas_fuentes.leer(db, "1") == 0                 # no se repite
     a = db.query(AlertaDelPortal).filter(AlertaDelPortal.fuente_ref == "CVE-2099-0001").one()

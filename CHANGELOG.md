@@ -4,6 +4,56 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Punto 62: arreglos del portal de servicio, del portal de valor y del FDE (PENDIENTE 75 y 76)
+
+- **Subida del contenido de un curso** (`POST /formacion-portal/cursos/{codigo}/contenido`): ahora síncrona (la sesión
+  ya no corre en el bucle de eventos) y leída con tope y validación del tipo real (`app/core/uploads.py`). Un fichero
+  mayor que `MAX_FILE_SIZE_MB` da 413 y uno de tipo no permitido o que no casa con lo declarado, 415.
+- **Esquemas**: las URLs de entrada (enlaces y fuente de una alerta, webhook de integración, suscripción push,
+  despliegue FDE, demo de entrega) exigen `http(s)://` con servidor (`UrlHttp`); el importe de una petición del portal
+  es `Dinero` (decimal a la escala de la columna); las listas de destinos, etiquetas, ruta y opciones de cuestionario
+  llevan tope por elemento.
+- **CSV del portal** (evidencia de alertas, informe de formación y exportación con clave de API) desde el exportador
+  único: separador regional y fórmulas neutralizadas.
+- **Clave de API del portal** como dependencia de autenticación (`get_portal_api_key`); `GET /portal/valor/informe-firmado`
+  declarada pública (enlace firmado). Exenciones ABAC y clasificación de privilegios con su motivo
+  ([INVENTARIO_GRC_BPM §7.26](docs/INVENTARIO_GRC_BPM.md)).
+- Lectura de las fuentes de alertas (NVD/CERT) con la espera común `OUTBOUND_HTTP_TIMEOUT_SECONDS` (20 s por defecto);
+  ciclos de import entre `comun`/`apariencia` y `formacion`/`formacion_asignar` deshechos; `except` amplios del portal
+  acotados a `ErrorDeDominio`; prefijo de alertas de salud FDE sin comodines (`empieza_por`); textos de bloqueo legal
+  de alerta y curso en es/en/zh.
+
+### Avisos al actualizar
+
+- Una URL sin `http://` o `https://` en esos campos (p. ej. `www.ejemplo.com`) ahora da **422**.
+- El CSV de evidencias, informe de formación y exportación con clave usa el separador regional (`CSV_SEPARADOR`,
+  `;` en castellano) en vez de la coma fija.
+
+## 14-12-2026 — Punto 62: arreglos de rendimiento, base y siembra (PENDIENTE 77-79; migración 375)
+
+- **Migración `375_dinero_exacto_en_el_resumen_de_imputaciones`**: `coste` y `coste_convertido` de
+  `resumen_imputaciones_mes` y `resumen_imputaciones_total` pasan de `Float` a `NUMERIC(18, 6)` (`Rate`). Con
+  `NUMERIC(18, 2)` cada fila redondeaba y, medido con la demo de 10 años, 15 de 366 proyectos quedaban hasta 0,03 €
+  lejos de la cifra en vivo; con 6 decimales el panel y la lista de proyectos dan lo mismo que en vivo en los 366.
+  Probada ida y vuelta 340 → 375 → 340 → 375 sobre el volcado de la demo en PostgreSQL 16.
+- **Particionado**: los nombres de tabla y columna que van al SQL se validan (`app/db/particiones._id`).
+- **Divisas**: sincronizar con el BCE y cargar su histórico confirman la transacción en el servicio
+  (`exchange_rate_service.pedir_sincronizacion_bce` / `pedir_historico_bce`), no en el endpoint. El buscador de tipos
+  ya no toma `%` ni `_` como comodines (`contiene`).
+- Caché común, réplica de lectura, riesgo de proyecto y siembra: ningún `except Exception` sin rastro en el log.
+- Siembra de la demo: el dominio de correo y los prefijos se buscan sin comodines (`termina_en`, `empieza_por`); las
+  hojas Excel de los documentos de ejemplo neutralizan fórmulas; el historial del proyecto de ejemplo ya no nombra
+  los productos de origen (también `scripts/extraer_proyecto_contecflow.py`).
+- `372_particionado_por_tiempo` y `375` constan como revisiones destructivas en `alembic/NAMING_CONVENTION.md` (copia
+  automática antes de aplicarlas).
+
+### Avisos al actualizar
+
+- La **375 vacía el resumen de imputaciones** (tablas derivadas) para cambiar el tipo sin reescribir filas. Hasta que
+  se rehace, el panel y la lista de proyectos suman en vivo (mismas cifras, más lentas con mucho histórico). Lo rehacen
+  `setup.sh`/`setup.bat` tras migrar, el paso `migrate` de Docker y la tarea de beat `resumen-imputaciones`; a mano:
+  `python -m app.services.resumen_de_imputaciones actualizar` (con la demo de 10 años, 9-15 s).
+
 ## 14-12-2026 — Cierre del PENDIENTE 79 (contecflow a 20 años)
 
 - Rentabilidad (`/profitability/summary` y `/projects`) daba 500 en PostgreSQL: el presupuesto de respaldo del EVM multiplicaba un `float` por un `Decimal` (`evm_service._bac_de_respaldo`). Corregido.

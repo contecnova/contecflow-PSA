@@ -106,7 +106,15 @@ def test_copia_borrado_y_restauracion_limpia(origen, tmp_path, monkeypatch):
     print(ruta.read_text(encoding="utf-8"))
 
 
+def _contenedores_dr() -> set[str]:
+    salida = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}"], capture_output=True, text=True).stdout
+    return {n for n in salida.split() if n.startswith("contecflow-dr-")}
+
+
 def test_copia_alterada_no_se_restaura(tmp_path):
+    # 14-12-2026 (punto 62): se comparan los contenedores de antes y de después. Un entorno de una prueba anterior
+    # cortada a mano (sin pasar por `EntornoLimpio.__exit__`) hacía fallar esta, que no crea ninguno.
+    antes = _contenedores_dr()
     copia = tmp_path / "contecflow-docker-20261209-000000"
     copia.mkdir()
     (copia / "base.dump").write_bytes(b"x")
@@ -116,5 +124,4 @@ def test_copia_alterada_no_se_restaura(tmp_path):
                                       f"{_sha(copia / FICHEROS)}  {FICHEROS}\n", encoding="utf-8")
     with pytest.raises(Exception, match="huella"):
         dr.prueba(copia)
-    salida = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}}"], capture_output=True, text=True).stdout
-    assert "contecflow-dr-" not in salida
+    assert _contenedores_dr() <= antes   # la copia alterada se rechaza antes de crear el entorno

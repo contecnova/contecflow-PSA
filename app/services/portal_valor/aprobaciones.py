@@ -19,6 +19,7 @@ from types import SimpleNamespace
 from typing import Optional
 
 from app.core.codigos_de_error import error
+from app.core.errores import ErrorDeDominio
 from app.services.portal_valor import comun
 
 TIPO_DE_ENTIDAD = "portal_aprobacion"
@@ -184,7 +185,7 @@ def pendientes_del_cliente(db, cliente) -> int:
     from app.models.portal_valor import AprobacionDelCliente as A
     try:
         client_id = comun.cliente_de(db, cliente)
-    except Exception:
+    except ErrorDeDominio:  # 403 portal_sin_cliente: sin empresa cliente no tiene nada pendiente
         return 0
     return db.query(A).filter(A.organization_id == cliente.organization_id, A.client_id == client_id,
                               A.estado == "pendiente").count()

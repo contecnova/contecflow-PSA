@@ -222,7 +222,7 @@ def _aplicar_totales(ts: Timesheet, total, billable, cost, has_pending: bool) ->
     # escribiría en cada lectura.
     cambia = (ts.total_hours, ts.billable_hours) != (total, billable) or \
         ts.total_cost is None or round(ts.total_cost, 2) != round(cost, 2)
-    totals_changed = any(round(old, 2) != round(new, 2) for old, new in zip(previous, (total, billable, cost)))
+    totals_changed = any(round(old, 2) != round(new, 2) for old, new in zip(previous, (total, billable, cost), strict=True))
     reabrir = ts.status == TimesheetStatus.approved and (has_pending or totals_changed)
     if cambia:
         ts.total_hours, ts.billable_hours, ts.total_cost = total, billable, cost

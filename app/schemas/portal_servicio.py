@@ -6,12 +6,18 @@ evento…) los valida el servicio contra las tuplas de `app/models/portal_*.py` 
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoNombre
+from app.schemas._dinero import Dinero
+from app.schemas._enlaces import UrlHttp, UrlHttpOpcional
 
 _ID = 36
 _CODIGO = 30
+#: Cada opción de una pregunta del cuestionario (se guarda en el JSON del curso).
+_Opcion = Annotated[str, StringConstraints(max_length=500)]
 
 
 class _Base(BaseModel):
@@ -24,16 +30,16 @@ class _Base(BaseModel):
 # ── Alertas (equipo) ────────────────────────────────────────────────────────────────────────────────────────────────
 class DestinoIn(_Base):
     modo: Literal["todos", "clientes", "afectados", "rol", "personas"] = "todos"
-    clientes: list[str] = Field(default_factory=list, max_length=500)
-    productos: list[str] = Field(default_factory=list, max_length=200)
+    clientes: list[TextoId] = Field(default_factory=list, max_length=500)
+    productos: list[TextoId] = Field(default_factory=list, max_length=200)
     despliegues: bool = False
-    papeles: list[str] = Field(default_factory=list, max_length=10)
-    personas: list[str] = Field(default_factory=list, max_length=2000)
+    papeles: list[TextoCodigo] = Field(default_factory=list, max_length=10)
+    personas: list[TextoId] = Field(default_factory=list, max_length=2000)
 
 
 class EnlaceIn(_Base):
     texto: str = Field(max_length=200)
-    url: str = Field(max_length=500)
+    url: UrlHttp = Field(max_length=500)
 
 
 class AlertaIn(_Base):
@@ -46,7 +52,7 @@ class AlertaIn(_Base):
     enlaces: Optional[list[EnlaceIn]] = Field(default=None, max_length=20)
     fuente: Optional[str] = Field(default=None, max_length=20)
     fuente_ref: Optional[str] = Field(default=None, max_length=80)
-    fuente_url: Optional[str] = Field(default=None, max_length=500)
+    fuente_url: UrlHttpOpcional = Field(default=None, max_length=500)
     vigente_desde: Optional[datetime] = None
     vigente_hasta: Optional[datetime] = None
     pide_medida: Optional[bool] = None
@@ -89,7 +95,7 @@ class AcuseIn(_Base):
 # ── Formación (equipo) ──────────────────────────────────────────────────────────────────────────────────────────────
 class PreguntaIn(_Base):
     texto: str = Field(min_length=1, max_length=500)
-    opciones: list[str] = Field(min_length=2, max_length=10)
+    opciones: list[_Opcion] = Field(min_length=2, max_length=10)
     correcta: int = Field(ge=0, le=9)
 
 
@@ -107,10 +113,10 @@ class CursoIn(_Base):
     tipo: Optional[str] = Field(default=None, max_length=20)
     idioma: Optional[str] = Field(default=None, max_length=5)
     nivel: Optional[str] = Field(default=None, max_length=20)
-    etiquetas: Optional[list[str]] = Field(default=None, max_length=30)
+    etiquetas: Optional[list[TextoNombre]] = Field(default=None, max_length=30)
     caduca_el: Optional[date] = None
     cuestionario: Optional[CuestionarioIn] = None
-    ruta: Optional[list[str]] = Field(default=None, max_length=50)
+    ruta: Optional[list[TextoCodigo]] = Field(default=None, max_length=50)
     con_certificado: Optional[bool] = None
     validez_meses: Optional[int] = Field(default=None, ge=1, le=240)
 
@@ -162,7 +168,7 @@ class PeticionIn(_Base):
     usuario: Optional[str] = Field(default=None, max_length=_ID)
     servicio: Optional[str] = Field(default=None, max_length=_ID)
     horas: Optional[float] = Field(default=None, gt=0, le=100000)
-    importe: Optional[float] = Field(default=None, ge=0, le=100000000)
+    importe: Optional[Dinero] = Field(default=None, ge=0, le=100000000)
     tema: Optional[str] = Field(default=None, max_length=200)
     curso: Optional[str] = Field(default=None, max_length=_CODIGO)
     nota: Optional[str] = Field(default=None, max_length=2000)
@@ -213,7 +219,7 @@ class ComentarioIn(_Base):
 class IntegracionIn(_Base):
     tipo: Literal["teams", "slack", "webhook"]
     nombre: str = Field(min_length=2, max_length=120)
-    url: str = Field(min_length=8, max_length=1000)
+    url: UrlHttp = Field(min_length=8, max_length=1000)
     eventos: list[Literal["alerta", "formacion", "peticion", "informe"]] = Field(min_length=1, max_length=4)
     secreto: Optional[str] = Field(default=None, max_length=200)
 
@@ -229,13 +235,13 @@ class PasoIn(_Base):
 
 
 class SuscripcionIn(_Base):
-    endpoint: str = Field(min_length=10, max_length=1000)
+    endpoint: UrlHttp = Field(min_length=10, max_length=1000)
     p256dh: str = Field(min_length=10, max_length=300)
     auth: str = Field(min_length=4, max_length=100)
 
 
 class BajaPushIn(_Base):
-    endpoint: str = Field(min_length=10, max_length=1000)
+    endpoint: UrlHttp = Field(min_length=10, max_length=1000)
 
 
 # ── Modo demostración ───────────────────────────────────────────────────────────────────────────────────────────────

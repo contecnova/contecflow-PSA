@@ -28,6 +28,7 @@ except ImportError:  # pragma: no cover
 
 from sqlalchemy.orm import Session
 
+from app.db.buscar_texto import contiene
 from app.models.bookings import ExchangeRate
 
 logger = logging.getLogger(__name__)
@@ -364,6 +365,26 @@ def estado(db: Session) -> dict:
             "actualizacion_automatica": bool(get_runtime_bool(db, "EXCHANGE_RATES_AUTO_UPDATE", default=False))}
 
 
+def pedir_sincronizacion_bce(db: Session, usuario, *, force: bool = False):
+    """Petición de Configuración → Divisas: deja rastro en la cadena (PENDIENTE 77), confirma y encola la descarga del
+    BCE en el worker (sin cola, la hace aquí). Devuelve lo de `encolar` (`EN_COLA` o el resultado)."""
+    from app.core.segundo_plano import encolar
+    from app.services.audit import audit_log
+    audit_log(db, usuario, "SYNC", "exchange_rates", None, "BCE", new_values={"force": force})
+    db.commit()
+    return encolar(sync_ecb_rates, force=force, _sesion=db)
+
+
+def pedir_historico_bce(db: Session, usuario, desde: Optional[date] = None):
+    """Como `pedir_sincronizacion_bce`, para el histórico del BCE desde `desde` (idempotente)."""
+    from app.core.segundo_plano import encolar
+    from app.services.audit import audit_log
+    texto = str(desde) if desde else None
+    audit_log(db, usuario, "SYNC", "exchange_rates", None, "BCE histórico", new_values={"desde": texto})
+    db.commit()
+    return encolar(cargar_historico_bce, desde=texto, _sesion=db)
+
+
 def buscar(db: Session, q: str = "", pagina: int = 1, por_pagina: int = 50) -> dict:
     """Tabla de tipos con buscador (código de moneda o fecha AAAA-MM-DD), la más reciente primero."""
     consulta = db.query(ExchangeRate)
@@ -374,8 +395,7 @@ def buscar(db: Session, q: str = "", pagina: int = 1, por_pagina: int = 50) -> d
         except ValueError:
             pass
     elif texto:
-        consulta = consulta.filter((ExchangeRate.from_currency.like(f"%{texto}%"))
-                                   | (ExchangeRate.to_currency.like(f"%{texto}%")))
+        consulta = consulta.filter(contiene(ExchangeRate.from_currency, texto) | contiene(ExchangeRate.to_currency, texto))
     total = consulta.count()
     filas = (consulta.order_by(ExchangeRate.effective_date.desc(), PROPIOS_PRIMERO, ExchangeRate.from_currency,
                                ExchangeRate.to_currency)

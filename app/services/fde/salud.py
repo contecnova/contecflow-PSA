@@ -35,6 +35,7 @@ from typing import Optional
 
 from sqlalchemy import func
 
+from app.db.buscar_texto import empieza_por
 from app.services.fde import comun
 from app.services.settings_service import get_runtime_namespace
 
@@ -293,7 +294,7 @@ def revisar_alertas(engine) -> int:
         foto_del_mes(db, org, client_id, c.name, r)
         prefijo = f"fde_account_red:{client_id}:"
         abiertas = db.query(Alert).filter(Alert.alert_type == AlertType.fde_account_red, Alert.is_resolved.is_(False),
-                                          Alert.dedup_key.like(f"{prefijo}%")).all()
+                                          empieza_por(Alert.dedup_key, prefijo)).all()
         if not activa or r["color"] != "rojo":
             for a in abiertas:
                 a.is_resolved = True

@@ -9,6 +9,7 @@ from typing import Literal, Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.schemas._dinero import Dinero
+from app.schemas._enlaces import UrlHttpOpcional
 
 _ID = 36
 _CODIGO = 30
@@ -78,4 +79,4 @@ class RiesgoEnPortalIn(_Base):
 class DemoDeEntregaIn(_Base):
     proyecto: str = Field(max_length=_CODIGO)
     codigo: str = Field(max_length=20)
-    demo_url: Optional[str] = Field(default=None, max_length=500)
+    demo_url: UrlHttpOpcional = Field(default=None, max_length=500)

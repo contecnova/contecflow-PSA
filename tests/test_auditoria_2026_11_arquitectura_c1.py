@@ -278,6 +278,8 @@ def test_20_los_endpoints_de_lotes_encolan():
     # (`seguridad_de_cuentas.restablecimiento.enviar_enlace_al_operador`, correo en
     # el idioma del usuario); lo comprueba de verdad
     # `test_20_recuperar_contrasena_encola_el_correo_y_responde_igual`.
+    # 14-12-2026 (punto 62): la sincronización del BCE encola en el servicio (`pedir_sincronizacion_bce`), que es
+    # quien confirma la transacción con el rastro de auditoría (`tests/test_sin_commits_en_la_api.py`).
     movidos = {
         "app/services/seguridad_de_cuentas/restablecimiento.py": "enviar_enlace_al_operador",
         "app/api/v1/endpoints/billing_reports.py": "run_scheduled_report",
@@ -285,7 +287,7 @@ def test_20_los_endpoints_de_lotes_encolan():
         "app/api/v1/endpoints/service_desk/cmdb.py": "_discovery_en_segundo_plano",
         "app/api/v1/endpoints/service_desk/alert_correlation.py": "run_correlation_scan",
         "app/api/v1/endpoints/service_desk/kb.py": "pasar_calidad",
-        "app/api/v1/endpoints/currency_sync.py": "sync_ecb_exchange_rates",
+        "app/services/exchange_rate_service.py": ("pedir_sincronizacion_bce", "pedir_historico_bce"),
         "app/api/v1/endpoints/jira.py": "push_nexus_to_jira",
         "app/api/v1/endpoints/jira_integration.py": "run_manual_sync",
         "app/api/v1/endpoints/salesforce_sync.py": "sync_salesforce_opportunities",

@@ -14,8 +14,6 @@ En pantalla, la factura se identifica por su número (único por empresa), nunca
 """
 from __future__ import annotations
 
-from typing import Optional
-
 from app.core.codigos_de_error import error
 from app.services.portal_valor import comun
 

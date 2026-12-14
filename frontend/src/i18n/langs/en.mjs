@@ -7668,6 +7668,8 @@ const en = {
     bloqueo_campo_edited_by_user_id: "Edited by (team)",
     bloqueo_campo_initiated_by_user_id: "Started by",
     bloqueo_campo_answered_by_client_id: "Answered by",
+    bloqueo_campo_alerta_id: "Portal alert (code and title)",
+    bloqueo_campo_course_id: "Course (code and title)",
     retencion_tipo_password_history: "Password history (hashes)",
     retencion_tipo_trusted_devices: "Revoked or expired trusted devices",
     retencion_tipo_security_change_requests: "Decided security change requests",

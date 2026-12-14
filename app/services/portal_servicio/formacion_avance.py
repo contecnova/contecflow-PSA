@@ -44,7 +44,7 @@ def mi_formacion(db, cliente) -> dict:
     hoy = comun.hoy()
     filas = [_fila(e, c, hoy) for e, c in _mias(db, cliente).all()]
     rutas = {}
-    for e, c in _mias(db, cliente).filter(Course.tipo_contenido == "ruta").all():
+    for _e, c in _mias(db, cliente).filter(Course.tipo_contenido == "ruta").all():
         for cod in c.ruta or []:
             rutas.setdefault(cod, c.title)
     for f in filas:
@@ -111,7 +111,7 @@ def responder(db, cliente, codigo: str, respuestas: list[int]) -> dict:
         raise error(409, "estado_no_valido_valor", estado="sin_cuestionario")
     if len(respuestas) != len(preguntas) or any(r is None for r in respuestas):
         raise error(422, "portal_cuestionario_incompleto")
-    aciertos = sum(1 for p, r in zip(preguntas, respuestas) if int(r) == int(p["correcta"]))
+    aciertos = sum(1 for p, r in zip(preguntas, respuestas, strict=True) if int(r) == int(p["correcta"]))
     nota = round(100 * aciertos / len(preguntas))
     minimo = int(comun.ajustes(db, cliente.organization_id).PORTAL_FORMACION_APROBADO_PCT or 0)
     e.intentos = int(e.intentos or 0) + 1

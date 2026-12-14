@@ -23,6 +23,8 @@ todos los datos ya sembrados (tickets, NPS, documentos, CIs…).
 """
 from __future__ import annotations
 
+import logging
+
 import hashlib
 import json
 import math
@@ -36,6 +38,8 @@ from sqlalchemy import text
 
 from app.db.seed_parts.historia._util_b import M
 from app.db.seed_parts.historia._util_c import RecuentoC, cargar_base
+
+logger = logging.getLogger(__name__)
 
 ORDEN = 69
 UTC = timezone.utc
@@ -99,6 +103,7 @@ class _Fases:
             with self.db.begin_nested():
                 res = fn(*a, **k)
         except Exception as exc:  # noqa: BLE001 — se informa y se sigue con la siguiente fase
+            logger.debug("siembra p65_ml: excepción tolerada", exc_info=True)
             self.fallos.append(f"{nombre}: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}")
             print(f"    p65.{nombre}: FALLÓ ({self.fallos[-1]})")
             return None
@@ -184,6 +189,7 @@ def _predicciones_tickets(db, ctx, r, q):
         print(f"    p65: evaluación ITSM = {salud.get('status')} (evaluados {salud.get('evaluated_resolution')}, "
               f"MAE {salud.get('mae_minutes')} min, acierto de severidad {salud.get('severity_accuracy')})")
     except Exception as exc:  # noqa: BLE001 — solo informativo
+        logger.debug("siembra p65_ml: excepción tolerada", exc_info=True)
         print(f"    p65: evaluación ITSM no disponible ({type(exc).__name__})")
 
 
@@ -593,6 +599,7 @@ def _riesgo_vigente(db, ctx, q):
                 riesgo_de_proyecto.vigente(db, proyecto, refrescar=True, confirmar=False)
                 hechos += 1
         except Exception as exc:  # noqa: BLE001 — un proyecto sin datos no impide el resto
+            logger.debug("siembra p65_ml: excepción tolerada", exc_info=True)
             print(f"    p65: riesgo de {proyecto.code} no calculado ({type(exc).__name__})")
     print(f"    p65: riesgo vigente calculado en {hechos} proyectos")
 

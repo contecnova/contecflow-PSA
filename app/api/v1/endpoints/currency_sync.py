@@ -19,16 +19,13 @@ def sync_ecb_exchange_rates(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("divisas.administrar")),
 ):
-    from app.services.exchange_rate_service import sync_ecb_rates
+    from app.services.exchange_rate_service import pedir_sincronizacion_bce
 
     # Segunda auditoria 2026-11 (n.º 20): la descarga del BCE va al worker. Con
     # cola: 202 `{status: "queued"}` (un fallo queda en el log del worker, ya no
-    # es un 502). Sin cola, como siempre.
-    from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
-    from app.services.audit import audit_log
-    audit_log(db, current_user, "SYNC", "exchange_rates", None, "BCE", new_values={"force": force})  # PENDIENTE 77
-    db.commit()
-    result = encolar(sync_ecb_rates, force=force, _sesion=db)
+    # es un 502). Sin cola, como siempre. El rastro y la transacción, en el servicio.
+    from app.core.segundo_plano import EN_COLA, respuesta_en_cola
+    result = pedir_sincronizacion_bce(db, current_user, force=force)
     if result is EN_COLA:
         return respuesta_en_cola()
     if not result.get("ok"):
@@ -86,13 +83,9 @@ def cargar_historico(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("divisas.administrar")),
 ):
-    from app.core.segundo_plano import EN_COLA, encolar, respuesta_en_cola
-    from app.services.audit import audit_log
-    from app.services.exchange_rate_service import cargar_historico_bce
-    audit_log(db, current_user, "SYNC", "exchange_rates", None, "BCE histórico",
-              new_values={"desde": str(desde) if desde else None})
-    db.commit()
-    result = encolar(cargar_historico_bce, desde=str(desde) if desde else None, _sesion=db)
+    from app.core.segundo_plano import EN_COLA, respuesta_en_cola
+    from app.services.exchange_rate_service import pedir_historico_bce
+    result = pedir_historico_bce(db, current_user, desde)
     if result is EN_COLA:
         return respuesta_en_cola()
     if not result.get("ok"):

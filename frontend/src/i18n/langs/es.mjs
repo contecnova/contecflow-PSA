@@ -13102,6 +13102,8 @@ const es = {
     bloqueo_campo_edited_by_user_id: "Editado por (equipo)",
     bloqueo_campo_initiated_by_user_id: "Iniciada por",
     bloqueo_campo_answered_by_client_id: "Contestada por",
+    bloqueo_campo_alerta_id: "Alerta del portal (código y título)",
+    bloqueo_campo_course_id: "Curso (código y título)",
     retencion_tipo_password_history: "Historial de contraseñas (hashes)",
     retencion_tipo_trusted_devices: "Dispositivos de confianza revocados o caducados",
     retencion_tipo_security_change_requests: "Solicitudes de seguridad decididas",

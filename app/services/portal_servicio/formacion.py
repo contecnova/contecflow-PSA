@@ -13,11 +13,9 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy import or_
-
 from app.core.codigos_de_error import error
 from app.models.training import (NIVELES_DE_CURSO, TIPOS_DE_CONTENIDO, Course, CourseEnrollment, CourseStatus)
-from app.services.portal_servicio import comun
+from app.services.portal_servicio import comun, formacion_asignar
 
 _EDITABLES = ("title", "description", "category", "duration_h", "url", "tipo_contenido", "idioma", "nivel",
               "etiquetas", "caduca_el", "cuestionario", "ruta", "con_certificado", "validez_meses", "provider")
@@ -26,12 +24,7 @@ _NOMBRES = {"titulo": "title", "descripcion": "description", "categoria": "categ
             "enlace": "url", "proveedor": "provider", "tipo": "tipo_contenido"}
 
 
-def curso(db, org: str, codigo: str) -> Course:
-    c = db.query(Course).filter(Course.organization_id == org, Course.destinatario == "portal",
-                                or_(Course.codigo == codigo, Course.id == codigo)).first()   # ficha: id
-    if c is None:
-        raise error(404, "no_encontrado", que="curso")
-    return c
+curso = comun.curso_del_portal
 
 
 def _cuestionario_valido(cuestionario: Optional[dict]) -> Optional[dict]:
@@ -181,7 +174,6 @@ def publicar(db, user, codigo: str) -> dict:
     comun.auditar(db, user, "publish", "training_course", c.id, c.codigo, {"estado": "publicado",
                                                                             "version": c.version})
     db.flush()
-    from app.services.portal_servicio import formacion_asignar
     formacion_asignar.materializar_curso(db, user.organization_id, c)
     db.commit()
     return ver(db, user.organization_id, codigo, user)

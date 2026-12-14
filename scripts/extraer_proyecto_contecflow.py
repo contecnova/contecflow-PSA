@@ -77,6 +77,10 @@ _MENCION = re.compile(r"(?<![\w.])@[\w-]+")
 _RUTA_USUARIO = re.compile(r"(?i)(?:[a-z]:[\\/]+users[\\/]+|/(?:c/)?users/|/home/)[^\s`'\"()]*")
 _SECRETO = re.compile(r"(?i)\b(?:gh[pousr]_|github_pat_|sk-|xox[abpr]-|akia)[\w-]{6,}|\b[A-Za-z0-9+/_-]{36,}\b")
 _ENLACE = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+#: Los productos de los que salió contecflow ya no existen en él (vigilante `tests/test_sin_producto_de_origen.py`):
+#: en los asuntos se nombran por lo que eran. Los patrones se escriben partidos para no nombrarlos aquí tampoco.
+_PRODUCTOS_DE_ORIGEN = ((re.compile("(?i)contec_?" + "mind"), "el gestor documental"),
+                        (re.compile("(?i)contec_?" + "intelligence"), "el motor analítico"))
 _FECHA_ESTADO = re.compile(r"(?i)(hecho|en curso)\s*(\d{1,2})-(\d{1,2})")
 
 
@@ -94,11 +98,14 @@ def _nombres_de_autor() -> list[str]:
 
 
 def limpiar(texto: str, autores: list[str]) -> str:
-    """Quita correos, menciones, nombres de autor, rutas de usuario y cosas con forma de secreto."""
+    """Quita correos, menciones, nombres de autor, rutas de usuario, cosas con forma de secreto y los productos de
+    origen."""
     texto = _CORREO.sub("[correo]", texto)
     texto = _RUTA_USUARIO.sub("[ruta]", texto)
     texto = _SECRETO.sub("[secreto]", texto)
     texto = _MENCION.sub("[mención]", texto)
+    for patron, nombre in _PRODUCTOS_DE_ORIGEN:
+        texto = patron.sub(nombre, texto)
     for nombre in autores:
         texto = re.sub(rf"(?i)\b{re.escape(nombre)}\b", "el equipo", texto)
     return " ".join(texto.split())

@@ -43,11 +43,11 @@ Medido importando `app.main` y recorriendo `app.routes` y su grafo
 | Entrada e identidad (login, MFA, SSO, SAML, refresco, contraseña, portal, OAuth) | 29 | 2 |
 | Webhooks y canales con firma o secreto | 28 | 1 |
 | SCIM (token de la empresa) | 13 | 0 |
-| Enlaces y tokens propios (formularios, enlaces firmados, BI, aprobaciones, agente CMDB, auditor de Certificaciones) | 15 | 0 |
+| Enlaces y tokens propios (formularios, enlaces firmados, BI, aprobaciones, agente CMDB, auditor de Certificaciones, portal: clave de API e informe firmado) | 17 | 0 |
 | WebSocket (ticket de un uso; JWT solo fuera de producción) | 6 | 0 |
 | Públicas por slug (status page) | 2 | 0 |
 | Sin credencial: JS estáticos, health, ayudas | 10 | 10 |
-| **Total** | **103** | **13** |
+| **Total** | **105** | **13** |
 
 Ninguna ruta se encontró sin verificar su credencial. Las de firma ya se habían
 revisado en auditorías anteriores (2026-08, 2026-11 y 2026-11b), y esta pasada
@@ -149,6 +149,8 @@ misma en todo el grafo, el endpoint ya filtra por esa empresa.
 | `GET /bi/data/projects`, `/timesheets`, `/kpis` | token BI (`get_bi_token`) | sistema; la del token |
 | `GET` y `POST /approvals/email-decision` | token firmado del correo (POST: 20/min) | sistema; la de la solicitud |
 | `POST /sd/cmdb/agents/checkin` | bearer del agente (SHA-256 en base) | sistema; la del agente |
+| `GET /portal/servicio/api/exportar` (14-12-2026, PENDIENTE 76) | clave de API del cliente en `X-Api-Key` (solo su huella SHA-256 en `portal_api_claves`; sin revocar), como dependencia `get_portal_api_key` | sistema «portal: exportación con clave de API»; **publica** la empresa y el cliente de la clave |
+| `GET /portal/valor/informe-firmado` (14-12-2026, PENDIENTE 76) | enlace firmado del correo (JWT de tipo propio con empresa, informe y huella del PDF; caduca; 410 si se retira o cambia el PDF) | `con_empresa` con la empresa del token (nunca lee entre empresas) |
 
 ### WebSocket (6)
 
