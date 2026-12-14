@@ -160,7 +160,8 @@ Trae la explicación entera (la lista la corta a 400 caracteres), la justificaci
 el estado, los votos y la respuesta del equipo con la entrega estimada en semanas; se vota desde la propia ficha.
 Mismo alcance que la lista (proyectos de la empresa, sin rechazadas; otra empresa → 404). Las **horas y el coste
 estimados solo los ve quien hizo la petición**, como en «Solicitudes y cambios». Nunca sale quién la pidió ni quién
-votó. Solo lectura: sin escrituras ni rastro nuevo en la auditoría.
+votó. Solo lectura: sin escrituras ni rastro nuevo en la auditoría. En la demo, tanto las peticiones del portal como las de campo
+(FDE) traen explicación, justificación y área.
 La misma ficha (`frontend/src/pages/portal-client/FichaDePeticion.tsx`) se abre con «Ver ficha» en cada tarjeta
 de «Solicitudes y cambios» (allí con los datos que ya trae la lista de peticiones propias).
 

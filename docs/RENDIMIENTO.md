@@ -601,9 +601,11 @@ superan los 300 ms; las ligeras siguen en la principal (`analytics/query/*` 74-1
   réplica (`contecflow-analitica` en su `pg_stat_activity`) y, caída, a la principal con el mismo resultado.
 - `profitability/summary` y `/projects` dan **500 antes y después** de este cambio, con y sin réplica:
   `evm_service._bac_de_respaldo` multiplica `float` por `Decimal` (`TypeError`) en un proyecto de la demo sin
-  presupuesto. Fallo previo, fuera de esta pieza; anotado aquí para el 55.
+  presupuesto. Fallo previo, fuera de esta pieza; anotado aquí para el 55. **Corregido** después (ver CHANGELOG).
 - `exports/imputations-csv` hace **4 245 consultas** para un año (carga perezosa de persona, proyecto y tarea por fila):
   con réplica o sin ella; consultas en bucle, fuera de esta pieza.
+  **Corregido el 14-12-2026**: `selectinload` de persona, proyecto y tarea; el número de consultas ya no depende de
+  las filas (6 con 4 filas y con 52; test `tests/test_export_imputaciones_consultas.py`).
 
 ### Caliente y frío y reglas de consulta (PENDIENTE 79, piezas 4 y 5, 14-12-2026)
 

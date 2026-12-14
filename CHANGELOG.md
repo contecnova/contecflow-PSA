@@ -4,6 +4,13 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Export de imputaciones sin consultas por fila; peticiones de campo completas en la demo
+
+- `GET /analytics/exports/imputations-csv`: persona, proyecto y tarea se cargan de una vez (`selectinload`); antes
+  eran tres consultas por fila (4.245 para un año de la demo). Mismo fichero. Test:
+  `tests/test_export_imputaciones_consultas.py`.
+- Demo: las peticiones de campo del FDE traen explicación, justificación y área, como las del portal; antes una frase.
+
 ## 14-12-2026 — Portal: ficha de cada petición en «Votación de peticiones»
 
 - Al pulsar una petición se abre su ficha: explicación entera, justificación, área, prioridad, estado, votos y

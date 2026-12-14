@@ -1138,6 +1138,11 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
   persona ya puede leer; lo que dependa de permisos va en la clave. Sin datos ni plazos nuevos de retención.
 - **Privilegios:** sin rutas ni permisos nuevos.
 - **BPM:** sin procesos nuevos ni cambiados.
+- **14-12-2026, export de imputaciones** (`get_imputations_for_export`): carga anticipada de persona, proyecto y
+  tarea; mismas filas, mismo alcance (admin/hr todas, el resto las suyas; RLS de la empresa) y mismas columnas de
+  coste solo para admin/hr. Sin escrituras, datos ni retención nuevos; sin rutas ni permisos nuevos.
+- **14-12-2026, demo:** las peticiones de campo (FDE) se siembran con explicación, justificación y área; datos
+  ficticios, solo con `setup demo`.
 
 ## 8. Descartado (no es proceso de negocio)
 

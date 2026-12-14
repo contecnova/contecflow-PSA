@@ -46,6 +46,40 @@ NECESIDADES = (
     ("Panel de valor para el comité de dirección", "critica"), ("Conector con SAP S/4HANA", "alta"),
     ("Modo sin conexión en móvil", "baja"), ("Plantillas de despliegue en la nube del cliente", "media"),
 )
+# 14-12-2026: las peticiones de campo traen explicación, justificación y área, como las del portal (p71),
+# para que la ficha de la petición tenga algo que leer. Sin llamadas al generador: el resto de la demo no cambia.
+DETALLE_DE_CAMPO = {
+    "Exportar informes a Excel con formato": (
+        "Necesitamos sacar los informes mensuales a Excel conservando colores, totales y anchos de columna.\n\n"
+        "Hoy los exportamos en CSV y alguien del equipo los rehace a mano antes de cada comité.",
+        "Ahorra unas 4 horas al mes por informe y evita errores al copiar cifras.", "Informes"),
+    "Inicio de sesión único con el directorio del cliente": (
+        "Queremos entrar con las cuentas corporativas de nuestro directorio, sin usuario y contraseña aparte.\n\n"
+        "Las altas y bajas de personal deben reflejarse solas.",
+        "Lo exige nuestra política de seguridad; sin ello no podemos ampliar el número de usuarios.", "Seguridad"),
+    "API de importación masiva": (
+        "Cargar de una vez miles de registros (proyectos, horas, contactos) desde nuestros sistemas.\n\n"
+        "Hoy solo podemos hacerlo de uno en uno o con ficheros pequeños.",
+        "Sin carga masiva la migración del resto de divisiones se alarga meses.", "Integraciones"),
+    "Auditoría de cambios exportable": (
+        "Poder descargar quién cambió qué y cuándo, filtrado por fechas y por proyecto.\n\n"
+        "Lo piden nuestros auditores externos una vez al año.",
+        "Requisito de la auditoría anual; hoy se prepara a mano con capturas.", "Cumplimiento"),
+    "Panel de valor para el comité de dirección": (
+        "Un panel de una página con el valor entregado, el ahorro y los riesgos abiertos, listo para el comité.\n\n"
+        "Que se pueda proyectar y exportar a PDF.",
+        "El comité decide la renovación del contrato con estas cifras.", "Dirección"),
+    "Conector con SAP S/4HANA": (
+        "Sincronizar pedidos, facturas y centros de coste con nuestro SAP S/4HANA.\n\n"
+        "Ahora se introducen dos veces, en SAP y aquí.",
+        "Elimina la doble entrada y los descuadres de cierre de mes.", "Integraciones"),
+    "Modo sin conexión en móvil": (
+        "Que los técnicos de campo puedan registrar partes sin cobertura y que se envíen al recuperarla.",
+        "En planta y en sótanos no hay cobertura; hoy apuntan en papel.", "Movilidad"),
+    "Plantillas de despliegue en la nube del cliente": (
+        "Plantillas para desplegar los entornos en nuestra propia cuenta de nube, con nuestras reglas de red.",
+        "Nuestra política obliga a alojar los datos en cuentas propias.", "Infraestructura"),
+}
 FASES = ("acceso_pedido", "acceso_concedido", "conectada", "calidad_revisada", "mapeo_hecho", "validada_por")
 CIUDADES = ("Madrid", "Barcelona", "Valencia", "Bilbao", "Sevilla", "Lisboa", "París", "Múnich")
 
@@ -231,7 +265,9 @@ def _campo(db, ctx, clientes, personas) -> dict:
                 continue
             enlaces.append((n, len(peticiones)))
             peticiones.append({"code": ctx.codigo("FR", 4), "project_id": ctx.elegir(proyectos[cid]),
-                               "title": titulo, "description": f"Petición de campo: {titulo.lower()}.",
+                               "title": titulo, "description": DETALLE_DE_CAMPO[titulo][0],
+                               "business_justification": DETALLE_DE_CAMPO[titulo][1],
+                               "affected_area": DETALLE_DE_CAMPO[titulo][2],
                                "priority": ctx.elegir(list(FeatureRequestPriority)),
                                "status": ctx.elegir((FeatureRequestStatus.new, FeatureRequestStatus.reviewing,
                                                      FeatureRequestStatus.approved, FeatureRequestStatus.in_development,

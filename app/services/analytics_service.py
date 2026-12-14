@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta
 from threading import Lock
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import and_
 
 from app.services.settings_service.por_empresa import capacidad_semanal
@@ -480,7 +480,9 @@ def get_imputations_for_export(
     db: Session, user_id: Optional[str], date_from: Optional[date], date_to: Optional[date]
 ):
     """Imputaciones para exportar; sin `user_id`, las de todos (la sesión acota la empresa)."""
-    q = db.query(Imputation)
+    # 14-12-2026: usuario, proyecto y tarea en tres consultas, no tres por fila (eran 4.245 en un año).
+    q = db.query(Imputation).options(
+        selectinload(Imputation.user), selectinload(Imputation.project), selectinload(Imputation.task))
     if user_id:
         q = q.filter(Imputation.user_id == user_id)
     if date_from:
