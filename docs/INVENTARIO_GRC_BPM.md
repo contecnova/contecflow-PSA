@@ -582,7 +582,9 @@ Detalle: documentos de cada bloque y [BPM.md §17](BPM.md).
   verificada) como evidencia de `preparacion-tic-continuidad`. **Auditoría:** no escribe en ninguna base (el entorno
   se borra); verifica la cadena de cada empresa con `cadena_auditoria.verificar`. **RGPD:** la copia restaurada
   contiene datos personales: vive solo en el contenedor desechable (datos en tmpfs) y el acta lleva solo recuentos,
-  ni datos ni identificadores. **Privilegios:** lo ejecuta el operador del servidor (acceso a Docker y a las
+  ni datos ni identificadores. Desde el 14-12-2026, si la prueba se corta de golpe y el contenedor queda vivo
+  (se encontró uno de 22 h), la siguiente lo borra con sus volúmenes al pasar `DR_RESTOS_TRAS_HORAS` (6 h): la copia
+  con datos personales ya no se queda indefinidamente. **Privilegios:** lo ejecuta el operador del servidor (acceso a Docker y a las
   copias); no hay ruta de API. **Multitenant:** la cadena se verifica empresa a empresa. **BPM:** `dr_drill`.
 
 ## 7.8 «Del ticket al PR» con GitLab y repositorios grandes (PENDIENTE 45, 09-12-2026; migración 300)

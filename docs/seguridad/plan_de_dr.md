@@ -27,7 +27,9 @@ python scripts/prueba_recuperacion.py [<copia>] [--sin-cadena]
 Sin carpeta usa la copia más reciente de `BACKUP_DIR` (salta las `…-antes-de-…`). **Nunca toca la base ni los
 volúmenes del usuario**: crea un PostgreSQL propio `contecflow-dr-<hex>` (imagen `DR_IMAGEN_POSTGRES`, la del
 compose; solo en 127.0.0.1 y en un puerto libre; datos en tmpfs) y volúmenes propios, y los borra al acabar aunque
-algo falle.
+algo falle. Si la prueba se corta de golpe (proceso matado) y no llega a borrarlos, la siguiente borra los entornos
+`contecflow-dr-<hex>` de más de `DR_RESTOS_TRAS_HORAS` horas (6; desde el 14-12-2026, tras encontrar uno vivo 22 h
+con la copia restaurada).
 
 | Paso | Qué hace | Falla si |
 |---|---|---|

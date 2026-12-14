@@ -818,7 +818,7 @@ Siete procesos lineales (es/en/zh en `frontend/src/pages/bpm/catalogo/textosLine
 | `period_close` | cierre del mes por ámbito → bloqueo de escritura → petición de reapertura → aprobación por otra persona o rechazo → reapertura con rastro y nuevo cierre | `cierre`, `revenue-recognition`, `finanzas` | [CIERRE_DE_PERIODOS.md](CIERRE_DE_PERIODOS.md) |
 | `cmdb_zones_conduits` | zonas con SL objetivo por requisito → CI en su zona → conductos → SL alcanzado y brecha → evidencia 62443-3-2 | `cmdb` | [CMDB_ZONAS_Y_CONDUCTOS.md](CMDB_ZONAS_Y_CONDUCTOS.md) |
 | `pentest_automatico` | ventana y objetivo autorizados → nuclei (plantillas del producto y oficiales) → ZAP pasivo y activo sobre el OpenAPI → informe con huella → CAPA de media en adelante → nueva prueba | `certificaciones` | [seguridad/pruebas_de_intrusion.md](seguridad/pruebas_de_intrusion.md) |
-| `dr_drill` | copia íntegra más reciente → entorno limpio desechable → restauración de base y ficheros → comprobaciones (revisión, filas, ficheros, cadena HMAC) → RTO/RPO frente a objetivo → acta con huella como evidencia (o acción correctiva) | `certificaciones` | [seguridad/plan_de_dr.md](seguridad/plan_de_dr.md) |
+| `dr_drill` | (borra antes los entornos de pruebas anteriores que no terminaron, de más de `DR_RESTOS_TRAS_HORAS`; 14-12-2026) → copia íntegra más reciente → entorno limpio desechable → restauración de base y ficheros → comprobaciones (revisión, filas, ficheros, cadena HMAC) → RTO/RPO frente a objetivo → acta con huella como evidencia (o acción correctiva) | `certificaciones` | [seguridad/plan_de_dr.md](seguridad/plan_de_dr.md) |
 
 ## 18. Calidad y deuda menor en los procesos (09-12-2026, PENDIENTE 55 [A3])
 

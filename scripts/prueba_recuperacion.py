@@ -58,7 +58,13 @@ AJUSTES = {
     "DR_RPO_OBJETIVO_HORAS": "24",
     "DR_IMAGEN_POSTGRES": "pgvector/pgvector:pg16",
     "DR_ESPERA_POSTGRES_S": "90",
+    "DR_RESTOS_TRAS_HORAS": "6",
 }
+# 14-12-2026: si la prueba se corta de golpe (proceso matado), `EntornoLimpio.__exit__` no llega a correr y el
+# PostgreSQL desechable sigue vivo con la copia restaurada (datos personales, en memoria). Se vio uno de 22 h. Cada
+# entorno lleva esta etiqueta y la siguiente prueba borra los que pasen de `DR_RESTOS_TRAS_HORAS`.
+ETIQUETA = "contecflow.dr=1"
+PREFIJO_DR = "contecflow-dr-"
 
 # Recuento exacto de filas de todas las tablas del esquema public, en una sola consulta.
 SQL_FILAS = (
@@ -118,13 +124,45 @@ def ficheros_del_paquete(ruta: Path) -> tuple[int, int]:
     return len(regulares), sum(m.size for m in regulares)
 
 
+def volumenes_de(contenedor: str) -> list[str]:
+    return [f"{contenedor}-ficheros", f"{contenedor}-uploads"]
+
+
+def borrar_restos(horas: float, ahora: Optional[datetime] = None) -> list[str]:
+    """Borra los entornos de pruebas anteriores (contenedor y volúmenes) creados hace más de `horas`.
+
+    Solo los de este script: nombre `contecflow-dr-<hex>` (los anteriores a la etiqueta no la llevan). Nunca toca la
+    base ni los volúmenes del usuario. Devuelve los contenedores borrados.
+    """
+    from datetime import timezone
+    ahora = ahora or datetime.now(timezone.utc)
+    nombres = _docker("ps", "-a", "--filter", f"name=^{PREFIJO_DR}", "--format", "{{.Names}}",
+                      check=False).stdout.decode().split()
+    borrados = []
+    for nombre in nombres:
+        if not nombre.startswith(PREFIJO_DR) or nombre.count("-") != 2:
+            continue
+        creado = _docker("inspect", "-f", "{{.Created}}", nombre, check=False).stdout.decode().strip()
+        try:
+            cuando = datetime.fromisoformat(creado[:26].rstrip("Z") + "+00:00")
+        except ValueError:
+            continue
+        if (ahora - cuando).total_seconds() < horas * 3600:
+            continue  # puede ser otra prueba en marcha
+        _docker("rm", "-f", "-v", nombre, check=False)
+        for v in volumenes_de(nombre):
+            _docker("volume", "rm", "-f", v, check=False)
+        borrados.append(nombre)
+    return borrados
+
+
 class EntornoLimpio:
     """PostgreSQL y volumen desechables; se borran al salir pase lo que pase."""
 
     def __init__(self, imagen: str, espera_s: int):
         sufijo = secrets.token_hex(4)
-        self.contenedor = f"contecflow-dr-{sufijo}"
-        self.volumenes = [f"contecflow-dr-{sufijo}-ficheros", f"contecflow-dr-{sufijo}-uploads"]
+        self.contenedor = f"{PREFIJO_DR}{sufijo}"
+        self.volumenes = volumenes_de(self.contenedor)
         self.imagen, self.espera_s = imagen, espera_s
         self.clave = secrets.token_urlsafe(18)
         self.puerto = puerto_libre()
@@ -135,8 +173,8 @@ class EntornoLimpio:
 
     def __enter__(self) -> "EntornoLimpio":
         for v in self.volumenes:
-            _docker("volume", "create", v)
-        _docker("run", "-d", "--name", self.contenedor, "-p", f"127.0.0.1:{self.puerto}:5432",
+            _docker("volume", "create", "--label", ETIQUETA, v)
+        _docker("run", "-d", "--name", self.contenedor, "--label", ETIQUETA, "-p", f"127.0.0.1:{self.puerto}:5432",
                 "-e", f"POSTGRES_USER={USUARIO_DR}", "-e", f"POSTGRES_PASSWORD={self.clave}",
                 "-e", f"POSTGRES_DB={BASE_DR}", "--tmpfs", "/var/lib/postgresql/data", self.imagen)
         self._esperar()
@@ -274,6 +312,8 @@ def prueba(carpeta: Path, con_cadena: bool = True, ahora: Optional[datetime] = N
     verificar_s = t()
     rpo_h = round(((ahora or datetime.now()) - fecha_de_la_copia(datos)).total_seconds() / 3600, 3)
     t_rto = _cronometro()
+    for resto in borrar_restos(float(ajuste("DR_RESTOS_TRAS_HORAS", env))):
+        print(f"[AVISO] Borrado el entorno de una prueba anterior que no terminó: {resto}", file=sys.stderr)
     with EntornoLimpio(ajuste("DR_IMAGEN_POSTGRES", env), int(ajuste("DR_ESPERA_POSTGRES_S", env))) as entorno:
         entorno_s = t_rto()
         medido = _restaurar_y_medir(carpeta, datos, entorno, con_cadena)

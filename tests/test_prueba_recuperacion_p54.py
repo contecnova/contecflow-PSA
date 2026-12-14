@@ -74,3 +74,37 @@ def test_acta_con_huella_y_sin_identificadores(tmp_path):
     assert "**Resultado: APTO**" in texto and "RTO medido: 1.2 min" in texto
     assert "SHA-256 del JSON" in texto
     assert ruta.with_suffix(".json").exists()
+
+
+def test_borra_los_restos_viejos_de_pruebas_cortadas_y_nada_mas(monkeypatch):
+    """14-12-2026: un `contecflow-dr-<hex>` quedó vivo 22 h con la copia restaurada (la prueba se cortó de golpe y
+    `__exit__` no corrió). La siguiente prueba borra los de más de `DR_RESTOS_TRAS_HORAS`; los recientes (otra prueba
+    en marcha) y cualquier otro contenedor, no."""
+    from datetime import timezone
+    from types import SimpleNamespace
+
+    creados = {
+        "contecflow-dr-aaaa0001": "2026-12-13T17:15:20.281673235Z",   # 22 h: se borra
+        "contecflow-dr-bbbb0002": "2026-12-14T14:30:00Z",             # 30 min: otra prueba en marcha
+        "contecflow-dr-cccc0003-ficheros": "2026-12-01T00:00:00Z",    # no es un entorno (nombre de volumen)
+    }
+    ordenes = []
+
+    def falso(*args, entrada=None, check=True):
+        ordenes.append(list(args))
+        if args[0] == "ps":
+            # Docker filtra por nombre con expresión regular sin anclar al final: también puede devolver otros.
+            return SimpleNamespace(stdout="\n".join([*creados, "contecflow-postgres"]).encode(), returncode=0)
+        if args[0] == "inspect":
+            return SimpleNamespace(stdout=creados.get(args[-1], "").encode(), returncode=0)
+        return SimpleNamespace(stdout=b"", returncode=0)
+
+    monkeypatch.setattr(dr, "_docker", falso)
+    borrados = dr.borrar_restos(6, ahora=datetime(2026, 12, 14, 15, 0, tzinfo=timezone.utc))
+
+    assert borrados == ["contecflow-dr-aaaa0001"]
+    borrar = [o for o in ordenes if o[0] in ("rm", "volume")]
+    assert borrar == [["rm", "-f", "-v", "contecflow-dr-aaaa0001"],
+                      ["volume", "rm", "-f", "contecflow-dr-aaaa0001-ficheros"],
+                      ["volume", "rm", "-f", "contecflow-dr-aaaa0001-uploads"]]
+    assert not any("contecflow-postgres" in o for o in ordenes if o[0] != "ps")

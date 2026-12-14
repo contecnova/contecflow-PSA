@@ -4,6 +4,13 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Prueba de recuperación: borra los entornos de pruebas cortadas
+
+- `setup prueba-recuperacion` deja su PostgreSQL desechable (con la copia restaurada, datos personales) etiquetado, y
+  al empezar borra los `contecflow-dr-<hex>` de pruebas anteriores que no terminaron y tienen más de
+  `DR_RESTOS_TRAS_HORAS` horas (6 por defecto; nuevo en `.env.example`). Se encontró uno vivo 22 h tras una prueba
+  cortada de golpe. Detalle: [docs/seguridad/plan_de_dr.md](docs/seguridad/plan_de_dr.md).
+
 ## 14-12-2026 — «Del ticket al PR»: OpenCode no carga la configuración del repositorio ni descarga nada
 
 - **Seguridad.** Comprobado con la imagen real de OpenCode 1.2.10 sin red: cargaba el `opencode.json` del repositorio
