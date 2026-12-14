@@ -18,9 +18,11 @@ La clave del modelo va en la variable que espera cada proveedor, por
 `--env-file` (ver `sandbox`). Los tokens y el coste se leen de los eventos JSON
 de `opencode run`; si no vienen, se estiman con el catálogo de modelos.
 
-POR VERIFICAR con OpenCode real (TICKET_A_PR.md §Qué falta): el nombre exacto
-de las claves de `permission` en la versión fijada, `--format json` y la forma
-de sus eventos, y los hosts que la imagen necesita al arrancar (`hosts_propios`).
+Verificado con la imagen real 1.2.10 el 14-12-2026, en una red sin salida (TICKET_A_PR.md §11.2): lee
+`OPENCODE_CONFIG_CONTENT`, las claves de `permission` se aplican (y van después de las de serie, así que mandan),
+`--format json` da `step_start`/`text`/`step_finish` con `tokens` y `cost`, y los paquetes de todos los proveedores
+vienen dentro de la imagen. Lo que sí intentaba al arrancar (`models.dev` y un complemento de npm) no hace falta y
+se apaga con `ENTORNO_FIJO`, que además impide que el repositorio traiga su propio `opencode.json`.
 """
 from __future__ import annotations
 
@@ -49,6 +51,19 @@ PROVEEDORES: dict[str, tuple[str, str]] = {
     # Compatibles con OpenAI por su URL base (Azure OpenAI, Ollama local).
     "azure": ("contecflow", "CONTECFLOW_MODEL_API_KEY"),
     "ollama": ("contecflow", "CONTECFLOW_MODEL_API_KEY"),
+}
+
+#: 14-12-2026 (verificado con la imagen real). Siempre, en cada fase:
+#: - `PROJECT_CONFIG`: sin esto OpenCode carga el `opencode.json` del REPOSITORIO; uno malicioso con
+#:   `"plugin": ["paquete"]` hacía que instalara y ejecutara ese paquete de npm (`@latest`) junto a la clave del modelo.
+#: - `DEFAULT_PLUGINS`, `MODELS_FETCH`, `LSP_DOWNLOAD`, `AUTOUPDATE`: descargas al arrancar que no hacen falta
+#:   (los proveedores vienen en la imagen); sin red, cada una era una espera (31 s → 8 s).
+ENTORNO_FIJO: dict[str, str] = {
+    "OPENCODE_DISABLE_PROJECT_CONFIG": "1",
+    "OPENCODE_DISABLE_DEFAULT_PLUGINS": "1",
+    "OPENCODE_DISABLE_MODELS_FETCH": "1",
+    "OPENCODE_DISABLE_LSP_DOWNLOAD": "1",
+    "OPENCODE_DISABLE_AUTOUPDATE": "1",
 }
 
 #: Lo que el agente nunca lee (y que además no se copia al contenedor).
@@ -107,7 +122,7 @@ def argumentos(modelo: Modelo, fase: str, instruccion: str) -> list[str]:
 
 def entorno(modelo: Modelo, fase: str, bash_permitido: list[str]) -> dict[str, str]:
     _, variable = PROVEEDORES.get(modelo.proveedor, ("contecflow", "CONTECFLOW_MODEL_API_KEY"))
-    salida = {"OPENCODE_CONFIG_CONTENT": json.dumps(configuracion(modelo, fase, bash_permitido))}
+    salida = {**ENTORNO_FIJO, "OPENCODE_CONFIG_CONTENT": json.dumps(configuracion(modelo, fase, bash_permitido))}
     if modelo.api_key:
         salida[variable] = modelo.api_key
     return salida

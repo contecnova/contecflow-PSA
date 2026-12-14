@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — «Del ticket al PR»: OpenCode no carga la configuración del repositorio ni descarga nada
+
+- **Seguridad.** Comprobado con la imagen real de OpenCode 1.2.10 sin red: cargaba el `opencode.json` del repositorio
+  en el que trabaja, y uno con `"plugin"` le hacía instalar y ejecutar un paquete de npm dentro del contenedor, junto a
+  la clave del modelo. Ahora el motor arranca siempre con `OPENCODE_DISABLE_PROJECT_CONFIG` y sin descargas al
+  arrancar (complementos de serie, `models.dev`, servidores de lenguaje, autoactualización): de 31 s a 8 s sin red.
+- `TICKET_PR_ENGINE_EGRESS_HOSTS` pasa a vacío por defecto (antes `models.dev,registry.npmjs.org`): todos los
+  proveedores vienen dentro de la imagen. Detalle: [docs/integraciones/TICKET_A_PR.md](docs/integraciones/TICKET_A_PR.md) §11.2.
+- **Aviso al actualizar:** si el `.env` fija `TICKET_PR_ENGINE_EGRESS_HOSTS=models.dev,registry.npmjs.org`, se puede
+  quitar; dejarlo no rompe nada (la configuración del repositorio sigue apagada).
+
 ## 14-12-2026 — Pila de observabilidad verificada en Docker (PENDIENTE 13 y 47)
 
 - **Setup**: cada arranque asegura `pg_stat_statements` como ya hacía con pgvector. La pila se encontró con la

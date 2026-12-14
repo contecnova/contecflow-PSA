@@ -64,7 +64,7 @@ OpenCode ejecuta órdenes de shell con todos los permisos de quien lo arranca y 
 
 - **Un contenedor efímero por fase** (plan, build, tests), destruido siempre al terminar (`docker rm -f`, red y volumen borrados en `finally`).
 - **Anfitrión dedicado** (§15): en producción todo esto ocurre en un demonio Docker aparte (`TICKET_PR_DOCKER_HOST`, TLS mutuo), fuera de la red de la aplicación; el worker y la API no reciben el socket de Docker.
-- **Sin red interna**: red Docker `--internal` propia. La única salida es un proxy squid en otro contenedor (`TICKET_PR_EGRESS_PROXY_IMAGE`; sin privilegios: usuario `proxy`, sin capacidades, raíz de solo lectura; red de salida `TICKET_PR_EGRESS_NETWORK`) que **no conecta con redes privadas** aunque el nombre esté permitido (salvo `OUTBOUND_PRIVATE_HOSTS_ALLOWED`) y solo acepta `CONNECT` a la **lista blanca**: el host de la API del modelo configurado, los que el motor necesita al arrancar (`TICKET_PR_ENGINE_EGRESS_HOSTS`) y los que añada la empresa (registros de paquetes). El host Git no está en la lista (no hace falta). Los tests, sin el host del modelo.
+- **Sin red interna**: red Docker `--internal` propia. La única salida es un proxy squid en otro contenedor (`TICKET_PR_EGRESS_PROXY_IMAGE`; sin privilegios: usuario `proxy`, sin capacidades, raíz de solo lectura; red de salida `TICKET_PR_EGRESS_NETWORK`) que **no conecta con redes privadas** aunque el nombre esté permitido (salvo `OUTBOUND_PRIVATE_HOSTS_ALLOWED`) y solo acepta `CONNECT` a la **lista blanca**: el host de la API del modelo configurado, los que el motor necesita al arrancar (`TICKET_PR_ENGINE_EGRESS_HOSTS`, vacío por defecto: §11.2) y los que añada la empresa (registros de paquetes). El host Git no está en la lista (no hace falta). Los tests, sin el host del modelo.
 - **Sin secretos de la plataforma**: no se monta nada del host. El espacio de trabajo es un volumen propio que se rellena por la entrada estándar (tar) con un contenedor auxiliar sin red, y se vacía por la salida estándar. La clave del modelo va en un `--env-file` temporal (0600) que se borra en cuanto se crea el contenedor. Los ficheros `.env`, claves y certificados del repositorio **no se copian** al contenedor.
 - **Usuario sin privilegios** (1000:1000), `--cap-drop ALL`, `no-new-privileges`, **raíz de solo lectura** (`--read-only`, `/tmp` y `HOME` en tmpfs); en PLAN, además, el espacio de trabajo es de solo lectura.
 - **Límites** de CPU, memoria (sin swap), procesos y tiempo (al pasarlo, `docker kill`): `TICKET_PR_CPUS`, `TICKET_PR_MEMORY_MB`, `TICKET_PR_PIDS_LIMIT`, `TICKET_PR_PLAN_TIMEOUT_MIN`, `TICKET_PR_BUILD_TIMEOUT_MIN` (la empresa puede ajustarlos dentro de rangos).
@@ -157,11 +157,11 @@ Real, sin lanzar ningún agente: `docker` (el demonio responde), `imagen_motor`,
 
 Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está probado con `MotorSimulado` y `ClienteGitSimulado`, y las órdenes de Docker y la configuración de OpenCode con tests puros. Queda por confirmar:
 
-1. **OpenCode** en la versión que se fije: que `opencode run --agent plan|build --format json --model <p>/<m> "<instrucción>"` funciona dentro de la imagen como `ENTRYPOINT`; que lee `OPENCODE_CONFIG_CONTENT`; los nombres exactos de las claves de `permission` (`edit`, `bash`, `webfetch`, `websearch`, `external_directory`, `doom_loop`, `read`) y que «deny» corta de verdad; la forma de los eventos JSON (texto final, `tokens`, `cost`); y qué hosts necesita al arrancar (por defecto `models.dev` y `registry.npmjs.org`, `TICKET_PR_ENGINE_EGRESS_HOSTS`).
+1. **OpenCode** en la versión que se fije: que `opencode run --agent plan|build --format json --model <p>/<m> "<instrucción>"` funciona dentro de la imagen como `ENTRYPOINT`; que lee `OPENCODE_CONFIG_CONTENT`; los nombres exactos de las claves de `permission` (`edit`, `bash`, `webfetch`, `websearch`, `external_directory`, `doom_loop`, `read`) y que «deny» corta de verdad; la forma de los eventos JSON (texto final, `tokens`, `cost`); y qué hosts necesita al arrancar (por defecto `models.dev` y `registry.npmjs.org`, `TICKET_PR_ENGINE_EGRESS_HOSTS`). — **verificado el 14-12-2026 con la imagen real 1.2.10 (§11.2)**: todo eso funciona y no necesita ningún host al arrancar.
 2. ~~**Docker**~~ — **verificado el 09-12-2026** (§14 y §15). Encontrado y corregido: con `--cap-add SETUID/SETGID` squid moría al bajar a `proxy` («Cannot open '/dev/stdout'»): ahora arranca ya como `proxy`, sin capacidades. Texto original: que el proxy squid (`TICKET_PR_EGRESS_PROXY_IMAGE`, `ubuntu/squid:6.6-24.04_beta`) arranca con `--cap-drop ALL` + `SETUID/SETGID`, `pid_filename none` y la configuración por variable; que el agente sale solo por él (`HTTPS_PROXY`) y que todo lo demás falla; que el contenedor auxiliar (`busybox:1.36.1`) rellena y vacía el volumen; que el usuario 1000 puede escribir en `/workspace` y que la imagen del motor arranca con `--read-only` y `HOME` en tmpfs; la limpieza en todos los caminos (también con el worker caído: contenedores con la etiqueta `contecflow.ticket_pr=1`).
 3. **GitHub**: token de instalación con `repositories` + `permissions`; descarga del `tarball` (redirección a `codeload.github.com`, validada por el guardia SSRF); blobs/árbol/commit/ref; PR; estado `contecflow/cab`; que la regla de la rama bloquea el merge hasta `success`. Para GitHub Enterprise, `github_api_url`.
 4. **GitLab**: ~~`repository/archive.tar.gz?sha=`, API de commits con `start_sha` y `execute_filemode`, MR «Draft:», `statuses` con `name`, y que «Pipelines must succeed» + Draft bloquean el merge; `personal_access_tokens/self` con un token de proyecto en la prueba~~ — **verificado el 09-12-2026 contra GitLab CE 17.11.7 en Docker** (§13). Queda gitlab.com (misma API v4) con un token de proyecto real.
-5. **Modelo**: proveedores Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral (nativos en OpenCode) y Azure/Ollama como compatibles con OpenAI (`@ai-sdk/openai-compatible`, que OpenCode instala de npm); Ollama local necesita su host en `OUTBOUND_PRIVATE_HOSTS_ALLOWED` y en la lista blanca.
+5. **Modelo**: proveedores Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral (nativos en OpenCode) y Azure/Ollama como compatibles con OpenAI (`@ai-sdk/openai-compatible`, que viene dentro de la imagen: §11.2); Ollama local necesita su host en `OUTBOUND_PRIVATE_HOSTS_ALLOWED` y en la lista blanca.
 6. **Rendimiento**: repositorios grandes medidos (§13: clonado parcial); quedan los tiempos y la memoria reales del agente y de los tests del repositorio.
 
 ### 11.1 Prueba real del 02-12-2026 (contecnova/contecflow-PSA, Gemini, OpenCode 1.2.10)
@@ -183,6 +183,31 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
   completo (`TICKET_PR_EXTRA_CA_FILE`) y, sin él, la ejecución falla con un código claro. Probado de punta a punta con
   mitmproxy el 09-12-2026 (PENDIENTE 44, §14); queda confirmar con la imagen real de OpenCode (aquí, sin acceso a
   `ghcr.io`, se usó su doble) que su Bun lee `SSL_CERT_FILE`/`NODE_EXTRA_CA_CERTS` del almacén montado.
+
+### 11.2 Imagen real de OpenCode sin red (14-12-2026, OpenCode 1.2.10, PENDIENTE 44)
+
+Comprobación corta, sin GitLab ni modelo real: la imagen oficial en una red Docker `--internal` (sin salida), con el
+entorno exacto que genera `opencode.entorno()` y un modelo mínimo compatible con OpenAI (con streaming) en la misma red.
+
+- **Funciona**: lee `OPENCODE_CONFIG_CONTENT`; las claves de `permission` (`edit`, `bash`, `webfetch`, `websearch`,
+  `external_directory`, `doom_loop`, `read`) se aplican y van **después** de las de serie, así que mandan; llama al
+  modelo en streaming; `--format json` da `step_start`/`text`/`step_finish` con `tokens` y `cost`, y `leer_eventos`
+  saca texto, tokens y coste. Sin modelo alcanzable sale con 0 y un evento `error`, que `leer_eventos` recoge.
+- **Proveedores**: Anthropic, OpenAI, Google, DeepSeek, Groq, Mistral y el compatible con OpenAI (Azure, Ollama, el
+  resto) usan paquetes **que vienen dentro de la imagen**: no descarga ninguno de npm (antes se suponía que sí, §11.5).
+- **Encontrado y corregido** (`ENTORNO_FIJO` en `app/services/ticket_a_pr/opencode.py`, siempre):
+  - **Configuración del repositorio**: OpenCode cargaba el `opencode.json` del repositorio que trabaja. Uno con
+    `"plugin": ["paquete"]` hacía que instalara ese paquete de npm (`@latest`) y lo ejecutara dentro del contenedor,
+    junto a la clave del modelo; la lista blanca por defecto permitía `registry.npmjs.org`. Ahora
+    `OPENCODE_DISABLE_PROJECT_CONFIG=1`: probado con el mismo `opencode.json`, no lo carga ni instala nada.
+  - **Descargas al arrancar** que no hacen falta: la lista de `models.dev`, un complemento de serie de npm, servidores
+    de lenguaje y la autoactualización (`OPENCODE_DISABLE_DEFAULT_PLUGINS`, `_MODELS_FETCH`, `_LSP_DOWNLOAD`,
+    `_AUTOUPDATE`). Sin red, el arranque pasaba de 31 s a 8 s.
+  - `TICKET_PR_ENGINE_EGRESS_HOSTS` por defecto **vacío** (antes `models.dev,registry.npmjs.org`): el único destino
+    obligatorio es el host del modelo. Si una empresa añade un registro de paquetes para sus tests, la configuración
+    del repositorio sigue apagada.
+- **Queda por confirmar con la imagen real** (no hecho): que su Bun usa el almacén de CA montado detrás de un proxy
+  con inspección TLS (§14 se probó con el doble), y el recorrido con un modelo y un GitLab reales.
 
 ## 12. Tests
 

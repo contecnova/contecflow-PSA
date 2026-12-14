@@ -504,6 +504,21 @@ def test_configuracion_de_opencode_deniega_por_defecto():
     assert r["texto"] == "Hecho" and r["tokens_in"] == 100 and r["tokens_out"] == 20 and r["coste"] == pytest.approx(0.003)
 
 
+def test_opencode_no_carga_la_configuracion_del_repositorio_ni_descarga_nada():
+    """14-12-2026, con la imagen real 1.2.10 sin red: un `opencode.json` del repositorio con `"plugin"` hacía que
+    OpenCode instalara ese paquete de npm (`@latest`) dentro del contenedor, junto a la clave del modelo. Ahora el
+    entorno lo apaga siempre, en las dos fases y con cualquier proveedor, y no hace falta ningún host de arranque."""
+    from app.core.config import Settings
+    from app.services.ticket_a_pr.motor import Modelo
+    from app.services.ticket_a_pr.opencode import ENTORNO_FIJO, entorno
+    for proveedor in ("anthropic", "openai", "gemini", "deepseek", "ollama", "together"):
+        for fase in ("plan", "build"):
+            env = entorno(Modelo(proveedor=proveedor, modelo="m", api_key="k"), fase, [])
+            assert {k: env[k] for k in ENTORNO_FIJO} == ENTORNO_FIJO, (proveedor, fase)
+    assert ENTORNO_FIJO["OPENCODE_DISABLE_PROJECT_CONFIG"] == "1"
+    assert Settings.model_fields["TICKET_PR_ENGINE_EGRESS_HOSTS"].default == ""
+
+
 def test_estado_del_pr_segun_el_cambio():
     from app.services.ticket_a_pr.servicio import estado_para_el_pr
     assert estado_para_el_pr("approved") == "success" and estado_para_el_pr("scheduled") == "success"

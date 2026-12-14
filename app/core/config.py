@@ -928,8 +928,9 @@ class Settings(
     # Imagen del motor (OpenCode) y su versión FIJADA (vacía o «latest»: no se ejecuta nada).
     TICKET_PR_ENGINE_IMAGE: str = Field(default="ghcr.io/anomalyco/opencode", env="TICKET_PR_ENGINE_IMAGE")
     TICKET_PR_ENGINE_VERSION: str = Field(default="", env="TICKET_PR_ENGINE_VERSION")
-    # Hosts que el motor necesita al arrancar (además del modelo), separados por comas.
-    TICKET_PR_ENGINE_EGRESS_HOSTS: str = Field(default="models.dev,registry.npmjs.org",
+    # Hosts que el motor necesita al arrancar (además del modelo), separados por comas. 14-12-2026: ninguno con
+    # OpenCode 1.2.10 (verificado sin red: los proveedores vienen en la imagen); antes models.dev y registry.npmjs.org.
+    TICKET_PR_ENGINE_EGRESS_HOSTS: str = Field(default="",
                                                env="TICKET_PR_ENGINE_EGRESS_HOSTS")
     # Proxy de salida con lista blanca (squid) y ayudante para rellenar/vaciar el volumen (sh + tar).
     TICKET_PR_EGRESS_PROXY_IMAGE: str = Field(default="ubuntu/squid:6.6-24.04_beta", env="TICKET_PR_EGRESS_PROXY_IMAGE")

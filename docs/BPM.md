@@ -448,6 +448,9 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   `ticket_pr_anfitrion_no_dedicado`), y detrás de un proxy que inspecciona TLS salen por el proxy corporativo con su CA.
   Un certificado no confiable termina el paso en «Fallo» con `ticket_pr_tls_no_confiable` (antes, error interno). La
   salud del anfitrión se ve en la prueba de conexión de la configuración.
+- 14-12-2026 (PENDIENTE 44, [TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §11.2): `ticket_to_pr` **no cambia de
+  pasos**. «Plan» y «Construcción» arrancan OpenCode sin la configuración del repositorio y sin descargas: un
+  repositorio ya no puede cambiar cómo se comporta el agente, y el paso empieza antes.
 
 ## 11. Pruebas
 

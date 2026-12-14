@@ -648,6 +648,13 @@ Sin migración, sin rutas, sin capacidades y sin tablas nuevas.
   (Docker dentro de Docker), aislado en sus propias redes; la alternativa es otra máquina (§J.3).
 - **BPM:** `ticket_to_pr` no cambia de pasos; [BPM.md](BPM.md) §10 explica dónde se ejecutan y el nuevo fallo.
 
+**14-12-2026, imagen real de OpenCode 1.2.10 sin red (PENDIENTE 44; TICKET_A_PR.md §11.2).** Sin migración, rutas,
+capacidades ni tablas. **Privilegios y seguridad:** OpenCode cargaba el `opencode.json` del repositorio y uno con
+`"plugin"` instalaba y ejecutaba código de npm dentro del contenedor, con la clave del modelo en el entorno; ahora
+`ENTORNO_FIJO` lo apaga siempre (`OPENCODE_DISABLE_PROJECT_CONFIG`) junto con las descargas al arrancar, y la lista
+blanca por defecto queda vacía (solo el host del modelo): menos salida a internet. **Auditoría, multitenant, RGPD y
+retención:** sin cambios. **BPM:** `ticket_to_pr` no cambia de pasos.
+
 ## 7.11 Pruebas de extremo a extremo y lo que sacaron (PENDIENTE 48, 09-12-2026; sin migración)
 
 Los E2E (`tests_e2e/`, Playwright) se pasaron contra `./setup.sh demo` en Docker con un vigilante de consola y de

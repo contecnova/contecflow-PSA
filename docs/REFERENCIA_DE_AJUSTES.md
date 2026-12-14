@@ -1013,7 +1013,7 @@ Valores por defecto de la plataforma. Cada empresa activa el módulo (desactivad
 |---|---|---|
 | `TICKET_PR_ENGINE_IMAGE` | `ghcr.io/anomalyco/opencode` | Imagen del motor del agente de programación (OpenCode). |
 | `TICKET_PR_ENGINE_VERSION` | — | Versión fijada del motor (etiqueta o digest `sha256:`). Vacía o `latest`: no se ejecuta nada. |
-| `TICKET_PR_ENGINE_EGRESS_HOSTS` | `models.dev,registry.npmjs.org` | Hosts que el motor necesita al arrancar (lista de permitidos del proxy de salida, además de la API del modelo). |
+| `TICKET_PR_ENGINE_EGRESS_HOSTS` | *(vacío)* | Hosts que el motor necesita al arrancar (lista de permitidos del proxy de salida, además de la API del modelo). Con OpenCode 1.2.10, ninguno (verificado 14-12-2026); antes `models.dev,registry.npmjs.org`. |
 | `TICKET_PR_EGRESS_PROXY_IMAGE` | `ubuntu/squid:6.6-24.04_beta` | Proxy de salida (squid) con la lista de permitidos; la única salida del contenedor del agente. |
 | `TICKET_PR_HELPER_IMAGE` | `busybox:1.36.1` | Imagen auxiliar (sh + tar) para llenar y vaciar el volumen del espacio de trabajo, sin red. |
 | `TICKET_PR_DOCKER_BIN` | `docker` | CLI de Docker. Sin Docker no se ejecuta nada. |
