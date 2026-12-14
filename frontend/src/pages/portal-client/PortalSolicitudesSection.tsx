@@ -1,7 +1,7 @@
 // Seccion de peticiones de cambio del portal de cliente. 23-11-2026: troceado de PortalAdvancedSections sin cambio de comportamiento.
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lightbulb, Plus, CheckCircle2, XCircle, Clock, FolderOpen, Wallet, CalendarDays } from 'lucide-react'
+import { Lightbulb, Plus, CheckCircle2, XCircle, Clock, FolderOpen, Wallet, CalendarDays, FileText } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { fmtDate } from '../../utils/helpers'
 import { BadgeWithTooltip } from '../../components/ui/BadgeWithTooltip'
@@ -11,6 +11,7 @@ import PortalDemandas from './PortalDemandas'
 import { PortalPageHeader, PortalCard, PortalEmpty, PortalButton, PortalModal, PortalField, PortalInput, PortalSelect, PortalTextarea, PortalTabs, formatMoney } from './PortalUI'
 import { useErroresDeCampo } from '../../components/ui'
 import { type ClientProject, type FeatureRequest, type FeatureRequestForm, StatusBadge } from './PortalAdvancedComun'
+import { FichaDePeticion } from './FichaDePeticion'
 
 // ════════════════════════════════════════════════════════════════════════════
 // PortalFeatureRequests
@@ -57,6 +58,7 @@ function PortalPeticionesClasicas() {
   const clientProjects = (client?.projects || []) as ClientProject[]
   const [showNew, setShowNew] = useState(false)
   const [editingFr, setEditingFr] = useState<FeatureRequest | null>(null)
+  const [ficha, setFicha] = useState<FeatureRequest | null>(null)
   const [form, setForm] = useState<FeatureRequestForm>({ title: '', description: '', business_justification: '', affected_area: '', priority: 'medium', project_id: '' })
 
   const { data: frs = [], isLoading } = useQuery<FeatureRequest[]>({
@@ -176,13 +178,14 @@ function PortalPeticionesClasicas() {
                   {fr.client_approved === false && (
                     <div className="poadse-box-12">{traducir('portaladvanced.rechazado_por_ti')}</div>
                   )}
-                  {fr.can_edit_by_client && (
-                    <div className="poadse-row-13">
+                  <div className="poadse-row-13">
+                    <PortalButton variant="secondary" size="sm" icon={<FileText />} onClick={() => setFicha(fr)}>{traducir('pv.ver_ficha')}</PortalButton>
+                    {fr.can_edit_by_client && (<>
                       <PortalButton variant="secondary" size="sm" onClick={() => openEdit(fr)}>{traducir('common.edit')}</PortalButton>
                       <PortalButton variant="danger" size="sm" loading={withdrawingFr}
                         onClick={() => withdrawFR({ id: fr.id })}>{traducir('pol.retirar')}</PortalButton>
-                    </div>
-                  )}
+                    </>)}
+                  </div>
                 </div>
                 <div className="poadse-stack-1">
                   <StatusBadge status={fr.status} />
@@ -208,6 +211,15 @@ function PortalPeticionesClasicas() {
         </div>
       )}
 
+      {ficha && (
+        <FichaDePeticion codigo={ficha.code || ''} onClose={() => setFicha(null)} estado={<StatusBadge status={ficha.status} />}
+          datos={{
+            codigo: ficha.code || '', titulo: ficha.title, proyecto: ficha.project_name, descripcion: ficha.description,
+            justificacion: ficha.business_justification, area: ficha.affected_area, prioridad: ficha.priority,
+            creada: ficha.submitted_at, respuesta: ficha.pm_response, semanas_estimadas: ficha.estimated_delivery_weeks,
+            horas_estimadas: ficha.estimated_hours, coste_estimado: ficha.estimated_cost,
+          }} />
+      )}
       <PortalModal
         open={showNew}
         onClose={() => { setShowNew(false); setEditingFr(null); resetForm() }}

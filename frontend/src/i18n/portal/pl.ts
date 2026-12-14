@@ -1761,6 +1761,7 @@ const pl: Record<string, string> = {
   "pv.quitar_voto": "Wycofaj mój głos na {{codigo}}",
   "pv.voto_puesto": "Głos zapisany",
   "pv.voto_quitado": "Głos wycofany",
+  "pv.ver_ficha": "Zobacz szczegóły",
   "err_srv.portal_sin_cliente": "Twój użytkownik nie jest powiązany z firmą klienta",
   "err_srv.portal_sin_permiso": "Nie masz uprawnień do tego działania",
   "err_srv.portal_enlace_caducado": "Link wygasł: zaloguj się do portalu, aby pobrać raport",

@@ -204,6 +204,26 @@ def test_estado_proyecto_asistente_y_votos(client, db, pm_token):
     assert client.post(f"{P}/votaciones/FR-001/voto").json()["data"]["mio"] is False
 
 
+def test_ficha_de_la_peticion_votada(client, db, pm_token):
+    """La ficha trae la explicación entera y la respuesta del equipo; horas y coste solo para quien la pidió."""
+    from app.models.client_portal import FeatureRequest
+    _c, p = _cuenta(db, "Ficha", "FIC1")
+    db.add(FeatureRequest(organization_id="1", project_id=p.id, code="FR-009", title="Exportar a Excel",
+                          description="Explicación larga " * 40, business_justification="Ahorra horas al cierre",
+                          affected_area="Informes", pm_response="Lo hacemos en el sprint 4",
+                          estimated_delivery_weeks=3, estimated_hours=24, estimated_cost=1800))
+    db.commit()
+    _portal(client, pm_token, p.id, "ficha@cli.example")
+    r = client.get(f"{P}/votaciones/FR-009")
+    assert r.status_code == 200, r.text
+    d = r.json()["data"]
+    assert len(d["descripcion"]) > 400 and d["justificacion"] == "Ahorra horas al cierre"
+    assert d["respuesta"] == "Lo hacemos en el sprint 4" and d["semanas_estimadas"] == 3
+    assert d["propia"] is False and d["horas_estimadas"] is None and d["coste_estimado"] is None
+    assert "client_id" not in d and "id" not in d
+    assert client.get(f"{P}/votaciones/FR-404").status_code == 404
+
+
 def test_asistente_propone_y_confirma_peticion(client, db, pm_token, monkeypatch):
     import json as _json
     from app.services.portal_valor import asistente

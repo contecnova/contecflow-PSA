@@ -1761,6 +1761,7 @@ const zh: Record<string, string> = {
   "pv.quitar_voto": "撤回我对 {{codigo}} 的投票",
   "pv.voto_puesto": "已投票",
   "pv.voto_quitado": "已撤回投票",
+  "pv.ver_ficha": "查看详情",
   "err_srv.portal_sin_cliente": "您的用户未关联任何客户公司",
   "err_srv.portal_sin_permiso": "您无权执行此操作",
   "err_srv.portal_enlace_caducado": "链接已过期：请登录门户下载报告",

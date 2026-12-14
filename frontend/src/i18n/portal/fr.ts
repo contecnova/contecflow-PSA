@@ -1761,6 +1761,7 @@ const fr: Record<string, string> = {
   "pv.quitar_voto": "Retirer mon vote pour {{codigo}}",
   "pv.voto_puesto": "Vote enregistré",
   "pv.voto_quitado": "Vote retiré",
+  "pv.ver_ficha": "Voir le détail",
   "err_srv.portal_sin_cliente": "Votre utilisateur n'est lié à aucune entreprise cliente",
   "err_srv.portal_sin_permiso": "Vous n'avez pas le droit d'effectuer cette action",
   "err_srv.portal_enlace_caducado": "Le lien a expiré : connectez-vous au portail pour télécharger le rapport",

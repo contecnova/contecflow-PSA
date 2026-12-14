@@ -155,6 +155,15 @@ empresa (sin las rechazadas). Un voto por persona y petición; no se vota una en
 (`fde/campo.py`). Al entregarse, quien votó recibe un aviso (una vez). Retención: `PORTAL_VOTOS_RETENCION_DIAS` tras
 cerrarse la petición, salvo bloqueo legal.
 
+**Ficha de la petición** (14-12-2026): `GET …/votaciones/{codigo}`; en pantalla, al pulsar la fila (ratón o teclado).
+Trae la explicación entera (la lista la corta a 400 caracteres), la justificación de negocio, el área, la prioridad,
+el estado, los votos y la respuesta del equipo con la entrega estimada en semanas; se vota desde la propia ficha.
+Mismo alcance que la lista (proyectos de la empresa, sin rechazadas; otra empresa → 404). Las **horas y el coste
+estimados solo los ve quien hizo la petición**, como en «Solicitudes y cambios». Nunca sale quién la pidió ni quién
+votó. Solo lectura: sin escrituras ni rastro nuevo en la auditoría.
+La misma ficha (`frontend/src/pages/portal-client/FichaDePeticion.tsx`) se abre con «Ver ficha» en cada tarjeta
+de «Solicitudes y cambios» (allí con los datos que ya trae la lista de peticiones propias).
+
 ## 10. Lado del equipo (`/fde?pestana=portal`)
 
 Con la cuenta elegida: **informes** (preparar el de un mes, revisar, corregir, vista previa, publicar, retirar),

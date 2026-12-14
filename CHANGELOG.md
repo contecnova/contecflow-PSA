@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Portal: ficha de cada petición en «Votación de peticiones»
+
+- Al pulsar una petición se abre su ficha: explicación entera, justificación, área, prioridad, estado, votos y
+  respuesta del equipo con la entrega estimada; se puede votar desde ella. Horas y coste estimados solo para quien la
+  pidió. Ruta nueva de solo lectura `GET /portal/valor/votaciones/{codigo}` (mismo alcance que la lista).
+  Detalle: [docs/portal/PORTAL_DE_VALOR.md](docs/portal/PORTAL_DE_VALOR.md) §9. La misma ficha
+  (`FichaDePeticion`) se abre con «Ver ficha» en cada tarjeta de «Solicitudes y cambios».
+- Demo: las peticiones del portal se siembran con explicación de varios párrafos, justificación de negocio, área y
+  respuesta del equipo según su estado (con estimación desde «estimada»); antes eran una sola frase.
+- Asistente de reuniones: los botones Tarea y Ticket de cada acción, en la fila del responsable y la fecha.
+
 ## 14-12-2026 — Limpieza de scripts sin uso
 
 - Retirados 6 scripts de abril y mayo que nadie usaba ni citaba (`clean_deploy_artifacts.sh`, `pg_trgm_latency_report.py`,

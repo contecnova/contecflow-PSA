@@ -36,6 +36,70 @@ PETICIONES = ("Exportar los informes a Excel", "Aviso por correo al cerrar una i
               "Panel de consumo de horas por fase", "Acceso de solo lectura para auditores", "Descarga masiva de facturas",
               "Integración con nuestro directorio de usuarios", "Recordatorio de aprobaciones pendientes",
               "Informe mensual en inglés", "Historial de cambios de cada entregable")
+# Ficha de cada petición (14-12-2026): explicación, justificación de negocio y área, para que al abrirla haya qué leer.
+DETALLE_DE_PETICION = {
+    "Exportar los informes a Excel": (
+        "Cada mes copiamos a mano las tablas del informe de avance a una hoja de cálculo para cruzarlas con nuestro "
+        "presupuesto interno.\n\nNecesitamos un botón que descargue el informe en Excel con las mismas columnas y "
+        "filtros que vemos en pantalla, incluidos los totales por fase.",
+        "Dirección financiera dedica unas 6 horas al mes a esta copia y se han colado errores en dos cierres.",
+        "Informes"),
+    "Aviso por correo al cerrar una incidencia": (
+        "Cuando el equipo cierra una incidencia no nos enteramos hasta que entramos en el portal.\n\nQueremos un "
+        "correo a quien la abrió y al responsable de la cuenta, con el resumen de la solución y un enlace para "
+        "reabrirla si no está resuelta.",
+        "Hay incidencias cerradas que nadie valida y se reabren semanas después, cuando el contexto ya se ha perdido.",
+        "Soporte"),
+    "Firma desde el móvil": (
+        "Los responsables de área aprueban entregas y presupuestos fuera de la oficina.\n\nPedimos poder firmar las "
+        "aprobaciones desde el móvil con el mismo valor que desde el ordenador.",
+        "Las aprobaciones esperan de media 4 días por viajes; eso retrasa el arranque de cada fase.",
+        "Aprobaciones"),
+    "Panel de consumo de horas por fase": (
+        "Queremos ver en un único panel las horas consumidas frente a las previstas en cada fase del proyecto, con la "
+        "tendencia de las últimas semanas.\n\nAhora solo vemos el total y no sabemos qué fase se está desviando.",
+        "Comité de seguimiento: decidir a tiempo si se reprioriza alcance antes de agotar la bolsa de horas.",
+        "Seguimiento del proyecto"),
+    "Acceso de solo lectura para auditores": (
+        "Nuestro auditor externo necesita consultar entregables, aprobaciones y actas durante la auditoría anual.\n\n"
+        "Pedimos un tipo de usuario que solo pueda leer, con fecha de caducidad y sin ver facturas.",
+        "Requisito de la auditoría ISO 9001: hoy exportamos documentos a mano y no queda rastro de qué se consultó.",
+        "Usuarios y permisos"),
+    "Descarga masiva de facturas": (
+        "Contabilidad descarga una a una las facturas del trimestre para el cierre.\n\nNecesitamos seleccionar un "
+        "periodo y bajar todas las facturas en un único fichero comprimido.",
+        "Cierre trimestral: unas 40 facturas por trimestre y descargarlas lleva casi una mañana.",
+        "Facturación"),
+    "Integración con nuestro directorio de usuarios": (
+        "Damos de alta y de baja a mano a los usuarios del portal cuando alguien entra o sale de la empresa.\n\n"
+        "Queremos que el portal use nuestro directorio corporativo para entrar y para las bajas automáticas.",
+        "Seguridad: en la última revisión aparecieron dos usuarios activos de personas que ya no estaban.",
+        "Usuarios y permisos"),
+    "Recordatorio de aprobaciones pendientes": (
+        "A veces una aprobación se queda olvidada en la bandeja.\n\nPedimos un recordatorio por correo a los dos días "
+        "y otro al responsable de la cuenta si pasa una semana sin decisión.",
+        "Las aprobaciones olvidadas han parado dos entregas este año.",
+        "Aprobaciones"),
+    "Informe mensual en inglés": (
+        "Nuestra matriz recibe el informe mensual y lo traduce internamente.\n\nNecesitamos poder elegir el idioma del "
+        "informe para cada destinatario.",
+        "El informe llega a la matriz con una semana de retraso por la traducción.",
+        "Informes"),
+    "Historial de cambios de cada entregable": (
+        "Cuando un entregable cambia de versión no sabemos qué se ha modificado respecto a la anterior.\n\nQueremos ver "
+        "en cada entregable la lista de versiones con la fecha, quién la subió y un resumen del cambio.",
+        "Evitar revisar de nuevo documentos completos cuando solo ha cambiado un apartado.",
+        "Entregables"),
+}
+# Respuesta del equipo según el estado (con estimación desde «estimada»).
+RESPUESTA_DEL_EQUIPO = {
+    "reviewing": "La estamos analizando con el equipo técnico; os contestamos con una estimación esta semana.",
+    "estimated": "Viable sin cambiar la arquitectura. Os pasamos estimación de esfuerzo y plazo para que decidáis.",
+    "approved": "Aprobada. La planificamos en el siguiente sprint y os avisaremos cuando esté en pruebas.",
+    "in_development": "En desarrollo. Tendréis una versión para validar en el entorno de pruebas antes de publicarla.",
+    "done": "Entregada y publicada. Podéis verla ya en el portal; cualquier ajuste, abrid una incidencia.",
+    "rejected": "No encaja en el alcance del contrato actual; lo valoramos como ampliación en la próxima revisión.",
+}
 MANTENIMIENTOS = (("Actualización de la base de datos", "degradado"), ("Renovación de certificados", "sin_corte"),
                   ("Migración de servidores", "corte"), ("Parche de seguridad mensual", "sin_corte"),
                   ("Ampliación de almacenamiento", "degradado"))
@@ -286,11 +350,25 @@ def _peticiones(db, ctx, cuentas) -> int:
         for titulo in ctx.elegir(PETICIONES, k=ctx.rng.randint(3, 6)):
             filas.append({"code": ctx.codigo("FR", 4), "project_id": ctx.elegir(c["proyectos"]).id,
                           "client_id": ctx.elegir(c["usuarios"]), "title": titulo,
-                          "description": f"Nos ayudaría mucho: {titulo.lower()}.",
                           "priority": ctx.elegir(list(FeatureRequestPriority)),
                           "status": ctx.elegir(estados, pesos=(3, 3, 2, 2, 2, 2, 1)), "origen": "portal",
                           "submitted_at": _dt(ctx.fecha(max(c["desde"], ctx.hoy - timedelta(days=720)), ctx.hoy))})
+    for i, f in enumerate(filas):
+        f.update(_ficha(f["title"], f["status"].value, i))
     return len(ctx.insertar_masivo(db, FeatureRequest, filas))
+
+
+def _ficha(titulo: str, estado: str, i: int) -> dict:
+    """Explicación, justificación, área y respuesta del equipo (sin tocar el generador: la demo sigue igual)."""
+    descripcion, justificacion, area = DETALLE_DE_PETICION[titulo]
+    datos = {"description": descripcion, "business_justification": justificacion, "affected_area": area,
+             "pm_response": RESPUESTA_DEL_EQUIPO.get(estado),
+             # Mismas claves en todas las filas: la inserción masiva no admite filas con columnas distintas.
+             "estimated_hours": None, "estimated_delivery_weeks": None, "estimated_cost": None}
+    if estado in ("estimated", "approved", "in_development", "done"):
+        horas = 8 * (2 + i % 6)
+        datos.update(estimated_hours=horas, estimated_delivery_weeks=1 + i % 5, estimated_cost=horas * 70)
+    return datos
 
 
 def _votos(db, ctx, cuentas) -> dict:

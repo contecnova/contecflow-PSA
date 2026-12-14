@@ -1790,6 +1790,7 @@ const es: Record<string, string> = {
   "pv.quitar_voto": "Quitar mi voto de {{codigo}}",
   "pv.voto_puesto": "Voto registrado",
   "pv.voto_quitado": "Voto retirado",
+  "pv.ver_ficha": "Ver ficha",
   "err_srv.portal_sin_cliente": "Tu usuario no está asociado a ninguna empresa cliente",
   "err_srv.portal_sin_permiso": "No tienes permiso para esta acción",
   "err_srv.portal_enlace_caducado": "El enlace ha caducado: entra en el portal para descargar el informe",

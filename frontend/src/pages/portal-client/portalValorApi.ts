@@ -99,6 +99,11 @@ export interface Votacion {
   codigo: string; titulo: string; descripcion: string; estado: string; prioridad: string | null
   proyecto: ProyectoRef | null; votos: number; mio: boolean; creada: string | null; propia: boolean
 }
+/** Ficha de una petición: explicación entera y respuesta del equipo; horas y coste solo si es propia. */
+export interface VotacionDetalle extends Votacion {
+  justificacion: string; area: string; actualizada: string | null; respuesta: string
+  semanas_estimadas: number | null; horas_estimadas: number | null; coste_estimado: number | null
+}
 
 export const portalValorApi = {
   portada: () => D<Portada>(CLIENT_API.get(`${B}/portada`)),
@@ -119,5 +124,6 @@ export const portalValorApi = {
   confirmarPropuesta: (accion: string) => D<{ codigo: string | null; titulo: string | null }>(CLIENT_API.post(`${B}/asistente/${encodeURIComponent(accion)}/confirmar`)),
   cancelarPropuesta: (accion: string) => D<unknown>(CLIENT_API.post(`${B}/asistente/${encodeURIComponent(accion)}/cancelar`)),
   votaciones: () => D<Votacion[]>(CLIENT_API.get(`${B}/votaciones`)),
+  votacion: (codigo: string) => D<VotacionDetalle>(CLIENT_API.get(`${B}/votaciones/${encodeURIComponent(codigo)}`)),
   votar: (codigo: string) => D<{ codigo: string; votos: number; mio: boolean }>(CLIENT_API.post(`${B}/votaciones/${encodeURIComponent(codigo)}/voto`)),
 }

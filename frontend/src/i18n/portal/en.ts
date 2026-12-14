@@ -1761,6 +1761,7 @@ const en: Record<string, string> = {
   "pv.quitar_voto": "Remove my vote from {{codigo}}",
   "pv.voto_puesto": "Vote recorded",
   "pv.voto_quitado": "Vote removed",
+  "pv.ver_ficha": "View details",
   "err_srv.portal_sin_cliente": "Your user is not linked to any client company",
   "err_srv.portal_sin_permiso": "You do not have permission for this action",
   "err_srv.portal_enlace_caducado": "The link has expired: sign in to the portal to download the report",

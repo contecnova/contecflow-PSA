@@ -145,6 +145,11 @@ def listar_votaciones(db: Session = Depends(get_db), cliente: ClientUser = Depen
     return APIResponse.ok(data=votos.listar(db, cliente))
 
 
+@router.get("/votaciones/{codigo}", summary="Ficha de una petición de mi empresa (explicación, respuesta y votos)")
+def ver_votacion(codigo: str, db: Session = Depends(get_db), cliente: ClientUser = Depends(get_current_client)):
+    return APIResponse.ok(data=votos.detalle(db, cliente, codigo))
+
+
 @router.post("/votaciones/{codigo}/voto", summary="Votar (o quitar el voto) una petición")
 def votar(codigo: str, db: Session = Depends(get_db), cliente: ClientUser = Depends(get_current_client)):
     return APIResponse.ok(data=votos.votar(db, cliente, codigo))

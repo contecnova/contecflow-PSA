@@ -1761,6 +1761,7 @@ const de: Record<string, string> = {
   "pv.quitar_voto": "Meine Stimme für {{codigo}} zurückziehen",
   "pv.voto_puesto": "Stimme erfasst",
   "pv.voto_quitado": "Stimme zurückgezogen",
+  "pv.ver_ficha": "Details anzeigen",
   "err_srv.portal_sin_cliente": "Ihr Benutzer ist keinem Kundenunternehmen zugeordnet",
   "err_srv.portal_sin_permiso": "Sie haben keine Berechtigung für diese Aktion",
   "err_srv.portal_enlace_caducado": "Der Link ist abgelaufen: Melden Sie sich im Portal an, um den Bericht herunterzuladen",

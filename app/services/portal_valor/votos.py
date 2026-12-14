@@ -53,6 +53,31 @@ def listar(db, cliente) -> list[dict]:
     return sorted(salida, key=lambda x: (x["estado"] == "done", -x["votos"], x["codigo"]))
 
 
+def detalle(db, cliente, codigo: str) -> dict:
+    """Ficha de la petición `codigo` para el portal: explicación completa, respuesta del equipo y votos.
+
+    Lo ven todos los usuarios de la empresa cliente (como la lista); las horas y el coste estimados, solo quien la
+    pidió (`propia`), igual que en «Solicitudes y cambios». Nunca quién la pidió ni quién votó (dato personal).
+    """
+    from app.models.client_portal import FeatureRequest as F
+    from app.models.portal_valor import VotoDelPortal as V
+    f = _consulta(db, cliente).filter(F.code == codigo).first()
+    if f is None:
+        raise error(404, "no_encontrado", que="peticion")
+    propia = f.client_id == cliente.id
+    mio = db.query(V.id).filter(V.organization_id == cliente.organization_id, V.feature_request_id == f.id,
+                                V.client_user_id == cliente.id).first() is not None
+    return {"codigo": f.code, "titulo": f.title, "descripcion": f.description or "",
+            "justificacion": f.business_justification or "", "area": f.affected_area or "",
+            "estado": getattr(f.status, "value", f.status), "prioridad": getattr(f.priority, "value", f.priority),
+            "proyecto": comun.nombres_de_proyectos(db, cliente.organization_id, [f.project_id]).get(f.project_id),
+            "votos": contar(db, cliente.organization_id, [f.id]).get(f.id, 0), "mio": mio, "propia": propia,
+            "creada": comun.iso(f.submitted_at), "actualizada": comun.iso(f.updated_at),
+            "respuesta": f.pm_response or "", "semanas_estimadas": f.estimated_delivery_weeks,
+            "horas_estimadas": f.estimated_hours if propia else None,
+            "coste_estimado": (float(f.estimated_cost) if f.estimated_cost is not None else None) if propia else None}
+
+
 def votar(db, cliente, codigo: str) -> dict:
     """Pone o quita el voto del usuario del portal en la petición `codigo`."""
     from app.models.client_portal import FeatureRequest as F

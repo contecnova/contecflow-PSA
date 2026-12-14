@@ -1761,6 +1761,7 @@ const it: Record<string, string> = {
   "pv.quitar_voto": "Rimuovi il mio voto da {{codigo}}",
   "pv.voto_puesto": "Voto registrato",
   "pv.voto_quitado": "Voto rimosso",
+  "pv.ver_ficha": "Vedi dettagli",
   "err_srv.portal_sin_cliente": "Il tuo utente non è associato ad alcuna azienda cliente",
   "err_srv.portal_sin_permiso": "Non hai il permesso per questa azione",
   "err_srv.portal_enlace_caducado": "Il link è scaduto: accedi al portale per scaricare il report",

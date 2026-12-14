@@ -917,7 +917,7 @@ Detalle: [portal/PORTAL_DE_VALOR.md](portal/PORTAL_DE_VALOR.md) y [BPM.md §25](
 | **Aprobación del cliente con firma** | motor común (`approval_engine`, aprobador externo «cliente»); firma con nombre, cargo, aceptación, IP e instante (esign); la decisión cierra el paso del motor; sin `can_approve_deliverables` → 403 |
 | **Pago online** | pasarela configurable por empresa (`PORTAL_PASARELA_DE_PAGO`), nunca credenciales en código; el doble de pruebas se niega en producción; cada pago con su factura y su usuario |
 | **Informe ejecutivo** | IA del catálogo (ruta `portal_valor`, agnóstica, `rgpd_tratamiento.bloqueado` antes); solo se envía lo publicado por el FDE; enlace firmado (JWT con `kid`, empresa e informe) con caducidad `PORTAL_INFORME_ENLACE_DIAS`; PDF vía `s3_service` |
-| **Votación** | un voto por usuario y petición; alimenta `fde` necesidades de producto con su peso |
+| **Votación** | un voto por usuario y petición; alimenta `fde` necesidades de producto con su peso. Ficha de cada petición (14-12-2026, `GET …/votaciones/{codigo}`, solo lectura): mismo alcance que la lista; horas y coste estimados solo para quien la pidió; nunca quién la pidió ni quién votó |
 
 - **Auditoría:** toda escritura (pedir, firmar, rechazar, pagar, publicar, enviar, votar, ajustes de visibilidad) y la
   descarga del PDF de factura dejan entrada en la cadena HMAC con su actor (interno o del portal); sin tablas de historial.
