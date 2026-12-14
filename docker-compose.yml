@@ -276,7 +276,8 @@ services:
     container_name: contecflow-migrate
     restart: "no"
     # 01-12-2026: el mismo script que setup.bat y setup.sh (base vacía: esquema de los modelos + stamp).
-    command: ["sh", "-c", "python scripts/migrar.py && python -m app.db.rls"]
+    # PENDIENTE 79: tras migrar, el resumen mensual de imputaciones (incremental; si falla, avisa y sigue).
+    command: ["sh", "-c", "python scripts/migrar.py && python -m app.db.rls && (python -m app.services.resumen_de_imputaciones actualizar || echo 'AVISO: resumen de imputaciones sin rehacer')"]
     depends_on:
       postgres: {condition: service_healthy}
 

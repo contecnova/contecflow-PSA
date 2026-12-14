@@ -377,6 +377,11 @@ def _sembrar(modo: str) -> None:
         fallo(f"El sembrado ({modo}) ha fallado: revisa el mensaje de arriba.")
         raise SystemExit(1)
     ok(f"Datos {modo} cargados")
+    # PENDIENTE 79 (13-12-2026): el resumen mensual de imputaciones de lo recién sembrado. No es fatal: el beat
+    # lo rehace y, sin él, el panel suma en vivo.
+    r = compose("exec", "-T", "api", "python", "-m", "app.services.resumen_de_imputaciones", "actualizar")
+    if r.returncode != 0:
+        aviso("El resumen de imputaciones no se ha rehecho; lo hará el worker (resumen_imputaciones_actualizar).")
 
 
 def _hay_usuarios() -> bool:

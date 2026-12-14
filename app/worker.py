@@ -472,6 +472,13 @@ celery_app.conf.beat_schedule = {
         "task": "app.worker.portal_servicio",
         "schedule": crontab(minute=25),
     },
+    # PENDIENTE 79 (13-12-2026, pieza 2; docs/RENDIMIENTO.md): cada noche, el resumen mensual de imputaciones de
+    # cada empresa avanza su frontera hasta el mes en curso (incremental: solo los meses nuevos y lo que falte
+    # convertir). Lo de los meses cerrados que se toque entre medias lo rehace el propio guardado.
+    "resumen-imputaciones": {
+        "task": "app.worker.resumen_imputaciones_actualizar",
+        "schedule": crontab(hour=2, minute=45),
+    },
 }
 
 celery_app.conf.timezone = settings.DEFAULT_TIMEZONE
@@ -1303,6 +1310,13 @@ def portal_servicio():
     """PENDIENTE 76, bloques 5-7: alertas, fuentes automáticas, formación del portal y retención."""
     from app.services.portal_servicio.tareas import cada_hora
     return _por_organizacion("portal_servicio", cada_hora)
+
+
+@celery_app.task(name="app.worker.resumen_imputaciones_actualizar")
+def resumen_imputaciones_actualizar():
+    """PENDIENTE 79, pieza 2: avanza el resumen mensual de imputaciones de cada empresa (incremental)."""
+    from app.services.resumen_de_imputaciones import actualizar
+    return actualizar()
 
 
 # El índice se entera de los cambios de documentos que hace el propio worker (purga, disposición).

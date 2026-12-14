@@ -4,6 +4,82 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 14-12-2026 — Rendimiento: la bandeja de ausencias de quien aprueba, dentro del presupuesto (PENDIENTE 79)
+
+`scripts/datos_de_volumen.py presupuesto` sobre la demo ×10 (API en frío, sin caché común, 1 de calentamiento + 5;
+tres pasadas). El JSON de `/absences/inbox`, `/absences/my/balances` y `/absences/my` sale **idéntico byte a byte**.
+
+| Petición | Antes | Después |
+|---|---:|---:|
+| `GET /absences/inbox` (16 filas) | 2 332 ms / 349 consultas | 195-200 ms (máx. 242) / 29 |
+| `GET /absences/my/balances` | 125 ms / 29 | 68-85 ms / 26 |
+
+- La bandeja declara de antemano a quién y qué fechas va a leer (las personas de las peticiones, sus días y los
+  periodos de sus saldos) y el cuadrante, los festivos, los externos, las personas, las ausencias que solapan, las
+  fichas de vacaciones, la explicación y las plazas se leen **una vez para todas las filas** (antes, ~21 consultas
+  por fila). Las solicitudes pendientes del motor de aprobaciones se piden ya filtradas por tipo.
+- El horario efectivo es más rápido para todos (planificador, capacidad, saldos): las asignaciones de jornada que
+  aplican a cada persona se eligen una vez por persona y no una por día, y la jornada y sus asignaciones se leen en
+  una consulta (los grupos, solo si alguna asignación es por grupo).
+- Sin cambios de comportamiento, de pantalla ni de base de datos: ni migración ni ajustes nuevos. Detalle en
+  [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md).
+
+## 14-12-2026 — Rendimiento: el panel de dirección y la lista de proyectos ya no crecen con los años (PENDIENTE 79, pieza 2)
+
+API real, sin caché común, base propia; ms de las peticiones calientes / consultas de la petición entera. El JSON de las
+tres sale igual campo a campo (×10 frente a antes del cambio; ×1 en vivo frente a resumen).
+
+| Petición | ×1 antes → después | ×10 antes → después |
+|---|---|---|
+| `GET /dashboard/kpis` | 549 ms, 41 → 355-409 ms, 29 | 4 191 ms, 41 → 262-307 ms, 29 |
+| `GET /dashboard/projects-health` | 417 ms, 39 → 253-311 ms, 29 | 2 923 ms, 39 → 207-272 ms, 29 |
+| `GET /projects?page_size=200` | 188 ms, 16 → 141-190 ms, 17 | 1 494 ms, 16 → 144-165 ms, 17 |
+
+- Resumen mensual de imputaciones por empresa, proyecto, persona, tarea y mes (horas, coste y coste convertido): los
+  meses cerrados salen del resumen y solo el mes en curso se suma en vivo. Se mantiene solo al guardar (imputaciones de
+  meses cerrados y tipos de cambio antiguos) y con la tarea nocturna `resumen_imputaciones_actualizar`.
+- Los tipos de cambio se cargan desde la fecha que hace falta (y el último anterior de cada par), no la serie entera.
+- Menos consultas en KPIs y salud de proyectos (varias cifras en una consulta). Detalle en
+  [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md).
+- Ajuste nuevo `RESUMEN_IMPUTACIONES_ACTIVO` (por defecto `True`; `False` = todo en vivo, como antes).
+
+### Avisos al actualizar
+
+- Migración `371_resumen_mensual_de_imputaciones`: tres tablas nuevas (`resumen_imputaciones_mes`, `_total`,
+  `_estado`, con RLS) y el índice `ix_imputaciones_proyecto_fecha` (en PostgreSQL, `CONCURRENTLY`). Con vuelta atrás.
+- El resumen **se llena después de migrar**: `setup update` y el servicio `migrate` lanzan
+  `python -m app.services.resumen_de_imputaciones actualizar` (incremental; no falla si ya existe). Fuera de compose,
+  lánzalo a mano una vez. Hasta que se llene, el panel y la lista calculan en vivo (mismas cifras, más lentas). Para
+  rehacerlo entero: `... reconstruir` (unos 40 s con 3,3 M imputaciones).
+- Quien escriba imputaciones o tipos de cambio **directamente en la base** (SQL, cargas en bloque sin el ORM) debe
+  lanzar después `reconstruir`; la aplicación lo mantiene sola.
+
+## 13-12-2026 — Rendimiento: las peticiones que se pasaban del presupuesto sin más volumen (PENDIENTE 79)
+
+Medido con `scripts/datos_de_volumen.py presupuesto` sobre la demo ×10 (API en frío, sin caché común, mediana de 3).
+El JSON de las cinco respuestas sale **idéntico byte a byte** antes y después.
+
+| Petición | Antes | Después |
+|---|---|---|
+| `GET /timesheets/my` | 246 ms, 55 consultas | 29 ms, 11 |
+| `GET /timesheets/pending` | 470 ms, 11 | 52 ms, 11 |
+| `GET /absences/my/balances` | 225 ms, 43 | 101 ms, 29 |
+| `GET /predictions/portfolio-risk` | 393 ms, 158 | 59 ms, 12 |
+| `GET /absences/inbox` | 4 917 ms, 818 | 2 029 ms, 349 (**sigue fuera**) |
+
+- «Mis partes» ya no escribe en cada lectura: lee las 8 semanas de una vez y solo guarda si una hoja es nueva o cambia.
+- Riesgo de la cartera, saldos y bandeja de ausencias: lecturas en lote en lugar de una por proyecto, saldo o fila;
+  la bandeja calcula solo lo que enseña y relee una vez turnos, festivos y externos (`app/core/memo_de_lectura.py`).
+- `datos_de_volumen.py`: `--estado` (credenciales propias, para medir varios a la vez) y `--respuestas` (guarda el
+  cuerpo de cada GET para comparar el JSON).
+- La bandeja de ausencias sigue en ~2 s y ~350 consultas: el horario de un año por persona para la media diaria de
+  cada saldo; queda abierto (detalle en [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md)).
+
+### Avisos al actualizar
+
+- Migración `370_indices_bandejas_y_pendientes`: dos índices nuevos (`approval_requests (entity_type, entity_id)` y el
+  parcial `ix_timesheets_pendientes` sobre las hojas enviadas). Sin cambios de datos; con vuelta atrás.
+
 ## 13-12-2026 — Prueba de volumen: la demo ×2 y ×10 con presupuesto por petición (PENDIENTE 79, pieza 1)
 
 - `scripts/datos_de_volumen.py` (la herramienta del PENDIENTE 60, una sola) suma las órdenes `demo`, `preparar`,

@@ -1005,6 +1005,27 @@ Herramienta de medida, no proceso de negocio: `scripts/datos_de_volumen.py demo|
   producción; la contraseña de la persona medida se cambia solo en la copia. Sin rutas nuevas.
 - **BPM:** sin procesos nuevos.
 
+## 7.28 Resumen mensual de imputaciones (PENDIENTE 79 pieza 2, 13-12-2026; migración 371)
+
+Rendimiento a 20 años: el panel de dirección (`dashboard/kpis`, `dashboard/projects-health`) y la lista de proyectos
+leen los meses cerrados de `resumen_imputaciones_mes`/`_total` (por empresa, proyecto, persona, tarea y mes: horas,
+coste, nº de imputaciones y coste convertido a la moneda de la empresa) y suman en vivo solo desde la frontera
+(`resumen_imputaciones_estado.hasta`, el mes en curso). Detalle en [RENDIMIENTO.md](RENDIMIENTO.md).
+
+- **Auditoría:** el resumen es un **dato derivado**, no un dato de negocio: se rehace entero desde `imputations` y
+  `exchange_rates` (`python -m app.services.resumen_de_imputaciones reconstruir`) y nadie lo edita. Por eso sus
+  escrituras **no van a la cadena `audit_logs`**: el rastro está en el cambio de la imputación o del tipo de cambio que
+  lo provoca, que ya se audita. La tarea nocturna deja su paso en el registro de trabajos de fondo
+  (`trabajos_de_fondo.en_cada_organizacion`, tarea `resumen_imputaciones`).
+- **RGPD y retención:** guarda horas y costes por persona (dato personal ya presente en `imputations`), sin texto
+  libre. Se borra con la persona, el proyecto o la empresa (`ON DELETE CASCADE`) y se rehace tras cualquier cambio de
+  las imputaciones de un mes cerrado (incluido el borrado o la anonimización), en el mismo guardado
+  (`app/db/resumen_de_imputaciones.py`). No alarga ningún plazo de retención; el bloqueo legal sigue en `imputations`.
+- **Multitenant y privilegios:** las tres tablas llevan `organization_id` y la política RLS `aislamiento_por_empresa`
+  (`python -m app.db.rls`); la lectura va por `TenantSession`. Sin rutas ni permisos nuevos. Interruptor
+  `RESUMEN_IMPUTACIONES_ACTIVO` (False = todo en vivo, como antes).
+- **BPM:** sin procesos nuevos (tarea técnica `resumen_imputaciones_actualizar` del worker, docs/WORKER_TASKS.md).
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

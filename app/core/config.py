@@ -150,6 +150,9 @@ class Settings(
     # PENDIENTE 78: segundos de los KPIs y la salud de proyectos del panel de dirección en la caché común (por
     # empresa y día; 0 = sin caché). Antes 60 s fijos y por proceso.
     PANEL_CACHE_TTL_S: int = Field(default=60, ge=0, env="PANEL_CACHE_TTL_S")
+    # PENDIENTE 79 (13-12-2026, pieza 2): el panel y la lista de proyectos leen los meses cerrados del resumen
+    # mensual de imputaciones (app/services/resumen_de_imputaciones.py); False = todo en vivo, como antes.
+    RESUMEN_IMPUTACIONES_ACTIVO: bool = Field(default=True, env="RESUMEN_IMPUTACIONES_ACTIVO")
     # Motor analítico: pool APARTE para que un panel pesado nunca deje sin conexiones al
     # login ni a la operativa. ANALITICA_DATABASE_URL apunta a una réplica de lectura
     # (vacío: la base principal, pero con su propio pool limitado).

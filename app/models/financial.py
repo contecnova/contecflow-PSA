@@ -1,4 +1,4 @@
-from sqlalchemy import JSON, Column, String, Float, DateTime, ForeignKey, Text, Date, Boolean, Integer, Enum
+from sqlalchemy import JSON, Column, String, Float, DateTime, ForeignKey, Text, Date, Boolean, Integer, Enum, Index, text
 from app.models.money import Money
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
@@ -18,6 +18,13 @@ class TimesheetStatus(str, enum.Enum):
 class Timesheet(Base):
     """Weekly timesheet - groups all imputations for a user/week."""
     __tablename__ = "timesheets"
+    # PENDIENTE 79 (migración 370): «pendientes de revisión» (`GET /timesheets/pending`) son unos cientos de hojas
+    # entre cientos de miles; sin este índice parcial se recorría `ix_timesheets_week_start` entero (×10: 524 590
+    # filas descartadas, 290 ms).
+    __table_args__ = (
+        Index("ix_timesheets_pendientes", "organization_id", "week_start", "id",
+              postgresql_where=text("status = 'submitted'"), sqlite_where=text("status = 'submitted'")),
+    )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7

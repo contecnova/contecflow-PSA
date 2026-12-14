@@ -46,10 +46,19 @@ def _horas_restantes(asignaciones) -> Optional[float]:
 
 def ventanas(db: Session, user_ids: Iterable[str]) -> dict[str, Ventana]:
     """{user_id: Ventana} de los externos de la lista (los internos no salen)."""
-    from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
+    from app.core.memo_de_lectura import ambito, memo
     ids = [u for u in set(user_ids) if u]
     if not ids:
         return {}
+    amb = ambito(db, ids)
+    if amb is not None:  # PENDIENTE 79: las de todas las personas del ámbito de lectura, una vez
+        todas = memo(db, ("ventanas", amb), lambda: _cargar_ventanas(db, sorted(amb.personas)))
+        return {u: todas[u] for u in ids if u in todas}
+    return memo(db, ("ventanas", frozenset(ids)), lambda: _cargar_ventanas(db, ids))  # PENDIENTE 79
+
+
+def _cargar_ventanas(db: Session, ids: list) -> dict[str, Ventana]:
+    from app.models.enterprise import SubcontractorAssignment, SubcontractorWorker
     trabajadores = db.query(SubcontractorWorker).filter(
         SubcontractorWorker.user_id.in_(ids), SubcontractorWorker.is_active == True,  # noqa: E712
     ).all()

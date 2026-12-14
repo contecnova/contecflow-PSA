@@ -93,29 +93,52 @@ def _puede_gestionar(db: Session, usuario, a: Absence) -> bool:
         return False
 
 
-def _pendientes_con_flujo(db: Session, usuario) -> list[dict]:
-    """Solicitudes `leave` del motor de aprobaciones en las que le toca el paso actual (no las suyas)."""
+def _sin_requisitos() -> tuple:
+    """Opciones de carga de las ausencias de la bandeja (PENDIENTE 79): con su persona (la usan el horario y la
+    serialización; antes, una consulta más) y sin precargar los requisitos documentales de su tipo (`selectin`: una
+    consulta por cada lectura de ausencias; la bandeja no los usa y, si alguien los mira, se leen entonces)."""
+    from sqlalchemy.orm import defaultload, joinedload
+    from app.models.ausencias import TipoDeAusencia
+    return (joinedload(Absence.user), defaultload(Absence.absence_type).lazyload(TipoDeAusencia.requisitos))
+
+
+def _pendientes(db: Session, usuario) -> list[dict]:
+    """Lo que le toca decidir: las solicitudes `leave` del motor de aprobaciones en las que le toca el paso actual
+    (no las suyas) y, sin flujo, las ausencias pendientes (todas para RRHH/admin; para PM y jefes de equipo, las de
+    quien depende de él).
+
+    PENDIENTE 79: las ausencias de las solicitudes y las pendientes, en UNA consulta, cada una con «tiene alguna
+    solicitud `leave`» (antes, tres: las de las solicitudes, las pendientes y cuáles tienen flujo; y antes de eso,
+    una por solicitud y otra por pendiente, por el índice `ix_approval_requests_entity_type_entity_id`)."""
+    from sqlalchemy import and_, exists, or_
+    from app.models.billing_reports import ApprovalRequest
+    from app.services.approval_engine._base import responsable_de_nivel
     from app.services.approval_engine.requests import get_pending_for_user
+    pendientes = [(req, paso) for req, paso in get_pending_for_user(db, usuario, "leave")
+                  if req.entity_type == "leave"]
+    ids = {req.entity_id for req, _ in pendientes}
+    ve_sin_flujo = _rol(usuario) in ("admin", "hr", "pm", "team_lead") or usuario.is_superadmin
+    filtros = ([Absence.id.in_(ids)] if ids else []) + (
+        [and_(Absence.status == AbsenceStatus.pending, Absence.is_active.is_(True))] if ve_sin_flujo else [])
+    if not filtros:
+        return []
+    tiene_flujo = exists().where(ApprovalRequest.organization_id == Absence.organization_id,
+                                 ApprovalRequest.entity_type == "leave", ApprovalRequest.entity_id == Absence.id)
+    filas = db.query(Absence, tiene_flujo).options(*_sin_requisitos()).filter(or_(*filtros)).all()
+    ausencias = {a.id: a for a, _ in filas}
     salida = []
-    for req, paso in get_pending_for_user(db, usuario):
-        if req.entity_type != "leave":
-            continue
-        a = db.query(Absence).filter(Absence.id == req.entity_id).first()
+    for req, paso in pendientes:
+        a = ausencias.get(req.entity_id)
         if a is None or a.user_id == usuario.id:
             continue
         salida.append({"solicitud_id": req.id, "paso": paso.name, "a": a})
-    return salida
-
-
-def _pendientes_sin_flujo(db: Session, usuario, vistas: set) -> list[dict]:
-    """Ausencias pendientes sin flujo: todas para RRHH/admin; para los demás, las de quien depende de él."""
-    from app.services.approval_engine._base import responsable_de_nivel
-    from app.services.approval_engine import fuentes
-    if _rol(usuario) not in ("admin", "hr", "pm", "team_lead") and not usuario.is_superadmin:
-        return []
-    salida = []
-    for a in db.query(Absence).filter(Absence.status == AbsenceStatus.pending, Absence.is_active.is_(True)).all():
-        if a.id in vistas or a.user_id == usuario.id or fuentes.estado(db, "leave", a.id) is not None:
+    if not ve_sin_flujo:
+        return salida
+    vistas = {x["a"].id for x in salida}
+    for a, con_flujo in filas:
+        if a.status != AbsenceStatus.pending or a.is_active is not True:
+            continue
+        if a.id in vistas or a.user_id == usuario.id or con_flujo:
             continue
         if _rol(usuario) not in ("admin", "hr") and responsable_de_nivel(db, a.user_id, 1) != usuario.id:
             continue
@@ -142,18 +165,68 @@ def bandeja(db: Session, usuario) -> list[dict]:
     le toca el paso actual (motor de aprobaciones) y, sin flujo, las pendientes
     de quien depende de él. Con la explicación de las políticas y el impacto en
     la cobertura de los turnos afectados."""
-    from app.services.absence_service import serialize_absence
+    from app.core.memo_de_lectura import leyendo
+    with leyendo(db):
+        salida = _pendientes(db, usuario)
+        # Un cálculo de saldos compartido entre las filas (tipo que manda, fichas, ausencias y movimientos de todas
+        # las personas de una vez; la media diaria de cada persona y periodo, una vez).
+        cache_de_saldos: dict = {}
+        _preparar_ambito(db, [x["a"] for x in salida], cache_de_saldos)
+        return _bandeja(db, usuario, salida, cache_de_saldos)
+
+
+def _preparar_ambito(db: Session, ausencias: list, cache_de_saldos: dict) -> None:
+    """PENDIENTE 79: declara el ámbito de lectura de la bandeja (las personas de las peticiones; sus días y los
+    periodos de sus saldos, con los anteriores de los que arrastran) para que cuadrante, festivos, externos y
+    personas se lean una vez para todas las filas, y precarga en UNA consulta las ausencias que necesitan los
+    saldos (las de esas personas) y los compañeros ausentes (las de todos que solapan con alguna petición)."""
+    from sqlalchemy import and_, or_
+    from app.core.memo_de_lectura import declarar_ambito
+    from app.services.ausencias import reglas, saldos
+    if not ausencias:
+        return
+    fechas = [f for a in ausencias for f in (a.start_date, a.end_date)]
+    d0, d1 = min(fechas), max(fechas)
+    anios: set = set()
+    for a in ausencias:
+        rango = saldos.rango_de_lectura(db, reglas._tipo(db, a), a.start_date, cache_de_saldos)
+        if rango:
+            fechas.extend(rango)
+            anios.update(range(rango[0].year, rango[1].year + 1))
+    personas = sorted({a.user_id for a in ausencias})
+    a0, a1 = min(fechas), max(fechas)
+    declarar_ambito(db, personas, a0, a1)
+    vivas = (AbsenceStatus.approved, AbsenceStatus.pending)  # las que cuentan como compañero ausente
+    filas = db.query(Absence).options(*reglas.carga_de_solapadas()).filter(Absence.is_active.is_(True), or_(
+        and_(Absence.user_id.in_(personas), Absence.status.in_(saldos.CUENTAN), Absence.start_date >= a0,
+             Absence.start_date <= a1),
+        and_(Absence.status.in_(vivas), Absence.start_date <= d1, Absence.end_date >= d0))).all()
+    reglas.precargar_solapadas(db, d0, d1, [x for x in filas if x.status in vivas and x.start_date <= d1
+                                            and x.end_date >= d0])
+    de_ellas = set(personas)
+    saldos.precargar_personas(db, personas, cache_de_saldos, anios, rango_de_ausencias=(a0, a1), ausencias=[
+        x for x in filas if x.user_id in de_ellas and x.status in saldos.CUENTAN and a0 <= x.start_date <= a1])
+
+
+def _bandeja(db: Session, usuario, salida: list, cache_de_saldos: dict) -> list[dict]:
+    from app.services.absence_service import _idioma_de, serialize_absence
     from app.services.ausencias import reglas
-    salida = _pendientes_con_flujo(db, usuario)
-    salida += _pendientes_sin_flujo(db, usuario, {x["a"].id for x in salida})
+    from app.services.horario.efectivo import personas
+    idioma = _idioma_de(usuario, db)  # PENDIENTE 79: una vez, no dos consultas por fila
+    from app.services.politicas import servicio
+    personas(db, sorted({x["a"].user_id for x in salida}))  # todas de una vez (luego, del mapa de identidad)
+    # Explicación y plazas de todas las filas en una consulta cada una (antes, tres por fila).
+    explicaciones = servicio.ultimas_evaluaciones(db, usuario, "ausencias", [x["a"] for x in salida])
+    plazas = cupos.reservas_de_varias(db, [x["a"].id for x in salida])
     filas = []
     for x in salida:
         a = x["a"]
-        ctx = reglas.contexto(db, a)
+        ctx = reglas.contexto_de_bandeja(db, a, cache_de_saldos)
         impacto = _impacto_en_turnos(db, a, ctx)
         filas.append({"solicitud_id": x["solicitud_id"], "paso": x["paso"], "sin_flujo": x["solicitud_id"] is None,
-                      "ausencia": serialize_absence(a, usuario, db), "explicacion": _explicacion(db, usuario, a),
+                      "ausencia": serialize_absence(a, usuario, db, idioma=idioma),
+                      "explicacion": explicaciones.get(a.id),
                       "impacto": impacto, "companeros_ausentes": ctx["companeros_ausentes"],
                       "cobertura_restante": ctx["cobertura_restante"], "saldo_restante": ctx["saldo_restante"],
-                      "plazas": cupos.reservas_de(db, a.id)})
+                      "plazas": plazas.get(a.id, [])})
     return sorted(filas, key=lambda f: f["ausencia"]["start_date"])

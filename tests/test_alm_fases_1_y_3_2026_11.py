@@ -69,6 +69,7 @@ def _sin_actas(monkeypatch):
 def test_asignar_licencia_a_persona_ocupa_asiento_y_deja_historial(db, monkeypatch):
     from app.core.errores import ErrorDeDominio
     from app.services import alm_asignaciones as asig
+    from app.core import timeutil
     from app.services.alm_historial import eventos as eventos_alm
     admin, dev = _u(db), _u(db, "dev_test")
     lic = _licencia(db, total_seats=1)
@@ -88,7 +89,7 @@ def test_asignar_licencia_a_persona_ocupa_asiento_y_deja_historial(db, monkeypat
     with pytest.raises(ErrorDeDominio):
         asig.liberar(db, a.id, actor=admin, tipo="revoked")
     asig.liberar(db, a.id, actor=admin, tipo="revoked", motivo="Cambio de puesto")
-    assert a.status == "ended" and a.end_kind == "revoked" and a.ended_on == dt.date.today()
+    assert a.status == "ended" and a.end_kind == "revoked" and a.ended_on == timeutil.today()
     assert asig.asientos_usados(db, lic) == 0
     # Migracion 256: los pasos viven en la auditoria comun encadenada (`alm.event`).
     eventos = [e.event for e in eventos_alm(db, assignment_id=a.id)]

@@ -10,10 +10,11 @@ Funciones exportadas:
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from datetime import date, timedelta
 from typing import Optional
 
-from sqlalchemy import and_, case, func
+from sqlalchemy import and_, case, func, literal, select, true
 from sqlalchemy.orm import Session, lazyload
 
 from app.services.settings_service.por_empresa import capacidad_semanal
@@ -122,52 +123,52 @@ def _calcular_kpis(db: Session, org: Optional[str]) -> DashboardKPIs:
     projects_active = len(active_projects_list)
     projects_at_risk = sum(1 for p in active_projects_list if p.risk_level in (ProjectRisk.high, ProjectRisk.critical))
 
-    total_resources = db.query(func.count(User.id)).filter(
-        User.is_active == True, User.status == UserStatus.active,
-        *org_user_filters,
-    ).scalar() or 0
+    # PENDIENTE 79 (13-12-2026): personas, sobrecargadas, horas de la semana, las tres cuentas de tareas y la
+    # eficiencia en UNA consulta (antes seis), cada cifra con su subconsulta y las mismas condiciones de siempre.
+    # La eficiencia, con resumen, lee los meses cerrados del acumulado mensual y suma en vivo solo desde la frontera.
+    de_la_semana = (Imputation.date >= week_start, Imputation.is_active.is_(True),
+                    *([Imputation.project_id.in_(active_project_ids)] if org else []))
+    total_resources_q = select(func.count(User.id)).where(
+        User.is_active == True, User.status == UserStatus.active, *org_user_filters).scalar_subquery()
+    week_hours_q = select(Imputation.user_id, func.sum(Imputation.hours).label("total")).where(
+        *de_la_semana).group_by(Imputation.user_id).subquery()
+    overloaded_q = select(func.count(User.id)).join(week_hours_q, week_hours_q.c.user_id == User.id).where(
+        User.is_active == True, week_hours_q.c.total >= User.weekly_capacity_hours,
+        *org_user_filters).scalar_subquery()
+    hours_this_week_q = select(func.sum(Imputation.hours)).where(*de_la_semana).scalar_subquery()
 
-    week_hours_q = db.query(
-        Imputation.user_id,
-        func.sum(Imputation.hours).label("total"),
-    ).filter(
-        Imputation.date >= week_start, Imputation.is_active.is_(True),
-        *([Imputation.project_id.in_(active_project_ids)] if org else []),
-    ).group_by(Imputation.user_id).subquery()
-
-    overloaded = db.query(func.count(User.id)).join(
-        week_hours_q, week_hours_q.c.user_id == User.id
-    ).filter(
-        User.is_active == True,
-        week_hours_q.c.total >= User.weekly_capacity_hours,
-        *org_user_filters,
-    ).scalar() or 0
-
-    # PENDIENTE 78 (13-12-2026): las tres cuentas de tareas en una sola pasada (antes tres consultas).
     def _contar(condicion):
         return func.coalesce(func.sum(case((condicion, 1), else_=0)), 0)
 
-    tasks_open, tasks_blocked, tasks_overdue = db.query(
-        _contar(Task.status.in_([TaskStatus.todo, TaskStatus.in_progress])),
-        _contar(Task.status == TaskStatus.blocked),
-        _contar(and_(Task.due_date < today, Task.status.not_in([TaskStatus.done, TaskStatus.cancelled]))),
-    ).filter(
-        *([Task.project_id.in_(active_project_ids)] if org else []),
-    ).one()
+    tareas = select(
+        _contar(Task.status.in_([TaskStatus.todo, TaskStatus.in_progress])).label("abiertas"),
+        _contar(Task.status == TaskStatus.blocked).label("bloqueadas"),
+        _contar(and_(Task.due_date < today, Task.status.not_in([TaskStatus.done, TaskStatus.cancelled])))
+        .label("vencidas"),
+    ).where(*([Task.project_id.in_(active_project_ids)] if org else [])).subquery()
+    from app.services.resumen_de_imputaciones import empresa_con_resumen, eficiencia_sql
+    org_resumen = empresa_con_resumen(db, [org])
+    if org_resumen is not None:
+        eficiencia = eficiencia_sql(db, active_project_ids, org_resumen)
+    else:
+        eficiencia = select(
+            func.sum(Imputation.hours).label("real_hours"),
+            func.sum(Task.estimated_hours).label("estimated_hours"),
+        ).join(Task, Task.id == Imputation.task_id).where(
+            Task.status == TaskStatus.done, Imputation.is_active.is_(True),
+            Task.estimated_hours > 0,
+            *([Task.project_id.in_(active_project_ids)] if org else []),
+        ).subquery()
+    fila = db.query(
+        total_resources_q, overloaded_q, hours_this_week_q, tareas.c.abiertas, tareas.c.bloqueadas,
+        tareas.c.vencidas, eficiencia.c.real_hours, eficiencia.c.estimated_hours,
+    ).select_from(tareas).join(eficiencia, true()).one()
+    total_resources = fila[0] or 0
+    overloaded = fila[1] or 0
+    hours_this_week = fila[2] or 0.0
+    tasks_open, tasks_blocked, tasks_overdue = fila[3], fila[4], fila[5]
+    efficiency_data = fila
 
-    hours_this_week = db.query(func.sum(Imputation.hours)).filter(
-        Imputation.date >= week_start, Imputation.is_active.is_(True),
-        *([Imputation.project_id.in_(active_project_ids)] if org else []),
-    ).scalar() or 0.0
-
-    efficiency_data = db.query(
-        func.sum(Imputation.hours).label("real_hours"),
-        func.sum(Task.estimated_hours).label("estimated_hours"),
-    ).join(Task, Task.id == Imputation.task_id).filter(
-        Task.status == TaskStatus.done, Imputation.is_active.is_(True),
-        Task.estimated_hours > 0,
-        *([Task.project_id.in_(active_project_ids)] if org else []),
-    ).first()
     if efficiency_data and efficiency_data.real_hours and efficiency_data.estimated_hours:
         avg_efficiency = round(efficiency_data.estimated_hours / efficiency_data.real_hours, 2)
     else:
@@ -263,20 +264,19 @@ def _calcular_salud(db: Session, org: Optional[str]) -> list:
     from app.services.margen_de_proyectos import costes_y_equipos_en_bloque
     cost_by_pid, team_by_pid = costes_y_equipos_en_bloque(db, projects)
 
-    task_total_rows = db.query(
-        Task.project_id, func.count(Task.id).label("cnt"),
-    ).filter(Task.project_id.in_(project_ids)).group_by(Task.project_id).all()
-    task_total_by_pid = {r.project_id: r.cnt for r in task_total_rows}
-
-    task_done_rows = db.query(
-        Task.project_id, func.count(Task.id).label("cnt"),
-    ).filter(Task.project_id.in_(project_ids), Task.status == TaskStatus.done).group_by(Task.project_id).all()
-    task_done_by_pid = {r.project_id: r.cnt for r in task_done_rows}
-
-    alert_rows = db.query(
-        Alert.project_id, func.count(Alert.id).label("cnt"),
-    ).filter(Alert.project_id.in_(project_ids), Alert.is_resolved == False).group_by(Alert.project_id).all()
-    alert_by_pid = {r.project_id: r.cnt for r in alert_rows}
+    # PENDIENTE 79 (13-12-2026): tareas, tareas hechas y alertas abiertas en una sola consulta (antes, tres).
+    tareas = db.query(Task.project_id.label("pid"), func.count(Task.id).label("total"),
+                      func.count(case((Task.status == TaskStatus.done, 1))).label("hechas"),
+                      literal(0).label("alertas")).filter(
+        Task.project_id.in_(project_ids)).group_by(Task.project_id)
+    alertas = db.query(Alert.project_id.label("pid"), literal(0).label("total"),
+                       literal(0).label("hechas"), func.count(Alert.id).label("alertas")).filter(
+        Alert.project_id.in_(project_ids), Alert.is_resolved.is_(False)).group_by(Alert.project_id)
+    task_total_by_pid, task_done_by_pid, alert_by_pid = defaultdict(int), defaultdict(int), defaultdict(int)
+    for pid, total, hechas, abiertas in tareas.union_all(alertas).all():
+        task_total_by_pid[pid] += total
+        task_done_by_pid[pid] += hechas
+        alert_by_pid[pid] += abiertas
 
     result = []
     for p in projects:

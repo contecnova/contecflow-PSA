@@ -24,6 +24,10 @@ class Imputation(Base):
               sqlite_where=text("cost_amount IS NULL OR cost_amount <= 0")),
         Index("ix_imputaciones_persona_fecha", "user_id", "date",
               postgresql_include=["organization_id", "project_id", "hours", "is_active"]),
+        # Migración 371 (PENDIENTE 79, 13-12-2026): lo vivo de un proyecto desde una fecha (el mes en curso del panel
+        # y de la lista con el resumen mensual; las horas de la semana). Sin él, con 10 años, PostgreSQL cruzaba el
+        # índice de proyecto (toda su historia) con el de fecha: 43 ms → 3 ms.
+        Index("ix_imputaciones_proyecto_fecha", "project_id", "date"),
     )
 
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))

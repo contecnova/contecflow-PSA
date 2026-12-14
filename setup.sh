@@ -306,6 +306,9 @@ prepare_demo_database() {
   cd "$SCRIPT_DIR"
   "$PY_BIN" -m app.db.seed || { error "Fallo al cargar datos demo"; exit 1; }
   ok "Datos demo cargados"
+  # PENDIENTE 79 (13-12-2026): resumen mensual de imputaciones (panel y lista de proyectos). Si falla, no para:
+  # la tarea del beat lo rehace y, mientras, el panel suma en vivo.
+  "$PY_BIN" -m app.services.resumen_de_imputaciones actualizar || warn "Resumen de imputaciones sin rehacer (lo hará el worker)"
 }
 
 prepare_admin_only_database() {

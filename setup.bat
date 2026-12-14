@@ -463,6 +463,9 @@ if errorlevel 1 (
         exit /b 1
 )
 echo [OK] Datos demo cargados
+:: PENDIENTE 79 (13-12-2026): resumen mensual de imputaciones; si falla no para (lo rehace el worker)
+.venv\Scripts\python -m app.services.resumen_de_imputaciones actualizar
+if errorlevel 1 echo [AVISO] Resumen de imputaciones sin rehacer ^(lo hara el worker^)
 exit /b 0
 
 :: -----------------------------------------------------------------------

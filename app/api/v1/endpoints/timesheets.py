@@ -13,7 +13,7 @@ from app.services.psa_flows import (
     review_timesheet_flow,
     send_back_timesheet_flow,
     submit_timesheet_flow,
-    sync_timesheet_from_imputations_flow,
+    sync_timesheets_of_weeks,
 )
 import app.services.timesheet_service as _tsvc
 from app.schemas.timesheets import (
@@ -29,7 +29,6 @@ router = APIRouter()
 
 
 _get_week_bounds = _tsvc.get_week_bounds
-_sync_timesheet = sync_timesheet_from_imputations_flow
 
 
 # ── Endpoints ─────────────────────────────────────────────────────────────────
@@ -42,9 +41,9 @@ def get_my_timesheets(
 ):
     today = timeutil.today()
     results = []
-    for w in range(weeks):
-        ws = today - timedelta(days=today.weekday()) - timedelta(weeks=w)
-        ts = _sync_timesheet(db, current_user.id, ws)
+    semanas = [today - timedelta(days=today.weekday()) - timedelta(weeks=w) for w in range(weeks)]
+    # PENDIENTE 79: todas las semanas de una vez y sin escribir si nada cambia (antes, una sincronización por semana).
+    for ts in sync_timesheets_of_weeks(db, current_user.id, semanas):
         results.append({
             "id": ts.id,
             "user_id": ts.user_id,

@@ -449,12 +449,27 @@ def posicion(db: Session, absence_id: str) -> Optional[int]:
     return peor
 
 
+def _reserva_dict(r: ReservaDeCupo) -> dict:
+    return {"clave": r.hueco.clave, "fecha": r.hueco.fecha.isoformat(), "turno": r.hueco.turno or None,
+            "grupo": r.hueco.grupo or None, "estado": r.estado, "por_encima": bool(r.por_encima),
+            "capacidad": r.hueco.capacidad}
+
+
 def reservas_de(db: Session, absence_id: str) -> list[dict]:
     filas = db.query(ReservaDeCupo).filter(ReservaDeCupo.absence_id == absence_id,
                                            ReservaDeCupo.estado != "liberada").all()
-    return [{"clave": r.hueco.clave, "fecha": r.hueco.fecha.isoformat(), "turno": r.hueco.turno or None,
-             "grupo": r.hueco.grupo or None, "estado": r.estado, "por_encima": bool(r.por_encima),
-             "capacidad": r.hueco.capacidad} for r in filas]
+    return [_reserva_dict(r) for r in filas]
+
+
+def reservas_de_varias(db: Session, absence_ids) -> dict[str, list[dict]]:
+    """{absence_id: `reservas_de`} de varias ausencias en una consulta (la bandeja, PENDIENTE 79)."""
+    ids = sorted({i for i in absence_ids if i})
+    salida: dict[str, list[dict]] = {i: [] for i in ids}
+    if ids:
+        for r in db.query(ReservaDeCupo).filter(ReservaDeCupo.absence_id.in_(ids),
+                                                ReservaDeCupo.estado != "liberada").all():
+            salida[r.absence_id].append(_reserva_dict(r))
+    return salida
 
 
 def ahora() -> datetime:

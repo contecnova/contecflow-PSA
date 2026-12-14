@@ -106,6 +106,19 @@ def ultima(db: Session, proyecto_id: str) -> Optional[ProjectRiskScore]:
             .order_by(ProjectRiskScore.computed_at.desc()).first())
 
 
+def ultimas(db: Session, proyecto_ids: list) -> dict:
+    """``{project_id: fila}`` con la última fila de cada proyecto, en una consulta (PENDIENTE 79)."""
+    from sqlalchemy import func
+    if not proyecto_ids:
+        return {}
+    orden = func.row_number().over(partition_by=ProjectRiskScore.project_id,
+                                   order_by=ProjectRiskScore.computed_at.desc()).label("orden")
+    sub = db.query(ProjectRiskScore.id.label("fila_id"), orden).filter(
+        ProjectRiskScore.project_id.in_(proyecto_ids)).subquery()
+    filas = db.query(ProjectRiskScore).join(sub, sub.c.fila_id == ProjectRiskScore.id).filter(sub.c.orden == 1).all()
+    return {f.project_id: f for f in filas}
+
+
 def de_fila(fila: ProjectRiskScore) -> dict:
     """La forma común a partir de una fila guardada."""
     prevision = None
@@ -129,3 +142,25 @@ def vigente(db: Session, proyecto, *, refrescar: bool = False, confirmar: bool =
     if confirmar:
         db.commit()
     return {**datos, "computed_at": datetime.now(timezone.utc).isoformat()[:16], "cached": False}
+
+
+def vigentes(db: Session, proyectos: list) -> dict:
+    """``{project_id: riesgo}`` de varios proyectos, igual que `vigente` uno a uno pero leyendo las filas recientes
+    en una consulta (PENDIENTE 79: la cartera hacía una por proyecto). Los que no tienen fila fresca se recalculan
+    con `vigente` (lo mismo que antes)."""
+    from app.services.cab_service.riesgo import _ajustes_de_riesgo
+    previas = ultimas(db, [p.id for p in proyectos])
+    minutos: dict = {}
+    salida = {}
+    for p in proyectos:
+        if p.organization_id not in minutos:
+            minutos[p.organization_id] = _ajustes_de_riesgo(db, p.organization_id).RISK_CACHE_MINUTES
+        previa = previas.get(p.id)
+        if fresca(previa, minutos[p.organization_id]) and previa.nivel:
+            salida[p.id] = de_fila(previa)
+            continue
+        try:
+            salida[p.id] = vigente(db, p)
+        except Exception as e:  # noqa: BLE001 - quien llama decide (la cartera cuenta el proyecto sin datos)
+            salida[p.id] = e
+    return salida

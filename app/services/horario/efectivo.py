@@ -166,6 +166,7 @@ class _Empresa:
     asignaciones: list
     oficinas: dict
     grupos: dict            # user_id -> [grupo_id]
+    tramos_de_jornadas: dict = field(default_factory=dict)  # (jornada_id, día de la semana) -> tramos
 
 
 def _empresa(db: Session, org: Optional[str]) -> _Empresa:
@@ -218,12 +219,19 @@ def _cargar_empresa(db: Session, org: Optional[str]) -> _Empresa:
     def _de_la_empresa(q, modelo):
         return q.filter(modelo.organization_id == org) if org and hasattr(modelo, "organization_id") else q
 
-    jornadas = {j.id: j for j in _de_la_empresa(db.query(JornadaLaboral), JornadaLaboral)
-                .filter(JornadaLaboral.activo.is_(True)).all()}
-    asignaciones = [a for a in _de_la_empresa(db.query(AsignacionDeJornada), AsignacionDeJornada).all()
-                    if a.jornada_id in jornadas]
+    from sqlalchemy.orm import lazyload
+    # PENDIENTE 79: las asignaciones de las jornadas activas y sus jornadas en UNA consulta (antes, tres: jornadas,
+    # su `asignaciones` en `selectin` y las asignaciones). Solo se usan las jornadas que tienen asignación.
+    q = db.query(AsignacionDeJornada, JornadaLaboral) \
+        .join(JornadaLaboral, JornadaLaboral.id == AsignacionDeJornada.jornada_id) \
+        .options(lazyload(JornadaLaboral.asignaciones)).filter(JornadaLaboral.activo.is_(True))
+    filas = _de_la_empresa(_de_la_empresa(q, AsignacionDeJornada), JornadaLaboral).all()
+    asignaciones = [a for a, _j in filas]
+    jornadas = {j.id: j for _a, j in filas}
+    # Los grupos solo sirven para las asignaciones de ámbito «grupo» (`_aplica`): sin ellas no se leen.
     grupos: dict = defaultdict(list)
-    for g in _de_la_empresa(db.query(ApprovalGroup), ApprovalGroup).all():
+    for g in (_de_la_empresa(db.query(ApprovalGroup), ApprovalGroup).all()
+              if any(a.ambito == "grupo" for a in asignaciones) else ()):
         for uid in _json(getattr(g, "member_ids", None), []) or []:
             grupos[uid].append(g.id)
     return _Empresa(org=org, dias_laborables=laborables, horas_por_dia=horas, inicio=inicio,
@@ -261,8 +269,35 @@ def jornada_que_aplica(asignaciones: list, u, grupos: list, d: date):
     candidatas = [a for a in asignaciones if _aplica(a, u, grupos) and _vigente(a, d)]
     if not candidatas:
         return None
-    return max(candidatas, key=lambda a: (a.prioridad or 0, ESPECIFICIDAD.get(a.ambito, 0),
-                                          1 if (a.desde or a.hasta) else 0, a.desde or date.min, str(a.id)))
+    return max(candidatas, key=_orden_de_jornada)
+
+
+def _orden_de_jornada(a) -> tuple:
+    """Prioridad, concreción, temporal, más reciente (el id desempata: nunca hay dos iguales)."""
+    return (a.prioridad or 0, ESPECIFICIDAD.get(a.ambito, 0), 1 if (a.desde or a.hasta) else 0, a.desde or date.min,
+            str(a.id))
+
+
+def _siempre_vigente(a) -> bool:
+    return not (a.recurrente_anual and a.desde and a.hasta) and not a.desde and not a.hasta
+
+
+def _selector_de_jornada(propias: list):
+    """`jornada_que_aplica` para una persona cuyas asignaciones (`propias`) ya se sabe que le aplican: la mejor de
+    las que valen siempre se calcula una vez y cada día solo se miran las que tienen fechas (PENDIENTE 79; mismo
+    resultado: el orden no tiene empates)."""
+    fijas = [a for a in propias if _siempre_vigente(a)]
+    con_fechas = [a for a in propias if not _siempre_vigente(a)]
+    mejor_fija = max(fijas, key=_orden_de_jornada) if fijas else None
+    claves = {id(a): _orden_de_jornada(a) for a in propias}
+
+    def elegir(d: date):
+        mejor = mejor_fija
+        for a in con_fechas:
+            if _vigente(a, d) and (mejor is None or claves[id(a)] > claves[id(mejor)]):
+                mejor = a
+        return mejor
+    return elegir
 
 
 def tramos_de_jornada(j, d: date) -> tuple[Tramo, ...]:
@@ -300,12 +335,22 @@ def _org_de(db: Session, usuarios: list) -> Optional[str]:
 
 def _festivos_de_la_empresa(db: Session, org: Optional[str], desde: date, hasta: date) -> dict:
     """{fecha: [festivos]} del rango (de la empresa `org` si la hay)."""
+    from app.core.memo_de_lectura import ambito, memo
     from app.models.settings import Holiday
-    fest_q = db.query(Holiday).filter(Holiday.date >= desde, Holiday.date <= hasta)
-    if org:
-        fest_q = fest_q.filter(Holiday.organization_id == org)
+
+    def cargar(d0: date, d1: date):
+        fest_q = db.query(Holiday).filter(Holiday.date >= d0, Holiday.date <= d1)
+        if org:
+            fest_q = fest_q.filter(Holiday.organization_id == org)
+        return fest_q.all()
+    amb = ambito(db, None, desde, hasta)
+    if amb is not None:  # PENDIENTE 79: los del ámbito una vez; cada rango los filtra
+        filas = [h for h in memo(db, ("festivos_de_la_empresa", org, amb), lambda: cargar(amb.desde, amb.hasta))
+                 if desde <= h.date <= hasta]
+    else:
+        filas = memo(db, ("festivos_de_la_empresa", org, desde, hasta), lambda: cargar(desde, hasta))
     festivos: dict = defaultdict(list)
-    for h in fest_q.all():
+    for h in filas:
         festivos[h.date].append(h)
     return festivos
 
@@ -334,14 +379,18 @@ def _poner_turno(dia: DiaEfectivo, tid: Optional[str], origen: str, emp: _Empres
     return sede
 
 
-def _poner_jornada(dia: DiaEfectivo, u, grupos: list, emp: _Empresa, horas_dia: float) -> None:
-    """Sin cuadrante: la jornada asignada que aplica o, si no hay, la de la empresa."""
+def _poner_jornada(dia: DiaEfectivo, u, grupos: list, emp: _Empresa, horas_dia: float, elegir=None) -> None:
+    """Sin cuadrante: la jornada asignada que aplica o, si no hay, la de la empresa. `elegir`: la asignación del día
+    para esta persona (`_selector_de_jornada`, PENDIENTE 79); sin él, `jornada_que_aplica` con todas."""
     d = dia.fecha
-    a = jornada_que_aplica(emp.asignaciones, u, grupos, d)
+    a = elegir(d) if elegir is not None else jornada_que_aplica(emp.asignaciones, u, grupos, d)
     if a is not None:
         j = emp.jornadas[a.jornada_id]
         dia.origen, dia.jornada_id = "jornada", j.id
-        dia.tramos = tramos_de_jornada(j, d)
+        clave = (j.id, d.isoweekday())  # PENDIENTE 79: el JSON de la semana se interpreta una vez por día de semana
+        if clave not in emp.tramos_de_jornadas:
+            emp.tramos_de_jornadas[clave] = tramos_de_jornada(j, d)
+        dia.tramos = emp.tramos_de_jornadas[clave]
         dia.pausa_minutos = int(j.pausa_minutos or 0) if dia.tramos else 0
     elif d.isoweekday() in emp.dias_laborables and horas_dia > 0:
         fin = min(emp.inicio + int(round(horas_dia * 60)), emp.inicio + tr.DIA)
@@ -354,6 +403,9 @@ def _horario_de_persona(u, emp: _Empresa, plan: dict, festivos: dict, contrato, 
     grupos = emp.grupos.get(u.id, [])
     horas_dia = _horas_por_dia(u, emp)
     sede = emp.oficinas.get(u.office_id) if u.office_id else None
+    # PENDIENTE 79: qué asignaciones de jornada le aplican no depende del día (`_aplica`); antes se miraban todas
+    # las de la empresa cada día (110 000 llamadas en la bandeja de ausencias).
+    elegir = _selector_de_jornada([a for a in emp.asignaciones if _aplica(a, u, grupos)])
     por_dia: dict[date, DiaEfectivo] = {}
     for d in dias(desde, hasta):
         dia = DiaEfectivo(fecha=d)
@@ -362,18 +414,48 @@ def _horario_de_persona(u, emp: _Empresa, plan: dict, festivos: dict, contrato, 
         if origen:
             oficina = _poner_turno(dia, tid, origen, emp, sede)
         else:
-            _poner_jornada(dia, u, grupos, emp, horas_dia)
-        dia.festivo = _festivo(festivos.get(d, []), oficina)
+            _poner_jornada(dia, u, grupos, emp, horas_dia, elegir)
+        del_dia = festivos.get(d)
+        dia.festivo = _festivo(del_dia, oficina) if del_dia else None
         dia.fuera_de_contrato = contrato is not None and not contrato.contiene(d)
         por_dia[d] = dia
     return por_dia
+
+
+def personas(db: Session, ids: list) -> dict:
+    """{id: User} de esas personas. PENDIENTE 79: dentro de un ámbito de lectura que las cubre, las del ámbito se
+    leen una vez (la bandeja pedía las mismas personas en cada horario)."""
+    from app.core.memo_de_lectura import ambito, memo
+    from app.models.user import User
+
+    def cargar(ids_) -> dict:
+        return {u.id: u for u in db.query(User).filter(User.id.in_(ids_)).all()} if ids_ else {}
+    amb = ambito(db, ids)
+    if amb is None:
+        return cargar(ids)
+    todas = memo(db, ("personas", amb), lambda: _del_mapa_o_cargar(db, sorted(amb.personas), cargar))
+    return {i: todas[i] for i in ids if i in todas}
+
+
+def _del_mapa_o_cargar(db: Session, ids: list, cargar) -> dict:
+    """Las personas que ya están en la sesión (sin caducar: p. ej., las que trajo la bandeja con sus ausencias) y
+    las demás en una consulta."""
+    from sqlalchemy import inspect
+    from sqlalchemy.orm.util import identity_key
+    from app.models.user import User
+    hallados = {}
+    for i in ids:
+        u = db.identity_map.get(identity_key(User, i))
+        if u is not None and not inspect(u).expired_attributes:
+            hallados[i] = u
+    faltan = [i for i in ids if i not in hallados]
+    return {**hallados, **cargar(faltan)} if faltan else hallados
 
 
 def horarios(db: Session, user_ids: Iterable[str], desde: date, hasta: date, *,
              estados_ausencia: Optional[tuple] = ("approved",), excluir_ausencia: Optional[str] = None,
              org: Optional[str] = None) -> dict[str, dict[date, DiaEfectivo]]:
     """{user_id: {fecha: DiaEfectivo}} de [desde, hasta]. `estados_ausencia=None`: sin ausencias."""
-    from app.models.user import User
     from app.services.ausencias import turnos as turnos_srv
     from app.services.externos.disponibilidad import ventanas
 
@@ -382,7 +464,7 @@ def horarios(db: Session, user_ids: Iterable[str], desde: date, hasta: date, *,
         return {}
     if (hasta - desde).days + 1 > MAX_DIAS:
         hasta = desde + timedelta(days=MAX_DIAS - 1)
-    usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(ids)).all()}
+    usuarios = personas(db, ids)
     emp = _empresa(db, org or _org_de(db, list(usuarios.values())))
     plan = turnos_srv.plan_crudo(db, desde, hasta, ids)
     festivos = _festivos_de_la_empresa(db, emp.org, desde, hasta)
@@ -479,8 +561,15 @@ def horas_por_persona(db: Session, user_ids: Iterable[str], desde: date, hasta: 
 def media_diaria(dias_persona: dict, defecto: float = 8.0) -> float:
     """Horas medias de un día de trabajo (teóricas, sin festivos ni fuera de
     contrato): la conversión días↔horas de esa persona."""
-    valores = [x.horas_teoricas for x in dias_persona.values()
-               if x.horas_teoricas > 0 and not x.es_festivo_no_trabajado and not x.fuera_de_contrato]
+    netas: dict = {}  # PENDIENTE 79: las horas de un día dependen solo de sus tramos y su pausa (se repiten)
+    valores = []
+    for x in dias_persona.values():
+        clave = (x.tramos, x.pausa_minutos)
+        h = netas.get(clave)
+        if h is None:
+            h = netas[clave] = x.horas_teoricas
+        if h > 0 and not x.es_festivo_no_trabajado and not x.fuera_de_contrato:
+            valores.append(h)
     return round(sum(valores) / len(valores), 4) if valores else defecto
 
 

@@ -70,12 +70,19 @@ class ProjectService(ServiceBase):
         if not project_ids:
             return {}
 
-        imp_rows = self.db.query(
-            Imputation.project_id,
-            func.sum(Imputation.hours).label("total_hours"),
-            func.sum(Imputation.cost_amount).label("total_cost"),
-            func.count(func.distinct(Imputation.user_id)).label("imp_team"),
-        ).filter(Imputation.project_id.in_(project_ids)).group_by(Imputation.project_id).all()
+        # PENDIENTE 79 (13-12-2026): con resumen al día, los meses cerrados salen del resumen mensual y solo lo de
+        # la frontera en adelante se suma en vivo (antes, toda la historia de los 200 proyectos en cada página).
+        from app.services.resumen_de_imputaciones import empresa_de_la_sesion, totales_de_proyectos
+        org_resumen = empresa_de_la_sesion(self.db)
+        if org_resumen is not None:
+            imp_rows = totales_de_proyectos(self.db, project_ids, org_resumen)
+        else:
+            imp_rows = self.db.query(
+                Imputation.project_id,
+                func.sum(Imputation.hours).label("total_hours"),
+                func.sum(Imputation.cost_amount).label("total_cost"),
+                func.count(func.distinct(Imputation.user_id)).label("imp_team"),
+            ).filter(Imputation.project_id.in_(project_ids)).group_by(Imputation.project_id).all()
         imp_by_project = {r.project_id: r for r in imp_rows}
 
         task_total_rows = self.db.query(

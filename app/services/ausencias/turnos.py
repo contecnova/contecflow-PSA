@@ -26,7 +26,7 @@ import uuid
 from datetime import date, time, timedelta
 from typing import Iterable, Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error as error_con_codigo
@@ -113,10 +113,14 @@ def turno_dict(t: Turno) -> dict:
 
 
 def turnos(db: Session, *, incluir_inactivos: bool = False) -> list[Turno]:
-    q = db.query(Turno)
-    if not incluir_inactivos:
-        q = q.filter(Turno.activo.is_(True))
-    return q.order_by(Turno.orden, Turno.hora_inicio, Turno.nombre).all()
+    from app.core.memo_de_lectura import memo
+
+    def cargar():
+        q = db.query(Turno)
+        if not incluir_inactivos:
+            q = q.filter(Turno.activo.is_(True))
+        return q.order_by(Turno.orden, Turno.hora_inicio, Turno.nombre).all()
+    return memo(db, ("turnos", incluir_inactivos), cargar)  # PENDIENTE 79: una vez por bandeja
 
 
 def turno(db: Session, turno_id: str) -> Turno:
@@ -200,8 +204,16 @@ def borrar_turno(db: Session, usuario, turno_id: str) -> dict:
 # ── Festivos ─────────────────────────────────────────────────────────────────
 
 def festivos(db: Session, desde: date, hasta: date) -> list:
+    from app.core.memo_de_lectura import ambito, memo
     from app.models.settings import Holiday
-    return db.query(Holiday).filter(Holiday.date >= desde, Holiday.date <= hasta).all()
+
+    def cargar(d0: date, d1: date):
+        return db.query(Holiday).filter(Holiday.date >= d0, Holiday.date <= d1).all()
+    amb = ambito(db, None, desde, hasta)
+    if amb is not None:  # PENDIENTE 79: los del ámbito una vez; cada rango los filtra
+        return [h for h in memo(db, ("festivos", amb), lambda: cargar(amb.desde, amb.hasta))
+                if desde <= h.date <= hasta]
+    return memo(db, ("festivos", desde, hasta), lambda: cargar(desde, hasta))
 
 
 def _festivo_para(festivos_del_dia: list, pais_de_oficina: Optional[str]) -> bool:
@@ -363,11 +375,18 @@ def asignar(db: Session, usuario, cambios: list[dict]) -> int:
 def _dias_de_rotacion(db: Session, desde: date, hasta: date, ids: Optional[set]):
     """(user_id, fecha, turno_id del ciclo o None) de cada día de [desde, hasta] en
     que una persona está en una rotación activa."""
-    q = db.query(MiembroDePatron, PatronDeTurnos).join(PatronDeTurnos, PatronDeTurnos.id == MiembroDePatron.patron_id) \
-        .filter(PatronDeTurnos.activo.is_(True), MiembroDePatron.desde <= hasta)
-    if ids is not None:
-        q = q.filter(MiembroDePatron.user_id.in_(ids))
-    for m, p in q.all():
+    def cargar(ids_: Optional[set], _desde: date, hasta_: date):
+        # PENDIENTE 79: sin precargar `PatronDeTurnos.miembros` (selectin): ya vienen las filas de los miembros.
+        q = db.query(MiembroDePatron, PatronDeTurnos) \
+            .join(PatronDeTurnos, PatronDeTurnos.id == MiembroDePatron.patron_id) \
+            .options(lazyload(PatronDeTurnos.miembros)) \
+            .filter(PatronDeTurnos.activo.is_(True), MiembroDePatron.desde <= hasta_)
+        if ids_ is not None:
+            q = q.filter(MiembroDePatron.user_id.in_(ids_))
+        return q.all()
+    filas = _del_ambito(db, "rotaciones", ids, desde, hasta, cargar,
+                        lambda f: f[0].desde <= hasta and (ids is None or f[0].user_id in ids))
+    for m, p in filas:
         if m.hasta and m.hasta < desde:
             continue
         ciclo = _json(p.ciclo, [])
@@ -379,11 +398,27 @@ def _dias_de_rotacion(db: Session, desde: date, hasta: date, ids: Optional[set])
 
 def _aplicar_cambios(db: Session, desde: date, hasta: date, ids: Optional[set], salida: dict) -> None:
     """Los cambios por día mandan sobre la rotación: origen `cambio`."""
-    q = db.query(AsignacionDeTurno).filter(AsignacionDeTurno.fecha >= desde, AsignacionDeTurno.fecha <= hasta)
-    if ids is not None:
-        q = q.filter(AsignacionDeTurno.user_id.in_(ids))
-    for a in q.all():
+    def cargar(ids_: Optional[set], desde_: date, hasta_: date):
+        q = db.query(AsignacionDeTurno).filter(AsignacionDeTurno.fecha >= desde_, AsignacionDeTurno.fecha <= hasta_)
+        if ids_ is not None:
+            q = q.filter(AsignacionDeTurno.user_id.in_(ids_))
+        return q.all()
+    for a in _del_ambito(db, "cambios_de_turno", ids, desde, hasta, cargar,
+                         lambda a: desde <= a.fecha <= hasta and (ids is None or a.user_id in ids)):
         salida[(a.user_id, a.fecha)] = (a.turno_id, "cambio")
+
+
+def _del_ambito(db: Session, nombre: str, ids: Optional[set], desde: date, hasta: date, cargar, es_mia) -> list:
+    """PENDIENTE 79: dentro de un ámbito de lectura (`memo_de_lectura.leyendo`) que cubre el rango, las filas de
+    todo el ámbito una vez (de sus personas o, si las pedidas no son suyas, de esas mismas) y `es_mia` filtra las de
+    esta llamada; fuera, `cargar(ids, desde, hasta)` como siempre."""
+    from app.core.memo_de_lectura import ambito, memo
+    amb = ambito(db, None, desde, hasta)
+    if amb is None:
+        return cargar(ids, desde, hasta)
+    grupo = amb.personas if ids is not None and set(ids) <= amb.personas else (
+        frozenset(ids) if ids is not None else None)
+    return [f for f in memo(db, (nombre, amb, grupo), lambda: cargar(grupo, amb.desde, amb.hasta)) if es_mia(f)]
 
 
 def _festivos_por_dia(db: Session, desde: date, hasta: date) -> dict:
@@ -441,6 +476,11 @@ def efectivo(db: Session, desde: date, hasta: date, user_ids: Optional[Iterable[
     return salida
 
 
+def _ambito_de(db: Session, user_id: str) -> bool:
+    from app.core.memo_de_lectura import ambito
+    return ambito(db, [user_id]) is not None
+
+
 def dias_que_cuentan(db: Session, user_id: str, inicio: date, fin: date, turno_id: Optional[str] = None) -> list[dict]:
     """Los días de una ausencia que cuentan, con su turno, su sede y su horario.
 
@@ -463,7 +503,10 @@ def dias_que_cuentan(db: Session, user_id: str, inicio: date, fin: date, turno_i
             por_dia.setdefault(h.date, []).append(h)
         oficinas = _oficinas(db)
     from app.models.user import User
-    sede = db.query(User.office_id).filter(User.id == user_id).scalar()
+    if _ambito_de(db, user_id) and (u := hor.personas(db, [user_id]).get(user_id)) is not None:
+        sede = u.office_id  # PENDIENTE 79: la persona ya leída en el ámbito (antes, una consulta por petición)
+    else:
+        sede = db.query(User.office_id).filter(User.id == user_id).scalar()
     salida: list[dict] = []
     for d in dias(inicio, fin):
         x = plan.get(d)

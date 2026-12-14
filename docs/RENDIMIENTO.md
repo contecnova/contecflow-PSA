@@ -290,3 +290,136 @@ es el tiempo de base de cada consulta (`pg_stat_statements`) y su plan. Una prim
   además las horas de **todas** las imputaciones del mes (11 662 filas) para un total.
 - **`GET /documents/carpetas`**: lee las 2 002 carpetas dos veces y los `carpeta_id` distintos de los documentos para
   pintar el árbol (en el límite: 167-303 ms).
+
+### Arreglo de las que se pasaban sin volumen (PENDIENTE 79, 13-12-2026)
+
+Medido con `datos_de_volumen.py presupuesto` sobre la demo ×10 (base propia, API en frío, sin caché común, 1 de
+calentamiento + 3; ms = mediana). Con `--estado` (fichero de credenciales propio) y un `--config` con otros puertos,
+varios agentes miden a la vez sin pisarse; con `--respuestas CARPETA` guarda el cuerpo de la última respuesta de cada
+GET: el JSON de las cinco ha salido **idéntico byte a byte** antes y después.
+
+| Petición | Antes | Después | Qué se hizo |
+|---|---:|---:|---|
+| `GET /timesheets/my` | 246 ms / 55 | 29 ms / 11 | `sync_timesheets_of_weeks` (`psa_flows.py`): las 8 hojas y las imputaciones del rango en dos lecturas; escribe y confirma solo si una hoja es nueva o cambia (el coste se compara a 2 decimales, como se guarda). La sincronización de una semana (enviar, imputar) no cambia. |
+| `GET /timesheets/pending` | 470 ms / 11 | 52 ms / 11 | Índice parcial `ix_timesheets_pendientes (organization_id, week_start, id) WHERE status = 'submitted'` (migración 370): de 290 ms y 525 240 bloques a 1,8 ms. |
+| `GET /absences/my/balances` | 225 ms / 43 | 101 ms / 29 | `saldos.todos` precarga las ausencias que cuentan y los movimientos de la persona (una consulta cada uno, no una por saldo y periodo) y toma el tipo que manda de la lista de tipos ya leída. |
+| `GET /predictions/portfolio-risk` | 393 ms / 158 | 59 ms / 12 | `riesgo_de_proyecto.vigentes`: la última fila de `project_risk_scores` de todos los proyectos en una consulta (`row_number`); los que no tienen fila fresca se recalculan con `vigente`, como antes. |
+| `GET /absences/inbox` | 4 917 ms / 818 | 2 029 ms / 349 | Ver abajo; el 14-12 bajó a **195-200 ms / 29** («Bandeja de ausencias en lote»). |
+
+`GET /absences/inbox` (16 filas: 5 con flujo y 11 sin él):
+
+- «¿Tiene flujo?» de las 146 ausencias pendientes en **una** consulta (antes `fuentes.estado` una a una: 146
+  consultas, 642 ms de base) y las ausencias de las solicitudes en otra; índice
+  `ix_approval_requests_entity_type_entity_id` (migración 370) para el estado de la solicitud de una entidad.
+- `reglas.contexto_de_bandeja`: lo que la bandeja enseña (compañeros ausentes, cobertura y saldo restantes, días para
+  el impacto en turnos) con el mismo cálculo que `contexto` (comparten `_restantes` y `_dias_de_la_ausencia`) pero sin
+  acumulados, tipos alrededor, grupos, documentos ni sede, que la bandeja no usa.
+- El idioma de quien mira, una vez (antes dos consultas por fila), y un cálculo de saldos compartido entre filas.
+- `app/core/memo_de_lectura.py`: dentro de `with leyendo(db)` (solo lectura) la lista de turnos, los festivos de un
+  rango y los externos de unas personas se leen una vez (`memo`); fuera, igual que siempre.
+- **Lo que queda** (medido): ~21 consultas por fila (horario efectivo y cuadrante de cada persona, solapes, saldo,
+  explicación, plazas) y ~1 s de Python: la media diaria de cada saldo calcula el horario de un año entero de cada
+  persona (`medias_diarias_de`, ~11 000 días). Probado en lote para todas las personas (`_personas`): 300 consultas
+  pero 300 ms más (calcula el año de todas para cada periodo). Bajar de 300 ms y 30 consultas pide un contexto por
+  lotes de todas las peticiones (horarios, cuadrante y saldos de todas las personas a la vez) o guardar la media
+  diaria por persona y periodo en la caché común con invalidación por tablas (jornadas, turnos, festivos,
+  asignaciones); resuelto el 14-12 con lo primero (abajo).
+
+#### Bandeja de ausencias en lote (PENDIENTE 79, 14-12-2026)
+
+Demo ×10, `datos_de_volumen.py presupuesto` (API en frío, sin caché común, rol con RLS, 1 de calentamiento + 5, tres
+pasadas; ms = mediana de cada pasada). Con `--respuestas`, el JSON de las tres sale **idéntico byte a byte**.
+
+| Petición | Antes | Después |
+|---|---:|---:|
+| `GET /absences/inbox` (16 filas, 15 personas) | 2 332 ms / 349 | 195 · 197 · 200 ms (máx. 242) / 29 |
+| `GET /absences/my/balances` | 125 ms / 29 | 85 · 68 · 75 ms / 26 |
+| `GET /absences/my` | 77 ms / 13 | 53 · 50 · 45 ms / 13 |
+
+De las 29 consultas, 9 son de autenticación y contexto (las de toda petición); las de la bandeja ya no dependen del
+número de filas (`tests/test_rendimiento_pendiente_79.py`: las mismas con 2 que con 6 peticiones).
+
+- **Ámbito de lectura** (`app/core/memo_de_lectura.py`: `declarar_ambito` dentro de `leyendo`). La bandeja declara
+  antes de calcular las personas de las peticiones y el rango de fechas que va a leer (sus días y los periodos de sus
+  saldos con los anteriores de los que arrastran: `saldos.rango_de_lectura`). Dentro, las lecturas por persona y rango
+  (`efectivo.personas`, festivos de `efectivo` y de `turnos`, rotaciones y cambios de turno de `turnos._del_ambito`,
+  externos de `disponibilidad.ventanas`) cargan una vez lo de todo el ámbito y filtran en memoria. Lo que cae fuera se
+  lee como siempre: el ámbito ahorra consultas, nunca cambia el resultado.
+- **Una consulta de ausencias para la bandeja** (`consultas._pendientes`): las de las solicitudes y las pendientes, cada
+  una con «tiene alguna solicitud `leave`» (`EXISTS` con la empresa explícita); y **otra** (`consultas._preparar_ambito`)
+  con las que cuentan para los saldos de esas personas en el rango y las de todos que solapan con alguna petición, con
+  su persona (`joinedload`) y sin precargar los requisitos documentales del tipo (`selectin` que no se usa: queda en
+  `lazyload`). Antes, una consulta de solapes y otra de compañeros por fila.
+- **Saldos de varias personas** (`saldos.precargar_personas`): ausencias, movimientos y fichas de vacaciones de todas en
+  una consulta cada una; la media diaria de cada persona y periodo por separado (`_media_de_una_persona`: en lote
+  calculaba el año de todas para cada periodo). Si un periodo cae fuera del rango precargado, se lee aparte.
+- **Explicación y plazas en lote** (`politicas.servicio.ultimas_evaluaciones`, con el mismo permiso que
+  `explicaciones`; `cupos.reservas_de_varias`).
+- **Motor de aprobaciones**: `get_pending_for_user(db, usuario, "leave")` filtra el tipo en la consulta (antes leía
+  las 1 108 solicitudes pendientes de la demo ×10, con decisiones y pasos, para quedarse con 141).
+- **Horario efectivo** (para todos sus usuarios): las asignaciones de jornada que aplican a la persona se filtran una
+  vez por persona y la mejor de las permanentes se calcula una vez (antes, `_aplica` 110 000 veces por bandeja); los
+  tramos de cada jornada y día de la semana, una vez; jornadas y asignaciones en una consulta (antes tres, con el
+  `selectin`); los grupos aprobadores solo si alguna asignación es por grupo. La media diaria reutiliza las horas de
+  los días con los mismos tramos.
+- **Descartado**: la caché común de la media diaria no ayuda a la medida en frío (la que cuenta: la primera persona que
+  abre la pantalla) y añade invalidación por cinco tablas; la paginación cambiaría lo que ve quien aprueba (la bandeja
+  se ordena entera por fecha). No hace falta índice nuevo: las consultas que quedan van por índice (la más lenta, las
+  ausencias de la bandeja, 13 ms de base).
+- Queda: el tiempo depende de la carga de la máquina (en la misma sesión, 154-306 ms con el mismo código); la parte
+  fija es el motor de aprobaciones (las 141 solicitudes `leave` pendientes con su rama, ~40 ms) y el horario de un año
+  de cada persona para su media diaria (~30-40 ms).
+
+### Resumen mensual de imputaciones: panel y lista de proyectos (PENDIENTE 79, pieza 2, 13/14-12-2026)
+
+Las tres peticiones que crecían con los años (arriba, «No escalan con los años», 1 y 2) leen ahora los meses cerrados
+de un resumen mensual y suman en vivo solo el mes en curso. Medido con la API real (rol con RLS, sin caché común,
+`VIGIA_BUCLE_ACTIVO=0`, base propia), 1 de calentamiento + 4-6; ms = rango de las calientes, consultas = las de la
+petición entera (incluidas las ~13 de autenticación y contexto que toda petición hace).
+
+| Petición | ×1 antes | ×1 después | ×10 antes | ×10 después |
+|---|---:|---:|---:|---:|
+| `GET /dashboard/kpis` | 549 ms / 41 | 355-409 ms / 29 | 4 191 ms / 41 | 262-307 ms / 29 |
+| `GET /dashboard/projects-health` | 417 ms / 39 | 253-311 ms / 29 | 2 923 ms / 39 | 207-272 ms / 29 |
+| `GET /projects?page_size=200` | 188 ms / 16 | 141-190 ms / 17 | 1 494 ms / 16 | 144-165 ms / 17 |
+
+×10 = 3 293 220 imputaciones y 1 611 780 tipos de cambio (base de 4,4 GB). La primera petición tras arrancar hace 2
+consultas más (31). **JSON**: a ×10, las tres respuestas comparadas campo a campo con las de antes del cambio (mismo
+día): 0 diferencias. A ×1, con `RESUMEN_IMPUTACIONES_ACTIVO=0` (en vivo) frente a `1` el mismo día: 0 diferencias.
+`kpis` a ×1 sigue algo por encima de 300 ms en este equipo (cargado con otras pruebas): no es volumen (a ×10 da lo
+mismo o menos); el resto es Python de la petición y la parte en vivo del mes.
+
+Qué se hizo:
+
+- **Tablas** (migración `371_resumen_mensual_de_imputaciones`): `resumen_imputaciones_mes` (empresa, proyecto, persona,
+  tarea y mes: horas, coste bruto, nº de imputaciones, también de las inactivas para la lista, y el coste ya
+  convertido a la moneda de la empresa con su pareja de monedas), `resumen_imputaciones_total` (el acumulado de todos
+  los meses cerrados por proyecto, persona y tarea: lo que se lee, unas 16 000 filas a ×10 en lugar de 400 000) y
+  `resumen_imputaciones_estado` (la **frontera** de cada empresa: el primer mes que no está en el resumen). Índice
+  `ix_imputaciones_proyecto_fecha (project_id, date)` para la parte en vivo (43 → 3 ms).
+- **Lectura** (`app/services/resumen_de_imputaciones.py`): acumulado + imputaciones desde la frontera, en la misma
+  consulta. La frontera se lee una vez por petición y se pasa como **valor**, no como subconsulta: con subconsulta
+  PostgreSQL no estima las filas del mes y elegía planes de 375 ms (con valor, 20 ms).
+- **Mantenimiento**: (1) al guardar (`app/db/resumen_de_imputaciones.py`, `after_flush`): una imputación de un mes
+  cerrado rehace su mes y el acumulado de su proyecto y persona; las del mes en curso no cuestan nada. Un tipo de
+  cambio con fecha anterior al mes en curso marca para reconvertir lo que convierte con esas monedas desde esa fecha
+  (también la carga en bloque del histórico del BCE, `cargar_historico_bce`); lo no convertido se calcula en vivo hasta
+  que se reconvierte, así la cifra nunca cambia. (2) Tarea `resumen_imputaciones_actualizar` del worker (02:45):
+  avanza la frontera hasta el mes en curso y reconvierte lo marcado (a ×10: 2,8 s si está al día). (3)
+  `python -m app.services.resumen_de_imputaciones actualizar|reconstruir [--empresa ID]`: `setup` lo lanza tras sembrar
+  la demo y el servicio `migrate` tras migrar (si falla, avisa y sigue); `reconstruir` rehace todo (×10: ~40 s;
+  ×1: 7 s).
+- **Tipos de cambio** (`TablaDeTipos(desde=...)`): con resumen solo hace falta convertir desde la frontera, así que se
+  cargan los tipos desde ahí más el último anterior de cada par (`LATERAL ... LIMIT 1` por par en PostgreSQL), no la
+  serie entera (1,6 M filas a ×10); si luego se pide una fecha anterior, la tabla se amplía sola.
+- **Menos consultas**: los KPIs (personas, sobrecargadas, horas de la semana, tareas abiertas/bloqueadas/vencidas y
+  eficiencia) en una sola consulta; tareas, tareas hechas y alertas de la salud en una; los gastos conciliados con ALM
+  como subconsulta de los gastos; el coste de ALM del margen sin buscar cliente, departamento ni centro de coste
+  (`alm_costes.lineas(solo_importes=True)`), que no cambian el importe.
+- Interruptor `RESUMEN_IMPUTACIONES_ACTIVO` (False = todo en vivo, como antes). Tests:
+  `tests/test_resumen_de_imputaciones.py` (en vivo = resumen, también tras tocar un mes cerrado y un tipo antiguo;
+  reconstruir idempotente; la orden de setup dos veces).
+
+Lo que **sigue creciendo** con los años en estas peticiones (no multiplicado por la prueba de volumen): gastos,
+subcontrata y estados de proveedor (`costes_de_proyecto.partidas_externas`) se leen de toda la historia; con 20 años de
+gastos reales harán falta su propio resumen (pieza «gasto por partida» de la propuesta).

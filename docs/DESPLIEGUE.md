@@ -104,8 +104,10 @@ base ya está en marcha y la copia falla, se para), `docker compose --profile ap
 up -d` comprobando que `migrate` sale con 0, y `GET /health` a través de nginx.
 
 A mano: `docker compose --profile app up -d`. El servicio `migrate` ejecuta
-`python -m alembic upgrade head && python -m app.db.rls`, y `api`, `worker` y
-`beat` esperan a que termine bien.
+`python scripts/migrar.py && python -m app.db.rls` y después
+`python -m app.services.resumen_de_imputaciones actualizar` (PENDIENTE 79: el resumen mensual de imputaciones,
+incremental; si falla solo avisa, el worker lo rehace a las 02:45), y `api`, `worker` y `beat` esperan a que termine
+bien.
 
 ### A.5 Primer administrador
 
@@ -352,6 +354,11 @@ Con compose las aplica el servicio `migrate` (`alembic upgrade head` y después
 `python -m app.db.rls`). Fuera de compose, lanza esos mismos dos comandos con el
 dueño del esquema (`DATABASE_MIGRATIONS_URL`, o `DATABASE_URL` si no está).
 `setup.sh` y `setup.bat` lo hacen con `scripts/migrar.py` (vía `scripts/preparar_local.py base`).
+
+Resumen mensual de imputaciones (PENDIENTE 79, migración 371): tras migrar y tras sembrar la demo, `setup` (y el
+servicio `migrate`) lanzan `python -m app.services.resumen_de_imputaciones actualizar`, que solo rehace lo que falta y
+no falla si ya existe. Para rehacerlo entero (p. ej. tras cargar datos a mano en la base):
+`python -m app.services.resumen_de_imputaciones reconstruir [--empresa ID]` (demo ×10, 3,3 M imputaciones: ~40 s).
 
 | Revisión | Qué hace | ¿Lenta o con bloqueos en PostgreSQL? |
 |---|---|---|

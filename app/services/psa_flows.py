@@ -214,6 +214,64 @@ def sync_timesheet_from_imputations_flow(db: Session, user_id: str, week_start: 
     return ts
 
 
+def _aplicar_totales(ts: Timesheet, total, billable, cost, has_pending: bool) -> bool:
+    """Lo mismo que hace `sync_timesheet_from_imputations_flow` con una hoja que ya existe; True si cambia algo
+    (si no, no toca el objeto: nada que escribir)."""
+    previous = (ts.total_hours or 0, ts.billable_hours or 0, ts.total_cost or 0)
+    # El coste se guarda con 2 decimales (`Money`): comparado sin redondear, una suma con decimales binarios
+    # escribiría en cada lectura.
+    cambia = (ts.total_hours, ts.billable_hours) != (total, billable) or \
+        ts.total_cost is None or round(ts.total_cost, 2) != round(cost, 2)
+    totals_changed = any(round(old, 2) != round(new, 2) for old, new in zip(previous, (total, billable, cost)))
+    reabrir = ts.status == TimesheetStatus.approved and (has_pending or totals_changed)
+    if cambia:
+        ts.total_hours, ts.billable_hours, ts.total_cost = total, billable, cost
+    if reabrir:
+        ts.status = TimesheetStatus.draft
+        ts.submitted_at = ts.reviewed_by = ts.reviewed_at = ts.review_notes = None
+        ts.review_notes_key = ts.review_notes_params = None
+    return cambia or reabrir
+
+
+def sync_timesheets_of_weeks(db: Session, user_id: str, week_starts: list[date]) -> list[Timesheet]:
+    """Varias semanas de una persona de una vez, con el mismo resultado que `sync_timesheet_from_imputations_flow`
+    semana a semana (PENDIENTE 79: `GET /timesheets/my` hacía ~7 consultas y un `commit` por semana aunque no
+    cambiara nada). Dos lecturas (las hojas y las imputaciones de todo el rango) y solo escribe si alguna hoja es
+    nueva o cambia; si no, no hay `commit`."""
+    if not week_starts:
+        return []
+    hojas = {ts.week_start: ts for ts in db.query(Timesheet).filter(
+        Timesheet.user_id == user_id, Timesheet.week_start.in_(week_starts)).all()}
+    por_semana: dict = {ws: [] for ws in week_starts}
+    for fila in db.query(Imputation.date, Imputation.hours, Imputation.is_billable, Imputation.cost_amount,
+                         Imputation.is_approved).filter(
+            Imputation.user_id == user_id, Imputation.date >= min(week_starts),
+            Imputation.date <= max(week_starts) + timedelta(days=6), Imputation.is_active == True).all():  # noqa: E712
+        ws = fila.date - timedelta(days=fila.date.weekday())
+        if ws in por_semana:
+            por_semana[ws].append(fila)
+    cambiadas = []
+    for ws in week_starts:
+        imps = por_semana[ws]
+        total = sum(i.hours for i in imps)
+        billable = sum(i.hours for i in imps if i.is_billable)
+        cost = sum(i.cost_amount or 0 for i in imps)
+        ts = hojas.get(ws)
+        if ts is None:
+            ts = Timesheet(user_id=user_id, week_start=ws, week_end=ws + timedelta(days=6), total_hours=total,
+                           billable_hours=billable, total_cost=cost)
+            db.add(ts)
+            hojas[ws] = ts
+            cambiadas.append(ts)
+        elif _aplicar_totales(ts, total, billable, cost, any(not i.is_approved for i in imps)):
+            cambiadas.append(ts)
+    if cambiadas:
+        db.commit()
+        for ts in cambiadas:
+            db.refresh(ts)
+    return [hojas[ws] for ws in week_starts]
+
+
 def submit_timesheet_flow(db: Session, user_id: str, week_start: date) -> Timesheet:
     ts = sync_timesheet_from_imputations_flow(db, user_id, week_start)
     if ts.status not in [TimesheetStatus.draft, TimesheetStatus.rejected]:

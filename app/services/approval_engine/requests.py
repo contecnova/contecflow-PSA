@@ -422,8 +422,11 @@ def _precarga_de_la_bandeja(db: Session, pending: list, pasos: list) -> dict:
             "grupos": grupos}
 
 
-def get_pending_for_user(db: Session, current_user: User) -> list:
-    """Return all pending ApprovalRequests where the current user is the step approver."""
+def get_pending_for_user(db: Session, current_user: User, entity_type: Optional[str] = None) -> list:
+    """Return all pending ApprovalRequests where the current user is the step approver.
+
+    `entity_type` (PENDIENTE 79): solo las de ese tipo, filtradas en la consulta (la bandeja de ausencias leía las
+    1.108 pendientes de la demo ×10 con sus decisiones y pasos para quedarse con las `leave`)."""
 
     pending_q = db.query(ApprovalRequest).filter(
         ApprovalRequest.status == "pending"
@@ -431,6 +434,8 @@ def get_pending_for_user(db: Session, current_user: User) -> list:
         joinedload(ApprovalRequest.requester),
         joinedload(ApprovalRequest.decisions),
     )
+    if entity_type:
+        pending_q = pending_q.filter(ApprovalRequest.entity_type == entity_type)
     pending = scope_request_query(pending_q, db, current_user).all()
     if not pending:
         return []

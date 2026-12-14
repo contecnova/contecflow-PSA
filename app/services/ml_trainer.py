@@ -431,10 +431,13 @@ def portfolio_risk_summary(db: Session, organization_id: str,
 
     # D-32 (01-12-2026): la previsión sale de la fuente única del riesgo de proyecto
     # (`riesgo_de_proyecto.vigente`, la misma fila que la pestaña de señales), no de un cálculo aparte.
-    from app.services.riesgo_de_proyecto import vigente
+    from app.services.riesgo_de_proyecto import vigentes
+    riesgos = vigentes(db, active_projects)  # PENDIENTE 79: las filas recientes en una consulta, no una por proyecto
     for proj in active_projects:
         try:
-            riesgo = vigente(db, proj)
+            riesgo = riesgos[proj.id]
+            if isinstance(riesgo, Exception):
+                raise riesgo
             prevision = riesgo.get("prevision") or {}
             if not prevision.get("nivel"):
                 # Sin tareas o fuera de ambito: antes contaba como «riesgo bajo».

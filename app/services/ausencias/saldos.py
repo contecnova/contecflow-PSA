@@ -152,7 +152,9 @@ def gobernante(db: Session, tipo: TipoDeAusencia, cache: Optional[dict] = None) 
         return tipo
     if cache is not None and "_gobernante_vacaciones" in cache:
         return cache["_gobernante_vacaciones"] or tipo
-    otro = db.query(TipoDeAusencia).filter(TipoDeAusencia.saldo == "vacaciones",
+    from sqlalchemy.orm import lazyload
+    otro = db.query(TipoDeAusencia).options(lazyload(TipoDeAusencia.requisitos)).filter(
+                                           TipoDeAusencia.saldo == "vacaciones",
                                            TipoDeAusencia.descuenta_saldo.is_(True),
                                            TipoDeAusencia.activo.is_(True)) \
         .order_by(TipoDeAusencia.orden, TipoDeAusencia.nombre).first()
@@ -207,8 +209,90 @@ def _en_lote(cache: Optional[dict], clave: tuple, user_id: str, cargar) -> list:
     return cache[clave].get(user_id, [])
 
 
+def _del_saldo(a: Absence, tipo: TipoDeAusencia) -> bool:
+    """`_filtro_del_saldo` en Python (para las filas ya precargadas de una persona)."""
+    if tipo.saldo == "vacaciones":
+        t = a.absence_type
+        return (t is not None and t.saldo == "vacaciones") or (a.absence_type_id is None and a.type == "vacation")
+    return a.absence_type_id == tipo.id
+
+
+def _precargadas(cache: Optional[dict], user_id: str, clave: str, rango: Optional[tuple] = None) -> Optional[list]:
+    """PENDIENTE 79: las filas de `clave` precargadas para esta persona por `todos` o, para varias, por
+    `precargar_personas` (None si no las hay o si no cubren `rango`, el (desde, hasta) que se va a filtrar)."""
+    p = (cache or {}).get("_precarga")
+    if p and p["user_id"] == user_id:
+        return p[clave]
+    varias = (cache or {}).get("_precarga_de_personas")
+    if varias and user_id in varias["personas"]:
+        cubre = varias.get("rangos", {}).get(clave)
+        if cubre is not None and (rango is None or rango[0] < cubre[0] or rango[1] > cubre[1]):
+            return None
+        return varias[clave].get(user_id, [])
+    return None
+
+
+def precargar_personas(db: Session, user_ids, cache: dict, anios=(), ausencias: Optional[list] = None,
+                       rango_de_ausencias: Optional[tuple] = None) -> None:
+    """PENDIENTE 79 (la bandeja): lo que `_precarga` lee de una persona, de varias en dos consultas, y el cálculo
+    de saldos en modo «varias personas» (`_personas`: las fichas de vacaciones de todas en una consulta) pero con
+    la media diaria de cada una por separado (`_media_de_una_persona`: en lote calculaba el horario de un año de
+    todas para cada periodo; medido, 300 ms más). `anios`: los de las fichas de vacaciones que se leerán (todas
+    en una consulta, no una por año). `ausencias`: las que cuentan de esas personas si quien llama ya las leyó;
+    con `rango_de_ausencias` (desde, hasta), solo las que empiezan en él (un saldo de otro periodo las lee aparte)."""
+    from sqlalchemy.orm import defaultload
+    from app.models.advanced_config import UserVacationBalance
+    from app.models.horario import MovimientoDeSaldo
+    ids = sorted({u for u in user_ids if u})
+    if not ids:
+        return
+    por_persona: dict = {}
+    if ausencias is None:
+        ausencias = db.query(Absence).options(defaultload(Absence.absence_type).lazyload(
+            TipoDeAusencia.requisitos)).filter(Absence.user_id.in_(ids), Absence.is_active.is_(True),
+                                               Absence.status.in_(CUENTAN)).all()
+    for a in ausencias:
+        por_persona.setdefault(a.user_id, []).append(a)
+    movimientos: dict = {}
+    for m in db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.user_id.in_(ids)).all():
+        movimientos.setdefault(m.user_id, []).append(m)
+    cache["_precarga_de_personas"] = {"personas": set(ids), "ausencias": por_persona, "movimientos": movimientos,
+                                      "rangos": {"ausencias": rango_de_ausencias} if rango_de_ausencias else {}}
+    anios = sorted(set(anios))
+    if anios:  # con el formato de `_en_lote` (clave `("_fichas", año)`): `derecho` ya no consulta
+        fichas: dict = {("_fichas", y): {} for y in anios}
+        for f in db.query(UserVacationBalance).filter(UserVacationBalance.user_id.in_(ids),
+                                                      UserVacationBalance.year.in_(anios)).all():
+            fichas[("_fichas", f.year)].setdefault(f.user_id, []).append(f)
+        cache.update(fichas)
+    cache["_personas"] = ids
+    cache["_media_de_una_persona"] = True
+
+
+def rango_de_lectura(db: Session, tipo: Optional[TipoDeAusencia], fecha: date, cache: dict) -> Optional[tuple]:
+    """(desde, hasta) del horario que `saldo` leerá para `tipo` en `fecha`: su periodo (la media diaria) y los
+    anteriores de los que puede arrastrar. Para declarar el ámbito de lectura (`memo_de_lectura`); si se queda
+    corto, lo de fuera se lee como siempre."""
+    from app.services.settings_service import get_runtime_int
+    if tipo is None or not tipo.descuenta_saldo or tipo.saldo not in SALDOS:
+        return None
+    cfg = gobernante(db, tipo, cache)
+    desde, hasta, _ = periodo(cfg, fecha)
+    if (cfg.periodo_saldo or "anual") == "sin_periodo":
+        d0 = max(desde, timeutil.today() - timedelta(days=366))
+        return d0, min(hasta, d0 + timedelta(days=365))
+    tope = int(get_runtime_int(db, "ABSENCE_BALANCE_CARRY_PERIODS", (db.info or {}).get("organization_id")) or 0) \
+        if (cfg.arrastre_max or 0) > 0 else 0
+    for _ in range(tope):
+        desde, _h, _e = periodo(cfg, desde - timedelta(days=1))
+    return desde, hasta
+
+
 def _ausencias(db: Session, user_id: str, tipo: TipoDeAusencia, desde: date, hasta: date,
                excluir: Optional[str], cache: Optional[dict] = None) -> list[Absence]:
+    todas = _precargadas(cache, user_id, "ausencias", (desde, hasta))
+    if todas is not None:
+        return [a for a in todas if desde <= a.start_date <= hasta and a.id != excluir and _del_saldo(a, tipo)]
     def cargar(ids):
         q = db.query(Absence).outerjoin(TipoDeAusencia, TipoDeAusencia.id == Absence.absence_type_id).filter(
             Absence.user_id.in_(ids), Absence.is_active.is_(True), Absence.status.in_(CUENTAN),
@@ -298,7 +382,7 @@ def _media(db: Session, user_id: str, desde: date, hasta: date, cache: dict) -> 
         from app.services.horario import efectivo as hor
         d0 = max(desde, timeutil.today() - timedelta(days=366)) if desde == INICIO_SIN_PERIODO else desde
         d1 = min(hasta, d0 + timedelta(days=365))
-        personas = cache.get("_personas") or [user_id]
+        personas = [user_id] if cache.get("_media_de_una_persona") else (cache.get("_personas") or [user_id])
         if user_id not in personas:
             personas = [*personas, user_id]
         for uid, media in hor.medias_diarias_de(db, personas, d0, d1).items():
@@ -312,9 +396,13 @@ def _sumar_movimientos(db: Session, user_id: str, clave: str, rango: tuple[date,
     son lotes y los negativos consumos. Devuelve su neto."""
     from app.models.horario import MovimientoDeSaldo
     desde, hasta = rango
-    movs = _en_lote(cache, ("_movimientos", clave, desde, hasta), user_id, lambda ids: db.query(MovimientoDeSaldo).filter(
-        MovimientoDeSaldo.user_id.in_(ids), MovimientoDeSaldo.saldo_clave == clave,
-        MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta).all())
+    precargados = _precargadas(cache, user_id, "movimientos")
+    if precargados is not None:
+        movs = [m for m in precargados if m.saldo_clave == clave and desde <= m.fecha <= hasta]
+    else:
+        movs = _en_lote(cache, ("_movimientos", clave, desde, hasta), user_id, lambda ids: db.query(
+            MovimientoDeSaldo).filter(MovimientoDeSaldo.user_id.in_(ids), MovimientoDeSaldo.saldo_clave == clave,
+                                      MovimientoDeSaldo.fecha >= desde, MovimientoDeSaldo.fecha <= hasta).all())
     neto = 0.0
     for m in movs:
         cant = float(m.cantidad or 0)
@@ -416,14 +504,16 @@ def saldo(db: Session, user_id: str, tipo: TipoDeAusencia, fecha: Optional[date]
     }
 
 
-def de_tipo(db: Session, user_id: str, ref, tipo: Optional[TipoDeAusencia], excluir: Optional[str] = None) -> Optional[dict]:
-    """El saldo de un tipo; `ref` es una fecha (o un año, compatibilidad: su 1 de enero o hoy)."""
+def de_tipo(db: Session, user_id: str, ref, tipo: Optional[TipoDeAusencia], excluir: Optional[str] = None,
+            *, _cache: Optional[dict] = None) -> Optional[dict]:
+    """El saldo de un tipo; `ref` es una fecha (o un año, compatibilidad: su 1 de enero o hoy). `_cache`: el de un
+    cálculo de varias personas (la bandeja, PENDIENTE 79), como en `todos`."""
     if tipo is None or not tipo.descuenta_saldo:
         return None
     if isinstance(ref, int):
         hoy = timeutil.today()
         ref = hoy if hoy.year == ref else date(ref, 1, 1)
-    return saldo(db, user_id, tipo, ref, excluir)
+    return saldo(db, user_id, tipo, ref, excluir, _cache=_cache)
 
 
 def vacaciones(db: Session, user_id: str, year: int, excluir: Optional[str] = None) -> dict:
@@ -436,6 +526,17 @@ def vacaciones(db: Session, user_id: str, year: int, excluir: Optional[str] = No
     return de_tipo(db, user_id, year, tipo, excluir)
 
 
+def _precarga(db: Session, user_id: str) -> dict:
+    """PENDIENTE 79 (rendimiento): las ausencias que cuentan y los movimientos de saldo de UNA persona, de una vez;
+    cada saldo (y su arrastre del periodo anterior) filtra lo suyo en memoria. Antes, dos consultas por saldo y
+    periodo (43 en «Mis saldos»)."""
+    from app.models.horario import MovimientoDeSaldo
+    return {"user_id": user_id,
+            "ausencias": db.query(Absence).filter(Absence.user_id == user_id, Absence.is_active.is_(True),
+                                                  Absence.status.in_(CUENTAN)).all(),
+            "movimientos": db.query(MovimientoDeSaldo).filter(MovimientoDeSaldo.user_id == user_id).all()}
+
+
 def todos(db: Session, user_id: str, ref=None, *, _cache: Optional[dict] = None) -> list[dict]:
     """Todos los saldos de una persona: el de vacaciones y uno por tipo con saldo propio o bolsa.
 
@@ -446,6 +547,11 @@ def todos(db: Session, user_id: str, ref=None, *, _cache: Optional[dict] = None)
     cache: dict = _cache if _cache is not None else {}
     if "_tipos" not in cache:
         cache["_tipos"] = catalogo.tipos(db)
+    if "_gobernante_vacaciones" not in cache:  # la misma consulta que `gobernante`: los tipos activos por orden
+        cache["_gobernante_vacaciones"] = next(
+            (t for t in cache["_tipos"] if t.saldo == "vacaciones" and t.descuenta_saldo), None)
+    if not cache.get("_personas") and "_precarga" not in cache:
+        cache["_precarga"] = _precarga(db, user_id)
     tipos = cache["_tipos"]
     salida = []
     vac = [t for t in tipos if t.descuenta_saldo and t.saldo == "vacaciones"]

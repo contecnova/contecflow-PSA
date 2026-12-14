@@ -846,7 +846,7 @@ def _pedir(cliente, registro: _Registro, url: str) -> dict:
     if not linea:
         return {"estado": estado_http, "ms": None, "consultas": None, "cliente_ms": cliente_ms}
     return {"estado": linea[0], "ms": linea[1], "consultas": linea[2], "cliente_ms": cliente_ms,
-            "bytes": len(r.content)}
+            "bytes": len(r.content), "_cuerpo": r.content}
 
 
 def _diagnosticar(estado: dict, cliente, registro: _Registro, url: str, desde_ms: int, planes) -> dict:
@@ -926,6 +926,10 @@ def medir_presupuesto(cfg: dict, estado: dict, args) -> dict:
                       "consultas": max((v.get("consultas") or 0) for v in veces) if ms else None,
                       "bytes": veces[-1].get("bytes"), "presupuesto": presupuesto}
             medida["motivos"] = evaluar(medida, presupuesto)
+            if args.respuestas and veces[-1].get("_cuerpo") is not None:  # para comparar el JSON antes y después
+                Path(args.respuestas).mkdir(parents=True, exist_ok=True)
+                nombre = re.sub(r"[^A-Za-z0-9]+", "_", plantilla.split("/api/v1/", 1)[-1]).strip("_")[:120]
+                (Path(args.respuestas) / f"{nombre}.json").write_bytes(veces[-1]["_cuerpo"])
             if medida["motivos"] and medida["estado"] and medida["estado"] < 400 and not args.sin_explicar:
                 medida["diagnostico"] = _diagnosticar(estado, cliente, registro, url, e["explicar_desde_ms"], planes)
             medidas.append(medida)
@@ -996,6 +1000,9 @@ def demo(args) -> int:
         if hasattr(flujo, "reconfigure"):
             flujo.reconfigure(encoding="utf-8", errors="replace")
     cfg = cargar_config(Path(args.config))
+    if args.estado:  # varios agentes a la vez: cada uno con su fichero de credenciales (y su --config de puertos)
+        global ESTADO
+        ESTADO = Path(args.estado)
     Path(args.registro_api).parent.mkdir(parents=True, exist_ok=True)
     if args.orden == "limpiar":
         limpiar_contenedores(cfg)
@@ -1043,6 +1050,8 @@ def main(argv=None) -> int:
         d.add_argument("--salida", default="", help="informe JSON")
         d.add_argument("--planes", help="fichero con los planes (auto_explain) de las que fallan")
         d.add_argument("--registro-api", default=str(RAIZ / "logs" / "volumen_demo_api.log"))
+        d.add_argument("--respuestas", default="", help="carpeta donde guardar el cuerpo de la última respuesta")
+        d.add_argument("--estado", default="", help="fichero con las credenciales de la base (por defecto en logs/)")
         d.add_argument("--conservar", action="store_true", help="con `demo`, no borrar los contenedores al acabar")
     args = p.parse_args(argv)
     if args.orden in ("demo", "preparar", "presupuesto", "limpiar"):

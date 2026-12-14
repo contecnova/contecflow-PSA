@@ -611,10 +611,33 @@ def explicaciones(db: Session, usuario, dominio_clave: str, entidad_id: str) -> 
                                                   EvaluacionDePolitica.entidad_id == str(entidad_id)) \
         .order_by(EvaluacionDePolitica.created_at.desc()).limit(20).all()
     return {"dominio": dominio.clave, "entidad_id": entidad_id, "resumen": dominio.resumen(entidad),
-            "evaluaciones": [{"id": f.id, "momento": f.momento, "decision": f.decision,
-                              "resultado": _load(f.resultado, {}), "explicacion": _load(f.explicacion, {}),
-                              "solicitud_id": f.solicitud_id,
-                              "created_at": f.created_at.isoformat() if f.created_at else None} for f in filas]}
+            "evaluaciones": [_evaluacion_dict(f) for f in filas]}
+
+
+def _evaluacion_dict(f: EvaluacionDePolitica) -> dict:
+    return {"id": f.id, "momento": f.momento, "decision": f.decision,
+            "resultado": _load(f.resultado, {}), "explicacion": _load(f.explicacion, {}),
+            "solicitud_id": f.solicitud_id, "created_at": f.created_at.isoformat() if f.created_at else None}
+
+
+def ultimas_evaluaciones(db: Session, usuario, dominio_clave: str, entidades: list) -> dict:
+    """{id: la evaluación más reciente (la primera de `explicaciones`) o None} de varias entidades YA cargadas,
+    con el mismo permiso que `explicaciones` (sin él, None). Una consulta para todas (la bandeja de ausencias,
+    PENDIENTE 79; antes, dos por fila)."""
+    dominio = catalogo.dominio(dominio_clave)
+    rol = getattr(usuario.role, "value", usuario.role)
+    ve = [e for e in entidades if usuario.is_superadmin or rol == "admin" or dominio.propietario(e) == usuario.id
+          or _es_aprobador(db, usuario, dominio, e.id)]
+    salida: dict = {e.id: None for e in entidades}
+    if not ve:
+        return salida
+    for f in db.query(EvaluacionDePolitica).filter(
+            EvaluacionDePolitica.dominio == dominio.clave,
+            EvaluacionDePolitica.entidad_id.in_([str(e.id) for e in ve])) \
+            .order_by(EvaluacionDePolitica.created_at.desc()).all():
+        if salida.get(f.entidad_id) is None:
+            salida[f.entidad_id] = _evaluacion_dict(f)
+    return salida
 
 
 def _es_aprobador(db: Session, usuario, dominio, entidad_id) -> bool:

@@ -49,16 +49,17 @@ def _gastos_con_coste(db: Session, ids: list, desde, hasta) -> list:
     from sqlalchemy import or_
 
     from app.models.expenses import Expense, ExpenseAllocation
-    from app.services.alm_conciliacion import gastos_conciliados
+    from app.models.alm import ALMFacturaProveedor
     from app.services.gastos_avanzados import COSTE
     q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
         Expense.project_id.in_(ids),
         Expense.id.in_(db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id.in_(ids)))))
     q = _en_periodo(q, Expense.expense_date, desde, hasta)
-    conciliados = gastos_conciliados(db)
-    if conciliados:
-        q = q.filter(Expense.id.notin_(conciliados))
-    return q.all()
+    # PENDIENTE 79 (13-12-2026): los conciliados con ALM (`alm_conciliacion.gastos_conciliados`) como subconsulta
+    # de la misma consulta, no una consulta aparte con todos sus ids.
+    conciliados = db.query(ALMFacturaProveedor.expense_id).filter(
+        ALMFacturaProveedor.expense_id.isnot(None), ALMFacturaProveedor.is_active.isnot(False))
+    return q.filter(Expense.id.notin_(conciliados)).all()
 
 
 def _partes_de_subcontrata(db: Session, ids: list, desde, hasta) -> list:

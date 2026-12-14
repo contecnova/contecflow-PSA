@@ -198,7 +198,14 @@ _EXCEPCIONES = {
     # Número de asiento dentro del fichero que se exporta al ERP (no es un código guardado de una
     # entidad: evita los ya usados en el propio fichero).
     "app/services/clientes_internos/cargos.py",
+    # Referencia del informe de cumplimiento SLA de un periodo (AAAA-MM): una por periodo, no un código correlativo.
+    "app/services/portal_servicio/cumplimiento.py",
 }
+
+#: Siembra de la demo de 10 años: genera en bloque, sobre una base recién creada, los códigos
+#: de los años pasados con su propio contador (`ctx.siguiente`). No da de alta entidades vivas,
+#: así que no compite con la secuencia de empresa.
+_SIEMBRA_HISTORIA = "app/db/seed_parts/historia/"
 
 
 def test_d05_vigilante_no_hay_numeraciones_fuera_de_la_comun():
@@ -210,7 +217,7 @@ def test_d05_vigilante_no_hay_numeraciones_fuera_de_la_comun():
     hallados = []
     for p in _ficheros_py():
         rel = p.relative_to(RAIZ).as_posix()
-        if rel == "app/services/numbering.py" or rel in _EXCEPCIONES:
+        if rel == "app/services/numbering.py" or rel in _EXCEPCIONES or rel.startswith(_SIEMBRA_HISTORIA):
             continue
         for n, linea in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             codigo = linea.split("#", 1)[0]

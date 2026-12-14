@@ -82,15 +82,21 @@ class Linea:
 # ── Cargo ─────────────────────────────────────────────────────────────────────
 
 class _Cache:
-    def __init__(self, db: Session):
+    """Lo que `cargo_de` busca aparte (cliente, departamento y centro de coste), una vez por petición.
+
+    PENDIENTE 79 (13-12-2026): con ``solo_importes`` (quien solo suma importes por proyecto, como el margen del
+    panel) no se busca nada de eso: eran 4 consultas por petición que no cambiaban ninguna cifra."""
+
+    def __init__(self, db: Session, solo_importes: bool = False):
         self.db = db
+        self.solo_importes = solo_importes
         self.proyectos: dict = {}
         self.centros_por_dep: Optional[dict] = None
         self.dep_por_nombre: Optional[dict] = None
         self.usuarios: dict = {}
 
     def cliente_de_proyecto(self, pid):
-        if not pid:
+        if not pid or self.solo_importes:
             return None
         if pid not in self.proyectos:
             from app.models.project import Project
@@ -99,6 +105,8 @@ class _Cache:
         return self.proyectos[pid]
 
     def centro_de_departamento(self, dep_id):
+        if self.solo_importes:
+            return None
         if self.centros_por_dep is None:
             from app.models.alm import ALMCostCenter
             self.centros_por_dep = {d: c for c, d in self.db.query(ALMCostCenter.id, ALMCostCenter.department_id)
@@ -106,6 +114,8 @@ class _Cache:
         return self.centros_por_dep.get(dep_id)
 
     def departamento_de_usuario(self, uid):
+        if self.solo_importes:
+            return None
         if uid not in self.usuarios:
             from app.models.settings import Department
             from app.models.user import User
@@ -396,15 +406,16 @@ def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date,
 
 def lineas(db: Session, desde: date, hasta: date, *, project_id: Optional[str] = None,
            incluir_ociosos: bool = True, sin_amortizacion: bool = False,
-           project_ids: Optional[Iterable[str]] = None) -> list[Linea]:
+           project_ids: Optional[Iterable[str]] = None, solo_importes: bool = False) -> list[Linea]:
     """Todas las líneas de coste del periodo [desde, hasta], ambos incluidos.
 
     Con ``project_id`` solo se cargan los recursos que pueden imputarle algo
     (y se devuelven solo sus líneas). ``sin_amortizacion``: solo cuotas
-    (suscripciones, contratos, renting), lo que se paga; para presupuestos."""
+    (suscripciones, contratos, renting), lo que se paga; para presupuestos. ``solo_importes``: sin cliente,
+    departamento ni centro de coste de cada línea (`_Cache`), para quien solo suma importes por proyecto."""
     if hasta < desde:
         return []
-    cache = _Cache(db)
+    cache = _Cache(db, solo_importes)
     salida: list[Linea] = []
     # PENDIENTE 78 (13-12-2026): las asignaciones (y su padre) y las licencias de cada contrato se cargan de una vez
     # para todos (`selectinload`); antes, una consulta por licencia, activo y contrato al recorrerlos.

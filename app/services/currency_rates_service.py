@@ -234,9 +234,13 @@ class TablaDeTipos:
     días en tres monedas son tres consultas de tipos, no 900.
     """
 
-    def __init__(self, db: Session) -> None:
+    def __init__(self, db: Session, desde: Optional[date] = None) -> None:
         self.db = db
         self.org = org_de_los_tipos(db)   # PENDIENTE 20: la tabla es de UNA empresa
+        # PENDIENTE 79 (13-12-2026): con `desde`, de cada par solo los tipos desde esa fecha y el último anterior
+        # (no la serie entera: 10 años de tipos diarios son ~52 000 filas por moneda). Si luego se pide una fecha
+        # anterior, se carga la serie entera de lo ya cargado (`_ampliar`): la respuesta es siempre la misma.
+        self._desde = desde
         self._monedas: set = set()
         self._pares: dict = {}       # (de, a) -> ([fechas asc], [tipos])
         self._marca = None
@@ -255,16 +259,16 @@ class TablaDeTipos:
         nuevas = {m for m in monedas if m} - self._monedas
         if not nuevas:
             return
+        if self._desde is not None and not self._monedas:
+            # PENDIENTE 79: con ventana, la primera carga trae ya las monedas habituales (`SUPPORTED_CURRENCIES`):
+            # son pocas filas por par y así el panel hace una consulta de tipos, no una por moneda que aparece.
+            nuevas |= _monedas_habituales()
         todas = self._monedas | nuevas | {MONEDA_PIVOTE}
         nuevas = todas - self._monedas
         self._monedas = set(todas)
         # PENDIENTE 78 (13-12-2026): solo los pares en los que entra alguna moneda nueva; los de las ya cargadas
         # están en `_pares` (antes se releían todos: con 10 años de tipos diarios, ~13 000 filas por moneda nueva).
-        filas = _de_la_empresa(self.db.query(ExchangeRate.from_currency, ExchangeRate.to_currency,
-                                             ExchangeRate.effective_date, ExchangeRate.rate,
-                                             ExchangeRate.organization_id), self.org).filter(
-            ExchangeRate.from_currency.in_(todas), ExchangeRate.to_currency.in_(todas),
-            or_(ExchangeRate.from_currency.in_(nuevas), ExchangeRate.to_currency.in_(nuevas))).all()
+        filas = self._filas(todas, nuevas)
         por_par: dict = {}
         for de, a, fecha, tipo, org in filas:
             if not tipo:
@@ -277,8 +281,56 @@ class TablaDeTipos:
             fechas = sorted(dias)
             self._pares[par] = (fechas, [dias[f][0] for f in fechas])
 
+    def _filas(self, todas: set, nuevas: set) -> list:
+        """`(de, a, fecha, tipo, empresa)` de los pares con alguna moneda nueva (desde `_desde` y el anterior)."""
+        columnas = (ExchangeRate.from_currency, ExchangeRate.to_currency, ExchangeRate.effective_date,
+                    ExchangeRate.rate, ExchangeRate.organization_id)
+        pares = (ExchangeRate.from_currency.in_(todas), ExchangeRate.to_currency.in_(todas),
+                 or_(ExchangeRate.from_currency.in_(nuevas), ExchangeRate.to_currency.in_(nuevas)))
+        q = _de_la_empresa(self.db.query(*columnas), self.org).filter(*pares)
+        if self._desde is None:
+            return q.all()
+        recientes = q.filter(ExchangeRate.effective_date >= self._desde)
+        return recientes.union_all(self._ultimos_anteriores(todas, nuevas, columnas)).all()
+
+    def _ultimos_anteriores(self, todas: set, nuevas: set, columnas: tuple):
+        """El último tipo anterior a `_desde` de cada par, con la regla de `get_rate`: a igual fecha, el propio
+        antes que el global. En PostgreSQL, una búsqueda por índice por par (LATERAL … LIMIT 1, no recorre la
+        serie); en SQLite (pruebas), con `row_number()`."""
+        from sqlalchemy import String, func, true, values, column
+        condiciones = (ExchangeRate.effective_date < self._desde, ExchangeRate.rate.isnot(None), ExchangeRate.rate != 0)
+        orden = (ExchangeRate.effective_date.desc(), ExchangeRate.organization_id.is_(None))
+        if self.db.get_bind().dialect.name == "postgresql":
+            pares = sorted((de, a) for de in todas for a in todas if de != a and (de in nuevas or a in nuevas))
+            lista = values(column("de", String), column("a", String), name="pares").data(pares)
+            ultimo = _de_la_empresa(self.db.query(*columnas), self.org).filter(
+                ExchangeRate.from_currency == lista.c.de, ExchangeRate.to_currency == lista.c.a,
+                *condiciones).order_by(*orden).limit(1).subquery().lateral("ultimo")
+            return self.db.query(ultimo.c.from_currency, ultimo.c.to_currency, ultimo.c.effective_date,
+                                 ultimo.c.rate, ultimo.c.organization_id).select_from(lista).join(ultimo, true())
+        pares = (ExchangeRate.from_currency.in_(todas), ExchangeRate.to_currency.in_(todas),
+                 or_(ExchangeRate.from_currency.in_(nuevas), ExchangeRate.to_currency.in_(nuevas)))
+        n = func.row_number().over(partition_by=(ExchangeRate.from_currency, ExchangeRate.to_currency),
+                                   order_by=orden).label("n")
+        previo = _de_la_empresa(self.db.query(*columnas, n), self.org).filter(*pares, *condiciones).subquery()
+        return self.db.query(previo.c.from_currency, previo.c.to_currency, previo.c.effective_date, previo.c.rate,
+                             previo.c.organization_id).filter(previo.c.n == 1)
+
+    def acotar(self, desde: date) -> None:
+        """Desde ahora la tabla carga los tipos desde `desde` (solo si aún no ha cargado nada)."""
+        if not self._monedas:
+            self._desde = desde
+
+    def _ampliar(self) -> None:
+        """Una fecha anterior a `_desde`: se vuelve a cargar la serie entera de las monedas ya pedidas."""
+        monedas = self._monedas - {MONEDA_PIVOTE}
+        self._desde, self._monedas, self._pares = None, set(), {}
+        self._cargar(*monedas)
+
     def _ultimo(self, de: str, a: str, fecha: date) -> Optional[float]:
         from bisect import bisect_right
+        if self._desde is not None and fecha < self._desde:
+            self._ampliar()
         fechas, tipos = self._pares.get((de, a), ((), ()))
         i = bisect_right(fechas, fecha) - 1 if fechas else -1
         return tipos[i] if i >= 0 else None
@@ -290,6 +342,11 @@ class TablaDeTipos:
             return directo
         inverso = self._ultimo(a, de, fecha)
         return 1.0 / inverso if inverso else None
+
+
+def _monedas_habituales() -> set:
+    from app.core.config import settings
+    return {m.strip().upper() for m in str(getattr(settings, "SUPPORTED_CURRENCIES", "") or "").split(",") if m.strip()}
 
 
 def _tabla_de(db: Session):

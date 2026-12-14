@@ -44,6 +44,7 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
                                 "`organization_id` (historia/LEEME.md)"),
     "main.py": "`SELECT 1` de salud de la base",
     "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
+    "models/financial.py": "`postgresql_where`/`sqlite_where` del índice parcial de hojas pendientes (" + _ESQUEMA + ")",
     "models/marketplace.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/revenue.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     # Revisados el 01-12-2026 (prueba general): índices parciales de la ronda (D-29, D-16, D-17).

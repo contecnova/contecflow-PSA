@@ -4,6 +4,8 @@ from app.models.oauth_apps import OAuthApp, OAuthToken  # noqa: F401
 from app.models.project import Project, ProjectPhase, ProjectType, ProjectStatus, ProjectRisk  # noqa: F401
 from app.models.task import Task, TaskStatus, TaskPriority  # noqa: F401
 from app.models.imputation import Imputation, TimerSession, ImputationAlert  # noqa: F401
+# PENDIENTE 79 (pieza 2, migración 371): resumen mensual de imputaciones, derivado (docs/RENDIMIENTO.md)
+from app.models.resumen_de_imputaciones import ResumenImputacionMes, ResumenImputacionTotal, ResumenImputacionEstado  # noqa: F401,E402
 from app.models.alert import Alert  # noqa: F401
 # Bandeja común de avisos y alertas (D-28 resto, rev. 252, 01-12-2026): `notifications` con `canal`
 from app.models.avisos import Aviso  # noqa: F401,E402
@@ -345,6 +347,9 @@ from app.db import secretos_de_conexiones as _secretos_de_conexiones  # noqa: E4
 # - PENDIENTE 54 (09-12-2026, migración 289): nada se crea, cambia ni borra en un periodo cerrado
 #   (imputaciones, gastos, facturas y sus líneas), venga de donde venga.
 from app.db import periodos_cerrados as _periodos_cerrados  # noqa: E402
+# - PENDIENTE 79 (13-12-2026, migración 371): el resumen mensual de imputaciones se rehace al escribir una imputación
+#   de un mes ya resumido, y un tipo de cambio con fecha pasada marca su conversión para rehacer.
+from app.db import resumen_de_imputaciones as _resumen_de_imputaciones  # noqa: E402
 
 _revocar_al_desactivar.registrar()
 _cuaderno_baja.registrar()
@@ -354,6 +359,7 @@ _flujos_en_bpm.registrar()
 _formularios_congelados.registrar()
 _secretos_de_conexiones.registrar()
 _periodos_cerrados.registrar()
+_resumen_de_imputaciones.registrar()
 # PENDIENTE 54 (09-12-2026, migración 288): elevación temporal (JIT), catálogo de clasificación y claves de cifrado.
 from app.models.pam import ElevacionDePrivilegios  # noqa: F401,E402
 from app.models.clasificacion import NivelDeClasificacion  # noqa: F401,E402
