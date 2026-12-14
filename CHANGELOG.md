@@ -13,6 +13,10 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 
 ## 14-12-2026 — «Del ticket al PR»: OpenCode no carga la configuración del repositorio ni descarga nada
 
+- Detrás de un proxy que inspecciona TLS, con la imagen real: con `TICKET_PR_EXTRA_CA_FILE` el agente confía en la CA
+  y llega al modelo. Sin ella, el mensaje real de OpenCode («unable to verify the first certificate») no se reconocía y
+  el paso acababa en «error del motor»; ahora da `ticket_pr_tls_no_confiable`, que dice qué falta.
+
 - **Seguridad.** Comprobado con la imagen real de OpenCode 1.2.10 sin red: cargaba el `opencode.json` del repositorio
   en el que trabaja, y uno con `"plugin"` le hacía instalar y ejecutar un paquete de npm dentro del contenedor, junto a
   la clave del modelo. Ahora el motor arranca siempre con `OPENCODE_DISABLE_PROJECT_CONFIG` y sin descargas al

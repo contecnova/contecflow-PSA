@@ -247,6 +247,9 @@ SENALES_TLS_NO_CONFIABLE = (
     "unable to get local issuer certificate", "self_signed_cert_in_chain", "unable_to_get_issuer_cert_locally",
     "unable_to_verify_leaf_signature", "depth_zero_self_signed_cert", "certificate signed by unknown authority",
     "ssl certificate problem",
+    # 14-12-2026: la imagen real de OpenCode 1.2.10 (Bun) detrás de un proxy que inspecciona TLS, sin su CA, solo da
+    # este texto (el de UNABLE_TO_VERIFY_LEAF_SIGNATURE, sin el código): caía en «error del motor» genérico.
+    "unable to verify the first certificate",
 )
 
 

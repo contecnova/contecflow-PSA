@@ -655,7 +655,9 @@ capacidades ni tablas. **Privilegios y seguridad:** OpenCode cargaba el `opencod
 `"plugin"` instalaba y ejecutaba código de npm dentro del contenedor, con la clave del modelo en el entorno; ahora
 `ENTORNO_FIJO` lo apaga siempre (`OPENCODE_DISABLE_PROJECT_CONFIG`) junto con las descargas al arrancar, y la lista
 blanca por defecto queda vacía (solo el host del modelo): menos salida a internet. **Auditoría, multitenant, RGPD y
-retención:** sin cambios. **BPM:** `ticket_to_pr` no cambia de pasos.
+retención:** sin cambios. **BPM:** `ticket_to_pr` no cambia de pasos. Mismo día, detrás de un proxy con
+inspección TLS: el agente real confía en la CA montada; sin ella, su mensaje no se reconocía y ahora da
+`ticket_pr_tls_no_confiable` (el fallo queda en la cadena HMAC como `TICKET_PR_FAILED` con ese código, como antes).
 
 ## 7.11 Pruebas de extremo a extremo y lo que sacaron (PENDIENTE 48, 09-12-2026; sin migración)
 

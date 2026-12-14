@@ -50,6 +50,7 @@ def test_sin_proxy_en_el_entorno_no_cambia_nada(monkeypatch):
     ("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issuer certificate", True),
     ("self signed certificate in certificate chain", True),                 # Node/Bun (OpenCode 1.2.10)
     ("SELF_SIGNED_CERT_IN_CHAIN", True),
+    ("Error: unable to verify the first certificate", True),                # OpenCode 1.2.10 real tras mitmproxy
     ("x509: certificate signed by unknown authority", True),                # Go
     ("SSL certificate problem: self-signed certificate in certificate chain", True),   # curl/git
     ("Connection refused", False), ("HTTP 401", False), ("", False),

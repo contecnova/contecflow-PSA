@@ -451,6 +451,8 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
 - 14-12-2026 (PENDIENTE 44, [TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §11.2): `ticket_to_pr` **no cambia de
   pasos**. «Plan» y «Construcción» arrancan OpenCode sin la configuración del repositorio y sin descargas: un
   repositorio ya no puede cambiar cómo se comporta el agente, y el paso empieza antes.
+  Detrás de un proxy con inspección TLS y sin su CA, el paso termina en «Fallo» con `ticket_pr_tls_no_confiable`
+  también con el mensaje real de OpenCode (antes, «error del motor»).
 
 ## 11. Pruebas
 

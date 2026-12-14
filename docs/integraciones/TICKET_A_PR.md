@@ -181,8 +181,8 @@ Aquí no hay Docker arrancado, ni credenciales Git, ni modelo: el flujo está pr
   **host Docker dedicado** por TCP+TLS. **Hecho el 09-12-2026 (PENDIENTE 46, §15).**
 - **Proxy con inspección TLS**: resuelto sin depender de cómo trate Bun las CAs: el agente recibe un almacén de confianza
   completo (`TICKET_PR_EXTRA_CA_FILE`) y, sin él, la ejecución falla con un código claro. Probado de punta a punta con
-  mitmproxy el 09-12-2026 (PENDIENTE 44, §14); queda confirmar con la imagen real de OpenCode (aquí, sin acceso a
-  `ghcr.io`, se usó su doble) que su Bun lee `SSL_CERT_FILE`/`NODE_EXTRA_CA_CERTS` del almacén montado.
+  mitmproxy el 09-12-2026 (PENDIENTE 44, §14); **confirmado el 14-12-2026 con la imagen real de OpenCode 1.2.10**
+  (§11.2): su Bun usa el almacén montado.
 
 ### 11.2 Imagen real de OpenCode sin red (14-12-2026, OpenCode 1.2.10, PENDIENTE 44)
 
@@ -206,8 +206,14 @@ entorno exacto que genera `opencode.entorno()` y un modelo mínimo compatible co
   - `TICKET_PR_ENGINE_EGRESS_HOSTS` por defecto **vacío** (antes `models.dev,registry.npmjs.org`): el único destino
     obligatorio es el host del modelo. Si una empresa añade un registro de paquetes para sus tests, la configuración
     del repositorio sigue apagada.
-- **Queda por confirmar con la imagen real** (no hecho): que su Bun usa el almacén de CA montado detrás de un proxy
-  con inspección TLS (§14 se probó con el doble), y el recorrido con un modelo y un GitLab reales.
+- **Proxy con inspección TLS, con la imagen real** (mismo día): `sandbox.ejecutar` de contecflow (usuario 1000, raíz de
+  solo lectura, squid con la lista blanca, proxy superior mitmproxy con su CA, modelo HTTPS detrás). Con
+  `TICKET_PR_EXTRA_CA_FILE` el agente **confía en la CA montada** y llega al modelo (mitmproxy ve el `POST` descifrado;
+  respuesta, tokens y coste leídos). Sin ella, OpenCode solo dice «unable to verify the first certificate», texto que
+  no estaba entre las señales de `es_fallo_de_confianza_tls`: el paso acababa en «error del motor» genérico en vez de
+  `ticket_pr_tls_no_confiable`. **Corregido** (`app/core/outbound_url.py`, con su caso en el test del detector) y
+  repetido: ahora se clasifica bien.
+- **Queda** (opcional, no hecho): el recorrido con un modelo y un GitLab reales (nivel 2).
 
 ## 12. Tests
 
