@@ -909,7 +909,7 @@ módulos `portal` y `portal-valor`. Detalle: [portal/PORTAL_DE_VALOR.md](portal/
 | `portal_client_approval` | el equipo pide la aprobación (motor común, aprobador «cliente») → aparece en la bandeja del portal → el cliente lee el documento → firma (nombre, cargo, aceptación; esign) o rechaza con motivo → decisión en el motor → aviso al equipo | el FDE o el PM pide; decide un usuario del cliente con `can_approve_deliverables` |
 | `portal_online_payment` | factura pendiente en el portal → «Pagar» → sesión en la pasarela configurada (`PORTAL_PASARELA_DE_PAGO`; doble de pruebas fuera de producción) → vuelta y confirmación → pago registrado → estado de cobro al día | usuario del cliente con `can_view_budget`; finanzas concilia |
 | `portal_executive_report` | preparación el día `PORTAL_INFORME_DIA_PREPARACION` (IA del catálogo, agnóstica) → borrador → revisión y edición del FDE → publicación → envío programado a los destinatarios con enlace firmado y caducidad → lectura en el portal o PDF | el FDE revisa y publica; el cliente lee |
-| `portal_request_voting` | petición del cliente → votos de su empresa (peso `PORTAL_VOTOS_PESO`) → suma en «necesidades de producto» del FDE → decisión con épica → estado visible en el portal | votan usuarios del cliente; dirección/PM decide en el FDE |
+| `portal_request_voting` | petición del cliente → consulta de su ficha (explicación, justificación, respuesta y estimación del equipo; desde 14-12-2026) → votos de su empresa (peso `PORTAL_VOTOS_PESO`) → suma en «necesidades de producto» del FDE → decisión con épica → estado visible en el portal | votan usuarios del cliente; dirección/PM decide en el FDE |
 
 ## 26. Cobro, pago y conciliación (13-12-2026, PENDIENTE 74; migración 350)
 
