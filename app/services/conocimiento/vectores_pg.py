@@ -136,8 +136,11 @@ def preparar(conexion) -> bool:
         return False
     conexion.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
     conexion.execute(text(f"ALTER TABLE {TABLA} ADD COLUMN IF NOT EXISTS {COLUMNA_VECTOR} vector"))
+    # 15-12-2026: solo lo que tiene forma de vector («[…]»); un valor que no lo es (datos inventados, restos)
+    # tumbaba el arranque entero (migrate) por una sola fila. Esa fila se queda sin vector y se reindexa.
     conexion.execute(text(f"UPDATE {TABLA} SET {COLUMNA_VECTOR} = CAST(embedding AS vector) "
-                          f"WHERE embedding IS NOT NULL AND {COLUMNA_VECTOR} IS NULL"))
+                          f"WHERE embedding IS NOT NULL AND {COLUMNA_VECTOR} IS NULL "
+                          f"AND left(ltrim(embedding::text), 1) = '['"))
     asegurar_indices(conexion)
     return True
 

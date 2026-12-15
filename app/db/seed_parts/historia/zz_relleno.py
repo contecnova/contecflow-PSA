@@ -75,6 +75,7 @@ EXENTAS: dict[str, str] = {
     "workflow_queue": "cola de trabajos de flujos: el trabajador ejecutaría los inventados",
     "translation_cache": "caché de traducciones automáticas; se llena sola al traducir",
     "sem_embedding_cache": "caché de vectores del motor semántico; se llena sola al calcular",
+    "conocimiento_fragmentos": "fragmentos del índice de conocimiento con su vector: los crea el indexador; uno inventado lleva texto en `embedding` y rompía la preparación de pgvector al arrancar (15-12-2026)",
     "fts_index": "índice de búsqueda de texto derivado de las demás tablas; lo mantiene el indexador",
     "webauthn_credentials": "llaves de acceso (passkeys): una inventada obligaría a esa persona a entrar con una llave "
                             "que no existe",

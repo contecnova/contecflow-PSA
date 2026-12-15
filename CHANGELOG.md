@@ -4,6 +4,15 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — El arranque no se cae por un vector mal formado
+
+- Tras `setup demo`, reiniciar o actualizar en Docker fallaba en `migrate` («invalid input syntax for type vector»):
+  el relleno genérico de la demo creaba fragmentos del índice de conocimiento con texto en `embedding`, y la
+  preparación de pgvector (`vectores_pg.preparar`, en cada arranque) los convertía todos de golpe. Ahora solo
+  convierte lo que tiene forma de vector y el relleno ya no inventa fragmentos (los crea el indexador).
+  **Aviso al actualizar:** en una demo sembrada antes de hoy esas filas inventadas siguen ahí, sin vector; no
+  molestan. Un `setup demo` nuevo ya no las crea.
+
 ## 15-12-2026 — Excel en la vista previa, tablero y tabla de documentos sin perder la derecha, menú del cuaderno
 
 - **Documentos**: los Excel (`.xlsx`) y CSV se ven en la ficha como tabla, una pestaña por hoja (primeras 200 filas
