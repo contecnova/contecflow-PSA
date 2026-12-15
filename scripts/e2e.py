@@ -4,6 +4,7 @@
     python scripts/e2e.py -k ausencia        # lo que no reconoce se pasa a pytest
     python scripts/e2e.py --ver              # con el navegador visible (y más lento, para seguirlo)
     python scripts/e2e.py --historia         # siembra además la historia de 10 años (~7 min más)
+    python scripts/e2e.py --abrir 60         # sin pruebas: la copia abierta 60 min (UAT manual o diagnóstico)
 
 Qué hace, sin tocar nunca nada del usuario (ni su base `contecflow-postgres`, ni su Redis, ni sus ficheros):
 
@@ -46,6 +47,14 @@ def _log(msg: str) -> None:
     print(f"[e2e] {msg}", flush=True)
 
 
+#: Secretos de la pasada: los mismos para la siembra y la API (las contraseñas y lo cifrado dependen de ellos; con uno
+#: distinto en cada proceso ninguna credencial sembrada valía). Nuevos en cada pasada, nunca los del `.env`.
+_SECRETOS = {
+    "SECRET_KEY": "e2e-" + secrets.token_hex(24),
+    "CLIENT_PORTAL_SECRET": "e2e-portal-" + secrets.token_hex(16),
+}
+
+
 def _entorno(url: str, carpeta: Path, clave: str, **extra: str) -> dict:
     """Entorno de la copia: todo lo que podría apuntar a algo del usuario se pisa aquí (el `.env` queda debajo)."""
     env = dict(os.environ)
@@ -57,8 +66,7 @@ def _entorno(url: str, carpeta: Path, clave: str, **extra: str) -> dict:
         REDIS_URL="",
         REDIS_PASSWORD="",
         UPLOAD_DIR=str(carpeta / "uploads"),
-        SECRET_KEY="e2e-" + secrets.token_hex(24),
-        CLIENT_PORTAL_SECRET="e2e-portal-" + secrets.token_hex(16),
+        **_SECRETOS,
         SUPERADMIN_EMAIL="admin@example.com",
         SUPERADMIN_PASSWORD=clave,
         DEFAULT_USER_PASSWORD=clave,
@@ -122,6 +130,8 @@ def main(argv: list[str] | None = None) -> int:
                                 epilog="Lo que no reconoce se pasa a pytest.")
     p.add_argument("--ver", action="store_true", help="navegador visible y a cámara lenta")
     p.add_argument("--historia", action="store_true", help="siembra también la historia de 10 años")
+    p.add_argument("--abrir", type=int, metavar="MIN", default=0,
+                   help="no ejecuta pruebas: deja la copia abierta MIN minutos (UAT manual o diagnóstico) y la borra")
     p.add_argument("--imagen", default=os.environ.get("CONTECFLOW_TEST_PG_IMAGE", IMAGEN))
     a, resto = p.parse_known_args(argv)
 
@@ -164,7 +174,7 @@ def main(argv: list[str] | None = None) -> int:
                            PUBLIC_URL=f"http://127.0.0.1:{puerto_web}", FRONTEND_URL=f"http://127.0.0.1:{puerto_web}")
         log_api = carpeta / "api.log"
         api = _lanzar([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
-                       "--port", str(puerto_api), "--log-level", "warning"], env_api, log_api, RAIZ)
+                       "--port", str(puerto_api), "--log-level", "info"], env_api, log_api, RAIZ)
         _log(f"API en 127.0.0.1:{puerto_api}")
         _esperar_http(f"http://127.0.0.1:{puerto_api}/health", 300, api, log_api)
 
@@ -178,12 +188,19 @@ def main(argv: list[str] | None = None) -> int:
         _log(f"web en {url_web}")
         _esperar_http(url_web, 180, web, log_web)
         _log(f"preparado en {time.monotonic() - t_inicio:.0f} s")
+        if a.abrir:
+            _log(f"copia abierta {a.abrir} min: {url_web} · usuarios de la demo · contraseña {clave}")
+            _log(f"base (dueño): {url_dueno}")
+            time.sleep(a.abrir * 60)
+            return 0
 
         env_pytest = dict(os.environ, PYTHONUTF8="1", E2E_URL=url_web, E2E_CLAVE=clave,
                           E2E_RESULTADOS=str(RAIZ / "e2e" / "resultados"))
         for k in ("DATABASE_URL", "DATABASE_MIGRATIONS_URL"):
             env_pytest.pop(k, None)
-        args = ["-m", "pytest", "e2e", "-c", "e2e/pytest.ini", "--browser", "chromium", *resto]
+        resultados = RAIZ / "e2e" / "resultados"
+        args = ["-m", "pytest", "e2e", "-c", "e2e/pytest.ini", "--browser", "chromium",
+                "--screenshot", "only-on-failure", "--output", str(resultados / "capturas"), *resto]
         if a.ver:
             args += ["--headed", "--slowmo", "300"]
         _log("pytest " + " ".join(args[2:]))
@@ -197,6 +214,12 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         _parar(web)
         _parar(api)
+        # Los logs de la copia, junto al informe (fuera de git), para diagnosticar un fallo.
+        destino = RAIZ / "e2e" / "resultados"
+        for log in ("api.log", "web.log"):
+            if (carpeta / log).exists():
+                destino.mkdir(parents=True, exist_ok=True)
+                shutil.copy(carpeta / log, destino / log)
         r = _docker("rm", "-f", "-v", nombre, check=False)
         _log(f"contenedor {nombre} " + ("borrado" if r.returncode == 0 else "no se pudo borrar: " + r.stderr.strip()))
         shutil.rmtree(carpeta, ignore_errors=True)
