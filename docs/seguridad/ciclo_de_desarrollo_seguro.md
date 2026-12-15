@@ -47,6 +47,12 @@ Herramientas: `requirements-release.txt` (`cyclonedx-bom`, `pip-audit`, `ruff`; 
 y `npx @cyclonedx/cyclonedx-npm@1.19.3` para el SBOM del frontend (versión fija, `CYCLONEDX_NPM_VERSION` la
 cambia; no va en `package.json` para no alterar el `package-lock.json` que describe). Necesitan red.
 
+**Aceptación (UAT) antes de publicar** (15-12-2026): cada versión pasa la prueba de aceptación de
+[`docs/uat/`](../uat/README.md): la pasada automática extremo a extremo (`setup e2e`, copia aislada) y los casos
+manuales de las áreas tocadas, siempre ROL y SEG completos. El registro de la pasada
+([99_registro_de_ejecucion.md](../uat/99_registro_de_ejecucion.md)) se adjunta a la revisión de la versión. Criterio:
+ningún KO en roles ni seguridad, ninguno bloqueante en el resto, y cada KO restante con su ticket.
+
 ## 3. Cómo se impone la revisión independiente
 
 Se eligió lo más simple y auditable: **un fichero de revisión confirmado en el propio repositorio por quien

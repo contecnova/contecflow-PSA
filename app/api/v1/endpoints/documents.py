@@ -550,9 +550,9 @@ def serve_local_file(
 ):
     """Serve a file stored on the local filesystem.
 
-    The file_key is the relative path returned by LocalFileStorage (e.g.
-    ``documents/{doc_id}/v1/abc123.pdf``).  Not used when S3 is active
-    (those URLs are direct pre-signed S3 links).
+    The file_key is the storage key (e.g. ``documents/{doc_id}/v1/abc123.pdf``). 15-12-2026: also with S3, whose
+    download links go through here unless ``AWS_S3_DESCARGA_DIRECTA`` (the internal S3 endpoint is not reachable
+    from the browser).
 
     Access control: verifies the requesting user has at least viewer access
     to the document that owns this file version.
@@ -563,9 +563,6 @@ def serve_local_file(
     token_ok = bool(access and doc_svc.resolve_file_access_token(access, file_key))
     if current_user is None and not token_ok:
         raise error_http(401, "no_autenticado", detail="No autenticado")
-    from app.services.s3_service import LocalFileStorage
-    if not isinstance(file_storage.plataforma, LocalFileStorage):   # PENDIENTE 52: el de la plataforma
-        raise error_http(404, "documentos_solo_local", detail="Direct file serving only available in local-storage mode")
 
     # Verify the file exists and access constraints.
     version = doc_svc.get_version_by_file_key(db, file_key)
@@ -606,9 +603,6 @@ def head_local_file(
     token_ok = bool(access and doc_svc.resolve_file_access_token(access, file_key))
     if current_user is None and not token_ok:
         raise error_http(401, "no_autenticado", detail="No autenticado")
-    from app.services.s3_service import LocalFileStorage
-    if not isinstance(file_storage.plataforma, LocalFileStorage):   # PENDIENTE 52: el de la plataforma
-        raise error_http(404, "documentos_solo_local", detail="Direct file serving only available in local-storage mode")
 
     version = doc_svc.get_version_by_file_key(db, file_key)
     if not version:

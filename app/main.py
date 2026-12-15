@@ -1043,6 +1043,9 @@ async def security_headers_middleware(request: Request, call_next):
             # Item I25: media-src blob: necesario para preview de audio
             # grabado con MediaRecorder en el voice command modal.
             "media-src 'self' blob:; "
+            # 15-12-2026: la vista previa de PDF e imágenes del gestor documental es un <iframe> con una URL `blob:`
+            # (el fichero se pide con la sesión); sin frame-src manda default-src 'self' y el navegador lo bloquea.
+            "frame-src 'self' blob:; "
             "font-src 'self' data:; "
             f"connect-src {_connect_src()}; "
             # Segunda auditoría 2026-11: DocumentsPage muestra el PDF en un

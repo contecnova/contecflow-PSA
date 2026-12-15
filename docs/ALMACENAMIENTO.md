@@ -42,6 +42,12 @@ la base de datos de las actualizaciones (son de la instalación, no de una empre
 La plataforma: `AWS_S3_SSE` / `AWS_S3_SSE_KMS_KEY_ID` (vacío por defecto: algunos compatibles, como el versitygw del
 stack Docker, no aceptan la cabecera; AWS cifra por defecto con SSE-S3).
 
+**Enlaces de descarga y vista previa (15-12-2026).** Con cualquier destino S3 el enlace que recibe el navegador es,
+por defecto, el corto de la API (`/api/v1/documents/file/<clave>?access=<token de 1 h>`,
+`s3_service.url_por_la_api`), igual que con disco: el endpoint interno del stack (`http://s3:9000`) no lo alcanza el
+navegador, y así cada entrega pasa por permisos, marca de agua y auditoría. `AWS_S3_DESCARGA_DIRECTA=true` vuelve al
+enlace firmado de S3 (solo si su endpoint es alcanzable desde los navegadores, p. ej. AWS).
+
 ## 3. Cómo se leen y escriben (el enrutador)
 
 `file_storage` es `AlmacenPorEmpresa`, con el mismo contrato que antes (`upload_file`, `get_file_bytes`,

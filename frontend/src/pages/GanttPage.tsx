@@ -12,7 +12,7 @@ import { tasksApi, taskDependenciesApi, aiCopilotApi, planificacionApi, type Nod
 import type { SugerenciaDelGantt, SugerenciasDelGantt } from '../services/api/tipos-analitica'
 import type { CambioDeFechas, DependenciaDeTarea } from '../services/api/tipos-proyectos'
 import { BarChart2, CalendarDays, CalendarCheck } from 'lucide-react'
-import { Button, EmptyState, Tabs, Page, Buscador, FilterSelect, Cargando } from '../components/ui'
+import { Button, EmptyState, Tabs, Page, Buscador, FilterSelect, Cargando, Segmentado } from '../components/ui'
 import PanelDelPlan from '../components/planificador/PanelDelPlan'
 import PanelDeLineasBase from '../components/planificador/PanelDeLineasBase'
 import EditorDeDependencias from '../components/planificador/EditorDeDependencias'
@@ -29,6 +29,12 @@ import './GanttPage.css'
 
 /** Con «Todos los proyectos», tope de planes que se piden a la vez. */
 const MAX_PLANES = 30
+/** 15-12-2026: con «Todos los proyectos», ventana de fechas (vencimiento) alrededor de hoy: meses hacia atrás y
+ *  opciones hacia delante. Con años de historia, sin ventana el Gantt pintaba 2017. */
+const VENTANA_MESES_ATRAS = 1
+const VENTANAS_MESES = [3, 6, 12] as const
+const VENTANA_POR_DEFECTO = '6'
+const isoLocal = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 interface DateOverride {
   start_date?: string
@@ -62,14 +68,30 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
   // 23-11-2026 (04 A8): lista compartida de proyectos.
   const { data: projects = [] } = useListaDeProyectos()
 
-  const { data: rawTasks = [], isLoading } = useQuery({
-    queryKey: ['gantt-tasks', projectId],
+  // 15-12-2026: sin proyecto, solo las tareas que vencen en una ventana alrededor de hoy (antes las 300 primeras
+  // de cualquier fecha, y el plan de cada proyecto que salía).
+  const [meses, setMeses] = useState(VENTANA_POR_DEFECTO)
+  const ventana = useMemo(() => {
+    if (projectId) return null
+    const hoy = new Date()
+    return {
+      due_date_from: isoLocal(new Date(hoy.getFullYear(), hoy.getMonth() - VENTANA_MESES_ATRAS, hoy.getDate())),
+      due_date_to: isoLocal(new Date(hoy.getFullYear(), hoy.getMonth() + Number(meses), hoy.getDate())),
+    }
+  }, [projectId, meses])
+  const { data: respuesta, isLoading } = useQuery({
+    queryKey: ['gantt-tasks', projectId, ventana],
     queryFn:  () => {
-      const params = { page_size: SCHEDULE_TASKS_LIST_SIZE, ...(projectId ? { project_id: projectId } : {}) }
-      return tasksApi.list(params).then(r => r.data)
+      const params = { page_size: SCHEDULE_TASKS_LIST_SIZE, ...(projectId ? { project_id: projectId } : ventana) }
+      return tasksApi.list(params).then(r => ({
+        items: r.data,
+        total: Number(r.headers?.['x-total-count'] ?? r.data.length) || r.data.length,
+      }))
     },
     staleTime: STALE_NEAR_LIVE_MS,
   })
+  const rawTasks = useMemo(() => respuesta?.items ?? [], [respuesta])
+  const recortado = !!respuesta && respuesta.total > respuesta.items.length
 
   const { data: todasLasDependencias = [] } = useQuery({
     queryKey: ['task-deps', projectId],
@@ -215,10 +237,19 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
             options={projects.map(p => ({ value: String(p.id), label: `${p.code} — ${p.name}` }))}
           />
         )}
+        {!projectId && (
+          <Segmentado aria-label={t('gantt.ventana')} valor={meses} onChange={setMeses}
+            opciones={VENTANAS_MESES.map(m => ({ valor: String(m), etiqueta: t('gantt.ventana_meses', { n: m }) }))} />
+        )}
         <Button size="sm" variant={showBaseline ? 'primary' : 'secondary'} onClick={() => setShowBaseline(b => !b)}>
           {t('gantt.baseline')}
         </Button>
       </div>
+      {recortado && (
+        <p className="gantt-aviso" role="status">
+          {t('gantt.recortado', { n: respuesta?.items.length ?? 0, total: respuesta?.total ?? 0 })}
+        </p>
+      )}
 
       {isLoading ? (
         <Cargando />

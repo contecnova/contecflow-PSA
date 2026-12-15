@@ -28,6 +28,7 @@ def test_s3service_presigna_en_v4_y_por_ruta(monkeypatch):
     monkeypatch.setattr(settings, "AWS_S3_ENDPOINT_URL", "http://127.0.0.1:9003")
     monkeypatch.setattr(settings, "AWS_ACCESS_KEY", "k")
     monkeypatch.setattr(settings, "AWS_SECRET_KEY", "s")
+    monkeypatch.setattr(settings, "AWS_S3_DESCARGA_DIRECTA", True)   # 15-12-2026: si no, el enlace es de la API
     from app.services.s3_service import S3Service
 
     url = S3Service().generate_presigned_url("documents/d/v1/x.pdf")
@@ -45,9 +46,23 @@ def test_s3service_firma_en_v4_tambien_contra_aws(monkeypatch):
     monkeypatch.setattr(settings, "AWS_S3_ENDPOINT_URL", None)
     monkeypatch.setattr(settings, "AWS_ACCESS_KEY", "k")
     monkeypatch.setattr(settings, "AWS_SECRET_KEY", "s")
+    monkeypatch.setattr(settings, "AWS_S3_DESCARGA_DIRECTA", True)   # 15-12-2026: si no, el enlace es de la API
     from app.services.s3_service import S3Service
 
     assert "X-Amz-Algorithm=AWS4-HMAC-SHA256" in S3Service().generate_presigned_url("x")
+
+
+def test_s3service_por_defecto_da_el_enlace_de_la_api(monkeypatch):
+    """15-12-2026: el endpoint del stack (`http://s3:9000`) no lo alcanza el navegador: vista previa en blanco y
+    descarga rota. Por defecto el enlace es el corto de la API (mismo origen, permisos y auditoría)."""
+    monkeypatch.setattr(settings, "AWS_S3_ENDPOINT_URL", "http://s3:9000")
+    monkeypatch.setattr(settings, "AWS_ACCESS_KEY", "k")
+    monkeypatch.setattr(settings, "AWS_SECRET_KEY", "s")
+    monkeypatch.setattr(settings, "AWS_S3_DESCARGA_DIRECTA", False)
+    from app.services.s3_service import S3Service
+
+    url = S3Service().generate_presigned_url("documents/d/v1/x.pdf")
+    assert url.startswith("/api/v1/documents/file/documents/d/v1/x.pdf?access=") and "s3:9000" not in url
 
 
 def test_colaboracion_presigna_en_v4_y_por_ruta(monkeypatch):

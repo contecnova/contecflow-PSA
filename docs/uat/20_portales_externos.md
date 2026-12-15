@@ -1,0 +1,836 @@
+# 20 · Portales y accesos externos (UAT-POR)
+
+Alcance: todo lo que usan personas que no son operadores internos: portal de cliente (`/portal`, 8 idiomas), recuperación de contraseña del portal, vista pública de proyecto, auditor externo, portal del proveedor (`/supplier-portal`), subcontratistas, formularios públicos (`/intake/:token` y API `/forms/public/`), firma electrónica externa, encuestas NPS externas y restablecimiento de contraseña de operadores. Usuarios de la demo: `admin`, `ana.torres@example.com` (pm), `luis.vega` (employee), contactos de cliente como `pedro.garcia@acme.example.com`.
+
+| Pantalla | Casos |
+|---|---|
+| Acceso al portal de cliente | UAT-POR-001 a 008 |
+| Idiomas del portal | UAT-POR-009 a 012 |
+| Navegación y secciones del portal | UAT-POR-013 a 024 |
+| Documentos y firma externa | UAT-POR-025 a 029 |
+| Encuestas externas | UAT-POR-030 a 033 |
+| Perfil y seguridad del portal | UAT-POR-034 a 038 |
+| Recuperación de contraseña del portal | UAT-POR-039 a 044 |
+| Alta de acceso al portal (operador) | UAT-POR-045 a 048 |
+| Vista pública y auditor externo | UAT-POR-049 a 053 |
+| Portal del proveedor | UAT-POR-054 a 063 |
+| Subcontratistas | UAT-POR-064 a 068 |
+| Formularios públicos | UAT-POR-069 a 078 |
+| Restablecimiento de contraseña de operadores | UAT-POR-079 a 082 |
+
+## Acceso al portal de cliente
+
+### UAT-POR-001 · Entrar al portal con email y contraseña
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** el contacto Pedro García tiene acceso al portal creado (UAT-POR-045).
+- **Pasos:**
+  1. Abrir `/portal` sin sesión.
+  2. Escribir el email y la contraseña en «Email» y «Contraseña».
+  3. Pulsar «Entrar».
+- **Esperado:**
+  - Se abre el portal con el menú: Inicio, Solicitudes, Mensajes, Documentos, Facturas, Mi perfil, etc.
+  - Se ve el nombre de la empresa del cliente, nunca datos de otra empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-002 · Contraseña incorrecta
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Escribir un email válido y una contraseña errónea.
+  2. Pulsar «Entrar».
+- **Esperado:**
+  - Aparece «Email o contraseña incorrectos».
+  - No se abre el portal y el mensaje es el mismo si el email no existe.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-003 · Campos vacíos en el acceso
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Dejar vacíos «Email» y «Contraseña».
+  2. Pulsar «Entrar».
+- **Esperado:**
+  - No se entra; se pide completar los campos o se muestra el error de acceso.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-004 · Cerrar sesión del portal
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión iniciada en el portal.
+- **Pasos:**
+  1. Pulsar «Cerrar sesión».
+  2. Pulsar el botón Atrás del navegador.
+- **Esperado:**
+  - Se vuelve a la pantalla de acceso y Atrás no muestra datos del portal.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-005 · Acceso con SSO del portal
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** la empresa tiene un proveedor SSO configurado para el portal (Configuración > Portal). Si no lo hay, marcar KO por falta de entorno y anotarlo.
+- **Pasos:**
+  1. Abrir `/portal`.
+  2. Pulsar el botón «Entrar con» seguido del nombre del proveedor.
+- **Esperado:**
+  - Se redirige al proveedor y, al volver, se entra al portal de ese contacto.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-006 · Un operador no entra por el portal
+- **Ruta:** /portal · **Rol:** employee (`luis.vega`) · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. En `/portal` escribir las credenciales de `luis.vega`.
+  2. Pulsar «Entrar».
+- **Esperado:**
+  - Se muestra «Email o contraseña incorrectos»; las cuentas internas no sirven en el portal.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-007 · Un contacto de cliente no entra en la aplicación interna
+- **Ruta:** /login · **Rol:** contacto de cliente · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir la pantalla de acceso de operadores.
+  2. Probar el email y contraseña del contacto del portal.
+- **Esperado:**
+  - El acceso se rechaza con error de credenciales.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-008 · Contacto desactivado no entra
+- **Ruta:** /portal · **Rol:** admin y contacto · **Tipo:** seguridad
+- **Precondición:** contacto con acceso activo.
+- **Pasos:**
+  1. Como admin, desactivar el acceso del contacto (ficha del cliente).
+  2. Intentar entrar al portal con ese contacto.
+- **Esperado:**
+  - No se puede entrar; un contacto ya dentro pierde la sesión en su siguiente acción.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Idiomas del portal
+
+### UAT-POR-009 · Idioma por defecto del portal
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** i18n
+- **Precondición:** navegador en castellano.
+- **Pasos:**
+  1. Abrir `/portal`.
+- **Esperado:**
+  - Textos de acceso en castellano: «Portal de cliente», «Email», «Contraseña», «Entrar».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-010 · Cambiar idioma desde Mi perfil
+- **Ruta:** /portal > Mi perfil > Idioma · **Rol:** contacto de cliente · **Tipo:** i18n
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Abrir «Mi perfil» y la pestaña «Idioma».
+  2. Elegir otro idioma.
+- **Esperado:**
+  - Aparece «Idioma actualizado» y todo el portal cambia de idioma al instante.
+  - Al cerrar sesión y volver a entrar el idioma se conserva.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-011 · Los 8 idiomas del portal
+- **Ruta:** /portal > Mi perfil > Idioma · **Rol:** contacto de cliente · **Tipo:** i18n
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Elegir sucesivamente español, inglés, francés, alemán, portugués, italiano, polaco y chino.
+  2. En cada uno revisar menú, Inicio y Solicitudes.
+- **Esperado:**
+  - Los ocho idiomas están disponibles y no quedan textos en blanco ni claves tipo `portal.xxx` visibles.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-012 · Idioma en la pantalla de recuperación
+- **Ruta:** /portal/reset-password · **Rol:** contacto de cliente · **Tipo:** i18n
+- **Precondición:** enlace de restablecimiento con idioma indicado (UAT-POR-039).
+- **Pasos:**
+  1. Abrir el enlace recibido en un correo del portal.
+- **Esperado:**
+  - La pantalla «Elige una contraseña nueva» aparece en el idioma del enlace.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Navegación y secciones del portal
+
+### UAT-POR-013 · Inicio del portal
+- **Ruta:** /portal > Inicio · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** el cliente tiene proyectos y solicitudes.
+- **Pasos:**
+  1. Abrir «Inicio».
+- **Esperado:**
+  - Resumen del cliente (proyectos, solicitudes abiertas) solo de su empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-014 · Crear una solicitud desde el portal
+- **Ruta:** /portal > Solicitudes · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Abrir «Solicitudes» y crear una nueva con asunto y descripción.
+  2. Guardar.
+- **Esperado:**
+  - La solicitud aparece en la lista del portal.
+  - En la aplicación interna, el equipo la ve como ticket con ese cliente.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-015 · Solicitud sin asunto
+- **Ruta:** /portal > Solicitudes · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Intentar guardar una solicitud sin asunto.
+- **Esperado:**
+  - Se bloquea con aviso de campo obligatorio y no se crea nada.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-016 · Mensajes con el equipo
+- **Ruta:** /portal > Mensajes · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Abrir «Mensajes» y enviar un mensaje.
+  2. Como `ana.torres@example.com` abrir el mismo hilo en la aplicación interna y responder.
+  3. Volver al portal.
+- **Esperado:**
+  - El mensaje del cliente llega al equipo y la respuesta aparece en el portal.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-017 · Hoja de ruta
+- **Ruta:** /portal > Hoja de ruta · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** proyecto con hitos visibles al cliente.
+- **Pasos:**
+  1. Abrir «Hoja de ruta».
+- **Esperado:**
+  - Se ven solo los hitos publicados al cliente, sin notas internas ni costes internos.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-018 · Facturas
+- **Ruta:** /portal > Facturas · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** cliente con facturas emitidas.
+- **Pasos:**
+  1. Abrir «Facturas».
+- **Esperado:**
+  - Solo facturas del cliente; ninguna de otra empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-019 · Pruebas UAT del cliente
+- **Ruta:** /portal > Pruebas UAT · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión de pruebas de aceptación compartida con el cliente.
+- **Pasos:**
+  1. Abrir «Pruebas UAT».
+  2. Marcar un caso como correcto y otro como fallido con comentario.
+- **Esperado:**
+  - El resultado se guarda y es visible para el equipo en la aplicación interna.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-020 · Aprobaciones y votaciones
+- **Ruta:** /portal > Aprobaciones y Votaciones · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** hay una aprobación y una votación abiertas para el cliente.
+- **Pasos:**
+  1. Abrir «Aprobaciones» y aprobar una.
+  2. Abrir «Votaciones» y votar.
+- **Esperado:**
+  - Queda registrada la decisión y no se puede votar dos veces.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-021 · Base de conocimiento, Estadísticas y Estado del servicio
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** artículos publicados al cliente.
+- **Pasos:**
+  1. Abrir «Base de conocimiento» y buscar un artículo.
+  2. Abrir «Estadísticas».
+  3. Abrir «Estado del servicio».
+- **Esperado:**
+  - Solo se muestran artículos publicados para clientes; las estadísticas y el estado son de su cuenta.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-022 · Pregunta a tu cuenta y Autoservicio
+- **Ruta:** /portal > Pregunta a tu cuenta, Autoservicio · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** funciones activas para la empresa.
+- **Pasos:**
+  1. Hacer una pregunta en «Pregunta a tu cuenta».
+  2. Abrir «Autoservicio» y lanzar una solicitud de catálogo.
+- **Esperado:**
+  - La respuesta usa solo datos del cliente; la solicitud de autoservicio genera su ticket.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-023 · Aislamiento entre empresas
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** seguridad
+- **Precondición:** dos contactos de empresas distintas.
+- **Pasos:**
+  1. Entrar con el primero y anotar el título de una solicitud suya.
+  2. Entrar con el segundo.
+  3. Buscar esa solicitud en «Solicitudes» y «Mensajes».
+- **Esperado:**
+  - El segundo contacto no ve nada de la primera empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-024 · Sesión caducada en el portal
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Esperar a que caduque la sesión o cerrarla desde otra pestaña.
+  2. Pulsar cualquier sección.
+- **Esperado:**
+  - Se pide volver a entrar; no se muestran errores técnicos.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Documentos y firma externa
+
+### UAT-POR-025 · Ver y descargar documentos
+- **Ruta:** /portal > Documentos · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** documentos compartidos con el cliente.
+- **Pasos:**
+  1. Abrir «Documentos».
+  2. Descargar uno.
+- **Esperado:**
+  - Solo se listan los compartidos con su empresa y la descarga funciona.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-026 · Firmar un documento
+- **Ruta:** /portal > Documentos > Documentos por firmar · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** documento pendiente de firma del cliente y certificado de firma configurado (Configuración > Firma).
+- **Pasos:**
+  1. En «Documentos por firmar» pulsar «Firmar».
+  2. En «Firmar documento» escribir «Cargo / Función».
+  3. Leer «Firma con certificado PDF» y pulsar «Firmar».
+- **Esperado:**
+  - Mensaje de documento firmado y el documento pasa a «Firmado».
+  - Se ofrece el PDF certificado y el certificado de firma para descargar.
+  - En la aplicación interna el documento figura como firmado con fecha y firmante.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-027 · Firmar dos veces
+- **Ruta:** /portal > Documentos · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** documento ya firmado.
+- **Pasos:**
+  1. Intentar firmar de nuevo (otra pestaña con la lista antigua).
+- **Esperado:**
+  - Se rechaza indicando que el documento ya está firmado; no se genera un segundo PDF.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-028 · Firma sin certificado configurado
+- **Ruta:** /portal > Documentos · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** la empresa no tiene certificado de firma.
+- **Pasos:**
+  1. Intentar firmar un documento.
+- **Esperado:**
+  - Se informa de que no se puede firmar sin certificado; el documento sigue pendiente.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-029 · Firma electrónica externa por sobre (proveedor de firma)
+- **Ruta:** /esign · **Rol:** pm (`ana.torres@example.com`) · **Tipo:** auditoría
+- **Precondición:** proveedor de firma configurado en Configuración > Firma (si no, anotar como no ejecutable).
+- **Pasos:**
+  1. Crear un sobre con un firmante externo y enviarlo.
+  2. Marcar manualmente al firmante como firmado.
+  3. Consultar la auditoría.
+- **Esperado:**
+  - El sobre pasa a firmado y la auditoría registra envío y firma con autor y fecha.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Encuestas externas
+
+### UAT-POR-030 · Responder una encuesta de satisfacción
+- **Ruta:** /portal > Encuestas · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** encuesta enviada al contacto.
+- **Pasos:**
+  1. Abrir «Encuestas» y la encuesta pendiente.
+  2. En «Puntúa cada aspecto» dar notas y responder «¿Recomendarías el servicio?».
+  3. Enviar.
+- **Esperado:**
+  - Aparece «Gracias por tu feedback» y la respuesta se refleja en el NPS interno del cliente.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-031 · Encuesta ya respondida
+- **Ruta:** /portal > Encuestas · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** encuesta ya contestada.
+- **Pasos:**
+  1. Intentar responderla de nuevo.
+- **Esperado:**
+  - Se avisa de que ya fue respondida y no se duplica el voto.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-032 · Encuesta inexistente
+- **Ruta:** /portal > Encuestas · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** enlace de encuesta alterado o de otra empresa.
+- **Pasos:**
+  1. Abrir un enlace de encuesta que no existe.
+- **Esperado:**
+  - Mensaje de encuesta no encontrada, sin datos de otras empresas.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-033 · Resultados NPS en la aplicación interna
+- **Ruta:** /nps · **Rol:** pm (`ana.torres@example.com`) · **Tipo:** auditoría
+- **Precondición:** UAT-POR-030 hecho.
+- **Pasos:**
+  1. Abrir NPS y la ficha del cliente.
+- **Esperado:**
+  - La respuesta consta con puntuación y fecha, y mejora el resumen del cliente.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Perfil y seguridad del portal
+
+### UAT-POR-034 · Editar el perfil
+- **Ruta:** /portal > Mi perfil > Perfil · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Cambiar el teléfono y guardar.
+- **Esperado:**
+  - El cambio se guarda y se ve al recargar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-035 · Apariencia
+- **Ruta:** /portal > Mi perfil > Apariencia · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Cambiar el tema (claro u oscuro).
+- **Esperado:**
+  - El tema cambia y se mantiene al recargar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-036 · Cambiar la contraseña
+- **Ruta:** /portal > Mi perfil > Seguridad · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Introducir contraseña actual y una nueva válida.
+  2. Guardar, cerrar sesión y entrar con la nueva.
+- **Esperado:**
+  - La nueva contraseña funciona y la antigua ya no.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-037 · Contraseña nueva que incumple las reglas
+- **Ruta:** /portal > Mi perfil > Seguridad · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Probar una contraseña demasiado corta o repetida de la anterior.
+- **Esperado:**
+  - Se muestran las reglas incumplidas y no se cambia.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-038 · Cambio forzado de contraseña
+- **Ruta:** /portal · **Rol:** admin y contacto · **Tipo:** seguridad
+- **Precondición:** ficha del cliente con contacto con acceso.
+- **Pasos:**
+  1. Como admin, forzar el restablecimiento de contraseña del contacto.
+  2. Intentar entrar con la contraseña antigua.
+- **Esperado:**
+  - Se exige establecer una nueva contraseña antes de usar el portal, y la acción queda en auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Recuperación de contraseña del portal
+
+### UAT-POR-039 · Pedir el enlace
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** correo de salida configurado (o buzón de pruebas).
+- **Pasos:**
+  1. Pulsar «¿Olvidaste tu contraseña?».
+  2. Escribir el email y pulsar «Enviar enlace».
+- **Esperado:**
+  - Mensaje de envío y llega un correo con enlace.
+  - Hay opción «Volver al acceso».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-040 · Email inexistente al recuperar
+- **Ruta:** /portal · **Rol:** anónimo · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Pedir enlace con un email que no existe.
+- **Esperado:**
+  - Se muestra el mismo mensaje que con uno válido; no revela si la cuenta existe.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-041 · Elegir contraseña nueva
+- **Ruta:** /portal/reset-password · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** enlace válido (UAT-POR-039).
+- **Pasos:**
+  1. Abrir el enlace.
+  2. En «Elige una contraseña nueva» escribir una que cumpla las reglas mostradas.
+  3. Pulsar «Guardar contraseña».
+- **Esperado:**
+  - Se confirma el cambio y se puede entrar con la nueva.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-042 · Enlace usado o caducado
+- **Ruta:** /portal/reset-password · **Rol:** contacto de cliente · **Tipo:** negativo
+- **Precondición:** enlace ya usado.
+- **Pasos:**
+  1. Abrir de nuevo el mismo enlace y enviar.
+- **Esperado:**
+  - Mensaje «El enlace para restablecer la contraseña no es válido, ya se usó o ha caducado».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-043 · Enlace incompleto
+- **Ruta:** /portal/reset-password · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir `/portal/reset-password` sin parámetros.
+- **Esperado:**
+  - Aparece «El enlace está incompleto o ha caducado. Pide uno nuevo.».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-044 · Mismo email en varias empresas
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** el mismo email es contacto en dos empresas.
+- **Pasos:**
+  1. Pedir el enlace con ese email.
+- **Esperado:**
+  - Se muestra la nota de que se aplicará a todas las empresas donde exista; cada una conserva sus datos separados.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Alta de acceso al portal (operador)
+
+### UAT-POR-045 · Dar acceso al portal a un contacto
+- **Ruta:** ficha del cliente · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** cliente con un contacto sin acceso.
+- **Pasos:**
+  1. En el contacto pulsar «Dar acceso al portal».
+  2. Escribir una contraseña de al menos 8 caracteres y pulsar «Crear acceso».
+- **Esperado:**
+  - Aparece «Acceso al portal creado» y el contacto puede entrar (UAT-POR-001).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-046 · Contraseña corta al crear el acceso
+- **Ruta:** ficha del cliente · **Rol:** admin · **Tipo:** negativo
+- **Precondición:** contacto sin acceso.
+- **Pasos:**
+  1. Escribir una contraseña de menos de 8 caracteres y pulsar «Crear acceso».
+- **Esperado:**
+  - Se rechaza indicando «Mínimo 8 caracteres».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-047 · Permiso para dar acceso al portal
+- **Ruta:** ficha del cliente · **Rol:** employee (`luis.vega`) · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir la ficha del cliente.
+- **Esperado:**
+  - No aparece la acción de dar acceso o, si se llama a la API, se devuelve 403.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-048 · Auditoría de accesos al portal
+- **Ruta:** /grc > Registro de auditoría · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** UAT-POR-045 y UAT-POR-038 hechos.
+- **Pasos:**
+  1. Buscar los eventos recientes del cliente.
+- **Esperado:**
+  - Constan la creación del acceso y el restablecimiento forzado con autor y hora, sin guardar contraseñas.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Vista pública y auditor externo
+
+### UAT-POR-049 · Vista pública de proyecto
+- **Ruta:** /portal/view/:token · **Rol:** anónimo · **Tipo:** funcional
+- **Precondición:** enlace público de proyecto generado desde el proyecto.
+- **Pasos:**
+  1. Abrir el enlace en una ventana privada.
+- **Esperado:**
+  - Se ve el estado del proyecto en solo lectura, sin datos internos ni menú de la aplicación.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-050 · Enlace público inválido o revocado
+- **Ruta:** /portal/view/:token · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** enlace revocado.
+- **Pasos:**
+  1. Revocar el enlace desde el proyecto.
+  2. Abrirlo de nuevo.
+- **Esperado:**
+  - No se muestra nada del proyecto y el mensaje es neutro.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-051 · Acceso de auditor externo
+- **Ruta:** /auditoria-externa/:token · **Rol:** auditor externo · **Tipo:** funcional
+- **Precondición:** enlace de auditor generado desde Auditorías.
+- **Pasos:**
+  1. Abrir el enlace.
+  2. Recorrer las evidencias disponibles.
+- **Esperado:**
+  - Solo lectura, limitado al alcance concedido, sin opciones de editar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-052 · Enlace de auditor caducado o manipulado
+- **Ruta:** /auditor/:token · **Rol:** auditor externo · **Tipo:** seguridad
+- **Precondición:** enlace caducado.
+- **Pasos:**
+  1. Abrir el enlace caducado y uno con el token alterado.
+- **Esperado:**
+  - Ambos se rechazan sin revelar información.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-053 · Auditoría de accesos del auditor
+- **Ruta:** /grc > Registro de auditoría · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** UAT-POR-051 hecho.
+- **Pasos:**
+  1. Buscar los accesos externos recientes.
+- **Esperado:**
+  - Consta cada acceso del auditor con fecha y recurso consultado.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Portal del proveedor
+
+### UAT-POR-054 · Entrar al portal del proveedor
+- **Ruta:** /supplier-portal · **Rol:** subcontractor con acceso de portal · **Tipo:** funcional
+- **Precondición:** subcontratista dado de alta como contacto del portal del proveedor.
+- **Pasos:**
+  1. Iniciar sesión con ese usuario y abrir el portal del proveedor.
+- **Esperado:**
+  - Se ve la pantalla con paquetes de trabajo, servicios, informes, consumo y extractos de su proveedor.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-055 · Paquetes de trabajo
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
+- **Precondición:** paquetes asignados al proveedor.
+- **Pasos:**
+  1. Abrir la sección de paquetes de trabajo.
+- **Esperado:**
+  - Solo se ven los de su proveedor.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-056 · Servicios y SLA
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
+- **Precondición:** servicios con SLA contratados.
+- **Pasos:**
+  1. Abrir un servicio y ver su SLA.
+- **Esperado:**
+  - Se muestra el cumplimiento del SLA de ese servicio.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-057 · Subir un informe
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Pulsar «Subir informe», rellenar y adjuntar un fichero.
+  2. Enviar.
+- **Esperado:**
+  - Aparece «Informe enviado» y el informe consta con su adjunto.
+  - El responsable interno lo ve en la gestión de proveedores.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-058 · Informe incompleto
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** negativo
+- **Precondición:** sesión iniciada.
+- **Pasos:**
+  1. Enviar el informe sin completar los datos obligatorios.
+- **Esperado:**
+  - Se bloquea con aviso y no se crea el informe.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-059 · Consumo y extractos
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
+- **Precondición:** consumo y extractos del proveedor.
+- **Pasos:**
+  1. Abrir consumo y extractos.
+- **Esperado:**
+  - Importes del proveedor propio; ninguno de otro proveedor.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-060 · Subcontratista sin marca de portal
+- **Ruta:** /supplier-portal · **Rol:** subcontractor sin acceso de portal · **Tipo:** seguridad
+- **Precondición:** subcontratista no dado de alta como contacto del portal.
+- **Pasos:**
+  1. Abrir `/supplier-portal`.
+- **Esperado:**
+  - Pantalla de sin acceso; en la API todas las rutas devuelven 403 salvo la consulta de estado, que indica que no está habilitado.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-061 · Otros roles no entran al portal del proveedor
+- **Ruta:** /supplier-portal · **Rol:** admin, pm y employee · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir `/supplier-portal` con cada rol.
+- **Esperado:**
+  - Sin acceso en todos: solo el rol subcontratista lo usa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-062 · Aislamiento entre proveedores
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** seguridad
+- **Precondición:** dos proveedores con informes.
+- **Pasos:**
+  1. Entrar con uno y comprobar que no ve informes ni extractos del otro.
+- **Esperado:**
+  - Separación total de datos.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-063 · Auditoría del portal del proveedor
+- **Ruta:** /grc > Registro de auditoría · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** UAT-POR-057 hecho.
+- **Pasos:**
+  1. Buscar el envío del informe.
+- **Esperado:**
+  - Consta el envío con autor, proveedor y hora.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Subcontratistas
+
+### UAT-POR-064 · Alta de un subcontratista
+- **Ruta:** /subcontractors · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir la pantalla de subcontratistas y crear uno con nombre y caducidad del acceso.
+- **Esperado:**
+  - Aparece en la lista con su fecha de caducidad.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-065 · Menú limitado del subcontratista
+- **Ruta:** / · **Rol:** subcontractor · **Tipo:** seguridad
+- **Precondición:** subcontratista con sesión.
+- **Pasos:**
+  1. Entrar y revisar el menú.
+  2. Escribir la ruta de una pantalla interna a mano (por ejemplo `/finance`).
+- **Esperado:**
+  - Solo ve lo permitido para su rol; las rutas internas están denegadas.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-066 · Acceso caducado
+- **Ruta:** / · **Rol:** subcontractor · **Tipo:** seguridad
+- **Precondición:** subcontratista con caducidad pasada.
+- **Pasos:**
+  1. Intentar entrar tras la fecha de caducidad (o tras la tarea diaria de caducidad de externos, ver UAT-FON).
+- **Esperado:**
+  - Se rechaza el acceso y la sesión activa deja de valer.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-067 · Desactivar subcontratista
+- **Ruta:** /subcontractors · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** subcontratista activo.
+- **Pasos:**
+  1. Desactivar el acceso.
+  2. Consultar la auditoría.
+- **Esperado:**
+  - No puede entrar y la acción consta en auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-068 · Permiso de gestión de subcontratistas
+- **Ruta:** /subcontractors · **Rol:** employee (`luis.vega`) · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir `/subcontractors`.
+- **Esperado:**
+  - Sin acceso o sin acciones de gestión.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Formularios públicos
+
+### UAT-POR-069 · Crear un formulario público
+- **Ruta:** /settings/public-forms · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Crear un formulario con nombre y campos y activarlo.
+  2. Copiar el enlace público.
+- **Esperado:**
+  - El formulario aparece activo con su enlace.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-070 · Enviar el formulario sin sesión
+- **Ruta:** /intake/:token · **Rol:** anónimo · **Tipo:** funcional
+- **Precondición:** UAT-POR-069 hecho.
+- **Pasos:**
+  1. Abrir el enlace en una ventana privada.
+  2. Rellenar los campos y pulsar «Enviar solicitud».
+- **Esperado:**
+  - Aparece «Solicitud enviada» con una referencia y se crea el ticket correspondiente visible para el equipo.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-071 · Campos obligatorios vacíos
+- **Ruta:** /intake/:token · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** formulario activo con campos obligatorios.
+- **Pasos:**
+  1. Pulsar «Enviar solicitud» sin rellenar.
+- **Esperado:**
+  - Se marcan los campos obligatorios y no se envía nada.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-072 · Formulario desactivado o inexistente
+- **Ruta:** /intake/:token · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** formulario desactivado.
+- **Pasos:**
+  1. Desactivar el formulario y abrir su enlace.
+  2. Abrir un enlace con un token inventado.
+- **Esperado:**
+  - Ambos muestran «Formulario no disponible».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-073 · Fallo al enviar y reintento
+- **Ruta:** /intake/:token · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** formulario activo.
+- **Pasos:**
+  1. Cortar la red y pulsar «Enviar solicitud».
+  2. Restablecer la red y pulsar «Reintentar».
+- **Esperado:**
+  - Primero «No se pudo enviar la solicitud.»; después se envía correctamente y no queda duplicada.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-074 · API pública del formulario
+- **Ruta:** `http://localhost:8080/api/v1/forms/public/{token}` · **Rol:** anónimo · **Tipo:** funcional
+- **Precondición:** token del formulario activo.
+- **Pasos:**
+  1. Ejecutar `curl http://localhost:8080/api/v1/forms/public/<token>`.
+  2. Ejecutar `curl -X POST .../forms/public/<token>/submit` con los campos en JSON.
+- **Esperado:**
+  - El GET devuelve 200 con la definición del formulario; el POST devuelve 200 con ok verdadero, mensaje y referencia.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-075 · API con token inexistente
+- **Ruta:** `.../forms/public/{token}` · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Ejecutar el GET con un token inventado.
+- **Esperado:**
+  - 404 con «Formulario no encontrado o inactivo».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-076 · Límite de envíos por minuto
+- **Ruta:** `.../forms/public/{token}/submit` · **Rol:** anónimo · **Tipo:** seguridad
+- **Precondición:** formulario activo.
+- **Pasos:**
+  1. Lanzar 11 envíos seguidos en menos de un minuto desde la misma dirección.
+- **Esperado:**
+  - A partir del undécimo, 429 por exceso de peticiones.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-077 · Permiso para gestionar formularios públicos
+- **Ruta:** /settings/public-forms · **Rol:** employee (`luis.vega`) · **Tipo:** seguridad
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir la pantalla.
+- **Esperado:**
+  - Sin acceso.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-078 · Auditoría del formulario público
+- **Ruta:** /grc > Registro de auditoría · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** UAT-POR-069 y 070 hechos.
+- **Pasos:**
+  1. Buscar la creación del formulario y el ticket generado.
+- **Esperado:**
+  - Consta la creación; el ticket muestra origen formulario público y no guarda más datos personales de los enviados.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Restablecimiento de contraseña de operadores
+
+### UAT-POR-079 · Pedir restablecimiento desde el acceso interno
+- **Ruta:** /login · **Rol:** employee · **Tipo:** funcional
+- **Precondición:** correo de salida configurado.
+- **Pasos:**
+  1. Pulsar «¿Olvidaste tu contraseña?» y escribir el email.
+- **Esperado:**
+  - Mensaje «Si la cuenta existe, recibirás un email con instrucciones.».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-080 · Establecer nueva contraseña
+- **Ruta:** /reset-password · **Rol:** employee · **Tipo:** funcional
+- **Precondición:** enlace recibido.
+- **Pasos:**
+  1. Abrir el enlace, escribir «Nueva contraseña» y pulsar «Actualizar contraseña».
+- **Esperado:**
+  - «Contraseña actualizada correctamente.» y se puede entrar con la nueva.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-081 · Enlace inválido
+- **Ruta:** /reset-password · **Rol:** anónimo · **Tipo:** negativo
+- **Precondición:** ninguna.
+- **Pasos:**
+  1. Abrir `/reset-password` sin token o con uno inventado.
+- **Esperado:**
+  - «El enlace de restablecimiento es inválido o está incompleto.».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-082 · Auditoría del restablecimiento
+- **Ruta:** /grc > Registro de auditoría · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** UAT-POR-080 hecho.
+- **Pasos:**
+  1. Buscar el evento.
+- **Esperado:**
+  - Consta el cambio de contraseña con usuario y hora, sin la contraseña.
+- **Resultado:** ☐ OK ☐ KO — notas:

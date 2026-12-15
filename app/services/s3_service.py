@@ -61,6 +61,20 @@ def clave_de_documento(file_name: str, document_id: str, version_num: int,
 
 # ── Local storage backend ──────────────────────────────────────────────────────
 
+def url_por_la_api(file_key: str, expiration_hours: Optional[int] = None) -> str:
+    """Enlace corto de la API (`/documents/file/…?access=`) para un fichero de cualquier almacén.
+
+    Mismo origen que la aplicación: la vista previa (iframe) y la descarga funcionan sin exponer el almacén, y cada
+    entrega pasa por los permisos, la marca de agua y la auditoría de la ruta. Caduca en `expiration_hours` (1 h)."""
+    ttl_minutes = max(1, int((expiration_hours or 1) * 60))
+    token = create_access_token(
+        subject="document-file",
+        extra={"document_file_access": True, "file_key": file_key},
+        expires_delta=timedelta(minutes=ttl_minutes),
+    )
+    return f"/api/v1/documents/file/{file_key}?access={token}"
+
+
 class LocalFileStorage:
     """Stores files on the local filesystem under <project_root>/uploads/."""
 
@@ -96,13 +110,7 @@ class LocalFileStorage:
 
     def generate_presigned_url(self, file_key: str, expiration_hours: Optional[int] = None) -> str:
         """Return a short-lived API URL with a scoped access token for local files."""
-        ttl_minutes = max(1, int((expiration_hours or 1) * 60))
-        token = create_access_token(
-            subject="document-file",
-            extra={"document_file_access": True, "file_key": file_key},
-            expires_delta=timedelta(minutes=ttl_minutes),
-        )
-        return f"/api/v1/documents/file/{file_key}?access={token}"
+        return url_por_la_api(file_key, expiration_hours)
 
     def get_file_bytes(self, file_key: str) -> bytes:
         # Audit #C4: previous check used `startswith(str(upload_root)+"/")`
@@ -280,6 +288,9 @@ class S3Service:
     def generate_presigned_url(self, s3_key: str, expiration_hours: Optional[int] = None) -> str:
         if not self.is_available():
             raise ErrorConCodigo("integracion_no_configurada", detail="S3 not configured", nombre="S3")
+        # 15-12-2026: por la API salvo que el endpoint S3 sea alcanzable desde el navegador (ajuste).
+        if not settings.AWS_S3_DESCARGA_DIRECTA:
+            return url_por_la_api(s3_key, expiration_hours)
 
         expiration_seconds = (expiration_hours or self.url_expiration_hours) * 3600
         try:

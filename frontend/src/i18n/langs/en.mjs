@@ -4777,8 +4777,8 @@ const en = {
     actions: 'Actions'
   },
   mentions: {
-    invalid_entity_id_format_task: 'Enter a valid task UUID or code (e.g. TSK-0011).',
-    invalid_entity_id_format_ticket: 'Enter a valid ticket UUID or number (e.g. INC-0001).',
+    invalid_entity_id_format_task: 'Enter a valid task code (e.g. TSK-0011).',
+    invalid_entity_id_format_ticket: 'Enter a valid ticket number (e.g. INC-0001).',
     title: 'Mentions',
     subtitle: 'All your @mentions and threaded comments',
     tab_mentions: '🔔 My mentions',
@@ -5024,6 +5024,9 @@ const en = {
                   auto_link_example: 'Branch example',
                 },
               gantt: {
+                ventana: 'Date window',
+                ventana_meses: '{n} months',
+                recortado: 'Showing {n} of {total} tasks in the window. Pick a project to see them all.',
                 title: 'Gantt Chart',
                 subtitle: 'Project timeline and dependencies',
                 dates_saved: 'Dates saved',
@@ -19241,7 +19244,7 @@ const en = {
     codigo: "Code",
     sin_pendientes: "Nothing pending",
     sin_pendientes_texto: "Everything closed in the configured window already has its lesson.",
-    pendientes_texto: "Projects, problems, major incidents and sprints closed within LESSONS_PENDING_LOOKBACK_DAYS that have no lesson yet.",
+    pendientes_texto: "Projects, problems, major incidents and sprints closed recently (the period is set in Settings) that have no lesson yet.",
     origen_project: "Project",
     origen_ticket: "Ticket",
     origen_problem: "Problem",

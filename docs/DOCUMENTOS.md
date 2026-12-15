@@ -1425,3 +1425,12 @@ auditoría común. Límites: `DOCUMENTOS_VISTA_TABLA_FILAS` (200) y `DOCUMENTOS_
 recorta, la ficha lo dice. Lo que lleva marca de agua por su clasificación (§26.7) **no** se enseña en tabla
 (`disponible: false`): se descarga marcado. El `.xls` antiguo no se lee: «sin vista previa» con su descarga.
 
+## 27.10 Vista previa y descarga con S3 (15-12-2026)
+
+Con el almacén S3 del stack Docker la vista previa de los PDF salía en blanco y «Descargar» fallaba: el enlace
+(`download_url`) era el firmado de S3 con el endpoint interno `http://s3:9000`. Ahora `generate_presigned_url` de S3
+da, salvo `AWS_S3_DESCARGA_DIRECTA`, el enlace corto de la API, y `GET/HEAD /documents/file/{clave}` sirve ficheros de
+cualquier destino (antes solo de disco: `documentos_solo_local`, retirado). La entrega pasa por las mismas
+comprobaciones de siempre: token o sesión con acceso al documento, marca de agua por clasificación (§26) y
+`log_document_download` en la auditoría. Las CSP (nginx, API y Vite) permiten `frame-src 'self' blob:` para la vista
+previa de lo que se pide con la sesión (lo marcado). Detalle del almacén: [ALMACENAMIENTO.md](ALMACENAMIENTO.md) §2.

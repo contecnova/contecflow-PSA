@@ -412,6 +412,12 @@ class Settings(
         default=None, env="AWS_S3_FORCE_PATH_STYLE"
     )
     S3_URL_EXPIRATION_HOURS: int = Field(default=24, env="S3_URL_EXPIRATION_HOURS")
+    # 15-12-2026: con S3 los enlaces de descarga y de vista previa pasan por la API (`/documents/file/…` con token
+    # corto), igual que con disco. El enlace firmado de S3 apunta al endpoint interno (`http://s3:9000` en Docker),
+    # que el navegador no alcanza: la vista previa salía en blanco y la descarga fallaba. Activarlo solo si el
+    # endpoint S3 es alcanzable desde los navegadores (AWS de verdad) y se quiere ahorrar el paso por la API.
+    AWS_S3_DESCARGA_DIRECTA: bool = Field(default=False, env="AWS_S3_DESCARGA_DIRECTA",
+                                          description="Enlaces de descarga firmados directos a S3 en vez de por la API")
     # PENDIENTE 52 (09-12-2026, docs/ALMACENAMIENTO.md): cifrado en reposo de cada objeto que escribe la plataforma.
     # `AES256` (SSE-S3), `aws:kms` (SSE-KMS con AWS_S3_SSE_KMS_KEY_ID) o vacío (sin cabecera: el cifrado por defecto
     # del bucket; algunos compatibles —versitygw— no aceptan la cabecera).

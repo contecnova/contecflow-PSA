@@ -4,6 +4,31 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — UAT completo y pruebas extremo a extremo; vista previa de PDF con S3; Gantt de todos los proyectos
+
+- **UAT completo** en [`docs/uat/`](docs/uat/README.md): un fichero por área del menú más roles, seguridad y
+  transversales, con casos paso a paso (`UAT-ÁREA-NNN`: rol, precondición, pasos, esperado y resultado), la matriz
+  rol × pantalla generada del código (`python scripts/uat_cobertura.py`, que además lista las pantallas sin caso) y
+  la plantilla de registro de una pasada. Regla en `CLAUDE.md`: todo cambio visible actualiza sus casos.
+- **Pruebas extremo a extremo** de flujos de negocio completos con varios roles en un navegador real:
+  `setup.bat e2e` / `./setup.sh e2e` (`scripts/e2e.py`, pruebas en `e2e/`). Crean su propia copia aislada
+  (PostgreSQL de usar y tirar, API con el rol sin privilegios para que actúe RLS, web en puertos libres) y la borran
+  al terminar; nunca tocan la base ni el almacén de la instalación. Informe en `e2e/resultados/ultima_pasada.md`
+  (fuera de git) con los casos del UAT comprobados. Necesitan Docker; la preparación tarda unos 6 minutos.
+- **Documentos con S3 (stack Docker)**: la vista previa de los PDF salía en blanco y la descarga directa fallaba: el
+  enlace firmado apuntaba al endpoint interno `http://s3:9000`, que el navegador no alcanza. Ahora, como con disco,
+  el enlace es el corto de la API (`/api/v1/documents/file/…`, mismos permisos, marca de agua y auditoría). Ajuste
+  nuevo `AWS_S3_DESCARGA_DIRECTA` (por defecto `false`) para volver al enlace firmado cuando el S3 sea alcanzable
+  desde los navegadores (AWS). La CSP permite además `frame-src 'self' blob:` (vista previa de lo confidencial).
+  **Aviso al actualizar:** en Docker hay que reconstruir la web (nginx) y la API (`setup.bat docker reconstruir`).
+- **Paneles laterales**: lo que no cabe se desplaza dentro del panel (la ficha de una prueba de aceptación en «Mi
+  departamento» cortaba los casos a partir del cuarto). Arreglado en el kit (`Drawer`), vale para todos.
+- **Gantt con «Todos los proyectos»**: en vez de las 300 primeras tareas de cualquier fecha (con 10 años de historia
+  arrancaba en 2017), las que vencen entre el mes pasado y 3, 6 o 12 meses vista (selector); si hay más de las que
+  se pintan, lo avisa. La vista se abre en hoy (también en la ficha del proyecto).
+- Textos sin nombres técnicos: Lecciones aprendidas ya no muestra `LESSONS_PENDING_LOOKBACK_DAYS` y las menciones no
+  piden un «UUID» (es/en/zh).
+
 ## 15-12-2026 — Mi cuaderno en el idioma de la pantalla
 
 - Los nombres de serie del cuaderno y las plantillas de fábrica salían en chino con la pantalla en castellano: el

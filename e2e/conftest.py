@@ -1,0 +1,170 @@
+"""Base de las pruebas extremo a extremo (docs/uat/README.md, «Pruebas automáticas»).
+
+Solo corren dentro de `python scripts/e2e.py`, que levanta una copia aislada y pasa `E2E_URL` y `E2E_CLAVE`.
+Sin ellas, todo se salta: nunca se apunta a la aplicación del usuario.
+
+- `entrar(page, usuario)`: entra por la pantalla de entrada, como una persona.
+- `api(usuario)`: cliente HTTP con la sesión de esa persona, para preparar datos o comprobar el resultado.
+- `@pytest.mark.uat("UAT-…")`: casos del UAT que comprueba el flujo. Al final se escribe
+  `e2e/resultados/ultima_pasada.md` (fuera de git) con cada flujo, sus casos, el resultado y los errores de consola.
+"""
+from __future__ import annotations
+
+import os
+import time
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+URL = os.environ.get("E2E_URL", "")
+CLAVE = os.environ.get("E2E_CLAVE", "")
+RESULTADOS = Path(os.environ.get("E2E_RESULTADOS", Path(__file__).parent / "resultados"))
+
+#: Personas de la demo por rol (app/db/seed_parts/core.py). Las que faltan las crea `persona()`.
+USUARIOS = {
+    "superadmin": "admin@example.com",
+    "pm": "ana.torres@example.com",
+    "pm2": "carlos.ruiz@example.com",
+    "hr": "rrhh@example.com",
+    "employee": "luis.vega@example.com",
+    "employee2": "diego.mora@example.com",
+}
+
+_filas: list[dict] = []
+
+
+def pytest_collection_modifyitems(config, items):
+    if not URL:
+        salto = pytest.mark.skip(reason="solo con `python scripts/e2e.py` (copia aislada)")
+        for it in items:
+            it.add_marker(salto)
+
+
+@pytest.fixture(scope="session")
+def base_url() -> str:
+    return URL
+
+
+@pytest.fixture(scope="session")
+def browser_context_args(browser_context_args):
+    return {**browser_context_args, "locale": "es-ES", "viewport": {"width": 1440, "height": 900}}
+
+
+@pytest.fixture
+def errores_de_consola(page, errores_de_consola_globales):
+    """Errores de consola y respuestas 5xx de `page` durante el flujo (van al informe)."""
+    _vigilar(page, errores_de_consola_globales)
+    return errores_de_consola_globales
+
+
+def entrar(page, usuario: str, *, idioma: str = "es") -> None:
+    """Entra con la persona (`USUARIOS[rol]` o un correo) por la pantalla de entrada."""
+    correo = USUARIOS.get(usuario, usuario)
+    page.goto(f"{URL}/login")
+    page.evaluate(f"localStorage.setItem('contecflow_operator_lang', '{idioma}')")
+    page.locator("#login_username").fill(correo)
+    page.locator("#login_password").fill(CLAVE)
+    page.locator("form button[type=submit]").first.click()
+    page.wait_for_url(lambda u: "/login" not in u, timeout=30_000)
+
+
+def _login_api(playwright, usuario: str):
+    """Contexto HTTP con sesión. La entrada admite 5 intentos/minuto por IP (y eso se prueba aparte): si salta el
+    429, se espera lo que dice el servidor y se reintenta."""
+    ctx = playwright.request.new_context(base_url=URL)
+    for _ in range(6):
+        r = ctx.post("/api/v1/auth/login", data={"username": USUARIOS.get(usuario, usuario), "password": CLAVE})
+        if r.status != 429:
+            break
+        time.sleep(int(r.headers.get("retry-after") or 0) or 15)
+    assert r.ok, f"login de {usuario}: {r.status} {r.text()[:300]}"
+    return ctx
+
+
+@pytest.fixture(scope="session")
+def api(playwright):
+    """`api("pm")` → contexto HTTP con la sesión de esa persona (una entrada por persona y pasada)."""
+    abiertos = {}
+
+    def _api(usuario: str):
+        if usuario not in abiertos:
+            abiertos[usuario] = _login_api(playwright, usuario)
+        return abiertos[usuario]
+
+    yield _api
+    for ctx in abiertos.values():
+        ctx.dispose()
+
+
+@pytest.fixture
+def como(browser, api, errores_de_consola_globales):
+    """`como("employee")` → página del navegador ya dentro con esa persona (reutiliza su sesión de `api`)."""
+    abiertos = []
+
+    def _como(usuario: str, idioma: str = "es"):
+        ctx = browser.new_context(storage_state=api(usuario).storage_state(), locale="es-ES",
+                                  viewport={"width": 1440, "height": 900})
+        ctx.add_init_script(f"localStorage.setItem('contecflow_operator_lang', '{idioma}')")
+        abiertos.append(ctx)
+        pagina = ctx.new_page()
+        _vigilar(pagina, errores_de_consola_globales)
+        return pagina
+
+    yield _como
+    for ctx in abiertos:
+        ctx.close()
+
+
+def _vigilar(page, vistos: list[str]) -> None:
+    page.on("console", lambda m: vistos.append(f"consola: {m.text[:300]}") if m.type == "error" else None)
+    page.on("pageerror", lambda e: vistos.append(f"excepción: {str(e)[:300]}"))
+    page.on("response", lambda r: vistos.append(f"HTTP {r.status} {r.request.method} {r.url}")
+            if r.status >= 500 else None)
+
+
+@pytest.fixture
+def errores_de_consola_globales():
+    return []
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    salida = yield
+    rep = salida.get_result()
+    if rep.when == "call" or (rep.when == "setup" and rep.outcome != "passed"):
+        casos = [c for m in item.iter_markers("uat") for c in m.args]
+        errores = item.funcargs.get("errores_de_consola_globales") or []
+        _filas.append(dict(flujo=item.nodeid, casos=casos, resultado=rep.outcome,
+                           segundos=round(getattr(rep, "duration", 0), 1), errores=list(errores),
+                           detalle=str(rep.longrepr)[-1500:] if rep.failed else ""))
+
+
+def pytest_sessionfinish(session, exitstatus):
+    if not URL or not _filas:
+        return
+    RESULTADOS.mkdir(parents=True, exist_ok=True)
+    ok = sum(f["resultado"] == "passed" for f in _filas)
+    casos_ok = sorted({c for f in _filas if f["resultado"] == "passed" for c in f["casos"]})
+    casos_ko = sorted({c for f in _filas if f["resultado"] == "failed" for c in f["casos"]})
+    lineas = [f"# Pasada extremo a extremo · {datetime.now():%d-%m-%Y %H:%M}", "",
+              f"Flujos: {ok}/{len(_filas)} OK · casos UAT comprobados OK: {len(casos_ok)} · KO: {len(casos_ko)}", "",
+              "| Flujo | Casos UAT | Resultado | s | Errores de consola/5xx |", "|---|---|---|---|---|"]
+    for f in _filas:
+        lineas.append(f"| `{f['flujo']}` | {', '.join(f['casos'])} | {f['resultado']} | {f['segundos']} | "
+                      f"{len(f['errores'])} |")
+    for f in _filas:
+        if f["resultado"] != "passed" or f["errores"]:
+            lineas += ["", f"## {f['flujo']}", "", "```", f["detalle"], *f["errores"][:30], "```"]
+    (RESULTADOS / "ultima_pasada.md").write_text("\n".join(lineas) + "\n", encoding="utf-8")
+    print(f"\n[e2e] informe: {RESULTADOS / 'ultima_pasada.md'}")
+
+
+def esperar(cond, segundos: float = 15, paso: float = 0.5):
+    """Espera a que `cond()` sea verdadera (para efectos asíncronos del servidor)."""
+    limite = time.monotonic() + segundos
+    while time.monotonic() < limite:
+        if cond():
+            return True
+        time.sleep(paso)
+    return False

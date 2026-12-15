@@ -21,7 +21,7 @@ setlocal EnableDelayedExpansion
 ::   setup.bat migrar-almacen-s3 [--simular^|--sin-borrar^|--limite N] - ficheros locales (uploads) a S3/MinIO
 ::   setup.bat docker-clean - borra los volumenes regenerables (conserva PostgreSQL y S3)
 ::   setup.bat dev [install^|demo^|clean^|start^|stop^|update^|backup^|restore] - modo programador
-::   setup.bat test-postgres / cobertura / lint-css - calidad a mano (ver README)
+::   setup.bat test-postgres / e2e / cobertura / lint-css - calidad a mano (ver README)
 ::   setup.bat release ...  - proceso de version (scripts\release.py)
 ::   SETUP_INIT_MODE=demo^|clean setup.bat start  - modo no interactivo (CI/CD)
 ::   BACKEND_PORT / FRONTEND_PORT / CF_POSTGRES_PORT / CF_REDIS_PORT - puertos (8000 / 3000 / 5434 / 6381)
@@ -75,6 +75,7 @@ if /I "%CMD%"=="/?"     goto :usage
 
 if /I "%CMD%"=="dev"           goto :modo_dev
 if /I "%CMD%"=="test-postgres" goto :calidad
+if /I "%CMD%"=="e2e"           goto :calidad
 if /I "%CMD%"=="cobertura"     goto :calidad
 if /I "%CMD%"=="lint-css"      goto :lint_css
 if /I "%CMD%"=="release"       goto :release
@@ -145,6 +146,7 @@ echo Modo programador ^(API y web en el equipo con recarga en caliente; PostgreS
 echo   setup.bat dev [install^|demo^|clean^|start [demo^|clean]^|stop^|update^|backup^|restore ^<carpeta^>]
 echo.
 echo   setup.bat test-postgres [args de pytest] -^> tests contra un PostgreSQL efimero en Docker
+echo   setup.bat e2e [--ver] [args de pytest] -^> flujos de negocio extremo a extremo en una copia aislada (docs\uat)
 echo   setup.bat cobertura [--solo backend^|frontend] [args de pytest] -^> informes en la carpeta cobertura
 echo   setup.bat lint-css           -^> stylelint sobre frontend\src
 echo   setup.bat release estado^|revisar^|verificar ^<v^> o release ^<v^> -^> version: revision independiente, SBOM, analisis y etiqueta firmada
@@ -181,6 +183,7 @@ goto :calidad_args
 cd /d "%SCRIPT_DIR%"
 set "CALIDAD_SCRIPT=scripts\cobertura.py"
 if /I "%CMD%"=="test-postgres" set "CALIDAD_SCRIPT=scripts\test_postgres.py"
+if /I "%CMD%"=="e2e" set "CALIDAD_SCRIPT=scripts\e2e.py"
 .venv\Scripts\python !CALIDAD_SCRIPT! !CALIDAD_ARGS!
 set "CALIDAD_RC=!errorlevel!"
 endlocal & exit /b %CALIDAD_RC%

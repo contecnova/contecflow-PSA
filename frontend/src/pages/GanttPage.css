@@ -21,3 +21,6 @@
   padding-top: var(--space-3);
   min-width: 0;
 }
+
+/* 15-12-2026: aviso cuando la ventana de «Todos los proyectos» trae más tareas de las que se pintan. */
+.gantt-aviso { margin: 0; font-size: var(--text-sm); color: var(--text-2); }

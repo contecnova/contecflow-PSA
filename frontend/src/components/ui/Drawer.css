@@ -13,6 +13,11 @@
   outline: none;
   width: var(--drawer-width);
   z-index: var(--drawer-z-index);
+  /* 15-12-2026: lo que no cabe se desplaza dentro del panel (antes quedaba cortado si el contenido no traía su
+     propio desplazamiento, p. ej. la ficha de una prueba de aceptación en «Mi departamento»). Los paneles con
+     cabecera fija y cuerpo desplazable siguen igual: su cuerpo cabe y el panel no llega a desplazarse. */
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .drawer--flotante {
   top: 12px;
@@ -21,7 +26,7 @@
   max-height: calc(100vh - 24px);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-lg);
-  overflow: hidden;
+  overflow-x: hidden;
 }
 .drawer--borde {
   top: 0;

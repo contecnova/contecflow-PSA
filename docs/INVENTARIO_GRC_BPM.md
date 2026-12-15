@@ -1182,6 +1182,27 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
   (antes, los agentes de todas en el anfitrión común), y cada ejecución tiene su propia red de salida (antes, la
   `bridge` común a los proxies de todas las empresas); con una red fijada por el operador se respeta la suya.
 
+## 7.36 UAT completo, pruebas extremo a extremo y enlaces de S3 por la API (15-12-2026; sin migración)
+
+- **UAT** (`docs/uat/`) y **pruebas extremo a extremo** (`e2e/`, `scripts/e2e.py`, `scripts/uat_cobertura.py`): solo
+  documentación y herramientas de prueba, sin rutas ni datos de la aplicación. La copia de las pruebas es efímera
+  (contenedor con datos en tmpfs, borrado al terminar), con datos ficticios de la demo y sin claves de IA, Redis ni
+  almacén de la instalación: no trata datos personales reales. Los informes van fuera de git (`e2e/resultados/`).
+  La API de la copia entra con el rol sin privilegios, así que las pruebas ejercen RLS y las guardas reales.
+- **Privilegios:** la matriz rol × pantalla del UAT se genera de `navegacion.ts` + `capacidades.py` (las mismas
+  fuentes que aplican el permiso); el flujo `test_01_accesos_por_rol` comprueba en el navegador que cada rol abre lo
+  suyo y recibe «Acceso denegado» en lo ajeno.
+- **Documentos con S3:** `GET/HEAD /documents/file/{clave}` sirve ahora también ficheros de S3 (antes solo de disco).
+  Sin permiso nuevo: token corto de un fichero o sesión con acceso al documento, marca de agua por clasificación y
+  `log_document_download` en la cadena común, como antes. Mejora: el navegador ya no recibe enlaces firmados del
+  almacén (que saltaban esas comprobaciones durante su vigencia de `S3_URL_EXPIRATION_HOURS`), salvo
+  `AWS_S3_DESCARGA_DIRECTA`. CSP: `frame-src 'self' blob:` (solo el propio origen y objetos creados por la página).
+- **Gantt, paneles y textos:** sin datos ni permisos nuevos (menos datos por petición en el Gantt de todos los
+  proyectos). Dos textos dejaban ver nombres técnicos (regla «nunca identificadores en pantalla»): corregidos.
+- **RGPD, retención y bloqueo legal:** sin cambios.
+- **BPM:** sin procesos nuevos de negocio. La aceptación de una versión (UAT) es parte del proceso de versión
+  (`docs/seguridad/ciclo_de_desarrollo_seguro.md` §2), no un proceso de la aplicación.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

@@ -164,6 +164,7 @@ def test_la_csp_de_nginx_permite_lo_que_la_spa_usa():
     assert "fonts.googleapis.com" not in csp and "fonts.gstatic.com" not in csp
     assert "font-src 'self' data:" in csp
     assert "media-src 'self' blob:" in csp  # audio del VoiceCommandModal
+    assert "frame-src 'self' blob:" in csp  # 15-12-2026: vista previa de PDF del gestor documental (iframe con blob:)
     assert "connect-src 'self';" in csp and "form-action 'self'" in csp  # PENDIENTE 54, CAPA ZAP 10055
     pp = _cabeceras(_NGINX.read_text(encoding="utf-8"))["Permissions-Policy"]
     assert "microphone=(self)" in pp

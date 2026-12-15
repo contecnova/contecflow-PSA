@@ -595,6 +595,8 @@ Ahora el ancho lo da el kit, nunca la pantalla.
   normal, **por defecto**) · `lg` 760 (tablas, editores, formularios de varias columnas) · `xl` 1040 (**solo excepcional**).
   Tokens `--ancho-modal-sm/md/lg/xl` en `src/index.css`. `width=` queda como prop obsoleta y está vigilada (cupo 0).
 - **Anchos de `Drawer`:** `sm` 480 (por defecto) o `lg` 640 (tablas o fichas largas); tokens `--ancho-drawer-sm/lg`.
+- **Desplazamiento de `Drawer`** (15-12-2026): el panel desplaza lo que no cabe (`overflow-y: auto` en `.drawer`).
+  Un panel con cabecera fija y cuerpo propio desplazable sigue igual; uno sin él ya no corta el contenido.
 - **Cómo se eligió el tamaño al migrar:** hasta 500 → `sm`; 520 a 680 → `md`; 700 en adelante → `lg`. Cifras: `Modal` 39 `sm`,
   101 `md`, 21 `lg` (3 de ellos bajados desde `xl`), 13 `xl`; `PortalModal` 4 `md`; `Drawer` 5 `sm`, 6 `lg` (los modales sin ancho ya usaban el defecto, que
   pasa de 520 a 620).

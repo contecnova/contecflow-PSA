@@ -83,6 +83,7 @@ export default defineConfig(({ mode }) => {
           "style-src   'self' 'unsafe-inline'; " +
           "img-src     'self' data: blob:; " +
           "media-src   'self' blob:; " +
+          "frame-src   'self' blob:; " +
           "font-src    'self' data:; " +
           `connect-src 'self' ${apiOrigin} ws: wss:; ` +
           "object-src  'none'; " +

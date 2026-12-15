@@ -250,6 +250,16 @@ export default function GanttChart({
   const today  = new Date()
   const todayX = dateToX(today)
 
+  // 15-12-2026: la vista se abre en hoy (antes, en la primera fecha: con años de historia, en 2017). Solo al cambiar
+  // el rango o el zoom, no en cada render (no pelea con el desplazamiento de la persona).
+  const inicioDelRango = minDate.getTime()
+  useEffect(() => {
+    const caja = scrollRef.current
+    if (!caja || todayX <= 0 || todayX >= chartW) return
+    caja.scrollLeft = Math.max(0, todayX - caja.clientWidth / 3)
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a propósito: solo con rango o zoom nuevos
+  }, [inicioDelRango, zoom])
+
   const items = useMemo<GanttItem[]>(() => allItems.filter(item => {
     if (!item.group_id) return true
     return !collapsed.has(item.group_id)

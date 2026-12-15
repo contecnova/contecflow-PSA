@@ -43,6 +43,9 @@ Da igual que trabaje un agente o mil: las reglas son las mismas y el resultado t
 ## Documentación, GRC y BPM (siempre, en el mismo cambio)
 - `CHANGELOG.md` (con «Avisos al actualizar» si hay algo que retire o rompa), la fila de `PENDIENTE.md`,
   [`docs/INVENTARIO_GRC_BPM.md`](docs/INVENTARIO_GRC_BPM.md), [`docs/BPM.md`](docs/BPM.md) y el documento del módulo.
+- **UAT** ([`docs/uat/`](docs/uat/README.md)): todo cambio visible añade, cambia o retira sus casos en el fichero de su
+  área y, si toca un flujo de negocio, su prueba extremo a extremo en `e2e/` (`python scripts/e2e.py`, copia aislada).
+  Pantalla o permiso nuevo → `python scripts/uat_cobertura.py` (regenera la matriz rol × pantalla).
 - En cada cambio revisar: auditoría, RGPD (datos personales, retención, bloqueo legal `app/db/bloqueo_legal.py`) y
   privilegios (guardas y permisos).
 

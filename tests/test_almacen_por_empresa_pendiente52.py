@@ -156,7 +156,7 @@ def test_el_destino_propio_no_hereda_el_entorno_ni_la_fila_global(s3, db):
 
 # ── Prueba de conexión y activación ───────────────────────────────────────────
 
-def test_activar_exige_destino_probado_y_escribe_cifrado_en_el_propio(s3, db):
+def test_activar_exige_destino_probado_y_escribe_cifrado_en_el_propio(s3, db, monkeypatch):
     from app.core.codigos_de_error import ErrorDeDominio
     admin = db.get(__import__("app.models.user", fromlist=["User"]).User, "admin-test-id")
     with pytest.raises(ErrorDeDominio) as e:
@@ -179,6 +179,9 @@ def test_activar_exige_destino_probado_y_escribe_cifrado_en_el_propio(s3, db):
     assert s3["buckets"]["empresa"][clave] == (b"secreto", "AES256")       # cifrado en reposo
     assert clave not in s3["buckets"]["plataforma"]
     assert s3_service.file_storage.get_file_bytes(clave) == b"secreto"
+    # 15-12-2026: por defecto el enlace pasa por la API; con la descarga directa, el firmado del destino propio.
+    assert s3_service.file_storage.generate_presigned_url(clave).startswith("/api/v1/documents/file/")
+    monkeypatch.setattr(s3_service.settings, "AWS_S3_DESCARGA_DIRECTA", True)
     assert s3_service.file_storage.generate_presigned_url(clave).startswith("https://empresa.")
     assert [a.action for a in _auditoria(db, "almacen_de_empresa")] == ["TEST", "UPDATE"]
 

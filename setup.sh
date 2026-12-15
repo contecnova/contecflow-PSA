@@ -18,7 +18,7 @@
 #    ./setup.sh restore <carpeta> → restaura una copia (verifica integridad antes)
 #    ./setup.sh docker-clean    → borra los volúmenes regenerables (conserva PostgreSQL y S3)
 #    ./setup.sh dev [install|demo|clean|start|stop|update|backup|restore] → modo programador
-#    ./setup.sh test-postgres / cobertura / lint-css → calidad a mano (ver README)
+#    ./setup.sh test-postgres / e2e / cobertura / lint-css → calidad a mano (ver README)
 #    ./setup.sh release ...     → proceso de versión (scripts/release.py)
 #    SETUP_INIT_MODE=demo|clean ./setup.sh start → modo no interactivo (CI/CD)
 #    BACKEND_PORT / FRONTEND_PORT / CF_POSTGRES_PORT / CF_REDIS_PORT → puertos (8000 / 3000 / 5434 / 6381)
@@ -114,6 +114,7 @@ usage() {
   echo "  ./setup.sh dev [install|demo|clean|start [demo|clean]|stop|update|backup|restore <carpeta>]"
   echo ""
   echo "  ./setup.sh test-postgres [args de pytest] → tests contra un PostgreSQL efímero en Docker"
+  echo "  ./setup.sh e2e [--ver] [args de pytest] → flujos de negocio extremo a extremo en una copia aislada (docs/uat)"
   echo "  ./setup.sh cobertura [--solo backend|frontend] [args de pytest] → informes en la carpeta cobertura"
   echo "  ./setup.sh lint-css           → stylelint sobre frontend/src"
   echo "  ./setup.sh release estado|revisar|verificar <v> o release <v> → versión: revisión independiente, SBOM, análisis y etiqueta firmada"
@@ -866,13 +867,15 @@ case "$CMD" in
     cd "$SCRIPT_DIR"
     "$(docker_stack_python)" scripts/migrar_almacen_a_s3.py "${@:2}"
     ;;
-  test-postgres|cobertura)
+  test-postgres|e2e|cobertura)
     # Calidad a mano (24-11-2026): nunca en hooks ni CI y sin umbrales. La lógica vive en
     # scripts/test_postgres.py y scripts/cobertura.py; lo demás se pasa tal cual.
     require_venv
     cd "$SCRIPT_DIR"
     if [ "$CMD" = "test-postgres" ]; then
       "$PY_BIN" scripts/test_postgres.py "${@:2}"
+    elif [ "$CMD" = "e2e" ]; then
+      "$PY_BIN" scripts/e2e.py "${@:2}"
     else
       "$PY_BIN" scripts/cobertura.py "${@:2}"
     fi
