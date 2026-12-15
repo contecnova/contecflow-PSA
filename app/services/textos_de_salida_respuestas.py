@@ -837,6 +837,7 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "git.gitlab_ok": {"es": "Token de GitLab válido", "en": "GitLab token valid", "zh": "GitLab 令牌有效"},
     # ── Del ticket al PR: prueba ──
     "tpr.sin_ia": {"es": "sin proveedor de IA", "en": "no AI provider", "zh": "没有 AI 提供商"},
+    "tpr.ia_compartida": {"es": "solo vale un proveedor de IA propio de la empresa", "en": "only the company's own AI provider is allowed", "zh": "只允许使用公司自己的 AI 提供商"},
     "trad.desactualizadas": {"es": "Traducciones desactualizadas: {que}", "en": "Out-of-date translations: {que}", "zh": "翻译已过时：{que}"},
     "trad.desactualizadas_cuerpo": {"es": "El original ha cambiado: revisa sus versiones en los idiomas del portal.", "en": "The original has changed: review its versions in the portal languages.", "zh": "原文已更改：请检查其在门户各语言中的版本。"},
     # ── Analítica: por qué se rechaza una consulta SQL (analitica/sql/politica.py) ──

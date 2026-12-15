@@ -264,12 +264,22 @@ def _proveedor_de_ia(db: Session, org: Optional[str], cfg: dict):
     return _seleccionar_proveedor(db, cfg.get("ai_provider_id"), False, org)
 
 
+def compartido_no_permitido(p, org: Optional[str]) -> bool:
+    """15-12-2026 (aislamiento): la clave del modelo va al contenedor, cuya imagen y salidas elige la empresa. Un
+    proveedor global o del `.env` es de todas las empresas: no vale salvo `TICKET_PR_ALLOW_SHARED_AI_PROVIDER`."""
+    from app.core.config import settings
+    return (str(getattr(p, "organization_id", None) or "") != str(org or "")
+            and not settings.TICKET_PR_ALLOW_SHARED_AI_PROVIDER)
+
+
 def modelo_de_la_empresa(db: Session, org: Optional[str], cfg: dict) -> _motor.Modelo:
     """El proveedor de IA de la empresa (o el elegido en la configuración) y su modelo."""
     from app.core.encryption import decrypt_value
     p = _proveedor_de_ia(db, org, cfg)
     if p is None:
         raise ErrorConCodigo("ticket_pr_sin_modelo")
+    if compartido_no_permitido(p, org):
+        raise ErrorConCodigo("ticket_pr_modelo_compartido")
     tipo = getattr(p.provider, "value", p.provider)
     modelo = cfg.get("model") or p.default_model
     if not modelo:

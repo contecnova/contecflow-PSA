@@ -1836,6 +1836,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "ticket_pr_repo_no_valido": "Repositorio no válido: {repo} (propietario/repositorio o ruta del proyecto de GitLab)",
     "ticket_pr_sin_cambios": "El agente no ha cambiado ningún fichero: no hay PR que abrir",
     "ticket_pr_sin_capacidad": "No tienes la capacidad ticket_pr.lanzar",
+    "ticket_pr_modelo_compartido": "El agente solo usa un proveedor de IA propio de la empresa, no el compartido de la plataforma (Configuración › Proveedores de IA)",
     "ticket_pr_sin_modelo": "La empresa no tiene un proveedor de IA con modelo para el agente (Configuración › Proveedores de IA)",
     "ticket_pr_sin_permiso": "Solo quien lanzó el agente o quien aprueba planes puede hacer esto",
     "ticket_pr_sin_proyecto": "El ticket o la tarea no tiene proyecto: el agente necesita un repositorio del proyecto",

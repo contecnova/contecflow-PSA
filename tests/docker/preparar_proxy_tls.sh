@@ -35,9 +35,12 @@ chmod 0777 "${SALIDA}/mitm"                                   # mitmproxy (usuar
 cat "${SISTEMA}" corporativa.crt > "${SALIDA}/confianza-con-proxy.pem"
 echo "PKI lista: ${SALIDA}"
 
-docker build -q -t "${IMAGEN_MOTOR}" "${AQUI}/proxy_tls/motor" >/dev/null
+# Rutas relativas a tests/docker: en Windows (Git Bash) hace falta MSYS_NO_PATHCONV=1 para el `-subj` de openssl,
+# y con él Docker recibe «/c/Users/...» tal cual y no lo encuentra (15-12-2026).
+cd "${AQUI}"
+docker build -q -t "${IMAGEN_MOTOR}" proxy_tls/motor >/dev/null
 echo "Imagen del doble del motor: ${IMAGEN_MOTOR}"
 
-docker compose -f "${AQUI}/docker-compose.proxy-tls.yml" up -d
+docker compose -f docker-compose.proxy-tls.yml up -d
 docker network connect contecflow-pruebas-internet "${GITLAB}" 2>/dev/null || true
 echo "Listo. Ahora: pytest -m docker tests/docker/test_ticket_a_pr_proxy_tls_docker.py -s"

@@ -10699,6 +10699,7 @@ const zh = {
     ticket_pr_repo_no_valido: "无效的仓库：{repo}（所有者/仓库 或 GitLab 项目路径）",
     ticket_pr_sin_cambios: "智能体未更改任何文件：无需创建 PR",
     ticket_pr_sin_capacidad: "你没有 ticket_pr.lanzar 权限",
+    ticket_pr_modelo_compartido: "智能体只使用公司自己的 AI 提供方，不使用平台共享的提供方（设置 › AI 提供方）",
     ticket_pr_sin_modelo: "公司没有为智能体配置带模型的 AI 提供方（设置 › AI 提供方）",
     ticket_pr_sin_permiso: "只有启动智能体的人或计划审批人可以执行此操作",
     ticket_pr_sin_proyecto: "工单或任务没有项目：智能体需要项目的仓库",

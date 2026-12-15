@@ -4,6 +4,19 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — «Del ticket al PR»: solo el proveedor de IA de la propia empresa (aislamiento)
+
+- **Seguridad, multitenant.** El agente podía usar el proveedor de IA global de la plataforma (o el del `.env`) cuando
+  la empresa no tenía uno propio. Su clave, común a todas las empresas, entraba en el contenedor del agente, cuya
+  imagen y hosts de salida configura cada empresa. Ahora solo vale un proveedor de la propia empresa; si no,
+  `ticket_pr_modelo_compartido` (es/en/zh). Nuevo `TICKET_PR_ALLOW_SHARED_AI_PROVIDER` (`false`) para instalaciones
+  de un solo cliente. Detalle: [docs/integraciones/TICKET_A_PR.md](docs/integraciones/TICKET_A_PR.md) §3.
+- **Aviso al actualizar:** si alguna empresa usaba «Del ticket al PR» con el proveedor global o el del `.env`, tiene
+  que crear el suyo en Configuración › Proveedores de IA, o la plataforma poner
+  `TICKET_PR_ALLOW_SHARED_AI_PROVIDER=true` si solo hay un cliente.
+- Pruebas en Docker (`tests/docker/preparar_proxy_tls.sh`): rutas relativas para Docker, que en Windows con
+  `MSYS_NO_PATHCONV=1` no encontraba las absolutas.
+
 ## 14-12-2026 — Prueba de recuperación: borra los entornos de pruebas cortadas
 
 - `setup prueba-recuperacion` deja su PostgreSQL desechable (con la copia restaurada, datos personales) etiquetado, y

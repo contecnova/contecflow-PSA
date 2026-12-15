@@ -1166,6 +1166,22 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **14-12-2026, demo:** las peticiones de campo (FDE) se siembran con explicación, justificación y área; datos
   ficticios, solo con `setup demo`.
 
+## 7.35 «Del ticket al PR»: solo el proveedor de IA de la propia empresa (revisión multitenant, 15-12-2026; sin migración)
+
+- **Multitenant:** revisión de aislamiento del módulo y de los últimos cambios (precarga de rentabilidad, export de
+  imputaciones, `consultas_lentas`). Hallazgo corregido: la clave del proveedor global o del `.env` (de todas las
+  empresas) podía entrar en el contenedor del agente, cuya imagen y salidas elige la empresa. Ahora solo el de la
+  empresa (`ticket_pr_modelo_compartido`), salvo `TICKET_PR_ALLOW_SHARED_AI_PROVIDER`. Sin fugas en rutas por id,
+  repositorios, credenciales Git, segundo plano ni sandbox; la precarga y el export van por la sesión con RLS;
+  `pg_stat_statements` solo lo lee el operador (script), no ninguna ruta de empresa.
+- **Auditoría:** el rechazo queda como fallo de la ejecución con su código, como el resto (`TICKET_PR_FAILED`).
+- **RGPD y retención:** sin datos ni plazos nuevos.
+- **Privilegios:** sin rutas ni permisos nuevos; un ajuste de plataforma nuevo (`.env`).
+- **BPM:** `ticket_to_pr` no cambia de pasos (nota en BPM.md).
+- **Pendiente menor (bajo):** la prueba de conexión muestra cuántos agentes hay en marcha en el anfitrión común (de
+  todas las empresas) y los proxies de distintas ejecuciones comparten la red de salida; con proxy superior, la
+  denegación de redes privadas la hace el proxy corporativo.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

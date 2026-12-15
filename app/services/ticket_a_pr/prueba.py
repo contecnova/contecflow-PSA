@@ -62,10 +62,12 @@ def _git(db: Session, org: Optional[str]) -> tuple[Optional[bool], dict, bool]:
 
 def _modelo(db: Session, org: Optional[str], cfg: dict) -> tuple[Optional[bool], str]:
     from app.services.ai_provider_service.clientes import diagnose_provider
-    from app.services.ticket_a_pr.servicio import _proveedor_de_ia
+    from app.services.ticket_a_pr.servicio import _proveedor_de_ia, compartido_no_permitido
     p = _proveedor_de_ia(db, org, cfg)
     if p is None:
         return None, texto("tpr.sin_ia")
+    if compartido_no_permitido(p, org):          # lanzar lo rechazaría: la prueba no lo da por bueno (15-12-2026)
+        return False, texto("tpr.ia_compartida")
     try:
         d = diagnose_provider(p)
     except Exception as exc:   # noqa: BLE001

@@ -453,6 +453,9 @@ aprueba quien la creó o cambió. Cada intento bloqueado (403) queda en la caden
   repositorio ya no puede cambiar cómo se comporta el agente, y el paso empieza antes.
   Detrás de un proxy con inspección TLS y sin su CA, el paso termina en «Fallo» con `ticket_pr_tls_no_confiable`
   también con el mensaje real de OpenCode (antes, «error del motor»).
+- 15-12-2026 (revisión multitenant, [TICKET_A_PR.md](integraciones/TICKET_A_PR.md) §3): `ticket_to_pr` **no cambia de
+  pasos**. «Plan» solo empieza con un proveedor de IA de la propia empresa; con el compartido de la plataforma termina
+  en «Fallo» con `ticket_pr_modelo_compartido` (salvo `TICKET_PR_ALLOW_SHARED_AI_PROVIDER`).
 
 ## 11. Pruebas
 

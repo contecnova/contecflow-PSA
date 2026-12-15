@@ -10702,6 +10702,7 @@ const en = {
     ticket_pr_repo_no_valido: "Invalid repository: {repo} (owner/repository or GitLab project path)",
     ticket_pr_sin_cambios: "The agent has not changed any file: there is no PR to open",
     ticket_pr_sin_capacidad: "You do not have the ticket_pr.lanzar capability",
+    ticket_pr_modelo_compartido: "The agent only uses the company's own AI provider, not the platform's shared one (Settings › AI providers)",
     ticket_pr_sin_modelo: "The company has no AI provider with a model for the agent (Settings › AI providers)",
     ticket_pr_sin_permiso: "Only whoever launched the agent or a plan approver can do this",
     ticket_pr_sin_proyecto: "The ticket or task has no project: the agent needs a project repository",

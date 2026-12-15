@@ -389,6 +389,39 @@ def test_aislamiento_por_empresa(client, db, admin_token, pm_token, motor, git):
     assert client.get(f"{BASE}/ejecuciones/{run['id']}", headers=auth(admin_token)).status_code == 404
     assert client.post(f"{BASE}/ejecuciones/{run['id']}/plan", headers=auth(admin_token),
                        json={"approve": True}).status_code == 404
+    # 15-12-2026 (revisión multitenant): el resto de rutas por id tampoco ven lo ajeno.
+    assert client.get(f"{BASE}/ejecuciones/{run['id']}/log", headers=auth(admin_token)).status_code == 404
+    for accion in ("cancelar", "sincronizar"):
+        assert client.post(f"{BASE}/ejecuciones/{run['id']}/{accion}", headers=auth(admin_token)).status_code == 404
+    from app.models.ticket_a_pr import TicketPrRepo
+    db.get(TicketPrRepo, repo["id"]).organization_id = "org-ajena-tpr"
+    db.commit()
+    assert client.patch(f"{BASE}/repos/{repo['id']}", headers=auth(admin_token),
+                        json={"is_active": False}).status_code == 404
+    assert client.delete(f"{BASE}/repos/{repo['id']}", headers=auth(admin_token)).status_code == 404
+    assert repo["id"] not in [x["id"] for x in client.get(f"{BASE}/repos", headers=auth(admin_token)).json()["items"]]
+
+
+def test_el_agente_no_usa_el_proveedor_de_ia_compartido(db, monkeypatch):
+    """15-12-2026 (revisión multitenant): la clave del modelo entra en el contenedor, cuya imagen y salidas elige la
+    empresa. Un proveedor global (de todas las empresas) no puede acabar ahí salvo que la plataforma lo permita."""
+    from app.core.config import settings
+    from app.core.codigos_de_error import ErrorConCodigo
+    from app.services.ticket_a_pr import servicio
+    global_ = _proveedor_de_ia(db, org=None)
+    with pytest.raises(ErrorConCodigo) as e:
+        servicio.modelo_de_la_empresa(db, "1", {"ai_provider_id": global_.id})
+    assert e.value.codigo == "ticket_pr_modelo_compartido"
+    with pytest.raises(ErrorConCodigo) as e:                       # sin elegir: cae al global y tampoco vale
+        servicio.modelo_de_la_empresa(db, "1", {})
+    assert e.value.codigo == "ticket_pr_modelo_compartido"
+    from app.services.ticket_a_pr import prueba
+    assert prueba._modelo(db, "1", {"ai_provider_id": global_.id})[0] is False   # la prueba tampoco lo da por bueno
+    monkeypatch.setattr(settings, "TICKET_PR_ALLOW_SHARED_AI_PROVIDER", True)
+    assert servicio.modelo_de_la_empresa(db, "1", {"ai_provider_id": global_.id}).provider_id == global_.id
+    monkeypatch.setattr(settings, "TICKET_PR_ALLOW_SHARED_AI_PROVIDER", False)
+    propio = _proveedor_de_ia(db, org="1")                         # el de la empresa, siempre
+    assert servicio.modelo_de_la_empresa(db, "1", {"ai_provider_id": propio.id}).provider_id == propio.id
 
 
 def test_repositorio_de_otro_proyecto_no_vale(client, db, admin_token, motor, git):

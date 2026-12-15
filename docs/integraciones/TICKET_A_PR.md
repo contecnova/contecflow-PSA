@@ -74,6 +74,7 @@ OpenCode ejecuta órdenes de shell con todos los permisos de quien lo arranca y 
 - **Límites por empresa y día** (UTC): ejecuciones (`TICKET_PR_MAX_RUNS_PER_DAY`), coste (`TICKET_PR_MAX_COST_PER_DAY_USD`), a la vez (`TICKET_PR_MAX_CONCURRENT`) y el tope diario de IA de la empresa (`AI_DAILY_BUDGET_USD`).
 - **Sin Docker no se ejecuta nada en el host**: lanzar y aprobar responden 409 `ticket_pr_docker_no_disponible`, y el propio `sandbox.ejecutar` se niega.
 - **Versión del motor fijada**: sin versión o con `latest`, 409 `ticket_pr_version_sin_fijar`.
+- **Solo el proveedor de IA de la propia empresa** (15-12-2026, revisión multitenant): la clave del modelo entra en el contenedor, cuya imagen y salidas extra elige la empresa; un proveedor global o el del `.env` es de todas las empresas, así que se rechaza al lanzar con 409 `ticket_pr_modelo_compartido` (y la prueba de conexión no da el modelo por bueno) salvo que la plataforma ponga `TICKET_PR_ALLOW_SHARED_AI_PROVIDER=true` (instalaciones de un solo cliente). El resto del aislamiento por empresa (rutas por id, repositorios, credenciales Git sin respaldo global, segundo plano con la empresa fijada, nombres aleatorios por ejecución en el sandbox) se revisó el mismo día sin hallazgos; test `test_aislamiento_por_empresa` ampliado a log, cancelar, sincronizar y repositorios.
 - Las credenciales delegadas (claves de API, tokens OAuth) **no abren** `/api/v1/ticket-pr/` (`RUTAS_VEDADAS`): hace falta una sesión de una persona.
 
 ## 4. Permisos (capacidades literales)

@@ -55,6 +55,11 @@
    "en": "That repository is not allowed for the project of the ticket or task",
    "zh": "该仓库不允许用于此工单或任务所属的项目"
   },
+  "ticket_pr_modelo_compartido": {
+   "es": "El agente solo usa un proveedor de IA propio de la empresa, no el compartido de la plataforma (Configuración › Proveedores de IA)",
+   "en": "The agent only uses the company's own AI provider, not the platform's shared one (Settings › AI providers)",
+   "zh": "智能体只使用公司自己的 AI 提供方，不使用平台共享的提供方（设置 › AI 提供方）"
+  },
   "ticket_pr_sin_modelo": {
    "es": "La empresa no tiene un proveedor de IA con modelo para el agente (Configuración › Proveedores de IA)",
    "en": "The company has no AI provider with a model for the agent (Settings › AI providers)",

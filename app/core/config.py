@@ -932,6 +932,10 @@ class Settings(
     # OpenCode 1.2.10 (verificado sin red: los proveedores vienen en la imagen); antes models.dev y registry.npmjs.org.
     TICKET_PR_ENGINE_EGRESS_HOSTS: str = Field(default="",
                                                env="TICKET_PR_ENGINE_EGRESS_HOSTS")
+    # 15-12-2026 (aislamiento): la clave del modelo entra en el contenedor del agente, cuya imagen y hosts de salida
+    # elige la empresa. Por eso solo se usa un proveedor de IA DE LA EMPRESA; el global o el del `.env` (compartidos
+    # por todas) solo si la plataforma lo permite aquí (instalaciones de un solo cliente).
+    TICKET_PR_ALLOW_SHARED_AI_PROVIDER: bool = Field(default=False, env="TICKET_PR_ALLOW_SHARED_AI_PROVIDER")
     # Proxy de salida con lista blanca (squid) y ayudante para rellenar/vaciar el volumen (sh + tar).
     TICKET_PR_EGRESS_PROXY_IMAGE: str = Field(default="ubuntu/squid:6.6-24.04_beta", env="TICKET_PR_EGRESS_PROXY_IMAGE")
     TICKET_PR_HELPER_IMAGE: str = Field(default="busybox:1.36.1", env="TICKET_PR_HELPER_IMAGE")
