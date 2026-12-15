@@ -352,3 +352,12 @@
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* 15-12-2026 (§27.9): vista previa en tabla de Excel y CSV. */
+.doc-tabla-previa { overflow: auto; max-height: 65vh; border: 1px solid var(--surface-4); border-radius: var(--radius-md); }
+.doc-tabla-previa table { border-collapse: collapse; font-size: var(--text-xs); min-width: 100%; }
+.doc-tabla-previa th, .doc-tabla-previa td {
+  padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--surface-3); border-right: 1px solid var(--surface-3);
+  text-align: left; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; color: var(--text-1);
+}
+.doc-tabla-previa th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; }

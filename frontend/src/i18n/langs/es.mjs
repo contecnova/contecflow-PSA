@@ -6626,6 +6626,8 @@ const es = {
     submit_nps: 'Registrar respuesta NPS',
   },
   tasks: {
+    columnas_anteriores: "Columnas anteriores",
+    columnas_siguientes: "Columnas siguientes",
     tab_historial: "Historial",
     historial_vacio: "Esta tarea aún no ha cambiado de estado.",
     historial_motivo: "Motivo: {motivo}",
@@ -28230,6 +28232,9 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
     abierto_en_pagina_parrafo: "Abierto en la página {pagina}; la cita está en el párrafo {parrafo}",
     sin_fichero: "Este documento aún no tiene fichero",
     vista_no_disponible: "El fichero no está disponible para verlo aquí",
+    hojas: "Hojas",
+    hoja_vacia: "Hoja vacía",
+    tabla_recortada: "Se muestran las primeras {n} filas; descarga el fichero para verlo entero.",
     vista_no_soportada: "Sin vista previa para este tipo de fichero",
     vista_previa_de: "Vista previa de {nombre}",
     version_subida: "Versión subida",

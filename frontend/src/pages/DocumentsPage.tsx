@@ -61,7 +61,7 @@ export default function DocumentsPage() {
   ]
 
   return (
-    <PageShell>
+    <PageShell maxWidth="full">
       <PageHeader
         icon={<Files />}
         title={t('nav.documents')}

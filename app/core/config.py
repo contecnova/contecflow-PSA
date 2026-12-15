@@ -436,6 +436,9 @@ class Settings(
     # Gestor documental F5 (30-11-2026, docs/DOCUMENTOS.md §27): marca de imágenes y ofimática.
     DOCUMENTOS_MARCA_SIN_CONVERSOR: str = Field(default="entregar", env="DOCUMENTOS_MARCA_SIN_CONVERSOR")
     DOCUMENTOS_CONVERSOR_OFIMATICA: str = Field(default="soffice", env="DOCUMENTOS_CONVERSOR_OFIMATICA")
+    # 15-12-2026 (docs/DOCUMENTOS.md §27.9): vista previa en tabla de Excel y CSV en la ficha del documento.
+    DOCUMENTOS_VISTA_TABLA_FILAS: int = Field(default=200, ge=1, le=5000, env="DOCUMENTOS_VISTA_TABLA_FILAS")
+    DOCUMENTOS_VISTA_TABLA_COLUMNAS: int = Field(default=50, ge=1, le=500, env="DOCUMENTOS_VISTA_TABLA_COLUMNAS")
     # Índice de conocimiento F2 (30-11-2026, docs/DOCUMENTOS.md §15-§24): todos por empresa en
     # Configuración (grupo `conocimiento`). Vectores (D5): `local` (el modelo de frases de siempre) o
     # `ia` (endpoint de vectores del proveedor elegido, con su modelo).

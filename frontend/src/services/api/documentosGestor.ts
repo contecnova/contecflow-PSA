@@ -471,6 +471,10 @@ export const documentosApi = {
   /** Descarga por la ruta marcada (con la sesión): el fichero como blob, el estado de la marca y el nombre
    *  de `Content-Disposition` (F5: la ofimática marcada baja como PDF). Es la única vía cuando
    *  `requiere_marca` (sin `download_url`). */
+  /** 15-12-2026: primeras filas de cada hoja (Excel o CSV); `disponible: false` si lleva marca o el formato no se lee. */
+  vistaTabla: (id: PathId, versionId?: string | null) =>
+    api.get<{ disponible: boolean; hojas: { nombre: string; filas: (string | null)[][]; recortada: boolean }[] }>(
+      `${D}/${id}/vista-tabla`, { params: versionId ? { version_id: versionId } : undefined }).then(r => r.data),
   descargaMarcada: (id: PathId, versionId?: string | null): Promise<DescargaMarcada> =>
     api.get<Blob>(`${D}/${id}/descarga-marcada`, { params: versionId ? { version_id: versionId } : undefined, responseType: 'blob' })
       .then(r => ({

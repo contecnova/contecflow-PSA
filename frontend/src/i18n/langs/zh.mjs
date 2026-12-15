@@ -6407,6 +6407,8 @@ const zh = {
     submit_nps: "登记 NPS 回复",
   },
   tasks: {
+    columnas_anteriores: "上一组列",
+    columnas_siguientes: "下一组列",
     tab_historial: "历史",
     historial_vacio: "此任务尚未更改状态。",
     historial_motivo: "原因：{motivo}",
@@ -28640,6 +28642,9 @@ const zh = {
     abierto_en_pagina_parrafo: "已在第 {pagina} 页打开；引用位于第 {parrafo} 段",
     sin_fichero: "此文档尚无文件",
     vista_no_disponible: "无法在此查看该文件",
+    hojas: "工作表",
+    hoja_vacia: "空工作表",
+    tabla_recortada: "仅显示前 {n} 行；下载文件以查看全部。",
     vista_no_soportada: "此文件类型无预览",
     vista_previa_de: "{nombre} 的预览",
     version_subida: "版本已上传",

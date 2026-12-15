@@ -24,7 +24,7 @@ import {
   ScrollText, ShieldCheck, Sparkles, Trash2, X,
 } from 'lucide-react'
 import {
-  AccionesDeFila, Aviso, Button, Cargando, Drawer, EmptyState, EnlaceBoton, EstadoDeError, IconButton, Modal, PieDeModal, Section,
+  AccionesDeFila, Aviso, Button, Cargando, Segmentado, Drawer, EmptyState, EnlaceBoton, EstadoDeError, IconButton, Modal, PieDeModal, Section,
   StatusBadge, Tabla, Tabs, type StatusBadgeKind,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -295,6 +295,41 @@ export function saltarAlSegundo(medio: Pick<HTMLMediaElement, 'currentTime'> | n
   return true
 }
 
+/** 15-12-2026 (§27.9): Excel y CSV en tabla, una pestaña por hoja. Sin tabla, el aviso de siempre con descarga. */
+function VistaDeTabla({ documentoId, versionId, sinVista }: { documentoId: string; versionId: string; sinVista: ReactNode }) {
+  const { t } = useAppLang()
+  const [hoja, setHoja] = useState(0)
+  const q = useQuery({
+    queryKey: [...CLAVES_DOCUMENTOS.ficheroDeVersion(documentoId, versionId), 'tabla'],
+    queryFn: () => documentosApi.vistaTabla(documentoId, versionId),
+    retry: false, staleTime: Infinity,
+  })
+  if (q.isLoading) return <Cargando compacto texto={t('documentos.cargando_fichero')} />
+  if (q.isError || !q.data?.disponible || !q.data.hojas.length) return <>{sinVista}</>
+  const hojas = q.data.hojas
+  const actual = hojas[Math.min(hoja, hojas.length - 1)]
+  return (
+    <div className="u-stack-8">
+      {hojas.length > 1 && (
+        <Segmentado aria-label={t('documentos.hojas')} valor={String(hoja)} onChange={v => setHoja(Number(v))}
+          opciones={hojas.map((h, i) => ({ valor: String(i), etiqueta: h.nombre || String(i + 1) }))} />
+      )}
+      {!actual.filas.length ? <p className="doc-ayuda">{t('documentos.hoja_vacia')}</p> : (
+        <div className="doc-tabla-previa">
+          <table>
+            <tbody>
+              {actual.filas.map((f, i) => (
+                <tr key={i}>{f.map((c, j) => i === 0 ? <th key={j} scope="col">{c ?? ''}</th> : <td key={j}>{c ?? ''}</td>)}</tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {actual.recortada && <p className="doc-ayuda">{t('documentos.tabla_recortada', { n: actual.filas.length })}</p>}
+    </div>
+  )
+}
+
 function VistaPrevia({ documentoId, version, destino, marcaDeAgua, botonDescargar, puedeEditar, esAdmin }: {
   documentoId: string
   version: VersionGestor | null
@@ -355,6 +390,9 @@ function VistaPrevia({ documentoId, version, destino, marcaDeAgua, botonDescarga
       <p className="doc-ayuda">{version.file_name} · {fmtBytes(version.file_size)} · {t('documentos.version_n', { n: version.version_num })}</p>
       {errorDelFichero ? (
         <EmptyState compacto icon={<Download />} title={t('documentos.vista_no_disponible')} description={errorDelFichero} action={botonDescargar} />
+      ) : claseVista === 'hoja' && !fallo ? (
+        <VistaDeTabla documentoId={documentoId} versionId={version.id} sinVista={
+          <EmptyState compacto icon={<Download />} title={t('documentos.vista_no_soportada')} action={botonDescargar} />} />
       ) : fallo || !previsualizable ? (
         <EmptyState compacto icon={<Download />} title={t(fallo ? 'documentos.vista_no_disponible' : 'documentos.vista_no_soportada')}
           action={botonDescargar} />

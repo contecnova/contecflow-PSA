@@ -32,6 +32,7 @@ import { STALE_REFERENCE_DATA_MS } from '../constants/timings'
 import { useListaDeProyectos } from '../hooks/useListas'
 import { type BulkBody, type BulkResult, ESTADOS_ABIERTOS, ICONO_DE_VISTA, type KanbanConfig, nombreDeEstado, nombreDePrioridadT, PRIORIDADES, type Sprint, tareas, TAREAS_MAXIMAS, type Task } from './tareas/compartido'
 import { KanbanColumn } from './tareas/TarjetasKanban'
+import { CarrilDesplazable } from './tareas/CarrilDesplazable'
 import { TaskDetailModal } from './tareas/DetalleDeTarea'
 import { CreateTaskModal } from './tareas/AltaDeTarea'
 import { BarraAccionesMasivas } from './tareas/BarraAccionesMasivas'
@@ -538,7 +539,7 @@ export default function TasksPage() {
                       {fila.titulo} <span className="tsk-lane-count">· {fila.tareas.length}</span>
                     </div>
                   )}
-                  <div className={`tsk-lane${isCompact ? ' tsk-lane--compact' : ''}`}>
+                  <CarrilDesplazable compacto={isCompact}>
                     {kanbanStatuses.map(status => (
                       <KanbanColumn
                         key={status}
@@ -554,7 +555,7 @@ export default function TasksPage() {
                         onCrear={projectFilter && !fila.titulo ? crearEnColumna(status) : undefined}
                       />
                     ))}
-                  </div>
+                  </CarrilDesplazable>
                 </section>
               )
             })}

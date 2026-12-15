@@ -6369,6 +6369,8 @@ const en = {
     submit_nps: 'Register NPS response'
   },
   tasks: {
+    columnas_anteriores: "Previous columns",
+    columnas_siguientes: "Next columns",
     tab_historial: "History",
     historial_vacio: "This task has not changed status yet.",
     historial_motivo: "Reason: {motivo}",
@@ -28635,6 +28637,9 @@ const en = {
     abierto_en_pagina_parrafo: "Opened at page {pagina}; the citation is in paragraph {parrafo}",
     sin_fichero: "This document has no file yet",
     vista_no_disponible: "The file is not available to view here",
+    hojas: "Sheets",
+    hoja_vacia: "Empty sheet",
+    tabla_recortada: "Showing the first {n} rows; download the file to see it all.",
     vista_no_soportada: "No preview for this file type",
     vista_previa_de: "Preview of {nombre}",
     version_subida: "Version uploaded",

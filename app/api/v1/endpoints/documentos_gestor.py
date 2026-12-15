@@ -247,6 +247,36 @@ def descarga_marcada(doc_id: str, request: Request, version_id: Optional[str] = 
                       headers={"Content-Disposition": f'attachment; filename="{nombre}"', "X-Marca-De-Agua": estado})
 
 
+@router.get("/{doc_id}/vista-tabla", summary="Vista previa en tabla de una hoja de cálculo (Excel o CSV)")
+def vista_tabla(doc_id: str, request: Request, version_id: Optional[str] = Query(None, max_length=36),
+                db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("documentos.ver"))):
+    """15-12-2026 (§27.9): las primeras filas de cada hoja, con los mismos permisos que la descarga. Lo que lleva
+    marca de agua por su clasificación no se enseña en tabla (`disponible: false`): se descarga marcado.
+    Queda en la auditoría común como VIEW."""
+    from app.core.config import settings
+    from app.core.network import ip_del_cliente
+    from app.services import documents_service as doc_svc
+    from app.services.documentos import marca_de_agua, vista_tabla as _vt
+    from app.services.documents_service import check_document_access
+    from app.services.s3_service import file_storage
+    enforce_abac(db, current_user, "document", doc_id, action="read")
+    doc = _servicio.obtener(db, doc_id, current_user)
+    check_document_access(doc, current_user)
+    version = _version_vigente_o_ultima(doc, version_id)
+    if version is None:
+        from app.core.codigos_de_error import error
+        raise error(404, "no_encontrado", que="version")
+    if marca_de_agua.necesita(db, doc):
+        return APIResponse.ok(data={"disponible": False, "hojas": []})
+    hojas = _vt.leer(file_storage.get_file_bytes(version.file_key), version.file_name or "",
+                     settings.DOCUMENTOS_VISTA_TABLA_FILAS, settings.DOCUMENTOS_VISTA_TABLA_COLUMNAS)
+    if hojas is None:
+        return APIResponse.ok(data={"disponible": False, "hojas": []})
+    doc_svc.log_document_view(db, doc.id, current_user.id, ip_del_cliente(request), nombre=doc.title,
+                              metadatos={"version_id": version.id, "vista": "tabla"})
+    return APIResponse.ok(data={"disponible": True, "hojas": hojas})
+
+
 # ── Transcripción de vídeo y audio (F5, D11; docs/DOCUMENTOS.md §27.2) ───────
 
 def _version_vigente_o_ultima(doc, version_id: Optional[str] = None):

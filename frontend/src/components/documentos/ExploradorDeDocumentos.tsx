@@ -273,6 +273,7 @@ export default function ExploradorDeDocumentos({ ficha, abierto, onAbrir, subien
           <Tabla<DocumentoGestorEnLista>
             etiqueta={t('documentos.documentos')}
             filas={docs}
+            cabeceraFija
             cargando={lista.isLoading}
             ordenable
             ordenInicial={{ col: 'updated_at', dir: 'desc' }}

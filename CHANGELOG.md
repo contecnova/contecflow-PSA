@@ -4,6 +4,19 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — Excel en la vista previa, tablero y tabla de documentos sin perder la derecha, menú del cuaderno
+
+- **Documentos**: los Excel (`.xlsx`) y CSV se ven en la ficha como tabla, una pestaña por hoja (primeras 200 filas
+  y 50 columnas, ajustables con `DOCUMENTOS_VISTA_TABLA_FILAS` y `DOCUMENTOS_VISTA_TABLA_COLUMNAS`). Mismos permisos
+  que la descarga y rastro `VIEW` en la auditoría; lo que lleva marca de agua sigue sin vista en tabla. Detalle:
+  [docs/DOCUMENTOS.md](docs/DOCUMENTOS.md) §27.9.
+- **Documentos**: la página usa todo el ancho y la tabla tiene cabecera fija y alto de ventana: la última columna
+  ya no queda cortada y su barra horizontal está a la vista.
+- **Tareas › Kanban**: flechas ◀ ▶ a los lados del tablero para pasar de columnas cuando no caben, sin buscar la
+  barra horizontal.
+- **Mi cuaderno**: el menú «…» del árbol quedaba cortado por el panel; ahora sale por encima de todo y hacia arriba
+  si abajo no cabe.
+
 ## 15-12-2026 — Mi departamento: cada elemento se abre en su ficha
 
 - En **Mi departamento** las listas eran solo lectura plana: ningún proyecto, hito, prueba de aceptación, ticket,

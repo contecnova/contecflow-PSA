@@ -211,3 +211,12 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 .tsk-list-row:hover { background: var(--surface-3); }
 .tsk-list-row--selected, .tsk-list-row--selected:hover { background: var(--accent-muted); }
 .tsk-mono-sm { font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+/* 15-12-2026: flechas del carril (CarrilDesplazable). */
+.tsk-carril { position: relative; }
+.tsk-carril__flecha {
+  position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+  background: var(--surface-2); border: 1px solid var(--surface-4); box-shadow: 0 4px 12px var(--overlay-light);
+}
+.tsk-carril__flecha--izq { left: calc(-1 * var(--space-2)); }
+.tsk-carril__flecha--der { right: calc(-1 * var(--space-2)); }

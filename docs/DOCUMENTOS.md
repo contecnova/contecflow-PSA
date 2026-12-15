@@ -1415,3 +1415,13 @@ solo si ningún valor pasa de 20). Cuelga de la 279 (la cabeza al subirla; una s
 - Los vectores de imagen son solo locales: ningún proveedor del catálogo da hoy vectores de imagen con una API común;
   con un proveedor de IA las imágenes se encuentran por su descripción (vectores de texto de la empresa).
 - Sin proveedor de visión real ni modelo CLIP en el equipo de la prueba: probado con dobles; prueba real en el 47/62.
+
+## 27.9 Vista previa en tabla de Excel y CSV (15-12-2026)
+
+La ficha del documento enseña las primeras filas de cada hoja de un `.xlsx`/`.xlsm` (valores calculados, una
+pestaña por hoja) o de un `.csv` (separador e idioma detectados). `GET /documents/{id}/vista-tabla?version_id=`
+(`app/services/documentos/vista_tabla.py`) aplica los mismos permisos que la descarga y deja un `VIEW` en la
+auditoría común. Límites: `DOCUMENTOS_VISTA_TABLA_FILAS` (200) y `DOCUMENTOS_VISTA_TABLA_COLUMNAS` (50); si se
+recorta, la ficha lo dice. Lo que lleva marca de agua por su clasificación (§26.7) **no** se enseña en tabla
+(`disponible: false`): se descarga marcado. El `.xls` antiguo no se lee: «sin vista previa» con su descarga.
+
