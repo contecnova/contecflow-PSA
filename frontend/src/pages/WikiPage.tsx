@@ -12,6 +12,7 @@ import { extractErr, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useEffect, useRef, useState, useId } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useDocCollab } from '../hooks/useDocCollab'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -92,15 +93,10 @@ function onKeyboardActivate(event: { key: string; preventDefault: () => void }, 
   }
 }
 
-function CasillaTarea({ etiqueta, className }: { etiqueta: string; className?: string }) {
-  const [marcada, setMarcada] = useState(false)
-  return <Checkbox className={className} aria-label={etiqueta} checked={marcada} onChange={setMarcada} />
-}
-
 function BlockEditor({ blocks, onChange }: { blocks: Block[]; onChange: (b: Block[]) => void }) {
   const traducir = useAppT() as Traducir
   const toast = useToast()
-  const update = (i: number, k: string, v: string) => { const n=[...blocks]; n[i]={...n[i],[k]:v}; onChange(n) }
+  const update = (i: number, k: string, v: string | boolean) => { const n=[...blocks]; n[i]={...n[i],[k]:v}; onChange(n) }
   const add    = (after: number, type='paragraph') => { const n=[...blocks]; n.splice(after+1,0,{type,content:''}); onChange(n) }
   const remove = (i: number) => { if(blocks.length>1) onChange(blocks.filter((_,x)=>x!==i)) }
   const move   = (i: number, d: number) => { const n=[...blocks]; const t=i+d; if(t<0||t>=n.length) return; [n[i],n[t]]=[n[t],n[i]]; onChange(n) }
@@ -127,7 +123,7 @@ function BlockEditor({ blocks, onChange }: { blocks: Block[]; onChange: (b: Bloc
               : <div className="wk-block-body">
                   {block.type==='bullet'    && <span className="wk-bullet" aria-hidden="true">•</span>}
                   {block.type==='numbered'  && <span className="wk-bullet wk-bullet--num" aria-hidden="true">{i+1}.</span>}
-                  {block.type==='task_list' && <CasillaTarea etiqueta={traducir('wiki.tarea_n', { n: i+1 })} className="wk-task-check" />}
+                  {block.type==='task_list' && <Checkbox className="wk-task-check" aria-label={traducir('wiki.tarea_n', { n: i+1 })} checked={!!block.checked} onChange={v=>update(i,'checked',v)} />}
                   <div className="wk-block-main">
                     {['paragraph','heading1','heading2','heading3','quote','callout'].includes(block.type) && (
                       <div className="wk-format-bar">
@@ -200,7 +196,8 @@ function BlockEditor({ blocks, onChange }: { blocks: Block[]; onChange: (b: Bloc
 // componente —se llama como funcion corriente desde el JSX de dos de ellos—, y
 // un hook ahi es una violacion de las reglas de React que ESLint marca y que en
 // tiempo de ejecucion rompe el orden de los hooks del componente que la invoca.
-function renderBlocks(blocks: Block[], traducir: (clave: string) => string) {
+/** `onTarea`: guarda una casilla; sin él (sin permiso o presentando) las casillas solo se leen. */
+function renderBlocks(blocks: Block[], traducir: (clave: string) => string, onTarea?: (bloque: number, texto: string, hecha: boolean) => void) {
   return (blocks||[]).map((b,i)=>{
     const text = b.content||''
     switch(b.type){
@@ -211,7 +208,7 @@ function renderBlocks(blocks: Block[], traducir: (clave: string) => string) {
       case 'quote':     return <blockquote key={i} className="wk-r wk-r--quote">{text}</blockquote>
       case 'bullet':    return <div key={i} className="wk-r wk-r--row"><span className="wk-r-mark" aria-hidden="true">•</span><span>{text}</span></div>
       case 'numbered':  return <div key={i} className="wk-r wk-r--row"><span className="wk-r-mark wk-r-mark--num">{i+1}.</span><span>{text}</span></div>
-      case 'task_list': return <div key={i} className="wk-r wk-r--row wk-r--task"><CasillaTarea etiqueta={text || traducir('wiki.tarea')} /><span>{text}</span></div>
+      case 'task_list': return <div key={i} className="wk-r wk-r--row wk-r--task"><Checkbox aria-label={text || traducir('wiki.tarea')} checked={!!b.checked} disabled={!onTarea} onChange={v=>onTarea?.(i,text,v)} /><span>{text}</span></div>
       case 'divider':   return <hr  key={i} className="wk-r-divider"/>
       case 'callout':   return <div key={i} className="wk-r wk-r--callout"><Lightbulb size={16} aria-hidden="true" className="wk-r-callout-icon" /><span>{text}</span></div>
       default:          return <p   key={i} className={`wk-r ${text ? 'wk-r--p' : 'wk-r--empty'}`}>{text||<em>{traducir('wiki.parrafo_vacio')}</em>}</p>
@@ -301,10 +298,10 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
             </div>
           )}
           <div>
-            <Input label={traducir('wiki.page_title')} id={`${idCampo}-titulo`} value={title} onChange={e=>{setTitle(e.target.value);if(!isEdit)setSlug(autoSlug(e.target.value))}} placeholder={traducir('wiki.titulo_de_la_pagina')} />{msg('title')}{msg('title')}
+            <Input label={traducir('wiki.page_title')} id={`${idCampo}-titulo`} value={title} onChange={e=>{setTitle(e.target.value);if(!isEdit)setSlug(autoSlug(e.target.value))}} placeholder={traducir('wiki.titulo_de_la_pagina')} />{msg('title')}
           </div>
           <div>
-            <Input label={traducir('wiki.slug')} id={`${idCampo}-1`} value={slug} onChange={e=>setSlug(e.target.value)} inputClassName="ds-campo-codigo" />{msg('slug')}{msg('slug')}
+            <Input label={traducir('wiki.slug')} id={`${idCampo}-1`} value={slug} onChange={e=>setSlug(e.target.value)} inputClassName="ds-campo-codigo" />{msg('slug')}
           </div>
           <div>
             <div id={`${idCampo}-contenido-et`} className="wk-label">{traducir('wiki.content')}</div>
@@ -331,7 +328,7 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
   )
 }
 
-function PageTree({ pages, selectedId, onSelect, onNew, level=0 }: { pages: WikiPaginaEnArbol[]; selectedId?: string; onSelect: (p: WikiPaginaEnArbol) => void; onNew: (pid: string) => void; level?: number }) {
+function PageTree({ pages, selectedId, onSelect, onNew, level=0 }: { pages: WikiPaginaEnArbol[]; selectedId?: string; onSelect: (p: WikiPaginaEnArbol) => void; onNew?: (pid: string) => void; level?: number }) {
   const traducir = useAppT() as Traducir
   return (
     <div className="wk-tree">
@@ -348,9 +345,9 @@ function PageTree({ pages, selectedId, onSelect, onNew, level=0 }: { pages: Wiki
             <span className="wk-tree-title">{p.title}</span>
             {p.visibility === 'portal' && <span title={traducir('wiki.visible_portal')} aria-label={traducir('wiki.visible_portal')} className="wk-vis-icon"><Building2 size={12} aria-hidden="true" /></span>}
             {p.visibility === 'public' && <span title={traducir('wiki.visible_publico')} aria-label={traducir('wiki.visible_publico')} className="wk-vis-icon wk-vis-icon--public"><Globe size={12} aria-hidden="true" /></span>}
-            <IconButton type="button" onClick={e=>{e.stopPropagation();onNew(p.id)}}
+            {onNew && <IconButton type="button" onClick={e=>{e.stopPropagation();onNew(p.id)}}
               ariaLabel={traducir('wiki.nueva_subpagina_de', { titulo: p.title })} title={traducir('wiki.nueva_subpagina')}
-              className="wk-tree-add"><Plus size={14} aria-hidden="true" /></IconButton>
+              className="wk-tree-add"><Plus size={14} aria-hidden="true" /></IconButton>}
           </div>
           {(p.children?.length ?? 0)>0 && <PageTree pages={p.children || []} selectedId={selectedId} onSelect={onSelect} onNew={onNew} level={level+1}/>}
         </div>
@@ -384,6 +381,7 @@ function WikiTagsInline() {
   const [space, setSpace] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState<WikiEtiqueta | null>(null)
+  const dirige = useAuth().puede('cmdb.gestionar')  // la guarda de `/wiki-tags`
   const [form, setForm] = useState({ name: '', color: 'var(--accent)' })
 
   const { data: spaces = [] } = useQuery<WikiEspacio[]>({
@@ -421,7 +419,7 @@ function WikiTagsInline() {
           <option value="">{traducir('wiki.seleccionar_espacio')}</option>
           {spaces.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
-        {space && <Button icon={<Plus />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>}
+        {dirige && space && <Button icon={<Plus />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>}
       </div>
 
       {showForm && (
@@ -458,17 +456,17 @@ function WikiTagsInline() {
       : tags.length === 0 ? (
         <EmptyState icon={<Tag />} title={traducir('wiki.sin_etiquetas_en_este_espacio')}
           description={traducir('wiki.sin_etiquetas_desc')}
-          action={<Button icon={<Plus />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button>} />
+          action={dirige ? <Button icon={<Plus />} onClick={()=>{setEditing(null);setForm({name:'',color:'var(--accent)'});setShowForm(true)}}>{traducir('wiki.nueva_etiqueta')}</Button> : undefined} />
       ) : (
         <div className="u-wrap-10">
           {tags.map(tag=>(
             <div key={tag.id} className="wk-tag">
               <Etiqueta color={tag.color || 'gray'}>{tag.name}</Etiqueta>
               <span className="u-text2-xs">{tag.page_count} {traducir('wiki.paginas')}</span>
-              <IconButton variante="caja" onClick={()=>{setEditing(tag);setForm({name:tag.name||'',color:tag.color||'var(--accent)'});setShowForm(true)}}
+              {dirige && <><IconButton variante="caja" onClick={()=>{setEditing(tag);setForm({name:tag.name||'',color:tag.color||'var(--accent)'});setShowForm(true)}}
                 ariaLabel={traducir('wiki.editar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.editar_etiqueta')}><Pencil /></IconButton>
               <IconButton variante="caja" tono="peligro" onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_eliminar_etiqueta'), onConfirm: () => del(tag.id), danger: true }) }}
-                ariaLabel={traducir('wiki.eliminar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.eliminar_etiqueta')}><Trash2 /></IconButton>
+                ariaLabel={traducir('wiki.eliminar_etiqueta_n', { nombre: tag.name ?? '' })} title={traducir('wiki.eliminar_etiqueta')}><Trash2 /></IconButton></>}
             </div>
           ))}
         </div>
@@ -489,6 +487,8 @@ export default function WikiPage() {
   const [space,      setSpace]     = useState<WikiEspacio | null>(null)
   const [page,       setPage]      = useState<WikiPagina | null>(null)
   const [pageModal,  setPageModal] = useState(false)
+  // Crear, editar, borrar y restaurar piden `proyectos.dirigir` en la API: sin ella no se ofrecen (daban 403).
+  const dirige = useAuth().puede('proyectos.dirigir')
   const [editPage,   setEditPage]  = useState<WikiPagina | null>(null)
   const [parentId,   setParentId]  = useState<string | null>(null)
   const [presentMode, setPresentMode] = useState(false)
@@ -516,6 +516,20 @@ export default function WikiPage() {
     onSuccess: ()=>{qc.invalidateQueries({ queryKey: ['wiki-spaces'] });setSpaceModal(false);setSpaceForm({name:'',slug:'',description:'',project_id:'',is_public:false})},
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
+  // 15-12-2026: la casilla se guarda al marcarla (en pantalla al instante; si falla, vuelve a como estaba y se avisa).
+  const { mutate:marcarTarea } = useMutation({
+    mutationFn: (d: { id: string; bloque: number; texto: string; hecha: boolean })=>wikiApi.checkTask(d.id, d).then(r=>r.data),
+    onMutate: d => {
+      const antes = page
+      setPage(p=>p && p.id===d.id ? {...p, content: p.content.map((b,i)=>i===d.bloque ? {...b, checked: d.hecha} : b)} : p)
+      return antes
+    },
+    onSuccess: d => setPage(p=>p?.id===d.id ? d : p),
+    onError: (e: unknown, d, antes) => {
+      setPage(p=>p?.id===d.id ? (antes ?? p) : p)
+      toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
+    },
+  })
   const { mutate:restoreVersion, isPending:restoring } = useMutation({
     mutationFn: (vn: number)=>wikiApi.restorePage(page!.id, vn).then(r=>r.data),
     onSuccess: (d, vn)=>{
@@ -534,6 +548,8 @@ export default function WikiPage() {
     onSuccess: ()=>{qc.invalidateQueries({ queryKey: ['wiki-pages',space?.id] });setPage(null)},
     onError: (e: unknown) => toast.error(extractErr(e, traducir('wiki.error_eliminar'))),
   })
+
+  const nuevaSubpagina = dirige ? (pid: string)=>{setParentId(pid);setEditPage(null);setPageModal(true)} : undefined
 
   const openPage = async (p: { id: string }) => {
     try { setPage((await wikiApi.getPage(p.id)).data) }
@@ -568,7 +584,7 @@ export default function WikiPage() {
   return (
     <PageShell>
       <PageHeader icon={<BookOpen />} title={t('nav.wiki')} subtitle={t('wiki.subtitle')}
-        actions={wikiMode==='wiki' ? <Button icon={<Plus />} onClick={()=>setSpaceModal(true)}>{traducir('wiki.nuevo_espacio')}</Button> : undefined}
+        actions={wikiMode==='wiki' && dirige ? <Button icon={<Plus />} onClick={()=>setSpaceModal(true)}>{traducir('wiki.nuevo_espacio')}</Button> : undefined}
         showListExport={false}/>
 
       <div className="ds-page">
@@ -629,12 +645,11 @@ export default function WikiPage() {
             <div className="ds-card wk-panel ds-card--compacto wk-panel--side">
               <div className="wk-side-head">
                 <div className="wk-side-title">{traducir('wiki.paginas_2')}</div>
-                <IconButton onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}
-                  ariaLabel={traducir('wiki.nueva_pagina')} title={traducir('wiki.nueva_pagina')}><Plus size={14} /></IconButton>
+                {dirige && <IconButton onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}
+                  ariaLabel={traducir('wiki.nueva_pagina')} title={traducir('wiki.nueva_pagina')}><Plus size={14} /></IconButton>}
               </div>
               {lPages?<Spinner/>:pages.length===0
-                ?<EmptyState compacto title={traducir('wiki.no_pages')} /> :<PageTree pages={pages} selectedId={page?.id} onSelect={openPage}
-                    onNew={pid=>{setParentId(pid);setEditPage(null);setPageModal(true)}}/>
+                ?<EmptyState compacto title={traducir('wiki.no_pages')} /> :<PageTree pages={pages} selectedId={page?.id} onSelect={openPage} onNew={nuevaSubpagina}/>
               }
             </div>
           )}
@@ -650,32 +665,31 @@ export default function WikiPage() {
                   <div className="wk-page-head">
                     <h2 className="wk-page-title">{space.name}</h2>
                     <div className="wk-page-actions">
-                      <Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.nueva_pagina')}</Button>
+                      {dirige && <Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.nueva_pagina')}</Button>}
                     </div>
                   </div>
                   {space.description && <p className="u-text2-sm">{space.description}</p>}
-                  {lPages ? <Spinner/> : <PageTree pages={pages} selectedId={undefined} onSelect={openPage}
-                    onNew={pid=>{setParentId(pid);setEditPage(null);setPageModal(true)}}/>}
+                  {lPages ? <Spinner/> : <PageTree pages={pages} selectedId={undefined} onSelect={openPage} onNew={nuevaSubpagina}/>}
                 </div>
             : !page
               ? <EmptyState icon={<FileText />} title={space.name}
                   description={space.description||traducir('wiki.sin_descripcion')}
-                  action={<Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.primera_pagina')}</Button>} />
+                  action={dirige ? <Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.primera_pagina')}</Button> : undefined} />
               : <div>
                   <div className="wk-page-head">
                     <h2 className="wk-page-title">{page.title}</h2>
                     <div className="wk-page-actions">
                       <CollabIndicator docId={page.id} />
-                      <Button variant="secondary" icon={<Pencil />} onClick={()=>{setEditPage(page);setPageModal(true)}}>{traducir('wiki.editar')}</Button>
+                      {dirige && <Button variant="secondary" icon={<Pencil />} onClick={()=>{setEditPage(page);setPageModal(true)}}>{traducir('wiki.editar')}</Button>}
                       <Button variant="secondary" icon={<Play />} onClick={()=>setPresentMode(true)}>{traducir('wiki.presentar')}</Button>
                       <Button variant="secondary" icon={<History />} onClick={()=>setShowHistory(true)}>{traducir('wiki.historial')}</Button>
-                      <IconButton variante="caja" tono="peligro" onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_eliminar_pagina', { titulo: page.title }), onConfirm: () => deletePage(page.id), danger: true }) }}
-                        ariaLabel={traducir('wiki.delete_page')}><Trash2 /></IconButton>
+                      {dirige && <IconButton variante="caja" tono="peligro" onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_eliminar_pagina', { titulo: page.title }), onConfirm: () => deletePage(page.id), danger: true }) }}
+                        ariaLabel={traducir('wiki.delete_page')}><Trash2 /></IconButton>}
                     </div>
                   </div>
                   <div className="wk-page-body">
                     {(page.content||[]).length===0
-                      ?<EmptyState compacto title={traducir('wiki.pagina_vacia_pulsa_editar_para_anadir_contenido')} /> :renderBlocks(Array.isArray(page.content)?page.content:[], traducir)
+                      ?<EmptyState compacto title={traducir(dirige ? 'wiki.pagina_vacia_pulsa_editar_para_anadir_contenido' : 'wiki.pagina_sin_contenido')} /> :renderBlocks(Array.isArray(page.content)?page.content:[], traducir, dirige ? (bloque,texto,hecha)=>marcarTarea({id:page.id,bloque,texto,hecha}) : undefined)
                     }
                   </div>
                   <div className="wk-page-meta">
@@ -730,7 +744,7 @@ export default function WikiPage() {
                 </div>
                 {i===0
                   ? <StatusBadge kind="accent" caps={false}>{traducir('wiki.actual')}</StatusBadge>
-                  : <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={restoring}
+                  : dirige && <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={restoring}
                       onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_restaurar', { version: v.version_num }), onConfirm: () => restoreVersion(v.version_num), danger: true }) }}>
                       {traducir('wiki.restaurar')}
                     </Button>

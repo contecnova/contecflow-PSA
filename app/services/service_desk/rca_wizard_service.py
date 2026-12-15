@@ -217,9 +217,8 @@ def start_wizard(db: Session, problem: Problem, template: str) -> dict[str, Any]
 
     # Fall back to hard-coded built-in templates (offline / DB not yet seeded)
     if template not in _VALID_TEMPLATES:
-        raise error(400, "rca_plantilla_desconocida", detail=f"Unknown template '{template}'. "
-                f"Built-in options: {sorted(_VALID_TEMPLATES)}. "
-                "You may also pass the UUID of a custom template.", plantilla=template, opciones=sorted(_VALID_TEMPLATES))
+        # 15-12-2026: sin el valor recibido ni «UUID» en el texto (nunca identificadores en pantalla).
+        raise error(400, "rca_plantilla_desconocida", detail="La plantilla de análisis elegida ya no existe. Elige otra de la lista.")
     state = _build_initial_state(template, idioma=_idioma_del_problema(db, problem))
     _save_state(problem, state)
     db.flush()

@@ -117,6 +117,21 @@ export type SolicitudDeAprobacion = {
 /** GET /approvals/requests/pending-my-action: la solicitud + el paso que me toca. */
 export type SolicitudPendienteDeMi = SolicitudDeAprobacion & { step_name: string; step_order: number }
 
+/** Ficha de una solicitud (`GET /approvals/requests/{id}/detail`, 15-12-2026). */
+export interface DatoDeSolicitud { clave: string; tipo: 'texto' | 'numero' | 'dinero' | 'fecha' | 'si_no'; valor: string | number | boolean; moneda?: string }
+export interface DecisionDePaso { quien: string | null; externo: boolean; decision: 'approved' | 'rejected' | 'delegated'; nota: string | null; delegado_en: string | null; cuando: string | null }
+export type EstadoDePasoDeAprobacion = 'aprobado' | 'rechazado' | 'en_curso' | 'pendiente' | 'omitido' | 'no_alcanzado'
+export interface PasoDeLaFicha {
+  orden: number; nombre: string; informativo: boolean; origen: string | null; estado: EstadoDePasoDeAprobacion
+  votos_necesarios: number; pueden_decidir: string[]; pueden_decidir_total: number; decisiones: DecisionDePaso[]
+}
+export interface FichaDeSolicitud {
+  id: string; tipo: string; resumen: string | null; solicitante: string | null; creada: string | null
+  estado: 'pending' | 'approved' | 'rejected' | 'cancelled'; paso_actual: number; paso_actual_desde: string | null
+  terminada: string | null; nota_final: string | null; flujo: string | null
+  datos: DatoDeSolicitud[]; pantalla: string | null; circuito: PasoDeLaFicha[]; puedo_decidir: boolean
+}
+
 /** get_approval_stats (analytics.py). */
 export type EstadisticasDeAprobacion = {
   total: number

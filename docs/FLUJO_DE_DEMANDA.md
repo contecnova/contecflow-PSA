@@ -384,6 +384,21 @@ pide (`Accept-Language`), con `*_i18n` aparte.
 Estados del expediente: `draft`, `in_progress`, `pending_info`, `on_hold`,
 `approved`, `rejected`, `withdrawn`, `done`.
 
+### Quién ve cada solicitud (15-12-2026)
+
+Regla única en `app/services/demanda/visibilidad.py`, la misma para la lista, las métricas, la ficha y la
+verificación del historial:
+
+| Quién | Qué ve |
+|---|---|
+| `demanda.gestionar` | Todas las de la empresa, borradores incluidos |
+| Quien la pidió o la registró | Las suyas, borradores incluidos |
+| Quien responde de un paso (persona, rol, grupo o cargo dinámico) o ya decidió en ella | Esas, una vez enviadas |
+| El resto | No existen: la ficha responde 404 |
+
+Quien responde de un paso futuro la ve desde que se envía, para poder prepararse. El portal de clientes tiene su
+propio acceso y no cambia.
+
 ## 5. GRC
 
 - **Auditoría inmutable**: `demand_transitions` (hash encadenado, sin UPDATE ni

@@ -257,6 +257,8 @@ class Settings(
     PARTICIONES_ESPERA_BLOQUEO_MS: int = Field(default=5000, env="PARTICIONES_ESPERA_BLOQUEO_MS")
     # Aprobaciones: horas que vale el enlace de aprobar/rechazar del correo.
     APPROVAL_EMAIL_LINK_HOURS: int = Field(default=72, env="APPROVAL_EMAIL_LINK_HOURS")
+    # Ficha de una solicitud (15-12-2026): cuántos nombres de «quién puede decidir» se dan por paso (el resto, «y N más»).
+    APPROVAL_DETAIL_MAX_NAMES: int = Field(default=6, ge=1, env="APPROVAL_DETAIL_MAX_NAMES")
     # «Entrar como» (soporte de plataforma): activo y duracion maxima de la sesion.
     IMPERSONATION_ENABLED: bool = Field(default=True, env="IMPERSONATION_ENABLED")
     IMPERSONATION_MAX_MINUTES: int = Field(default=30, env="IMPERSONATION_MAX_MINUTES")

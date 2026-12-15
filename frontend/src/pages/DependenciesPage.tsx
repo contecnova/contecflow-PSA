@@ -2,6 +2,7 @@ import { CSSProperties, useState, useMemo, useId } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi, taskDependenciesApi } from '../services/api'
@@ -222,6 +223,8 @@ export default function DependenciesPage(): JSX.Element {
   const [project, setProject] = useState('')
   const [view,    setView]    = useState<'list' | 'visual'>('list')
   const [showForm,setShowForm]= useState(false)
+  // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
+  const dirige = useAuth().puede('tareas.dirigir')
 
   // 23-11-2026 (04 A8 / M6): lista compartida de proyectos y sin `.catch` tragados; si fallan las
   // dependencias o las tareas se pinta el estado de error en vez de un mapa vacío que parece correcto.
@@ -271,7 +274,7 @@ export default function DependenciesPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader icon={<GitMerge />} title={t('nav.dependencies')} subtitle={t('dependencies.subtitle')}
-        actions={project ? (
+        actions={dirige && project ? (
           <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button>
         ) : undefined} />
 
@@ -316,7 +319,7 @@ export default function DependenciesPage(): JSX.Element {
           {view === 'list' && edges.length === 0 && (
             <EmptyState icon={<GitMerge />} title={t('dependencies.sin_dependencias_2')}
               description={t('dependencies.define_que_tareas_bloquean_a_otras_para')}
-              action={<Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button>} />
+              action={dirige ? <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button> : undefined} />
           )}
           {view === 'list' && edges.length > 0 && (
             <div className="ds-card dependencies-page-e9">
@@ -359,10 +362,10 @@ export default function DependenciesPage(): JSX.Element {
                             {(e.lag_days ?? 0) > 0 ? t('pagina_deps.d', { lag_days: e.lag_days }) : '—'}
                           </td>
                           <td className="u-pad-10-12">
-                            <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_deps.eliminar_esta_dependencia')}
+                            {dirige && <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_deps.eliminar_esta_dependencia')}
                               onClick={() => { openConfirmGlobal({ message: t('pagina_deps.eliminar_esta_dependencia'), onConfirm: () => deleteEdge(e.id), danger: true }) }}>
                               <Trash2 aria-hidden />
-                            </IconButton>
+                            </IconButton>}
                           </td>
                         </tr>
                       )

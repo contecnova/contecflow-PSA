@@ -72,14 +72,12 @@ const nivel = (l: string | null | undefined): Level => (LEVELS as readonly strin
 function RiskMatrix({ risks }: { risks: RiskItem[] }) {
   const t = useAppT()
 
-  // Puntuación probabilidad × impacto → nivel de color de la celda.
-  const nivelDeCelda = (p: string, i: string): Level => {
-    const score = (PROB_OPTIONS.indexOf(p) + 1) * (IMPACT_OPTIONS.indexOf(i) + 1)
-    if (score >= 15) return 'critical'
-    if (score >= 8) return 'high'
-    if (score >= 4) return 'medium'
-    return 'low'
-  }
+  // 15-12-2026: el color de la celda sale de la escala del servidor, la misma que da el nivel a cada riesgo (antes
+  // había otra fórmula aquí y la matriz y la lista podían contradecirse). No cambia en la sesión.
+  const { data: escala } = useQuery({
+    queryKey: ['risk-scale'], queryFn: () => risksApi.scale().then(r => r.data), staleTime: Infinity,
+  })
+  const claseDeCelda = (p: string, i: string) => escala ? ` rsk-lvl--${nivel(escala[p]?.[i])}` : ''
 
   const cellRisks = (p: string, i: string) => risks.filter((r) => r.probability === p && r.impact === i)
 
@@ -100,7 +98,7 @@ function RiskMatrix({ risks }: { risks: RiskItem[] }) {
                 const cr = cellRisks(prob, imp)
                 return (
                   <td key={prob}>
-                    <div className={`rsk-cell rsk-lvl--${nivelDeCelda(prob, imp)}`}>
+                    <div className={`rsk-cell${claseDeCelda(prob, imp)}`}>
                       {cr.length > 0 && (
                         <>
                           <div className="rsk-cell__count">{cr.length}</div>

@@ -1086,9 +1086,9 @@
       "zh": "尚有未回答的步骤：{pasos}。请在完成前全部回答。"
     },
     "rca_plantilla_desconocida": {
-      "es": "Plantilla desconocida «{plantilla}». Opciones: {opciones}, o el UUID de una plantilla propia.",
-      "en": "Unknown template “{plantilla}”. Options: {opciones}, or the UUID of a custom template.",
-      "zh": "未知模板“{plantilla}”。可选：{opciones}，或自定义模板的 UUID。"
+      "es": "La plantilla de análisis elegida ya no existe. Elige otra de la lista.",
+      "en": "The selected analysis template no longer exists. Choose another from the list.",
+      "zh": "所选的分析模板已不存在，请从列表中另选一个。"
     },
     "rca_ya_completado": {
       "es": "El asistente de RCA ya está completado",
@@ -3686,12 +3686,8 @@
     "El asunto y el texto no pueden quedar vacíos": {
       "code": "asunto_y_texto_obligatorios"
     },
-    "Unknown template '{}'. Built-in options: {}. You may also pass the UUID of a custom template.": {
-      "code": "rca_plantilla_desconocida",
-      "vars": [
-        "plantilla",
-        "opciones"
-      ]
+    "La plantilla de análisis elegida ya no existe. Elige otra de la lista.": {
+      "code": "rca_plantilla_desconocida"
     },
     "RCA wizard not started for this problem": {
       "code": "rca_no_iniciado"

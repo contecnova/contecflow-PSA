@@ -320,6 +320,22 @@ def pending_my_action_count(
         return APIResponse.ok(data={"pending_count": 0})
 
 
+@router.get("/requests/{request_id}/detail", summary="Ficha de una solicitud: qué se aprueba y su circuito")
+def request_detail(
+    request_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Datos clave de lo que se aprueba, cada paso con su estado (quién decidió, cuándo y su nota; quién puede
+    decidir el actual) y cuánto lleva esperando. Solo para quien la pidió, quien interviene y la dirección
+    (`approval_engine/detalle.py`); a los demás, 404."""
+    from app.services.approval_engine.detalle import detalle
+    ficha = detalle(db, request_id, current_user)
+    if ficha is None:
+        raise error_http(404, "no_encontrado", detail="Solicitud no encontrada", que="solicitud")
+    return APIResponse.ok(data=ficha)
+
+
 @router.post("/requests", summary="Crear solicitud de aprobación")
 def create_request(
     payload: ApprovalRequestIn,

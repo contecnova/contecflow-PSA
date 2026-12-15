@@ -165,6 +165,23 @@ como dato personal entran en la copia y la supresión RGPD.
 - **Bandeja** (pestaña «Ejecución» y `/inbox` → «Procesos»): las tareas y
   decisiones que el usuario puede completar, con proceso, clave de negocio, a
   quién están asignadas y su plazo; buscador.
+- **Ficha desde la bandeja** (15-12-2026): pulsar la fila (o Intro sobre ella)
+  abre un panel lateral (`FichaDeInstancia.tsx`) con qué es la instancia
+  (proceso, código = clave de negocio, estado, quién la inició y cuándo), sus
+  datos legibles, la línea de tiempo (`LineaDeTiempo` del kit, la misma que la
+  ficha de Aprobaciones) y el botón para completar el paso. Una sola petición:
+  `GET /bpmn-instances/{id}` (`bpmn_engine.detalle`), que añade:
+  - `data`: variables legibles (`datos_legibles`): primero las declaradas con su
+    etiqueta, luego el resto; personas por su nombre; fuera ids sin persona,
+    claves `*_id`, estructuras anidadas y las anotaciones internas del motor.
+  - `steps[].activity` (la línea no pinta compuertas ni eventos) y, en los
+    hechos, `steps[].outcome`: aprobado o no, salidas elegidas (por su nombre),
+    error de negocio, mensaje, si fue automático y los datos que aportó.
+  - `upcoming`: actividades que quedan desde los pasos activos (recorrido en
+    anchura del diagrama, sin bordes de error ni temporizador), con su rol o
+    calle y `conditional` si dependen de una compuerta con varias salidas.
+  Las consultas son fijas (no dependen del número de pasos; lo mide
+  `test_la_ficha_da_datos_legibles_historial_y_lo_que_queda_sin_n_mas_1`).
 - **Instancias**: lista con buscador (proceso, clave, id) y filtro por estado
   (`running`, `suspended`, `completed`, `cancelled`, `failed`). El detalle
   muestra el **diagrama de su versión** con lo hecho, lo pendiente y los
@@ -232,13 +249,18 @@ hace más de `BPMN_STUCK_HOURS`) y **tareas fuera de plazo**.
 
 | Capacidad | Quién (de serie) | Qué |
 |---|---|---|
-| `bpm.usar` | personal interno | ver procesos, versiones y validación; probar; bandeja; completar sus pasos; ver instancias y métricas |
+| `bpm.usar` | personal interno | ver procesos, versiones y validación; probar; bandeja; completar sus pasos; ver sus instancias (ver abajo) y métricas |
 | `bpm.gestionar` | dirección y PM | crear, editar, importar, versionar, publicar, retirar, archivar, eliminar, variables; iniciar; cancelar, suspender, reanudar, migrar, reasignar, reintentar; mensajes por API |
 | `bpm.editar` | dirección y PM | la pantalla muestra las acciones de gestión (misma población que `bpm.gestionar`) |
 | `procesos.bandeja` | personal interno | pestaña «Procesos» de `/inbox` |
 
 Completar un paso exige además ser su persona asignada o candidata (rol, grupo,
 cola o persona); el admin puede siempre, salvo la segregación de funciones.
+Ver una instancia (`GET /bpmn-instances/{id}` y el listado, 15-12-2026): quien
+tiene `bpm.gestionar`, quien la inició, quien tiene o hizo uno de sus pasos y
+quien puede completar uno de los pendientes (`bpmn_engine.puede_ver`); al resto,
+404 como si no existiera, y el listado solo le trae las suyas. Antes cualquier
+interno con `bpm.usar` veía todas las instancias de la empresa con sus variables.
 Portal de clientes y subcontratistas: 403. Todo se acota por empresa (filtro de
 tenant de la sesión y filtro explícito en el motor); una llamada a proceso solo
 encuentra procesos de la misma empresa.

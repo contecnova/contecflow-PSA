@@ -209,7 +209,7 @@ def esign_stats(
     db: Session = Depends(get_db),
     current_user:  User    = Depends(get_current_user),
 ):
-    stats = esign_service.get_stats(db)
+    stats = esign_service.get_stats(db, created_by_id=None if current_user.is_superadmin else current_user.id)
     # Check DB config override first, then fall back to env vars
     ds_key = _get_esign_setting(db, current_user, "esign.docusign_integration_key")
     ds_acc = _get_esign_setting(db, current_user, "esign.docusign_account_id")

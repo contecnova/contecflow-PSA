@@ -1,0 +1,20 @@
+/* LineaDeTiempo.tsx — solo tokens de index.css. */
+.uilinea { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.uilinea__paso { position: relative; display: flex; gap: var(--space-3); padding-bottom: var(--space-4); }
+.uilinea__paso:last-child { padding-bottom: 0; }
+/* La raya que une un punto con el siguiente. */
+.uilinea__paso:not(:last-child)::before {
+  content: ''; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--surface-4);
+}
+.uilinea__punto {
+  flex-shrink: 0; width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center;
+  justify-content: center; border: 2px solid var(--surface-4); background: var(--surface-1); color: var(--text-3);
+}
+.uilinea__paso--hecho .uilinea__punto { border-color: var(--success); color: var(--success); background: var(--success-bg); }
+.uilinea__paso--rechazado .uilinea__punto { border-color: var(--danger); color: var(--danger); }
+.uilinea__paso--en_curso .uilinea__punto { border-color: var(--warning); color: var(--warning); }
+.uilinea__paso--hecho:not(:last-child)::before { background: var(--success); }
+.uilinea__paso--omitido .uilinea__titulo, .uilinea__paso--pendiente .uilinea__titulo { color: var(--text-3); }
+.uilinea__cuerpo { min-width: 0; flex: 1; padding-top: 2px; }
+.uilinea__titulo { font-weight: 600; color: var(--text-1); }
+.uilinea__detalle { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }

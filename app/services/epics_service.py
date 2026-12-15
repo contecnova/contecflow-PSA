@@ -390,6 +390,25 @@ def cambiar_visibilidad_wiki_page(page_id: str, visibility: str, updated_by_id, 
     return serialize_page(page)
 
 
+def marcar_tarea_wiki(page_id: str, bloque: int, texto: str, hecha: bool, updated_by_id, db) -> dict:
+    """Guarda una casilla suelta sin abrir el editor (15-12-2026: antes se marcaba en pantalla y se perdía).
+
+    Bloquea la fila y comprueba que la casilla sigue siendo la que la persona veía, para no marcar otra si alguien
+    ha editado la página a la vez. No crea versión: el texto no cambia y el rastro queda en la auditoría."""
+    page = db.query(WikiPage).filter(
+        WikiPage.id == page_id, WikiPage.is_active == True).with_for_update().first()
+    if not page: raise error(404, "no_encontrado", detail="Página no encontrada", que="pagina")
+    bloques = json.loads(page.content or "[]")
+    casilla = bloques[bloque] if bloque < len(bloques) else {}
+    if casilla.get("type") != "task_list" or (casilla.get("content") or "") != texto:
+        raise error(409, "conflicto_concurrente")
+    casilla["checked"] = hecha
+    page.content = json.dumps(bloques)
+    page.updated_by = updated_by_id
+    db.commit(); db.refresh(page)
+    return serialize_page_full(page)
+
+
 def delete_wiki_page(page_id: str, db) -> dict:
     page = db.query(WikiPage).filter(WikiPage.id == page_id, WikiPage.is_active == True).first()
     if not page: raise error(404, "no_encontrado", detail="Página no encontrada", que="pagina")

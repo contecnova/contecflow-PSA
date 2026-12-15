@@ -74,6 +74,15 @@ resultado). No son pruebas unitarias: cada flujo recorre la aplicación como lo 
   navegador ya dentro con una persona y `api("pm")` para preparar o comprobar datos por la API. Cada flujo crea sus
   propios datos (nombres con un sufijo único) y no depende del orden ni de otros flujos.
 
+Flujos que hay hoy (15-12-2026):
+
+| Fichero | Flujo | Personas | Casos |
+|---|---|---|---|
+| `test_00_entrada.py` | Cada rol entra y llega a su página de inicio; contraseña mala | todas | UAT-ROL-005, UAT-SEG-001 |
+| `test_01_accesos_por_rol.py` | Cada rol recorre todas las pantallas: abre lo suyo y recibe «Acceso denegado» en lo ajeno | dirección (admin), pm, hr, employee | UAT-ROL-002, UAT-ROL-003 |
+| `test_10_flujo_ausencias.py` | Pedir unas vacaciones → no se autoaprueban → RR. HH. las aprueba en «Por decidir» → «Aprobada»; RR. HH. tampoco aprueba las suyas | employee, hr | UAT-MIT-143, UAT-MIT-150 |
+| `test_11_flujo_gasto_con_aprobacion.py` | Registrar y enviar un gasto → la PM lo revisa en su ficha (qué se aprueba y circuito) y lo aprueba con nota → aprobado | employee, pm | UAT-MIT-206, UAT-MIT-247, UAT-MIT-218 |
+
 ## Cómo se mantiene al día
 
 1. Cada cambio de la aplicación añade, cambia o retira sus casos en el fichero del área, en el mismo commit, y lo anota

@@ -42,6 +42,10 @@ export { default as StatusBadge } from './StatusBadge'
 export { default as MarcaDeClasificacion } from './MarcaDeClasificacion'
 export type { MarcaDeClasificacionDatos } from './MarcaDeClasificacion'
 export type { StatusBadgeKind, StatusBadgeProps } from './StatusBadge'
+// 15-12-2026: el circuito de pasos (fichas de Aprobaciones y Procesos).
+export { DatosDeFicha, FichaLateral, SeccionDeFicha } from './FichaLateral'
+export { default as LineaDeTiempo } from './LineaDeTiempo'
+export type { EstadoDePaso, PasoDeLinea } from './LineaDeTiempo'
 // Migración al kit, fase 1 (16-11-2026): tabla común, casillas y controles.
 export { Tabla, TablaSimple, CeldaEditable, EditorTexto, EditorLista, EditorFecha } from './Tabla'
 // 24-11-2026 (paso 4): tamaño de botón por zona (GUIA §8.1).

@@ -15,6 +15,7 @@ from app.services.demanda.acceso import Actor
 from app.services.demanda.motor import (ABIERTOS, acciones_posibles, ahora, estado_del_plazo, estados_de_la_ronda,
                                         flujo_de, horas_efectivas)
 from app.services.demanda.serializacion import resumen
+from app.services.demanda.visibilidad import ids_visibles
 from app.services.formato_regional import idioma_en_curso
 
 
@@ -34,6 +35,9 @@ def listar(db: Session, actor: Actor, org_id: Optional[str], *, estado: Optional
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandRequest
     consulta = db.query(DemandRequest).filter(DemandRequest.organization_id == org_id)
+    visibles = ids_visibles(db, actor, org_id)   # 15-12-2026: quien no gestiona, solo en las que interviene
+    if visibles is not None:
+        consulta = consulta.filter(DemandRequest.id.in_(visibles))
     if estado == "open":
         consulta = consulta.filter(DemandRequest.status.in_(ABIERTOS))
     elif estado:
@@ -69,7 +73,13 @@ def listar_del_solicitante(db: Session, actor: Actor, idioma: Optional[str] = No
 def metricas(db: Session, actor: Actor, org_id: Optional[str], idioma: Optional[str] = None) -> dict:
     idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
     from app.models.demanda import DemandRequest, DemandTransition
-    filas = db.query(DemandRequest).filter(DemandRequest.organization_id == org_id).all()
+    consulta = db.query(DemandRequest).filter(DemandRequest.organization_id == org_id)
+    saltos = db.query(DemandTransition).filter(DemandTransition.organization_id == org_id)
+    visibles = ids_visibles(db, actor, org_id)   # las mismas que la lista
+    if visibles is not None:
+        consulta = consulta.filter(DemandRequest.id.in_(visibles))
+        saltos = saltos.filter(DemandTransition.request_id.in_(visibles))
+    filas = consulta.all()
     abiertos = [r for r in filas if r.status in ABIERTOS]
     por_estado: dict = {}
     for r in filas:
@@ -81,9 +91,7 @@ def metricas(db: Session, actor: Actor, org_id: Optional[str], idioma: Optional[
     desde = ahora() - timedelta(days=90)
     cerrados = [r for r in filas if r.closed_at and r.submitted_at and r.closed_at.replace(tzinfo=None)
                 >= desde.replace(tzinfo=None)]
-    bypass = db.query(DemandTransition).filter(DemandTransition.organization_id == org_id,
-                                               DemandTransition.is_bypass.is_(True),
-                                               DemandTransition.created_at >= desde).count()
+    bypass = saltos.filter(DemandTransition.is_bypass.is_(True), DemandTransition.created_at >= desde).count()
     return {"total": len(filas), "open": len(abiertos),
             "pending_info": sum(1 for r in filas if r.status == "pending_info"),
             "stalled": sum(1 for r in abiertos if estado_del_plazo(r) == "breached"),

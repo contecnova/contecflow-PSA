@@ -1542,7 +1542,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "rca_no_iniciado": "El asistente de RCA no se ha iniciado para este problema",
     "rca_paso_fuera_de_rango": "El paso debe estar entre 1 y {max}",
     "rca_pasos_sin_responder": "Faltan pasos por responder: {pasos}. Complétalos antes de terminar.",
-    "rca_plantilla_desconocida": "Plantilla desconocida «{plantilla}». Opciones: {opciones}, o el UUID de una plantilla propia.",
+    "rca_plantilla_desconocida": "La plantilla de análisis elegida ya no existe. Elige otra de la lista.",
     "rca_wizard_fallo": "No se ha podido finalizar el asistente de RCA",
     "rca_ya_completado": "El asistente de RCA ya está completado",
     "recertificacion_cerrada": "La campaña ya está cerrada",

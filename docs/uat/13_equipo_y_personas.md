@@ -1133,7 +1133,7 @@ Quién ve qué: admin, pm y hr abren la pantalla (capacidad de recursos); team_l
   2. Escribir algo que no exista.
 - **Esperado:**
   - Salen hasta 8 coincidencias con nombre y puesto (o rol); sin coincidencias no se muestra ninguna.
-  - Al pulsar una coincidencia se vacía el buscador y se abre la ficha «Editar posición — {nombre}» (ver el caso de pm y hr sin permiso de edición).
+  - Cada coincidencia muestra nombre, puesto (o rol) y departamento. Para pm y hr es solo lectura; como `admin`, al pulsarla se abre «Editar posición — {nombre}».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-EQU-029 · Posiciones: tabla, filtros y exportación
@@ -1216,10 +1216,9 @@ Quién ve qué: admin, pm y hr abren la pantalla (capacidad de recursos); team_l
 - **Precondición:** Sesión como `rrhh@example.com`.
 - **Pasos:**
   1. Comprobar que no hay botones «Editar» en «Árbol jerárquico» ni en «Posiciones».
-  2. En «Árbol jerárquico» buscar una persona en «Buscar persona» y pulsarla (se abre «Editar posición»); cambiar el puesto y pulsar «Guardar posición».
+  2. En «Árbol jerárquico» buscar una persona en «Buscar persona».
 - **Esperado:**
-  - El guardado se rechaza con un aviso de error (la API responde 403) y el puesto no cambia.
-  - No queda entrada de auditoría de un cambio.
+  - No hay forma de abrir «Editar posición»: las coincidencias no se pueden pulsar (la API responde 403 al cambio).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-EQU-031 · El empleado no entra
@@ -1610,7 +1609,7 @@ Quién ve qué: admin, pm y hr abren la pantalla; team_lead, employee y subcontr
   3. Poner un umbral fuera de rango (0 o 25) y probar.
 - **Esperado:**
   - Los grupos sin elegibles muestran su motivo («Esta persona no tiene responsable configurado en el organigrama.», «No hay otras personas en su equipo o departamento, o no tiene equipo asignado.», «Esta persona no tiene reportes directos.»).
-  - Con total 0 evaluadores «Crear campaña 360°» está desactivado; el umbral solo admite de 1 a 20: un valor mayor de 20 se rechaza con un aviso de error «Error al crear campaña» (o el motivo del servidor) y un 0 se sustituye por el valor por defecto (3).
+  - Con total 0 evaluadores «Crear campaña 360°» está desactivado; el umbral solo admite de 1 a 20: tanto 0 como un valor mayor de 20 se rechazan con un aviso de error y no se crea la campaña.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-EQU-134 · Panel 360° de una campaña y anonimización

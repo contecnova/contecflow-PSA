@@ -514,3 +514,93 @@ def test_rgpd_copia_y_supresion_de_variables_personales(client, pm_token, db):
     v = motor._variables(db.query(BPMNInstance).filter(BPMNInstance.id == inst["id"]).one())
     assert v["dni"] == bpmn_gobierno.SUPRIMIDO and v["contacto"] == bpmn_gobierno.SUPRIMIDO and v["importe"] == 3
     assert informe["instances"] >= 1
+
+
+# ── Ficha de la instancia desde la bandeja (15-12-2026) ─────────────────────
+
+TRES_PASOS = _xml("""
+  <bpmn:startEvent id="S"/>
+  <bpmn:userTask id="T1" name="Preparar"/><bpmn:userTask id="T2" name="Revisar"/>
+  <bpmn:exclusiveGateway id="G" default="g2"/>
+  <bpmn:userTask id="T3" name="Firmar"/><bpmn:userTask id="T4" name="Archivar"/>
+  <bpmn:endEvent id="E"/>
+  <bpmn:sequenceFlow id="a" sourceRef="S" targetRef="T1"/><bpmn:sequenceFlow id="b" sourceRef="T1" targetRef="T2"/>
+  <bpmn:sequenceFlow id="c" sourceRef="T2" targetRef="G"/>
+  <bpmn:sequenceFlow id="g1" sourceRef="G" targetRef="T3"><bpmn:conditionExpression>importe &gt; 1000</bpmn:conditionExpression></bpmn:sequenceFlow>
+  <bpmn:sequenceFlow id="g2" sourceRef="G" targetRef="T4"/>
+  <bpmn:sequenceFlow id="d" sourceRef="T3" targetRef="E"/><bpmn:sequenceFlow id="e" sourceRef="T4" targetRef="E"/>""")
+
+
+def _contar_consultas(db, funcion):
+    from sqlalchemy import event as sa_event
+    enlace, cuenta = db.get_bind(), {"n": 0}
+
+    def contar(*_):
+        cuenta["n"] += 1
+
+    sa_event.listen(enlace, "before_cursor_execute", contar)
+    try:
+        return funcion(), cuenta["n"]
+    finally:
+        sa_event.remove(enlace, "before_cursor_execute", contar)
+
+
+def test_la_ficha_da_datos_legibles_historial_y_lo_que_queda_sin_n_mas_1(client, pm_token, db):
+    from app.models.user import User
+    pm = db.query(User).filter(User.role == "pm").first()
+    pid = _proceso(client, pm_token, TRES_PASOS,
+                   variables_schema=[{"name": "importe", "label": "Importe del cierre", "type": "number"}])
+    inst = _arrancar(client, pm_token, pid, {"importe": 50, "responsable": pm.id,
+                                             "project_id": "0b7c2b1e-6a3f-4d39-9a51-2d8f0a1b9c10"},
+                     business_key="CIERRE-2026-00001").json()["data"]
+    url = f"/api/v1/bpmn-instances/{inst['id']}"
+    inst = _completar(client, pm_token, inst, "Preparar", variables={"nota": "cuadrado"})
+    r1, n1 = _contar_consultas(db, lambda: client.get(url, headers=auth(pm_token)))
+    d = r1.json()["data"]
+    # Datos: la declarada con su etiqueta, la persona por su nombre y ningún id a la vista.
+    datos = {x["name"]: x for x in d["data"]}
+    assert datos["importe"]["label"] == "Importe del cierre" and datos["importe"]["value"] == 50
+    assert datos["responsable"]["value"] == (pm.full_name or pm.email)
+    assert "project_id" not in datos
+    hecho = next(s for s in d["steps"] if s["name"] == "Preparar")
+    assert hecho["completed_by_name"] and [x["value"] for x in hecho["outcome"]["data"]] == ["cuadrado"]
+    # Lo que queda: tras la compuerta, las dos ramas posibles marcadas como condicionales.
+    assert [(u["name"], u["conditional"]) for u in d["upcoming"]] == [("Firmar", True), ("Archivar", True)]
+    # Una petición y consultas fijas: con un paso más hecho no hay ni una consulta más.
+    _completar(client, pm_token, d, "Revisar")
+    r2, n2 = _contar_consultas(db, lambda: client.get(url, headers=auth(pm_token)))
+    assert r2.status_code == 200 and n2 <= n1, (n1, n2)
+    assert r2.json()["data"]["upcoming"] == []
+
+
+def test_la_ficha_solo_la_ve_quien_tiene_inicio_o_gestiona(client, pm_token, dev_token, db):
+    from app.models.user import User
+    dev = db.query(User).filter(User.role == "employee").first()
+    pm = db.query(User).filter(User.role == "pm").first()
+    ajena = _arrancar(client, pm_token, _proceso(
+        client, pm_token, LINEAL.replace('name="Tarea"', f'name="Tarea" contecflow:assignee="{pm.email}"'))).json()["data"]
+    suya = _arrancar(client, pm_token, _proceso(
+        client, pm_token, LINEAL.replace('name="Tarea"', f'name="Tarea" contecflow:assignee="{dev.email}"'),
+        nombre="Asignado")).json()["data"]
+    assert client.get(f"/api/v1/bpmn-instances/{ajena['id']}", headers=auth(dev_token)).status_code == 404
+    assert client.get(f"/api/v1/bpmn-instances/{suya['id']}", headers=auth(dev_token)).status_code == 200
+    vistas = {i["id"] for i in client.get("/api/v1/bpmn-instances", headers=auth(dev_token)).json()["items"]}
+    assert suya["id"] in vistas and ajena["id"] not in vistas
+    assert client.get(f"/api/v1/bpmn-instances/{ajena['id']}", headers=auth(pm_token)).status_code == 200
+
+
+def test_el_listado_llena_el_limite_aunque_las_mas_nuevas_sean_ajenas(client, pm_token, dev_token, db):
+    """El filtro de visibilidad va antes del límite: la mía, más antigua, sale con `limit=1`."""
+    from app.models.user import User
+    dev = db.query(User).filter(User.role == "employee").first()
+    pm = db.query(User).filter(User.role == "pm").first()
+    suya = _arrancar(client, pm_token, _proceso(
+        client, pm_token, LINEAL.replace('name="Tarea"', f'name="Tarea" contecflow:assignee="{dev.email}"'))).json()["data"]
+    # Sin persona asignada pero con candidata: la base no puede descartarlas y se miran por lotes.
+    ajeno = _proceso(client, pm_token, LINEAL.replace(
+        'name="Tarea"', f'name="Tarea" contecflow:candidateUsers="{pm.email}"'), nombre="Ajeno")
+    for _ in range(3):
+        _arrancar(client, pm_token, ajeno)
+    r = client.get("/api/v1/bpmn-instances?limit=1", headers=auth(dev_token))
+    assert r.status_code == 200, r.text
+    assert [i["id"] for i in r.json()["items"]] == [suya["id"]]

@@ -8,7 +8,8 @@ Guia: `docs/BPM.md`.
   GET  /bpmn-instances/inbox                       — pasos humanos (tareas y decisiones) que me tocan
   GET  /bpmn-instances/metrics                     — duracion, cuellos de botella, atascadas, fuera de plazo
   POST /bpmn-instances/messages                    — entregar un mensaje por clave de negocio
-  GET  /bpmn-instances/{id}                        — detalle con su historial
+  GET  /bpmn-instances/{id}                        — detalle con su historial, datos legibles y lo que queda
+                                                     (quien gestiona, quien la inicio o tiene/hizo un paso)
   POST /bpmn-instances/{id}/steps/{step}/complete  — completar un paso humano (`flow_id(s)`, `error_code`)
   POST /bpmn-instances/{id}/steps/{step}/assign    — reasignar un paso humano
   POST /bpmn-instances/{id}/steps/{step}/retry     — reintentar un incidente
@@ -118,7 +119,8 @@ def message_by_key(payload: MensajePorClave, db: Session = Depends(get_db),
 @router.get("/{instance_id}", summary="Detalle de una instancia con su historial")
 def get_instance(instance_id: str, db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("bpm.usar"))):
-    return APIResponse.ok(data=motor.detalle(db, motor.instancia(db, instance_id, current_user)))
+    # 15-12-2026: la ve quien gestiona procesos, quien la inició o quien tiene o hizo uno de sus pasos.
+    return APIResponse.ok(data=motor.detalle(db, motor.instancia_visible(db, instance_id, current_user)))
 
 
 @router.post("/{instance_id}/steps/{step_id}/complete", summary="Completar un paso humano")

@@ -17,7 +17,7 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 
 from uat_cobertura import rutas_declaradas  # noqa: E402
 
-ROLES = {"superadmin": None, "pm": "pm", "hr": "hr", "employee": "employee"}
+ROLES = {"direccion": None, "pm": "pm", "hr": "hr", "employee": "employee"}
 
 
 def _rutas():
@@ -43,7 +43,9 @@ def test_el_rol_abre_lo_suyo_y_no_lo_ajeno(persona, como, errores_de_consola_glo
             pass
         fin = re.sub(r"[?#].*$", "", page.url.replace(URL, "")) or "/"
         if permitida:
-            if fin == "/403":
+            if fin == "/login":
+                fallos.append(f"{ruta}: se pierde la sesión (acaba en la entrada)")
+            elif fin == "/403":
                 fallos.append(f"{ruta}: debería abrir y da «Acceso denegado»")
             elif page.locator(".app-e3[role=alert]").count():
                 fallos.append(f"{ruta}: error de página")

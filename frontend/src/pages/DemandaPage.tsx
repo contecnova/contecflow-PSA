@@ -243,7 +243,7 @@ export default function DemandaPage() {
       {abierta ? <DetalleDemanda id={abierta} onVolver={() => abrir('')} /> : (
         <div className="u-stack-16">
           {verTodas && <Tabs ariaLabel={t('demanda.vistas')} active={vistaActual} onChange={v => setVista(v as 'todas' | 'mias')}
-            items={[{ id: 'mias', label: t('demanda.mis_solicitudes') }, { id: 'todas', label: t('demanda.todas_las_solicitudes') }]} />}
+            items={[{ id: 'mias', label: t('demanda.mis_solicitudes') }, { id: 'todas', label: t(gestiona ? 'demanda.todas_las_solicitudes' : 'demanda.en_las_que_intervengo') }]} />}
           {vistaActual === 'todas' && <Metricas />}
           <ListaDeDemandas key={vistaActual} onAbrir={abrir} mias={vistaActual === 'mias'} />
         </div>

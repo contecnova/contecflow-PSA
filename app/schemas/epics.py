@@ -22,6 +22,11 @@ class WikiPageVisibilityIn(BaseModel):
     visibility: str = Field(..., pattern="^(team|portal|public)$",
                             description="Quien ve la pagina: team | portal | public", max_length=largo_de_columna("wiki_pages.visibility"))
 
+class WikiTareaIn(BaseModel):
+    bloque: int = Field(..., ge=0, description="Posición de la casilla dentro de la página")
+    texto: str = Field(default="", description="Texto que la persona tenía delante: si ya no es ese, no se marca")
+    hecha: bool = Field(..., description="Casilla marcada o sin marcar")
+
 class WikiTemplateIn(BaseModel):
     name: str = Field(..., description="Nombre de la plantilla wiki", max_length=largo_de_columna("wiki_templates.name"))
     description: Optional[str] = Field(default=None, description="Descripción de la plantilla", max_length=largo_de_columna("wiki_templates.description"))

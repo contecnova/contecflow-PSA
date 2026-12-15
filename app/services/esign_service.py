@@ -108,12 +108,13 @@ def get_signers_for_envelope(db: Session, envelope_id: str) -> List[ESignSigner]
     return db.query(ESignSigner).filter(ESignSigner.envelope_id == envelope_id).all()
 
 
-def get_stats(db: Session) -> dict:
-    rows = (
-        db.query(ESignEnvelope.status, func.count().label("count"))
-        .group_by(ESignEnvelope.status)
-        .all()
-    )
+def get_stats(db: Session, *, created_by_id: Optional[str] = None) -> dict:
+    """Recuento por estado con el mismo alcance que `list_envelopes` (15-12-2026: antes contaba los de toda la
+    empresa encima de una lista que solo enseña los propios)."""
+    q = db.query(ESignEnvelope.status, func.count().label("count"))
+    if created_by_id is not None:
+        q = q.filter(ESignEnvelope.created_by_id == created_by_id)
+    rows = q.group_by(ESignEnvelope.status).all()
     total = sum(r.count for r in rows)
     by_status = {r.status: r.count for r in rows}
     return {

@@ -979,7 +979,7 @@ export interface WikiPaginaEnArbol extends WikiPaginaResumen {
  * Bloque del editor. El backend guarda la lista tal cual (`WikiPageIn.content: List`)
  * y solo lee `content` de cada bloque para el texto buscable (blocks_to_text).
  */
-export interface WikiBloque { type: string; content?: string }
+export interface WikiBloque { type: string; content?: string; /** Solo en `task_list`. */ checked?: boolean }
 
 /** epics_service.serialize_page_full: detalle, alta y edicion. */
 export interface WikiPagina extends WikiPaginaResumen {

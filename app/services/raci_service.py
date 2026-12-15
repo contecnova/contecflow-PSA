@@ -878,7 +878,7 @@ def export_uat_report(project_id: str, db: Session, idioma: Optional[str] = None
     (antes «UTC» fijo y castellano).
     """
     from app.services.formato_regional import idioma_de_salida, sello_de_hora
-    from app.services.textos_de_salida import texto
+    from app.services.textos_de_salida import rotulo, texto
     project = db.query(Project).filter(Project.id == project_id).first()
     if not project:
         raise ErrorConCodigo("no_encontrado", detail="Proyecto no encontrado", que="proyecto")
@@ -910,7 +910,9 @@ def export_uat_report(project_id: str, db: Session, idioma: Optional[str] = None
         lines += [
             "",
             f"## {i}. {c.title}  {st}",
-            f"**{t('uat.prioridad')}:** {c.priority.upper()}  |  **{t('informe.col.estado')}:** {c.status.value}",
+            # 15-12-2026 (UAT): prioridad y estado con su nombre en el idioma, no el código (`HIGH`, `passed`).
+            f"**{t('uat.prioridad')}:** {rotulo('etiqueta.tarea_prioridad', c.priority, idioma)}  |  "
+            f"**{t('informe.col.estado')}:** {rotulo('uat.estado', c.status, idioma)}",
         ]
         # Segunda auditoria 2026-11: `UATCase` no tiene `task_title` (es una
         # clave del serializador); leerlo daba AttributeError y el export, 500.
@@ -922,6 +924,5 @@ def export_uat_report(project_id: str, db: Session, idioma: Optional[str] = None
             lines += ["", f"**{t('uat.esperado')}:**", c.expected_result]
         if c.actual_result:
             lines += ["", f"**{t('uat.obtenido')}:**", c.actual_result]
-        if c.notes:
-            lines += ["", f"**{t('uat.notas')}:**", c.notes]
+        # 15-12-2026 (UAT, caso PRY-050): las notas internas NO van en el texto para el cliente.
     return {"project_name": project.name, "text": "\n".join(lines), "cases_count": len(cases)}

@@ -273,12 +273,16 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
             <Buscador aria-label={t('pagina_orgc.buscar_persona_2')} value={search} onChange={setSearch} placeholder={t('pagina_orgc.buscar_persona_2')} />
             {searchResults.length > 0 && (
               <div className="orgc-resultados">
-                {searchResults.map(u => (
-                  <Pulsable key={u.id} onClick={() => { setSearch(''); setEditing(u) }} className="orgc-resultado">
+                {searchResults.map(u => {
+                  const datos = <>
                     <span className="orgc-resultado__nombre">{u.full_name}</span>
-                    <span className="orgc-resultado__meta">{u.job_title || getRoleLabel(u.role, t)}</span>
-                  </Pulsable>
-                ))}
+                    <span className="orgc-resultado__meta">{[u.job_title || getRoleLabel(u.role, t), u.department].filter(Boolean).join(' · ')}</span>
+                  </>
+                  // 15-12-2026: solo quien puede guardar abre «Editar posición»; el resto ve el dato.
+                  return isAdmin
+                    ? <Pulsable key={u.id} onClick={() => { setSearch(''); setEditing(u) }} className="orgc-resultado">{datos}</Pulsable>
+                    : <div key={u.id} className="orgc-resultado orgc-resultado--fijo">{datos}</div>
+                })}
               </div>
             )}
           </Section>
@@ -595,7 +599,7 @@ export default function OrgChartPage() {
   const t = useAppT()
   const { puede } = useAuth()
   const [tab, setTab] = useState('arbol')
-  const isAdmin = puede('org.administrar')
+  const isAdmin = puede('personas.administrar')  // la guarda de `PATCH /users/{id}/manager`
 
   const { data: chartData, isLoading: loadingChart } = useQuery<OrgChartData>({
     queryKey: ['org-chart'],

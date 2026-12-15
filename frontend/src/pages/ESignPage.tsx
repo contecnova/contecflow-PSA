@@ -6,6 +6,7 @@
 import { useAppLang } from '../i18n/AppLangContext'
 import { ChangeEvent, useState, useId } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
+import { useAuth } from '../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { documentsApi, solicitudesDeFirmaApi } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
@@ -199,6 +200,8 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
 export default function ESignPage(): JSX.Element {
   const t = useAppT()
   const [creating, setCreating]   = useState(false)
+  // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
+  const administra = useAuth().puede('firma.administrar')
   const [detail, setDetail]       = useState<Envelope | null>(null)
   const qc = useQueryClient()
 
@@ -234,7 +237,7 @@ export default function ESignPage(): JSX.Element {
         icon={<PenLine />}
         title={t('nav.esign')}
         subtitle={t('esign.subtitle')}
-        actions={<Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button>}
+        actions={administra ? <Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button> : undefined}
       />
 
       {/* Provider status */}
@@ -260,7 +263,7 @@ export default function ESignPage(): JSX.Element {
       {isLoading ? <Spinner /> : isError ? <EstadoDeError error={error} onReintentar={() => refetch()} /> : envelopes.length === 0 ? (
         <EmptyState icon={<PenLine />} title={t('esign.empty_title')}
           description={t('esign.empty_desc')}
-          action={<Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button>} />
+          action={administra ? <Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button> : undefined} />
       ) : (
         <div className="ds-card ds-card--plano esign-card-2">
           <TablaSimple claseTabla="u-table">
@@ -296,7 +299,7 @@ export default function ESignPage(): JSX.Element {
                     {fmtDate(env.expires_at)}
                   </td>
                   <td className="esign-page-e13">
-                    {['draft','sent','delivered'].includes(env.status) && (
+                    {administra && ['draft','sent','delivered'].includes(env.status) && (
                       <Button size="sm" variant="danger"
                         onClick={() => { openConfirmGlobal({ message: t('pagina_esign.anular_esta_solicitud'), onConfirm: () => voidEnv(env.id), danger: true }) }}>
                         {t('pagina_esign.anular')}
@@ -344,7 +347,7 @@ export default function ESignPage(): JSX.Element {
                   </div>
                   {s.signed ? (
                     <span className="esign-label-3">{t('pagina_esign.firmado')}{' '}{fmtDate(s.signed_at)}</span>
-                  ) : detail.provider === 'manual' ? (
+                  ) : administra && detail.provider === 'manual' ? (
                     <Button size="sm" variant="secondary" icon={<CheckCircle2 />}
                       onClick={() => markSigned({ envelopeId: detail.id, signerId: s.id })}>
                       {t('pagina_esign.marcar_firmado')}

@@ -20,6 +20,7 @@ import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Shield, Plus, X, FolderSearch, Grid3x3 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErr } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
@@ -167,6 +168,8 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
   const qc = useQueryClient()
   const [selectedProject, setSelectedProject] = useState<IdType | ''>(projectId ?? '')
   const [showAdd, setShowAdd] = useState(false)
+  // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
+  const gestiona = useAuth().puede('proyectos.responsables')
 
   const { data: projRaw = [] } = useListaDeProyectos()
   const projects = (Array.isArray(projRaw) ? projRaw : []) as ProjectItem[]
@@ -196,7 +199,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
   const allAssignments = items.flatMap((it) => it.assignments || [])
   const uniqueUsers = [...new Map(allAssignments.map((a) => [a.user_id, a.user])).values()].filter(Boolean) as UserSlim[]
 
-  const botonAnadir = selectedProject ? (
+  const botonAnadir = gestiona && selectedProject ? (
     <Button icon={<Plus />} onClick={() => setShowAdd(true)}>{traducir('raci.anadir_entrada')}</Button>
   ) : undefined
 
@@ -231,7 +234,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
         <Cargando texto={t('common.loading')} />
       ) : items.length === 0 ? (
         <EmptyState icon={<Grid3x3 />} title={t('raci_ui.matriz_vacia')} description={t('raci_ui.matriz_vacia_desc')}
-          ctaLabel={traducir('raci.anadir_primera_entrada')} onCta={() => setShowAdd(true)} />
+          ctaLabel={gestiona ? traducir('raci.anadir_primera_entrada') : undefined} onCta={() => setShowAdd(true)} />
       ) : (
         <div className="ds-card raci-tabla-card u-scroll-x">
           <TablaSimple claseTabla="raci-table">
@@ -269,10 +272,10 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
                             <div className="raci-row-5">
                               <div className="raci-box-2">
                                 <RoleCell role={a.role} editable={false} />
-                                <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de una celda densa de la matriz RACI */ className="raci-btn-3xs" aria-label={t('raci_ui.quitar')} onClick={() => { openConfirmGlobal({ message: t('raci_ui.quitar_confirm'), onConfirm: () => deleteEntry(a.entry_id), danger: true }) }}
+                                {gestiona && <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de una celda densa de la matriz RACI */ className="raci-btn-3xs" aria-label={t('raci_ui.quitar')} onClick={() => { openConfirmGlobal({ message: t('raci_ui.quitar_confirm'), onConfirm: () => deleteEntry(a.entry_id), danger: true }) }}
                                   title={t('raci_ui.quitar')}>
                                   <X size={12} aria-hidden />
-                                </Pulsable>
+                                </Pulsable>}
                               </div>
                             </div>
                           ) : (

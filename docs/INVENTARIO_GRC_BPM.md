@@ -1199,8 +1199,34 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
   `AWS_S3_DESCARGA_DIRECTA`. CSP: `frame-src 'self' blob:` (solo el propio origen y objetos creados por la página).
 - **Gantt, paneles y textos:** sin datos ni permisos nuevos (menos datos por petición en el Gantt de todos los
   proyectos). Dos textos dejaban ver nombres técnicos (regla «nunca identificadores en pantalla»): corregidos.
-- **RGPD, retención y bloqueo legal:** sin cambios.
-- **BPM:** sin procesos nuevos de negocio. La aceptación de una versión (UAT) es parte del proceso de versión
+- **RGPD (formación):** `GET /training/enrollments` exponía a cualquier empleado las inscripciones de toda la
+  empresa (nota y resultado son datos personales). Ahora, sin `formacion.responsables`, se acota a las propias
+  (`test_un_empleado_solo_ve_sus_inscripciones`). La exportación del UAT deja fuera las notas internas de los casos.
+- **Ficha de aprobaciones** (`GET /approvals/requests/{id}/detail`): solo lectura, sin datos nuevos. Privilegios:
+  la ve quien la pidió, quien interviene en algún paso (también por delegación) y `aprobaciones.administrar`; al resto
+  404 (no revela que existe). Muestra nombres de personas (los mismos que ya enseña la bandeja) y datos de la entidad
+  que quien aprueba necesita para decidir; ningún identificador. Decidir desde la ficha usa el mismo
+  `POST /requests/{id}/decide` (SoD, auditoría en la cadena y rastro financiero, como antes).
+- **Ficha de procesos** (`GET /bpmn-instances/{id}`, Bandeja de entrada → «Procesos»): solo lectura, sin tablas ni
+  datos nuevos. Privilegios: el detalle y el listado de instancias, que cualquier interno con `bpm.usar` veía enteros
+  (variables incluidas, que pueden llevar datos personales), ya solo los ven `bpm.gestionar`, quien la inició y quien
+  tiene, hizo o puede completar uno de sus pasos (`bpmn_engine.puede_ver`); al resto 404. Las variables se muestran
+  legibles y sin identificadores (personas por su nombre; ids sin persona y claves `*_id` fuera). Completar desde la
+  ficha usa el mismo `POST /bpmn-instances/{id}/steps/{step}/complete` (segregación y auditoría `COMPLETE` en la
+  cadena, como antes). RGPD y retención: las mismas variables de siempre (copia y supresión en `bpmn_gobierno`).
+- **Demanda (mínimo privilegio):** lista, métricas, ficha y verificación del historial se acotan con una sola regla
+  (`app/services/demanda/visibilidad.py`): `demanda.gestionar`, quien la pidió o registró, y quien es o fue responsable
+  de un paso; al resto 404. Antes, cualquier interno veía todas (pueden llevar datos personales e importes). Consultas
+  fijas, no por expediente (`test_las_consultas_no_dependen_del_numero_de_expedientes`).
+- **Privilegios en pantalla:** ocho pantallas ofrecían acciones que la API rechazaba; ahora usan la misma capacidad que
+  su ruta. La guarda sigue en la API: esto no cambia quién puede hacer qué. El resumen de firma electrónica
+  (`GET /esign/summary/stats`) deja de revelar el volumen de solicitudes ajenas.
+- **Wiki** (`PATCH /epics/wiki/pages/{id}/task`, `proyectos.dirigir`): guarda una casilla; rastro en la auditoría común
+  de escrituras; no crea versión porque el texto no cambia. **Riesgos** (`GET /risks/all/scale`): solo la escala, sin datos.
+- **360°:** el umbral de anonimización (protección de quien evalúa) se aplica tal como se fijó, entre 1 y 20.
+- **Retención y bloqueo legal:** sin cambios.
+- **BPM:** sin procesos nuevos de negocio; el proceso de aprobación es el mismo, ahora con su circuito visible al
+  decidir (`docs/APPROVAL_ENGINE.md`, «Ficha de una solicitud»). La aceptación de una versión (UAT) es parte del proceso de versión
   (`docs/seguridad/ciclo_de_desarrollo_seguro.md` §2), no un proceso de la aplicación.
 
 ## 8. Descartado (no es proceso de negocio)

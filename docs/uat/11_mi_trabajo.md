@@ -182,6 +182,21 @@ Total: 246 casos.
   - El paso aparece en la lista y al completarlo desaparece y el proceso avanza.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
+### UAT-MIT-248 · Ficha de un proceso desde la bandeja: qué es, sus pasos y completar
+- **Ruta:** `/inbox` → «Procesos» · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Un paso de proceso BPM asignado a Luis en una instancia con algún paso ya hecho y pasos por delante (p. ej. un cierre de periodo `PERIOD_CLOSE-…`), y otra instancia en la que Luis no interviene.
+- **Pasos:**
+  1. Abrir «Bandeja de entrada» → «Procesos» y pulsar la fila del paso (no el botón).
+  2. Revisar la ficha: cabecera, «Datos del proceso» y «Pasos».
+  3. Pulsar «Completar» (o «Decidir») en la ficha y confirmar.
+  4. Pulsar «Cerrar»; en `/bpm` → «Ejecución», intentar abrir la otra instancia.
+- **Esperado:**
+  - Se abre un panel lateral con el nombre del proceso, su código, su estado, quién lo inició y cuándo; los datos con nombres legibles (personas por su nombre, sí/no, fechas) y ningún identificador técnico.
+  - La línea de tiempo muestra los pasos hechos (quién, cuándo y su resultado: aprobado o rechazado, salida elegida, datos aportados), el actual (a quién está asignado, plazo y «fuera de plazo» si vence) y los que quedan («Por hacer», con su responsable y «si procede» cuando dependen de una decisión).
+  - Al completar, el paso pasa a hecho en la ficha, sale de la bandeja y el proceso avanza; el botón «Completar» de la fila sigue funcionando igual.
+  - La instancia en la que Luis no interviene no aparece en su lista ni se puede abrir (no encontrada).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
 ### UAT-MIT-014 · Pestaña «Mi cuaderno» y pestaña «PIR»
 - **Ruta:** `/inbox` · **Rol:** employee (luis.vega) · **Tipo:** funcional
 - **Precondición:** Casillas con aviso en el cuaderno; una PIR asignada.
@@ -2401,9 +2416,26 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Precondición:** Solicitudes pendientes de Ana (gastos, partes, ausencias…).
 - **Pasos:**
   1. Abrir «Aprobaciones».
-  2. Revisar «Total pendientes» y las tarjetas (nombre de la entidad, «Solicitado por», «Paso {n}», «Pendiente desde hace {h}h»).
+  2. Revisar «Total pendientes» y las tarjetas (nombre de la entidad, «Solicitado por», «Paso {n}», «Pendiente desde hace …» en días, meses o años, nunca en miles de horas).
 - **Esperado:**
   - Solo salen las pendientes de Ana; sin ninguna se lee «Sin aprobaciones pendientes» y «No tienes solicitudes pendientes de aprobación».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-247 · Ficha de una solicitud: qué se aprueba y su circuito
+- **Ruta:** `/approvals` (y «Bandeja de entrada» → «Aprobaciones») · **Rol:** admin y pm (ana.torres); employee (luis.vega) como solicitante · **Tipo:** funcional · usabilidad · seguridad
+- **Precondición:** Un flujo de gasto con dos pasos (1: dirección, 2: PM) y un gasto enviado por Luis.
+- **Pasos:**
+  1. Como admin, abrir «Aprobaciones» y pulsar el título de la solicitud del gasto.
+  2. Revisar «Qué se aprueba» y pulsar «Abrir en su pantalla».
+  3. Volver, abrir otra vez la ficha, escribir una nota y pulsar «Aprobar».
+  4. Como pm, abrir la misma solicitud.
+  5. Como Luis, abrir la solicitud desde sus solicitudes; como rrhh, intentar abrirla con su enlace.
+- **Esperado:**
+  - Se abre un panel lateral con el estado, «Pedida por Luis Vega · fecha», el flujo y «El paso actual espera desde …».
+  - «Qué se aprueba» enseña importe con su moneda, categoría, descripción, fecha, proyecto («código · nombre»), «Facturable / No facturable» y «Adjunto / Sin justificante»; ningún identificador. «Abrir en su pantalla» lleva a Gastos.
+  - El circuito muestra el paso 1 «En curso» con «Pueden decidir: …» y el paso 2 «Pendiente»; tras aprobar, el paso 1 «Aprobado» con quién, cuándo y la nota, y el panel se cierra y la tarjeta desaparece de la bandeja.
+  - La pm ve «Te toca decidir este paso» con Aprobar/Rechazar; Luis ve la ficha sin botones (no decide lo suyo); rrhh no la ve («no encontrada»).
+  - El panel se desplaza entero aunque el circuito sea largo y se cierra con «Cerrar» o Escape.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-217 · Filtrar y ordenar la bandeja

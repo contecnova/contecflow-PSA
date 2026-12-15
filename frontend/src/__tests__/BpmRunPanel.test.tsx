@@ -3,13 +3,18 @@
 // Revisión BPM 2026-11-16: decisiones manuales (se elige la salida), textos
 // traducidos desde códigos y cancelar solo para admin/PM.
 import { vi, describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 const complete = vi.fn((..._a: unknown[]) => Promise.resolve({ data: {} }))
 const cancel = vi.fn(() => Promise.resolve({ data: {} }))
 let bandeja: unknown[] = []
 let rolesDelUsuario: string[] = ['pm']
+const INSTANCIA_FALLIDA = {
+  id: 'i1', status: 'failed', version: 2, error: 'texto del backend', error_code: 'no_route', error_params: { element: 'Importe' },
+  steps: [{ id: 'p1', element_id: 'R', element_type: 'userTask', name: 'Revisar', status: 'completed', candidate_role: 'hr', created_at: '2026-11-04T10:00:00Z' }],
+}
+let instancia: unknown = INSTANCIA_FALLIDA
 
 vi.mock('../services/api', () => ({
   apiErrorMsg: () => 'error',
@@ -18,10 +23,7 @@ vi.mock('../services/api', () => ({
     list: () => Promise.resolve({ data: [
       { id: 'i1', process_name: 'Compras', status: 'running', active_steps: ['Revisar solicitud'], started_at: '2026-11-04T10:00:00Z' },
     ] }),
-    get: () => Promise.resolve({ data: {
-      id: 'i1', status: 'failed', version: 2, error: 'texto del backend', error_code: 'no_route', error_params: { element: 'Importe' },
-      steps: [{ id: 'p1', element_id: 'R', element_type: 'userTask', name: 'Revisar', status: 'completed', candidate_role: 'hr', created_at: '2026-11-04T10:00:00Z' }],
-    } }),
+    get: () => Promise.resolve({ data: instancia }),
     cancel: () => cancel(),
     complete: (...a: unknown[]) => complete(...a),
     metrics: () => Promise.resolve({ data: {
@@ -62,6 +64,7 @@ describe('BpmRunPanel', () => {
   beforeEach(() => {
     complete.mockClear()
     rolesDelUsuario = ['pm']
+    instancia = INSTANCIA_FALLIDA
     bandeja = [
       { id: 's1', instance_id: 'i1', element_id: 'Revisar', name: 'Revisar solicitud', candidate_role: 'pm',
         wait_kind: 'task', process_name: 'Compras', variables: { importe: 500 }, created_at: '2026-11-04T10:00:00Z' },
@@ -139,5 +142,38 @@ describe('BpmRunPanel', () => {
     montar(<BpmInbox />)
     const celda = await screen.findByText((_c, el) => !!el && el.tagName === 'TD' && el.className.includes('bpm-vencida'))
     expect(celda).toBeTruthy()
+  })
+  // 15-12-2026: pulsar la fila abre la ficha (qué es, datos legibles, lo hecho, lo actual y lo que queda)
+  // y desde ella se completa el paso. Sin ids: código del proceso y nombres.
+  it('la fila abre la ficha de la instancia y desde ella se completa el paso', async () => {
+    instancia = {
+      id: 'i1', status: 'running', version: 1, error: null, error_code: null, error_params: null,
+      process_name: 'Cierre de periodo', business_key: 'PERIOD_CLOSE-2026-00008', started_by_name: 'Ana Pérez',
+      started_at: '2026-12-01T09:00:00Z', ended_at: null, active_steps: ['Revisar solicitud'],
+      data: [{ name: 'importe_total', label: null, type: null, value: true }],
+      steps: [
+        { id: 'p0', element_id: 'P', element_type: 'userTask', name: 'Preparar', status: 'completed', activity: true,
+          completed_by_name: 'Luis Gil', completed_at: '2026-12-02T09:00:00Z', created_at: '2026-12-01T09:00:00Z',
+          outcome: { approved: false, choices: [], error_code: null, message: null, automatic: false, data: [] } },
+        { id: 'g0', element_id: 'G', element_type: 'exclusiveGateway', name: 'Compuerta', status: 'completed', activity: false },
+        { id: 's1', element_id: 'Revisar', element_type: 'userTask', name: 'Revisar solicitud', status: 'active', activity: true,
+          human: true, assignee_name: 'Ana Pérez', created_at: '2026-12-02T09:00:00Z' },
+      ],
+      upcoming: [{ element_id: 'F', name: 'Firmar', element_type: 'userTask', role: null, lane: null, conditional: true }],
+    }
+    montar(<BpmInbox />)
+    fireEvent.click(await screen.findByText('Revisar solicitud'))
+    const ficha = await screen.findByRole('dialog')
+    expect(await within(ficha).findByText('PERIOD_CLOSE-2026-00008')).toBeTruthy()
+    expect(within(ficha).getByText('Cierre de periodo')).toBeTruthy()
+    expect(within(ficha).getByText('Importe total')).toBeTruthy()
+    expect(within(ficha).getByText('common.yes')).toBeTruthy()
+    expect(within(ficha).getByText('bpm.ficha_rechazado')).toBeTruthy()
+    expect(within(ficha).getByText('Firmar')).toBeTruthy()
+    expect(within(ficha).getByText('bpm.ficha_si_procede')).toBeTruthy()
+    expect(within(ficha).queryByText('Compuerta')).toBeNull()
+    fireEvent.click(within(ficha).getByText('bpm.completar'))
+    fireEvent.click((await screen.findAllByText('bpm.completar')).at(-1)!)
+    await waitFor(() => expect(complete).toHaveBeenCalledWith('i1', 's1', { variables: {} }))
   })
 })

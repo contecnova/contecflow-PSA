@@ -67,6 +67,11 @@ def list_enrollments(user_id: Optional[str] = None, course_id: Optional[str] = N
                      page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
                      db: Session = Depends(get_db),
                      cu: User = Depends(get_current_user), response: Response = None):
+    # 15-12-2026 (UAT, PRY/EQU): sin acotar, cualquier persona con sesión veía las inscripciones y notas de todas
+    # (dato personal). Quien no gestiona la formación ve solo las suyas, pida el `user_id` que pida.
+    from app.core import capacidades
+    if not (getattr(cu, "is_superadmin", False) or capacidades.tiene(db, cu, "formacion.responsables")):
+        user_id = cu.id
     items = [_ser_enrollment(e) for e in training_service.list_enrollments(
         db, user_id=user_id, course_id=course_id, status=status)]
     return APIListResponse.ok(items=items, page=page, page_size=page_size)

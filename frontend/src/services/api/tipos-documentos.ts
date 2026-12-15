@@ -371,6 +371,40 @@ export type PasoDeInstanciaBpmn = {
   human: boolean
   /** Decisión pendiente: las salidas entre las que elegir. */
   options?: OpcionDeDecisionBpmn[]
+  /** Solo en el detalle (15-12-2026): si es una actividad (no compuerta ni evento) y, si está hecho, lo que dejó. */
+  activity?: boolean
+  outcome?: ResultadoDePasoBpmn
+}
+
+/** Un dato de la instancia o de un paso, ya legible (`bpmn_engine.datos_legibles`): sin ids. */
+export type DatoLegibleBpmn = {
+  name: string
+  /** Etiqueta del esquema o del formulario; null si la variable no está declarada. */
+  label: string | null
+  type: string | null
+  value: string | number | boolean
+}
+
+/** Lo que dejó un paso hecho (`bpmn_engine._resultado_legible`). */
+export type ResultadoDePasoBpmn = {
+  approved: boolean | null
+  /** Nombres de las salidas elegidas en una decisión. */
+  choices: string[]
+  error_code: string | null
+  message: string | null
+  automatic: boolean
+  data: DatoLegibleBpmn[]
+}
+
+/** Actividad que queda por delante (`bpmn_engine.por_delante`). */
+export type PasoPorDelanteBpmn = {
+  element_id: string
+  name: string | null
+  element_type: string
+  role: string | null
+  lane: string | null
+  /** Solo se llega por una rama de una compuerta: puede no hacerse. */
+  conditional: boolean
 }
 
 /** Salida de una decisión manual (compuerta exclusiva sin condiciones). */
@@ -410,6 +444,9 @@ export type InstanciaBpmn = {
   suspended_at?: string | null
   incidents?: number
   started_by_name?: string | null
+  /** Solo en el detalle (15-12-2026): datos legibles y lo que queda por delante. */
+  data?: DatoLegibleBpmn[]
+  upcoming?: PasoPorDelanteBpmn[]
   children?: { id: string; status: string; process_name?: string | null; business_key?: string | null }[]
 }
 

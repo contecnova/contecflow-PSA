@@ -5,13 +5,14 @@
 import { etiquetaDeTipo } from '../../lib/legible'
 import PoliticaDeLaSolicitud from '../../components/politicas/PoliticaDeLaSolicitud'
 import { useId, useState } from 'react'
-import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
+import { extractErr, fmtDate, fmtDateTime, fmtRelative } from '../../utils/helpers'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { CheckCircle2, Clock as ClockIcon, Check, X } from 'lucide-react'
-import { Button, EmptyState, KpiCard, Select, Checkbox, Cargando } from '../../components/ui'
+import { Button, EmptyState, KpiCard, Select, Checkbox, Cargando, Pulsable } from '../../components/ui'
+import FichaDeAprobacion from './FichaDeAprobacion'
 import { useAppT } from '../../i18n/AppLangContext'
 import { UserSelect } from '../../components/ui/EntitySelect'
 import DateInput from '../../components/ui/DateInput'
@@ -63,6 +64,8 @@ export function MyPendingTab() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [entityFilter, setEntityFilter] = useState('all')
   const [sortMode, setSortMode] = useState('oldest') // oldest | newest
+  // 15-12-2026: la solicitud abierta en su ficha (qué se aprueba y su circuito).
+  const [abierta, setAbierta] = useState<string | null>(null)
 
   const { data: pending = [], isLoading } = useQuery<PendingRequest[]>({
     queryKey: ['approvals-pending-me'],
@@ -73,7 +76,7 @@ export function MyPendingTab() {
 
   const refrescar = () => {
     // Cascade to the affected entity caches (approval could be for timesheets, expenses, or absences)
-    for (const k of ['approvals-pending-me', 'timesheets-pending', 'timesheets-mine', 'expenses-pending', 'expenses-my', 'absences-pending', 'team-absences']) {
+    for (const k of ['approvals-pending-me', 'approvals-detail', 'timesheets-pending', 'timesheets-mine', 'expenses-pending', 'expenses-my', 'absences-pending', 'team-absences']) {
       qc.invalidateQueries({ queryKey: [k] })
     }
   }
@@ -126,8 +129,11 @@ export function MyPendingTab() {
 
   if (isLoading) return <Cargando texto={t('approvals.loading')} />
 
+  const ficha = <FichaDeAprobacion id={abierta} onCerrar={() => setAbierta(null)} onDecidido={refrescar} />
+
   if (pending.length === 0) return (
     <div className="ds-stack-lg">
+      {ficha}
       <FueraDeLaOficina />
       <div className="ds-card">
         <EmptyState icon={<CheckCircle2 />} title={t('approvals.no_pending_title')} description={t('approvals.no_pending_desc')} />
@@ -137,6 +143,7 @@ export function MyPendingTab() {
 
   return (
     <div className="ds-stack-lg">
+      {ficha}
       <FueraDeLaOficina />
       <div className="ds-grid-stats">
         <KpiCard icon={<ClockIcon />} label={t('approvals.total_pending')} value={pending.length} warning={pending.length > 0} />
@@ -190,13 +197,16 @@ export function MyPendingTab() {
                       <span className="ds-muted u-xs">{t('approvals.step_n', { order: req.step_order })}: {req.step_name}</span>
                     )}
                   </div>
-                  <div className="apv-solicitud__titulo">{req.entity_summary || etiquetaDeTipo(t, req.entity_type)}</div>
+                  <Pulsable className="apv-solicitud__titulo apv-solicitud__abrir" onClick={() => setAbierta(req.id)}
+                    title={t('approvals.ficha.ver', { name: req.entity_summary || etiquetaDeTipo(t, req.entity_type) })}>
+                    {req.entity_summary || etiquetaDeTipo(t, req.entity_type)}
+                  </Pulsable>
                   <div className="ds-muted">{t('approvals.request_by')}: {req.requester_name} · {fmtDateTime(req.created_at)}</div>
                   <PoliticaDeLaSolicitud resumen={req.politica} entidadId={req.entity_id} origenDelPaso={req.step_origin} />
                   {isUrgent && (
                     <div className="apv-solicitud__urgente">
                       <ClockIcon size={12} aria-hidden />
-                      {t('approvals.pending_since', { hours: ageHours })}
+                      {t('approvals.pending_since', { cuando: fmtRelative(req.created_at) })}
                     </div>
                   )}
                 </div>

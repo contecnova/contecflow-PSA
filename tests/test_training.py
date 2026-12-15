@@ -145,3 +145,21 @@ def test_expiring_certifications(client, admin_token, db):
     assert isinstance(payload, dict)
     assert isinstance(payload["items"], list)
     assert "meta" in payload
+
+
+def test_un_empleado_solo_ve_sus_inscripciones(client, admin_token, dev_token, db):
+    """15-12-2026 (UAT): sin acotar, cualquier persona veía las inscripciones y notas de todas."""
+    course_id = client.post("/api/v1/training/courses", headers=auth(admin_token),
+                            json={"title": "Curso acotado"}).json()["data"]["id"]
+    users = client.get("/api/v1/users", headers=auth(admin_token)).json()
+    users = users.get("users", users.get("items", [])) if isinstance(users, dict) else users
+    dev = next(u for u in users if u["username"] == "dev_test")
+    otro = next(u for u in users if u["username"] != "dev_test")
+    for uid in (dev["id"], otro["id"]):
+        assert client.post("/api/v1/training/enrollments", headers=auth(admin_token),
+                           json={"course_id": course_id, "user_id": uid, "status": "planned"}).status_code == 201
+    for params in ("", f"?user_id={otro['id']}"):
+        items = client.get(f"/api/v1/training/enrollments{params}", headers=auth(dev_token)).json()["items"]
+        assert items and {e["user_id"] for e in items} == {dev["id"]}, params
+    todas = client.get("/api/v1/training/enrollments", headers=auth(admin_token)).json()["items"]
+    assert {dev["id"], otro["id"]} <= {e["user_id"] for e in todas}

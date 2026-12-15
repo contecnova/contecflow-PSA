@@ -41,7 +41,7 @@ type Sprint = SprintDelProyecto
 const colorVar = (name: '--spr-c' | '--spr-p', color: string) => ({ [name]: color } as CSSProperties)
 
 // ── Retrospective modal (v25 AI insights) ────────────────────────────────────
-function RetroModal({ sprint, projectId, onClose }: { sprint: Sprint; projectId: string; onClose: () => void }) {
+function RetroModal({ sprint, projectId, onClose, editable }: { sprint: Sprint; projectId: string; onClose: () => void; editable: boolean }) {
   const idCampo = useId()
   const t = useAppT()
   const tono = useTono()
@@ -125,11 +125,11 @@ function RetroModal({ sprint, projectId, onClose }: { sprint: Sprint; projectId:
       )}
 
       {/* Manual notes */}
-      <Textarea label={t('sprints.notas_del_equipo')} id={`${idCampo}-1`} value={manualNotes} onChange={e => setManualNotes(e.target.value)} rows={3} placeholder={t('sprints.escribe_notas_para_el_equipo')} />
+      <Textarea label={t('sprints.notas_del_equipo')} id={`${idCampo}-1`} value={manualNotes} onChange={e => setManualNotes(e.target.value)} rows={3} readOnly={!editable} placeholder={t('sprints.escribe_notas_para_el_equipo')} />
 
       <div className="u-actions-10">
         <Button variant="secondary" onClick={onClose}>{t('sprints.cerrar')}</Button>
-        <Button onClick={() => save(manualNotes)} disabled={saving}>{saving ? t('sprints.guardando') : t('sprints.guardar_notas')}</Button>
+        {editable && <Button onClick={() => save(manualNotes)} disabled={saving}>{saving ? t('sprints.guardando') : t('sprints.guardar_notas')}</Button>}
       </div>
     </div>
   )
@@ -264,7 +264,8 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
   const qc = useQueryClient()
   const toast = useToast()
   useInvalidate()
-  useAuth()
+  // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
+  const gestiona = useAuth().puede('proyectos.responsables')
   const [selectedProject, setSelectedProject] = useState(projectId ?? '')
   const [activeView, setActiveView] = useState('board') // board | backlog | velocity
   const [showCreateSprint, setShowCreateSprint] = useState(false)
@@ -363,7 +364,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
         icon={<RefreshCw />}
         showListExport={Boolean(selectedProject && activeView !== 'velocity')}
         exportFilePrefix='sprints'
-        actions={selectedProject ? <Button icon={<Plus />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
+        actions={gestiona && selectedProject ? <Button icon={<Plus />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
       />
 
       <div className="u-stack-16">
@@ -413,20 +414,20 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                     <BurndownChart sprintId={activeSprint.id} projectId={selectedProject} />
                   </div>
                   <div className="u-stack-6">
-                    <Button icon={<Plus />} onClick={() => setShowAddTasks(activeSprint.id)}>{t('sprints.anadir_tareas')}</Button>
+                    {gestiona && <Button icon={<Plus />} onClick={() => setShowAddTasks(activeSprint.id)}>{t('sprints.anadir_tareas')}</Button>}
                     <Button variant="secondary" icon={<MessageSquareText />} onClick={() => setShowRetro(activeSprint)}>
                       {t('sprints.retro')}
                     </Button>
-                    <Button variant="secondary" icon={<CheckCircle2 />} onClick={() => { openConfirmGlobal({ message: t('sprints.confirm_cerrar_sprint'), onConfirm: () => closeSprint(activeSprint.id), danger: true }) }}>
+                    {gestiona && <Button variant="secondary" icon={<CheckCircle2 />} onClick={() => { openConfirmGlobal({ message: t('sprints.confirm_cerrar_sprint'), onConfirm: () => closeSprint(activeSprint.id), danger: true }) }}>
                       {t('sprints.cerrar_sprint')}
-                    </Button>
+                    </Button>}
                   </div>
                 </div>
               </div>
               <SprintKanban
                 sprint={activeSprint}
                 onStatusChange={(taskId, status) => updateTaskStatus({ taskId, status })}
-                onMoveToBacklog={(taskId) => removeTask({ sprintId: activeSprint.id, taskId })}
+                onMoveToBacklog={gestiona ? (taskId) => removeTask({ sprintId: activeSprint.id, taskId }) : undefined}
               />
             </Card>
           ) : (
@@ -434,7 +435,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
               icon={<Play />}
               title={t('sprints.no_hay_sprint_activo')}
               description={t('sprints.crea_un_sprint_y_pulsa_quot_iniciar')}
-              action={planningSprints.length === 0 ? <Button icon={<Plus />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
+              action={gestiona && planningSprints.length === 0 ? <Button icon={<Plus />} onClick={() => setShowCreateSprint(true)}>{t('sprints.nuevo_sprint')}</Button> : undefined}
             />
           )}
 
@@ -452,7 +453,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                         {sprint.start_date ? fmtDate(sprint.start_date) : sinFecha} → {sprint.end_date ? fmtDate(sprint.end_date) : sinFecha} · {t('sprints.n_tareas_pts', { n: sprint.task_count ?? 0, p: sprint.planned_points || 0 })}
                       </div>
                     </div>
-                    <div className="u-row-8">
+                    {gestiona && <div className="u-row-8">
                       <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setShowAddTasks(sprint.id)}>
                         {t('sprints.mas_tareas')}
                       </Button>
@@ -461,7 +462,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                           {t('sprints.iniciar_sprint')}
                         </Button>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 </Card>
               ))}
@@ -504,7 +505,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                 const pColor = PRIORITY_COLOR[task.priority || ''] || 'var(--text-3)'
                 return (
                   <Checkbox key={task.id}
-                    checked={selected} aria-label={task.title}
+                    checked={selected} aria-label={task.title} disabled={!gestiona}
                     onChange={() => setSelectedBacklogTasks(prev => selected ? prev.filter(id => id !== task.id) : [...prev, task.id])}
                     className={`spr-row${selected ? ' spr-row--selected' : ''}`}
                     label={<>
@@ -648,7 +649,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
       {/* Modal: Retrospective */}
       {showRetro && (
         <Modal open title={t('sprints.retro_titulo', { name: showRetro.name })} onClose={() => setShowRetro(null)}>
-          <RetroModal sprint={showRetro} projectId={selectedProject} onClose={() => setShowRetro(null)} />
+          <RetroModal editable={gestiona} sprint={showRetro} projectId={selectedProject} onClose={() => setShowRetro(null)} />
         </Modal>
       )}
       </div>

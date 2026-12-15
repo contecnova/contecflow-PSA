@@ -127,6 +127,7 @@ export const wikiApi = {
   // portal-scoped wiki (different URL prefix)
   portalSpaces:     (): Promise<AxiosResponse<WikiEspacio[]>>              => api.get('/epics/wiki/spaces'),
   portalPages:      (spaceId: PathId): Promise<AxiosResponse<WikiPaginaEnArbol[]>>       => api.get(`/epics/wiki/spaces/${spaceId}/pages`),
+  checkTask:    (id: PathId, data: { bloque: number; texto: string; hecha: boolean }): Promise<AxiosResponse<WikiPagina>> => api.patch(`/epics/wiki/pages/${id}/task`, data),
   portalUpdatePage: (id: PathId, data: { visibility: VisibilidadDeWiki }): Promise<AxiosResponse<WikiPaginaResumen>> => api.patch(`/epics/wiki/pages/${id}/visibility`, data),
 }
 // ── Enterprise Subcontractors ─────────────────────────────────────────────────

@@ -8,7 +8,7 @@
  * muestra el texto legible del backend o el propio código, nunca la clave.
  * `tests/test_bpm_i18n_codigos.py` exige un texto por código en los tres idiomas.
  */
-import type { InstanciaBpmn, ProblemaBpmn } from '../../services/api/tipos-documentos'
+import type { InstanciaBpmn, PasoDeInstanciaBpmn, ProblemaBpmn } from '../../services/api/tipos-documentos'
 
 type Traducir = (k: string, p?: Record<string, unknown>) => string
 
@@ -67,4 +67,12 @@ export function leerVariables(texto: string): Record<string, unknown> {
     else out[k] = raw
   })
   return out
+}
+
+/** Quién puede completar el paso, en texto: persona asignada, candidatos o rol (bandeja y ficha). */
+export function textoAsignacion(t: Traducir, s: PasoDeInstanciaBpmn): string {
+  if (s.assignee_name || s.assignee_user_id) return s.assignee_name || t('bpm.persona_asignada')
+  const grupos = (s.candidate_groups || []).filter(g => !g.startsWith('role:'))
+  if (grupos.length) return t('bpm.candidatos_n', { n: grupos.length + (s.candidate_role ? 1 : 0) })
+  return textoRol(t, s.candidate_role)
 }

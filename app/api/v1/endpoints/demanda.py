@@ -290,12 +290,10 @@ def detalle(req_id: str, request: Request, db: Session = Depends(get_db), user: 
 
 
 def _visible(db: Session, user: User, req_id: str):
-    """El expediente si el usuario lo ve (capacidad `demanda.ver` o es su solicitante)."""
-    from app.core.capacidades import CAPACIDADES
+    """El expediente si el usuario lo ve (`demanda/visibilidad.py`, la misma regla que la lista); si no, 404."""
+    from app.services.demanda.visibilidad import es_visible
     req = _req(db, user, req_id)
-    rol = getattr(user.role, "value", user.role)
-    if not (expediente.es_solicitante(de_usuario(user), req) or user.is_superadmin
-            or rol in CAPACIDADES["demanda.ver"].roles):
+    if not es_visible(db, de_usuario(user), req):
         raise error(404, "dem_expediente_no_encontrado")
     return req
 
@@ -319,7 +317,7 @@ def enviar(req_id: str, request: Request, payload: Optional[EnviarIn] = None, db
 @router.post("/requests/{req_id}/decide", summary="Decidir un paso de la fase actual")
 def decidir(req_id: str, payload: DecisionIn, request: Request, db: Session = Depends(get_db),
             user: User = Depends(requiere_capacidad("demanda.ver"))):
-    req = _req(db, user, req_id)
+    req = _visible(db, user, req_id)
     decidir_paso(db, req, de_usuario(user), payload.step_key, payload.decision, destino=payload.target_phase,
                  justificacion=payload.justification)
     db.refresh(req)
@@ -393,7 +391,7 @@ def ejecutar(req_id: str, payload: EjecutarIn, request: Request, db: Session = D
 @router.get("/requests/{req_id}/verify", summary="Comprobar la cadena del log inmutable")
 def verificar(req_id: str, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("demanda.ver"))):
     from app.services.demanda.motor import verificar_cadena
-    return APIResponse.ok(data={"ok": verificar_cadena(db, _req(db, user, req_id))})
+    return APIResponse.ok(data={"ok": verificar_cadena(db, _visible(db, user, req_id))})
 
 
 __all__ = ["router", "idioma_de", "puede_gestionar"]

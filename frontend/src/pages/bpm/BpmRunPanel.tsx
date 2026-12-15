@@ -33,8 +33,9 @@ import { useAuth } from '../../context/AuthContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
-import { leerVariables, textoErrorDeInstancia, textoEspera, textoEstado, textoRol, textoTipo } from './textos'
+import { leerVariables, textoAsignacion, textoErrorDeInstancia, textoEspera, textoEstado, textoTipo } from './textos'
 import BpmDiagrama from './BpmDiagrama'
+import FichaDeInstancia from './FichaDeInstancia'
 // FLUJOS_EN_BPM P4: los pasos de los flujos de otros editores (automatización, diseñador del SD) llegan
 // con nombres traducibles (fichas ⟦clave⟧): se pintan en el idioma de quien mira.
 import { traducirTexto } from './flujos'
@@ -50,21 +51,12 @@ const ESTADOS = ['running', 'suspended', 'completed', 'cancelled', 'failed'] as 
 type BpmnStep = PasoDeInstanciaBpmn
 type InboxStep = PasoDeBandejaBpmn
 type BpmnInstance = InstanciaBpmn
-type Traducir = (k: string, p?: Record<string, unknown>) => string
 
 function invalidarEjecucion(qc: ReturnType<typeof useQueryClient>, instanceId?: string) {
   qc.invalidateQueries({ queryKey: ['bpmn-inbox'] })
   qc.invalidateQueries({ queryKey: ['bpmn-instances'] })
   qc.invalidateQueries({ queryKey: ['bpmn-metrics'] })
   if (instanceId) qc.invalidateQueries({ queryKey: ['bpmn-instance', instanceId] })
-}
-
-/** Quién puede completar el paso, en texto: persona asignada, candidatos o rol. */
-function textoAsignacion(t: Traducir, s: BpmnStep): string {
-  if (s.assignee_name || s.assignee_user_id) return s.assignee_name || t('bpm.persona_asignada')
-  const grupos = (s.candidate_groups || []).filter(g => !g.startsWith('role:'))
-  if (grupos.length) return t('bpm.candidatos_n', { n: grupos.length + (s.candidate_role ? 1 : 0) })
-  return textoRol(t, s.candidate_role)
 }
 
 /** Un campo del formulario de la tarea, con el control de su tipo. */
@@ -330,6 +322,8 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
 export function BpmInbox(): JSX.Element {
   const { t, lang } = useAppLang()
   const [completing, setCompleting] = useState<InboxStep | null>(null)
+  // 15-12-2026: pulsar la fila (o Intro sobre ella) abre la ficha de la instancia; el botón sigue completando.
+  const [viendo, setViendo] = useState<InboxStep | null>(null)
   const [q, setQ] = useState('')
   const { data: inbox = [], isLoading, isError } = useQuery<InboxStep[]>({
     queryKey: ['bpmn-inbox'], queryFn: () => bpmnInstancesApi.inbox().then(r => r.data),
@@ -348,11 +342,13 @@ export function BpmInbox(): JSX.Element {
       ) : inbox.length === 0 ? (
         <EmptyState icon={<Inbox />} title={t('bpm.bandeja_vacia')} description={t('bpm.bandeja_vacia_desc')} />
       ) : (
-        <TablaSimple claseTabla="table">
+        <TablaSimple claseTabla="table ui-tabla--clicable">
           <thead><tr><th>{t('bpm.paso')}</th><th>{t('bpm.proceso')}</th><th>{t('bpm.asignada_a')}</th><th>{t('bpm.plazo')}</th><th>{t('bpm.desde')}</th><th><span className="u-sr-only">{t('cmdb.actions')}</span></th></tr></thead>
           <tbody>
             {visibles.map(s => (
-              <tr key={s.id}>
+              <tr key={s.id} tabIndex={0} title={t('bpm.ficha_ver', { paso: s.name ? traducirTexto(t, lang, s.name) : t('legible.paso_sin_nombre') })}
+                onClick={e => { if (!(e.target as HTMLElement).closest('button')) setViendo(s) }}
+                onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setViendo(s) } }}>
                 <td>{s.name ? traducirTexto(t, lang, s.name) : t('legible.paso_sin_nombre')}{s.wait_kind === 'decision' && <span className="u-text2-xs"> · {t('bpm.decision')}</span>}{s.approval && <span className="u-text2-xs"> · {t('bpm.aprobacion')}</span>}</td>
                 <td>{s.process_name}{s.business_key ? <span className="u-text2-xs"> · {s.business_key}</span> : null}</td>
                 <td className="u-text2">{textoAsignacion(t, s)}</td>
@@ -364,6 +360,7 @@ export function BpmInbox(): JSX.Element {
           </tbody>
         </TablaSimple>
       )}
+      {viendo && <FichaDeInstancia paso={viendo} onCerrar={() => setViendo(null)} onCompletar={setCompleting} />}
       {completing && <CompleteModal step={completing} onClose={() => setCompleting(null)} />}
     </section>
   )

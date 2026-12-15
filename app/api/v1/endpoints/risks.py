@@ -8,7 +8,7 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIResponse, APIListResponse
 from app.models.user import User
 from app.services import risk_service
-from app.services.risk_scoring import risk_level, risk_score
+from app.services.risk_scoring import matriz_de_niveles, risk_level, risk_score
 from app.services.risk_service import (
     serialize_risk as _risk_out,
 )
@@ -33,6 +33,11 @@ def get_portfolio_risks(
         result.append(d)
     return APIListResponse.ok(items=result)
 
+
+
+@router.get("/all/scale", response_model=APIResponse[dict], summary="Escala de riesgos: nivel por probabilidad e impacto")
+def get_risk_scale(_u: User = Depends(get_current_user)):
+    return APIResponse.ok(data=matriz_de_niveles())
 
 
 @router.get("/{project_id}", summary="Registro de riesgos de un proyecto")

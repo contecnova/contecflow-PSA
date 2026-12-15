@@ -3,6 +3,7 @@ import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { epicsApi, epicDependenciesApi } from '../services/api'
@@ -76,13 +77,15 @@ function EpicDepForm({ projectId, epics, onClose }: { projectId: string; epics: 
     <Modal open onClose={onClose} title={t('epicgantt.nueva_dependencia_entre_epicas')}>
       <div className="u-stack-14">
         <div className="ui-rejilla-campos">
-          <Select error={campos.de('epic_id')} label={t('epicgantt.epica_a')} placeholder={false} id={`${idCampo}-1`} value={form.epic_id} onChange={e => set('epic_id')(e.target.value)}>
+          {/* 15-12-2026: A es la predecesora (`depends_on_id`) y B la que espera (`epic_id`), como las pinta el Gantt.
+              Antes se guardaban al revés de lo que decía la etiqueta. */}
+          <Select error={campos.de('depends_on_id')} label={t('epicgantt.epica_a')} placeholder={false} id={`${idCampo}-1`} value={form.depends_on_id} onChange={e => set('depends_on_id')(e.target.value)}>
             <option value="">{t('epicgantt.selecciona_epica')}</option>
             {epics.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
           </Select>
-          <Select error={campos.de('depends_on_id')} label={t('epicgantt.epica_b_depende_de_a')} placeholder={false} id={`${idCampo}-2`} value={form.depends_on_id} onChange={e => set('depends_on_id')(e.target.value)}>
+          <Select error={campos.de('epic_id')} label={t('epicgantt.epica_b_depende_de_a')} placeholder={false} id={`${idCampo}-2`} value={form.epic_id} onChange={e => set('epic_id')(e.target.value)}>
             <option value="">{t('epicgantt.selecciona_epica')}</option>
-            {epics.filter(e => e.id !== form.epic_id).map(e => (
+            {epics.filter(e => e.id !== form.depends_on_id).map(e => (
               <option key={e.id} value={e.id}>{e.title}</option>
             ))}
           </Select>
@@ -126,6 +129,8 @@ export default function EpicGanttPage(): JSX.Element {
   const qc = useQueryClient()
   const [project,  setProject]  = useState('')
   const [showForm, setShowForm] = useState(false)
+  // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
+  const dirige = useAuth().puede('proyectos.dirigir')
 
   // 23-11-2026 (04 A8 / M6): lista compartida de proyectos y sin `.catch` tragados; si falla el roadmap o las
   // dependencias se pinta el estado de error en vez de un Gantt vacío que parece correcto.
@@ -154,7 +159,7 @@ export default function EpicGanttPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader icon={<BarChart2 />} title={t('nav.epic_gantt')} subtitle={t('epics.subtitle')}
-        actions={project && epics.length > 0 ? (
+        actions={dirige && project && epics.length > 0 ? (
           <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button>
         ) : undefined} showListExport={false} />
 
@@ -194,7 +199,7 @@ export default function EpicGanttPage(): JSX.Element {
             </div>
             {epicDeps.length === 0 ? (
               <EmptyState icon={<GitMerge />} title={t('epicgantt.sin_dependencias_entre_epicas_las_dependencias_aparecen')}
-                action={<Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button>} />
+                action={dirige ? <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('pagina_egantt.dependencia')}</Button> : undefined} />
             ) : (
               <div className="u-stack-8">
                 {epicDeps.map(dep => {
@@ -205,14 +210,14 @@ export default function EpicGanttPage(): JSX.Element {
                         {dt?.symbol}
                       </span>
                       <div className="u-flex1">
-                        <span className="egantt-label-4">{dep.epic_title}</span>
+                        <span className="egantt-label-4">{dep.depends_on_title}</span>
                         <span className="egantt-label-5" aria-hidden><ArrowRight size={12} /></span>
-                        <span className="egantt-label-6">{dep.depends_on_title}</span>
+                        <span className="egantt-label-6">{dep.epic_title}</span>
                         <span className="egantt-label-7">{dt && t(dt.label)}</span>
                         {dep.lag_days > 0 && <span className="egantt-label-8">+{dep.lag_days}d</span>}
                       </div>
-                      <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_egantt.eliminar_dependencia')}
-                        onClick={() => { openConfirmGlobal({ message: t('pagina_egantt.eliminar_dependencia'), onConfirm: () => deleteDep(dep.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
+                      {dirige && <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_egantt.eliminar_dependencia')}
+                        onClick={() => { openConfirmGlobal({ message: t('pagina_egantt.eliminar_dependencia'), onConfirm: () => deleteDep(dep.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>}
                     </div>
                   )
                 })}

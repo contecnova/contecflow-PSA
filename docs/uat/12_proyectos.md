@@ -26,7 +26,7 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Riesgos | `/risks` | UAT-PRY-071 a 074, 295 a 307 (17) |
 | Dependencias | `/dependencies` | UAT-PRY-075 a 076, 308 a 316 (11) |
 | Integración Git | `/git` | UAT-PRY-077 a 079, 317 a 325 (12) |
-| Wiki | `/wiki` | UAT-PRY-080 a 084, 326 a 340 (20) |
+| Wiki | `/wiki` | UAT-PRY-080 a 084, 326 a 341 (21) |
 
 Total: 340 casos.
 
@@ -1542,13 +1542,12 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Proyecto con sprint activo y otro en planificación; `luis.vega` ve el proyecto.
 - **Pasos:**
   1. Abrir «Sprints» y comprobar que se ve el tablero.
-  2. Pulsar «Nuevo sprint», rellenar un nombre y pulsar «Crear sprint».
-  3. Probar «Iniciar sprint», «Añadir tareas», «Cerrar sprint» y «Mover al backlog».
-  4. Abrir «Retro», escribir notas y pulsar «Guardar notas».
+  2. Buscar «Nuevo sprint», «Iniciar sprint», «Añadir tareas», «Cerrar sprint» y, en el menú de una tarea, «Mover al backlog».
+  3. En «Backlog», intentar marcar tareas.
+  4. Abrir «Retro».
 - **Esperado:**
-  - La consulta (tablero, backlog, velocidad, retro sin guardar) funciona.
-  - Cada operación de escritura termina con un aviso de error (sin cambios) y el sprint, el backlog y las notas quedan como estaban: el servidor reserva crear, iniciar, cerrar, añadir, quitar y guardar retrospectiva a dirección, PM, jefes de equipo y RRHH.
-  - No se muestra ningún texto técnico ni identificador interno en el aviso.
+  - La consulta (tablero, backlog, velocidad y retro) funciona.
+  - Ninguno de esos botones aparece, las casillas del backlog están desactivadas y las notas de la retro se leen sin «Guardar notas»: es de dirección, PM, jefes de equipo y RRHH (la API responde 403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-163 · El jefe de equipo puede gestionar sprints
@@ -1847,10 +1846,9 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Proyecto con RACI; sesión como `luis.vega`.
 - **Pasos:**
   1. Abrir «Matriz RACI» y elegir el proyecto (la consulta funciona).
-  2. Pulsar «Añadir entrada», rellenar y guardar.
-  3. Pulsar la «x» de una asignación y confirmar.
+  2. Buscar «Añadir entrada» y la «x» de las asignaciones.
 - **Esperado:**
-  - Las dos operaciones terminan con un aviso de error («Error al guardar» o «Error al eliminar», o el motivo de permisos) y la matriz queda igual: solo dirección, PM, jefes de equipo y RRHH pueden escribir.
+  - No aparecen: solo dirección, PM, jefes de equipo y RRHH pueden escribir (la API responde 403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-184 · Matriz RACI: usuario externo
@@ -1962,11 +1960,9 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Ruta:** `/changelog` · **Rol:** employee (luis.vega) · **Tipo:** seguridad
 - **Precondición:** Sesión como `luis.vega`; proyecto con entradas.
 - **Pasos:**
-  1. Abrir «Registro de cambios», elegir el proyecto y pulsar «Añadir entrada» → rellenar y guardar.
-  2. Pulsar «Generar» → «Generar».
-  3. Pulsar «Eliminar entrada» y confirmar.
+  1. Abrir «Registro de cambios», elegir el proyecto y buscar «Añadir entrada», «Generar» y «Eliminar entrada».
 - **Esperado:**
-  - Luis puede consultar el registro, pero las tres acciones las rechaza el servidor (403) con un aviso de error («Error al guardar la entrada», «Error al generar el registro de cambios», «Error al eliminar la entrada») y los datos no cambian.
+  - Luis puede consultar el registro; las tres acciones no aparecen (la API responde 403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-192 · Exportar el registro y acceso de un externo
@@ -2075,7 +2071,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - Se muestra un texto con el título del plan, la fecha de generación, los totales y, por caso, título, prioridad, estado, tarea, pasos, esperado y obtenido, ordenados por prioridad; el pie indica «{n} casos UAT · Copia este texto para enviar al cliente o pégalo en un documento.»
   - «Copiar texto» cambia a «Copiado» un momento y el portapapeles contiene el texto; si el navegador lo impide se lee «No se pudo copiar el texto al portapapeles.»
-  - Las «Notas internas» no deben salir en un documento para el cliente: si aparecen en el texto, marcar KO y anotarlo (el código actual las incluye en la exportación).
+  - Las «Notas internas» no deben salir en un documento para el cliente: si aparecen, marcar KO.
   - Los casos eliminados no salen.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -2504,7 +2500,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - Las descripciones son «B no empieza hasta que A termine», «B no empieza hasta que A empiece», «B no termina hasta que A termine» y «Sin bloqueo, solo vinculadas»; el botón está desactivado hasta elegir las dos épicas y dice «Creando...» mientras guarda.
   - La dependencia aparece en «Dependencias ({n})» con las dos épicas, el tipo y «+{n}d» y se dibuja como flecha en el Gantt.
-  - Comprobar que el sentido de la flecha coincide con la descripción del tipo elegido (A termina antes de que empiece B); si queda invertido respecto a lo que se eligió en el formulario, anotarlo como incidencia.
+  - La flecha va de A a B, en el Gantt y en la lista: con «Fin → Inicio», B no empieza hasta que A termina.
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -2538,11 +2534,10 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Proyecto con épicas y dependencias.
 - **Pasos:**
   1. Abrir la pantalla y elegir el proyecto.
-  2. Pulsar «Nueva dependencia», rellenar y crear.
-  3. Intentar eliminar una dependencia.
+  2. Buscar «Nueva dependencia» y la papelera de la lista.
 - **Esperado:**
   - La consulta funciona.
-  - Crear y eliminar terminan con un aviso de error y no cambian nada: solo dirección y PM gestionan épicas y sus dependencias.
+  - No hay botón «Nueva dependencia» ni papeleras: solo dirección y PM gestionan épicas y sus dependencias (la API responde 403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-230 · Gantt de épicas: usuario externo
@@ -3242,10 +3237,10 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Pasos:**
   1. Como `ana.torres` abrir «Firma electrónica».
   2. Comprobar si la solicitud de `admin` aparece en su lista.
-  3. Como `ana.torres` intentar crear una solicitud («Nueva solicitud» → «Solicitar firma»).
+  3. Como `ana.torres` mirar las tarjetas de totales y buscar «Nueva solicitud» y «Anular».
 - **Esperado:**
-  - La lista de `ana.torres` solo muestra las solicitudes que ella creó (la de `admin` no aparece).
-  - Crear, anular y marcar firmas requiere permiso de dirección: el intento de `ana.torres` se rechaza (403) y el modal muestra el error sin guardar nada.
+  - La lista de `ana.torres` solo muestra las solicitudes creadas por esa misma persona (la de `admin` no aparece) y las tarjetas cuentan exactamente las de la lista.
+  - Crear, anular y marcar firmas es de dirección: a `ana.torres` no se le ofrecen esos botones (la API responde 403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-274 · Proveedor sin conectar: cae a modo manual
@@ -3585,12 +3580,13 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Solicitud de otra persona (por ejemplo de `luis.vega`) y una propia de `marta.gil`.
 - **Pasos:**
   1. Abrir `/demand` como `marta.gil` y leer «Mis solicitudes».
-  2. Abrir una solicitud ajena en la que Marta no es responsable de ningún paso.
-  3. Abrir la dirección de un expediente inexistente (`?id=` con texto inventado).
+  2. Abrir «En las que intervengo» y leer la tabla y las tarjetas.
+  3. Abrir por su dirección (`?id=`) una solicitud ajena en la que Marta no interviene.
+  4. Abrir la dirección de un expediente inexistente (`?id=` con texto inventado).
 - **Esperado:**
   - «Mis solicitudes» solo muestra las que Marta ha pedido.
-  - En un expediente ajeno Marta no ve botones de decisión (solo los responsables del paso los ven).
-  - Con un expediente que no existe se lee «No se ha podido completar la operación» con el botón «Volver», sin datos ajenos.
+  - «En las que intervengo» lista solo las suyas y aquellas en las que responde o ha respondido de un paso; las tarjetas cuentan lo mismo que la tabla. Un borrador ajeno no sale nunca.
+  - Con un expediente ajeno en el que no interviene, igual que con uno que no existe, se lee «No se ha podido completar la operación» con el botón «Volver», sin datos ajenos.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-294 · Demanda en inglés y chino
@@ -3666,7 +3662,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - «Matriz Probabilidad × Impacto» tiene en columnas la probabilidad («MBaja», «Baja», «Med.», «Alta», «MAlta») y en filas el impacto, de «Crít.» (arriba) a «Insig.» (abajo).
   - Cada casilla con riesgos muestra su número y el código del primero (con «+{n}» si hay más); las casillas son rojas, naranjas, amarillas o verdes según probabilidad × impacto.
-  - La matriz usa todos los riesgos cargados (no se filtra por el nivel elegido en el registro) y coincide con el registro; comprobar que el color de la casilla es coherente con el nivel («Crítico», «Alto», «Medio», «Bajo») que muestra el riesgo en el registro y anotar cualquier discrepancia.
+  - La matriz usa todos los riesgos cargados (no se filtra por el nivel elegido en el registro) y coincide con el registro; el color de la casilla es siempre el del nivel («Crítico», «Alto», «Medio», «Bajo») que muestra el riesgo en el registro.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-298 · Filtrar el registro por proyecto
@@ -3914,10 +3910,9 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Proyecto con dependencias.
 - **Pasos:**
   1. Abrir «Dependencias» y elegir el proyecto.
-  2. Pulsar «Nueva dependencia», rellenar y crear.
-  3. Pulsar la papelera de una fila y confirmar.
+  2. Buscar «Nueva dependencia» y la papelera de las filas.
 - **Esperado:**
-  - Ambas operaciones terminan con un aviso de error y no cambian nada: crear y borrar dependencias de tareas es de dirección y PM; la consulta (lista y mapa) sí funciona.
+  - No aparecen: crear y borrar dependencias de tareas es de dirección y PM (la API responde 403); la consulta (lista y mapa) sí funciona.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-315 · Dependencias: usuario externo
@@ -4145,12 +4140,11 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Ruta:** `/wiki` · **Rol:** employee (luis.vega) · **Tipo:** seguridad
 - **Precondición:** Sesión como `luis.vega`; espacio con páginas visible para Luis.
 - **Pasos:**
-  1. Pulsar «Nuevo espacio», rellenar nombre y slug y pulsar «Crear espacio».
-  2. En un espacio, pulsar «Nueva página» y guardar una página con título y slug.
-  3. Abrir una página y pulsar «Editar» → «Guardar»; probar también la papelera «Eliminar página».
-  4. En el historial de una página con varias versiones pulsar «Restaurar» en una anterior.
+  1. Buscar «Nuevo espacio», «Nueva página» y el «+» de subpágina en el árbol.
+  2. Abrir una página y buscar «Editar» y la papelera; intentar marcar una casilla de una lista de tareas.
+  3. Abrir el historial de una página con varias versiones y buscar «Restaurar».
 - **Esperado:**
-  - Cada intento se rechaza con un aviso de error («Error al guardar», «Error al eliminar» o «Error al restaurar», o el mensaje del servidor) y no cambia nada: crear, editar, eliminar, cambiar la visibilidad y restaurar son de dirección y PM (403).
+  - No aparece ninguno de esos botones y las casillas están desactivadas: crear, editar, eliminar, marcar, cambiar la visibilidad y restaurar son de dirección y PM (la API responde 403).
   - Luis sí puede leer espacios y páginas, ver el historial, buscar y presentar.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -4171,6 +4165,19 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   - Los botones de formato envuelven la selección con `**…**`, `*…*`, `` `…` `` y `[…](url)`; en «Código» Intro escribe un salto de línea en vez de crear bloque.
   - Los bloques «Separador» no tienen texto ni botones de formato.
   - Los textos aparecen igual al guardar y abrir la página.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-341 · Marcar una casilla de una lista de tareas
+- **Ruta:** `/wiki` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Página con dos o más bloques «Checklist».
+- **Pasos:**
+  1. Abrir la página y marcar la segunda casilla sin entrar en «Editar».
+  2. Recargar el navegador y volver a abrir la página.
+  3. Pulsar «Editar», desmarcarla y guardar.
+  4. Con la página abierta, cambiar desde otra sesión el texto de una casilla y marcarla en la primera sin recargar.
+- **Esperado:**
+  - La casilla sigue marcada tras recargar y desmarcada tras editar; el historial no gana una versión por marcar.
+  - En el paso 4 se avisa de que otra persona lo ha cambiado a la vez y la casilla vuelve a su estado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-330 · Mejorar la redacción con IA
@@ -4308,11 +4315,9 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Espacio con etiquetas.
 - **Pasos:**
   1. En «Etiquetas» elegir el espacio y ver la lista.
-  2. Intentar crear una etiqueta («Nueva etiqueta» → «Crear»).
-  3. Intentar borrar una existente.
+  2. Buscar «Nueva etiqueta» y los botones de editar y borrar.
 - **Esperado:**
-  - Luis ve las etiquetas existentes.
-  - Crear, editar o borrar se rechaza (403) con un aviso de error y no cambia nada: gestionar etiquetas es de dirección y PM.
+  - Luis ve las etiquetas existentes, sin esos botones: gestionar etiquetas es de dirección y PM (la API responde 403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-083 · Espacios visibles según el proyecto

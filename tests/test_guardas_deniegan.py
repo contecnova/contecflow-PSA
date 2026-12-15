@@ -344,7 +344,8 @@ RUTAS = _rutas_guardadas()
 # /asignaciones[/{clave}], POST /reglas y /reglas/{clave}/activa; con clientes.gestionar POST
 # /portal-autoservicio/peticiones/{codigo}/resolver, /reservas/{clave}/decision, /comentarios/{doc} y /demo/sesion
 # (los GET no cuentan). Las de /portal/servicio van con la sesión del portal (exentas, test_guardas_de_rol). Antes 1646.
-RUTAS_ESPERADAS = 1670
+# 15-12-2026: +1, PATCH /epics/wiki/pages/{id}/task (proyectos.dirigir). Antes 1670.
+RUTAS_ESPERADAS = 1671
 # Anterior: 1646
 # Anterior: 1590  # 10-12-2026 (PENDIENTE 62; MEDIDO con RUTAS): +14 = escrituras de /documents con `Depends(_LECTOR)` (`_LECTOR = requiere_capacidad("documentos.ver")` en el módulo) que el detector no veía y no se sondeaban: approve, checkin, checkout, permissions, submit-approval, tags, versions y las demás de documents.py; ninguna se pierde (diff medido viejo/nuevo).
 # 09-12-2026 (PENDIENTE 55 [A2]; MEDIDO con RUTAS): +1 = con analitica.gestionar POST /analytics/narrative/refresh

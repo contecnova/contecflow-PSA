@@ -77,9 +77,13 @@ def test_export_uat_con_tarea_enlazada(db):
     t = Task(code="T-UAT", title="Tarea UAT", project_id=p.id, created_by="admin-test-id")
     db.add(t)
     db.flush()
-    db.add(UATCase(project_id=p.id, task_id=t.id, title="Caso"))
+    db.add(UATCase(project_id=p.id, task_id=t.id, title="Caso", notes="Nota solo para el equipo"))
     db.commit()
-    assert "**Tarea vinculada:** Tarea UAT" in export_uat_report(p.id, db)["text"]
+    texto = export_uat_report(p.id, db, idioma="es")["text"]
+    assert "**Tarea vinculada:** Tarea UAT" in texto
+    # 15-12-2026 (UAT PRY-050): el texto es para el cliente: sin notas internas y sin códigos de estado.
+    assert "Nota solo para el equipo" not in texto
+    assert "Pendiente" in texto and "pending" not in texto
 
 
 # 7 ── Jira sin proyecto: no crea Task(project_id=None); proyecto ajeno: 404

@@ -472,7 +472,12 @@ TEXTOS: dict[str, dict[str, str]] = {
     "uat.pasos": {"es": "Pasos a ejecutar", "en": "Steps", "zh": "执行步骤"},
     "uat.esperado": {"es": "Resultado esperado", "en": "Expected result", "zh": "预期结果"},
     "uat.obtenido": {"es": "Resultado obtenido", "en": "Actual result", "zh": "实际结果"},
-    "uat.notas": {"es": "Notas", "en": "Notes", "zh": "备注"},
+    # 15-12-2026: el estado del caso en el texto para el cliente (antes, el código: `passed`, `blocked`…).
+    "uat.estado.pending": {"es": "Pendiente", "en": "Pending", "zh": "待执行"},
+    "uat.estado.passed": {"es": "Superado", "en": "Passed", "zh": "通过"},
+    "uat.estado.failed": {"es": "Fallido", "en": "Failed", "zh": "失败"},
+    "uat.estado.blocked": {"es": "Bloqueado", "en": "Blocked", "zh": "受阻"},
+    "uat.estado.skipped": {"es": "Omitido", "en": "Skipped", "zh": "已跳过"},
 }
 
 # 19-11-2026: planes de cambio, playbooks de serie y bloqueos/cupos del sistema

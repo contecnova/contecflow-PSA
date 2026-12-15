@@ -2,7 +2,7 @@
 import type { AxiosResponse } from 'axios'
 import type { RiesgosDelProyecto, Sprint } from './tipos'
 import type { ConfirmacionOk, Entregable, EntregablesDelProyecto } from './tipos-alm'
-import type { CampoPersonalizado, CamposPersonalizadosGuardados, CargaDeAprobadores, ConfirmacionDeAprobaciones, CuellosDeBotella, EstadisticasDeAprobacion, EstadoDelFlujoDeProyecto, FlujoDeAprobacion, FlujoDelProyecto, FueraDeLaOficina, GrupoDeAprobadores, PasoDeAprobacion, PlantillaDeFlujo, SimulacionDeFlujo, SolicitudDeAprobacion, SolicitudPendienteDeMi, TipoDeIncidencia, ValidacionDeFlujo, ValorDeCampoPersonalizado } from './tipos-rendimiento'
+import type { CampoPersonalizado, CamposPersonalizadosGuardados, CargaDeAprobadores, ConfirmacionDeAprobaciones, CuellosDeBotella, EstadisticasDeAprobacion, EstadoDelFlujoDeProyecto, FlujoDeAprobacion, FlujoDelProyecto, FueraDeLaOficina, GrupoDeAprobadores, PasoDeAprobacion, PlantillaDeFlujo, SimulacionDeFlujo, SolicitudDeAprobacion, FichaDeSolicitud, SolicitudPendienteDeMi, TipoDeIncidencia, ValidacionDeFlujo, ValorDeCampoPersonalizado } from './tipos-rendimiento'
 import type { BloqueoLegal, EstadoDeControlesDelMarco, EvidenciaDeCumplimiento, MarcosDeCumplimiento, PoliticaDeRetencion, PoliticasDeRetencion, ResultadoDeRetencion, VistaPreviaDeRetencion } from './tipos-grc'
 import type { Oportunidad, OportunidadConvertida, Propuesta, PropuestaEnviada, PropuestaGenerada } from './tipos-personas'
 import type { LlamadaDeModuloDeIa, ModuloDeIaActualizado, ModuloDeIaGobernado, PlantillaDeImportacion, ResultadoDeImportacion, TrabajoDeImportacion, UsoDeModulosDeIa, ValidacionDeImportacion } from './tipos-plataforma'
@@ -31,6 +31,8 @@ export const approvalsApi = {
   approverLoad:      (params?: QueryParams): Promise<AxiosResponse<CargaDeAprobadores>>      => api.get('/approvals/analytics/approver-load', { params }),
   listRequests:      (params?: QueryParams): Promise<AxiosResponse<SolicitudDeAprobacion[]>>      => api.get('/approvals/requests', { params }),
   pendingMyAction:   (): Promise<AxiosResponse<SolicitudPendienteDeMi[]>>            => api.get('/approvals/requests/pending-my-action'),
+  // 15-12-2026: ficha de una solicitud (qué se aprueba y su circuito).
+  detalle:           (id: PathId): Promise<AxiosResponse<FichaDeSolicitud>>          => api.get(`/approvals/requests/${id}/detail`),
   // Revisión 2026-11: fuera de la oficina (a quién pasan mis aprobaciones).
   getOutOfOffice:    (): Promise<AxiosResponse<FueraDeLaOficina>>            => api.get('/approvals/out-of-office'),
   setOutOfOffice:    (d: unknown): Promise<AxiosResponse<FueraDeLaOficina>>  => api.put('/approvals/out-of-office', d),
@@ -84,6 +86,8 @@ export const risksApi = {
   create:       (projectId: PathId, data: unknown): Promise<AxiosResponse<RiesgoSerializado>> => api.post(`/risks/${projectId}`, data),
   update:       (projectId: PathId, riskId: PathId, data: unknown): Promise<AxiosResponse<RiesgoSerializado>> => api.patch(`/risks/${projectId}/${riskId}`, data),
   delete:       (projectId: PathId, riskId: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/risks/${projectId}/${riskId}`),
+  /** Nivel por probabilidad e impacto (`risk_scoring.matriz_de_niveles`). */
+  scale:        (): Promise<AxiosResponse<Record<string, Record<string, string>>>> => api.get('/risks/all/scale'),
   portfolioAll: (): Promise<AxiosResponse<RiesgoAbiertoDeLaCartera[]>> => api.get('/risks/all/portfolio'),
 }
 // ── OKRs ─────────────────────────────────────────────────────────────────────

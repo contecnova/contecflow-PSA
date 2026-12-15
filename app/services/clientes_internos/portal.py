@@ -324,5 +324,5 @@ def cargo(db: Session, usuario, cid: str, chid: str) -> dict:
     unidad, _ = U.exigir_papel(db, usuario, cid, U.VEN_COSTES)
     c = cargo_o_404(db, chid)
     if c.client_id != unidad.id or c.status not in ("emitido", "exportado"):
-        raise error(404, "no_encontrado", detail="Cargo no encontrado", que="cargo")
+        raise error(404, "no_encontrado", detail="Cargo no encontrado", que="cargo_interno")
     return cargo_dict(db, c, usuario, con_lineas=True)

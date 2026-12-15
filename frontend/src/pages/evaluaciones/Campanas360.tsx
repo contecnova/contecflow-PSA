@@ -123,7 +123,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
       manager_reviewer_id: managerId || null,
       peer_reviewer_ids: peerIds,
       upward_reviewer_ids: upwardIds,
-      anonymity_threshold: Number(threshold) || 3,
+      anonymity_threshold: Number(threshold),
       auto_activate: true,
     }),
     onSuccess: () => {

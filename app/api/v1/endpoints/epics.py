@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.schemas.epics import (
-    WikiSpaceIn, WikiPageIn, WikiPageVisibilityIn, WikiTemplateIn, WikiCommentIn, EpicIn, NQLIn, SavedFilterIn, ThreadedCommentIn
+    WikiSpaceIn, WikiPageIn, WikiPageVisibilityIn, WikiTareaIn, WikiTemplateIn, WikiCommentIn, EpicIn, NQLIn, SavedFilterIn, ThreadedCommentIn
 )
 
 from app.db.session import get_db
@@ -16,7 +16,7 @@ from app.services import politica_de_visibilidad
 from app.services.epics_service import (
     list_wiki_spaces, create_wiki_space, update_wiki_space, delete_wiki_space,
     list_wiki_pages, create_wiki_page, get_wiki_page, update_wiki_page,
-    cambiar_visibilidad_wiki_page,
+    cambiar_visibilidad_wiki_page, marcar_tarea_wiki,
     delete_wiki_page, list_page_versions, restore_wiki_version, search_wiki_pages,
     list_wiki_templates, create_wiki_template,
     list_wiki_page_comments, add_wiki_page_comment, resolve_wiki_page_comment, pagina_del_comentario_wiki,
@@ -102,6 +102,13 @@ def update_page_visibility(page_id: str, p: WikiPageVisibilityIn,
                            db: Session = Depends(get_db), cu: User = Depends(requiere_capacidad("proyectos.dirigir"))):
     enforce_abac(db, cu, "wiki_page", page_id, action="update")
     return APIResponse.ok(data=cambiar_visibilidad_wiki_page(page_id, p.visibility, cu.id, db))
+
+
+@router.patch("/wiki/pages/{page_id}/task", summary="Marcar o desmarcar una casilla de la página")
+def check_page_task(page_id: str, p: WikiTareaIn,
+                    db: Session = Depends(get_db), cu: User = Depends(requiere_capacidad("proyectos.dirigir"))):
+    enforce_abac(db, cu, "wiki_page", page_id, action="update")
+    return APIResponse.ok(data=marcar_tarea_wiki(page_id, p.bloque, p.texto, p.hecha, cu.id, db))
 
 
 @router.delete("/wiki/pages/{page_id}", summary="Eliminar página de wiki")

@@ -21,15 +21,21 @@ URL = os.environ.get("E2E_URL", "")
 CLAVE = os.environ.get("E2E_CLAVE", "")
 RESULTADOS = Path(os.environ.get("E2E_RESULTADOS", Path(__file__).parent / "resultados"))
 
-#: Personas de la demo por rol (app/db/seed_parts/core.py). Las que faltan las crea `persona()`.
+#: Personas de la demo por rol (app/db/seed_parts/core.py), por nombre de usuario: los correos dependen de la
+#: instalación (`SEED_USERS_DATA_PATH`, dominio de la empresa) y el nombre no. Las que faltan se crean en el flujo.
 USUARIOS = {
-    "superadmin": "admin@example.com",
-    "pm": "ana.torres@example.com",
-    "pm2": "carlos.ruiz@example.com",
-    "hr": "rrhh@example.com",
-    "employee": "luis.vega@example.com",
-    "employee2": "diego.mora@example.com",
+    "superadmin": "admin",
+    # El superadmin con la empresa de la demo ya elegida (sin elegirla, el servidor contesta 409 a todo lo de empresa).
+    "direccion": "admin",
+    "pm": "ana.torres",
+    "pm2": "carlos.ruiz",
+    "hr": "rrhh",
+    "employee": "luis.vega",
+    "employee2": "diego.mora",
 }
+
+#: Empresa donde el sembrado crea a las personas de arriba (además existe la empresa por defecto, vacía).
+EMPRESA_DE_LA_DEMO = "contecflow-demo"
 
 _filas: list[dict] = []
 
@@ -72,14 +78,31 @@ def entrar(page, usuario: str, *, idioma: str = "es") -> None:
 def _login_api(playwright, usuario: str):
     """Contexto HTTP con sesión. La entrada admite 5 intentos/minuto por IP (y eso se prueba aparte): si salta el
     429, se espera lo que dice el servidor y se reintenta."""
-    ctx = playwright.request.new_context(base_url=URL)
+    # `Origin`: como el navegador. Sin él, la protección CSRF rechaza con 403 toda escritura, y una prueba que espere
+    # «sin permiso» pasaría por el motivo equivocado.
+    ctx = playwright.request.new_context(base_url=URL, extra_http_headers={"Origin": URL})
     for _ in range(6):
         r = ctx.post("/api/v1/auth/login", data={"username": USUARIOS.get(usuario, usuario), "password": CLAVE})
         if r.status != 429:
             break
         time.sleep(int(r.headers.get("retry-after") or 0) or 15)
     assert r.ok, f"login de {usuario}: {r.status} {r.text()[:300]}"
+    if usuario == "direccion":
+        _elegir_empresa(ctx)
     return ctx
+
+
+def _elegir_empresa(ctx) -> None:
+    """Como en la barra superior: el superadmin elige la empresa de las personas de la demo, con su motivo."""
+    r = ctx.get("/api/v1/plataforma/acceso-empresa/empresas")
+    assert r.ok, r.text()
+    datos = r.json()["data"]
+    empresas = datos if isinstance(datos, list) else datos["empresas"]
+    demo = next((e for e in empresas if e["slug"] == EMPRESA_DE_LA_DEMO), None)
+    assert demo, f"no está la empresa de la demo: {[e.get('name') for e in empresas]}"
+    r = ctx.post("/api/v1/plataforma/acceso-empresa",
+                 data={"organization_id": demo["id"], "motivo": "Prueba extremo a extremo"})
+    assert r.ok, r.text()
 
 
 @pytest.fixture(scope="session")
@@ -105,7 +128,10 @@ def como(browser, api, errores_de_consola_globales):
     def _como(usuario: str, idioma: str = "es"):
         ctx = browser.new_context(storage_state=api(usuario).storage_state(), locale="es-ES",
                                   viewport={"width": 1440, "height": 900})
-        ctx.add_init_script(f"localStorage.setItem('contecflow_operator_lang', '{idioma}')")
+        # `cf_authed`: la marca con la que el frontend sabe que hay sesión y pide `/auth/me` (AuthContext.tsx);
+        # la entrada por pantalla la pone sola, la que llega por cookie no.
+        ctx.add_init_script(f"localStorage.setItem('contecflow_operator_lang', '{idioma}');"
+                            "localStorage.setItem('cf_authed', '1')")
         abiertos.append(ctx)
         pagina = ctx.new_page()
         _vigilar(pagina, errores_de_consola_globales)

@@ -20,7 +20,7 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   el enlace es el corto de la API (`/api/v1/documents/file/…`, mismos permisos, marca de agua y auditoría). Ajuste
   nuevo `AWS_S3_DESCARGA_DIRECTA` (por defecto `false`) para volver al enlace firmado cuando el S3 sea alcanzable
   desde los navegadores (AWS). La CSP permite además `frame-src 'self' blob:` (vista previa de lo confidencial).
-  **Aviso al actualizar:** en Docker hay que reconstruir la web (nginx) y la API (`setup.bat docker reconstruir`).
+  **Aviso al actualizar:** en Docker hay que volver a arrancar con `setup.bat` (o `./setup.sh`), que reconstruye la web (nginx) y la API.
 - **Paneles laterales**: lo que no cabe se desplaza dentro del panel (la ficha de una prueba de aceptación en «Mi
   departamento» cortaba los casos a partir del cuarto). Arreglado en el kit (`Drawer`), vale para todos.
 - **Gantt con «Todos los proyectos»**: en vez de las 300 primeras tareas de cualquier fecha (con 10 años de historia
@@ -28,6 +28,43 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   se pintan, lo avisa. La vista se abre en hoy (también en la ficha del proyecto).
 - Textos sin nombres técnicos: Lecciones aprendidas ya no muestra `LESSONS_PENDING_LOOKBACK_DAYS` y las menciones no
   piden un «UUID» (es/en/zh).
+- **Aprobaciones con ficha**: al pulsar una solicitud de la bandeja se abre su ficha: qué se aprueba (importe,
+  fechas, proyecto… según el tipo, y enlace a su pantalla), el circuito completo (pasos hechos con quién, cuándo y su
+  nota; el actual con quién puede decidirlo; los que quedan) y, si te toca, aprobar o rechazar con nota desde ahí.
+  Nuevo `GET /approvals/requests/{id}/detail` (solo quien la pidió, quien interviene y la dirección) y ajuste
+  `APPROVAL_DETAIL_MAX_NAMES`. La tarjeta dice «Pendiente desde hace 9 años» en vez de «79450h». Pieza nueva del kit:
+  `LineaDeTiempo` (circuito de pasos, igual en todas las fichas).
+- **Procesos con ficha** (Bandeja de entrada → «Procesos»): al pulsar una fila de «Mi bandeja» se abre la ficha de
+  la instancia: qué es (proceso, código, estado, quién lo inició y cuándo), sus datos en lenguaje legible (etiquetas
+  del esquema, personas por su nombre, sin identificadores), la línea de tiempo (pasos hechos con quién, cuándo y
+  qué dejaron; el actual con su asignación y plazo; los que quedan, marcando los que dependen de una decisión) y el
+  botón para completar el paso; el de la fila sigue igual. Una sola petición (`GET /bpmn-instances/{id}`, que añade
+  `data`, `steps[].outcome`, `steps[].activity` y `upcoming`) con consultas fijas. **Permisos:** una instancia (y el
+  listado) ya solo la ven quien gestiona procesos, quien la inició y quien tiene o hizo uno de sus pasos; antes
+  cualquier interno veía todas las de la empresa con sus variables.
+- **Formación:** el listado de inscripciones (`GET /training/enrollments`) devolvía las de toda la empresa a cualquier
+  empleado (con notas y resultados). Ahora quien no gestiona formación ve solo las suyas.
+- **Exportación del UAT** (Mi departamento): ya no incluye las notas internas de los casos, y la prioridad y el estado
+  salen como texto en el idioma pedido («Pendiente», no `pending`).
+- **Demanda: cada uno ve las suyas.** Cualquier empleado veía todas las solicitudes de la empresa (lista, métricas y
+  ficha). Ahora las ve quien las gestiona (`demanda.gestionar`), quien la pidió o la registró, y quien interviene: responde de alguno
+  de sus pasos (por nombre, rol, grupo o cargo) o ya decidió en ella. Un borrador, solo su autor y quien gestiona.
+  Para los demás la pestaña se llama «En las que intervengo». **Aviso al actualizar:** quien consultaba
+  solicitudes ajenas sin intervenir dejará de verlas.
+- **Lo que no puedes hacer ya no se ofrece:** en Sprints, RACI, Registro de cambios, Gantt de épicas, Dependencias,
+  Wiki (páginas y etiquetas), Firma electrónica y Organigrama los botones de crear, editar o borrar salían para todos
+  y acababan en un error de permisos. Ahora solo los ve quien puede usarlos.
+- **Gantt de épicas:** «Épica B (depende de A)» se guardaba al revés. El Gantt ya pintaba bien lo guardado; ahora el
+  formulario y la lista dicen lo mismo. **Aviso al actualizar:** las dependencias creadas a mano antes de hoy desde ese
+  formulario pueden estar invertidas; no se tocan solas (no hay forma de saber cuáles): revísalas en la lista.
+- **Riesgos:** los colores de la matriz usaban otra fórmula que el nivel de cada riesgo y podían contradecirse. Ahora
+  salen de la misma escala del servidor (`GET /risks/all/scale`).
+- **Wiki:** las casillas de las listas de tareas no se guardaban. Ahora sí, al marcarlas y en el editor
+  (`PATCH /epics/wiki/pages/{id}/task`); si otra persona ha cambiado la página a la vez, avisa en vez de marcar otra.
+- **Firma electrónica:** las tarjetas de totales contaban las solicitudes de toda la empresa sobre una lista que solo
+  enseña las propias. Ahora cuentan lo mismo que la lista.
+- **Evaluación 360°:** un umbral de anonimización de 0 se cambiaba en silencio por 3; ahora se rechaza y se avisa.
+- **Análisis de causa raíz:** el error de plantilla inexistente ya no muestra el identificador recibido ni pide un UUID.
 
 ## 15-12-2026 — Mi cuaderno en el idioma de la pantalla
 

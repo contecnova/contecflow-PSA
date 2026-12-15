@@ -377,6 +377,31 @@ Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la
 
 - Una aprobación encadenada se resume como «[<flujo de origen> →] …», no con el id de la solicitud anterior.
 
+## Ficha de una solicitud (15-12-2026)
+
+Al pulsar una solicitud en la bandeja (`/approvals` y la pestaña «Aprobaciones» de la bandeja de entrada) se abre su
+ficha en un panel lateral (`frontend/src/pages/aprobaciones/FichaDeAprobacion.tsx`), con una sola petición:
+**`GET /approvals/requests/{id}/detail`** (`approval_engine/detalle.py`).
+
+- **Qué se aprueba**: los datos clave de la entidad por tipo (`DATOS_DE`: gasto, ausencia, parte de horas, factura,
+  presupuesto, cambio y horas extra; importe, fechas, proyecto como «código · nombre», justificante…) y el botón
+  «Abrir en su pantalla» (`PANTALLA_DE`, solo si la persona puede abrir esa pantalla). Los demás tipos enseñan su
+  resumen. Cada dato va tipado (`texto`, `numero`, `dinero` con moneda, `fecha`, `si_no`) y el navegador lo formatea
+  en su idioma; las etiquetas son `approvals.ficha.dato.*` (es/en/zh).
+- **El circuito**: cada paso del flujo y los añadidos por políticas (`pasos.pasos_de`), en una `LineaDeTiempo` del
+  kit, con su estado — `aprobado`, `rechazado`, `en_curso`, `pendiente`, `omitido` (no hizo falta: opcional, sin
+  condición o aprobada antes) o `no_alcanzado` (la solicitud terminó antes) —, sus decisiones (quién, cuándo, nota,
+  delegación, aprobador externo del portal) y, en los abiertos, quién puede decidirlos (`aprobadores_del_paso`;
+  hasta `APPROVAL_DETAIL_MAX_NAMES` nombres y «y N más»). Marca los pasos informativos, los de una política y el
+  quórum.
+- **Cuánto espera** el paso actual (`step_started_at`) y, si me toca (`_is_authorized`, nunca a quien la pidió),
+  aprobar o rechazar desde la ficha con nota.
+- **Quién la ve**: quien la pidió, quien interviene (decidió, recibió una delegación o puede decidir algún paso,
+  también como delegado de un ausente) y la dirección (`aprobaciones.administrar`). A los demás, 404.
+- **Rendimiento**: 14 consultas medidas, incluida la sesión (límite 20 en `tests/test_ficha_de_aprobacion.py`); la
+  ficha queda en caché de React Query por solicitud y se invalida al decidir.
+- La tarjeta enseña la espera en lenguaje natural («Pendiente desde hace 9 años»), no en horas.
+
 ## Rendimiento de la bandeja (13-12-2026, PENDIENTE 78)
 
 - **`GET /approvals/requests/pending-my-action`** precarga lo que la comprobación de cada paso pedía una vez por

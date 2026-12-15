@@ -11,6 +11,7 @@ import { EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo,
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Bug, Flag, Plus, ScrollText, Sparkles, Trash2, TriangleAlert, Wand2, Zap, type LucideIcon } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
@@ -84,7 +85,7 @@ const generateSchema = (t: TFn) => z.object({
   version_tag: z.string().optional(),
 })
 
-function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete: (id: string | number) => void }) {
+function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete?: (id: string | number) => void }) {
   const t = useAppT()
   const typeMeta = getTypeMeta(t)
   const tipo: EntryType = entry.entry_type && typeMeta[entry.entry_type] ? entry.entry_type : 'feature'
@@ -108,8 +109,8 @@ function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete: (id: 
           </div>
           <div className="chl-card-side">
             <span className="u-text3-xs">{entry.entry_date ? fmtDate(entry.entry_date) : ''}</span>
-            <IconButton variante="caja" tono="peligro" onClick={() => onDelete(entry.id)}
-              ariaLabel={t('changelog.delete_entry')}><Trash2 /></IconButton>
+            {onDelete && <IconButton variante="caja" tono="peligro" onClick={() => onDelete(entry.id)}
+              ariaLabel={t('changelog.delete_entry')}><Trash2 /></IconButton>}
           </div>
         </div>
         {entry.description && (
@@ -231,6 +232,8 @@ export default function ChangelogPage(): JSX.Element {
   const [typeFilter, setTypeFilter] = useState<'all' | EntryType>('all')
   const [showManual, setShowManual] = useState(false)
   const [showGenerate, setShowGenerate] = useState(false)
+  // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
+  const gestiona = useAuth().puede('proyectos.responsables')
 
   // 23-11-2026 (04 A8): lista compartida de proyectos.
   const { data: projects = [] } = useListaDeProyectos()
@@ -259,9 +262,9 @@ export default function ChangelogPage(): JSX.Element {
       .map(([k, v]) => ({ id: k, label: v.label, icon: <v.Icon size={14} />, count: allEntries.filter(e => e.entry_type === k).length }))
       .filter(x => x.count > 0),
   ]
-  const addButton = (
+  const addButton = gestiona ? (
     <Button icon={<Plus />} onClick={() => setShowManual(true)} disabled={!selectedProject}>{t('changelog.add_entry')}</Button>
-  )
+  ) : undefined
 
   return (
     <PageShell>
@@ -272,10 +275,10 @@ export default function ChangelogPage(): JSX.Element {
         showListExport={Boolean(selectedProject && entries.length)}
         exportTargetSelector='[data-export-table="changelog-list"]'
         exportFilePrefix='changelog'
-        actions={<>
+        actions={gestiona ? <>
           <Button variant="secondary" icon={<Wand2 />} onClick={() => setShowGenerate(true)} disabled={!selectedProject}>{t('changelog.generate')}</Button>
           {addButton}
-        </>}
+        </> : undefined}
       />
 
       <div className="ds-page">
@@ -301,7 +304,7 @@ export default function ChangelogPage(): JSX.Element {
           />
         ) : (
           <div data-export-table="changelog-list" className="u-stack-10">
-            {entries.map(e => <EntryCard key={e.id} entry={e} onDelete={(id) => openConfirmGlobal({ message: t('changelog.confirm_delete', { title: e.title ?? '' }), onConfirm: () => deleteEntry(id), danger: true })} />)}
+            {entries.map(e => <EntryCard key={e.id} entry={e} onDelete={gestiona ? (id) => openConfirmGlobal({ message: t('changelog.confirm_delete', { title: e.title ?? '' }), onConfirm: () => deleteEntry(id), danger: true }) : undefined} />)}
           </div>
         )}
       </div>

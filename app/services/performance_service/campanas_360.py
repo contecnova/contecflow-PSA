@@ -347,7 +347,7 @@ def aggregate_campaign(db: Session, camp: Review360Campaign) -> dict:
     for r in submitted:
         by_type.setdefault(r.review_type, []).append(r)
 
-    threshold = camp.anonymity_threshold or 3
+    threshold = camp.anonymity_threshold
     groups = {}
     comparison: dict[str, dict] = {}
 
