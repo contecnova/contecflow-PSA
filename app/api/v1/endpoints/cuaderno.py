@@ -57,8 +57,9 @@ def _descarga(contenido: bytes, nombre: str, mime: str, en_linea: bool = False) 
 
 
 def _idioma(db: Session, u: User) -> str:
-    from app.services.formato_regional import idioma_de_salida
-    return idioma_de_salida(db, user_id=u.id, org_id=_org(u))
+    """Lo que se pinta en pantalla, en el idioma de la pantalla (15-12-2026)."""
+    from app.services.cuaderno.servicio import idioma_de_pantalla
+    return idioma_de_pantalla(db, u)
 
 
 # ── Esquemas ──────────────────────────────────────────────────────────────────

@@ -19,7 +19,7 @@ from app.core.codigos_de_error import error
 from app.services.audit import audit_log
 from app.services.cuaderno import acceso, contenido
 from app.services.cuaderno.acceso import DUENO, EDITAR, LEER
-from app.services.textos_de_salida import texto_para
+from app.services.textos_de_salida import texto as _texto
 
 COLORES = ("blue", "green", "amber", "red", "purple", "teal", "pink", "gray", "orange")
 _COLOR = re.compile(r"^[a-z]{3,10}$")
@@ -48,14 +48,22 @@ def _iso(v) -> Optional[str]:
 
 # ── Cuaderno inicial ─────────────────────────────────────────────────────────
 
+def idioma_de_pantalla(db: Session, usuario) -> str:
+    """Idioma de lo que se pinta en pantalla (15-12-2026): el de la interfaz (`X-Idioma`) manda; sin petición,
+    la cadena de siempre (perfil → empresa → instalación). Antes mandaba el perfil guardado: con el perfil en
+    chino y la pantalla en castellano, los cuadernos y plantillas salían en chino."""
+    from app.core.idioma_de_la_peticion import actual
+    from app.services.formato_regional import idioma_de_salida
+    return idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario), preferido=actual())
+
+
 def asegurar_inicial(db: Session, usuario) -> None:
     """Quien entra por primera vez tiene «Mi cuaderno» (sección «General») y «Notas rápidas»."""
     from app.models.cuaderno import Notebook, NotebookSection
     hay = db.query(Notebook.id).filter(Notebook.owner_id == usuario.id, Notebook.organization_id == _org(usuario)).first()
     if hay:
         return
-    from app.services.formato_regional import idioma_de_salida
-    idioma = idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario))
+    idioma = idioma_de_pantalla(db, usuario)
     from app.services.textos_de_salida import texto  # 30-11-2026: del catálogo (antes tabla propia)
     nombres = tuple(texto(f"cuaderno.{k}", idioma) for k in ("mi_cuaderno", "general", "notas_rapidas", "rapidas"))
     for titulo, seccion, rapido, orden in ((nombres[0], nombres[1], False, 0), (nombres[2], nombres[3], True, 1)):
@@ -80,9 +88,8 @@ def _nombres_de_serie() -> dict:
 def _traductor_de_serie(db: Session, usuario):
     """Los cuadernos y secciones de serie se guardan en el idioma de su primera apertura; si la persona no los ha
     renombrado, se muestran en su idioma de ahora (antes quedaban en chino tras abrirlos con la interfaz en chino)."""
-    from app.services.formato_regional import idioma_de_salida
     from app.services.textos_de_salida import texto
-    idioma = idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario))
+    idioma = idioma_de_pantalla(db, usuario)
     serie = _nombres_de_serie()
     return lambda t: texto(f"cuaderno.{serie[t]}", idioma) if t in serie else t
 
@@ -94,7 +101,7 @@ def cuaderno_rapido(db: Session, usuario):
     nb = db.query(Notebook).filter(Notebook.owner_id == usuario.id, Notebook.organization_id == _org(usuario),
                                    Notebook.is_quick.is_(True), Notebook.deleted_at.is_(None)).first()
     if nb is None:
-        nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title=texto_para(db, "cuaderno.notas_rapidas", user_id=usuario.id), color="amber",
+        nb = Notebook(organization_id=_org(usuario), owner_id=usuario.id, title=_texto("cuaderno.notas_rapidas", idioma_de_pantalla(db, usuario)), color="amber",
                       sort_order=99, is_quick=True)
         db.add(nb)
         db.flush()
@@ -102,7 +109,7 @@ def cuaderno_rapido(db: Session, usuario):
                                            NotebookSection.deleted_at.is_(None)).order_by(NotebookSection.sort_order).first()
     if sec is None:
         sec = NotebookSection(organization_id=_org(usuario), notebook_id=nb.id, owner_id=usuario.id,
-                              title=texto_para(db, "cuaderno.rapidas", user_id=usuario.id),
+                              title=_texto("cuaderno.rapidas", idioma_de_pantalla(db, usuario)),
                               color="amber", sort_order=0)
         db.add(sec)
         db.flush()

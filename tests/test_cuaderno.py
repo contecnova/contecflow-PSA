@@ -318,3 +318,20 @@ def test_los_cuadernos_de_serie_salen_en_el_idioma_de_ahora(client, db, pm_token
     db.commit()
     titulos = [c["title"] for c in client.get(f"{B}/tree", headers=auth(pm_token)).json()["data"]["notebooks"]]
     assert "我的笔记本" not in titulos and "Mis ideas" in titulos
+
+
+def test_con_el_perfil_en_chino_la_pantalla_en_castellano_manda(client, db, pm_token):
+    """15-12-2026: lo que se pinta sigue al idioma de la pantalla (X-Idioma), no al perfil guardado."""
+    from app.models.user import UserPreference
+    pm = db.query(User).filter(User.email == "pm@contecflow.com").first()
+    pref = db.query(UserPreference).filter(UserPreference.user_id == pm.id).first()
+    if pref is None:
+        pref = UserPreference(user_id=pm.id)
+        db.add(pref)
+    pref.language = "zh"
+    db.commit()
+    h = {**auth(pm_token), "X-Idioma": "es"}
+    arbol = client.get(f"{B}/tree", headers=h).json()["data"]["notebooks"]
+    assert "Mi cuaderno" in [c["title"] for c in arbol] and "我的笔记本" not in str(arbol)
+    nombres = [p["name"] for p in client.get(f"{B}/templates", headers=h).json()["data"]]
+    assert nombres and not any("一" <= ch <= "鿿" for n in nombres for ch in n)

@@ -165,6 +165,9 @@ AJUSTES: dict = {
     "oauth_tokens": lambda g, f: f.update(revoked=True),
     "users": _ajuste_persona_de_relleno,
     "timer_sessions": _ajuste_cronometro_terminado,
+    # 15-12-2026: sin idioma propio inventado (al admin le tocaba «zh» al azar y el servidor le escribía en chino
+    # con la pantalla en castellano): sigue la cadena navegador → empresa → instalación.
+    "user_preferences": lambda g, f: f.update(language=None),
     "supplier_services": lambda g, f: _de_catalogo(g, f, "service_type", "custom_supplier_service_types"),
     "supplier_pricing_lines": lambda g, f: _de_catalogo(g, f, "unit", "custom_supplier_billing_units"),
     # 13-12-2026: la base de un nivel propio es uno de los cuatro de D6 (antes un texto inventado que tiraba la

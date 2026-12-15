@@ -4,6 +4,15 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — Mi cuaderno en el idioma de la pantalla
+
+- Los nombres de serie del cuaderno y las plantillas de fábrica salían en chino con la pantalla en castellano: el
+  servidor usaba el idioma guardado en el perfil y no el de la interfaz (`X-Idioma`). Ahora, en lo que se pinta,
+  manda el idioma de la pantalla (`cuaderno.servicio.idioma_de_pantalla`).
+- Demo: el relleno genérico inventaba el idioma de las preferencias de cada persona (al `admin` le tocó «zh»). Ya
+  no pone ninguno: cada persona sigue la cadena navegador → empresa → instalación. En una demo sembrada antes, el
+  perfil del `admin` sigue en chino hasta que se elija el idioma en la interfaz.
+
 ## 15-12-2026 — El arranque no se cae por un vector mal formado
 
 - Tras `setup demo`, reiniciar o actualizar en Docker fallaba en `migrate` («invalid input syntax for type vector»):
