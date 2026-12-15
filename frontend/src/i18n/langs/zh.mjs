@@ -1196,7 +1196,7 @@ const zh = {
     anfitrion_local: "本地 Docker（仅限开发）",
     anfitrion_tls: "使用双向 TLS",
     anfitrion_sin_tls: "未使用 TLS",
-    anfitrion_detalle: "Docker {version} · {cpus} 个 CPU · {memoria} MB · 当前 {contenedores} 个智能体容器",
+    anfitrion_detalle: "Docker {version} · {cpus} 个 CPU · {memoria} MB · 本公司当前 {contenedores} 个运行中的执行",
     comprobacion_docker: "Docker",
     comprobacion_imagen_motor: "引擎镜像",
     comprobacion_imagen_proxy: "出站代理镜像",

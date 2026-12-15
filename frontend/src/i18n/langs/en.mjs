@@ -1196,7 +1196,7 @@ const en = {
     anfitrion_local: "Local Docker (development only)",
     anfitrion_tls: "with mutual TLS",
     anfitrion_sin_tls: "without TLS",
-    anfitrion_detalle: "Docker {version} · {cpus} CPU · {memoria} MB · {contenedores} agent containers now",
+    anfitrion_detalle: "Docker {version} · {cpus} CPU · {memoria} MB · {contenedores} runs of your company in progress",
     comprobacion_docker: "Docker",
     comprobacion_imagen_motor: "Engine image",
     comprobacion_imagen_proxy: "Egress proxy image",

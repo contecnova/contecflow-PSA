@@ -87,7 +87,10 @@ def probar(db: Session, org: Optional[str], descargar_imagenes: bool = True) -> 
     detalle["docker"] = version or "no disponible"
     salud = sandbox.salud()
     c["anfitrion"] = salud["ok"]
-    detalle["anfitrion"] = salud
+    # 15-12-2026 (revisión multitenant): el anfitrión es común; cuántos agentes hay en marcha en él incluye los de
+    # otras empresas. A la empresa se le muestran solo sus ejecuciones activas.
+    from app.services.ticket_a_pr.servicio import uso_de_hoy
+    detalle["anfitrion"] = {**salud, "contenedores_del_agente": uso_de_hoy(db, org)["active"]}
     try:
         imagen = _config.imagen_del_motor(cfg)
     except Exception:   # noqa: BLE001 — versión sin fijar

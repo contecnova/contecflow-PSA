@@ -1197,7 +1197,7 @@ const es = {
     anfitrion_local: "Docker local (solo desarrollo)",
     anfitrion_tls: "con TLS mutuo",
     anfitrion_sin_tls: "sin TLS",
-    anfitrion_detalle: "Docker {version} · {cpus} CPU · {memoria} MB · {contenedores} contenedores del agente ahora",
+    anfitrion_detalle: "Docker {version} · {cpus} CPU · {memoria} MB · {contenedores} ejecuciones de la empresa en marcha",
     comprobacion_docker: "Docker",
     comprobacion_imagen_motor: "Imagen del motor",
     comprobacion_imagen_proxy: "Imagen del proxy de salida",

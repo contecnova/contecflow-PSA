@@ -301,6 +301,16 @@ def configuracion_del_proxy(hosts: list[tuple[str, int]], superior: Optional[tup
     return "\n".join(lineas) + "\n"
 
 
+def red_de_salida(nombres: dict, configurada: str) -> tuple[str, Optional[list[str]]]:
+    """La red del proxy hacia fuera. 15-12-2026 (revisión multitenant): sin una red fijada por el operador (vacía o
+    `bridge`), cada ejecución tiene la suya (`cf-tpr-out-…`) y su proxy no comparte red con los de otras empresas.
+    Una red con nombre (`TICKET_PR_EGRESS_NETWORK`, p. ej. la que llega al proxy corporativo) se respeta tal cual."""
+    configurada = (configurada or "").strip()
+    if configurada and configurada != "bridge":
+        return configurada, None
+    return nombres["salida"], ["network", "create", "--label", ETIQUETA, nombres["salida"]]
+
+
 def ordenes_de_preparacion(nombres: dict, helper: str) -> list[list[str]]:
     """Red interna, volumen y relleno del volumen (tar por la entrada estándar)."""
     return [
@@ -375,13 +385,14 @@ def ordenes_de_limpieza(nombres: dict) -> list[list[str]]:
     """`rm -f -v`: la imagen del proxy (squid) declara `VOLUME /var/log/squid /var/spool/squid` y sin `-v` cada
     ejecución dejaba 2 volúmenes anónimos en el anfitrión (medido el 11-12-2026, PENDIENTE 62)."""
     return [["rm", "-f", "-v", nombres["agente"]], ["rm", "-f", "-v", nombres["proxy"]],
-            ["network", "rm", nombres["red"]], ["volume", "rm", "-f", nombres["volumen"]],
+            ["network", "rm", nombres["red"]], ["network", "rm", nombres["salida"]],
+            ["volume", "rm", "-f", nombres["volumen"]],
             ["volume", "rm", "-f", nombres["ca"]]]
 
 
 def nombres_para(sufijo: Optional[str] = None) -> dict:
     s = sufijo or uuid.uuid4().hex[:12]
-    return {"red": f"cf-tpr-net-{s}", "volumen": f"cf-tpr-vol-{s}", "proxy": f"cf-tpr-proxy-{s}",
+    return {"red": f"cf-tpr-net-{s}", "salida": f"cf-tpr-out-{s}", "volumen": f"cf-tpr-vol-{s}", "proxy": f"cf-tpr-proxy-{s}",
             "agente": f"cf-tpr-agent-{s}", "ca": f"cf-tpr-ca-{s}"}
 
 
@@ -513,8 +524,11 @@ def ejecutar(pedido: Pedido) -> Resultado:
             _exigir(_correr(rellenar_ca, entrada=_tar_de_un_fichero(FICHERO_CA, ca), timeout=120, binario=True),
                     "preparar ca")
         if pedido.hosts_permitidos:
+            salida, crear_salida = red_de_salida(nombres, str(getattr(s, "TICKET_PR_EGRESS_NETWORK", "") or ""))
+            if crear_salida:
+                _exigir(_correr(crear_salida), "network create salida")
             _exigir(_correr(orden_del_proxy(nombres, s.TICKET_PR_EGRESS_PROXY_IMAGE, pedido.hosts_permitidos,
-                                            red=str(getattr(s, "TICKET_PR_EGRESS_NETWORK", "") or "bridge"),
+                                            red=salida,
                                             superior=superior,
                                             privados_permitidos=tuple(sorted(_hosts_privados_permitidos()))),
                             timeout=120), "proxy")

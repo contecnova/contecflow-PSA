@@ -1178,9 +1178,9 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **RGPD y retención:** sin datos ni plazos nuevos.
 - **Privilegios:** sin rutas ni permisos nuevos; un ajuste de plataforma nuevo (`.env`).
 - **BPM:** `ticket_to_pr` no cambia de pasos (nota en BPM.md).
-- **Pendiente menor (bajo):** la prueba de conexión muestra cuántos agentes hay en marcha en el anfitrión común (de
-  todas las empresas) y los proxies de distintas ejecuciones comparten la red de salida; con proxy superior, la
-  denegación de redes privadas la hace el proxy corporativo.
+- **Los dos bajos, cerrados el mismo día:** la prueba de conexión enseña a la empresa solo sus ejecuciones activas
+  (antes, los agentes de todas en el anfitrión común), y cada ejecución tiene su propia red de salida (antes, la
+  `bridge` común a los proxies de todas las empresas); con una red fijada por el operador se respeta la suya.
 
 ## 8. Descartado (no es proceso de negocio)
 

@@ -517,6 +517,11 @@ def test_ordenes_de_docker_aislan():
     assert "http_access deny privadas" in conf and "never_direct" not in conf
     limpieza = sandbox.ordenes_de_limpieza(nombres)
     assert ["volume", "rm", "-f", nombres["volumen"]] in limpieza and ["network", "rm", nombres["red"]] in limpieza
+    # 15-12-2026 (multitenant): sin red fijada, el proxy sale por una red propia de la ejecución (y se borra).
+    assert sandbox.red_de_salida(nombres, "bridge") == (nombres["salida"], ["network", "create", "--label",
+                                                                           sandbox.ETIQUETA, nombres["salida"]])
+    assert sandbox.red_de_salida(nombres, "corporativa") == ("corporativa", None)
+    assert ["network", "rm", nombres["salida"]] in limpieza
 
 
 def test_configuracion_de_opencode_deniega_por_defecto():

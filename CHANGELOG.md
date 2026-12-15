@@ -14,6 +14,9 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Aviso al actualizar:** si alguna empresa usaba «Del ticket al PR» con el proveedor global o el del `.env`, tiene
   que crear el suyo en Configuración › Proveedores de IA, o la plataforma poner
   `TICKET_PR_ALLOW_SHARED_AI_PROVIDER=true` si solo hay un cliente.
+- El proxy de cada ejecución sale por su propia red (`cf-tpr-out-…`, borrada al terminar) en lugar de la `bridge`
+  común; una `TICKET_PR_EGRESS_NETWORK` con nombre se respeta. La prueba de conexión muestra las ejecuciones activas
+  de la empresa, no los agentes de todas en el anfitrión común.
 - Pruebas en Docker (`tests/docker/preparar_proxy_tls.sh`): rutas relativas para Docker, que en Windows con
   `MSYS_NO_PATHCONV=1` no encontraba las absolutas.
 

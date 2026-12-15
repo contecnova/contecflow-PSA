@@ -293,8 +293,11 @@ def test_prueba_de_conexion_incluye_el_anfitrion(client, db, admin_token, monkey
     from app.services.ticket_a_pr import sandbox
     from tests.conftest import auth
     monkeypatch.setattr(sandbox, "disponible", lambda: (False, None))
-    monkeypatch.setattr(sandbox, "salud", lambda: {"ok": False, "dedicado": False, "codigo": "ticket_pr_docker_no_disponible"})
+    monkeypatch.setattr(sandbox, "salud", lambda: {"ok": False, "dedicado": False, "contenedores_del_agente": 7,
+                                                   "codigo": "ticket_pr_docker_no_disponible"})
     r = client.post("/api/v1/ticket-pr/prueba", headers=auth(admin_token))
     assert r.status_code == 200, r.text
     datos = r.json()["data"]
     assert datos["comprobaciones"]["anfitrion"] is False and datos["detalle"]["anfitrion"]["dedicado"] is False
+    # 15-12-2026 (multitenant): los 7 del anfitrión común no se enseñan; solo las ejecuciones activas propias.
+    assert datos["detalle"]["anfitrion"]["contenedores_del_agente"] == 0
