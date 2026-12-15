@@ -4,6 +4,16 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — Kanban de tareas a todo el ancho, cuaderno en tu idioma y ficha de documento
+
+- **Tareas › Kanban**: la vista ocupa todo el ancho de la pantalla; si las columnas no caben, el tablero tiene altura
+  de ventana con su barra horizontal siempre visible (antes quedaba al final de cientos de tarjetas) y la cabecera
+  de cada columna fija al desplazarse.
+- **Mi cuaderno**: «Mi cuaderno», «General», «Notas rápidas» y «Rápidas» se guardaban en el idioma de la primera
+  apertura y se quedaban así (en chino si entonces la interfaz estaba en chino). Mientras no se renombren, se
+  muestran en el idioma actual. La sección nueva de notas rápidas ya no se llama «Notas» fijo.
+- **Documentos**: la ficha ya no enseña «— ·» delante de la carpeta cuando el documento no tiene tipo.
+
 ## 15-12-2026 — Demo de 10 años: 29 de febrero, documentos con tildes en S3 y siembra sin tareas de fondo
 
 - `setup demo` / `setup clean` en Docker paran el worker y el beat mientras siembran y los vuelven a arrancar

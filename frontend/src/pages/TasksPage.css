@@ -185,8 +185,10 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 .tsk-board { display: flex; flex-direction: column; gap: var(--space-5); }
 .tsk-lane-title { font-size: var(--text-sm); font-weight: 700; color: var(--text-2); margin: 0 var(--space-1) var(--space-1-5); }
 .tsk-lane-count { color: var(--text-2); font-weight: 400; }
-.tsk-lane { display: flex; flex-direction: row; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-2); }
-.tsk-lane--compact { flex-direction: column; overflow-x: visible; }
+.tsk-lane { display: flex; flex-direction: row; gap: var(--space-3); overflow: auto; max-height: calc(100dvh - 260px); padding-bottom: var(--space-2); }
+.tsk-lane .tsk-col-head { position: sticky; top: 0; z-index: 1; background: var(--surface-0, var(--bg)); padding-block: var(--space-1-5); }
+.tsk-lane--compact { flex-direction: column; overflow: visible; max-height: none; }
+.tsk-lane--compact .tsk-col-head { position: static; }
 
 .tsk-mcard { cursor: pointer; }
 .tsk-mcard-head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-2); }

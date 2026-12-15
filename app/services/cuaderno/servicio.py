@@ -68,6 +68,25 @@ def asegurar_inicial(db: Session, usuario) -> None:
     db.flush()
 
 
+_CLAVES_DE_SERIE = ("mi_cuaderno", "general", "notas_rapidas", "rapidas")
+
+
+def _nombres_de_serie() -> dict:
+    """Título de serie en cualquier idioma de operador → su clave (15-12-2026)."""
+    from app.services.textos_de_salida import texto
+    return {texto(f"cuaderno.{k}", i): k for k in _CLAVES_DE_SERIE for i in ("es", "en", "zh")}
+
+
+def _traductor_de_serie(db: Session, usuario):
+    """Los cuadernos y secciones de serie se guardan en el idioma de su primera apertura; si la persona no los ha
+    renombrado, se muestran en su idioma de ahora (antes quedaban en chino tras abrirlos con la interfaz en chino)."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto
+    idioma = idioma_de_salida(db, user_id=usuario.id, org_id=_org(usuario))
+    serie = _nombres_de_serie()
+    return lambda t: texto(f"cuaderno.{serie[t]}", idioma) if t in serie else t
+
+
 def cuaderno_rapido(db: Session, usuario):
     """(cuaderno, sección) de las notas rápidas de la persona (lo crea si falta)."""
     from app.models.cuaderno import Notebook, NotebookSection
@@ -82,7 +101,8 @@ def cuaderno_rapido(db: Session, usuario):
     sec = db.query(NotebookSection).filter(NotebookSection.notebook_id == nb.id,
                                            NotebookSection.deleted_at.is_(None)).order_by(NotebookSection.sort_order).first()
     if sec is None:
-        sec = NotebookSection(organization_id=_org(usuario), notebook_id=nb.id, owner_id=usuario.id, title="Notas",
+        sec = NotebookSection(organization_id=_org(usuario), notebook_id=nb.id, owner_id=usuario.id,
+                              title=texto_para(db, "cuaderno.rapidas", user_id=usuario.id),
                               color="amber", sort_order=0)
         db.add(sec)
         db.flush()
@@ -96,8 +116,8 @@ def _pagina_corta(p) -> dict:
             "updated_at": _iso(p.updated_at or p.created_at), "created_at": _iso(p.created_at)}
 
 
-def _seccion_dict(s, permiso: str, paginas: list) -> dict:
-    return {"id": s.id, "notebook_id": s.notebook_id, "title": s.title, "color": s.color, "sort_order": s.sort_order,
+def _seccion_dict(s, permiso: str, paginas: list, nombre=lambda t: t) -> dict:
+    return {"id": s.id, "notebook_id": s.notebook_id, "title": nombre(s.title), "color": s.color, "sort_order": s.sort_order,
             "permission": permiso, "pages": [_pagina_corta(p) for p in paginas]}
 
 
@@ -131,6 +151,7 @@ def arbol(db: Session, usuario) -> dict:
     compartidos = {n for (n,) in db.query(NotebookShare.notebook_id).filter(NotebookShare.notebook_id.in_(nb_ids or [""]))}
     duenos = {u.id: u.full_name for u in db.query(User.id, User.full_name).filter(
         User.id.in_({n.owner_id for n in cuadernos if n.owner_id != usuario.id} or {""}))}
+    nombre = _traductor_de_serie(db, usuario)
     salida = []
     for nb in cuadernos:
         permiso_nb = DUENO if nb.owner_id == usuario.id else por_cuaderno.get(nb.id)
@@ -139,8 +160,8 @@ def arbol(db: Session, usuario) -> dict:
             permiso = acceso.mayor(permiso_nb, por_seccion.get(s.id))
             if permiso is None:
                 continue
-            secs.append(_seccion_dict(s, permiso, por_sec.get(s.id, [])))
-        salida.append({"id": nb.id, "title": nb.title, "color": nb.color, "sort_order": nb.sort_order,
+            secs.append(_seccion_dict(s, permiso, por_sec.get(s.id, []), nombre))
+        salida.append({"id": nb.id, "title": nombre(nb.title), "color": nb.color, "sort_order": nb.sort_order,
                        "is_quick": bool(nb.is_quick), "permission": permiso_nb or LEER,
                        "en_indice": bool(nb.en_indice),
                        "owner_id": nb.owner_id, "owner_name": duenos.get(nb.owner_id),

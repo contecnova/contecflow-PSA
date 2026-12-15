@@ -430,7 +430,7 @@ export default function TasksPage() {
   )
 
   return (
-    <PageShell>
+    <PageShell maxWidth={view === 'kanban' ? 'full' : 'default'}>
       <PageHeader
         icon={<CheckSquare />}
         title={t('tasks.title')}

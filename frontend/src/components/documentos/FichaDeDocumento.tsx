@@ -177,7 +177,7 @@ export default function FichaDeDocumento({ documentoId, cita, onClose, onAbrirOt
             <h2 className="doc-ficha__titulo">{doc?.title ?? t('documentos.documento')}</h2>
             {doc && (
               <p className="doc-ayuda">
-                {nombreDeTipo(doc.tipo_id)}{doc.carpeta_id && rutas.get(doc.carpeta_id) ? ` · ${rutas.get(doc.carpeta_id)}` : ''}
+                {[doc.tipo_id ? nombreDeTipo(doc.tipo_id) : '', doc.carpeta_id ? rutas.get(doc.carpeta_id) : ''].filter(Boolean).join(' · ')}
               </p>
             )}
             {doc && (

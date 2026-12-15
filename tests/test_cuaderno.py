@@ -306,3 +306,15 @@ def test_papelera_y_restaurar(client, pm_token):
     assert any(x["id"] == p["id"] for x in papelera)
     assert client.post(f"{B}/trash/page/{p['id']}/restore", headers=auth(pm_token)).status_code == 200
     assert client.get(f"{B}/pages/{p['id']}", headers=auth(pm_token)).status_code == 200
+
+
+def test_los_cuadernos_de_serie_salen_en_el_idioma_de_ahora(client, db, pm_token):
+    """15-12-2026: creados con la interfaz en chino, se ven en el idioma actual; un nombre propio no se toca."""
+    from app.models.cuaderno import Notebook
+    pm = db.query(User).filter(User.email == "pm@contecflow.com").first()
+    client.get(f"{B}/tree", headers=auth(pm_token))
+    nbs = db.query(Notebook).filter(Notebook.owner_id == pm.id).order_by(Notebook.sort_order).all()
+    nbs[0].title, nbs[1].title = "我的笔记本", "Mis ideas"
+    db.commit()
+    titulos = [c["title"] for c in client.get(f"{B}/tree", headers=auth(pm_token)).json()["data"]["notebooks"]]
+    assert "我的笔记本" not in titulos and "Mis ideas" in titulos
