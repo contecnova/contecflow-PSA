@@ -1268,7 +1268,7 @@ entrada común si nadie más audita.
 | `integrations` | 9 | `integration_connection`, `jira_sync` | sí | **hueco** → auditoría común |
 | `integrations-hub` | 12 | `integration_connection` | **no** (nuevo) | en la ruta (+ común) |
 | `internal-clients` | 16 | `internal_chargeback` | **no** (nuevo) | en servicios (+ común) |
-| `internal-portal` | 4 | `flujo:demanda`, `internal_chargeback` | sí | en servicios (+ común) |
+| `internal-portal` | 4 (+4 GET de fichas 15-12-2026: sin notas internas de tickets ni credenciales de UAT) | `flujo:demanda`, `internal_chargeback` | sí | en servicios (+ común) |
 | `invoices` | 6 | `invoice_workflow` | sí, corregido | en servicios (+ común) |
 | `issue-types` | 4 | — (sin proceso: configuración de tipos de incidencia) | — | **hueco** → auditoría común |
 | `jira` | 5 | `jira_sync` | sí | en la ruta (+ común) |

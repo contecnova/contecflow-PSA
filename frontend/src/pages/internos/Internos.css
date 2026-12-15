@@ -116,3 +116,24 @@
 }
 
 .int-nota { font-size: var(--text-xs); color: var(--text-3); }
+
+/* 15-12-2026: fichas del portal interno (cada elemento de «Mi departamento» se abre). */
+.int-fila { cursor: pointer; }
+.int-fila:hover > td { background: var(--surface-2); }
+.int-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.int-ficha { display: flex; flex-direction: column; gap: var(--space-5); padding: var(--space-5); }
+.int-ficha__cabecera { display: flex; align-items: flex-start; gap: var(--space-3); }
+.int-ficha__titulo { margin: 0; font-size: var(--text-lg); font-weight: 700; color: var(--text-1); }
+.int-ficha__bloque { display: flex; flex-direction: column; gap: var(--space-2); }
+.int-ficha__texto { margin: 0; white-space: pre-wrap; color: var(--text-1); font-size: var(--text-sm); }
+.int-ficha__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.int-ficha__fila { display: flex; align-items: center; gap: var(--space-2); width: 100%; }
+.int-ficha__fila--boton {
+  background: var(--surface-1); border: 1px solid var(--surface-4); border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3); text-align: left; cursor: pointer; color: inherit; font: inherit;
+}
+.int-ficha__fila--boton:hover { border-color: var(--accent); }
+.int-ficha__caso {
+  display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3);
+  background: var(--surface-1); border: 1px solid var(--surface-4); border-radius: var(--radius-md);
+}

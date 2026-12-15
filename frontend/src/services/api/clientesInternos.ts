@@ -81,7 +81,7 @@ export interface Cargo {
 }
 export interface LineaDeCargo { id?: string; source: FuenteDeCoste | string; description: string | null; project_name?: string | null; quantity: number | null; unit_amount: number | null; amount: number }
 export interface CargoDetalle extends Cargo { lines: LineaDeCargo[] }
-export interface Peticion { id: string; title: string; status: string; created_at: string }
+export interface Peticion { id: string; title: string; status: string; created_at: string; description?: string | null }
 export interface PeticionesDeUnidad { source: 'demanda' | 'cartera'; items: Peticion[] }
 export interface PeticionIn { title: string; description: string; kind: 'proyecto' | 'servicio'; estimated_budget?: number | null; wanted_start?: string | null; wanted_end?: string | null }
 export interface SatisfaccionIn { score: number; comment: string | null; survey_type: TipoDeEncuesta }
@@ -119,6 +119,25 @@ export interface ServicioCompartido {
 }
 export type ServicioCompartidoIn = Omit<ServicioCompartido, 'id'>
 export interface RepartoDeServicio { period: string; total: number; currency: string; shares: { client_id: string; client_name: string; driver: number | null; pct: number; amount: number }[] }
+
+export interface FichaDeProyecto {
+  id: string; code: string | null; name: string; status: string; description: string | null; manager_name: string | null
+  start_date: string | null; end_date: string | null; progress: number | null
+  milestones: { id: string; name: string; description: string | null; due_date: string | null; billing_status: string | null; is_completed: boolean; amount: number | null }[]
+  uat: { id: string; code: string | null; title: string; status: string; deadline: string | null; signed: boolean }[]
+}
+export interface FichaDeUat {
+  id: string; code: string | null; title: string; description: string | null; status: string; project_id: string; project_name: string | null
+  test_environment: string | null; test_guide_url: string | null; available_from: string | null; deadline: string | null; completed_at: string | null
+  result: string | null; notes: string | null; signed: boolean; signed_at: string | null; signed_by_name: string | null; can_sign: boolean
+  cases: { id: string; title: string; steps: string | null; expected_result: string | null; actual_result: string | null; status: string; notes: string | null; tested_at: string | null }[]
+  issues: { id: string; title: string; description: string | null; severity: string | null; status: string | null; created_at: string | null }[]
+}
+export interface FichaDeTicket {
+  id: string; number: string | null; title: string; description: string | null; status: string; priority: string | null; created_at: string
+  resolved_at: string | null; sla_resolution_due: string | null; sla_resolution_breached: boolean
+  comments: { id: string; body: string; author_name: string | null; is_solution: boolean; created_at: string }[]
+}
 
 // ── Ayudas ───────────────────────────────────────────────────────────────────
 const datos = <T>(p: Promise<AxiosResponse<unknown>>): Promise<T> => p.then(r => r.data as T)
@@ -177,6 +196,10 @@ export const portalInternoApi = {
   uat: (cid: string) => lista<UatDeUnidad>(api.get(`${P}/units/${cid}/uat`)),
   firmarUat: (sid: string, result: 'passed' | 'failed', notes: string | null) => datos<unknown>(api.post(`${P}/uat/${sid}/sign`, { result, notes })),
   tickets: (cid: string) => lista<TicketDeUnidad>(api.get(`${P}/units/${cid}/tickets`)),
+  proyecto: (cid: string, pid: string) => datos<FichaDeProyecto>(api.get(`${P}/units/${cid}/projects/${pid}`)),
+  uatDetalle: (sid: string) => datos<FichaDeUat>(api.get(`${P}/uat/${sid}`)),
+  ticket: (cid: string, tid: string) => datos<FichaDeTicket>(api.get(`${P}/units/${cid}/tickets/${tid}`)),
+  cargo: (cid: string, chid: string) => datos<CargoDetalle>(api.get(`${P}/units/${cid}/charges/${chid}`)),
   sla: (cid: string) => datos<SlaDeUnidad>(api.get(`${P}/units/${cid}/sla`)),
   coste: (cid: string, year: number) => datos<CosteDeUnidad>(api.get(`${P}/units/${cid}/cost`, { params: { year } })),
   cargos: (cid: string) => lista<Cargo>(api.get(`${P}/units/${cid}/charges`)),

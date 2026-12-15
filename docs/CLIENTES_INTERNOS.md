@@ -163,6 +163,14 @@ acota en `portal.py` a las unidades de quien llama.
 6. Satisfacción: NPS o CSAT (una respuesta por persona y mes).
 7. Plan de adopción y beneficios de sus proyectos (lectura).
 
+**Fichas (15-12-2026).** Cada elemento de las listas se abre en un panel del propio portal, porque quien lo usa no
+suele tener permiso en Proyectos ni en el Service Desk: proyecto (avance, descripción, hitos y sus UAT; importes de
+hito solo con `can_see_costs`), UAT (casos con pasos, esperado/obtenido y estado, incidencias, resultado y firma),
+ticket (descripción y **solo los comentarios públicos**), cargo emitido con sus líneas (solo `responsable`/`finanzas`)
+y petición. Endpoints `GET /units/{cid}/projects/{pid}`, `/uat/{sid}`, `/units/{cid}/tickets/{tid}` y
+`/units/{cid}/charges/{chid}`, acotados como las listas (otra unidad: 403/404). Las credenciales de prueba de la UAT
+(`test_credentials`) no salen nunca por el portal. Solo lectura: no dejan rastro en la auditoría.
+
 ## 6. Gobierno (`gobierno.py`)
 
 - UAT con usuarios clave (designación `usuario_clave`).

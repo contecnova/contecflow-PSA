@@ -135,3 +135,24 @@ def adopcion(cid: str, db: Session = Depends(get_db), u: User = Depends(requiere
 @router.get("/units/{cid}/benefits", summary="Beneficios de los proyectos de la unidad")
 def beneficios(cid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("interno.portal"))):
     return _lista(portal.beneficios(db, u, cid))
+
+
+# 15-12-2026: fichas de cada elemento, acotadas igual que las listas.
+@router.get("/units/{cid}/projects/{pid}", summary="Ficha de un proyecto de la unidad: hitos y UAT")
+def proyecto(cid: str, pid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("interno.portal"))):
+    return APIResponse.ok(data=portal.proyecto(db, u, cid, pid))
+
+
+@router.get("/uat/{sid}", summary="Ficha de una UAT de la unidad: casos, resultados e incidencias")
+def uat_detalle(sid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("interno.portal"))):
+    return APIResponse.ok(data=portal.uat_detalle(db, u, sid))
+
+
+@router.get("/units/{cid}/tickets/{tid}", summary="Ficha de un ticket de la unidad con sus comentarios públicos")
+def ticket(cid: str, tid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("interno.portal"))):
+    return APIResponse.ok(data=portal.ticket(db, u, cid, tid))
+
+
+@router.get("/units/{cid}/charges/{chid}", summary="Ficha de un cargo emitido a la unidad con sus líneas")
+def cargo(cid: str, chid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("interno.portal"))):
+    return APIResponse.ok(data=portal.cargo(db, u, cid, chid))

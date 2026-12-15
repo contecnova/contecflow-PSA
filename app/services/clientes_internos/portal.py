@@ -233,3 +233,96 @@ def adopcion(db: Session, usuario, cid: str) -> list[dict]:
 def beneficios(db: Session, usuario, cid: str) -> list[dict]:
     unidad, _ = U.exigir_papel(db, usuario, cid)
     return G.beneficios(db, [p.id for p in C.proyectos_de(db, unidad)])
+
+
+# ── Fichas (15-12-2026): cada elemento de las listas se abre en el portal ─────
+# Quien usa el portal no suele tener permiso en Proyectos ni en el Service Desk:
+# el detalle sale de aquí, acotado a la unidad igual que las listas.
+
+def _proyecto_de(db: Session, unidad, pid: str):
+    p = next((x for x in C.proyectos_de(db, unidad) if x.id == pid), None)
+    if p is None:
+        raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
+    return p
+
+
+def proyecto(db: Session, usuario, cid: str, pid: str) -> dict:
+    from app.models.financial import ProjectMilestone
+    unidad, papel_ = U.exigir_papel(db, usuario, cid)
+    p = _proyecto_de(db, unidad, pid)
+    costes = papel_ in U.VEN_COSTES
+    filas = db.query(ProjectMilestone).filter(ProjectMilestone.project_id == p.id, ProjectMilestone.is_active.is_(True)) \
+        .order_by(ProjectMilestone.due_date).all()
+    hechos = sum(1 for h in filas if h.is_completed or h.billing_status in ("approved", "invoiced"))
+    pm = p.project_manager
+    return {
+        "id": p.id, "code": p.code, "name": p.name, "status": _v(p.status), "description": p.description,
+        "manager_name": pm.full_name if pm else None,
+        "start_date": str(p.start_date) if p.start_date else None,
+        "end_date": str(p.end_date_planned) if p.end_date_planned else None,
+        "progress": round(100 * hechos / len(filas)) if filas else None,
+        "milestones": [{"id": h.id, "name": h.name, "description": h.description,
+                        "due_date": str(h.due_date) if h.due_date else None, "billing_status": h.billing_status,
+                        "is_completed": bool(h.is_completed),
+                        "amount": float(h.billing_amount) if costes and h.billing_amount is not None else None}
+                       for h in filas],
+        "uat": [{"id": s.id, "code": s.code, "title": s.title, "status": _v(s.status),
+                 "deadline": str(s.deadline) if s.deadline else None,
+                 "signed": bool(s.client_signed_at or s.internal_signed_by)} for s in _uats(db, [p])],
+    }
+
+
+def uat_detalle(db: Session, usuario, sid: str) -> dict:
+    """Sesión UAT con sus casos e incidencias. Las credenciales de prueba no salen nunca por aquí."""
+    from app.models.client_portal import UATSession
+    from app.models.user import User
+    s = db.get(UATSession, sid)
+    if s is None:
+        raise error(404, "no_encontrado", detail="UAT no encontrada", que="uat")
+    unidad, papel_ = _proyecto_de_la_unidad(db, usuario, s.project_id, None)
+    _proyecto_de(db, unidad, s.project_id)
+    firmante = db.get(User, s.internal_signed_by) if s.internal_signed_by else None
+    firmada = bool(s.client_signed_at or s.internal_signed_by)
+    return {
+        "id": s.id, "code": s.code, "title": s.title, "description": s.description, "status": _v(s.status),
+        "project_id": s.project_id, "project_name": s.project.name if s.project else None,
+        "test_environment": s.test_environment, "test_guide_url": s.test_guide_url,
+        "available_from": str(s.available_from) if s.available_from else None,
+        "deadline": str(s.deadline) if s.deadline else None, "completed_at": _iso(s.completed_at),
+        "result": _v(s.client_result), "notes": s.client_notes, "signed": firmada,
+        "signed_at": _iso(s.client_signed_at), "signed_by_name": firmante.full_name if firmante else None,
+        "can_sign": papel_ in U.FIRMAN_UAT and not firmada,
+        "cases": [{"id": c.id, "title": c.title, "steps": c.steps, "expected_result": c.expected_result,
+                   "actual_result": c.actual_result, "status": _v(c.status), "notes": c.notes,
+                   "tested_at": _iso(c.tested_at)} for c in sorted(s.test_cases or [], key=lambda c: c.order or 0)],
+        "issues": [{"id": i.id, "title": i.title, "description": i.description, "severity": _v(i.severity),
+                    "status": _v(i.status), "created_at": _iso(i.created_at)} for i in (s.issues or [])],
+    }
+
+
+def ticket(db: Session, usuario, cid: str, tid: str) -> dict:
+    """Ticket de la unidad con sus comentarios públicos (las notas internas del equipo no salen)."""
+    from app.models.service_desk.tickets import Ticket, TicketComment
+    unidad, _ = U.exigir_papel(db, usuario, cid)
+    t = db.query(Ticket).filter(Ticket.id == tid, Ticket.client_id == unidad.id).first()
+    if t is None:
+        raise error(404, "no_encontrado", detail="Ticket no encontrado", que="ticket")
+    comentarios = db.query(TicketComment).filter(TicketComment.ticket_id == t.id, TicketComment.is_public.is_(True)) \
+        .order_by(TicketComment.created_at).all()
+    return {
+        "id": t.id, "number": t.number, "title": t.title, "description": t.description,
+        "status": _v(t.status), "priority": _v(t.priority), "created_at": _iso(t.created_at),
+        "resolved_at": _iso(t.resolved_at), "sla_resolution_due": _iso(t.sla_resolution_due),
+        "sla_resolution_breached": bool(t.sla_resolution_breached),
+        "comments": [{"id": c.id, "body": c.body, "author_name": c.author_name, "is_solution": bool(c.is_solution),
+                      "created_at": _iso(c.created_at)} for c in comentarios if (c.body or "").strip()],
+    }
+
+
+def cargo(db: Session, usuario, cid: str, chid: str) -> dict:
+    from app.services.clientes_internos.cargos import cargo_dict, cargo_o_404
+    unidad, _ = U.exigir_papel(db, usuario, cid, U.VEN_COSTES)
+    c = cargo_o_404(db, chid)
+    if c.client_id != unidad.id or c.status not in ("emitido", "exportado"):
+        raise error(404, "no_encontrado", detail="Cargo no encontrado", que="cargo")
+    return cargo_dict(db, c, usuario, con_lineas=True)

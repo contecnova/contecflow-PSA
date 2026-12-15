@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — Mi departamento: cada elemento se abre en su ficha
+
+- En **Mi departamento** las listas eran solo lectura plana: ningún proyecto, hito, prueba de aceptación, ticket,
+  cargo ni petición se podía abrir. Ahora cada uno abre una ficha dentro del portal: proyecto (avance, hitos y sus
+  UAT), UAT (casos de prueba con resultado, incidencias y firma), ticket (descripción y conversación pública), cargo
+  (líneas) y petición (descripción). Acotado a las unidades de quien mira, como las listas; los importes y cargos
+  siguen siendo solo para responsable y finanzas, y no salen ni notas internas de tickets ni credenciales de UAT.
+  Detalle: [docs/CLIENTES_INTERNOS.md](docs/CLIENTES_INTERNOS.md) §5.
+- Los estados de UAT salían en inglés técnico («conditional», «passed»): ahora «Superado con observaciones»,
+  «Superado», «Fallido» (es/en/zh).
+
 ## 15-12-2026 — Kanban de tareas a todo el ancho, cuaderno en tu idioma y ficha de documento
 
 - **Tareas › Kanban**: la vista ocupa todo el ancho de la pantalla; si las columnas no caben, el tablero tiene altura

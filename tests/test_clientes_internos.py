@@ -253,6 +253,42 @@ def test_firma_de_uat_por_usuario_clave(db):
         portal.firmar_uat(db, empleado, s.id, "passed", None)
 
 
+def test_fichas_del_portal_acotadas_a_la_unidad(db, client, dev_token):
+    """15-12-2026: cada elemento de «Mi departamento» se abre en el portal, solo los de mis unidades."""
+    from app.models.client_portal import UATSession, UATTestCase
+    from app.models.service_desk.tickets import Ticket, TicketComment
+    empleado = _usuario(db, "dev_test")
+    dep = _departamento(db)
+    empleado.department = "Marketing"
+    db.commit()
+    u = _unidad(db, department_id=dep.id)
+    otra = _unidad(db, name="Ventas")
+    p = _proyecto(db, u)
+    ajeno = _proyecto(db, otra, code="INT-2", name="Ajeno")
+    s = UATSession(organization_id="1", code="UAT-001", project_id=p.id, title="Pruebas", test_credentials="secreto")
+    s_ajena = UATSession(organization_id="1", code="UAT-002", project_id=ajeno.id, title="Ajena")
+    db.add_all([s, s_ajena])
+    db.flush()
+    db.add(UATTestCase(organization_id="1", session_id=s.id, title="Alta", status="passed", order=1))
+    k = Ticket(organization_id="1", number="INC-1", ticket_type="incident", client_id=u.id, title="VPN", description="No conecta")
+    db.add(k)
+    db.flush()
+    db.add_all([TicketComment(organization_id="1", ticket_id=k.id, body="Respuesta", is_public=True),
+                TicketComment(organization_id="1", ticket_id=k.id, body="nota interna", is_public=False)])
+    db.commit()
+    h = auth(dev_token)
+    f = client.get(f"{P}/units/{u.id}/projects/{p.id}", headers=h).json()["data"]
+    assert [x["id"] for x in f["uat"]] == [s.id]
+    assert client.get(f"{P}/units/{u.id}/projects/{ajeno.id}", headers=h).status_code == 404
+    d = client.get(f"{P}/uat/{s.id}", headers=h).json()["data"]
+    assert [c["title"] for c in d["cases"]] == ["Alta"] and "secreto" not in str(d)
+    assert client.get(f"{P}/uat/{s_ajena.id}", headers=h).status_code == 403
+    t = client.get(f"{P}/units/{u.id}/tickets/{k.id}", headers=h).json()["data"]
+    assert [c["body"] for c in t["comments"]] == ["Respuesta"]
+    assert client.get(f"{P}/units/{otra.id}/tickets/{k.id}", headers=h).status_code == 403
+    assert client.get(f"{P}/units/{u.id}/charges/x", headers=h).status_code == 403  # miembro: sin costes
+
+
 # ── GRC ──────────────────────────────────────────────────────────────────────
 
 def test_retencion_y_controles(db):

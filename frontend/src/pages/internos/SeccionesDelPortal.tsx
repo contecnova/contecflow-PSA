@@ -22,8 +22,23 @@ import { AvisosInternos, Semaforo, useT } from './comunes'
 import { FUENTES_DE_COSTE, TONO_CARGO, etiquetaInterna, numeroONull, textoONull } from './logica'
 import { ListaDeAdopcion } from './FichaDeUnidad'
 import { ListaDeBeneficios } from './BeneficiosDeProyecto'
+import { FichaDelPortal } from './FichasDelPortal'
+import type { FichaAbierta } from './FichasDelPortal'
 
 const clave = (cid: string, ...resto: string[]) => ['internal-portal', cid, ...resto]
+/** Ficha abierta en una pestaña (15-12-2026): cada elemento de las listas se abre en el portal. */
+function useFicha(cid: string) {
+  const [ficha, setFicha] = useState<FichaAbierta | null>(null)
+  return { abrir: setFicha, ficha: <FichaDelPortal cid={cid} ficha={ficha} onAbrir={setFicha} onClose={() => setFicha(null)} /> }
+}
+/** Pulsar Enter o espacio en una fila de tabla la abre, como el clic. */
+const filaPulsable = (abrir: () => void) => ({
+  className: 'int-fila', tabIndex: 0, onClick: abrir,
+  onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir() } },
+})
+/** Los botones dentro de una tarjeta pulsable no abren la ficha. */
+const sinPropagar = (f: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); f() }
+
 const err = (toast: ReturnType<typeof useToast>) => (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
 
 /** Estado o prioridad con la etiqueta común de códigos. */
@@ -107,13 +122,14 @@ export function Resumen({ unidad }: { unidad: UnidadDelPortal }) {
 export function Proyectos({ cid }: { cid: string }) {
   const t = useT()
   const estado = useEstado()
+  const { abrir, ficha } = useFicha(cid)
   const { data = [], isLoading } = useQuery({ queryKey: clave(cid, 'projects'), queryFn: () => portalInternoApi.proyectos(cid) })
   if (isLoading) return <Spinner />
   if (!data.length) return <EmptyState icon={<FolderKanban />} title={t('internos.sin_proyectos')} />
   return (
     <div className="u-stack-8">
       {data.map(p => (
-        <Card tamano="compacto" key={p.id} className="int-item">
+        <Card tamano="compacto" key={p.id} className="int-item" onClick={() => abrir({ tipo: 'proyecto', id: p.id })}>
           <div className="u-min0 u-flex1">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{p.code ? `${p.code} · ${p.name}` : p.name}</span>
@@ -125,6 +141,7 @@ export function Proyectos({ cid }: { cid: string }) {
           </div>
         </Card>
       ))}
+      {ficha}
     </div>
   )
 }
@@ -157,6 +174,7 @@ export function Hitos({ cid }: { cid: string }) {
   const qc = useQueryClient()
   const estado = useEstado()
   const [firmando, setFirmando] = useState<{ id: string; name: string } | null>(null)
+  const { abrir, ficha } = useFicha(cid)
   const { data = [], isLoading } = useQuery({ queryKey: clave(cid, 'milestones'), queryFn: () => portalInternoApi.hitos(cid) })
   const firmar = useMutation({
     mutationFn: ({ id, approve, note }: { id: string; approve: boolean; note: string | null }) => portalInternoApi.firmarHito(id, approve, note),
@@ -168,7 +186,7 @@ export function Hitos({ cid }: { cid: string }) {
   return (
     <div className="u-stack-8">
       {data.map(h => (
-        <Card tamano="compacto" key={h.id} className="int-item">
+        <Card tamano="compacto" key={h.id} className="int-item" onClick={() => abrir({ tipo: 'proyecto', id: h.project_id })}>
           <div className="u-min0">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{h.name}</span>
@@ -179,7 +197,7 @@ export function Hitos({ cid }: { cid: string }) {
                 h.approval_requested_at && t('internos.pedida_el', { fecha: fmtDate(h.approval_requested_at) })].filter(Boolean).join(' · ')}
             </div>
           </div>
-          {h.can_sign && <Button size="sm" onClick={() => setFirmando({ id: h.id, name: h.name })}>{t('internos.firmar')}</Button>}
+          {h.can_sign && <Button size="sm" onClick={sinPropagar(() => setFirmando({ id: h.id, name: h.name }))}>{t('internos.firmar')}</Button>}
         </Card>
       ))}
       {firmando && (
@@ -187,6 +205,7 @@ export function Hitos({ cid }: { cid: string }) {
           opciones={[{ valor: 'no', etiqueta: t('internos.rechazar'), peligro: true }, { valor: 'si', etiqueta: t('internos.aprobar') }]}
           onFirmar={(v, note) => firmar.mutate({ id: firmando.id, approve: v === 'si', note })} />
       )}
+      {ficha}
     </div>
   )
 }
@@ -197,6 +216,7 @@ export function Uat({ cid }: { cid: string }) {
   const qc = useQueryClient()
   const estado = useEstado()
   const [firmando, setFirmando] = useState<{ id: string; title: string } | null>(null)
+  const { abrir, ficha } = useFicha(cid)
   const { data = [], isLoading } = useQuery({ queryKey: clave(cid, 'uat'), queryFn: () => portalInternoApi.uat(cid) })
   const firmar = useMutation({
     mutationFn: ({ id, result, notes }: { id: string; result: 'passed' | 'failed'; notes: string | null }) => portalInternoApi.firmarUat(id, result, notes),
@@ -208,7 +228,7 @@ export function Uat({ cid }: { cid: string }) {
   return (
     <div className="u-stack-8">
       {data.map(s => (
-        <Card tamano="compacto" key={s.id} className="int-item">
+        <Card tamano="compacto" key={s.id} className="int-item" onClick={() => abrir({ tipo: 'uat', id: s.id })}>
           <div className="u-min0">
             <div className="u-row-center-8">
               <span className="int-item__titulo">{s.code ? `${s.code} · ${s.title}` : s.title}</span>
@@ -219,7 +239,7 @@ export function Uat({ cid }: { cid: string }) {
               {[s.project_name, s.deadline && t('internos.para_el', { fecha: fmtDate(s.deadline) }), s.test_environment].filter(Boolean).join(' · ')}
             </div>
           </div>
-          {s.can_sign && !s.signed && <Button size="sm" onClick={() => setFirmando({ id: s.id, title: s.title })}>{t('internos.firmar')}</Button>}
+          {s.can_sign && !s.signed && <Button size="sm" onClick={sinPropagar(() => setFirmando({ id: s.id, title: s.title }))}>{t('internos.firmar')}</Button>}
         </Card>
       ))}
       {firmando && (
@@ -227,6 +247,7 @@ export function Uat({ cid }: { cid: string }) {
           opciones={[{ valor: 'failed', etiqueta: t('internos.uat_fallida'), peligro: true }, { valor: 'passed', etiqueta: t('internos.uat_superada') }]}
           onFirmar={(v, notes) => firmar.mutate({ id: firmando.id, result: v as 'passed' | 'failed', notes })} />
       )}
+      {ficha}
     </div>
   )
 }
@@ -234,6 +255,7 @@ export function Uat({ cid }: { cid: string }) {
 export function TicketsYSla({ cid }: { cid: string }) {
   const t = useT()
   const estado = useEstado()
+  const { abrir, ficha } = useFicha(cid)
   const { data: tickets = [], isLoading } = useQuery({ queryKey: clave(cid, 'tickets'), queryFn: () => portalInternoApi.tickets(cid) })
   const { data: sla } = useQuery({ queryKey: clave(cid, 'sla'), queryFn: () => portalInternoApi.sla(cid), retry: false })
   return (
@@ -254,7 +276,7 @@ export function TicketsYSla({ cid }: { cid: string }) {
             </thead>
             <tbody>
               {tickets.map(k => (
-                <tr key={k.id}>
+                <tr key={k.id} {...filaPulsable(() => abrir({ tipo: 'ticket', id: k.id }))}>
                   <td className="int-td int-td--muted">{k.number || '—'}</td>
                   <td className="int-td">{k.title}</td>
                   <td className="int-td">{estado(k.priority)}</td>
@@ -273,6 +295,7 @@ export function TicketsYSla({ cid }: { cid: string }) {
           </TablaSimple>
         </div>
       )}
+      {ficha}
     </div>
   )
 }
@@ -282,6 +305,7 @@ export function CosteYCargos({ cid }: { cid: string }) {
   const fmtMoneda = useFormatoMoneda()
   const [year, setYear] = useState(new Date().getFullYear())
   const { data: coste, isLoading } = useQuery({ queryKey: clave(cid, 'cost', String(year)), queryFn: () => portalInternoApi.coste(cid, year) })
+  const { abrir, ficha } = useFicha(cid)
   const { data: cargos = [] } = useQuery({ queryKey: clave(cid, 'charges'), queryFn: () => portalInternoApi.cargos(cid) })
   const m = (n: number | null | undefined, moneda?: string) => (n == null ? '—' : fmtMoneda(n, { moneda: moneda || coste?.currency }))
   return (
@@ -310,7 +334,7 @@ export function CosteYCargos({ cid }: { cid: string }) {
               <thead><tr>{[t('internos.col_numero'), t('internos.periodo'), t('internos.col_importe'), t('internos.col_estado')].map(h => <th key={h} scope="col" className="int-th">{h}</th>)}</tr></thead>
               <tbody>
                 {cargos.map(c => (
-                  <tr key={c.id}>
+                  <tr key={c.id} {...filaPulsable(() => abrir({ tipo: 'cargo', id: c.id }))}>
                     <td className="int-td">{c.number || '—'}</td>
                     <td className="int-td int-td--muted">{c.period}</td>
                     <td className="int-td int-td--num">{m(c.total, c.currency)}</td>
@@ -322,6 +346,7 @@ export function CosteYCargos({ cid }: { cid: string }) {
           </div>
         )}
       </Card>
+      {ficha}
     </div>
   )
 }
@@ -372,6 +397,7 @@ export function Peticiones({ cid }: { cid: string }) {
   const t = useT()
   const estado = useEstado()
   const [pidiendo, setPidiendo] = useState(false)
+  const { abrir, ficha } = useFicha(cid)
   const { data, isLoading } = useQuery({ queryKey: clave(cid, 'requests'), queryFn: () => portalInternoApi.peticiones(cid) })
   return (
     <div className="u-stack-8">
@@ -382,7 +408,7 @@ export function Peticiones({ cid }: { cid: string }) {
       {isLoading ? <Spinner /> : !data?.items.length ? <EmptyState compacto title={t('internos.sin_peticiones')} /> : (
         <div className="u-stack-8">
           {data.items.map(p => (
-            <Card tamano="compacto" key={p.id} className="int-item">
+            <Card tamano="compacto" key={p.id} className="int-item" onClick={() => abrir({ tipo: 'peticion', peticion: p })}>
               <div className="u-min0">
                 <span className="int-item__titulo">{p.title}</span>
                 <div className="int-sub">{fmtDate(p.created_at)}</div>
@@ -393,6 +419,7 @@ export function Peticiones({ cid }: { cid: string }) {
         </div>
       )}
       {pidiendo && <Pedir cid={cid} onClose={() => setPidiendo(false)} />}
+      {ficha}
     </div>
   )
 }

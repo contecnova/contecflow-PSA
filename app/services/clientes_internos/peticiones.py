@@ -51,7 +51,7 @@ def _solicitante(m, usuario, unidad):
 
 def _item(d: dict) -> dict:
     return {"id": d.get("id"), "title": d.get("title"), "status": d.get("status"),
-            "created_at": d.get("created_at")}
+            "created_at": d.get("created_at"), "description": d.get("description")}
 
 
 def listar(db: Session, usuario, unidad) -> dict:
@@ -65,7 +65,8 @@ def listar(db: Session, usuario, unidad) -> dict:
     filas = db.query(PortfolioProposal).filter(PortfolioProposal.client_id == unidad.id) \
         .order_by(PortfolioProposal.created_at.desc()).limit(200).all()
     return {"source": "cartera", "items": [{"id": p.id, "title": p.title, "status": p.status,
-                                            "created_at": p.created_at.isoformat() if p.created_at else None}
+                                            "created_at": p.created_at.isoformat() if p.created_at else None,
+                                            "description": p.description}
                                            for p in filas]}
 
 
