@@ -367,12 +367,20 @@ def _sincronizar_grafana(env: Env) -> None:
 
 
 def _sembrar(modo: str) -> None:
-    if modo == "demo":
-        info("Cargando datos demo en la base del contenedor...")
-        r = compose("exec", "-T", "api", "python", "-m", "app.db.seed")
-    else:
-        info("Dejando la base con solo el administrador...")
-        r = compose("exec", "-T", "api", "python", "scripts/reset_to_admin_only.py")
+    # 15-12-2026: con el worker y el beat en marcha, sus tareas (p. ej. los plazos OLA de los tickets) escribían en
+    # la base a la vez que la siembra y se bloqueaban mutuamente con la cadena de auditoría (deadlock en
+    # historia.p65_ml). Se paran mientras se siembra y se arrancan SIEMPRE al terminar, también si falla.
+    info("Parando worker y beat mientras se siembra...")
+    compose(*PERFILES, "stop", "worker", "beat", capturar=True)
+    try:
+        if modo == "demo":
+            info("Cargando datos demo en la base del contenedor...")
+            r = compose("exec", "-T", "api", "python", "-m", "app.db.seed")
+        else:
+            info("Dejando la base con solo el administrador...")
+            r = compose("exec", "-T", "api", "python", "scripts/reset_to_admin_only.py")
+    finally:
+        compose(*PERFILES, "start", "worker", "beat", capturar=True)
     if r.returncode != 0:
         fallo(f"El sembrado ({modo}) ha fallado: revisa el mensaje de arriba.")
         raise SystemExit(1)

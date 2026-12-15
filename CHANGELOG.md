@@ -4,8 +4,12 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
-## 15-12-2026 — Demo de 10 años: 29 de febrero y documentos con tildes en S3
+## 15-12-2026 — Demo de 10 años: 29 de febrero, documentos con tildes en S3 y siembra sin tareas de fondo
 
+- `setup demo` / `setup clean` en Docker paran el worker y el beat mientras siembran y los vuelven a arrancar
+  siempre al terminar. Con ellos en marcha, una tarea de fondo (plazos OLA de los tickets) escribía a la vez que la
+  siembra y PostgreSQL cortaba una de las dos por bloqueo mutuo con la cadena de auditoría (`deadlock detected` en
+  `historia.p65_ml`).
 - `setup demo` podía romper la historia en `p10_organizacion` («day is out of range for month») cuando una
   certificación ficticia se obtenía un 29 de febrero y se le sumaban años de vigencia; en cadena fallaba
   `p30_clientes_proyectos`, que usa lo que registra el primero. Ahora las sumas de años de la siembra pasan al 28 de
