@@ -96,3 +96,28 @@ def test_esign_lee_con_el_cliente_configurado(monkeypatch):
     assert contenido == b"%PDF firmado"
     assert (nombre, ext) == ("contrato.pdf", "pdf")
     assert leidos == [("contecflow-documents", "documents/d/v1/x.pdf")]
+
+
+def test_s3service_sube_ficheros_con_tildes(monkeypatch):
+    """15-12-2026: los metadatos de S3 solo admiten ASCII; el nombre original («Acta_de_constitución.md») hacía
+    fallar la subida con ParamValidationError antes de salir. Con el cliente real de botocore (Stubber, sin red)."""
+    from urllib.parse import quote, unquote
+
+    from botocore.stub import ANY, Stubber
+
+    monkeypatch.setattr(settings, "AWS_S3_BUCKET", "contecflow-documents")
+    monkeypatch.setattr(settings, "AWS_S3_ENDPOINT_URL", "http://127.0.0.1:9003")
+    monkeypatch.setattr(settings, "AWS_ACCESS_KEY", "k")
+    monkeypatch.setattr(settings, "AWS_SECRET_KEY", "s")
+    monkeypatch.setattr(settings, "AWS_S3_SSE", "")
+    from app.services.s3_service import S3Service
+
+    s3 = S3Service()
+    nombre = "Acta_de_constitución_del_comité.md"
+    with Stubber(s3.client) as st:
+        st.add_response("put_object", {}, {"Bucket": "contecflow-documents", "Key": ANY, "Body": ANY,
+                                           "ContentType": "text/markdown", "Metadata": ANY})
+        clave, tam = s3.upload_file(b"hola", nombre, "doc-1", 1, "text/markdown", organization_id="1")
+        st.assert_no_pending_responses()                    # llegó a enviarse (antes fallaba al validar)
+    assert tam == 4 and clave
+    assert unquote(quote(nombre, safe="")) == nombre        # el metadato se puede deshacer

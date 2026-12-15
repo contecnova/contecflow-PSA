@@ -16,6 +16,7 @@ import logging
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from typing import Optional, Tuple
+from urllib.parse import quote
 
 from app.core.config import settings
 from app.core.security import create_access_token
@@ -262,7 +263,9 @@ class S3Service:
                 ContentType=content_type,
                 **self.cabeceras_de_cifrado(),
                 Metadata={
-                    "original_filename": file_name,
+                    # 15-12-2026: los metadatos de S3 solo admiten ASCII; con tildes («Acta_de_constitución.md»)
+                    # botocore rechazaba la subida (ParamValidationError). Codificado (urllib.parse.unquote lo deshace).
+                    "original_filename": quote(file_name, safe=""),
                     "document_id": document_id,
                     "version_num": str(version_num),
                     "uploaded_at": datetime.now(timezone.utc).isoformat(),

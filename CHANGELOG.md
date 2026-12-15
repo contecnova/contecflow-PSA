@@ -4,12 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
-## 15-12-2026 — Demo de 10 años: no falla con fechas del 29 de febrero
+## 15-12-2026 — Demo de 10 años: 29 de febrero y documentos con tildes en S3
 
 - `setup demo` podía romper la historia en `p10_organizacion` («day is out of range for month») cuando una
   certificación ficticia se obtenía un 29 de febrero y se le sumaban años de vigencia; en cadena fallaba
   `p30_clientes_proyectos`, que usa lo que registra el primero. Ahora las sumas de años de la siembra pasan al 28 de
   febrero si el año no es bisiesto. Solo datos ficticios de la demo.
+- **Documentos en S3 con tildes en el nombre** (no solo la demo): subir «Acta_de_constitución.md» a un almacén S3
+  (AWS, MinIO, versitygw) fallaba antes de salir (`ParamValidationError`: los metadatos de S3 solo admiten ASCII). El
+  nombre original se guarda ahora codificado en el metadato `original_filename` (`urllib.parse.unquote` lo deshace;
+  nada lo leía). En la demo fallaban las subidas de `p80_proyecto_contecflow` y `p985_ficheros`. El almacén local no
+  estaba afectado.
 
 ## 15-12-2026 — «Del ticket al PR»: solo el proveedor de IA de la propia empresa (aislamiento)
 
