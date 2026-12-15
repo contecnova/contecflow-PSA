@@ -19,6 +19,7 @@ from datetime import date, timedelta
 from sqlalchemy import select, update
 
 from app.db.buscar_texto import termina_en
+from app.db.seed_parts.historia._contexto import hoy_menos_anios
 from app.db.seed_parts.historia._util_b import M, Recuento, festivos_nacionales, ipc, js, utc
 
 ORDEN = 10
@@ -189,7 +190,7 @@ def _sedes(db, ctx, r: Recuento) -> list[dict]:
     Office, CountryEmployerCost = M("offices"), M("country_employer_costs")
     sedes = []
     for nombre, pais, ciudad, tz, anio_rel, pct, peso in SEDES:
-        apertura = ctx.inicio.replace(year=ctx.inicio.year + anio_rel) if anio_rel else ctx.inicio
+        apertura = hoy_menos_anios(ctx.inicio, -anio_rel) if anio_rel else ctx.inicio   # 29-F seguro
         sedes.append({"id": None, "nombre": nombre, "pais": pais, "ciudad": ciudad, "apertura": apertura,
                       "pct": pct, "peso": peso,
                       "fila": {"name": nombre, "country": pais, "city": ciudad, "timezone": tz, "is_active": True,
@@ -244,7 +245,7 @@ class _Plantilla:
         self.ceo: dict = {}
 
     def anio_de(self, rel: int) -> date:
-        return self.ctx.inicio.replace(year=self.ctx.inicio.year + rel)
+        return hoy_menos_anios(self.ctx.inicio, -rel)   # 29-F seguro
 
     def sembrar(self) -> list[dict]:
         self._estructura()
@@ -511,7 +512,8 @@ def _competencias(db, ctx, r: Recuento, personas: list[dict]) -> None:
                 filas_c.append({"user_id": p["id"], "name": nombre, "issuer": emisor,
                                 "cert_id": f"{emisor[:3].upper()}-{rng.randint(100000, 999999)}",
                                 "obtained_at": obtenida,
-                                "expires_at": obtenida.replace(year=obtenida.year + vigencia) if vigencia else None,
+                                # 15-12-2026: una obtención el 29-F + años de vigencia daba «day is out of range» y tumbaba la demo.
+                                "expires_at": hoy_menos_anios(obtenida, -vigencia) if vigencia else None,
                                 "created_at": utc(obtenida)})
     r.insertar(UserSkill, filas_s)
     r.insertar(UserCertification, filas_c)

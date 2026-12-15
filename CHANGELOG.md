@@ -4,6 +4,13 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 15-12-2026 — Demo de 10 años: no falla con fechas del 29 de febrero
+
+- `setup demo` podía romper la historia en `p10_organizacion` («day is out of range for month») cuando una
+  certificación ficticia se obtenía un 29 de febrero y se le sumaban años de vigencia; en cadena fallaba
+  `p30_clientes_proyectos`, que usa lo que registra el primero. Ahora las sumas de años de la siembra pasan al 28 de
+  febrero si el año no es bisiesto. Solo datos ficticios de la demo.
+
 ## 15-12-2026 — «Del ticket al PR»: solo el proveedor de IA de la propia empresa (aislamiento)
 
 - **Seguridad, multitenant.** El agente podía usar el proveedor de IA global de la plataforma (o el del `.env`) cuando
