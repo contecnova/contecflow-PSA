@@ -86,6 +86,11 @@ export const ENTIDADES: Record<string, { icon: ReactNode; color: string }> = {
   supplier_statement: { icon: <Handshake size={14} />, color: 'var(--accent)' },
   // 22-11-2026: cargo interno (chargeback) que excede el presupuesto de la unidad.
   internal_charge: { icon: <Receipt size={14} />, color: 'var(--warning)' },
+  portfolio_gate: { icon: <Flag size={14} />, color: 'var(--purple)' },
+  demand_step: { icon: <ClipboardList size={14} />, color: 'var(--accent)' },
+  bpmn_step: { icon: <GitBranch size={14} />, color: 'var(--purple)' },
+  portal_aprobacion: { icon: <Handshake size={14} />, color: 'var(--accent)' },
+  portal_alerta: { icon: <ShieldAlert size={14} />, color: 'var(--warning)' },
 }
 
 export const ICONO_ENTIDAD_DESCONOCIDA = <Circle size={14} />

@@ -80,8 +80,8 @@ def test_el_tope_de_gasto_se_lee_del_ajuste_de_la_empresa(client, db, admin_toke
     assert punto["done"] is True and punto["measured"] == {"daily_budget_usd": 5.0}
 
 
-def test_la_mfa_va_sin_enlace_porque_no_tiene_pantalla(client, admin_token):
-    assert _punto(_lista(client, admin_token), "mfa")["link"] is None
+def test_la_mfa_enlaza_con_seguridad_de_cuentas_que_es_donde_se_activa(client, admin_token):
+    assert _punto(_lista(client, admin_token), "mfa")["link"] == "/settings/seguridad-cuentas"
 
 
 def test_solo_el_admin(client, pm_token, dev_token):

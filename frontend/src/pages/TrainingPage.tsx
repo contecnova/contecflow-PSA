@@ -15,10 +15,11 @@ import { trainingApi, usersApi } from '../services/api'
 import type { PersonaVisible } from '../services/api'
 import type { Certificacion, Curso, EstadoDeInscripcion } from '../services/api/tipos-personas'
 import { Button, Card, IconButton, Modal, PieDeModal, Spinner, EmptyState, StatusBadge, Table, Tabs, Select, useErroresDeCampo, Input } from '../components/ui'
+import { UserSelect } from '../components/ui/EntitySelect'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, Award, BookOpen, Clock, ExternalLink, GraduationCap, Pencil, Plus, Trash2, Users } from 'lucide-react'
+import { AlertTriangle, Award, BookOpen, Clock, ExternalLink, GraduationCap, Pencil, Plus, Trash2, UserPlus, Users } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -90,6 +91,41 @@ function CourseModal({ course, onClose }: { course?: CourseItem | null; onClose:
   )
 }
 
+function InscripcionModal({ cursos, onClose }: { cursos: CourseItem[]; onClose: () => void }) {
+  const t = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [form, setForm] = useState({ user_id: '', course_id: '', start_date: '' })
+  const campos = useErroresDeCampo()
+  const { mutate, isPending } = useMutation({
+    onMutate: () => campos.limpiar(),
+    mutationFn: () => trainingApi.enroll({ ...form, start_date: form.start_date || null }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['training-enrollments'] })
+      qc.invalidateQueries({ queryKey: ['training-courses'] })
+      toast.success(t('training.inscripcion_hecha'))
+      onClose()
+    },
+    onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
+  })
+  return (
+    <Modal open onClose={onClose} title={t('training.inscribir_en_un_curso')} size="sm">
+      <div className="u-stack-12">
+        <UserSelect label={t('training.persona_req')} value={form.user_id} onChange={id => { campos.limpiar('user_id'); setForm(f => ({ ...f, user_id: id })) }} />
+        <Select error={campos.de('course_id')} label={t('training.curso_req')} placeholder={false} value={form.course_id} onChange={e => { campos.limpiar('course_id'); setForm(f => ({ ...f, course_id: e.target.value })) }}>
+          <option value="">{t('training.seleccionar')}</option>
+          {cursos.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+        </Select>
+        <DateInput error={campos.de('start_date')} label={t('training.inicio')} value={form.start_date} onChange={e => { campos.limpiar('start_date'); setForm(f => ({ ...f, start_date: e.target.value })) }} />
+        <PieDeModal>
+          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button onClick={() => mutate()} disabled={isPending || !form.user_id || !form.course_id} loading={isPending}>{t('training.inscribir')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}
+
 function CertModal({ cert, userId, onClose }: { cert?: CertItem | null; userId?: string | number | null; onClose: () => void }) {
   const idCampo = useId()
   const t = useAppT()
@@ -152,6 +188,8 @@ export default function TrainingPage() {
   const qc = useQueryClient()
   const { user, puede } = useAuth()
   const isAdmin = puede('formacion.gestionar')
+  const inscribe = puede('formacion.responsables')
+  const [inscribiendo, setInscribiendo] = useState(false)
   const [tab, setTab] = useState<'courses' | 'enrollments' | 'certs'>('courses')
   const [showCourseModal, setShowCourseModal] = useState(false)
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null)
@@ -201,6 +239,7 @@ export default function TrainingPage() {
         subtitle={t('training.subtitle')}
         actions={<>
           {tab === 'courses' && isAdmin && <Button icon={<Plus />} onClick={nuevoCurso}>{t('training.new_course')}</Button>}
+          {tab === 'enrollments' && inscribe && <Button icon={<UserPlus />} onClick={() => setInscribiendo(true)}>{t('training.inscribir')}</Button>}
           {tab === 'certs' && <Button icon={<Plus />} onClick={nuevaCert}>{t('training.new_cert')}</Button>}
         </>}
       />
@@ -264,7 +303,8 @@ export default function TrainingPage() {
 
         {tab === 'enrollments' && (
           enrollments.length === 0 ? (
-            <EmptyState icon={<Users />} title={t('training.sin_inscripciones')} description={t('training.sin_inscripciones_desc')} />
+            <EmptyState icon={<Users />} title={t('training.sin_inscripciones')} description={t('training.sin_inscripciones_desc')}
+              action={inscribe ? <Button icon={<UserPlus />} onClick={() => setInscribiendo(true)}>{t('training.inscribir')}</Button> : undefined} />
           ) : (
             <div className="ds-card ds-card--plano">
               <Table
@@ -312,6 +352,7 @@ export default function TrainingPage() {
       </div>
 
       {showCourseModal && <CourseModal course={editingCourse} onClose={() => { setShowCourseModal(false); setEditingCourse(null) }} />}
+      {inscribiendo && <InscripcionModal cursos={courses} onClose={() => setInscribiendo(false)} />}
       {showCertModal && <CertModal cert={editingCert} userId={!isAdmin ? user?.id : null} onClose={() => { setShowCertModal(false); setEditingCert(null) }} />}
     </PageShell>
   )

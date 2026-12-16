@@ -16,6 +16,7 @@ import { CalendarDays, GitPullRequest, List, Package, Pencil, Plus, Snowflake, U
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
 import { changesApi, cmdbApi, sdChangePlanningApi } from '../../services/api'
 import type { CambioItsm, CambioItsmDetalle, EstadoDeCambio } from '../../services/api/tipos-cambios'
 import { CalendarioCambios, Congelaciones, PanelCab, Versiones } from './CambiosPlanificacion'
@@ -120,7 +121,9 @@ function ChangeDetailPanel({
     </div>
   ) : null
 
-  const actions = statusActions[c.status || ''] || []
+  const { puede } = useAuth()
+  const gestiona = puede('sd.administrar')
+  const actions = gestiona ? statusActions[c.status || ''] || [] : []
 
   // D-36 (duplicados, 30-11-2026): `Drawer` del kit (fondo, Esc, foco); antes un panel
   // fijo propio con `role="dialog"` sin trampa de foco ni Esc.
@@ -141,7 +144,7 @@ function ChangeDetailPanel({
           <IconButton ariaLabel={t('changemanagement.cerrar_detalle')} onClick={onClose} data-cierra-dialogo=""><X size={16} aria-hidden /></IconButton>
         </div>
         <div className="chgm-panel__actions">
-          <Button size="sm" variant="secondary" icon={<Pencil />} onClick={onEdit}>{t('changemanagement.editar')}</Button>
+          {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={onEdit}>{t('changemanagement.editar')}</Button>}
           {actions.map(a => (
             <Button size="sm" key={a.label} onClick={() => { onAction(c, a); onClose() }}>{a.label}</Button>
           ))}
@@ -336,6 +339,9 @@ export default function ChangeManagementTab() {
   const [detail, setDetail] = useState<ChangeItem | null>(null)
   const [filterStatus, setFilterStatus] = useState('')
   const ts = useAppT()
+  // Crear, editar y mover un cambio: la misma capacidad que exige el servidor (16-12-2026).
+  const { puede } = useAuth()
+  const gestiona = puede('sd.administrar')
   const [vista, setVista] = useState<'list' | 'calendar' | 'releases' | 'blackouts' | 'cab'>('list')
   const abrir = (id: string) => setDetail({ id } as ChangeItem)
 
@@ -372,7 +378,7 @@ export default function ChangeManagementTab() {
         .catch((e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)))
   }
 
-  const nuevo = <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('changemanagement.nuevo_change_request_2')}</Button>
+  const nuevo = gestiona && <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('changemanagement.nuevo_change_request_2')}</Button>
 
   return (
     <div className="u-stack-16">
@@ -402,13 +408,14 @@ export default function ChangeManagementTab() {
       </div>
 
       {isLoading ? <Spinner /> : changes.length === 0
-        ? <EmptyState icon={<GitPullRequest />} title={t('changemanagement.sin_cambios_registrados')} description={t('changemanagement.sin_cambios_desc')} action={filterStatus ? undefined : nuevo} />
+        ? <EmptyState icon={<GitPullRequest />} title={t('changemanagement.sin_cambios_registrados')} description={t('changemanagement.sin_cambios_desc')} action={filterStatus ? undefined : nuevo || undefined} />
         : <div className="u-scroll-x">
           <TablaSimple claseTabla="u-table">
             <thead><tr className="chgm-head-row"><th aria-sort={ariaSort(changeSort, 'number')} className="u-cell-nowrap"><SortableTH col="number" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.numero')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'title')} className="u-cell-nowrap"><SortableTH col="title" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.titulo_2')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'change_type')} className="u-cell-nowrap"><SortableTH col="change_type" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.tipo')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'risk')} className="u-cell-nowrap"><SortableTH col="risk" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.riesgo')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'status')} className="u-cell-nowrap"><SortableTH col="status" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.estado')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'planned_start')} className="u-cell-nowrap"><SortableTH col="planned_start" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.inicio_planif')}</SortableTH></th><th aria-sort={ariaSort(changeSort, 'owner')} className="u-cell-nowrap"><SortableTH col="owner" sort={changeSort} onSort={setChangeSort}>{t('changemanagement.owner')}</SortableTH></th><th className="chgm-th-plain">{t('changemanagement.acciones')}</th></tr></thead>
             <tbody>
               {sortedChanges.map(c => {
-                const actions = STATUS_ACTIONS[c.status ?? ''] || []
+                // El comité se abre sin permiso de gestión: allí vota quien tiene voto.
+                const actions = (STATUS_ACTIONS[c.status ?? ''] || []).filter(a => gestiona || a.action === 'open')
                 return (
                   <tr key={c.id} className="u-border-b">
                     <td className="chgm-td chgm-td--number">{c.number}</td>
@@ -419,7 +426,7 @@ export default function ChangeManagementTab() {
                     <td className="chgm-td chgm-td--muted-xs">{fmtDateTime(c.planned_start)}</td>
                     <td className="chgm-td chgm-td--owner">{c.owner || '—'}</td>
                     <td className="chgm-td"><div className="chgm-row-actions">
-                      <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(c)}>{t('changemanagement.editar')}</Button>
+                      {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(c)}>{t('changemanagement.editar')}</Button>}
                       {actions.map(a => <Button size="sm" variant="secondary" key={a.label} onClick={() => handleAction(c, a)}>{a.label}</Button>)}
                     </div></td>
                   </tr>

@@ -114,7 +114,8 @@ def test_solo_admin_y_solo_gente_de_su_empresa(client, db, admin_token, pm_token
     assert client.get(URL, params={"user_id": _usuario(db, "pm_test").id, "path": "/api/v1/projects"},
                       headers=auth(pm_token)).status_code == 403
     rutas = client.get(URL + "/routes", headers=auth(admin_token)).json()["data"]
-    assert {"method": "GET", "path": "/api/v1/projects"} in rutas and len(rutas) > 1000
+    assert ("GET", "/api/v1/projects") in {(r["method"], r["path"]) for r in rutas} and len(rutas) > 1000
+    assert all(r["nombre"] for r in rutas)  # la pantalla enseña el nombre, no la dirección
 
 
 @pytest.mark.parametrize("usuario,token", [("dev_test", "dev_token"), ("admin", "admin_token")])

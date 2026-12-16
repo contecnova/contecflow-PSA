@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Sparkles } from 'lucide-react'
-import { Button, Checkbox, GrupoDeOpciones, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, Tabs, TablaSimple, EmptyState } from '../ui'
+import { Avanzado, Button, Checkbox, GrupoDeOpciones, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, Tabs, TablaSimple, EmptyState } from '../ui'
 import { demandaApi, type TipoDeDemanda, type TextoI18n } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -57,10 +57,8 @@ function FormularioDeTipo({ tipo, onClose }: { tipo: TipoDeDemanda | null; onClo
   return (
     <Modal open onClose={onClose} size="lg" title={tipo ? t('demanda.cfg_editar_tipo') : t('demanda.cfg_nuevo_tipo')}>
       <div className="u-stack-16">
-        <Input label={t('demanda.cfg_clave')} required inputClassName="u-mono dem-mono" disabled={!!tipo} value={clave} hint={t('demanda.cfg_clave_tipo_ayuda')}
-          error={clave && !claveValida(clave) ? t('demanda.cfg_clave_invalida') : undefined}
-          onChange={e => setClave(e.target.value)} onBlur={() => { if (!clave && nombres.es) setClave(claveDesdeTexto(nombres.es)) }} />
-        <CamposI18n etiqueta={t('demanda.cfg_nombre')} valor={nombres} requeridoEs onChange={setNombres} />
+        <CamposI18n etiqueta={t('demanda.cfg_nombre')} valor={nombres} requeridoEs
+          onChange={v => { setNombres(v); if (!tipo && clave === claveDesdeTexto(nombres.es ?? '')) setClave(claveDesdeTexto(v.es ?? '')) }} />
         <GrupoDeOpciones tipo="checkbox" forma="fila" leyenda={t('demanda.cfg_canales')} valor={canalesElegidos} onChange={setCanales}
           opciones={opcionesDe(t, 'canal', canales).map(o => ({ valor: o.value, titulo: o.label }))} />
         <Input label={t('demanda.cfg_descripcion')} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
@@ -70,6 +68,10 @@ function FormularioDeTipo({ tipo, onClose }: { tipo: TipoDeDemanda | null; onClo
         <Checkbox label={t('demanda.cfg_permite_independiente')} ayuda={t('demanda.cfg_permite_independiente_ayuda')} disabled={exigeProyecto} checked={independiente && !exigeProyecto} onChange={setIndependiente} />
         <Select label={t('demanda.cfg_flujo')} value={flujo} onChange={e => setFlujo(e.target.value)} options={flujos.map(f => ({ value: f.id, label: `${f.name} (v${f.version})` }))} />
         <Checkbox label={t('demanda.cfg_activo')} checked={activo} onChange={setActivo} />
+        <Avanzado abierto={!!nombres.es?.trim() && !claveValida(clave)}>
+          <Input label={t('demanda.cfg_clave')} required inputClassName="u-mono dem-mono" disabled={!!tipo} value={clave} hint={t('demanda.cfg_clave_tipo_ayuda')}
+            error={clave && !claveValida(clave) ? t('demanda.cfg_clave_invalida') : undefined} onChange={e => setClave(e.target.value)} />
+        </Avanzado>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={guardar.isPending} disabled={falta} onClick={() => guardar.mutate()}>{t('demanda.cfg_guardar')}</Button>
@@ -92,15 +94,14 @@ function TiposDeSolicitud() {
       <p className="plan-muted">{t('demanda.cfg_tipos_ayuda')}</p>
       {isLoading ? <Spinner /> : tipos.length === 0 ? <EmptyState compacto title={t('demanda.cfg_sin_tipos')} /> : (
         <TablaSimple claseTabla="plan-tabla">
-          <thead><tr><th>{t('demanda.cfg_clave')}</th><th>{t('demanda.cfg_nombre')}</th><th>{t('demanda.cfg_canales')}</th><th>{t('demanda.proyecto')}</th><th>{t('demanda.cfg_flujo')}</th><th>{t('demanda.cfg_activo')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
+          <thead><tr><th>{t('demanda.cfg_nombre')}</th><th>{t('demanda.cfg_canales')}</th><th>{t('demanda.proyecto')}</th><th>{t('demanda.cfg_flujo')}</th><th>{t('demanda.cfg_activo')}</th><th><span className="u-sr-only">{t('common.col_acciones')}</span></th></tr></thead>
           <tbody>
             {tipos.map(x => (
               <tr key={x.id}>
-                <td className="u-mono dem-mono">{x.key}</td>
                 <td>{x.name}</td>
                 <td>{x.channels.map(c => etiquetaDe(t, 'canal', c)).join(', ')}</td>
                 <td>{x.requires_project ? t('demanda.cfg_exige_proyecto_corta') : x.allows_standalone ? t('demanda.cfg_proyecto_o_independiente') : t('demanda.cfg_proyecto_opcional')}</td>
-                <td>{x.flow_name ?? (x.flow_id ? x.flow_id : '—')}</td>
+                <td>{x.flow_name ?? '—'}</td>
                 <td><StatusBadge kind={x.is_active ? 'success' : 'neutral'}>{x.is_active ? t('demanda.cfg_si') : t('demanda.cfg_no')}</StatusBadge></td>
                 <td><Button size="sm" variant="subtle" onClick={() => setEditando(x)}>{t('demanda.cfg_editar')}</Button></td>
               </tr>

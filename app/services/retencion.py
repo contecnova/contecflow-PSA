@@ -31,12 +31,42 @@ from app.db.bloqueo_legal import (  # noqa: F401 (API publica de retencion)
 )
 
 
+#: Tabla a la que apunta un campo de bloqueo → tipo de `etiquetas_legibles` (la pantalla elige por nombre y enseña el nombre).
+_TIPO_DE_TABLA = {"users": "user", "clients": "client", "projects": "project", "sd_tickets": "ticket", "documents": "document",
+                  "tasks": "task"}
+
+
+def _tipo_en(entidad: str, campo: str) -> str | None:
+    from sqlalchemy import inspect
+    modelo = TIPOS[entidad].modelo()
+    if campo == "id":
+        return _TIPO_DE_TABLA.get(modelo.__tablename__)
+    columna = inspect(modelo).columns.get(campo)
+    for fk in (columna.foreign_keys if columna is not None else ()):
+        return _TIPO_DE_TABLA.get(fk.target_fullname.split(".")[0])
+    # Columnas sin clave ajena declarada: solo cuando el nombre no deja dudas.
+    if campo.endswith("user_id"):
+        return "user"
+    return {"client_id": "client", "project_id": "project", "ticket_id": "ticket", "document_id": "document"}.get(campo)
+
+
+def tipo_del_campo(entidad: str, campo: str) -> str | None:
+    """A qué apunta `campo` (persona, cliente, proyecto…); None si es texto o si entre varios tipos no coincide."""
+    tipos = {_tipo_en(e, campo) for e, t in TIPOS.items() if campo in t.campos and entidad in ("*", e)}
+    return tipos.pop() if len(tipos) == 1 else None
+
+
 def lista_de_bloqueos(db, org) -> list[dict]:
+    from app.services.etiquetas_legibles import etiquetas
     from app.models.governance import LegalHold
     with _sin_filtro(db):
         filas = db.query(LegalHold).filter(LegalHold.organization_id == org).order_by(LegalHold.created_at.desc()).all()
+    tipos = {h.id: tipo_del_campo(h.entity, h.field) for h in filas}
+    nombres = {t: etiquetas(db, org, t, [h.value for h in filas if tipos[h.id] == t]) for t in set(tipos.values()) if t}
     return [{"id": h.id, "case_reference": h.case_reference, "reason": h.reason, "entity": h.entity,
-             "field": h.field, "value": h.value, "is_active": h.is_active, "created_at": h.created_at,
+             "field": h.field, "value": h.value,
+             # 16-12-2026: el nombre de lo bloqueado; la pantalla enseñaba el identificador.
+             "value_label": nombres.get(tipos[h.id], {}).get(h.value), "is_active": h.is_active, "created_at": h.created_at,
              "released_at": h.released_at} for h in filas]
 
 
@@ -103,6 +133,7 @@ def politicas(db, org) -> list[dict]:
     for clave, tipo in TIPOS.items():
         p = filas.get(clave)
         salida.append({"entity": clave, "hold_fields": list(tipo.campos),
+                       "hold_field_types": {c: t for c in tipo.campos if (t := _tipo_en(clave, c))},
                        "keep_days": p.keep_days if p else None, "is_active": bool(p and p.is_active),
                        "last_run_at": p.last_run_at.isoformat() if p and p.last_run_at else None,
                        "last_deleted": p.last_deleted if p else None})

@@ -1,0 +1,3 @@
+.portal-ayuda { max-width: 1320px; margin: 0 auto; padding: var(--space-6); }
+
+@media print { .portal-ayuda > a { display: none; } }

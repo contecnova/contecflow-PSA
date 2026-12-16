@@ -15,6 +15,7 @@ import { useEffect, useMemo, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertOctagon, AlertTriangle, Pencil, Plus, Route, Ticket, Trash2, X } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
 import { sdRoutingApi, sdGroupsApi, sdSlaPoliciesApi, ticketsApi } from '../../services/api'
 import type { SdIncidenteMayor, SdReglaDeEnrutado, SdTicket } from '../../services/api/tipos-sd'
 import type { AxiosResponse } from 'axios'
@@ -210,7 +211,8 @@ export function MajorIncidents() {
 
   const activeMis = mis.filter(m => m.status === 'active')
   const { sort: miSort, setSort: setMiSort, sortedData: sortedMis } = useSort<MI>(mis, 'declared_at', 'desc')
-  const declarar = <Button icon={<Plus />} onClick={() => setShowDeclare(true)}>{t('service_desk.mi_declare_btn')}</Button>
+  const { puede } = useAuth()
+  const declarar = puede('sd.gestionar') ? <Button icon={<Plus />} onClick={() => setShowDeclare(true)}>{t('service_desk.mi_declare_btn')}</Button> : undefined
 
   return (
     <div className="u-stack-16">

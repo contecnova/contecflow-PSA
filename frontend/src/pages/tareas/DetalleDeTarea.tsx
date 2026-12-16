@@ -359,7 +359,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
         <div className="ui-rejilla-campos">
 
           {/* Título */}
-          <Input className="ui-rejilla-campos__ancho" error={campos.de('title')} label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />
+          <Input className="ui-rejilla-campos__ancho" error={campos.de('title')} required label={t('tasks.task_title')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} />
 
           {/* Estado + Prioridad */}
           <Select error={campos.de('status')} label={t('common.status')} placeholder={false} id={`${idCampo}-2`} value={form.status} onChange={set('status')}>

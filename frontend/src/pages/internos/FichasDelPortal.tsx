@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
-import { Drawer, EmptyState, EstadoDeError, IconButton, LoadBar, Spinner } from '../../components/ui'
+import { Drawer, EmptyState, EstadoDeError, IconButton, LoadBar, Pulsable, Spinner } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { portalInternoApi } from '../../services/api/clientesInternos'
 import type { Peticion } from '../../services/api/clientesInternos'
@@ -108,7 +108,7 @@ function FichaProyecto({ cid, id, onClose, onAbrir }: { cid: string; id: string;
               <ul className="int-ficha__lista">
                 {p.uat.map(s => (
                   <li key={s.id}>
-                    <button type="button" className="int-ficha__fila int-ficha__fila--boton" onClick={() => onAbrir({ tipo: 'uat', id: s.id })}
+                    <Pulsable className="int-ficha__fila int-ficha__fila--boton" onClick={() => onAbrir({ tipo: 'uat', id: s.id })}
                       aria-label={t('internos.ficha_abrir', { nombre: s.title })}>
                       <div className="u-min0 u-flex1">
                         <div className="int-item__titulo">{s.code ? `${s.code} · ${s.title}` : s.title}</div>
@@ -116,7 +116,7 @@ function FichaProyecto({ cid, id, onClose, onAbrir }: { cid: string; id: string;
                       </div>
                       <StatusBadge kind="neutral" caps={false}>{estado(s.status)}</StatusBadge>
                       {s.signed && <StatusBadge kind="success" caps={false}>{t('internos.firmada')}</StatusBadge>}
-                    </button>
+                    </Pulsable>
                   </li>
                 ))}
               </ul>
@@ -167,7 +167,7 @@ function FichaUat({ id, onClose }: { id: string; onClose: () => void }) {
             {!s.cases.length ? <p className="int-nota">{t('internos.ficha_sin_casos')}</p> : (
               <ul className="int-ficha__lista">
                 {s.cases.map(c => (
-                  <li key={c.id} className="int-ficha__caso">
+                  <li key={c.id} className="ds-card ds-card--compacto int-ficha__caso">
                     <div className="int-ficha__fila">
                       <div className="int-item__titulo u-flex1">{c.title}</div>
                       <StatusBadge kind={TONO_CASO[c.status] || 'neutral'} caps={false}>{estado(c.status)}</StatusBadge>
@@ -228,7 +228,7 @@ function FichaTicket({ cid, id, onClose }: { cid: string; id: string; onClose: (
             {!k.comments.length ? <p className="int-nota">{t('internos.ficha_sin_comentarios')}</p> : (
               <ul className="int-ficha__lista">
                 {k.comments.map(c => (
-                  <li key={c.id} className="int-ficha__caso">
+                  <li key={c.id} className="ds-card ds-card--compacto int-ficha__caso">
                     <div className="int-ficha__fila">
                       <span className="int-item__titulo u-flex1">{c.author_name || '—'}</span>
                       {c.is_solution && <StatusBadge kind="success" caps={false}>{t('internos.ficha_solucion')}</StatusBadge>}

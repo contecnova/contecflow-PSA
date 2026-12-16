@@ -120,7 +120,8 @@ function Contenido({ f, onDecidido }: { f: FichaDeSolicitud; onDecidido: () => v
           <strong>{t('approvals.ficha.tu_turno')}</strong>
           <Textarea id={idNota} label={t('approvals.ficha.nota')} rows={2} value={nota} onChange={e => setNota(e.target.value)} />
           <div className="apv-solicitud__botones">
-            <Button size="sm" variant="secondary" icon={<X />} disabled={decidir.isPending} onClick={() => decidir.mutate('rejected')}>
+            <Button size="sm" variant="secondary" icon={<X />} disabled={decidir.isPending || !nota.trim()}
+              title={nota.trim() ? undefined : t('approvals.motivo_del_rechazo')} onClick={() => decidir.mutate('rejected')}>
               {t('approvals.reject_action')}
             </Button>
             <Button size="sm" icon={<Check />} loading={decidir.isPending} onClick={() => decidir.mutate('approved')}>

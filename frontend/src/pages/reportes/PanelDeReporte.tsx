@@ -2,7 +2,7 @@
  * Panel de construcción/consulta de un informe de métrica.
  * Troceado de ReportsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
-import { useState, useMemo, useId, type CSSProperties } from 'react'
+import { useEffect, useState, useMemo, useId, type CSSProperties } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi } from '../../services/api'
@@ -26,31 +26,39 @@ import {
   IconoCategoria,
   type MetricResult,
   PALETTE,
+  periodoGuardado,
   type ReportConfig,
 } from './compartido'
 import { ChartRenderer, SummaryBar, TablaDeMetrica } from './graficos'
 import { aCsvDeObjetos, descargarCsv } from '../../utils/csv'
 
 // ── Report panel ──────────────────────────────────────────────────────────────
-export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMetric?: string; initialChart?: string; onSave?: (config: ReportConfig) => void }) {
+export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null; onSave?: (config: ReportConfig) => void }) {
   const fmtMoneda = useFormatoMoneda()
   const idCampo = useId()
   const traducir = useAppT()
   const narrow = useMediaQuery('(max-width: 900px)')
 
   const toast = useToast()
-  const [metric, setMetric] = useState(initialMetric || '')
-  const [chartType, setChartType] = useState(initialChart || 'bar')
+  const [metric, setMetric] = useState(inicial?.metric || '')
+  const [chartType, setChartType] = useState(inicial?.chartType || 'bar')
   // Periodo libre (16-11-2026): antes «desde/hasta» propios con accesos de
   // 7/30 días, 3/6 meses y 1 año. Las métricas agrupan por su cuenta (día,
   // semana o mes de calendario): sin hora y sin elegir agrupación.
   const periodo = usePeriodo({ defecto: '90d', granularidades: SIN_HORA })
-  const [projectId, setProjectId] = useState('')
-  const [userId, setUserId] = useState('')
-  const [department, setDepartment] = useState('')
-  const [topN, setTopN] = useState(20)
-  const [color, setColor] = useState<string>(PALETTE[0])
-  const [reportName, setReportName] = useState('')
+  const [projectId, setProjectId] = useState(inicial?.projectId || '')
+  const [userId, setUserId] = useState(inicial?.userId || '')
+  const [department, setDepartment] = useState(inicial?.department || '')
+  const [topN, setTopN] = useState(inicial?.topN || 20)
+  const [color, setColor] = useState<string>(inicial?.color || PALETTE[0])
+  const [reportName, setReportName] = useState(inicial?.name || '')
+
+  // «Editar» un informe guardado recupera también su periodo (vive en la URL). El panel se monta de nuevo con cada informe.
+  useEffect(() => {
+    const guardado = periodoGuardado(inicial)
+    if (guardado) periodo.cambiar(guardado)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const { data: catalogue } = useQuery<Catalogue>({ queryKey: ['analytics-catalogue'], queryFn: () => analyticsApi.catalogue().then(r => r.data) })
   const { data: filters } = useQuery<FilterOptions>({ queryKey: ['analytics-filters'], queryFn: () => analyticsApi.filterOptions().then(r => r.data) })
@@ -206,7 +214,7 @@ export function ReportPanel({ initialMetric, initialChart, onSave }: { initialMe
               {onSave && (
                 <div className="rep-row-11">
                   <Input inputClassName="rep-input-2" aria-label={traducir('reports.report_name')} value={reportName} onChange={e => setReportName(e.target.value)} placeholder={traducir('reports.report_name')} />
-                  <Button size="sm" icon={<Save />} onClick={() => onSave({ name: reportName || etiquetaMetrica(traducir, metric, result.meta?.label), metric, chartType, color, dateFrom: periodo.fechas.desde, dateTo: periodo.fechas.hasta, projectId, userId, department, topN })} disabled={!metric}>{traducir('reportes_ui.guardar')}</Button>
+                  <Button size="sm" icon={<Save />} onClick={() => onSave({ name: reportName || etiquetaMetrica(traducir, metric, result.meta?.label), metric, chartType, color, dateFrom: periodo.fechas.desde, dateTo: periodo.fechas.hasta, periodo: periodo.valor, projectId, userId, department, topN })} disabled={!metric}>{traducir('reportes_ui.guardar')}</Button>
                 </div>
               )}
               <Button size="sm" variant="secondary" icon={<Download />} onClick={() => {

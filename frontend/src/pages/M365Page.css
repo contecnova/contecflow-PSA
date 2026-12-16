@@ -142,10 +142,3 @@
   color: var(--text-2);
   overflow-wrap: anywhere;
 }
-.m365-codigo {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  overflow-x: auto;
-}

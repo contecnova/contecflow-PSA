@@ -215,14 +215,16 @@ def _informe(db, org: str, codigo: str):
 
 def generar(db, org: str, client_id: str, periodo: str, user_id: Optional[str] = None, *,
             confirmar: bool = True):
-    """Crea (o rehace, si sigue en borrador) el informe del mes del cliente."""
+    """Crea (o rehace, si está en borrador o retirado: vuelve a borrador) el informe del mes del cliente."""
     from app.models.portal_valor import InformeEjecutivo as I
     from app.services.audit import audit_log
     from app.services.formato_regional import idioma_de_salida
     inf = db.query(I).filter(I.organization_id == org, I.client_id == client_id, I.periodo == periodo).first()
-    if inf is not None and inf.estado != "borrador":
+    if inf is not None and inf.estado == "publicado":
         raise error(409, "portal_informe_ya_publicado")
-    if inf is None:
+    if inf is not None:
+        inf.estado = "borrador"
+    else:
         inf = I(organization_id=org, client_id=client_id, periodo=periodo,
                 codigo=comun.codigo_nuevo(db, "portal_informe", org))
         db.add(inf)

@@ -19,7 +19,7 @@ export const collabApi = {
   listTeams:       () => api.get(`${root}/teams`).then(unwrapList),
 
   // Channels
-  listChannels:    (team_id: PathId) => api.get(`${root}/channels`, { params: { team_id } }).then(unwrapList),
+  listChannels:    (team_id?: PathId) => api.get(`${root}/channels`, { params: { team_id } }).then(unwrapList),
   createChannel:   (d: Record<string, unknown>) => api.post(`${root}/channels`, d).then(r => r.data),
   listChannelMembers: (id: PathId) => api.get(`${root}/channels/${id}/members`).then(unwrapList),
 

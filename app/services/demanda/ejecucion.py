@@ -201,6 +201,7 @@ ACCIONES = {"create_project": _crear_proyecto, "create_change_request": _crear_c
             "create_itsm_change": _crear_cambio_itsm, "executive_summary": _resumen, "create_purchase": _compra}
 MODO_A_ACCION = {"backlog": "create_change_request", "new_project": "create_project",
                  "portfolio": "create_portfolio_proposal"}
+ACCION_A_MODO = {accion: modo for modo, accion in MODO_A_ACCION.items()}
 
 
 def _anotar(req, accion: str, ok: bool, ident: Optional[str] = None, motivo: Optional[str] = None) -> None:
@@ -219,6 +220,8 @@ def acciones_al_cerrar(db: Session, req, actor: Actor, estado: str) -> None:
             with db.begin_nested():
                 ident = ACCIONES[a["action"]](db, req, actor, a.get("params") or {})
             _anotar(req, a["action"], True, ident)
+            # PENDIENTE 82: si el cierre ya lo ha llevado a cartera, a proyecto o a cambio, «Ejecutar» no lo repite.
+            req.result_kind = req.result_kind or ACCION_A_MODO.get(a["action"])
             registrar(db, req, actor, "action", estado_previo=req.status,
                       datos={"action": a["action"], "id": ident})
         except Exception as exc:

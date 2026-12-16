@@ -9,11 +9,14 @@
 import { Children, isValidElement, lazy } from 'react'
 import type { ComponentType, LazyExoticComponent, ReactNode } from 'react'
 
+// Como `React.lazy`: admite pantallas con cualquier forma de props, y con `unknown` no casaría ninguna.
+/* eslint-disable @typescript-eslint/no-explicit-any */
 type Cargador<T extends ComponentType<any>> = () => Promise<{ default: T }>
 
 export type PantallaPerezosa<T extends ComponentType<any>> = LazyExoticComponent<T> & { precargar: () => void }
 
 export function pantallaPerezosa<T extends ComponentType<any>>(cargar: Cargador<T>): PantallaPerezosa<T> {
+  /* eslint-enable @typescript-eslint/no-explicit-any */
   let promesa: Promise<{ default: T }> | null = null
   const una = () => {
     // Si falla (red), se olvida para que el siguiente intento (el de React.lazy) lo reintente.

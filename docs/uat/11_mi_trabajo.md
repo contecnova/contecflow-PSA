@@ -799,7 +799,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Ruta:** `/timesheets` · **Rol:** employee (luis.vega) · **Tipo:** funcional
 - **Precondición:** Luis tiene imputaciones esta semana.
 - **Pasos:**
-  1. Abrir la pestaña «Semana» («Timesheets»), pestaña «Mis timesheets».
+  1. Abrir la pestaña «Semana», pestaña «Mis hojas de horas».
   2. Pulsar «Ver líneas» de una semana y revisar la ventana «Semana {n}».
   3. Pulsar «Enviar».
 - **Esperado:**
@@ -809,7 +809,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-MIT-066 · Filtrar mis timesheets
+### UAT-MIT-066 · Filtrar mis hojas de horas
 - **Ruta:** `/timesheets` · **Rol:** employee (luis.vega) · **Tipo:** funcional
 - **Precondición:** Varias semanas.
 - **Pasos:**
@@ -817,8 +817,8 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   2. Elegir «Estado: todos» → un estado y rellenar «Semana desde» y «Semana hasta».
   3. Pulsar «Limpiar».
 - **Esperado:**
-  - La lista se filtra; sin coincidencias se lee «No hay timesheets que coincidan con los filtros».
-  - Sin partes se lee «Sin timesheets» y «Aún no has generado ningún parte semanal».
+  - La lista se filtra; sin coincidencias se lee «No hay hojas de horas que coincidan con los filtros».
+  - Sin partes se lee «Sin hojas de horas» y «Aún no has generado ninguna hoja de horas semanal».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-067 · Editar y eliminar una línea del parte
@@ -862,16 +862,16 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   1. Abrir «Equipo» y buscar con «Buscar equipo».
   2. Filtrar con «Equipo desde» y «Equipo hasta» y ordenar por las columnas Persona, Semana, Total, Fact., Coste y Estado.
 - **Esperado:**
-  - Se listan los partes de todo el equipo; sin ninguno se lee «Sin timesheets de equipo» y «Todavía no hay partes semanales del equipo».
+  - Se listan los partes de todo el equipo; sin ninguno se lee «Sin hojas de horas del equipo» y «Todavía no hay hojas de horas semanales del equipo».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-071 · El empleado no ve pendientes ni equipo
 - **Ruta:** `/timesheets` · **Rol:** employee (luis.vega) · **Tipo:** seguridad
 - **Precondición:** Sesión como `luis.vega`.
 - **Pasos:**
-  1. Abrir «Timesheets» y mirar las pestañas.
+  1. Abrir «Semana» y mirar las pestañas.
 - **Esperado:**
-  - Solo existe «Mis timesheets»; las rutas de equipo y pendientes responden 403 si se piden a mano.
+  - Solo existe «Mis hojas de horas»; las rutas de equipo y pendientes responden 403 si se piden a mano.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-072 · Un responsable no aprueba su propio parte
@@ -1282,7 +1282,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Ruta:** `/notebook` · **Rol:** admin (usuario `admin`, superadmin) · **Tipo:** seguridad
 - **Precondición:** Bloqueo legal activo o solicitud RGPD en curso sobre una persona. Ajustes → Mi cuaderno.
 - **Pasos:**
-  1. Abrir «Acceso excepcional», elegir «Persona», indicar el bloqueo o solicitud y la «Justificación», elegir «Formato» y pulsar «Descargar con acceso excepcional».
+  1. Abrir «Acceso excepcional», elegir «Persona», elegir de la lista uno de sus bloqueos legales (por la referencia del caso) o de sus solicitudes en curso, escribir la «Justificación», elegir «Formato» y pulsar «Descargar con acceso excepcional».
   2. Confirmar «Este acceso queda auditado a tu nombre con el motivo. ¿Continuar?».
 - **Esperado:**
   - Se descarga el cuaderno y aparece «Descargado y auditado»; sin bloqueo o solicitud válidos se rechaza.
@@ -1528,8 +1528,9 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   1. Elegir «Mes» y pulsar «Preparar borrador».
   2. Revisar y corregir «Texto del informe».
   3. Pulsar «Vista previa (PDF)» y después «Publicar».
-  4. Pulsar «Retirar».
+  4. Pulsar «Preparar borrador» del mismo mes con el informe publicado; después «Retirar» y otra vez «Preparar borrador».
 - **Esperado:**
+  - Publicado no se puede rehacer («retíralo antes de rehacerlo»); retirado, vuelve a borrador con el mismo código y las cifras al día.
   - El borrador sale «Redactado con: {motor}»; el texto solo se corrige en borrador.
   - Al publicar se lee «Publicado en el portal; el correo sale a la hora programada» y consta «Enviado a {n} personas»; al retirar, «Retirado del portal».
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
@@ -2391,7 +2392,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   3. Pulsar «Exportar Excel».
 - **Esperado:**
   - La lista se filtra y ordena; sin coincidencias se lee «Ningún gasto coincide con los filtros aplicados.»; sin gastos «Sin gastos» y «Crea tu primer gasto para empezar a registrarlos.».
-  - El Excel descargado respeta los gastos propios y nunca incluye identificadores internos.
+  - El Excel de Luis trae solo sus gastos; el de dirección, jefes de proyecto, jefes de equipo y RRHH, los de toda la empresa. Nunca incluye identificadores internos.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-211 · Aprobar y rechazar gastos pendientes
@@ -2490,8 +2491,10 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Precondición:** Una solicitud pendiente.
 - **Pasos:**
   1. Pulsar «Aprobar» en una (con comentario si lo pide).
-  2. Pulsar «Rechazar» en otra, indicando el motivo.
+  2. Pulsar «Rechazar» en otra desde la lista, sin escribir nada, y luego escribiendo el motivo.
+  3. Abrir la ficha de otra y mirar «Rechazar» con la nota vacía.
 - **Esperado:**
+  - Rechazar pide el motivo y no deja seguir sin él; en la ficha, «Rechazar» está apagado hasta que hay nota. Quien la pidió lee el motivo.
   - Aparece «Decisión registrada»; la entidad (gasto, parte, ausencia) cambia de estado y la persona solicitante es avisada.
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -2822,6 +2825,20 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   - Cada control cambia de estado a la vista de la otra persona; el chat y los participantes son los de la llamada.
   - Solo se ven nombres de personas: ni el identificador de la sala ni el nombre del servidor.
   - Salir deja la llamada en marcha; terminarla la cierra para todos. Sin servidor configurado se avisa con claridad.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-256 · La otra persona se entera de la llamada y entra
+- **Ruta:** `/chat` · **Rol:** employee (luis.vega) y pm (ana.torres) · **Tipo:** funcional · usabilidad
+- **Precondición:** Una conversación entre los dos; repetir en un canal.
+- **Pasos:**
+  1. Como Ana, pulsar «Videollamada» (y en otra prueba escribir `/meet`).
+  2. Como Luis, mirar la campana y la conversación y pulsar «Unirse».
+  3. Terminar la llamada y volver a mirar la conversación; abrir otra vez el aviso.
+  4. Silenciar la conversación como Luis y repetir.
+- **Esperado:**
+  - A Luis le llega «Ana Torres te llama por vídeo» (o «te llama», si es de voz), que abre la llamada; en la conversación sale «Llamada iniciada» con «Unirse», sin nombres de sala ni identificadores.
+  - Al terminar, el mensaje pasa a «Llamada terminada» sin botón, y el aviso antiguo dice que la llamada ya ha terminado.
+  - Con la conversación silenciada no hay aviso, pero sí el mensaje. En conversaciones con clientes no sale el mensaje: el cliente tiene su propio aviso de llamada.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-251 · Videollamada ajena

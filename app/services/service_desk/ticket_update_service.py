@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session
 
-from app.models.service_desk._enums import ESTADOS_DE_TICKET_RESUELTOS
+from app.models.service_desk._enums import ESTADOS_DE_TICKET_EN_ESPERA, ESTADOS_DE_TICKET_RESUELTOS
 from app.models.service_desk import Ticket
 from app.schemas.service_desk import TicketUpdateIn
 from app.services.service_desk.status_compat import normalize_ticket_status
@@ -296,6 +296,20 @@ def cambiar_estado_por_automatismo(db: Session, ticket: Ticket, estado: str, *, 
         from app.services.service_desk.semantic_feedback_service import registrar_cierre_semantico
         registrar_cierre_semantico(db, ticket)
     return True
+
+
+def reactivar_por_respuesta_del_cliente(db: Session, ticket: Ticket) -> bool:
+    """El cliente contesta, por el canal que sea: lo que esperaba vuelve a curso (y corre el SLA) y lo resuelto se
+    reabre si la empresa lo tiene así (`SD_REOPEN_ON_REPLY`). 16-12-2026: por correo reabría y desde el portal no;
+    ahora es la misma regla para los dos, con su historial y su auditoría."""
+    from app.services import settings_service as _ss
+
+    estado = _norm_enum(ticket.status)
+    if estado not in ESTADOS_DE_TICKET_EN_ESPERA and not (
+            estado == "resolved"
+            and _ss.get_runtime_bool(db, "SD_REOPEN_ON_REPLY", ticket.organization_id)):
+        return False
+    return cambiar_estado_por_automatismo(db, ticket, "in_progress", origen="respuesta_del_cliente")
 
 
 def _exigir_contrato_uc(db: Session, contrato_id: str, org_id) -> None:

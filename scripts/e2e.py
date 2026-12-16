@@ -206,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
                 "--screenshot", "only-on-failure", "--output", str(resultados / "capturas"), *resto]
         if a.capturas:
             env_pytest["E2E_CAPTURAS"] = "1"
-            args += ["-k", "manual"]
+            args += [] if "-k" in resto else ["-k", "manual"]
         if a.ver:
             args += ["--headed", "--slowmo", "300"]
         _log("pytest " + " ".join(args[2:]))

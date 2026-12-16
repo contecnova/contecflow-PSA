@@ -13,7 +13,7 @@ import { extractErr, fmtDateTime, localeActivo } from '../utils/helpers'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { ArrowRight, Bookmark, Check, Eye, GitBranch, History, MessageSquare, Plus, RefreshCw, Search, Shield, ShieldCheck, Tags, X } from 'lucide-react'
-import { Buscador, Button, EmptyState, EstadoDeError, IconButton, KpiCard, SelectorDePeriodo, Select, Checkbox, Input, Textarea } from '../components/ui'
+import { Buscador, Button, EmptyState, EstadoDeError, IconButton, KpiCard, SelectorDePeriodo, Select, Checkbox, Input, Textarea, UserSelect } from '../components/ui'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
@@ -228,8 +228,7 @@ export default function DataGovernancePage(): JSX.Element {
               <div className="dg-card__head">
                 <h3 className="dg-card__title">{t('datagovernance.auditoria_de_accesos')}</h3>
                 <div className="u-row-center-6">
-                  <Buscador aria-label={t('datagovernance.filtrar_por_user_id')} value={govAuditUserFilter} onChange={setGovAuditUserFilter} placeholder={t('datagovernance.filtrar_por_user_id')}
-                    inputClassName="dg-input dg-input--filter" />
+                  <UserSelect ariaLabel={t('datagovernance.filtrar_por_user_id')} value={govAuditUserFilter} onChange={id => setGovAuditUserFilter(id)} placeholder={t('datagovernance.filtrar_por_user_id')} />
                   <Button size="sm" variant="secondary" icon={<Search />} onClick={() => setGovAuditTick(x => x + 1)}>{t('datagovernance.filtrar')}</Button>
                 </div>
               </div>

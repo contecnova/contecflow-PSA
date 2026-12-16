@@ -265,21 +265,22 @@ def generate_narrative(
 def _fallback_narrative(kpis: dict, lang: str, simbolo: str) -> str:
     """Simple template fallback when LLM is unavailable (KPI del catálogo; None = sin datos)."""
     from app.services.formato_regional import formatear_importe
-    projects = int(_to_number(kpis.get("active_projects"), 0))
-    hours = round(_to_number(kpis.get("hours_mtd"), 0.0), 1)
-    billable = round(_to_number(kpis.get("billability_pct"), 0.0), 1)
-    pipeline = round(_to_number(kpis.get("pipeline_weighted"), 0.0), 0)
-    tickets = int(_to_number(kpis.get("open_tickets"), 0))
-    margen = kpis.get("avg_margin_pct")
-    oportunidades = kpis.get("open_opps")
-    riesgo = kpis.get("high_risk_projects")
+
+    def entero(v): return int(_to_number(v))
+    def decimal(v): return formatear_importe(_to_number(v), "", decimales=1, idioma=lang).strip()
 
     # 30-11-2026: del catálogo en es/en/zh (antes castellano o inglés fijos, sin chino).
     from app.services.textos_de_salida import texto
-    extra = "".join([
-        texto("bi.narrativa.margen", lang, margen=round(_to_number(margen), 1)) if margen is not None else "",
-        texto("bi.narrativa.oportunidades", lang, n=int(_to_number(oportunidades))) if oportunidades is not None else "",
-        texto("bi.narrativa.riesgo", lang, n=int(_to_number(riesgo))) if riesgo is not None else "",
-    ])
-    return texto("bi.narrativa.resumen", lang, proyectos=projects, horas=hours, facturable=billable,
-                 pipeline=formatear_importe(pipeline, simbolo, idioma=lang), tickets=tickets, extra=extra)
+    # 16-12-2026: solo se cuenta lo que tiene dato. Una métrica sin certificar salía como «0 proyectos en curso».
+    frases = [texto(f"bi.narrativa.{clave}", lang, **{variable: valor(kpis[kpi])}) for kpi, clave, variable, valor in (
+        ("active_projects", "proyectos", "n", entero),
+        ("hours_mtd", "horas", "horas", decimal),
+        ("billability_pct", "facturable", "facturable", decimal),
+        ("pipeline_weighted", "pipeline", "pipeline",
+         lambda v: formatear_importe(round(_to_number(v), 0), simbolo, idioma=lang)),
+        ("open_tickets", "tickets", "n", entero),
+        ("avg_margin_pct", "margen", "margen", decimal),
+        ("open_opps", "oportunidades", "n", entero),
+        ("high_risk_projects", "riesgo", "n", entero),
+    ) if kpis.get(kpi) is not None]
+    return texto("bi.narrativa.cabecera", lang) + ("".join(frases).strip() or texto("bi.narrativa.sin_datos", lang))

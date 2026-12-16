@@ -11,7 +11,7 @@
  *   <UserSelect   value={form.user_id}   onChange={(id, user)   => setForm(...)} />
  *   <ProjectSelect value={form.project_id} onChange={(id, proj) => setForm(...)} />
  */
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Client, Contract, Epic, Sprint } from '../../services/api/tipos'
@@ -28,6 +28,8 @@ import { useTextoUi } from './useTextoUi'
 import { textoMarcaExterno } from './MarcaExterno'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { STALE_DEFAULT_MS, STALE_REFERENCE_DATA_MS } from '../../constants/timings'
+import { documentosApi } from '../../services/api/documentosGestor'
+import { Buscador } from './index'
 
 // ── Shared entity shapes ─────────────────────────────────────────────────────
 // Solo los campos que leen estos selectores (cada página pasa su propio tipo de dominio).
@@ -619,5 +621,40 @@ export function SubcontractorSelect({ value = '', onChange, placeholder, require
       <option value="">{isLoading ? t('uikit.cargando') : textoVacio}</option>
       {subs.map((s) => <option key={s.id} value={s.id}>{s.name || s.company}</option>)}
     </select>
+  )
+}
+
+// ── DocumentoSelect ───────────────────────────────────────────────────────────
+// Los documentos que la persona puede ver (`GET /documents` ya filtra por permisos): puede haber miles, así que se
+// buscan por el título en el servidor en lugar de cargarlos todos.
+export interface DocumentoSelectProps {
+  value?: string
+  onChange: (id: string) => void
+  label?: ReactNode
+  hint?: ReactNode
+}
+
+export function DocumentoSelect({ value = '', onChange, label, hint }: DocumentoSelectProps) {
+  const t = useTextoUi()
+  const id = useId()
+  const [texto, setTexto] = useState('')
+  const [elegido, setElegido] = useState<{ id: string; title: string } | null>(null)
+  const { data: documentos = [], isLoading } = useQuery({
+    queryKey: ['documentos', 'selector', texto.trim()],
+    queryFn: () => documentosApi.lista({ page_size: 50, search: texto.trim() || undefined }),
+    staleTime: STALE_DEFAULT_MS,
+  })
+  // El elegido no desaparece de la lista al buscar otra cosa.
+  const opciones = elegido && elegido.id === value && !documentos.some(d => d.id === value) ? [elegido, ...documentos] : documentos
+  return (
+    <ConEtiqueta label={label} id={id}>
+      <Buscador value={texto} onChange={setTexto} retardo={300} placeholder={t('uikit.buscar_document')} aria-label={t('uikit.buscar_document')} />
+      <select id={id} aria-label={label ? undefined : t('uikit.sel_document')} value={value} disabled={isLoading} className="ui-entity-select"
+        onChange={e => { const d = opciones.find(x => x.id === e.target.value); setElegido(d ? { id: d.id, title: d.title } : null); onChange(e.target.value) }}>
+        <option value="">{isLoading ? t('uikit.cargando') : t('uikit.sel_document')}</option>
+        {opciones.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
+      </select>
+      {hint && <div className="u-hint">{hint}</div>}
+    </ConEtiqueta>
   )
 }

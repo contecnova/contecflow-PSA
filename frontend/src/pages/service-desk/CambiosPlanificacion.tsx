@@ -126,7 +126,9 @@ export function Congelaciones() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const borrar = useMutation({ mutationFn: (id: string) => sdChangePlanningApi.deleteBlackout(id), onSuccess: refrescar })
-  const nueva = <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_blackout_new')}</Button>
+  const { puede } = useAuth()
+  const gestiona = puede('sd.gestionar')
+  const nueva = gestiona ? <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_blackout_new')}</Button> : undefined
   return (
     <div className="u-stack-14">
       <div className="cambplan-row-1">
@@ -139,8 +141,10 @@ export function Congelaciones() {
             <div className="cambplan-row-5" key={b.id}>
               <strong className="cambplan-box-6">{b.name}</strong>
               <span className="u-text2-sm">{fecha(b.start_at)} → {fecha(b.end_at)}</span>
-              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(b)}>{t('common.edit')}</Button>
-              <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(b.id), danger: true })}>{t('common.delete')}</Button>
+              {gestiona && <>
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(b)}>{t('common.edit')}</Button>
+                <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(b.id), danger: true })}>{t('common.delete')}</Button>
+              </>}
             </div>
           ))}
         </div>
@@ -194,18 +198,22 @@ export function Versiones({ onOpen }: { onOpen: (id: string) => void }) {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const borrar = useMutation({ mutationFn: (id: string) => sdChangePlanningApi.deleteRelease(id), onSuccess: refrescar })
-  const nueva = <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_release_new')}</Button>
+  const { puede } = useAuth()
+  const gestiona = puede('sd.gestionar')
+  const nueva = gestiona ? <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_release_new')}</Button> : undefined
   return (
     <div className="u-stack-14">
-      {filas.length > 0 && <div className="u-row-end">{nueva}</div>}
+      {nueva && filas.length > 0 && <div className="u-row-end">{nueva}</div>}
       {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Package />} title={t('sd_cfg.chg_release_empty')} description={t('changemanagement.versiones_vacio_desc')} action={nueva} /> : filas.map(r => (
         <div key={r.id} className="ds-card ds-card--compacto cambplan-stack-1">
           <div className="cambplan-row-2">
             <strong className="cambplan-version-nombre">{r.name}{r.version ? ` · ${r.version}` : ''}</strong>
             <StatusBadge kind={KIND_VERSION[r.status] ?? 'neutral'} caps={false}>{t(`sd_cfg.chg_rel_${r.status}`)}</StatusBadge>
             <span className="u-text2-sm">{fmtDateTime(r.planned_date)}</span>
-            <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(r)}>{t('common.edit')}</Button>
-            <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(r.id), danger: true })}>{t('common.delete')}</Button>
+            {gestiona && <>
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(r)}>{t('common.edit')}</Button>
+              <Button size="sm" variant="danger" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(r.id), danger: true })}>{t('common.delete')}</Button>
+            </>}
           </div>
           <div className="u-wrap-6">
             {(r.changes ?? []).length === 0 ? <span className="u-text2-sm">{t('sd_cfg.chg_no_changes')}</span>

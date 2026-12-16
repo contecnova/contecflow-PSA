@@ -5,13 +5,14 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { customFieldsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { CampoPersonalizado } from '../services/api/tipos-rendimiento'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, IconButton, Pulsable, Select, TablaSimple, Checkbox, GrupoDeOpciones, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, IconButton, Pulsable, Select, TablaSimple, Checkbox, GrupoDeOpciones, useErroresDeCampo, Avanzado, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Calendar, CheckSquare, Hash, Link2, ListChecks, Pencil, Plus, SlidersHorizontal, Trash2, Type, User, X, type LucideIcon } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { extractErr, fmtNumber } from '../utils/helpers'
 import './CustomFieldsPage.css'
+import { claveDesdeTexto } from '../components/demanda/utilDemanda'
 
 interface FieldTypeDef {
   value: string
@@ -41,7 +42,7 @@ const FIELD_TYPES: FieldTypeDef[] = [
   { value: 'user',    Icon: User },
 ]
 
-const COLUMNAS = ['col_campo', 'col_clave', 'col_tipo', 'col_obligatorio', 'col_en_lista', 'col_acciones'] as const
+const COLUMNAS = ['col_campo', 'col_tipo', 'col_obligatorio', 'col_en_lista', 'col_acciones'] as const
 
 function FieldForm({ field, projectId, onClose }: { field: CustomField | null; projectId: string; onClose: () => void }) {
   const idCampo = useId()
@@ -72,7 +73,6 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
   })
 
   const set = <K extends keyof FieldFormState>(k: K) => (v: FieldFormState[K]) => setForm(f => ({ ...f, [k]: v }))
-  const autoKey = (name: string) => name.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '')
 
   const addOption = () => {
     if (optionInput.trim() && !form.options.includes(optionInput.trim())) {
@@ -87,13 +87,8 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
         <div>
           <Input label={traducir('customfields.nombre_del_campo')} id={`${idCampo}-nombre`} value={form.name} onChange={e => {
             const n = e.target.value
-            setForm(f => ({ ...f, name: n, field_key: isEdit ? f.field_key : autoKey(n) }))
+            setForm(f => ({ ...f, name: n, field_key: isEdit ? f.field_key : claveDesdeTexto(n) }))
           }} placeholder={traducir('customfields.nombre_visible_del_campo')} />{msg('name')}
-        </div>
-
-        <div>
-          <Input label={traducir('customfields.clave_field_key')} id={`${idCampo}-clave`} value={form.field_key} onChange={e => set('field_key')(e.target.value.toLowerCase().replace(/\s+/g, '_'))} placeholder={traducir('customfields.clave_placeholder')} disabled={isEdit} aria-describedby={isEdit ? `${idCampo}-clave-ayuda` : undefined} inputClassName="ds-codigo ds-campo-codigo" />{msg('field_key')}
-          {isEdit && <div id={`${idCampo}-clave-ayuda`} className="cfl-hint">{traducir('customfields.la_clave_no_se_puede_cambiar_una')}</div>}
         </div>
 
         <div>
@@ -134,6 +129,11 @@ function FieldForm({ field, projectId, onClose }: { field: CustomField | null; p
         <div>
           <Input label={traducir('customfields.orden_de_visualizacion')} id={`${idCampo}-orden`} type="number" value={form.sort_order} onChange={e => set('sort_order')(+e.target.value)} />{msg('sort_order')}
         </div>
+
+        <Avanzado abierto={!!campos.de('field_key') || (!!form.name && !form.field_key)}>
+          <Input label={traducir('customfields.clave_field_key')} id={`${idCampo}-clave`} value={form.field_key} onChange={e => set('field_key')(e.target.value.toLowerCase().replace(/\s+/g, '_'))} placeholder={traducir('customfields.clave_placeholder')} disabled={isEdit}
+            hint={traducir(isEdit ? 'customfields.la_clave_no_se_puede_cambiar_una' : 'uikit.valor_interno_ayuda')} inputClassName="ds-codigo ds-campo-codigo" />{msg('field_key')}
+        </Avanzado>
 
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('customfields.cancelar')}</Button>
@@ -227,7 +227,6 @@ export default function CustomFieldsPage(): JSX.Element {
                   return (
                     <tr key={f.id}>
                       <td className="cfl-name">{f.name}</td>
-                      <td className="cfl-key"><code className="ds-codigo">{f.field_key}</code></td>
                       <td>
                         <span className="u-row-center-6">
                           {type && <span className="cfl-type-ico" aria-hidden="true"><type.Icon size={14} /></span>}

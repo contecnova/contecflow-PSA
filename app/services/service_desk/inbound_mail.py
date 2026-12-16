@@ -47,7 +47,6 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.models.service_desk._enums import ESTADOS_DE_TICKET_EN_ESPERA
 from app.models.client_portal import ClientUser
 from app.models.service_desk import (
     InboundMessage,
@@ -383,8 +382,7 @@ def _es_del_ticket(ticket: Ticket, contacto: Contacto) -> bool:
 
 
 def _comentar(db: Session, ticket: Ticket, contacto: Contacto, texto: str, cambia_estado: bool = True) -> None:
-    from app.schemas.service_desk import TicketUpdateIn
-    from app.services.service_desk.ticket_update_service import apply_ticket_update
+    from app.services.service_desk.ticket_update_service import reactivar_por_respuesta_del_cliente
 
     db.add(TicketComment(
         ticket_id=ticket.id, organization_id=ticket.organization_id, body=texto, is_public=True,
@@ -392,17 +390,8 @@ def _comentar(db: Session, ticket: Ticket, contacto: Contacto, texto: str, cambi
         author_client_id=contacto.cliente.id if contacto.cliente else None,
         author_name=None if (contacto.usuario or contacto.cliente) else contacto.nombre,
     ))
-    if not cambia_estado:
-        return
-    estado = getattr(ticket.status, "value", ticket.status)
-    nuevo = None
-    if estado in ESTADOS_DE_TICKET_EN_ESPERA:
-        nuevo = "in_progress"   # el cliente ha contestado: el reloj vuelve a correr
-    elif estado == "resolved" and _ss.get_runtime_bool(db, "SD_REOPEN_ON_REPLY", ticket.organization_id):
-        nuevo = "in_progress"
-    if nuevo:
-        apply_ticket_update(db, ticket, ticket.id, TicketUpdateIn(status=nuevo), current_user_id=None,
-                            old_assigned_to=ticket.assigned_to_user_id, old_support_level=ticket.support_level)
+    if cambia_estado:
+        reactivar_por_respuesta_del_cliente(db, ticket)
 
 
 def _guardar_adjuntos(db: Session, ticket: Ticket, correo: CorreoEntrante) -> list[str]:

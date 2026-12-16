@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi, dashboardApi } from '../services/api'
 import { cacheBiKpis, getCachedBiKpis, cacheBiProjects, getCachedBiProjects, purgeExpiredBiCache } from '../services/biOfflineDb'
@@ -126,7 +127,7 @@ export default function BIPage(): JSX.Element {
                 {(projectsHealth || []).slice(0, 12).map((p) => (
                   <div key={p.project_id} className="ds-card ds-card--compacto">
                     <div className="bi-card__name">
-                      {p.project_name || p.project_code || '—'}
+                      <Link to={`/projects/${p.project_id}/analytics`}>{p.project_name || p.project_code || '—'}</Link>
                     </div>
                     <div className="bi-card__meta">{t('bi.col_estado')}: {etiquetaCodigo(t, 'estado', p.status) || '—'} · {t('bi.col_riesgo')}: {etiquetaCodigo(t, 'estado', p.risk_level) || '—'}</div>
                     <div className="bi-card__nums">{t('bi.col_presupuesto')}: {fmtPct(p.budget_used_pct, lang)} · {t('bi.col_avance')}: {fmtPct(p.progress_pct, lang)}</div>
@@ -148,7 +149,7 @@ export default function BIPage(): JSX.Element {
                   <tbody>
                     {(projectsHealth || []).slice(0, 12).map((p) => (
                       <tr key={p.project_id}>
-                        <td>{p.project_name || p.project_code || '—'}</td>
+                        <td><Link to={`/projects/${p.project_id}/analytics`}>{p.project_name || p.project_code || '—'}</Link></td>
                         <td className="bi-sec">{etiquetaCodigo(t, 'estado', p.status) || '—'}</td>
                         <td className="bi-sec">{etiquetaCodigo(t, 'estado', p.risk_level) || '—'}</td>
                         <td className="bi-num">{fmtPct(p.budget_used_pct, lang)}</td>

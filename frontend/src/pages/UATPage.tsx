@@ -17,6 +17,7 @@ import { Spinner, EmptyState, Button, Modal, PieDeModal, KpiCard, IconButton, St
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
+import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErr } from '../utils/helpers'
 import { Ban, Check, CheckCircle2, ClipboardCheck, Clock, Copy, Download, ListChecks, Lock, Pencil, Plus, SkipForward, Trash2, X, XCircle } from 'lucide-react'
@@ -161,6 +162,7 @@ function ExportModal({ open, onClose, report }: { open: boolean; onClose: () => 
 export default function UATPage({ projectId }: { projectId?: string } = {}) {
   const traducir = useAppT()
   const t = useAppT()
+  const gestiona = useAuth().puede('proyectos.responsables')
   const toast = useToast()
   const qc = useQueryClient()
   const [selectedProject, setSelectedProject] = useState(projectId ?? '')
@@ -237,7 +239,7 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
           selectedProject ? (
             <>
               <Button variant="secondary" icon={<Download />} onClick={handleExport}>{traducir('uat.exportar_para_cliente')}</Button>
-              <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>
+              {gestiona && <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>}
             </>
           ) : null
         }
@@ -291,7 +293,7 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
           icon={<ClipboardCheck />}
           title={statusFilter ? traducir('uat.sin_casos_filtro') : traducir('uat.sin_casos_uat')}
           description={statusFilter ? traducir('uat.sin_casos_filtro_desc') : traducir('uat.sin_casos_desc')}
-          action={statusFilter ? undefined : <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>}
+          action={statusFilter || !gestiona ? undefined : <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('uat.nuevo_caso')}</Button>}
         />
       ) : (
         <div data-export-table="uat-list" className="u-stack-8">
@@ -327,7 +329,7 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
                     )}
                   </div>
 
-                  <div className="uat-case__actions">
+                  {gestiona && <div className="uat-case__actions">
                     {c.status !== 'passed' && (
                       <Button size="sm" variant="secondary" icon={<Check />} onClick={() => quickStatus(c, 'passed')}>
                         {traducir('uat.pasar')}
@@ -340,7 +342,7 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
                     )}
                     <IconButton variante="caja" ariaLabel={traducir('uat.editar_caso')} onClick={() => setEditCase(c)}><Pencil /></IconButton>
                     <IconButton variante="caja" tono="peligro" ariaLabel={traducir('uat.eliminar_caso')} onClick={() => setDeleteTarget(c)}><Trash2 /></IconButton>
-                  </div>
+                  </div>}
                 </div>
               </div>
             )

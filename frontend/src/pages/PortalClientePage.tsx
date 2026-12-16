@@ -44,10 +44,8 @@ import { PortalFormacion } from './portal-client/PortalFormacion'
 import { PortalDocumentacionViva } from './portal-client/PortalDocumentacionViva'
 import { PortalReuniones } from './portal-client/PortalReuniones'
 
-/** Secciones a las que lleva un enlace `?seccion=` (avisos y correos). */
-const SECCIONES_POR_ENLACE = new Set(['autoevaluaciones', 'valor', 'aprobaciones', 'invoices', 'estado', 'proyecto', 'votaciones', 'asistente_cuenta', 'autoservicio', 'integraciones', 'cumplimiento', 'alertas', 'formacion', 'documentacion', 'reuniones'])
 import {
-  PortalShell, PortalPageHeader,
+  PORTAL_NAV_GROUPS, PortalShell, PortalPageHeader,
   PortalCard, PortalSection, PortalTabs,
   PortalButton, PortalField,
   PortalInput, PortalSelect,
@@ -109,6 +107,9 @@ import './PortalClientePage.css'
 // al entrar en el portal (login incluido). Antes solo lo aplicaba «My profile»
 // al abrirse: hasta entonces el portal heredaba el tema que hubiera en la
 // pagina y, al entrar en el perfil, cambiaba de golpe.
+/** Secciones a las que lleva un enlace `?seccion=` (avisos, correos y manual): todas las del menú. */
+const SECCIONES_POR_ENLACE = new Set<string>(PORTAL_NAV_GROUPS.flatMap(g => g.items.map(i => i.id)))
+
 const CLAVE_TEMA_PORTAL = 'portal_theme_mode'
 
 function temaGuardadoDelPortal(): string {

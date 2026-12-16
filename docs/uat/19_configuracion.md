@@ -100,7 +100,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   1. Abrir «Puesta en marcha».
   2. Leer los elementos pendientes (proveedor de IA, buzón, usuarios, SLA, marca) y pulsar el enlace de uno.
 - **Esperado:**
-  - Cada pendiente enlaza a la sección donde se resuelve; los ya resueltos aparecen marcados como hechos.
+  - Cada pendiente enlaza a la sección donde se resuelve (la verificación en dos pasos, a «Seguridad de cuentas»); solo el correo de salida va sin enlace, porque se configura en la instalación. Los ya resueltos aparecen marcados como hechos. Ningún texto cita variables ni siglas técnicas.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-008 · Puesta en marcha: acceso denegado
@@ -145,27 +145,27 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - Acceso denegado; la empresa no cambia.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-012 · Marca: nombre, logotipo y colores
+### UAT-CFG-012 · Marca: nombre y colores de los documentos
 - **Ruta:** `/settings/branding` · **Rol:** admin · **Tipo:** auditoría
-- **Precondición:** sesión `admin`; un logotipo PNG pequeño.
+- **Precondición:** sesión `admin`.
 - **Pasos:**
   1. Abrir «Marca».
-  2. Cambiar el nombre, subir el logotipo y elegir un color.
+  2. Cambiar el nombre y elegir un color.
   3. Guardar.
-  4. Generar una factura en PDF (Facturación) y abrir el portal de clientes.
+  4. Generar una factura en PDF (Facturación).
   5. Mirar la auditoría.
 - **Esperado:**
-  - La marca nueva se ve en el PDF y en el portal.
+  - El nombre y los colores nuevos se ven en el PDF. La sección no ofrece subir un logotipo ni cambia el portal de clientes.
   - Hay una entrada de auditoría del cambio.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-013 · Marca: fichero que no es imagen
+### UAT-CFG-013 · Marca: color no válido
 - **Ruta:** `/settings/branding` · **Rol:** admin · **Tipo:** negativo
-- **Precondición:** un fichero de texto renombrado a `.png`.
+- **Precondición:** sesión `admin`.
 - **Pasos:**
-  1. Intentar subirlo como logotipo.
+  1. Escribir un color que no lo es y guardar.
 - **Esperado:**
-  - Se rechaza con un mensaje legible; el logotipo anterior no cambia.
+  - No se guarda o se avisa con un mensaje legible; los documentos siguen saliendo con el color anterior.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-014 · Sedes: alta con país, ciudad y zona horaria
@@ -255,13 +255,13 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - Acceso denegado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-022 · Marca y General en el portal de clientes
+### UAT-CFG-022 · La marca de los documentos no cambia el portal de clientes
 - **Ruta:** `/settings/branding` y `/portal` · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** marca cambiada en UAT-CFG-012.
 - **Pasos:**
   1. Abrir `/portal` en una ventana privada.
 - **Esperado:**
-  - El portal muestra el nombre, logotipo y colores de la empresa y no los de contecflow.
+  - El portal no cambia de aspecto: «Marca» solo actúa en los documentos que se generan (facturas, propuestas, informes).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-023 · Departamentos: eliminar con personas asignadas
@@ -384,11 +384,11 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Precondición:** sesión `admin`.
 - **Pasos:**
   1. Pulsar el botón de nuevo usuario («Nuevo usuario»).
-  2. Rellenar «Nombre completo», «Usuario», «Email», «Rol» = Empleado, «Departamento», «Cargo», «Horas semanales» y «Tarifa/hora».
+  2. Rellenar «Nombre completo», «Usuario», «Email», «Rol» = Empleado, «Departamento», «Cargo», «Horas semanales», «Tarifa/hora» y la contraseña inicial (obligatoria).
   3. Pulsar «Crear».
   4. Revisar la auditoría.
 - **Esperado:**
-  - El usuario aparece en la lista; se ofrece su contraseña inicial una sola vez o se le envía el correo de alta.
+  - Sin contraseña inicial no se puede crear. El usuario aparece en la lista y entra con esa contraseña; la aplicación no la genera ni la envía por correo.
   - Queda una entrada de auditoría con el alta.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -547,9 +547,10 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Ruta:** `/settings/grc` (pestaña «Explicar acceso») · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** `luis.vega` sin permiso de exportación de un proyecto.
 - **Pasos:**
-  1. Abrir «Explicar acceso», elegir a `luis.vega`, un recurso y la acción exportar; pulsar «Explicar».
+  1. Abrir «Explicar acceso», elegir a `luis.vega` y escribir «exportar proyecto» en el buscador de acciones; elegir la acción por su nombre.
+  2. Si la acción es sobre un proyecto, elegirlo en el selector que aparece; pulsar «Explicar» (deshabilitado hasta tenerlo todo).
 - **Esperado:**
-  - Se muestra el resultado (permitido o no) con el motivo en castellano (por ejemplo «no puede exportar datos del proyecto»), sin identificadores.
+  - Se muestra el resultado (permitido o no) con el motivo en castellano (por ejemplo «no puede exportar datos del proyecto»), sin identificadores, métodos ni rutas técnicas.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-050 · Menú por defecto: ocultar una pestaña a un rol
@@ -714,11 +715,11 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Ruta:** `/settings/issue-types` · **Rol:** pm · **Tipo:** auditoría
 - **Precondición:** sesión `ana.torres`.
 - **Pasos:**
-  1. Abrir «Tipos de tarea», crear «Mejora de prueba» con un campo propio.
+  1. Abrir «Tipos de tarea», crear «Mejora de prueba» con un campo propio. Desplegar «Avanzado» y ver que el valor interno ya está escrito.
   2. Crear una tarea de ese tipo en un proyecto.
   3. Revisar la auditoría.
 - **Esperado:**
-  - El tipo se ofrece al crear tareas y muestra su campo; el alta está auditada.
+  - El tipo se ofrece al crear tareas y muestra su campo; el alta está auditada. La pantalla habla siempre de «tipos de tarea» y la lista no enseña valores internos.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-065 · Flujos de estado de las tareas
@@ -757,9 +758,9 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Ruta:** `/settings/custom-fields` · **Rol:** pm · **Tipo:** negativo
 - **Precondición:** campo ya creado.
 - **Pasos:**
-  1. Crear otro con la misma «Clave» y entidad.
+  1. Crear otro con el mismo nombre y entidad (la clave sale sola del nombre).
 - **Esperado:**
-  - Se rechaza con mensaje legible; la clave interna no se muestra a las personas usuarias en las fichas.
+  - Se rechaza con mensaje legible y se despliega «Avanzado» con el error; la clave interna no se ve ni en la lista ni en las fichas.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-069 · Permisos de proyecto: conceder y revocar acceso
@@ -1135,27 +1136,27 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - Se abren con sus pestañas y datos; el detalle está en UAT-IA-001 a UAT-IA-018.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-104 · Idiomas: activar y desactivar idiomas
+### UAT-CFG-104 · Idiomas: palabras propias en la aplicación y en el portal
 - **Ruta:** `/settings/idiomas` · **Rol:** admin · **Tipo:** auditoría
 - **Precondición:** sesión `admin`.
 - **Pasos:**
   1. Abrir «Idiomas».
-  2. Desactivar un idioma del portal (no el castellano) y guardar.
-  3. Abrir el portal de clientes y el selector de idioma.
-  4. Reactivarlo.
+  2. En la pestaña de la aplicación, elegir un idioma, buscar un texto, cambiarlo y guardar.
+  3. Hacer lo mismo en la pestaña del portal y abrir el portal de clientes en ese idioma.
+  4. Quitar los dos cambios.
 - **Esperado:**
-  - El idioma desactivado desaparece del selector del portal; el operador mantiene castellano, inglés y chino (obligatorios).
+  - Se ve el texto propio en cada sitio y, al quitarlo, vuelve el original. No hay interruptores para activar o desactivar idiomas.
   - Los cambios constan en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-105 · Idiomas: no se pueden quitar los obligatorios del operador
+### UAT-CFG-105 · Idiomas: cambiar el mío y acceso denegado
 - **Ruta:** `/settings/idiomas` · **Rol:** admin · **Tipo:** negativo
 - **Precondición:** sesión `admin`.
 - **Pasos:**
-  1. Intentar desactivar el castellano, el inglés o el chino del operador.
+  1. Cambiar el idioma propio a inglés y volver a castellano.
   2. Con `ana.torres` abrir la sección por dirección.
 - **Esperado:**
-  - Se impide con mensaje legible; `ana.torres` recibe acceso denegado a la sección.
+  - Cambia solo para quien lo toca, en ese navegador; `ana.torres` recibe acceso denegado a la sección.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-106 · Traducción en tiempo real: ajustes y prueba
@@ -1934,14 +1935,17 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - La rotación y el recifrado terminan sin perder acceso a los ficheros; el informe se descarga firmado; consta en la auditoría. Con un KMS de AWS, Azure o Google Cloud sin credenciales, error legible (sin parar la aplicación).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-180 · Administración del chat: retención, eDiscovery y acceso denegado
+### UAT-CFG-180 · Administración del chat: retención, bloqueo legal, exportación y acceso denegado
 - **Ruta:** `/settings/chat-admin` · **Rol:** admin y pm (ana.torres) · **Tipo:** seguridad
 - **Precondición:** conversaciones de chat existentes.
 - **Pasos:**
-  1. Con `admin` abrir «Administración del chat», cambiar la retención, buscar con eDiscovery un término y exportar.
-  2. Con `ana.torres` abrir la ruta.
+  1. Con `admin` abrir «Administración del chat» y cambiar la retención.
+  2. En «Bloqueo legal», crear un caso añadiendo dos personas y un canal por su nombre, y quitar uno con su aspa.
+  3. En «Webhooks», crear uno eligiendo el canal donde publica.
+  4. En «Exportación legal», elegir personas, escribir un término y exportar.
+  5. Con `ana.torres` abrir la ruta.
 - **Esperado:**
-  - La retención respeta la retención legal; la búsqueda y exportación quedan auditadas con el usuario y el motivo; `ana.torres` recibe acceso denegado.
+  - En ningún sitio se pide ni se enseña un identificador. La retención respeta el bloqueo legal; la búsqueda y exportación quedan auditadas con el usuario y el motivo; `ana.torres` recibe acceso denegado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Portal de clientes
@@ -2013,7 +2017,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Precondición:** sesión `admin`.
 - **Pasos:**
   1. Abrir «Alertas» y cambiar un umbral y quién recibe la notificación («Notificar a»: Admin, PM, RRHH, Empleado, Correo).
-  2. En «Reglas personalizadas» crear una regla con nombre, métrica, condición, «Severidad» y «Cooldown (minutos)»; «Crear alerta».
+  2. En «Reglas personalizadas» crear una regla con nombre, métrica, condición, «Severidad» (Informativa, Aviso, Crítica) y «Minutos de espera entre avisos»; «Crear alerta».
 - **Esperado:**
   - Los umbrales se guardan; la regla aparece activa y puede eliminarse con confirmación; cambios auditados.
 - **Resultado:** ☐ OK ☐ KO — notas:

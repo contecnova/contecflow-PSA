@@ -187,7 +187,7 @@ CAPACIDADES: dict[str, Capacidad] = {
     # ── Equipo y personas ────────────────────────────────────────────────────
     "equipo.ver": _c(GESTORES, "Capacidad del equipo, planificación y altas/bajas",
                      sonda=_get("/api/v1/resources/u/skill-gaps")),
-    "recursos.ver": _c(ADMIN_PM_RRHH, "Recursos, capacidad, organigrama, OKR y evaluaciones", "resources",
+    "recursos.ver": _c(ADMIN_PM_RRHH, "Recursos, capacidad, organigrama y OKR", "resources",
                        _get("/api/v1/users/load")),
     "recursos.prevision": _c(ADMIN_PM_JEFE, "Previsión y planificador de recursos, procesos BPM", "resources",
                              _get("/api/v1/resource-forecast/weeks")),
@@ -290,7 +290,7 @@ CAPACIDADES: dict[str, Capacidad] = {
                            sonda=_get("/api/v1/bi/governance/overview", True)),
 
     # ── IA y automatización ──────────────────────────────────────────────────
-    "ia.ver": _c(ADMIN_PM, "NexusAgent, NexusOracle, automatizaciones, contratos IA, sprint planning IA",
+    "ia.ver": _c(ADMIN_PM, "NexusAgent, NexusOracle, contratos IA, sprint planning IA",
                  sonda=_get("/api/v1/automations")),
     "ia.asignacion": _c(ADMIN_PM_RRHH, "Asignación por IA", sonda=_get("/api/v1/semantic/config")),
     "ia.asignacion_config": _c(ADMIN_RRHH, "Configurar la asignación por IA"),
@@ -506,6 +506,11 @@ CAPACIDADES: dict[str, Capacidad] = {
 
 def _valor(rol) -> str:
     return getattr(rol, "value", rol) or ""
+
+
+def nombre_de_capacidad(clave: str) -> str:
+    """Lo que permite, para enseñarlo a personas en lugar de la clave."""
+    return CAPACIDADES[clave].descripcion if clave in CAPACIDADES else clave
 
 
 def capacidades_de(db, user) -> list[str]:

@@ -113,6 +113,9 @@ def api(playwright):
     abiertos = {}
 
     def _api(usuario: str):
+        # La sesión dura menos que una pasada completa: si ha caducado, se entra otra vez.
+        if usuario in abiertos and abiertos[usuario].get("/api/v1/auth/me").status == 401:
+            abiertos.pop(usuario).dispose()
         if usuario not in abiertos:
             abiertos[usuario] = _login_api(playwright, usuario)
         return abiertos[usuario]

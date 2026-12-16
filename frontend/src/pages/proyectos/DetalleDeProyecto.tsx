@@ -33,7 +33,8 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
   const traducir = useAppT()
   const t = useAppT()
   // PENDIENTE 23 (06-12-2026): los documentos piden `documentos.ver` (los externos no la tienen).
-  const puedeVerDocumentos = useAuth().puede('documentos.ver')
+  const { puede } = useAuth()
+  const puedeVerDocumentos = puede('documentos.ver')
   const toast = useToast()
   const qc = useQueryClient()
   const [tab, setTab] = useState('info')
@@ -335,7 +336,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
 
       <div className="prj-row-11">
         <Button variant="secondary" onClick={onClose}>{traducir('common.close')}</Button>
-        <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil />}>{traducir('proyectos_ui.editar_proyecto')}</Button>
+        {puede('proyectos.gestionar') && <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil />}>{traducir('proyectos_ui.editar_proyecto')}</Button>}
       </div>
     </Modal>
   )

@@ -8,10 +8,10 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { mentionsApi } from '../services/api'
 import type { ComentarioEnHilo, Mencion } from '../services/api/tipos-personas'
-import { Button, Checkbox, Pulsable, Select, Spinner, EmptyState, Input, Textarea } from '../components/ui'
+import { Button, Checkbox, IconButton, Pulsable, Select, Spinner, EmptyState, Input, Textarea } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AtSign, Bell, MessageSquare } from 'lucide-react'
+import { AtSign, Bell, Check, FileText, ListChecks, MessageSquare, Ticket, Trash2, type LucideIcon } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import './MentionsPage.css'
 import { px } from '../utils/estilos'
@@ -20,14 +20,13 @@ type MentionItem = Mencion
 type CommentItem = ComentarioEnHilo
 
 
-const ENTITY_ICONS: Record<string, string> = { task:'📌', ticket:'🎫', wiki_comment:'💬', wiki_page:'📄', comment:'💬' }
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const ENTITY_ICONS: Record<string, LucideIcon> = { task: ListChecks, ticket: Ticket, wiki_comment: MessageSquare, wiki_page: FileText, comment: MessageSquare }
 const TASK_CODE_RE = /^TSK-\d{4,}$/i
 const TICKET_NUMBER_RE = /^(INC|REQ|QST|PRB|CHG)-\d{4,}$/i
 
 function MentionCard({ mention, onRead }: { mention: MentionItem; onRead: (id: string | number) => void }) {
   const t = useAppT()
-  const icon = ENTITY_ICONS[mention.entity_type] || '🔔'
+  const Icono = ENTITY_ICONS[mention.entity_type] || Bell
   const timeAgo = (iso: string) => {
     const diff = Date.now() - new Date(iso).getTime()
     const m = Math.floor(diff/60000), h = Math.floor(diff/3600000), d = Math.floor(diff/86400000)
@@ -38,7 +37,7 @@ function MentionCard({ mention, onRead }: { mention: MentionItem; onRead: (id: s
   return (
     <div className={`ment-box mentions-sx1 ${mention.is_read ? 'mentions-sx2' : 'mentions-sx3'} mentions-page-e1`} style={{ '--mentions-page-border': `1px solid ${mention.is_read?'var(--surface-4)':'var(--accent-glow)'}` } as CSSProperties}>
       <div className="ment-row">
-        <div className="ment-box-2">{icon}</div>
+        <div className="ment-box-2"><Icono size={18} aria-hidden /></div>
         <div className="u-flex1">
           <div className="ment-row-2">
             <span className="ment-label">{etiquetaDeTipo(t, mention.entity_type)}</span>
@@ -106,8 +105,8 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
           </div>
           <div className="u-row-6">
             {!comment.is_resolved&&<Pulsable onClick={()=>setReplyTo(comment.id)} className="ment-btn-2">{t('mentions.reply')}</Pulsable>}
-            {!comment.is_resolved&&<Pulsable onClick={()=>resolveComment(comment.id)} className="ment-btn-3">✓ {t('mentions.resolve')}</Pulsable>}
-            <Pulsable onClick={()=>{ openConfirmGlobal({ message: t('mentions.confirm_delete'), onConfirm: () => deleteComment(comment.id), danger: true }) }} className="ment-btn-4">✕</Pulsable>
+            {!comment.is_resolved&&<Pulsable onClick={()=>resolveComment(comment.id)} className="ment-btn-3"><Check size={12} aria-hidden /> {t('mentions.resolve')}</Pulsable>}
+            <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={()=>{ openConfirmGlobal({ message: t('mentions.confirm_delete'), onConfirm: () => deleteComment(comment.id), danger: true }) }}><Trash2 /></IconButton>
           </div>
         </div>
         <div className="ment-box-5">{comment.content}</div>
@@ -133,7 +132,7 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
 
   return (
     <div data-export-table="mention-comments-list">
-      <div className="ment-box-7">💬 {t('mentions.comments_title', { title })}</div>
+      <div className="ment-box-7"><MessageSquare size={14} aria-hidden /> {t('mentions.comments_title', { title })}</div>
       {isLoading?<Spinner/>:(
         comments.length===0
           ?<EmptyState compacto title={t('mentions.no_comments')} /> :comments.map((c) => <CommentNode key={c.id} comment={c}/>)
@@ -181,8 +180,8 @@ export default function MentionsPage() {
   const hasEntityInput = normalizedEntityId.length > 0
   const hasValidEntityId =
     demoType === 'task'
-      ? (UUID_RE.test(normalizedEntityId) || TASK_CODE_RE.test(normalizedEntityId))
-      : (UUID_RE.test(normalizedEntityId) || TICKET_NUMBER_RE.test(normalizedEntityId))
+      ? TASK_CODE_RE.test(normalizedEntityId)
+      : TICKET_NUMBER_RE.test(normalizedEntityId)
   const unreadCount = mentions.filter((m) => !m.is_read).length
 
   return (
@@ -218,7 +217,7 @@ export default function MentionsPage() {
               {unreadCount>0&&<span className="ment-card-4">{unreadCount} {t('mentions.new_plural')}</span>}
             </div>
             {unreadCount>0&&(
-              <Button variant="secondary" onClick={()=>markAll()}>✓ {t('mentions.mark_all_read')}</Button>
+              <Button variant="secondary" icon={<Check />} onClick={()=>markAll()}>{t('mentions.mark_all_read')}</Button>
             )}
           </div>
 
@@ -238,8 +237,8 @@ export default function MentionsPage() {
             </div>
             <div className="ment-grid">
               <Select label={t('mentions.type_label')} placeholder={false} id={`${idCampo}-1`} value={demoType} onChange={e=>setDemoType(e.target.value)}>
-                  <option value="task">📌 {t('mentions.type_task')}</option>
-                  <option value="ticket">🎫 {t('mentions.type_ticket')}</option>
+                  <option value="task">{t('mentions.type_task')}</option>
+                  <option value="ticket">{t('mentions.type_ticket')}</option>
                 </Select>
               <Input label={t('mentions.entity_id_label')} id={`${idCampo}-2`} value={demoEntity} onChange={e=>setDemoEntity(e.target.value)} placeholder={t('mentions.entity_id_placeholder')} />
             </div>
@@ -247,7 +246,7 @@ export default function MentionsPage() {
 
           {hasEntityInput && hasValidEntityId?(
             <div className="ds-card mentions-page-e11">
-              <ThreadedCommentSection entityType={demoType} entityId={normalizedEntityId} title={`${etiquetaDeTipo(t, demoType)}${UUID_RE.test(demoEntity.trim()) ? '' : ` ${demoEntity.trim()}`}`}/>
+              <ThreadedCommentSection entityType={demoType} entityId={normalizedEntityId} title={`${etiquetaDeTipo(t, demoType)} ${normalizedEntityId}`}/>
             </div>
           ):hasEntityInput?(
             <div className="ds-card mentions-page-e6">

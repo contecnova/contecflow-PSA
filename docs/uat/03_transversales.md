@@ -920,7 +920,7 @@ Total: 72 casos.
   3. Buscar «aprobar horas» y abrir el resultado.
   4. Pulsar «Imprimir».
 - **Esperado:**
-  - Se abre en otra pestaña «De la oportunidad al cobro», con sus capturas y los nombres de los botones como en la aplicación.
+  - Se abre en otra pestaña «Facturas y cobros», con sus capturas y los nombres de los botones como en la aplicación.
   - Los enlaces llevan a su sitio; el resultado abre su apartado.
   - Se imprime solo la página, sin menús.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -935,6 +935,17 @@ Total: 72 casos.
 - **Esperado:**
   - El índice no lista páginas de finanzas y la dirección escrita a mano dice que la página no existe o no está disponible.
   - Textos, botones y capturas salen en el idioma elegido.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-076 · El manual cubre todas las pantallas
+- **Ruta:** `/ayuda` · **Rol:** superadmin (admin) · **Tipo:** funcional
+- **Precondición:** Sesión iniciada con una empresa elegida.
+- **Pasos:**
+  1. Recorrer el menú y varias secciones de «Configuración» pulsando «Ayuda» en cada una.
+  2. Repetir como pm (ana.torres) y como employee (luis.vega).
+- **Esperado:**
+  - Siempre se abre la página que explica esa pantalla, nunca la portada.
+  - Cada uno ve en el índice solo las páginas de lo que puede usar.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-TRV-075 · Formularios con campos opcionales en blanco

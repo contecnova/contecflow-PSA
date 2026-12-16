@@ -101,7 +101,8 @@ export interface ExplicacionDeAcceso {
 }
 
 /** explicar_acceso.rutas. */
-export interface RutaExplicable { method: string; path: string }
+/** `explicar_acceso.rutas`: `nombre` y `grupo` son los de la documentación de la API (en castellano). */
+export interface RutaExplicable { method: string; path: string; nombre: string; grupo: string }
 
 /** informe_de_cumplimiento._control. */
 export interface ControlMedido {
@@ -164,6 +165,8 @@ export interface EvidenciaDeCumplimiento {
 export interface PoliticaDeRetencion {
   entity: string
   hold_fields: string[]
+  /** A qué apunta cada campo (`user`, `client`, `project`, `ticket`, `document`…): se elige por su nombre. */
+  hold_field_types: Record<string, string>
   keep_days: number | null
   is_active: boolean
   last_run_at: string | null
@@ -194,6 +197,8 @@ export interface BloqueoLegal {
   entity: string
   field: string
   value: string
+  /** Nombre de lo bloqueado; null si el valor es texto o ya no existe. */
+  value_label: string | null
   is_active: boolean
   created_at: string
   released_at: string | null

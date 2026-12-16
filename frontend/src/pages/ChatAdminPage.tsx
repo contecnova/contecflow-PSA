@@ -1,7 +1,7 @@
 /**
  * ChatAdminPage — administración collaboration (mockup 6.3 del documento).
  *
- * Tabs: Retención · Legal Hold · Moderación · Integraciones · Auditoría · Webhooks · eDiscovery
+ * Pestañas: Retención · Bloqueo legal · Integraciones · Webhooks · Auditoría · Exportación legal
  */
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
@@ -14,7 +14,7 @@ import { useToast } from '../context/ToastContext'
 import { collabApi } from '../services/collaborationApi'
 import { apiUrl } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
-import { Table, Button, Select, Tabs, Input, Textarea, Spinner, EstadoDeError, Badge } from '../components/ui'
+import { Table, Button, Chip, Select, Tabs, Input, Textarea, Spinner, EstadoDeError, Badge, UserSelect } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
@@ -84,7 +84,6 @@ type WebhookItem = {
   name?: string
   url?: string
   secret_token?: string
-  events?: string[]
 }
 
 type AuditEventItem = {
@@ -120,14 +119,13 @@ type RetentionFormState = {
 type LegalHoldFormState = {
   case_reference: string
   description: string
-  custodian_user_ids: string
-  channel_ids: string
+  custodios: Elegido[]
+  canales: Elegido[]
 }
 
 type IntegrationFormState = {
   kind: IntegrationKind
   name: string
-  config: string
 }
 
 type WebhookFormState = {
@@ -135,15 +133,47 @@ type WebhookFormState = {
   name: string
   url: string
   target_channel_id: string
-  events: string
 }
 
 type EdiscoveryFormState = {
   case_reference: string
-  user_ids: string
+  personas: Elegido[]
   keywords: string
   date_from: string
   date_to: string
+}
+
+type Elegido = { id: string; nombre: string }
+
+/** Varios elegidos por su nombre: el selector añade y cada uno se quita con su aspa (16-12-2026: antes se pegaban identificadores). */
+function Elegidos({ valor, onChange, children }: { valor: Elegido[]; onChange: (v: Elegido[]) => void; children: ReactNode }) {
+  const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
+  return (
+    <div className="u-stack-6">
+      {children}
+      {valor.length > 0 && (
+        <div className="u-wrap-8">
+          {valor.map(x => <Chip key={x.id} onQuitar={() => onChange(valor.filter(y => y.id !== x.id))} etiquetaQuitar={t('chat_admin.quitar_de_la_lista', { nombre: x.nombre })}>{x.nombre}</Chip>)}
+        </div>
+      )}
+    </div>
+  )
+}
+const conUnoMas = (valor: Elegido[], id: string, nombre: string) => (id && !valor.some(x => x.id === id) ? [...valor, { id, nombre }] : valor)
+
+function VariasPersonas({ label, valor, onChange }: { label: string; valor: Elegido[]; onChange: (v: Elegido[]) => void }) {
+  const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
+  return (
+    <Elegidos valor={valor} onChange={onChange}>
+      <UserSelect label={label} value="" placeholder={t('chat_admin.anadir_persona')} onChange={(id, u) => onChange(conUnoMas(valor, id, u?.full_name ?? ''))} />
+    </Elegidos>
+  )
+}
+
+/** Los canales del chat, con su nombre. */
+function useCanales(): Elegido[] {
+  const { data = [] } = useQuery<{ id: string; name: string }[]>({ queryKey: ['chat-admin', 'canales'], queryFn: () => collabApi.listChannels() as Promise<{ id: string; name: string }[]> })
+  return data.map(c => ({ id: c.id, nombre: c.name }))
 }
 
 export default function ChatAdminPage(): JSX.Element {
@@ -296,18 +326,19 @@ function LegalHoldTab() {
   const toast = useToast()
   const q = useQuery<LegalHoldCase[]>({ queryKey: ['legal-holds'], queryFn: () => collabApi.listLegalHolds() as Promise<LegalHoldCase[]> })
   const data = q.data ?? []
-  const [form, setForm] = useState<LegalHoldFormState>({ case_reference: '', description: '', custodian_user_ids: '', channel_ids: '' })
+  const [form, setForm] = useState<LegalHoldFormState>({ case_reference: '', description: '', custodios: [], canales: [] })
+  const canales = useCanales()
   const create = useMutation({
     mutationFn: () => collabApi.createLegalHold({
       case_reference: form.case_reference,
       description: form.description,
-      custodian_user_ids: form.custodian_user_ids.split(',').map((s) => s.trim()).filter(Boolean),
-      channel_ids: form.channel_ids.split(',').map((s) => s.trim()).filter(Boolean),
+      custodian_user_ids: form.custodios.map(x => x.id),
+      channel_ids: form.canales.map(x => x.id),
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['legal-holds'] })
       toast.success(t('chat_admin.hold_created'))
-      setForm({ case_reference: '', description: '', custodian_user_ids: '', channel_ids: '' })
+      setForm({ case_reference: '', description: '', custodios: [], canales: [] })
     },
   })
   const release = useMutation({
@@ -349,8 +380,11 @@ function LegalHoldTab() {
           <div className="ui-rejilla-campos">
             <Input label={t('chat_admin.case_reference_label')} value={form.case_reference} onChange={(e) => setForm({ ...form, case_reference: e.target.value })} placeholder={t('chat_admin.case_reference_placeholder')} />
             <Textarea label={t('chat_admin.description_label')} className="ui-rejilla-campos__ancho" rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-            <Input label={t('chat_admin.custodians_label')} value={form.custodian_user_ids} onChange={(e) => setForm({ ...form, custodian_user_ids: e.target.value })} />
-            <Input label={t('chat_admin.channels_label')} value={form.channel_ids} onChange={(e) => setForm({ ...form, channel_ids: e.target.value })} />
+            <VariasPersonas label={t('chat_admin.custodians_label')} valor={form.custodios} onChange={v => setForm({ ...form, custodios: v })} />
+            <Elegidos valor={form.canales} onChange={v => setForm({ ...form, canales: v })}>
+              <Select label={t('chat_admin.channels_label')} value="" placeholder={t('chat_admin.anadir_canal')} options={canales.map(c => ({ value: c.id, label: c.nombre }))}
+                onChange={e => setForm({ ...form, canales: conUnoMas(form.canales, e.target.value, canales.find(c => c.id === e.target.value)?.nombre ?? '') })} />
+            </Elegidos>
           </div>
           <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.case_reference}>{t('chat_admin.create_hold')}</Btn></div>
         </div>
@@ -366,9 +400,9 @@ function IntegrationsTab() {
   // 23-11-2026 (04 A8): clave propia; `['integrations']` la compartía con otras pantallas con otra forma de datos.
   const q = useQuery<IntegrationItem[]>({ queryKey: ['chat-admin', 'integraciones'], queryFn: () => collabApi.listIntegrations() as Promise<IntegrationItem[]> })
   const data = q.data ?? []
-  const [form, setForm] = useState<IntegrationFormState>({ kind: 'jira', name: '', config: '{}' })
+  const [form, setForm] = useState<IntegrationFormState>({ kind: 'jira', name: '' })
   const create = useMutation({
-    mutationFn: () => collabApi.createIntegration({ kind: form.kind, name: form.name, config: tryJson(form.config) }),
+    mutationFn: () => collabApi.createIntegration({ kind: form.kind, name: form.name, config: {} }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['chat-admin', 'integraciones'] })
       toast.success(t('chat_admin.integration_created'))
@@ -421,7 +455,6 @@ function IntegrationsTab() {
               <option value="custom_webhook">{t('chat_admin.custom_webhook')}</option>
             </Select>
             <Input label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Textarea label={t('chat_admin.config_json_label')} className="ui-rejilla-campos__ancho" rows={3} value={form.config} onChange={(e) => setForm({ ...form, config: e.target.value })} />
           </div>
           <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn></div>
         </div>
@@ -441,14 +474,15 @@ function WebhooksTab() {
   const [recienCreado, setRecienCreado] = useState<WebhookItem | null>(null)
   const copiar = (texto: string) => navigator.clipboard.writeText(texto)
     .then(() => toast.success(t('chat_admin.webhook_copiado')), () => toast.error(t('chat_admin.webhook_error_copiar')))
-  const [form, setForm] = useState<WebhookFormState>({ direction: 'incoming', name: '', url: '', target_channel_id: '', events: '' })
+  const [form, setForm] = useState<WebhookFormState>({ direction: 'incoming', name: '', url: '', target_channel_id: '' })
+  const canales = useCanales()
   const create = useMutation({
     mutationFn: () => collabApi.createWebhook({
       direction: form.direction,
       name: form.name,
       url: form.url || null,
       target_channel_id: form.target_channel_id || null,
-      events: form.events.split(',').map((s) => s.trim()).filter(Boolean),
+      events: [],
     }),
     onSuccess: (creado) => {
       setRecienCreado(creado as WebhookItem)
@@ -480,9 +514,6 @@ function WebhooksTab() {
                     ? `POST ${apiUrl('/collaboration/webhooks/incoming/')}${w.secret_token ?? '••••'} · ${t('chat_admin.webhook_secreto_oculto')}`
                     : (w.url || '—')}
                 </div>
-                <div className="u-hint">
-                  {t('chat_admin.events_label')}: {w.events?.join(', ') || '—'}
-                </div>
               </div>
             ))}
           </div>
@@ -499,8 +530,7 @@ function WebhooksTab() {
             </Select>
             <Input label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             {form.direction === 'outgoing' && <Input label={t('chat_admin.target_url_label')} value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />}
-            <Input label={t('chat_admin.target_channel_label')} value={form.target_channel_id} onChange={(e) => setForm({ ...form, target_channel_id: e.target.value })} />
-            <Input label={t('chat_admin.events_input_label')} value={form.events} onChange={(e) => setForm({ ...form, events: e.target.value })} placeholder="message.created,channel.created" />
+            <Select label={t('chat_admin.target_channel_label')} value={form.target_channel_id} placeholder={t('chat_admin.elige_canal')} options={canales.map(c => ({ value: c.id, label: c.nombre }))} onChange={(e) => setForm({ ...form, target_channel_id: e.target.value })} />
           </div>
           <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn></div>
         </div>
@@ -547,11 +577,11 @@ function AuditTab() {
 function EdiscoveryTab() {
   const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
   const toast = useToast()
-  const [form, setForm] = useState<EdiscoveryFormState>({ case_reference: '', user_ids: '', keywords: '', date_from: '', date_to: '' })
+  const [form, setForm] = useState<EdiscoveryFormState>({ case_reference: '', personas: [], keywords: '', date_from: '', date_to: '' })
   const exp = useMutation<EdiscoveryExportResult>({
     mutationFn: () => collabApi.ediscoveryExport({
       case_reference: form.case_reference || null,
-      user_ids: form.user_ids.split(',').map((s) => s.trim()).filter(Boolean),
+      user_ids: form.personas.map(x => x.id),
       keywords: form.keywords.split(',').map((s) => s.trim()).filter(Boolean),
       date_from: form.date_from || null,
       date_to: form.date_to || null,
@@ -568,7 +598,7 @@ function EdiscoveryTab() {
       <h3 className="cadm-h3">{t('chat_admin.ediscovery_title')}</h3>
       <div className="ui-rejilla-campos">
         <Input label={t('chat_admin.case_short_label')} value={form.case_reference} onChange={(e) => setForm({ ...form, case_reference: e.target.value })} />
-        <Input label={t('chat_admin.custodians_label')} value={form.user_ids} onChange={(e) => setForm({ ...form, user_ids: e.target.value })} />
+        <VariasPersonas label={t('chat_admin.personas_export_label')} valor={form.personas} onChange={v => setForm({ ...form, personas: v })} />
         <Input label={t('chat_admin.keywords_label')} value={form.keywords} onChange={(e) => setForm({ ...form, keywords: e.target.value })} />
         <DateInput label={t('chat_admin.from_label')} withTime value={form.date_from} onChange={(e) => setForm({ ...form, date_from: e.target.value })} />
         <DateInput label={t('chat_admin.to_label')} withTime value={form.date_to} onChange={(e) => setForm({ ...form, date_to: e.target.value })} />
@@ -578,14 +608,6 @@ function EdiscoveryTab() {
   )
 }
 
-
-function tryJson(s: string): Record<string, unknown> {
-  try {
-    return JSON.parse(s || '{}') as Record<string, unknown>
-  } catch {
-    return {}
-  }
-}
 
 function Empty({ text }: { text: string }) {
   return <div className="cadm-empty">{text}</div>

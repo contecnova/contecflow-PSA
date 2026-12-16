@@ -1,1 +1,282 @@
-{}
+{
+  "activos-y-licencias": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-aprobaciones-y-politicas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-empresa": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-finanzas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-ia-e-idiomas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-integraciones": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-personas-y-permisos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-portal": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-proyectos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-seguridad": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-service-desk": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "admin-sistema": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "aprobaciones": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "asistentes-de-ia": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "auditar-en-campo": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "auditorias": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "ausencias-y-horas-extra": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "automatizaciones-y-procesos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "cambios-problemas-y-conocimiento": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "cambios-riesgos-y-entregables": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "cartera": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "certificaciones": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "chat": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "clientes": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "clientes-internos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "cuaderno": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "cuentas-en-cliente": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "documentos-y-wiki": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "equipo-y-capacidad": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "facturas-y-cobros": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "firma-electronica": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "flujo-cierre-de-mes": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "flujo-gasto-a-reembolso": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "flujo-idea-a-proyecto": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "flujo-persona-nueva": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "flujo-ticket-resuelto": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "formacion-y-habilidades": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "gastos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "gestionar-el-portal": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "informes": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "instalar-y-mantener": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "inventario-cmdb": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "lecciones-y-pir": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "mi-cuenta": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "mi-departamento": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "mi-dia-y-avisos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "mis-equipos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "objetivos-y-evaluaciones": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "oportunidades-y-contratos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "planificar-el-trabajo": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "plataforma-de-datos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "plataforma-empresas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "portal-del-proveedor": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "portal-documentos-y-facturas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "portal-entrar": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "portal-mi-empresa": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "portal-proyecto": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "portal-soporte": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "preguntar-y-metricas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "presupuestos-y-rentabilidad": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "prevision-de-personas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "proveedores": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "proyectos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "pruebas-y-versiones": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "reuniones-y-calendario": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "salud-de-los-proyectos": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "solicitudes": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "tareas": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "tickets": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "trabajar-como-externo": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  }
+}

@@ -53,7 +53,7 @@ type DashboardTrendRow = {
   color: string
 }
 type ActivityRow = { label: string; count: number; color: string }
-type HeroProps = { navigate: (path: string) => void; userName?: string | null; t: (key: string) => string }
+type HeroProps = { navigate: (path: string) => void; userName?: string | null; t: (key: string) => string; creaTareas: boolean }
 type ActivityFooterProps = { pendingAbsences: number; t: (key: string) => string }
 type TrendRowProps = { row: DashboardTrendRow; max: number; t: (key: string) => string }
 
@@ -96,7 +96,7 @@ const formatTrendPct = (deltaPct: number | null, baseline: number, t: (key: stri
 // ── Hero banner ─────────────────────────────────────────────────────────────
 // Saludo + acciones rápidas. Sustituye "¿qué hacemos hoy?" por una versión
 // más sobria con una CTA destacada y atajos secundarios.
-function Hero({ navigate, userName, t }: HeroProps) {
+function Hero({ navigate, userName, t, creaTareas }: HeroProps) {
   const now = new Date()
   const fecha = formateadorDeFecha({ weekday: 'long', day: 'numeric', month: 'long' }).format(now)
   const fechaTexto = fecha.charAt(0).toLocaleUpperCase(localeActivo()) + fecha.slice(1)
@@ -105,7 +105,7 @@ function Hero({ navigate, userName, t }: HeroProps) {
 
   // "Imputar horas" es el botón principal; no se repite entre los atajos.
   const SHORTCUTS = [
-    { label: t('work_dashboard.shortcut_new_task'),   icon: Plus,   path: '/tasks' },
+    ...(creaTareas ? [{ label: t('work_dashboard.shortcut_new_task'), icon: Plus, path: '/tasks?crear=1' }] : []),
     { label: t('work_dashboard.shortcut_new_ticket'), icon: Ticket, path: '/service-desk' },
     { label: t('work_dashboard.shortcut_timer'),      icon: Timer,  path: '/time' },
   ]
@@ -301,7 +301,7 @@ export default function WorkDashboardPage(): JSX.Element {
         showListExport={false}
       />
       <div className="ds-page">
-        <Hero navigate={navigate} userName={String(user?.full_name || user?.name || '')} t={t} />
+        <Hero navigate={navigate} userName={String(user?.full_name || user?.name || '')} t={t} creaTareas={puede('tareas.crear')} />
 
         <div className="ds-grid-stats">
           {isLoading ? Array.from({ length: 6 }).map((_, i) => <KpiCardSkeleton key={i} />) : <>

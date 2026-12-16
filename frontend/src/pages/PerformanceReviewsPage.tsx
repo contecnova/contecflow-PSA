@@ -24,7 +24,7 @@ import { extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAppT } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
-import { type Cycle, NO_PERMISSION_TIP, type Review, TYPE_BY_ID } from './evaluaciones/compartido'
+import { type Cycle, type Review, TYPE_BY_ID } from './evaluaciones/compartido'
 import { CycleCard, KPIDashboardTab, NewCycleModal } from './evaluaciones/Ciclos'
 import { DevPlansTab } from './evaluaciones/PlanesDeDesarrollo'
 import { AssignReviewModal, ReviewForm } from './evaluaciones/FormularioEvaluacion'
@@ -40,7 +40,7 @@ export default function PerformanceReviewsPage() {
   const { user, puede } = useAuth()
   const isManager = puede('evaluaciones.gestionar')
 
-  const [tab, setTab] = useState('cycles')
+  const [tab, setTab] = useState(isManager ? 'cycles' : 'pending')
 
   // Estado de modales agrupado. Cada propiedad es independiente y se asigna
   // mediante helpers locales para mantener una API similar a setState.
@@ -100,12 +100,10 @@ export default function PerformanceReviewsPage() {
       title={t('nav.performance_reviews')}
       subtitle={t('performance.subtitle') || t('pagina_perf.ciclos_de_evaluacion_360_autoevaluacion_par')}
       rightActions={
-        tab === 'cycles' && (
-          <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
-            <Button icon={<Plus />} onClick={() => setShowNewCycle(true)} disabled={!isManager}>
-              {traducir('performancereviews.nuevo_ciclo')}
-            </Button>
-          </span>
+        tab === 'cycles' && isManager && (
+          <Button icon={<Plus />} onClick={() => setShowNewCycle(true)}>
+            {traducir('performancereviews.nuevo_ciclo')}
+          </Button>
         )
       }
     >

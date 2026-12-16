@@ -1,0 +1,72 @@
+---
+titulo: 发票与收款
+resumen: 按工时或里程碑开票，发送发票，并在款项到账时登记。
+---
+## 开始之前
+
+由管理层和项目经理使用。要对工时开票，这些工时必须已审批并标记为可计费。
+
+## 为项目的工时开票
+
+示例：Luis 本月为 Acme Industries 完成的工时。
+
+1. 打开[{{nav.invoices}}](app:/invoices)，点击 {{invoices.new_invoice}}。
+2. 选择 {{invoices.project_label}} 和期间，然后点击 {{invoices.generate_lines}}。系统会列出尚未开票的已审批工时。
+3. 核对客户、其 {{invoices.client_vat}}、{{invoices.tax_rate}} 和 {{invoices.due_date_label}}。
+4. 如果客户使用订单，请把其订单号填在 {{invoices.po_reference}}。
+5. 点击 {{invoices.create_invoice}}。发票初始状态为 {{invoices.status_draft}}。
+
+![带有状态和到期日的发票](captura:facturas-y-cobros-lista)
+
+## 更正草稿并发送
+
+1. 点击发票编号，然后点击 {{invoices.ficha_editar}}。
+2. 更正项目名称、数量或价格。可以删除行，或使用 {{invoices.ficha_anadir_linea}}。
+3. 点击 {{invoices.ficha_guardar}}。
+4. 点击 {{invoices.send}}。状态变为 {{invoices.status_sent}}，此后不能再修改。
+5. 点击 {{invoices.download_pdf}}，并把文件交给客户。
+
+> [!importante] {{invoices.send}} 按钮只是把发票标记为已开具，并不会发送任何邮件。
+
+## 登记收款
+
+1. 打开发票，向下找到 {{cobros.titulo}}。
+2. 点击 {{cobros.registrar}}。显示的金额是尚未收到的款项。
+3. 如果对方只付了一部分，请修改金额。选择 {{cobros.medio}}，并抄下银行的 {{cobros.referencia}}。
+4. 点击 {{cobros.guardar}}。{{cobros.saldo}} 会减少；降到零时，发票变为 {{invoices.status_paid}}。
+
+在银行对账单上核实收款后，点击 {{cobros.conciliar}}。系统会记录是谁核实的，若不先撤销就不能删除。
+
+> [!consejo] {{invoices.paid}} 是快捷方式：一次登记全部待收款。只在您不需要付款明细时使用。
+
+## 按里程碑开票
+
+适用于分阶段收款的项目：签约时、交付时、结项时。
+
+1. 打开[{{nav.milestone_billing}}](app:/milestone-billing)，进入 {{pagina_mbill.por_proyecto}}，选择项目。
+2. 点击 {{milestonebilling.nuevo_milestone_2}}。填写名称、截止日期和金额，或合同的百分比，然后点击 {{pagina_mbill.crear_milestone}}。
+3. 工作完成后，点击 {{pagina_mbill.marcar_completado}} 和 {{milestonebilling.solicitar_aprobacion}}。
+4. 由另一个人点击 {{pagina_mbill.aprobar}}。提出申请的人不能自己批准。
+5. 点击 {{pagina_mbill.generar_factura}}。发票以草稿形式生成，金额为该里程碑的金额。
+
+![待开票的里程碑](captura:facturas-y-cobros-hitos)
+
+在 {{pagina_mbill.dashboard_pendientes}} 中，您可以看到所有项目中正在等待某人处理的里程碑。
+
+## 撤销发票
+
+| 情况 | 处理方法 |
+|---|---|
+| 处于草稿 | 更正它，或打开后点击 {{invoices.ficha_borrar}} |
+| 已发送且没有收款 | 打开后点击 {{invoices.ficha_anular}}。其工时会释放，可用于其他发票。无法撤销 |
+| 有一笔登记错误的收款 | 打开后点击 {{cobros.quitar}}，必要时再作废 |
+| 有一笔真实的收款 | 无法作废。请在会计软件中开具红字发票：此处不能开具 |
+
+## 遇到问题时
+
+| 您看到的情况 | 处理方法 |
+|---|---|
+| 生成明细行时没有工时 | 工时未审批、不可计费、已开过票，或不在该期间内 |
+| 收款保存不了 | 超过了待收金额、为零，或日期晚于今天或早于发票日期 |
+| 提示期间已关闭 | 该发票所在月份已结账：只能登记收款。其他操作请申请[重新开启](app:/settings/cierre-de-periodos) |
+| 找不到作废按钮 | 该发票有收款 |

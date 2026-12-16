@@ -273,10 +273,14 @@ def export_expenses(
     status:    Optional[str]  = None,
     category:  Optional[str]  = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("gastos.responsables")),
+    current_user: User = Depends(requiere_capacidad("gastos.trabajar")),
 ):
+    """Los responsables, los del equipo; los demás, solo los suyos (PENDIENTE 82)."""
     from app.api.descargas import respuesta_de_descarga
-    return respuesta_de_descarga(export_expenses_excel(date_from, date_to, status, category, db, current_user))
+    from app.core.capacidades import tiene
+    propios = None if tiene(db, current_user, "gastos.responsables") else current_user.id
+    return respuesta_de_descarga(
+        export_expenses_excel(date_from, date_to, status, category, db, current_user, user_id=propios))
 
 
 # ── OCR receipt scanning (v24) ────────────────────────────────────────────────

@@ -174,7 +174,8 @@ export default function TasksPage() {
     statusFilter === 'open' ? { key: 'open', label: t('tasks.filtro_estado_abiertas'), onClear: () => setTaskParam('status', '') } : null,
   ].filter(Boolean)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
-  const [showCreate, setShowCreate] = useState(false)
+  // `?crear=1` (atajo «Nueva tarea» del inicio) abre ya la ficha de alta.
+  const [showCreate, setShowCreate] = useState(() => searchParams.get('crear') === '1')
   const [smartScheduleOpen, setSmartScheduleOpen] = useState(false)
   const [selected, setSelected] = useState<Set<string>>(new Set())  // bulk selection
   const [viewportWidth, setViewportWidth] = useState(() => window.innerWidth)
@@ -570,7 +571,7 @@ export default function TasksPage() {
       )}
 
       <TaskDetailModal task={selectedTask} open={!!selectedTask} onClose={() => setSelectedTask(null)} />
-      <CreateTaskModal open={showCreate} onClose={() => setShowCreate(false)} projects={projects} />
+      <CreateTaskModal open={showCreate} onClose={() => { setShowCreate(false); setTaskParam('crear', '') }} projects={projects} />
       <SmartScheduleModal
         open={smartScheduleOpen}
         onClose={() => setSmartScheduleOpen(false)}

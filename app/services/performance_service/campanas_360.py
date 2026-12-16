@@ -3,6 +3,7 @@
 Parte de `app.services.performance_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timezone
 import logging
@@ -40,13 +41,17 @@ def get_campaign(db: Session, campaign_id: str) -> Review360Campaign | None:
 
 
 def list_cycle_campaigns(db: Session, cycle_id: str,
-                         *, limit: int = 100, offset: int = 0):
+                         *, limit: int = 100, offset: int = 0, solo_de: "str | None" = None):
+    """`solo_de`: las que puede ver esa persona (la evaluada, quien la lanzó o su responsable directo)."""
     q = (
         db.query(Review360Campaign)
         .options(joinedload(Review360Campaign.subject))
         .filter(Review360Campaign.cycle_id == cycle_id)
         .order_by(Review360Campaign.created_at.desc())
     )
+    if solo_de:
+        q = q.filter(or_(Review360Campaign.subject_id == solo_de, Review360Campaign.created_by == solo_de,
+                         Review360Campaign.subject.has(User.manager_id == solo_de)))
     total = q.count()
     items = q.limit(limit).offset(offset).all()
     return items, total

@@ -17,13 +17,14 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectWorkflowsApi } from '../services/api'
 import type { EstadoDelFlujoDeProyecto, FlujoDelProyecto } from '../services/api/tipos-rendimiento'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, Select, IconButton, Pulsable, Checkbox, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, Select, IconButton, Pulsable, Checkbox, useErroresDeCampo, Avanzado, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { FolderOpen, GitBranch, MessageSquare, Pencil, Plus, RotateCcw, Trash2, Workflow, X, Zap } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { CHART_COLORS_EXTENDED, COLOR_DATO_POR_DEFECTO, alpha } from '../constants/theme'
 import './WorkflowsPage.css'
+import { claveDesdeTexto } from '../components/demanda/utilDemanda'
 import { useRolesReales } from '../hooks/useRolesReales'
 import { useListaDeProyectos } from '../hooks/useListas'
 
@@ -91,11 +92,8 @@ function StateForm({ projectId, state, onClose }: { projectId: string; state: Wo
       <div className="u-stack-14">
         <Input label={t('workflows.nombre_del_estado')} id={`${idCampo}-nombre`} value={form.name} onChange={e => {
               const n = e.target.value
-              setForm(f => ({ ...f, name: n, value: isEdit ? f.value : n.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') }))
+              setForm(f => ({ ...f, name: n, value: isEdit ? f.value : claveDesdeTexto(n) }))
             }} placeholder={t('workflows.nombre_visible_del_estado')} />
-        <div>
-          <Input label={t('workflows.valor_interno')} id={`${idCampo}-valor`} value={form.value} disabled={isEdit} onChange={e => set('value')(e.target.value.toLowerCase().replace(/\s+/g, '_'))} placeholder={t('workflows.valor_interno_ph')} inputClassName="ds-campo-codigo" />{msgB('value')}
-        </div>
         <div>
           <Input label={t('workflows.icono_emoji')} id={`${idCampo}-icono`} value={form.icon} onChange={e => set('icon')(e.target.value)} />{msgB('icon')}
         </div>
@@ -116,6 +114,9 @@ function StateForm({ projectId, state, onClose }: { projectId: string; state: Wo
           <Checkbox className="u-row-center-8-pointer" checked={!!form.is_final} onChange={v => set('is_final')(v)}
             label={t('workflows.estado_final_cuenta_como_completado')} />
         </div>
+        <Avanzado abierto={!!camposB.de('value') || (!!form.name && !form.value)}>
+          <Input label={t('workflows.valor_interno')} id={`${idCampo}-valor`} value={form.value} disabled={isEdit} hint={t('uikit.valor_interno_ayuda')} onChange={e => set('value')(e.target.value.toLowerCase().replace(/\s+/g, '_'))} placeholder={t('workflows.valor_interno_ph')} inputClassName="ds-campo-codigo" />{msgB('value')}
+        </Avanzado>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('workflows.cancelar')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || !form.value} loading={isPending}>
@@ -311,7 +312,6 @@ export default function WorkflowsPage() {
                   <span className="wf-state-icon" aria-hidden="true">{s.icon}</span>
                   <div className="u-flex1">
                     <div className="wf-state-name">{s.name}</div>
-                    <div className="u-text3-mono-xs">{s.value}</div>
                   </div>
                   <div className="u-row-6">
                     {s.is_initial && <span className="wf-tag wf-tag--initial">{t('workflows.tag_inicial')}</span>}

@@ -116,7 +116,13 @@ export interface RolReal {
   interno: boolean
 }
 
+/** Una fila de la matriz de permisos (`GET /auth/capacidades`, `catalogo`). */
+export interface CapacidadDelCatalogo { id: string; roles: string[]; descripcion: string; modulo: string | null }
+
 export const authApi = {
+  /** Mis capacidades y el catálogo con su nombre legible. */
+  capacidades: (): Promise<AxiosResponse<{ capacidades: string[]; catalogo: CapacidadDelCatalogo[] }>> => api.get('/auth/capacidades'),
+
   /** Roles base que existen, para los selectores (sustituye a las listas escritas a mano). */
   roles: (): Promise<AxiosResponse<{ items: RolReal[] }>> => api.get('/auth/roles'),
 

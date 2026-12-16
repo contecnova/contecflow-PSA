@@ -263,6 +263,12 @@ def etiqueta_de_tipo(tipo: str, idioma: Optional[str] = None) -> str:
     return texto(f"ausencia.tipo.{tipo}", idioma) if tipo in _TIPOS_DE_AUSENCIA or tipo == "private" else tipo
 
 
+def nombre_del_tipo(t, idioma: Optional[str] = None) -> str:
+    """Nombre de un tipo configurable en `idioma`; sin traducción, el suyo."""
+    from app.services.analitica.ajustes import texto
+    return texto(t.nombres, idioma) or t.nombre
+
+
 def etiqueta_de_estado(estado: str, idioma: Optional[str] = None) -> str:
     from app.services.textos_de_salida import texto
     return texto(f"ausencia.estado.{estado}", idioma) if estado in _COLORES_DE_ESTADO else estado
@@ -322,7 +328,7 @@ def serialize_absence(a, viewer=None, db=None, idioma=_SIN_CALCULAR) -> dict:
         "user_id": a.user_id,
         "user_name": a.user.full_name if a.user else "—",
         "type": "private" if oculto else a.type,
-        "type_label": etiqueta_de_tipo("private", idioma) if oculto else (t.nombre if t else etiqueta_de_tipo(a.type, idioma)),
+        "type_label": etiqueta_de_tipo("private", idioma) if oculto else (nombre_del_tipo(t, idioma) if t else etiqueta_de_tipo(a.type, idioma)),
         "absence_type_id": None if oculto else a.absence_type_id,
         "type_color": "#7a8aaa" if oculto or t is None else t.color,
         "type_icon": "circle" if oculto or t is None else t.icono,

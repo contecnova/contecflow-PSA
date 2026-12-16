@@ -116,6 +116,13 @@ TEXTOS: dict[str, dict[str, str]] = {
                    "en": "Could not get an AI suggestion. Analyse the problem context manually.",
                    "zh": "无法获取 AI 建议。请手动分析问题背景。"},
 
+    # ── Llamadas del chat interno (collaboration/aviso_de_llamada) ──────────
+    "aviso.llamada.video.titulo": {"es": "{nombre} te llama por vídeo", "en": "{nombre} is video calling you",
+                                   "zh": "{nombre} 正在向您发起视频通话"},
+    "aviso.llamada.voz.titulo": {"es": "{nombre} te llama", "en": "{nombre} is calling you", "zh": "{nombre} 正在呼叫您"},
+    "aviso.llamada.cuerpo": {"es": "Abre este aviso para entrar en la llamada.", "en": "Open this notification to join the call.",
+                             "zh": "打开此通知即可加入通话。"},
+
     # ── Avisos de aprobaciones (approval_engine) ────────────────────────────
     "aviso.aprobacion_requerida.titulo": {"es": "Aprobación requerida: {tipo}", "en": "Approval required: {tipo}",
                                           "zh": "需要审批：{tipo}"},

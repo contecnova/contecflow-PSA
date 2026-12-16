@@ -71,7 +71,9 @@ def list_kb_articles_scoped(
     return articles
 
 
-def serialize_kb_articles(articles: list[KBArticle], public_only: bool) -> list[dict]:
+def serialize_kb_articles(articles: list[KBArticle], public_only: bool, permisos: Optional[dict] = None) -> list[dict]:
+    """`permisos`: lo que devuelve `permisos_de_publicacion` para quien lee (16-12-2026); con él, cada artículo
+    dice si esa persona puede publicarlo o devolverlo, y la pantalla solo enseña los botones que funcionan."""
     salida = []
     for a in articles:
         datos = {
@@ -96,6 +98,11 @@ def serialize_kb_articles(articles: list[KBArticle], public_only: bool) -> list[
                 "review_comment": a.review_comment,
                 "author_id": a.author_id,
             })
+        if not public_only and permisos is not None:
+            suyo_en_revision = (permisos["exige_revision"] and a.status == KBStatus.in_review
+                                and bool(a.author_id) and a.author_id == permisos["user_id"])
+            datos["puede_revisar"] = permisos["publica"]
+            datos["puede_publicar"] = permisos["publica"] and not suyo_en_revision
         salida.append(datos)
     return salida
 
@@ -347,6 +354,13 @@ def puede_publicar(db: Session, user: User) -> bool:
     grupo = _ss.get_runtime_str(db, "SD_KB_REVIEWER_GROUP_ID", org)
     return bool(grupo) and db.query(AgentGroupMember.id).filter(
         AgentGroupMember.group_id == grupo, AgentGroupMember.user_id == user.id).first() is not None
+
+
+def permisos_de_publicacion(db: Session, user: User) -> dict:
+    """Las mismas reglas que exigen publicar y revisar, una vez para toda la lista."""
+    from app.services import settings_service as _ss
+    return {"user_id": user.id, "publica": puede_publicar(db, user),
+            "exige_revision": _ss.get_runtime_bool(db, "SD_KB_REQUIRE_REVIEW", user.organization_id)}
 
 
 def exigir_que_pueda_publicar(db: Session, user: User, nuevo_estado) -> None:

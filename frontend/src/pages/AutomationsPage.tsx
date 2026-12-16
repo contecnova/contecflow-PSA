@@ -14,7 +14,7 @@ import { extractErr, fmtDateTime, fmtNumber } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { automationsApi } from '../services/api'
+import { automationsApi, usersApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { AccionDeRegla, CatalogoDeAutomatizaciones, CondicionDeRegla, PlantillaDeRegla, ReglaDeAutomatizacion, SimulacionDeRegla } from '../services/api/tipos-plataforma'
 import { Buscador, Button, Modal, PieDeModal, Spinner, EmptyState, Page, Table, KpiCard, IconButton, StatusBadge, Select, Checkbox, Radio, useErroresDeCampo, Input } from '../components/ui'
@@ -24,8 +24,10 @@ import {
   CheckCircle2, CalendarClock, Bell, User, Users, Mail, Link2, MessageSquare, RefreshCw, ArrowUp, ListPlus,
   ArrowUpCircle, PenLine, FileCheck, Pencil, Trash2, X, ArrowRight, Check, History, FlaskConical,
 } from 'lucide-react'
+import { ProjectSelect, UserSelect } from '../components/ui/EntitySelect'
+import { etiquetaDeCodigo, humanizar } from '../lib/legible'
 import { useAppT } from '../i18n/AppLangContext'
-import { POLL_DEFAULT_MS } from '../constants/timings'
+import { POLL_DEFAULT_MS, STALE_REFERENCE_DATA_MS } from '../constants/timings'
 
 // Solo iconos (lucide): qué disparadores y acciones hay lo dice el catálogo del motor.
 // El icono del disparador sale de su familia (task_*, ticket_*…); el de la acción, de su tipo.
@@ -95,6 +97,23 @@ function highlightText(text: string | null | undefined, term: string) {
   ))
 }
 
+// ── Condiciones a la vista: el campo y su valor con nombre, nunca la clave ni el id ──
+type Traducir = ReturnType<typeof useAppT>
+const CAMPOS_DE_PERSONA = new Set(['user_id', 'assignee_id'])
+const CAMPOS_DE_ESTADO = new Set(['status', 'old_status', 'priority', 'stage', 'old_stage'])
+const nombreDelCampo = (t: Traducir, campo?: string) => campo ? t('automations.campo_' + campo, humanizar(campo)) : ''
+
+function ValorDeCondicion({ campo = '', valor }: { campo?: string; valor: unknown }) {
+  const t = useAppT()
+  const texto = String(valor ?? '')
+  const { data: personas } = useQuery({ queryKey: ['users', 'directory'], queryFn: () => usersApi.directory().then(r => r.data),
+    staleTime: STALE_REFERENCE_DATA_MS, enabled: CAMPOS_DE_PERSONA.has(campo) })
+  const { data: proyectos } = useListaDeProyectos(undefined, { enabled: campo === 'project_id' })
+  if (campo === 'project_id') return <>{proyectos?.find(p => p.id === texto)?.name ?? '—'}</>
+  if (CAMPOS_DE_PERSONA.has(campo)) return <>{personas?.find(p => p.id === texto)?.full_name ?? '—'}</>
+  return <>{CAMPOS_DE_ESTADO.has(campo) ? etiquetaDeCodigo(t, 'estado', texto) : texto}</>
+}
+
 // ── Rule card ─────────────────────────────────────────────────────────────────
 function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlightTerm }: { rule: ReglaDeAutomatizacion; onEdit: (r: ReglaDeAutomatizacion) => void; onDelete: (id: string) => void; onTest: (r: ReglaDeAutomatizacion) => void; onToggle: (r: ReglaDeAutomatizacion) => void; onHistory: (r: ReglaDeAutomatizacion) => void; highlightTerm: string }) {
   const t = useAppT()
@@ -142,7 +161,7 @@ function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlig
           {rule.trigger_conditions && aGrupo(rule.trigger_conditions).conditions.map((c: CondicionDeRegla, i: number) => (
             <span key={i} className="u-text2">
               {i === 0 ? ' · ' : ` ${t(aGrupo(rule.trigger_conditions).match === 'any' ? 'automations.or_lbl' : 'automations.and_lbl')} `}
-              {esGrupo(c) ? `(${t('automations.nested_group')})` : <>{c.field} {t('automations.op_' + c.operator)} <strong className="u-text1">{c.value}</strong></>}
+              {esGrupo(c) ? `(${t('automations.nested_group')})` : <>{nombreDelCampo(t, c.field)} {t('automations.op_' + c.operator)} <strong className="u-text1"><ValorDeCondicion campo={c.field} valor={c.value} /></strong></>}
             </span>
           ))}
         </div>
@@ -302,12 +321,16 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
                   <div key={i} className="aut-cond-row">
                     <Select label={t('automations.field_lbl')} placeholder={false} id={`${idPrefix}-condition-field-${i}`} value={c.field || ''} onChange={e => cambiarCondicion(i, 'field', e.target.value)}>
                         <option value="">{t('automations.select_lbl')}</option>
-                        {fields.map((f: string) => <option key={f} value={f}>{f}</option>)}
+                        {fields.map((f: string) => <option key={f} value={f}>{nombreDelCampo(t, f)}</option>)}
                       </Select>
                     <Select label={t('automations.operator_lbl')} placeholder={false} id={`${idPrefix}-condition-operator-${i}`} value={c.operator || 'equals'} onChange={e => cambiarCondicion(i, 'operator', e.target.value)}>
                         {(catalog?.operators ?? []).map(o => <option key={o} value={o}>{t('automations.op_' + o, o)}</option>)}
                       </Select>
-                    <Input label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={c.value || ''} onChange={e => cambiarCondicion(i, 'value', e.target.value)} placeholder={t('automations.value_lbl')} />
+                    {c.field === 'project_id'
+                      ? <ProjectSelect label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={String(c.value || '')} onChange={id => cambiarCondicion(i, 'value', id)} />
+                      : CAMPOS_DE_PERSONA.has(c.field ?? '')
+                        ? <UserSelect label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={String(c.value || '')} onChange={id => cambiarCondicion(i, 'value', id)} />
+                        : <Input label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={c.value || ''} onChange={e => cambiarCondicion(i, 'value', e.target.value)} placeholder={t('automations.value_lbl')} />}
                     <IconButton ariaLabel={t('automations.remove_condition')} disabled={condiciones.length === 1}
                       onClick={() => setCondiciones(cs => cs.filter((_, j) => j !== i))}>
                       <X size={14} aria-hidden="true" />
@@ -596,7 +619,7 @@ export default function AutomationsPage(): JSX.Element {
                   <div className="aut-tpl-name">{tpl.name}</div>
                   <div className="aut-tpl-trigger aut-icono-texto">
                     {trigger.icon} {t('automations.trig_' + tpl.trigger_type, trigger.label)}
-                    {tpl.trigger_conditions && ` · ${tpl.trigger_conditions.field} ${t('automations.op_' + tpl.trigger_conditions.operator, tpl.trigger_conditions.operator)} ${tpl.trigger_conditions.value}`}
+                    {tpl.trigger_conditions && <> · {nombreDelCampo(t, tpl.trigger_conditions.field)} {t('automations.op_' + tpl.trigger_conditions.operator, tpl.trigger_conditions.operator)} <ValorDeCondicion campo={tpl.trigger_conditions.field} valor={tpl.trigger_conditions.value} /></>}
                   </div>
                   <div className="aut-tpl-actions">
                     {tpl.actions.map((a, i) => {

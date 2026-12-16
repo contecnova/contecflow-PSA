@@ -18,8 +18,6 @@ import type {
 } from '../../services/api/tipos-rendimiento'
 import { User, Users as UsersIcon, Crown, ArrowUp } from 'lucide-react'
 
-export const NO_PERMISSION_TIP = 'pagina_perf.solo_admin_rr_hh'
-
 // ── Formas de la API: services/api/tipos-rendimiento.ts ────────────────────
 export type Cycle = CicloDeEvaluacion
 

@@ -88,14 +88,6 @@
   font-size: var(--text-xs);
 }
 
-.ment-btn-4 {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
 .ment-box-5 {
   font-size: var(--text-base);
   color: var(--text-1);

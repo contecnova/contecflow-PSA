@@ -23,6 +23,7 @@ import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtNumber } from '../../utils/helpers'
 import { aiProvidersApi, projectsApi } from '../../services/api'
+import { cambiosEstandarApi } from '../../services/api/cambiosEstandar'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
 import { CLAVES_TICKET_A_PR, MODOS_DE_DESCARGA, ticketAPrApi } from '../../services/api/ticketAPr'
 import type { ConfigTicketAPr as Config, LimitesTicketAPr, ModoDeDescarga, PruebaTicketAPr, SaludDelAnfitrion, VistaDeConfigTicketAPr } from '../../services/api/ticketAPr'
@@ -215,6 +216,8 @@ function Seguridad({ vista }: { vista: VistaDeConfigTicketAPr }) {
   const [protegidos, setProtegidos] = useState(cfg.protected_paths.join('\n'))
   const [hosts, setHosts] = useState(cfg.extra_egress_hosts.join('\n'))
   const [bash, setBash] = useState(cfg.bash_allow.join('\n'))
+  const { data: modelos = [] } = useQuery({ queryKey: ['ticket-a-pr', 'modelos-estandar'], queryFn: () => cambiosEstandarApi.listar({ solo_vigentes: true }),
+    enabled: b.change_type === 'standard_if_fits' })
   useEffect(() => {
     setB(cfg); setProtegidos(cfg.protected_paths.join('\n')); setHosts(cfg.extra_egress_hosts.join('\n')); setBash(cfg.bash_allow.join('\n'))
   }, [cfg])
@@ -235,8 +238,8 @@ function Seguridad({ vista }: { vista: VistaDeConfigTicketAPr }) {
             onChange={e => setB({ ...b, change_type: e.target.value as Config['change_type'] })}
             options={[{ value: 'normal', label: t('ticket_pr.cambio_normal') }, { value: 'standard_if_fits', label: t('ticket_pr.cambio_estandar') }]} />
           {b.change_type === 'standard_if_fits' && (
-            <Input label={t('ticket_pr.modelo_estandar')} value={b.standard_model_id ?? ''} maxLength={36}
-              onChange={e => setB({ ...b, standard_model_id: e.target.value || null })} />
+            <Select label={t('ticket_pr.modelo_estandar')} value={b.standard_model_id ?? ''} placeholder={t('ticket_pr.modelo_estandar_ninguno')}
+              onChange={e => setB({ ...b, standard_model_id: e.target.value || null })} options={modelos.map(m => ({ value: m.id, label: m.name }))} />
           )}
         </div>
         <div className="u-actions-8">

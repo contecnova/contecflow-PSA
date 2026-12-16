@@ -6,13 +6,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../context/ToastContext'
 import { grcApi, governanceApi, esFichaCompleta } from '../services/api'
 import { useListaDeUsuarios } from '../hooks/useListas'
-import { PREFIJO_API_SERVIDOR } from '../services/api/urls'
-import type { CapaDeAcceso, ExplicacionDeAcceso as Explicacion, InformeDeCumplimiento, PoliticaDeRetencion, BloqueoLegal as Bloqueo, VistaPreviaDeRetencion, MarcosDeCumplimiento, EstadoDeControlesDelMarco, EvidenciaDeCumplimiento } from '../services/api/tipos-grc'
+import type { CapaDeAcceso, ExplicacionDeAcceso as Explicacion, InformeDeCumplimiento, PoliticaDeRetencion, BloqueoLegal as Bloqueo, VistaPreviaDeRetencion, MarcosDeCumplimiento, EstadoDeControlesDelMarco, EvidenciaDeCumplimiento, RutaExplicable } from '../services/api/tipos-grc'
 import type { AxiosResponse } from 'axios'
 import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
 import { RefreshCw } from 'lucide-react'
-import { Button, Spinner, KpiCard, Select, TablaSimple, Input, Cargando, EmptyState } from '../components/ui'
+import { Button, Buscador, Spinner, KpiCard, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect } from '../components/ui'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAppT } from '../i18n/AppLangContext'
@@ -36,6 +35,21 @@ function MedidasDelControl({ medidas }: { medidas: MedidaVista[] }) {
       ))}
     </>
   )
+}
+
+const ES_IDENTIFICADOR = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Lo que se bloquea, elegido por su nombre cuando el campo apunta a una persona, un cliente, un proyecto, un ticket o un documento. */
+function ValorDelBloqueo({ tipo, valor, onChange }: { tipo?: string; valor: string; onChange: (v: string) => void }) {
+  const t = useAppT()
+  switch (tipo) {
+    case 'user': return <UserSelect value={valor} onChange={onChange} ariaLabel={t('grc.bloqueo_valor')} />
+    case 'client': return <ClientSelect value={valor} onChange={onChange} ariaLabel={t('grc.bloqueo_valor')} />
+    case 'project': return <ProjectSelect value={valor} onChange={onChange} />
+    case 'ticket': return <TicketSelect value={valor} onChange={onChange} />
+    case 'document': return <DocumentoSelect value={valor} onChange={onChange} />
+    default: return <Input aria-label={t('grc.bloqueo_valor')} placeholder={t('grc.bloqueo_valor')} value={valor} onChange={e => onChange(e.target.value)} inputClassName="grc-page-e15" />
+  }
 }
 
 /** Retención por tipo de registro y bloqueo legal (revisión 2026-11). */
@@ -78,7 +92,12 @@ export function RetencionTab() {
   // (el desplegable mostraba otro y la API devolvía 422).
   const cambiarTipo = (entidad: string) => {
     const validos = camposDe(entidad)
-    setNuevo(n => ({ ...n, entity: entidad, field: validos.includes(n.field) ? n.field : (validos[0] || '') }))
+    setNuevo(n => ({ ...n, entity: entidad, field: validos.includes(n.field) ? n.field : (validos[0] || ''), value: '' }))
+  }
+  /** Para «todos los tipos», solo si en todos apunta a lo mismo. */
+  const tipoDeCampo = (entidad: string, campo: string): string | undefined => {
+    const tipos = new Set((data?.policies || []).filter(p => (entidad === '*' || p.entity === entidad) && p.hold_fields.includes(campo)).map(p => p.hold_field_types?.[campo]))
+    return tipos.size === 1 ? [...tipos][0] : undefined
   }
   const levantar = (id: string) => openConfirmGlobal({ message: t('grc.bloqueo_confirmar_levantar'), danger: true,
     onConfirm: async () => { try { await governanceApi.releaseLegalHold(id); refrescar() } catch (e) { error(e) } } })
@@ -131,12 +150,13 @@ export function RetencionTab() {
             <option value="*">{t('grc.bloqueo_todos')}</option>
             {data.policies.map(p => <option key={p.entity} value={p.entity}>{t(`grc.retencion_tipo_${p.entity}`)}</option>)}
           </Select>
-          <Select suelto placeholder={false} aria-label={t('grc.bloqueo_campo')} value={nuevo.field} onChange={e => setNuevo({ ...nuevo, field: e.target.value })} className="grc-page-e21">
+          <Select suelto placeholder={false} aria-label={t('grc.bloqueo_campo')} value={nuevo.field} onChange={e => setNuevo({ ...nuevo, field: e.target.value, value: '' })} className="grc-page-e21">
             {campos.map(c => <option key={c} value={c}>{t(`grc.bloqueo_campo_${c}`)}</option>)}
           </Select>
-          <Input aria-label={t('grc.bloqueo_valor')} placeholder={t('grc.bloqueo_valor')} value={nuevo.value} onChange={e => setNuevo({ ...nuevo, value: e.target.value })} inputClassName="ds-codigo grc-page-e15" />
+          <ValorDelBloqueo tipo={tipoDeCampo(nuevo.entity, nuevo.field)} valor={nuevo.value} onChange={v => setNuevo(n => ({ ...n, value: v }))} />
           <Button size="sm" onClick={crear} disabled={!nuevo.case_reference.trim() || !nuevo.value.trim()}>{t('grc.bloqueo_crear')}</Button>
         </div>
+        {!tipoDeCampo(nuevo.entity, nuevo.field) && <p className="grc-text">{t('grc.bloqueo_valor_referencia_ayuda')}</p>}
         {bloqueos.length === 0 ? <EmptyState compacto title={t('grc.bloqueo_ninguno')} /> : (
           <TablaSimple claseTabla="u-table-sm">
             <tbody>
@@ -144,7 +164,7 @@ export function RetencionTab() {
                 <tr key={b.id} className={`grc-row-19 ${b.is_active ? 'grcpage-sx7' : 'grcpage-sx14'}`}>
                   <td className="grc-td-4">{b.case_reference}</td>
                   <td className="grc-td-5">{b.entity === '*' ? t('grc.bloqueo_todos') : t(`grc.retencion_tipo_${b.entity}`)}</td>
-                  <td className="grc-td-8">{t(`grc.bloqueo_campo_${b.field}`)} = {b.value}</td>
+                  <td className="grc-td-8">{t(`grc.bloqueo_campo_${b.field}`)}: {b.value_label ?? (ES_IDENTIFICADOR.test(b.value) ? t('legible.elemento_no_disponible') : b.value)}</td>
                   <td className={`grc-td-5 ${b.is_active ? 'grcpage-sx15' : 'grcpage-sx13'}`}>{b.is_active ? t('grc.bloqueo_activo') : t('grc.bloqueo_levantado')}</td>
                   <td className="grc-td-9">
                     {b.is_active && <Button size="sm" variant="secondary" onClick={() => levantar(b.id)}>{t('grc.bloqueo_levantar')}</Button>}
@@ -347,30 +367,41 @@ export function InformeDeCumplimientoTab() {
   )
 }
 
+const MAX_ACCIONES = 100
+const sinAcentos = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
 /** ¿Puede este usuario hacer esto y qué capa lo decide? (revisión 2026-11) */
 export function ExplicarAccesoTab() {
   const t = useAppT()
   const toast = useToast()
   const [usuario, setUsuario] = useState('')
-  const [metodo, setMetodo] = useState('GET')
-  // No es una URL que pida el cliente: es la ruta del servidor que se quiere explicar (las de `rutas` llevan el mismo prefijo).
-  const [camino, setCamino] = useState(`${PREFIJO_API_SERVIDOR}/projects`)
+  const [texto, setTexto] = useState('')
+  const [accion, setAccion] = useState('')
+  const [proyecto, setProyecto] = useState('')
   const [res, setRes] = useState<Explicacion | null>(null)
   const [cargando, setCargando] = useState(false)
   // 23-11-2026 (04 A8): lista compartida de personas.
   const { data: usuarios = [] } = useListaDeUsuarios()
-  const { data: rutas = [] } = useQuery<{ method: string; path: string }[]>({
+  const { data: rutas = [] } = useQuery<RutaExplicable[]>({
     queryKey: ['grc-explainer-routes'], queryFn: () => grcApi.explainerRoutes().then(r => r.data),
   })
+  // Se elige por lo que hace; el método y la ruta son cosa del servidor (16-12-2026).
+  const clave = (r: RutaExplicable) => `${r.method} ${r.path}`
+  const palabras = sinAcentos(texto).split(/\s+/).filter(Boolean)
+  const encontradas = rutas.filter(r => { const x = sinAcentos(`${r.grupo} ${r.nombre}`); return palabras.every(p => x.includes(p)) })
+  const elegida = rutas.find(r => clave(r) === accion)
+  const pideProyecto = !!elegida?.path.includes('{project_id}')
+  const visibles = encontradas.slice(0, MAX_ACCIONES)
+  if (elegida && !visibles.includes(elegida)) visibles.unshift(elegida)
   const explicar = async () => {
-    if (!usuario || !camino.trim()) return
+    if (!usuario || !elegida || (pideProyecto && !proyecto)) return
     setCargando(true)
-    try { setRes((await grcApi.explainAccess({ user_id: usuario, method: metodo, path: camino.trim() })).data) }
+    try { setRes((await grcApi.explainAccess({ user_id: usuario, method: elegida.method, path: elegida.path.replace('{project_id}', proyecto) })).data) }
     catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) } finally { setCargando(false) }
   }
   
   const detalle = (c: CapaDeAcceso) => {
-    const extra = ['module', 'action', 'role', 'required', 'level', 'project_id', 'guards', 'resource_type', 'allowed_methods']
+    const extra = ['module', 'action', 'role', 'required', 'level', 'resource_type']
       .filter(k => c[k] !== undefined && c[k] !== null && c[k] !== '')
       .map(k => `${k}: ${Array.isArray(c[k]) ? (c[k] as string[]).join(', ') : String(c[k])}`)
     const texto = t(`grc.acceso_detalle_${c.detail}`)
@@ -384,26 +415,22 @@ export function ExplicarAccesoTab() {
           <option value="">{t('grc.acceso_usuario')}</option>
           {usuarios.map(u => <option key={u.id} value={u.id}>{u.full_name || (esFichaCompleta(u) ? u.email : '')} {u.role ? `(${u.role})` : ''}</option>)}
         </Select>
-        <Select suelto placeholder={false} aria-label="HTTP" value={metodo} onChange={e => setMetodo(e.target.value)} className="grc-page-e22">
-          {['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(m => <option key={m}>{m}</option>)}
-        </Select>
-        <Input aria-label={t('grc.acceso_ruta')} list="grc-rutas" value={camino} onChange={e => setCamino(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') explicar() }} inputClassName="ds-codigo grc-page-e17" />
-        <datalist id="grc-rutas">
-          {rutas.filter(r => r.method === metodo).slice(0, 3000).map(r => <option key={r.path} value={r.path} aria-label={r.path} />)}
-        </datalist>
-        <Button onClick={explicar} disabled={!usuario} loading={cargando}>{t('grc.acceso_explicar')}</Button>
+        <Buscador value={texto} onChange={setTexto} placeholder={t('grc.acceso_buscar')} aria-label={t('grc.acceso_buscar')} />
+        <Select suelto placeholder={t('grc.acceso_ruta')} aria-label={t('grc.acceso_ruta')} value={accion} onChange={e => { setAccion(e.target.value); setRes(null) }} className="grc-page-e17"
+          options={visibles.map(r => ({ value: clave(r), label: r.grupo ? `${r.grupo} · ${r.nombre}` : r.nombre }))} />
+        {pideProyecto && <ProjectSelect value={proyecto} onChange={id => setProyecto(id)} />}
+        <Button onClick={explicar} disabled={!usuario || !elegida || (pideProyecto && !proyecto)} loading={cargando}>{t('grc.acceso_explicar')}</Button>
       </div>
-      <div className="grc-box-13">{t('grc.acceso_ayuda_ruta')}</div>
+      <div className="grc-box-13">
+        {pideProyecto ? t('grc.acceso_ayuda_ruta') : texto && encontradas.length === 0 ? t('grc.acceso_ninguna') : encontradas.length > MAX_ACCIONES ? t('grc.acceso_mas') : null}
+      </div>
       {res && (
         <div className="grc-box-14">
           <div role="status" className="grc-box-15 grcpage-sx17 grc-page-e13" style={{ '--grc-page-border': `1px solid ${COLOR_VEREDICTO[res.verdict]}`, '--grc-page-background': alpha(COLOR_VEREDICTO[res.verdict], '12') } as CSSProperties}>
             <div className="grc-box-16 grc-page-e4" style={{ '--grc-page-color': COLOR_VEREDICTO[res.verdict] } as CSSProperties}>
               {t(`grc.acceso_veredicto_${res.verdict}`)}{res.decided_by ? ` — ${t(`grc.acceso_capa_${res.decided_by}`)}` : ''}
             </div>
-            <div className="ds-codigo grc-box-17">
-              {res.method} {res.template || res.path}{/* sin-enum-ok: metodo y ruta HTTP que se comprueban (simulador de acceso) */}
-            </div>
+            {elegida && <div className="grc-box-17">{elegida.nombre}</div>}
           </div>
           <ol className="grc-box-18">
             {res.layers.map(c => (

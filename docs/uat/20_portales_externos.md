@@ -17,6 +17,8 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 | Subcontratistas | UAT-POR-064 a 068 |
 | Formularios públicos | UAT-POR-069 a 078 |
 | Restablecimiento de contraseña de operadores | UAT-POR-079 a 082 |
+| Tickets resueltos en el portal | UAT-POR-083 a 084 |
+| Ayuda del portal | UAT-POR-085 |
 
 ## Acceso al portal de cliente
 
@@ -208,11 +210,11 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   - Solo salen facturas emitidas de ese cliente: ni borradores ni facturas de otro.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-POR-019 · Pruebas UAT del cliente
-- **Ruta:** /portal > Pruebas UAT · **Rol:** contacto de cliente · **Tipo:** funcional
+### UAT-POR-019 · Pruebas de aceptación del cliente
+- **Ruta:** /portal > Pruebas de aceptación · **Rol:** contacto de cliente · **Tipo:** funcional
 - **Precondición:** sesión de pruebas de aceptación compartida con el cliente.
 - **Pasos:**
-  1. Abrir «Pruebas UAT».
+  1. Abrir «Pruebas de aceptación».
   2. Marcar un caso como correcto y otro como fallido con comentario.
 - **Esperado:**
   - El resultado se guarda y es visible para el equipo en la aplicación interna.
@@ -242,14 +244,14 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   - Solo se muestran artículos publicados para clientes; las estadísticas y el estado son de su cuenta.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-POR-022 · Pregunta a tu cuenta y Autoservicio
-- **Ruta:** /portal > Pregunta a tu cuenta, Autoservicio · **Rol:** contacto de cliente · **Tipo:** funcional
+### UAT-POR-022 · Pregunta a tu cuenta y Soporte
+- **Ruta:** /portal > Pregunta a tu cuenta, Soporte · **Rol:** contacto de cliente · **Tipo:** funcional
 - **Precondición:** funciones activas para la empresa.
 - **Pasos:**
   1. Hacer una pregunta en «Pregunta a tu cuenta».
-  2. Abrir «Autoservicio» y lanzar una solicitud de catálogo.
+  2. Abrir «Soporte» y lanzar una solicitud de catálogo.
 - **Esperado:**
-  - La respuesta usa solo datos del cliente; la solicitud de autoservicio genera su ticket.
+  - La respuesta usa solo datos del cliente; la solicitud genera su ticket.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-023 · Aislamiento entre empresas
@@ -271,6 +273,20 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   2. Pulsar cualquier sección.
 - **Esperado:**
   - Se pide volver a entrar; no se muestran errores técnicos.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-085 · La ayuda del portal
+- **Ruta:** /portal, /portal/ayuda · **Rol:** cliente y anónimo · **Tipo:** funcional
+- **Precondición:** Una persona con acceso al portal.
+- **Pasos:**
+  1. Sin entrar, pulsar «Ayuda» en la pantalla de entrada del portal.
+  2. Entrar, abrir «Facturas» y pulsar «Ayuda».
+  3. Cambiar el portal a alemán y volver a abrir la ayuda.
+  4. Escribir en la dirección `/portal/ayuda/admin-seguridad`.
+- **Esperado:**
+  - Se abre en otra pestaña; desde «Facturas», la página de documentos y facturas. Solo hay páginas para el cliente.
+  - En alemán, la ayuda sale en inglés y el botón «Volver al portal», en alemán.
+  - La página interna dice que no existe.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Documentos y firma externa
@@ -338,6 +354,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   3. Enviar.
 - **Esperado:**
   - Aparece «Gracias por tu feedback» y la respuesta se refleja en el NPS interno del cliente.
+  - Antes de contestar se lee que la respuesta no es anónima: se guarda con su nombre.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-031 · Encuesta ya respondida
@@ -485,18 +502,19 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Precondición:** cliente con un contacto sin acceso.
 - **Pasos:**
   1. En el contacto pulsar «Dar acceso al portal».
-  2. Escribir una contraseña de al menos 8 caracteres y pulsar «Crear acceso».
+  2. En «Contraseña inicial» dejar «Invitar por correo al titular para que elija su contraseña (recomendado)» y pulsar «Crear acceso».
+  3. Abrir como el contacto el enlace del correo y elegir contraseña.
 - **Esperado:**
-  - Aparece «Acceso al portal creado» y el contacto puede entrar (UAT-POR-001).
+  - Aparece «Acceso al portal creado» y al contacto le llega un enlace de un solo uso; nadie del equipo ve su contraseña. Tras elegirla puede entrar (UAT-POR-001).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-046 · Contraseña corta al crear el acceso
 - **Ruta:** ficha del cliente · **Rol:** admin · **Tipo:** negativo
 - **Precondición:** contacto sin acceso.
 - **Pasos:**
-  1. Escribir una contraseña de menos de 8 caracteres y pulsar «Crear acceso».
+  1. En «Contraseña inicial» elegir «Ponerla a mano», escribir una contraseña más corta que el mínimo de la empresa y pulsar «Crear acceso».
 - **Esperado:**
-  - Se rechaza indicando «Mínimo 8 caracteres».
+  - Se rechaza junto al campo, diciendo cuántos caracteres pide la empresa, y no se crea el acceso.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-047 · Permiso para dar acceso al portal
@@ -864,3 +882,29 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Esperado:**
   - Consta el cambio de contraseña con usuario y hora, sin la contraseña.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+## Tickets resueltos en el portal
+
+### UAT-POR-083 · Responder a un ticket resuelto lo reabre
+- **Ruta:** /portal > Soporte · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** un ticket suyo en «Resuelto»; en Ajustes, «Entrada — una respuesta reabre un ticket resuelto» activado.
+- **Pasos:**
+  1. Abrir el ticket, escribir en «Tu respuesta» que sigue fallando y enviar.
+  2. Como agente, abrir el ticket y mirar su historial.
+  3. Desactivar el ajuste, resolver otra vez y repetir el paso 1.
+  4. Cortar la red, escribir otra respuesta y enviar.
+- **Esperado:**
+  - El ticket vuelve a «En progreso», igual que al contestar por correo; el cambio sale en el historial y en la auditoría.
+  - Con el ajuste desactivado la respuesta se guarda y el ticket sigue resuelto.
+  - Si el envío falla sale el aviso y el texto escrito sigue en el campo; solo se vacía al enviarse.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-084 · Valorar un ticket resuelto
+- **Ruta:** /portal > Soporte · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** un ticket suyo en «Resuelto», sin cerrar.
+- **Pasos:**
+  1. Ver en la lista «Valora la atención recibida», abrir el ticket y pulsar una nota.
+- **Esperado:**
+  - Se agradece la valoración, la nota queda en el ticket y este pasa a «Cerrado». En un ticket abierto o reabierto no se pide valoración.
+- **Resultado:** ☐ OK ☐ KO — notas:
+

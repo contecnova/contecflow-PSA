@@ -1,0 +1,72 @@
+---
+titulo: Facturas y cobros
+resumen: Factura las horas o los hitos, envía la factura y apunta el dinero cuando llega.
+---
+## Antes de empezar
+
+Lo usan dirección y los jefes de proyecto. Para facturar horas, tienen que estar aprobadas y marcadas como facturables.
+
+## Facturar las horas de un proyecto
+
+Ejemplo: las horas de Luis de este mes para Acme Industries.
+
+1. Abre [{{nav.invoices}}](app:/invoices) y pulsa {{invoices.new_invoice}}.
+2. Elige el {{invoices.project_label}} y el periodo, y pulsa {{invoices.generate_lines}}. Salen las horas aprobadas que aún no se han facturado.
+3. Comprueba el cliente, su {{invoices.client_vat}}, el {{invoices.tax_rate}} y la {{invoices.due_date_label}}.
+4. Si el cliente trabaja con pedidos, escribe el suyo en {{invoices.po_reference}}.
+5. Pulsa {{invoices.create_invoice}}. Nace en {{invoices.status_draft}}.
+
+![Facturas con su estado y su vencimiento](captura:facturas-y-cobros-lista)
+
+## Corregir el borrador y enviarlo
+
+1. Pulsa el número de la factura y después {{invoices.ficha_editar}}.
+2. Corrige los conceptos, las cantidades o los precios. Puedes quitar líneas o usar {{invoices.ficha_anadir_linea}}.
+3. Pulsa {{invoices.ficha_guardar}}.
+4. Pulsa {{invoices.send}}. Pasa a {{invoices.status_sent}} y desde ese momento no se puede modificar.
+5. Pulsa {{invoices.download_pdf}} y hazle llegar el documento al cliente.
+
+> [!importante] El botón {{invoices.send}} da la factura por emitida, pero no manda ningún correo.
+
+## Apuntar un cobro
+
+1. Abre la factura y baja hasta {{cobros.titulo}}.
+2. Pulsa {{cobros.registrar}}. El importe que aparece es lo que falta por cobrar.
+3. Si te han pagado una parte, cambia el importe. Elige el {{cobros.medio}} y copia la {{cobros.referencia}} del banco.
+4. Pulsa {{cobros.guardar}}. El {{cobros.saldo}} baja; cuando llega a cero, la factura pasa a {{invoices.status_paid}}.
+
+Al comprobar el cobro en el extracto, pulsa {{cobros.conciliar}}. Queda quién lo comprobó y ya no se puede quitar sin deshacerlo.
+
+> [!consejo] {{invoices.paid}} es el atajo: apunta de una vez todo lo pendiente. Úsalo solo si no necesitas el detalle del pago.
+
+## Facturar por hitos
+
+Sirve para los proyectos que se cobran por partes: al firmar, al entregar, al cerrar.
+
+1. Abre [{{nav.milestone_billing}}](app:/milestone-billing), ve a {{pagina_mbill.por_proyecto}} y elige el proyecto.
+2. Pulsa {{milestonebilling.nuevo_milestone_2}}. Escribe el nombre, la fecha límite y el importe, o el porcentaje del contrato, y pulsa {{pagina_mbill.crear_milestone}}.
+3. Cuando el trabajo esté hecho, pulsa {{pagina_mbill.marcar_completado}} y {{milestonebilling.solicitar_aprobacion}}.
+4. Otra persona pulsa {{pagina_mbill.aprobar}}. Quien lo pide no puede aprobarlo.
+5. Pulsa {{pagina_mbill.generar_factura}}. La factura queda en borrador con el importe del hito.
+
+![Hitos de facturación pendientes](captura:facturas-y-cobros-hitos)
+
+En {{pagina_mbill.dashboard_pendientes}} tienes los hitos de todos los proyectos que esperan algo de alguien.
+
+## Deshacer una factura
+
+| Situación | Qué hacer |
+|---|---|
+| Está en borrador | Corrígela, o ábrela y pulsa {{invoices.ficha_borrar}} |
+| Está enviada y sin cobros | Ábrela y pulsa {{invoices.ficha_anular}}. Sus horas quedan libres para otra factura. No se puede deshacer |
+| Tiene un cobro mal apuntado | Ábrela, pulsa {{cobros.quitar}} y, si hace falta, anúlala |
+| Tiene un cobro de verdad | No se puede anular. Haz la factura rectificativa en el programa de contabilidad: desde aquí no se emiten |
+
+## Si algo no sale
+
+| Qué ves | Qué hacer |
+|---|---|
+| No salen horas al generar las líneas | No están aprobadas, no son facturables, ya están facturadas o caen fuera del periodo |
+| El cobro no se guarda | Supera lo pendiente, es cero o la fecha es futura o anterior a la factura |
+| Avisa de que el periodo está cerrado | El mes de esa factura ya se cerró: solo puedes apuntar cobros. Para lo demás, pide su [reapertura](app:/settings/cierre-de-periodos) |
+| No encuentras el botón para anular | La factura tiene cobros |

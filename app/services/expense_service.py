@@ -156,6 +156,7 @@ def export_expenses_excel(
     category: Optional[str],
     db: Session,
     current_user=None,
+    user_id: Optional[str] = None,
 ):
     """
     El Excel de los gastos filtrados, como `Descarga` (el endpoint la sirve).
@@ -168,7 +169,8 @@ def export_expenses_excel(
     """
 
     if current_user is not None:
-        q = query_team_expenses(db, current_user, status=status, date_from=date_from, date_to=date_to)
+        q = query_team_expenses(db, current_user, status=status, user_id=user_id,
+                                date_from=date_from, date_to=date_to)
     else:
         q = db.query(Expense).filter(Expense.is_active == True)  # audit #36 soft-delete
         if date_from:

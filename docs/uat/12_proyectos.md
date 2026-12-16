@@ -151,6 +151,7 @@ Total: 341 casos.
   - La lista tiene las columnas «Proyecto» (nombre y código debajo), «Tipo», «PM», «Estado», «Presupuesto», «Progreso» y «Riesgo».
   - Si el presupuesto consumido está en nivel de peligro se pinta en rojo; el tipo sale con su nombre del catálogo de la empresa, no con una clave.
   - La vista elegida queda en la dirección y al recargar se mantiene.
+  - Luis no ve «Editar» ni puede cambiar el estado, ni en la tarjeta ni en la ficha; la PM sí.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-091 · Cabecera y tarjetas de totales
@@ -2029,11 +2030,10 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Precondición:** Luis es miembro del proyecto; el proyecto tiene casos.
 - **Pasos:**
   1. Abrir el proyecto en «UAT — Aceptación de usuario» y consultar los casos.
-  2. Pulsar «Pasar» sobre un caso.
-  3. Pulsar «Nuevo caso», rellenar y guardar.
-  4. Pulsar el icono «Eliminar caso UAT» y confirmar.
+  2. Buscar «Pasar», «Fallar», «Nuevo caso», editar y eliminar.
+  3. Repetir la creación directamente contra la API.
 - **Esperado:**
-  - Luis ve los casos y puede exportar, pero las tres acciones las rechaza el servidor (403) con los avisos «Error al actualizar», «Error al crear caso» y «Error al eliminar»; ningún dato cambia.
+  - Luis ve los casos y puede exportar; los botones de crear, marcar, editar y eliminar no salen y la API responde 403.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-049 · Crear un caso
@@ -2746,6 +2746,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - En «Por proyecto» cada entregable muestra su estado («Planificado», «En curso», «En revisión», «Entregado», «Aceptado» o «Rechazado») y su fecha comprometida; solo se pintan las fechas que existen.
   - En «Vista global» una tabla con las columnas «Entregable», «Proyecto», «Responsable», «Planificado», «Entregado» y «Estado» lista los entregables de todos los proyectos, con el código del proyecto en la columna «Proyecto» y «—» donde falta el dato.
+  - Mientras se carga la vista global se ve el indicador de carga, nunca «Sin entregables en la vista global».
   - En ningún sitio se ve un UUID ni un identificador interno.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -3572,7 +3573,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - Los modos son «A backlog de un proyecto», «Nuevo proyecto» y «A cartera»; solo «Nuevo proyecto» pide nombre y responsable.
   - Se lee «Demanda ejecutada», el expediente pasa a «Ejecutada» y el resultado enseña el modo y el proyecto por su código y nombre (no por identificador), con las acciones de cierre «hecha» o «con error».
-  - Después la pestaña dice «La demanda todavía no se puede ejecutar o ya se ejecutó.»
+  - Después la pestaña dice «La demanda todavía no se puede ejecutar o ya se ejecutó.»; lo mismo si el propio flujo ya la llevó a cartera, a proyecto o a cambio al aprobarse (plantilla «Iniciativa de cartera»): no se duplica.
   - Queda una entrada en la cadena de auditoría con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 

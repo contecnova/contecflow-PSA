@@ -372,25 +372,9 @@ def _slash_onboard(db: Session, user, conversation_id: str, args: str) -> dict:
 
 
 def _slash_meet(db: Session, user, conversation_id: str, args: str) -> dict:
-    """Inicia llamada inmediata."""
-
-    org = _org(user)
-    call = CollaborationCall(
-        organization_id=org, conversation_id=conversation_id, initiated_by=user.id,
-        kind="video", status="active", livekit_room="placeholder", started_at=utcnow(),
-    )
-    db.add(call); db.flush()
-    from app.services.collaboration.calls import _prefijo_de_sala  # §5: un solo nombre de sala
-    call.livekit_room = _prefijo_de_sala(call.id)
-    db.commit()
-    bot = _bot_for(db, org, "pulse")
-    if bot:
-        _post_bot_message(
-            db, organization_id=org, bot=bot, conversation_id=conversation_id,
-            body=_t(db, user, "llamada_iniciada"),
-            metadata={"card": "call", "call_id": call.id, "room": call.livekit_room},
-        )
-    return {"call_id": call.id}
+    """Inicia una videollamada: la misma puerta que el icono (permisos, cuota, tarjeta y avisos)."""
+    from app.services.collaboration.calls import start_call
+    return {"call_id": start_call(db, user, conversation_id=conversation_id, kind="video").id}
 
 
 def _slash_recap(db: Session, user, conversation_id: str, args: str) -> dict:

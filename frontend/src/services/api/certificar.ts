@@ -8,7 +8,7 @@ import api from './_core'
 export type EstadoDeElevacion = 'pendiente' | 'activa' | 'rechazada' | 'cancelada' | 'revocada' | 'caducada'
 
 export interface Elevacion {
-  codigo: string; solicitante: string | null; es_mia: boolean; capacidades: string[]; motivo: string; minutos: number
+  codigo: string; solicitante: string | null; es_mia: boolean; capacidades: string[]; capacidades_nombres: string[]; motivo: string; minutos: number
   estado: EstadoDeElevacion; pedida_el: string; solicitud_caduca_el: string | null
   decidida_por: string | null; decidida_el: string | null; comentario: string | null
   empieza_el: string | null; caduca_el: string | null; terminada_por: string | null; terminada_el: string | null

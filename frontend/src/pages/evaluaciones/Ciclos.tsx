@@ -12,7 +12,7 @@ import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import DateInput from '../../components/ui/DateInput'
-import { type Cycle, type CycleKpis, NO_PERMISSION_TIP, type OrgKpis, type Review, ScoreBar, STATUS_CFG, TYPE_BY_ID } from './compartido'
+import { type Cycle, type CycleKpis, type OrgKpis, type Review, ScoreBar, STATUS_CFG, TYPE_BY_ID } from './compartido'
 import { QuestionsEditor } from './EditorDePreguntas'
 import { CampaignsList } from './Campanas360'
 
@@ -69,25 +69,19 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
           </div>
         </div>
         <div className="perf-row-6">
-          {cycle.status === 'draft' && (
-            <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
-              <Button size="sm" onClick={() => onActivate(cycle.id)} disabled={!isManager}>
-                {t('pagina_perf.activar')}
-              </Button>
-            </span>
+          {cycle.status === 'draft' && isManager && (
+            <Button size="sm" onClick={() => onActivate(cycle.id)}>
+              {t('pagina_perf.activar')}
+            </Button>
           )}
-          {cycle.status === 'active' && (
+          {cycle.status === 'active' && isManager && (
             <>
-              <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
-                <Button size="sm" onClick={() => onAssign(cycle)} disabled={!isManager}>
-                  <UserPlus />{' '}{t('pagina_perf.asignar')}
-                </Button>
-              </span>
-              <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
-                <Button size="sm" variant="secondary" onClick={() => onCloseCycle(cycle.id)} disabled={!isManager}>
-                  {t('pagina_perf.cerrar_ciclo')}
-                </Button>
-              </span>
+              <Button size="sm" onClick={() => onAssign(cycle)}>
+                <UserPlus />{' '}{t('pagina_perf.asignar')}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => onCloseCycle(cycle.id)}>
+                {t('pagina_perf.cerrar_ciclo')}
+              </Button>
             </>
           )}
         </div>
@@ -139,7 +133,7 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
                       </div>
                       {r.score_overall != null && <ScoreBar value={r.score_overall} />}
                       <div className="ds-muted perf-box-27">
-                        {traducir('performancereviews.por')} {r.reviewer_name}
+                        {r.reviewer_name ? `${traducir('performancereviews.por')} ${r.reviewer_name}` : t('pagina_perf.evaluacion_anonima')}
                       </div>
                     </div>
                   )

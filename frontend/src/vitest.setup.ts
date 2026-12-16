@@ -16,3 +16,6 @@ await loadLanguage('es');
 // `main.tsx`. Los tests montan piezas sueltas sin esa vigilancia: el marco se da por abierto, como se comportaba antes.
 import { abrirMarco } from './lib/marcoDiferido';
 abrirMarco();
+
+// jsdom no trae ResizeObserver (lo usa el carril del tablero). Sin medidas reales no hay nada que avisar.
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };

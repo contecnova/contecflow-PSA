@@ -284,12 +284,17 @@ def ensayar(db: Session, usuario, org: str, clave: str, caps: set) -> dict:
     return {"clave": m.clave, "version": m.version, "valida": True, "sql": sql}
 
 
+def nombre_de_metrica(m: AnaliticaMetrica) -> str:
+    """El nombre de la métrica en el idioma de quien lee: lo que se enseña en lugar de su clave."""
+    return texto(m.etiqueta_i18n, idioma_en_curso()) or m.clave
+
+
 def certificar(db: Session, usuario, org: str, clave: str, caps: set) -> dict:
     if "analitica.certificar" not in caps and not getattr(usuario, "is_superadmin", False):
         raise _error(403, "capacidad_requerida", capacidad="analitica.certificar")
     m = cargar_metrica(db, org, clave)
     if m.estado == "retirada":
-        raise _error(409, "analitica_metrica_retirada", clave=clave)
+        raise _error(409, "analitica_metrica_retirada", clave=nombre_de_metrica(m))
     if m.creada_por and m.creada_por == usuario.id:
         raise _error(409, "analitica_sod_certificacion")
     if not m.validada_version or m.validada_version != m.version:

@@ -894,15 +894,6 @@
   font-family: inherit;
   font-size: var(--text-sm);
 }
-.grc-page-e22 {
-  background: var(--surface-1);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
 .grc-page-m8 {
   opacity: 1;
 }

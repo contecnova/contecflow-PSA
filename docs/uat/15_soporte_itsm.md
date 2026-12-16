@@ -266,9 +266,9 @@ Total de casos: 91.
 - **Pasos:**
   1. Pulsar «Pausar SLA»; comprobar «SLA pausado» y que el indicador pasa a pausado.
   2. Pulsar «Reanudar SLA».
-  3. Cambiar el estado a «Pendiente cliente» (en «Editar») y pulsar «Volver al estado anterior».
+  3. Cambiar el estado a «Esperando cliente» (en «Editar») y pulsar «Volver al estado anterior».
 - **Esperado:**
-  - El reloj del SLA se detiene y se reanuda sin perder tiempo; «SLA reanudado»; el estado pendiente del cliente pausa el SLA y «Vuelve al estado anterior» lo recupera. Los eventos de SLA quedan reflejados en el ticket.
+  - El reloj del SLA se detiene y se reanuda sin perder tiempo; «SLA reanudado»; el estado «Esperando cliente» pausa el SLA y «Vuelve al estado anterior» lo recupera. Los eventos de SLA quedan reflejados en el ticket.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-023 · Ticket pendiente de un tercero
@@ -363,24 +363,27 @@ Total de casos: 91.
 ## Service Desk: Cambios
 
 ### UAT-SOP-031 · Crear y editar una solicitud de cambio
-- **Ruta:** `/service-desk` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Ruta:** `/service-desk` · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** pestaña «Cambios».
 - **Pasos:**
   1. Pulsar «Nueva solicitud de cambio» y rellenar el título, el tipo de cambio (estándar, normal o urgente), la descripción, la justificación de negocio, el plan de implementación, el plan de vuelta atrás, el plan de pruebas y la descripción de impacto.
   2. Guardar y abrir el cambio; revisar las secciones «Descripción», «Justificación de negocio», «Plan de implementación», «Plan de vuelta atrás», «Plan de pruebas» y «Descripción de impacto».
   3. Pulsar «Editar», cambiar un plan y guardar.
+  4. Abrir la pestaña como pm (ana.torres) y como employee (sara.lope).
 - **Esperado:**
   - El cambio recibe número correlativo (CHG-… o CR-…) y aparece con su estado; los cambios estándar piden un modelo del catálogo. Sin cambios: «Sin cambios registrados». Queda auditoría de alta y modificación.
+  - Ana y Sara leen los cambios, pero no ven «Nueva solicitud de cambio» ni «Editar»: los registra dirección.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-032 · Cambiar el estado de un cambio y análisis de impacto
-- **Ruta:** `/service-desk` · **Rol:** pm · **Tipo:** funcional
+- **Ruta:** `/service-desk` · **Rol:** admin y, para votar, un miembro del comité · **Tipo:** funcional
 - **Precondición:** cambio en borrador.
 - **Pasos:**
   1. Cambiar el estado del cambio siguiendo el flujo (enviar, aprobar o rechazar por el CAB, implementar).
   2. Revisar el análisis de impacto del cambio (elementos de la CMDB afectados, dependencias, riesgo).
 - **Esperado:**
   - Aviso «Estado actualizado» en cada paso; el análisis muestra los elementos afectados por su nombre y el riesgo; el cambio de una persona no lo aprueba la misma persona. Queda auditoría.
+  - Quien no es de dirección no ve las acciones que cambian el estado; un miembro del comité abre el cambio y vota.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Service Desk: incidentes mayores, problemas y errores conocidos
@@ -393,12 +396,14 @@ Total de casos: 91.
   2. Escribir «Título del incidente *», elegir «Severidad» (P1 o P2) y «Descripción del impacto».
   3. Guardar.
   4. Ordenar por «Nº», «Título del ticket», «Severidad», «Estado», «Comandante», «Declarado» y «Resuelto».
+  5. Abrir la pestaña como employee (sara.lope).
 - **Esperado:**
   - «Incidente mayor declarado»; aparece con estado Activa, el comandante asignado y la fecha de declaración; se avisa a quien esté de guardia (también por SMS si procede). Sin ellos: «Sin incidentes mayores». Queda auditoría.
+  - Sara ve los incidentes, pero no el botón «Declarar incidente mayor».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-034 · Problemas: crear, investigar causa raíz y promover a error conocido
-- **Ruta:** `/service-desk` · **Rol:** pm · **Tipo:** funcional
+- **Ruta:** `/service-desk` · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** pestaña «Problemas».
 - **Pasos:**
   1. Pulsar «Nuevo problema», rellenar «Título *», «Descripción», «Causa raíz», «Solución temporal», «Solución definitiva (opcional)», «Prioridad» y «Estado», y guardar.
@@ -406,33 +411,39 @@ Total de casos: 91.
   3. Pulsar «Editar», cambiar el estado y guardar.
   4. Pulsar la acción de pasar a error conocido y confirmar «¿Pasar «<título>» a error conocido?».
   5. Crear otro problema y pulsar el icono «Eliminar <título>» confirmando.
+  6. Abrir la pestaña como pm (ana.torres).
 - **Esperado:**
   - «Problema creado» con número PRB-… correlativo, «Problema actualizado», «El problema ya es un error conocido» y «Problema eliminado». Sin problemas: «Sin problemas registrados». El título vacío deshabilita el guardado. Queda auditoría.
+  - Ana no ve «Nuevo problema», «Editar», «Causa raíz» ni «Eliminar»; con «Ver» consulta la ficha del problema.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-035 · Errores conocidos: crear y editar
-- **Ruta:** `/service-desk` · **Rol:** pm · **Tipo:** funcional
+- **Ruta:** `/service-desk` · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** pestaña «Errores conocidos».
 - **Pasos:**
   1. Pulsar «Nuevo error conocido», rellenar título, descripción, causa raíz, «Solución temporal», «Solución definitiva», «Prioridad» y «Estado», y pulsar «Crear error conocido».
   2. Pulsar «Editar», cambiar y «Guardar cambios».
 - **Esperado:**
   - «Error conocido creado» y «Error conocido actualizado». Sin errores: «Sin errores conocidos». El agente ve la solución temporal al abrir un ticket relacionado.
+  - Un pm o un empleado ven la lista, pero no «Nuevo error conocido» ni «Editar».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Service Desk: Base de conocimiento
 
 ### UAT-SOP-036 · Artículo de KB: crear, revisar y publicar
-- **Ruta:** `/service-desk` · **Rol:** employee (sara.lope) y pm (carlos.ruiz) · **Tipo:** funcional
-- **Precondición:** revisión de artículos activada en Ajustes.
+- **Ruta:** `/service-desk` · **Rol:** employee (sara.lope) y pm (carlos.ruiz, miembro del grupo revisor) · **Tipo:** funcional
+- **Precondición:** revisión de artículos activada en Ajustes y un grupo revisor con carlos.ruiz.
 - **Pasos:**
   1. Como sara.lope pulsar «Nuevo artículo», rellenar «Título *» y el contenido y guardar («Artículo creado»).
   2. Pulsar «Enviar a revisión».
   3. Como carlos.ruiz pulsar «Devolver» y escribir «Qué hay que cambiar (lo recibe el autor)».
   4. Como sara.lope ver «Revisión: <nota>» en el borrador, corregir y reenviar.
   5. Como carlos.ruiz pulsar «Publicar».
+  6. Como carlos.ruiz escribir otro artículo, enviarlo a revisión y mirar sus botones.
 - **Esperado:**
   - El artículo pasa por borrador, en revisión y publicado; la nota de revisión se ve en el borrador; el publicado se puede volver a borrador con el botón de pausa. Queda auditoría de cada paso.
+  - Sara no ve «Publicar» ni «Devolver», ni puede elegir «Publicado» al crear el artículo: solo los ven el grupo revisor y dirección.
+  - En su propio artículo en revisión, Carlos no ve «Publicar»: lo publica otra persona.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-037 · KB: buscar, leer, valoraciones y eliminar

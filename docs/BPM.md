@@ -1005,9 +1005,15 @@ El resto del PENDIENTE 81 (Mi departamento, Gantt, reuniones, lecciones, avisos)
 
 ## 30. Manual de usuario y registro de horas (16-12-2026, PENDIENTE 82)
 
-Ningún proceso cambia de pasos ni de responsables.
+Ningún proceso cambia de responsables. Lo que se nota en cada uno:
 
 | Proceso | Qué se nota |
 |---|---|
 | `timesheet_approval` | Las horas sin tarea vuelven a poder registrarse y lo escrito (2,25 h) llega tal cual a la semana que se aprueba. «Facturable» sale como diga el proyecto |
 | Oportunidad → proyecto → contrato → horas → factura → cobro | El manual lo cuenta paso a paso y `e2e/test_20_manual_oportunidad_a_cobro.py` lo recorre por la pantalla |
+| Ciclo del ticket (portal) | El cliente que responde a un ticket resuelto lo reabre, por el portal o por correo; si lo valora, se cierra |
+| `portal_client_approval` y aprobaciones comunes | El rechazo lleva siempre motivo |
+| Demanda → cartera, proyecto o cambio | Si el cierre del flujo ya lo crea, «Ejecutar» no está disponible: un expediente, un resultado |
+| Evaluación del desempeño | La persona evaluada consulta la suya; las opiniones de compañeros le llegan anónimas |
+| Informe ejecutivo del portal | publicado → retirado → borrador otra vez, con el mismo código |
+| Cierre de periodos | Cerrar un mes sin terminar pide confirmación |

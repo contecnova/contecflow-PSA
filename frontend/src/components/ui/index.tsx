@@ -37,6 +37,7 @@ export { default as FormField } from './FormField'
 // Design system v2 primitivos
 export { default as Page } from './Page'
 export { default as Section } from './Section'
+export { default as Avanzado } from './Avanzado'
 export { default as StatusBadge } from './StatusBadge'
 // PENDIENTE 54: marca de clasificación de la información (nivel de la empresa y prototipo).
 export { default as MarcaDeClasificacion } from './MarcaDeClasificacion'
@@ -72,7 +73,7 @@ export {
   SprintSelect, EpicSelect, ContractSelect,
   MilestoneSelect, TaskSelect,
   AssetSelect, LicenseSelect, VendorSelect,
-  TicketSelect, ProblemSelect, SubcontractorSelect,
+  TicketSelect, ProblemSelect, SubcontractorSelect, DocumentoSelect,
 } from './EntitySelect'
 
 export { useSort, SortableTH, CabeceraSinOrden, ariaSort, ViewToggle, FilterSelect, ActiveFilters } from './TableControls'

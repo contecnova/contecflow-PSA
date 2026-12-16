@@ -37,7 +37,6 @@ import {
   type HistoryPoint,
   type HistoryQuestion,
   isRatingKind,
-  NO_PERMISSION_TIP,
   ratingMax,
   ScoreBar,
 } from './compartido'
@@ -577,12 +576,10 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
         <div className="ds-eyebrow performance-reviews-page-e13">
           <Target size={12} /> {traducir('performancereviews.campanas_360')}{campaigns.length})
         </div>
-        {cycle.status !== 'closed' && (
-          <span title={!isManager ? t(NO_PERMISSION_TIP) : undefined} className="perf-row-2">
-            <Button size="sm" onClick={() => onCreate(cycle)} disabled={!isManager}>
-              <Plus /> {traducir('performancereviews.nueva_campana')}
-            </Button>
-          </span>
+        {cycle.status !== 'closed' && isManager && (
+          <Button size="sm" onClick={() => onCreate(cycle)}>
+            <Plus /> {traducir('performancereviews.nueva_campana')}
+          </Button>
         )}
       </div>
       {isLoading ? <Spinner /> : campaigns.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_campanas_una_campana_agrupa_autoevaluacion_manager')} /> : (

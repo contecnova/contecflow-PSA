@@ -3,6 +3,7 @@
 import { vi, describe, it, expect } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('../services/api', () => ({
   // useFormatoMoneda lee la moneda de la empresa (/settings/org-defaults).
@@ -39,7 +40,7 @@ describe('BIPage', () => {
     localStorage.setItem('contecflow_operator_lang', 'en')
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <BIPage />
+        <MemoryRouter><BIPage /></MemoryRouter>
       </QueryClientProvider>,
     )
     expect(await screen.findByText('€18,450')).toBeTruthy()

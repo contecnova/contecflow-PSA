@@ -278,6 +278,9 @@ export type SdArticuloKb = {
   deflection_count?: number
   review_comment?: string | null
   author_id?: string | null
+  /** Solo la lista del equipo: lo que quien mira puede hacer (grupo revisor o dirección, y nunca lo suyo en revisión). */
+  puede_publicar?: boolean
+  puede_revisar?: boolean
 }
 
 /** kb_service.serialize_kb_article_detail (sin status ni is_public). */

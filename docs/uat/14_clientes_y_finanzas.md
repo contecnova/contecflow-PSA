@@ -356,9 +356,9 @@ Total de casos: 135.
 - **Precondición:** cliente con proyectos y solicitudes.
 - **Pasos:**
   1. En «UAT» elegir un proyecto; sin proyectos aparece «Sin proyectos para UAT», sin proyecto elegido «Selecciona un proyecto» y sin sesiones «Sin sesiones UAT».
-  2. En «Solicitudes» filtrar por «Filtrar por estado de la Change Request» (Todas, Sin CR, CR enviada, CR en revisión, CR aprobada, CR rechazada, CR implementada).
+  2. En «Solicitudes» filtrar por el estado de la petición de cambio (todas, sin petición de cambio, enviada, en revisión, aprobada, rechazada e implementada).
   3. Pulsar «Responder» en una solicitud, escribir «Respuesta / Análisis *», «Horas estimadas», «Coste estimado», «Semanas de entrega» y «Estado», y pulsar «Enviar respuesta».
-  4. Abrir el detalle de una Change Request.
+  4. Abrir el detalle de una petición de cambio.
   5. Abrir «Mensajes» y «Documentos» (elegir proyecto).
 - **Esperado:**
   - «Enviar respuesta» está deshabilitado sin respuesta; tras enviar, la solicitud cambia de estado (Nueva, En revisión, Presupuestada, Aprobada, Rechazada…). Sin datos: «Sin solicitudes — No hay solicitudes funcionales del cliente» y «Sin documentos — No hay documentos compartidos en el portal para este proyecto».
@@ -921,7 +921,7 @@ Total de casos: 135.
   1. Abrir la primera y pulsar «Anular»; leer «La factura pasará a «anulada». Es un cambio contable que no se deshace desde aquí.» y cancelar; repetir y confirmar «Anular».
   2. Abrir la segunda y buscar «Anular».
 - **Esperado:**
-  - La primera queda «Cancelada». La que tiene cobros no ofrece anular (hay que emitir una rectificativa). Auditoría de la anulación.
+  - La primera queda «Cancelada». La que tiene cobros no ofrece anular; si se intenta por la API, el mensaje dice que se quite antes el cobro si está mal apuntado o que la rectificativa se haga en el programa de contabilidad (aquí no se emiten). Auditoría de la anulación.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-082 · Borrar un borrador
@@ -1122,8 +1122,9 @@ Total de casos: 135.
 - **Pasos:**
   1. Pulsar «Cerrar período» y en «Cerrar período contable» elegir «Mes» y escribir «Notas (opcional)»; confirmar.
   2. Intentar ejecutar el reconocimiento de ese mes o revertir una entrada suya.
+  3. Intentar cerrar el mes en curso.
 - **Esperado:**
-  - «Período <AAAA-MM> cerrado» y aparece con candado; ya no se puede modificar ni ejecutar ese mes. Cerrar un mes futuro o ya cerrado da error. Queda en auditoría.
+  - «Período <AAAA-MM> cerrado» y aparece con candado; ya no se puede modificar ni ejecutar ese mes. Cerrar un mes futuro o ya cerrado da error; con el mes en curso se pide confirmación antes. Queda en auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-101 · Pedir la reapertura de un periodo de ingresos
@@ -1153,8 +1154,9 @@ Total de casos: 135.
   1. Abrir la sección «Cierre de periodos» y leer el aviso del bloqueo.
   2. En «Cerrar un mes» elegir «Ámbito» (Imputaciones, Gastos, Facturas o Ingresos) y «Periodo» (mes pasado) y pulsar «Cerrar».
   3. Repetir con el mismo mes y ámbito, y con un mes futuro.
+  4. Elegir el mes en curso y pulsar «Cerrar»; cancelar y repetir con «Cerrar igualmente».
 - **Esperado:**
-  - «Periodo cerrado» y aparece en «Meses cerrados» con «Cerrado por». El segundo intento da error de periodo ya cerrado; el mes futuro es rechazado. Queda en auditoría (cierre).
+  - «Periodo cerrado» y aparece en «Meses cerrados» con «Cerrado por». El segundo intento da error de periodo ya cerrado; el mes futuro es rechazado. Con el mes en curso se avisa «El mes <AAAA-MM> no ha terminado» y solo se cierra si se confirma. Queda en auditoría (cierre).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-104 · Un mes cerrado bloquea altas, cambios y bajas

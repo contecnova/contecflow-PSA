@@ -191,7 +191,7 @@ function PortalPeticionesClasicas() {
                   <StatusBadge status={fr.status} />
                   {fr.cr_status ? (
                     <BadgeWithTooltip
-                      label={`CR: ${etiquetaEstado(fr.cr_status)}`}
+                      label={`${traducir('portaladvanced.peticion_de_cambio')}: ${etiquetaEstado(fr.cr_status)}`}
                       color={fr.cr_status_color || 'var(--text-3)'}
                       tooltip={traducir('portaladvanced.estado_de_la_change_request_vinculada')}
                       icon={<IconCR />}

@@ -94,7 +94,9 @@ export function aBloques(cuerpo: string): Bloque[] {
   return bloques
 }
 
-export const CLAVE_DE_PANTALLA = /\{\{([\w.]+)\}\}/g
+export const CLAVE_DE_PANTALLA = /\{\{([\w.:-]+)\}\}/g
+/** `{{portal:clave}}`: el texto está en el diccionario del portal de clientes (`i18n/portal`). */
+export const PREFIJO_DEL_PORTAL = 'portal:'
 
 /** Claves de la aplicación (`{{modulo.clave}}`) que nombra un texto. */
 export const clavesDe = (md: string): string[] => [...md.matchAll(CLAVE_DE_PANTALLA)].map(m => m[1])

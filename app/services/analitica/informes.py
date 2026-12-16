@@ -186,12 +186,12 @@ def _validar_bloque(db: Session, org: str, i: int, b: Any) -> dict:
     """El bloque `i` limpio (o 422/409 con el bloque y el motivo)."""
     from app.core.codigos_de_error import error
     from app.services.analitica.ajustes import cargar
-    from app.services.analitica.metricas.gobierno import cargar_metrica
+    from app.services.analitica.metricas.gobierno import cargar_metrica, nombre_de_metrica
     if not isinstance(b, dict) or not b.get("metrica"):
         raise error(422, "informe_bloque_no_valido", bloque=i, campo="metrica")
     m = cargar_metrica(db, org, str(b["metrica"]))
     if m.estado == "retirada":
-        raise error(409, "analitica_metrica_retirada", clave=m.clave)
+        raise error(409, "analitica_metrica_retirada", clave=nombre_de_metrica(m))
     dims = [str(d) for d in (b.get("dimensiones") or [])][:10]
     validas = set(cargar(m.dimensiones, []) or [])
     fuera = [d for d in dims if d not in validas]

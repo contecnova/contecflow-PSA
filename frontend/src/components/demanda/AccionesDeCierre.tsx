@@ -5,6 +5,7 @@
  */
 import { Plus, Trash2 } from 'lucide-react'
 import { Button, Input, Select } from '../ui'
+import { ProjectSelect } from '../ui/EntitySelect'
 import type { AccionDeCierre, CatalogoDeDemanda, DefinicionDeFlujo, PlantillaDeResumen } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaDe, opcionesDe } from './comunes'
@@ -34,7 +35,7 @@ export default function AccionesDeCierre({ def, catalogo, onChange }: { def: Def
           {(a.action === 'create_task' || a.action === 'create_ticket' || a.action === 'create_purchase') && (
             <div className="dem-rejilla">
               <Input label={t('demanda.cfg_param_titulo')} value={String(params(a).title ?? '')} onChange={e => ponerParam(i, a, 'title', e.target.value)} />
-              {a.action === 'create_task' && <Input label={t('demanda.cfg_param_proyecto')} inputClassName="u-mono dem-mono" value={String(params(a).project_id ?? '')} onChange={e => ponerParam(i, a, 'project_id', e.target.value || undefined)} />}
+              {a.action === 'create_task' && <ProjectSelect label={t('demanda.cfg_param_proyecto')} value={String(params(a).project_id ?? '')} onChange={id => ponerParam(i, a, 'project_id', id || undefined)} />}
               {a.action === 'create_task' && <Select label={t('demanda.cfg_param_asignado')} value={String(params(a).assignee_id ?? '')} onChange={e => ponerParam(i, a, 'assignee_id', e.target.value || undefined)} options={catalogo.users} />}
               {a.action === 'create_ticket' && <Input label={t('demanda.cfg_param_tipo_ticket')} value={String(params(a).ticket_type ?? '')} onChange={e => ponerParam(i, a, 'ticket_type', e.target.value)} />}
             </div>

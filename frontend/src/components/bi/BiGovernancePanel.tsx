@@ -14,7 +14,7 @@ import { biCollaborationApi, biGovernanceAuditApi } from '../../services/api'
 import type { AccesoBi as AuditEvent, ReglasDeGobiernoBi, ResumenDeGobiernoBi as OverviewData } from '../../services/api/tipos-grc'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Shield, RefreshCw, Database, MessageCircle, Calendar, Zap, Clock, History, LayoutDashboard, ListChecks } from 'lucide-react'
-import { Card, Button, Tabs, EmptyState, SelectorDePeriodo, Checkbox, Input, Cargando } from '../ui'
+import { Card, Button, Tabs, EmptyState, SelectorDePeriodo, Checkbox, Input, Cargando, UserSelect } from '../ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { useToast } from '../../context/ToastContext'
@@ -175,6 +175,7 @@ export default function BiGovernancePanel() {
   const periodo = usePeriodo({ defecto: '30d', granularidades: CON_HORA, prefijo: 'biaud' })
   const auditDays = Math.max(1, Math.round((periodo.rango.hasta.getTime() - periodo.rango.desde.getTime()) / 86_400_000))
   const [auditUserFilter, setAuditUserFilter] = useState<string>('')
+  const [auditUserName, setAuditUserName] = useState<string>('')
 
   const { data: policiesData, isLoading: policiesLoading } = useQuery({
     queryKey: ['bi-gov-policies'],
@@ -260,7 +261,7 @@ export default function BiGovernancePanel() {
             </div>
             <div className="bigopa-box-5">
               <div className="bigopa-fieldlabel">{t('bigovernance.filtrar_por_user_id')}</div>
-              <Input aria-label={t('bigovernance.user_id_opcional')} type="text" placeholder={t('bigovernance.user_id_opcional')} value={auditUserFilter} onChange={e => setAuditUserFilter(e.target.value)} inputClassName="bigopa-inputbase" />
+              <UserSelect ariaLabel={t('bigovernance.filtrar_por_user_id')} placeholder={t('bigovernance.user_id_opcional')} value={auditUserFilter} onChange={(id, persona) => { setAuditUserFilter(id); setAuditUserName(persona?.full_name ?? '') }} />
             </div>
             <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetchAudit()}>
               {t('common.update')}
@@ -276,7 +277,7 @@ export default function BiGovernancePanel() {
           ) : (
             <div className="bigopa-stack-2">
               <div className="bigopa-box-6">
-                {auditItems.length} {t('bigovernance.evento_s')} {auditUserFilter && t('bigovernance.filtro_usuario', { usuario: auditUserFilter })}
+                {auditItems.length} {t('bigovernance.evento_s')} {auditUserFilter && t('bigovernance.filtro_usuario', { usuario: auditUserName })}
               </div>
               {auditItems.map((ev: AuditEvent, i: number) => {
                 const action = ev.action || 'view'

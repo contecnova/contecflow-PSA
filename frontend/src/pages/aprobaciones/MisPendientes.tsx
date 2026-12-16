@@ -6,6 +6,7 @@ import { etiquetaDeTipo } from '../../lib/legible'
 import PoliticaDeLaSolicitud from '../../components/politicas/PoliticaDeLaSolicitud'
 import { useId, useState } from 'react'
 import { extractErr, fmtDate, fmtDateTime, fmtRelative } from '../../utils/helpers'
+import { pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -85,6 +86,11 @@ export function MyPendingTab() {
     onSuccess: () => { refrescar(); toast.success(t('approvals.decision_registered')) },
     onError: e => toast.error(extractErr(e, t('approvals.error_generic'))),
   })
+
+  const rechazar = async (req: PendingRequest) => {
+    const note = await pedirTexto({ title: t('approvals.reject_action'), message: t('approvals.motivo_del_rechazo'), required: true, multiline: true })
+    if (note !== null) decide({ id: req.id, decision: 'rejected', note })
+  }
 
   const [bulkApproving, setBulkApproving] = useState(false)
 
@@ -213,7 +219,7 @@ export function MyPendingTab() {
                 <div className="apv-solicitud__botones">
                   <Button size="sm" variant="secondary" icon={<X />}
                     title={t('approvals.reject_request_aria', { name: req.entity_summary || etiquetaDeTipo(t, req.entity_type) })}
-                    onClick={() => decide({ id: req.id, decision: 'rejected', note: '' })}
+                    onClick={() => rechazar(req)}
                     disabled={deciding}>
                     {t('approvals.reject_action')}
                   </Button>

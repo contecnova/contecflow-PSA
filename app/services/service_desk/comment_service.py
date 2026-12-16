@@ -95,9 +95,7 @@ def add_client_comment(db: Session, ticket: Ticket, ticket_id: str, body: str, c
     )
     db.add(comment)
 
-    if ticket.status == TicketStatus.pending_client:
-        # PENDIENTE 55 [A2]: por la máquina de estados, que además reanuda el SLA (A-SD2) y audita.
-        from app.services.service_desk.ticket_update_service import cambiar_estado_por_automatismo
-        cambiar_estado_por_automatismo(db, ticket, TicketStatus.in_progress.value, origen="respuesta_del_cliente")
+    from app.services.service_desk.ticket_update_service import reactivar_por_respuesta_del_cliente
+    reactivar_por_respuesta_del_cliente(db, ticket)
 
     return comment

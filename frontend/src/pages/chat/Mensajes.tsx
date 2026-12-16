@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   MessageSquare,
+  Phone,
   Pin,
   Bookmark,
   Send,
@@ -46,6 +47,7 @@ import {
   type Reaction,
   type SlashCommand,
   type UserLike,
+  abrirVentanaDeLlamada,
 } from './compartido'
 import { LinkedEntityChips } from './BusquedaYEnlaces'
 
@@ -150,7 +152,7 @@ function BotCard({ meta }: { meta: BotMeta }) {
   if (meta.card === 'risk') return <Card icon={AlertCircle} accent="var(--danger)" title={traducir('chat.card_risk_logged')} body={meta.title} />
   if (meta.card === 'decision') return <Card icon={FileSignature} accent="var(--purple)" title={traducir('chat.decision_registrada')} body={meta.text} />
   if (meta.card === 'poll') return <PollCard meta={meta} />
-  if (meta.card === 'call') return <Card icon={Video} accent="var(--accent)" title={traducir('chat.card_call_started')} body={traducir('chat.card_room', { room: meta.room?.slice(-8) || '' })} />
+  if (meta.card === 'call') return <TarjetaDeLlamada meta={meta} />
   if (meta.card === 'call_summary') return <Card icon={Sparkles} accent="var(--accent)" title={traducir('chat.resumen_de_reunion')} body={traducir('chat.card_actions_detected', { count: meta.actions?.length || 0 })} />
   if (meta.card === 'meeting_minutes') return <TarjetaDeActa meta={meta} />
   if (meta.card === 'answer') return <Card icon={Sparkles} accent="var(--accent)" title="Nexus IA" body={meta.source} />
@@ -167,6 +169,25 @@ function Card({ icon: Icon, accent, title, body }: {
       <div className="u-min0">
         <div className="chat-card__title">{title}</div>
         {body && <div className="u-text2-sm">{body}</div>}
+      </div>
+    </div>
+  )
+}
+
+/** Llamada en curso (16-12-2026): «Unirse» abre su ventana; al colgar pasa a «Llamada terminada». */
+function TarjetaDeLlamada({ meta }: { meta: BotMeta }) {
+  const { t: traducir } = useAppLang()
+  const abierta = Boolean(meta.call_id) && !meta.ended
+  return (
+    <div className="chat-card chat-card--acta">
+      <div className="chat-card__icon" aria-hidden="true">{meta.kind === 'audio' ? <Phone size={16} /> : <Video size={16} />}</div>
+      <div className="u-min0">
+        <div className="chat-card__title">{traducir(abierta ? 'chat.card_call_started' : 'chat.card_call_ended')}</div>
+        {abierta && (
+          <Button size="sm" icon={<Phone />} onClick={() => abrirVentanaDeLlamada(String(meta.call_id), meta.kind || 'video')}>
+            {traducir('chat.card_call_join')}
+          </Button>
+        )}
       </div>
     </div>
   )

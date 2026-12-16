@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileCheck2, Plus, Trash2 } from 'lucide-react'
-import { Button, DateInput, IconButton, Input, Modal, PieDeModal, SelectRico, Tabla } from '../ui'
+import { Button, DateInput, DocumentoSelect, IconButton, Input, Modal, PieDeModal, SelectRico, Tabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -87,8 +87,7 @@ function NuevaEvidencia({ programaId, onClose }: { programaId: string; onClose: 
         <div className="cert-rejilla">
           <SelectRico label={t('cert.tipo')} valor={e.tipo} onChange={v => set('tipo', v)} opciones={
             ['documento', 'registro', 'enlace', 'informe_sistema'].map(x => ({ valor: x, etiqueta: t(`cert.tipo_evidencia_${x}`) }))} />
-          <Input label={t('cert.documento_id')} value={e.document_id} onChange={x => set('document_id', x.target.value)}
-            hint={t('cert.documento_id_ayuda')} />
+          <DocumentoSelect label={t('cert.documento_id')} value={e.document_id} onChange={v => set('document_id', v)} hint={t('cert.documento_id_ayuda')} />
           <Input label={t('cert.enlace')} value={e.uri} onChange={x => set('uri', x.target.value)} />
           <Input label={t('cert.huella_sha256')} value={e.sha256} onChange={x => set('sha256', x.target.value)} />
           <DateInput label={t('cert.valida_desde')} value={e.valida_desde} onChange={x => set('valida_desde', x.target.value)} />

@@ -255,7 +255,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
               <span className="clpata-box-33 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusColor[fr.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[fr.status] || 'var(--text-2)' } as CSSProperties}>{statusLabel[fr.status] || fr.status}</span>
               {fr.cr_status ? (
                 <BadgeWithTooltip
-                  label={`CR: ${fr.cr_status_label || fr.cr_status}`}
+                  label={`${traducir('clientstabs.peticion_de_cambio')}: ${fr.cr_status_label || fr.cr_status}`}
                   color={fr.cr_status_color || 'var(--text-3)'}
                   tooltip={traducir('clientstabs.tooltip_cr')}
                   icon={<IconCR />}

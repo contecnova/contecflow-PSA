@@ -12,7 +12,7 @@ from app.core.abac_enforce import enforce_abac
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.schemas.service_desk import KBArticleIn, KBArticleUpdate
 from app.services.service_desk.kb_service import (
-    list_kb_articles_scoped, serialize_kb_articles,
+    list_kb_articles_scoped, serialize_kb_articles, permisos_de_publicacion,
     get_kb_article_and_increment_view, serialize_kb_article_detail,
     build_kb_article, get_scoped_kb_article_or_404, apply_kb_article_update,
     update_kb_helpful_vote, delete_kb_article as delete_kb_article_svc,
@@ -56,7 +56,10 @@ def list_kb_articles(
         page=page, page_size=page_size, response=response, authorization=authorization,
         status=status,
     )
-    items = serialize_kb_articles(articles, solo_publico)
+    # Al subcontratado no: la revisión y la publicación piden personal interno (`sd.completo`).
+    permisos = (permisos_de_publicacion(db, lector.usuario)
+                if lector.usuario is not None and not solo_publico and not _lector_externo(lector) else None)
+    items = serialize_kb_articles(articles, solo_publico, permisos)
     if lector.cliente is not None:
         items = _en_su_idioma(db, items, lector, lang)
     return APIListResponse.ok(items=items, page=page, page_size=page_size)

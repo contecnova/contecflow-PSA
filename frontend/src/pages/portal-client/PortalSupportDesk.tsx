@@ -31,7 +31,7 @@ import './PortalSupportDesk.css'
 import { CampoFecha } from '../../components/ui/SelectorDeFecha'
 import { textosDeFechaDelPortal } from '../../i18n/fechaPortal'
 import { Buscador, useErroresDeCampo, Cargando } from '../../components/ui'
-import { type Announcement, type CatalogGroup, type ContextItem, type ContextOptions, type DynamicField, type DynamicRules, type KbArticle, PRIORITY_COLORS, PRIORITY_TONE, STATUS_TONE, TYPE_ICON, type Ticket, type TicketDetail } from './PortalSupportDeskComun'
+import { type Announcement, type CatalogGroup, type ContextItem, type ContextOptions, type DynamicField, type DynamicRules, type KbArticle, pendienteDeValorar, PRIORITY_COLORS, PRIORITY_TONE, STATUS_TONE, TYPE_ICON, type Ticket, type TicketDetail } from './PortalSupportDeskComun'
 import { SugerenciasDeLaKb } from './PortalSugerenciasDeLaKb'
 
 export function PortalSupportDesk() {
@@ -157,14 +157,18 @@ export function PortalSupportDesk() {
     },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(errorDe(e, traducir('error_inesperado'))) },
   })
-  const { mutate: addComment } = useMutation({
+  const { mutate: addComment, isPending: enviandoRespuesta } = useMutation({
     mutationFn: (d: Record<string, unknown>) => CLIENT_API.post(`/sd/tickets/${selectedId}/comments/client`, d),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['portal-sd-ticket', selectedId] }),
+    onSuccess: () => {
+      setNewComment('')   // solo si se ha enviado: si falla, lo escrito sigue en el campo
+      qc.invalidateQueries({ queryKey: ['portal-sd-ticket', selectedId] })
+      qc.invalidateQueries({ queryKey: ['portal-sd-tickets'] })   // responder a un resuelto lo reabre
+    },
     onError: (e: unknown) => toast.error(errorDe(e, traducir('error_inesperado'))),
   })
   const { mutate: submitCSAT } = useMutation({
     mutationFn: (d: Record<string, unknown>) => CLIENT_API.post(`/sd/tickets/${selectedId}/csat`, d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-sd-ticket', selectedId] }); toast.success(traducir('portalsupportdesk.gracias_por_tu_valoracion')) },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-sd-ticket', selectedId] }); qc.invalidateQueries({ queryKey: ['portal-sd-tickets'] }); toast.success(traducir('portalsupportdesk.gracias_por_tu_valoracion')) },
     onError: (e: unknown) => toast.error(errorDe(e, traducir('error_inesperado'))),
   })
 
@@ -310,7 +314,7 @@ export function PortalSupportDesk() {
               </PortalCard>
             )}
 
-            {ticketDetail.csat_requested_at && !ticketDetail.csat_score && (
+            {pendienteDeValorar(ticketDetail) && (
               <PortalCard className="portalsu-sx2">
                 <div className="posude-row-3">
                   <Star size={14} className="portalsu-sx3" /> {traducir('portalsupportdesk.como_valorarias_la_atencion_recibida')}
@@ -389,8 +393,8 @@ export function PortalSupportDesk() {
                   <PortalTextarea rows={4} value={newComment} onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setNewComment(e.target.value)} placeholder={traducir('portalsupportdesk.escribe_tu_respuesta')} />
                 </PortalField>
                 <div className="posude-row-6">
-                  <PortalButton icon={<Send />} disabled={!newComment.trim()}
-                    onClick={() => { addComment({ body: newComment, is_public: true }); setNewComment('') }}>
+                  <PortalButton icon={<Send />} disabled={!newComment.trim()} loading={enviandoRespuesta}
+                    onClick={() => addComment({ body: newComment, is_public: true })}>
                     {traducir('clientstabs.enviar_respuesta')}
                   </PortalButton>
                 </div>
@@ -475,7 +479,7 @@ export function PortalSupportDesk() {
                   {tk.status === 'pending_client' && (
                     <div className="posude-row-17"><Clock size={12} /> {traducir('portalsupportdesk.esperan_tu_respuesta_clic_para_abrir')}</div>
                   )}
-                  {tk.csat_requested_at && !tk.csat_score && (
+                  {pendienteDeValorar(tk) && (
                     <div className="posude-row-18"><Star size={12} /> {traducir('portalsupportdesk.valora_la_atencion_recibida')}</div>
                   )}
                 </PortalCard>

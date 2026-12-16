@@ -116,7 +116,10 @@ function KnownErrors() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sd-kedb'] }); setEditing(null); toast.success(t('itsmknowledge.ke_actualizado')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
-  const nuevo = <Button icon={<Plus />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_error_conocido')}</Button>
+  // Un error conocido es un problema: lo escribe quien administra el Service Desk, como exige el servidor.
+  const { puede } = useAuth()
+  const gestiona = puede('sd.administrar')
+  const nuevo = gestiona ? <Button icon={<Plus />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_error_conocido')}</Button> : undefined
 
   return (
     <div>
@@ -145,7 +148,7 @@ function KnownErrors() {
                 >
                   {t('itsmknowledge.n_tickets', { n: ke.affected_tickets || 0 })}
                 </Button>
-                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(ke)}>{t('itsmknowledge.editar')}</Button>
+                {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(ke)}>{t('itsmknowledge.editar')}</Button>}
               </div>
             </div>
             {ke.ci && <div className="itk-ci">{t('itsmknowledge.ci_afectado', { ci: ke.ci })}</div>}
@@ -247,6 +250,8 @@ function Problems() {
   const [gestionando, setGestionando] = useState<ProblemRecord | null>(null)
   const [verPlantillas, setVerPlantillas] = useState(false)
   const { puede } = useAuth()
+  // Crear, editar, investigar, promover y borrar: la misma capacidad que exige el servidor (16-12-2026).
+  const gestiona = puede('sd.administrar')
   const ts = useAppTSimple()
 
   const { data: problems = [], isLoading } = useQuery<ProblemRecord[]>({
@@ -278,7 +283,7 @@ function Problems() {
     onError: e => toast.error(extractErr(e, t('itsmknowledge.error_promover'))),
   })
 
-  const nuevo = <Button icon={<Plus />} onClick={() => { setEditing(null); setShowModal(true) }}>{t('itsmknowledge.nuevo_problema')}</Button>
+  const nuevo = gestiona ? <Button icon={<Plus />} onClick={() => { setEditing(null); setShowModal(true) }}>{t('itsmknowledge.nuevo_problema')}</Button> : undefined
 
   return (
     <div>
@@ -287,7 +292,7 @@ function Problems() {
           {t('itsmknowledge.registro_de_problemas_causas_raiz_de_incidentes')}
         </div>
         <div className="u-actions-8">
-          {puede('sd.administrar') && <Button variant="secondary" icon={<ListChecks />} onClick={() => setVerPlantillas(true)}>{ts('sd_mercado.plantillas_rca')}</Button>}
+          {gestiona && <Button variant="secondary" icon={<ListChecks />} onClick={() => setVerPlantillas(true)}>{ts('sd_mercado.plantillas_rca')}</Button>}
           {nuevo}
         </div>
       </div>
@@ -313,7 +318,8 @@ function Problems() {
                       <div className="itk-card__title">{p.title}</div>
                     </div>
                     <div className="itk-card__actions">
-                      <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => setGestionando(p)}>{ts('sd_mercado.gestionar')}</Button>
+                      <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => setGestionando(p)}>{gestiona ? ts('sd_mercado.gestionar') : ts('sd_mercado.ver_ficha')}</Button>
+                      {gestiona && <>
                       <Button size="sm" variant="secondary" icon={<Search />} onClick={() => setRcaWizardProblem(p)}>{t('itsmknowledge.rca')}</Button>
                       {p.status !== 'known_error' && (
                         <Button
@@ -328,6 +334,7 @@ function Problems() {
                       )}
                       <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(p); setShowModal(true) }}>{t('itsmknowledge.editar')}</Button>
                       <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: p.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_problema', { title: p.title }), onConfirm: () => deleteProblem(p.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
+                      </>}
                     </div>
                   </div>
                   {p.root_cause && (
@@ -490,10 +497,10 @@ function KB() {
               <Button size="sm" variant="secondary" icon={<BookOpen />} onClick={() => setLeyendo(a.id)}>{ts('itsmknowledge.leer')}</Button>
               <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(a); setShowNew(true) }}>{t('itsmknowledge.editar')}</Button>
               {a.status === 'in_review' ? <>
-                <Button size="sm" variant="secondary" icon={<Play />} onClick={() => revisar({ id: a.id, publish: true })}>{ts('sd_cfg.kb_publish')}</Button>
-                <Button size="sm" variant="secondary" icon={<Undo2 />} onClick={() => setDevolviendo(a)}>{ts('sd_cfg.kb_return')}</Button>
+                {a.puede_publicar && <Button size="sm" variant="secondary" icon={<Play />} onClick={() => revisar({ id: a.id, publish: true })}>{ts('sd_cfg.kb_publish')}</Button>}
+                {a.puede_revisar && <Button size="sm" variant="secondary" icon={<Undo2 />} onClick={() => setDevolviendo(a)}>{ts('sd_cfg.kb_return')}</Button>}
               </> : <>
-                <Button size="sm" variant="secondary" icon={a.status === 'published' ? <Pause /> : <Play />} onClick={() => toggleStatus({ id: a.id, status: a.status === 'published' ? 'draft' : 'published' })}>{a.status === 'published' ? ts('sd_cfg.kb_unpublish') : ts('sd_cfg.kb_publish')}</Button>
+                {(a.status === 'published' || a.puede_publicar) && <Button size="sm" variant="secondary" icon={a.status === 'published' ? <Pause /> : <Play />} onClick={() => toggleStatus({ id: a.id, status: a.status === 'published' ? 'draft' : 'published' })}>{a.status === 'published' ? ts('sd_cfg.kb_unpublish') : ts('sd_cfg.kb_publish')}</Button>}
                 {a.status === 'draft' && <Button size="sm" variant="secondary" icon={<Send />} onClick={() => enviarARevision(a.id)}>{ts('sd_cfg.kb_submit')}</Button>}
               </>}
               <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: a.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_articulo'), onConfirm: () => deleteArticle(a.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
@@ -534,6 +541,15 @@ function KBArticleModal({ article, onClose, onSaved, inicial }: KBArticleModalPr
   const idPrefix = useId()
   const toast = useToast()
   const isEdit = !!article
+  // Publicar solo se ofrece a quien el servidor deja: lo dice la propia lista de artículos.
+  const { data: muestra = [] } = useQuery({
+    queryKey: ['sd-kb', 'permiso-de-publicar'],
+    queryFn: () => sdKbApi.list({ page_size: 1 }).then(r => r.data),
+    enabled: !isEdit,
+  })
+  const publica = article ? !!article.puede_publicar : !!muestra[0]?.puede_revisar
+  const estados = ['draft', ...(publica || article?.status === 'published' ? ['published'] : []),
+    ...(article?.status === 'in_review' ? ['in_review'] : []), 'archived']
   const [form, setForm] = useState({
     title: article?.title || inicial?.title || '',
     summary: article?.summary || '',
@@ -561,7 +577,7 @@ function KBArticleModal({ article, onClose, onSaved, inicial }: KBArticleModalPr
         <div><Textarea label={t('itsmknowledge.contenido_req')} id={`${idPrefix}-body`} value={form.body} onChange={set('body')} rows={8} placeholder={t('itsmknowledge.contenido_del_articulo')} />{msg('body')}</div>
         <div className="ui-rejilla-campos">
           <Input error={campos.de('tags')} label={t('itsmknowledge.etiquetas_separadas_por_coma')} id={`${idPrefix}-tags`} value={form.tags} onChange={set('tags')} placeholder={t('itsmknowledge.ph_tags')} />
-          <Select error={campos.de('status')} label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['draft', 'published', 'archived'].map(v => <option key={v} value={v}>{t(`sd_cfg.kb_status_${v}`)}</option>)}</Select>
+          <Select error={campos.de('status')} label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{estados.map(v => <option key={v} value={v}>{t(`sd_cfg.kb_status_${v}`)}</option>)}</Select>
         </div>
         <Checkbox className="itk-check" aria-label={t('itsmknowledge.visible_en_el_portal_cliente')} checked={!!form.is_public} onChange={v => { campos.limpiar('is_public'); setForm(f => ({ ...f, is_public: v })) }} label={t('itsmknowledge.visible_en_el_portal_cliente')} />
         <div className="u-actions-10">

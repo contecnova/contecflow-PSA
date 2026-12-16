@@ -24,6 +24,7 @@ import { useAppT } from '../i18n/AppLangContext'
 import { etiquetaMetrica } from '../i18n/catalogoMetricas'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { STALE_5_MIN_MS } from '../constants/timings'
+import { paramsDeApi } from '../utils/periodo'
 import {
   type Catalogue,
   esEjeDeMoneda,
@@ -31,6 +32,7 @@ import {
   ICONO_GRAFICO,
   IconoCategoria,
   type MetricResult,
+  periodoGuardado,
   type ReportConfig,
   type SavedReport,
   type UserPreferences,
@@ -68,9 +70,13 @@ function ReportsDashboard({ saved, onRemove, onOpen }: { saved: SavedReport[]; o
 function MiniPanel({ config }: { config: SavedReport }) {
   const fmtMoneda = useFormatoMoneda()
   const traducir = useAppT()
+  const guardado = periodoGuardado(config)
   const { data: result, isLoading } = useQuery<MetricResult | null>({
-    queryKey: ['analytics-mini', config.metric, config.dateFrom, config.dateTo, config.projectId, config.userId],
-    queryFn: () => analyticsApi.query(config.metric, { date_from: config.dateFrom, date_to: config.dateTo, project_id: config.projectId || undefined, user_id: config.userId || undefined, top_n: 10 }).then(r => r.data),
+    queryKey: ['analytics-mini', config.metric, guardado, config.projectId, config.userId, config.department, config.topN],
+    queryFn: () => analyticsApi.query(config.metric, {
+      ...(guardado ? paramsDeApi(guardado) : {}), project_id: config.projectId || undefined, user_id: config.userId || undefined,
+      department: config.department || undefined, top_n: config.topN || 10,
+    }).then(r => r.data),
     enabled: !!config.metric,
     retry: false,
   })
@@ -169,7 +175,8 @@ export default function ReportsPage() {
   })
 
   const saveReport = (config: ReportConfig) => {
-    const existing = saved.find(r => r.name === config.name)
+    // El que se está editando manda (aunque cambie de nombre); si no, uno con el mismo nombre.
+    const existing = saved.find(r => r.id === editingReport?.id) ?? saved.find(r => r.name === config.name)
     const report: SavedReport = { ...config, id: existing?.id || Date.now().toString(), savedAt: new Date().toISOString() }
     guardar.mutate(existing ? saved.map(r => r.id === report.id ? report : r) : [...saved, report])
   }
@@ -241,9 +248,8 @@ export default function ReportsPage() {
       {mode === 'explorer' && (
         <Card className="reportsp-sx2">
           <ReportPanel
-            key={editingReport ? `${editingReport.metric}-${editingReport.chartType || 'bar'}` : 'new'}
-            initialMetric={editingReport?.metric}
-            initialChart={editingReport?.chartType}
+            key={editingReport ? editingReport.id ?? `${editingReport.metric}-${editingReport.chartType || 'bar'}` : 'new'}
+            inicial={editingReport}
             onSave={saveReport}
           />
         </Card>

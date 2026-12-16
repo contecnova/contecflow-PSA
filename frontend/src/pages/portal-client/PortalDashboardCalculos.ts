@@ -2,6 +2,7 @@
 import { Receipt, FileSignature, FlaskConical, Lightbulb, Headphones, Sparkles, ThumbsUp } from 'lucide-react'
 import { useLang } from './portalClientContext'
 import { MONEDA_PORTAL_POR_DEFECTO } from './PortalUI'
+import { pendienteDeValorar } from './PortalSupportDeskComun'
 import { conDefectos } from '../../utils/umbrales'
 import type { DashDeliverable, DashDocument, DashFeatureRequest, DashInvoice, DashKpis, DashMilestone, DashProject, DashServiceDesk, DashSurvey, DashTicket, DashUat, PortalDashboardData, PortalProjectFull, ActionItem } from './PortalDashboardTipos'
 
@@ -121,7 +122,7 @@ export function calcularPanelDelPortal({ dash, project, projectFull, invoices, t
   const docsToSign = docs.filter(d => d.requires_signature && !d.signed_by_client)
   const frsAwaitDecision = frs.filter(f => f.status === 'estimated' && f.client_approved == null)
   const ticketsPendingClient = tickets.filter(t => t.status === 'pending_client').length
-  const ticketsCSATPending = tickets.filter(t => t.csat_requested_at && !t.csat_score).length
+  const ticketsCSATPending = tickets.filter(pendienteDeValorar).length
   const uatToRun = uats.filter(u => ['pending', 'in_progress'].includes(u.status)).length
   const pendingSurveys = surveys.filter(s => s.status === 'pending').length
   const invoicesToReview = invoicesAwaiting.length

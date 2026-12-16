@@ -1,4 +1,664 @@
 {
+  "activos-y-licencias": {
+    "en": [
+      "755a20617b2d86c7",
+      "19cddc4e30c00d81",
+      "bbe5c5728830fe94",
+      "68c23e260219f7d8",
+      "495fcec7fbfeef46",
+      "1e14b1b8afe95dd6",
+      "9732577fa8ce834b",
+      "a1eb0db41326fab9"
+    ],
+    "zh": [
+      "755a20617b2d86c7",
+      "19cddc4e30c00d81",
+      "bbe5c5728830fe94",
+      "68c23e260219f7d8",
+      "495fcec7fbfeef46",
+      "1e14b1b8afe95dd6",
+      "9732577fa8ce834b",
+      "a1eb0db41326fab9"
+    ]
+  },
+  "admin-aprobaciones-y-politicas": {
+    "en": [
+      "fa1985ff98959f41",
+      "81577dd4e09b058a",
+      "bfc9197004e3779f",
+      "aba14ef7691940ad",
+      "8a25b13ff80efef8",
+      "e2cf7264eb46e120"
+    ],
+    "zh": [
+      "fa1985ff98959f41",
+      "81577dd4e09b058a",
+      "bfc9197004e3779f",
+      "aba14ef7691940ad",
+      "8a25b13ff80efef8",
+      "e2cf7264eb46e120"
+    ]
+  },
+  "admin-empresa": {
+    "en": [
+      "bcde661aeb01e25e",
+      "be8c7d537408c986",
+      "79bee6b8856a2ca1",
+      "22e40c656b0fab2e",
+      "27110a5d83b657b1",
+      "586b352516e568f9",
+      "45b18a5d63c85c73",
+      "cef7241ea1201321",
+      "700168c7d7017aee",
+      "92864ee0b8f748a2",
+      "bff73b39196b32c9",
+      "b7732de223dfb3e9"
+    ],
+    "zh": [
+      "bcde661aeb01e25e",
+      "be8c7d537408c986",
+      "79bee6b8856a2ca1",
+      "22e40c656b0fab2e",
+      "27110a5d83b657b1",
+      "586b352516e568f9",
+      "45b18a5d63c85c73",
+      "cef7241ea1201321",
+      "700168c7d7017aee",
+      "92864ee0b8f748a2",
+      "bff73b39196b32c9",
+      "b7732de223dfb3e9"
+    ]
+  },
+  "admin-finanzas": {
+    "en": [
+      "bddff0e45ca01c4b",
+      "53c926d4cd16cdc9",
+      "4d8f1b5e2e33f08c",
+      "da790057756877aa",
+      "efc94bedc74e36a8",
+      "b6a9fb0e86e16997",
+      "c59e100299db4d8e",
+      "bedd003bde3f21fc",
+      "bfa70641fbce17f1"
+    ],
+    "zh": [
+      "bddff0e45ca01c4b",
+      "53c926d4cd16cdc9",
+      "4d8f1b5e2e33f08c",
+      "da790057756877aa",
+      "efc94bedc74e36a8",
+      "b6a9fb0e86e16997",
+      "c59e100299db4d8e",
+      "bedd003bde3f21fc",
+      "bfa70641fbce17f1"
+    ]
+  },
+  "admin-ia-e-idiomas": {
+    "en": [
+      "f40d8ecf4b9476d3",
+      "fd6e970c0c41c757",
+      "8cc964f47856a50e",
+      "25e1d2c8af7f2488",
+      "12e2b1da4b553561",
+      "303fd06588c9e597",
+      "010c6ec4439a3d11",
+      "bfa018e5b2371efe",
+      "f1ade2742b877d82"
+    ],
+    "zh": [
+      "f40d8ecf4b9476d3",
+      "fd6e970c0c41c757",
+      "8cc964f47856a50e",
+      "25e1d2c8af7f2488",
+      "12e2b1da4b553561",
+      "303fd06588c9e597",
+      "010c6ec4439a3d11",
+      "bfa018e5b2371efe",
+      "f1ade2742b877d82"
+    ]
+  },
+  "admin-integraciones": {
+    "en": [
+      "fe87d6dc89e36ae5",
+      "f7888819db243e02",
+      "cde94bf517165e89",
+      "b6a5060222b6c4a4",
+      "7865499f58afd44a",
+      "5af689c4a0e7d925",
+      "2e0b8d7c5f745990",
+      "ee3f370957ec4bff",
+      "d2e5dfffd9fcb09e",
+      "a3bea5cb954f3a45",
+      "62c86ef280c9fc55",
+      "836dad097e2e4808",
+      "7384cd0290502024",
+      "381c62493ab4e2e5",
+      "80bb491fcf0074ba"
+    ],
+    "zh": [
+      "fe87d6dc89e36ae5",
+      "f7888819db243e02",
+      "cde94bf517165e89",
+      "b6a5060222b6c4a4",
+      "7865499f58afd44a",
+      "5af689c4a0e7d925",
+      "2e0b8d7c5f745990",
+      "ee3f370957ec4bff",
+      "d2e5dfffd9fcb09e",
+      "a3bea5cb954f3a45",
+      "62c86ef280c9fc55",
+      "836dad097e2e4808",
+      "7384cd0290502024",
+      "381c62493ab4e2e5",
+      "80bb491fcf0074ba"
+    ]
+  },
+  "admin-personas-y-permisos": {
+    "en": [
+      "c0f783db59c11f21",
+      "2c7b2eee9e971c35",
+      "40abd743a4d0c25b",
+      "465e676d4f8ac963",
+      "c2be5176a36f4e63",
+      "b794bd29fdd6bb77",
+      "624e76b6fc91ecde",
+      "0346bad374875f8c",
+      "4cdcc13940697a17",
+      "03c758c79c6893aa",
+      "35b3d1fac3a21af7"
+    ],
+    "zh": [
+      "c0f783db59c11f21",
+      "2c7b2eee9e971c35",
+      "40abd743a4d0c25b",
+      "465e676d4f8ac963",
+      "c2be5176a36f4e63",
+      "b794bd29fdd6bb77",
+      "624e76b6fc91ecde",
+      "0346bad374875f8c",
+      "4cdcc13940697a17",
+      "03c758c79c6893aa",
+      "35b3d1fac3a21af7"
+    ]
+  },
+  "admin-portal": {
+    "en": [
+      "8e54f7c5d64e03ba",
+      "e88586bf9224b188",
+      "9e2ea3f2856430f3",
+      "77fcc94584de92f5",
+      "7b28eeb000c52da0",
+      "ef3a79b1826cb55b"
+    ],
+    "zh": [
+      "8e54f7c5d64e03ba",
+      "e88586bf9224b188",
+      "9e2ea3f2856430f3",
+      "77fcc94584de92f5",
+      "7b28eeb000c52da0",
+      "ef3a79b1826cb55b"
+    ]
+  },
+  "admin-proyectos": {
+    "en": [
+      "6afe33604d0ff53c",
+      "76ff969fc693c52b",
+      "13692806334222f4",
+      "8bb3e5cfd3bc9ab0",
+      "a6775a83a31b4d68",
+      "90a1cd2da616e9d7",
+      "e0ed5828a2ed3a2c",
+      "49d1d7a8f8ebc857",
+      "7b47c776da552a03",
+      "ed564a732802a13b",
+      "c291577f4c2555c0"
+    ],
+    "zh": [
+      "6afe33604d0ff53c",
+      "76ff969fc693c52b",
+      "13692806334222f4",
+      "8bb3e5cfd3bc9ab0",
+      "a6775a83a31b4d68",
+      "90a1cd2da616e9d7",
+      "e0ed5828a2ed3a2c",
+      "49d1d7a8f8ebc857",
+      "7b47c776da552a03",
+      "ed564a732802a13b",
+      "c291577f4c2555c0"
+    ]
+  },
+  "admin-seguridad": {
+    "en": [
+      "91649946d2c59634",
+      "5640078f06687e13",
+      "7598f68da31a5373",
+      "721a34de36fd6875",
+      "46a09b5f9f17bd3c",
+      "3b06241a27d07677",
+      "ceb3f63121705d6b",
+      "b678d23162dcef1e",
+      "5fa7ed5f5c091f8a",
+      "41fd88135139196d",
+      "170871ad5c7e89c1"
+    ],
+    "zh": [
+      "91649946d2c59634",
+      "5640078f06687e13",
+      "7598f68da31a5373",
+      "721a34de36fd6875",
+      "46a09b5f9f17bd3c",
+      "3b06241a27d07677",
+      "ceb3f63121705d6b",
+      "b678d23162dcef1e",
+      "5fa7ed5f5c091f8a",
+      "41fd88135139196d",
+      "170871ad5c7e89c1"
+    ]
+  },
+  "admin-service-desk": {
+    "en": [
+      "58ebd0ee5fc12ccf",
+      "eeb9dd347e7d942c",
+      "db5c2c44db72dc54",
+      "9e04e6b8e4ee3c4c",
+      "0d12324c000f2dda",
+      "b993c96d2c944f91",
+      "d983b2ee274ea176",
+      "79a8ee3c2554a660",
+      "faf46c4636baa09c"
+    ],
+    "zh": [
+      "58ebd0ee5fc12ccf",
+      "eeb9dd347e7d942c",
+      "db5c2c44db72dc54",
+      "9e04e6b8e4ee3c4c",
+      "0d12324c000f2dda",
+      "b993c96d2c944f91",
+      "d983b2ee274ea176",
+      "79a8ee3c2554a660",
+      "faf46c4636baa09c"
+    ]
+  },
+  "admin-sistema": {
+    "en": [
+      "afdecb472530959b",
+      "06fbcbafca3e8efe",
+      "4d9aa928f113630b",
+      "d5ad24bd6ea8413e",
+      "6eedb39156a3473a",
+      "ccf23e8e9d1c6dab",
+      "ae8f9864d5b2512c",
+      "2c12a3ac32558923"
+    ],
+    "zh": [
+      "afdecb472530959b",
+      "06fbcbafca3e8efe",
+      "4d9aa928f113630b",
+      "d5ad24bd6ea8413e",
+      "6eedb39156a3473a",
+      "ccf23e8e9d1c6dab",
+      "ae8f9864d5b2512c",
+      "2c12a3ac32558923"
+    ]
+  },
+  "aprobaciones": {
+    "en": [
+      "59007c0c7fad629f",
+      "09bda1b5e14d202a",
+      "523f98d6fd8d0550",
+      "f0ff5910d2ddf8f1",
+      "08b5e99e95bf3ea7",
+      "b89c279c54b7842b",
+      "2ec69241265d6451",
+      "cb8e6e7cb179007f"
+    ],
+    "zh": [
+      "59007c0c7fad629f",
+      "09bda1b5e14d202a",
+      "523f98d6fd8d0550",
+      "f0ff5910d2ddf8f1",
+      "08b5e99e95bf3ea7",
+      "b89c279c54b7842b",
+      "2ec69241265d6451",
+      "cb8e6e7cb179007f"
+    ]
+  },
+  "asistentes-de-ia": {
+    "en": [
+      "1d3e51a8e36d32bc",
+      "5bf31cda1918b5fe",
+      "a695ca6b33daccdb",
+      "e5de973e2a0401c3",
+      "3d3b0e4eae921999",
+      "120e217e8375cedc"
+    ],
+    "zh": [
+      "1d3e51a8e36d32bc",
+      "5bf31cda1918b5fe",
+      "a695ca6b33daccdb",
+      "e5de973e2a0401c3",
+      "3d3b0e4eae921999",
+      "120e217e8375cedc"
+    ]
+  },
+  "auditar-en-campo": {
+    "en": [
+      "4b9ddf9a0321d3f2",
+      "0373ca248e9c7746",
+      "d5db6c3748bad7fd",
+      "8096f9b96ce309c8",
+      "b425cc8830ae3276",
+      "fdac143d5a2e78f4",
+      "1833042bed38f807"
+    ],
+    "zh": [
+      "4b9ddf9a0321d3f2",
+      "0373ca248e9c7746",
+      "d5db6c3748bad7fd",
+      "8096f9b96ce309c8",
+      "b425cc8830ae3276",
+      "fdac143d5a2e78f4",
+      "1833042bed38f807"
+    ]
+  },
+  "auditorias": {
+    "en": [
+      "145cd93f1cfbc3c6",
+      "79f67ae586ad9240",
+      "3c89a2696a605645",
+      "15c0adbd2573c650",
+      "cbc11778df060f51",
+      "dffcc15c8955ef34",
+      "75b788d4140a18e5",
+      "944ac77597a7a26c",
+      "67b33ca08423f3ff",
+      "91ecc15e43b13f1f",
+      "d574374bbe81a98a"
+    ],
+    "zh": [
+      "145cd93f1cfbc3c6",
+      "79f67ae586ad9240",
+      "3c89a2696a605645",
+      "15c0adbd2573c650",
+      "cbc11778df060f51",
+      "dffcc15c8955ef34",
+      "75b788d4140a18e5",
+      "944ac77597a7a26c",
+      "67b33ca08423f3ff",
+      "91ecc15e43b13f1f",
+      "d574374bbe81a98a"
+    ]
+  },
+  "ausencias-y-horas-extra": {
+    "en": [
+      "a06f927eca3da75a",
+      "79af5630e7bea244",
+      "183071e00424a8ef",
+      "b1142b3e93790449",
+      "eaad29ba677fe7d8",
+      "edfc49f19661d3e9",
+      "a7bc4d98db81230b",
+      "0b09f3170898e60a",
+      "1e06ba7415d6b384"
+    ],
+    "zh": [
+      "a06f927eca3da75a",
+      "79af5630e7bea244",
+      "183071e00424a8ef",
+      "b1142b3e93790449",
+      "eaad29ba677fe7d8",
+      "edfc49f19661d3e9",
+      "a7bc4d98db81230b",
+      "0b09f3170898e60a",
+      "1e06ba7415d6b384"
+    ]
+  },
+  "automatizaciones-y-procesos": {
+    "en": [
+      "4ea6f2548af830d3",
+      "8b8c7cbe9d817832",
+      "d4ac5619ccdeaae2",
+      "0d04c1dd50a118eb",
+      "cb17d8e9c5e8c8fb",
+      "fbf9744efdde9084",
+      "12110fab48755191"
+    ],
+    "zh": [
+      "4ea6f2548af830d3",
+      "8b8c7cbe9d817832",
+      "d4ac5619ccdeaae2",
+      "0d04c1dd50a118eb",
+      "cb17d8e9c5e8c8fb",
+      "fbf9744efdde9084",
+      "12110fab48755191"
+    ]
+  },
+  "cambios-problemas-y-conocimiento": {
+    "en": [
+      "37ab172183535a45",
+      "46fb2fc7fd190f5f",
+      "fe30037da7bc2dff",
+      "ec3e00a8495a064c",
+      "c01e97c4026b6d62",
+      "26a91aea8f99c20b",
+      "dcac4dbdd01fa75f",
+      "96ba49f6f0bb6331"
+    ],
+    "zh": [
+      "37ab172183535a45",
+      "46fb2fc7fd190f5f",
+      "fe30037da7bc2dff",
+      "ec3e00a8495a064c",
+      "c01e97c4026b6d62",
+      "26a91aea8f99c20b",
+      "dcac4dbdd01fa75f",
+      "96ba49f6f0bb6331"
+    ]
+  },
+  "cambios-riesgos-y-entregables": {
+    "en": [
+      "1ef6852bffa8d8a3",
+      "7b9f84c0bbe22e63",
+      "f81ffe48ef0aea50",
+      "05bb66d70dd4ec9d",
+      "4b899b564511eb12",
+      "aa78bd1c7e208267",
+      "2a2047c4a1ba8de6"
+    ],
+    "zh": [
+      "1ef6852bffa8d8a3",
+      "7b9f84c0bbe22e63",
+      "f81ffe48ef0aea50",
+      "05bb66d70dd4ec9d",
+      "4b899b564511eb12",
+      "aa78bd1c7e208267",
+      "2a2047c4a1ba8de6"
+    ]
+  },
+  "cartera": {
+    "en": [
+      "b653f7428f691538",
+      "f795b9c257befe99",
+      "7a07342905d8a6aa",
+      "58b7a110318c74e4",
+      "b0cf805df0e9eb98",
+      "9af32f6ecb3e5944",
+      "3cd001f3933e1132"
+    ],
+    "zh": [
+      "b653f7428f691538",
+      "f795b9c257befe99",
+      "7a07342905d8a6aa",
+      "58b7a110318c74e4",
+      "b0cf805df0e9eb98",
+      "9af32f6ecb3e5944",
+      "3cd001f3933e1132"
+    ]
+  },
+  "certificaciones": {
+    "en": [
+      "c54851fcf3c72e8b",
+      "c5c4bf7472a0ea13",
+      "381280f1d88fb5fc",
+      "5655241f48311637",
+      "7fba9cc8c4cdb90e",
+      "9f486aa223e1e8e2",
+      "bafcc8e7eff4d921",
+      "296908adcc0496da",
+      "b0fbccb8fa0c144a"
+    ],
+    "zh": [
+      "c54851fcf3c72e8b",
+      "c5c4bf7472a0ea13",
+      "381280f1d88fb5fc",
+      "5655241f48311637",
+      "7fba9cc8c4cdb90e",
+      "9f486aa223e1e8e2",
+      "bafcc8e7eff4d921",
+      "296908adcc0496da",
+      "b0fbccb8fa0c144a"
+    ]
+  },
+  "chat": {
+    "en": [
+      "ff37deb1de74fe81",
+      "5d3911e7153f5282",
+      "b4f46faec2e7d8bc",
+      "335cadeb55b7c38f",
+      "ab25ca711897dfdb",
+      "d63aecbf87203785",
+      "a96cde3770ae3dbc",
+      "6223be7f9c58e453",
+      "9eff8eb8139b372d"
+    ],
+    "zh": [
+      "ff37deb1de74fe81",
+      "5d3911e7153f5282",
+      "b4f46faec2e7d8bc",
+      "335cadeb55b7c38f",
+      "ab25ca711897dfdb",
+      "d63aecbf87203785",
+      "a96cde3770ae3dbc",
+      "6223be7f9c58e453",
+      "9eff8eb8139b372d"
+    ]
+  },
+  "clientes": {
+    "en": [
+      "26429cf7d58fc5f4",
+      "5025d2b2885590cb",
+      "3dede5ec2673ca81",
+      "22b273933cabeee8",
+      "680d6dedb2a15df6",
+      "46ab9468d82f3949",
+      "a31c73e54541ad44",
+      "1f11e826775301a7"
+    ],
+    "zh": [
+      "26429cf7d58fc5f4",
+      "5025d2b2885590cb",
+      "3dede5ec2673ca81",
+      "22b273933cabeee8",
+      "680d6dedb2a15df6",
+      "46ab9468d82f3949",
+      "a31c73e54541ad44",
+      "1f11e826775301a7"
+    ]
+  },
+  "clientes-internos": {
+    "en": [
+      "684414ec0af57663",
+      "670d07bee3dfdcfe",
+      "9c688b312bdbfe4d",
+      "e1293da81039c8a8",
+      "74ad23818c93d882",
+      "606a762738ad8ff8",
+      "983da38b6213ee42"
+    ],
+    "zh": [
+      "684414ec0af57663",
+      "670d07bee3dfdcfe",
+      "9c688b312bdbfe4d",
+      "e1293da81039c8a8",
+      "74ad23818c93d882",
+      "606a762738ad8ff8",
+      "983da38b6213ee42"
+    ]
+  },
+  "cuaderno": {
+    "en": [
+      "cb992e79626abc43",
+      "62eee9c5781e78a5",
+      "635c063dd9a6e250",
+      "503978e51ec3d312",
+      "490259d02aca8a31",
+      "a871a5e6354a71c3",
+      "7285047951ad6b8c",
+      "6c5af2e89ff6be05",
+      "5c9fa190e2501d8e"
+    ],
+    "zh": [
+      "cb992e79626abc43",
+      "62eee9c5781e78a5",
+      "635c063dd9a6e250",
+      "503978e51ec3d312",
+      "490259d02aca8a31",
+      "a871a5e6354a71c3",
+      "7285047951ad6b8c",
+      "6c5af2e89ff6be05",
+      "5c9fa190e2501d8e"
+    ]
+  },
+  "cuentas-en-cliente": {
+    "en": [
+      "77b126aede46a688",
+      "a0ab465b7df6da37",
+      "433e90672a04703e",
+      "1ba216dc81a0afb5",
+      "3edd382831de2c80",
+      "6113e7d3cce4d737",
+      "39d2ab2787225240",
+      "5c3b14eab21f164e",
+      "1b935c107b0b85c2",
+      "0de3ffada836886a"
+    ],
+    "zh": [
+      "77b126aede46a688",
+      "a0ab465b7df6da37",
+      "433e90672a04703e",
+      "1ba216dc81a0afb5",
+      "3edd382831de2c80",
+      "6113e7d3cce4d737",
+      "39d2ab2787225240",
+      "5c3b14eab21f164e",
+      "1b935c107b0b85c2",
+      "0de3ffada836886a"
+    ]
+  },
+  "documentos-y-wiki": {
+    "en": [
+      "60e2b0476c76e41d",
+      "3f7b5a2bd083e1f6",
+      "0d83c66973fe62e2",
+      "203d340a01a92947",
+      "c24b4516f803f5d7",
+      "e02c52dd9625094e",
+      "2c42d1931c99277d",
+      "9f25f747ce9874ea",
+      "6cefded7830b1878"
+    ],
+    "zh": [
+      "60e2b0476c76e41d",
+      "3f7b5a2bd083e1f6",
+      "0d83c66973fe62e2",
+      "203d340a01a92947",
+      "c24b4516f803f5d7",
+      "e02c52dd9625094e",
+      "2c42d1931c99277d",
+      "9f25f747ce9874ea",
+      "6cefded7830b1878"
+    ]
+  },
   "empezar-entrar": {
     "en": [
       "1be4ce03cf064617",
@@ -15,6 +675,150 @@
       "2d8db3a6d389c33f",
       "512d379f4ac9e0e8",
       "73d6f57fb936e582"
+    ]
+  },
+  "equipo-y-capacidad": {
+    "en": [
+      "4aca49b57b99b6c0",
+      "42744bc13721e554",
+      "759b693ec8716b44",
+      "5a723892d3fb1d56",
+      "68a1e4f7cc6a103c",
+      "09792a7b5f7903c7",
+      "99354eaeebee4149",
+      "d87b0209d51dd5e0",
+      "92268bf0d984ea23"
+    ],
+    "zh": [
+      "4aca49b57b99b6c0",
+      "42744bc13721e554",
+      "759b693ec8716b44",
+      "5a723892d3fb1d56",
+      "68a1e4f7cc6a103c",
+      "09792a7b5f7903c7",
+      "99354eaeebee4149",
+      "d87b0209d51dd5e0",
+      "92268bf0d984ea23"
+    ]
+  },
+  "facturas-y-cobros": {
+    "en": [
+      "3df8d125730a5361",
+      "c87f0bc066355aa0",
+      "38196af4c7477a09",
+      "04cf777de2273464",
+      "89886c6c6348b3ce",
+      "78f463d9b6649396",
+      "06da886de1a76a79",
+      "fcfae6c1664fdeaf"
+    ],
+    "zh": [
+      "3df8d125730a5361",
+      "c87f0bc066355aa0",
+      "38196af4c7477a09",
+      "04cf777de2273464",
+      "89886c6c6348b3ce",
+      "78f463d9b6649396",
+      "06da886de1a76a79",
+      "fcfae6c1664fdeaf"
+    ]
+  },
+  "firma-electronica": {
+    "en": [
+      "664aedd17169dd7c",
+      "994b13cc4a3bd125",
+      "8ec3345956c55eb3",
+      "b64520cf1d57e92d",
+      "e93060e2360e0054",
+      "164317e948bb93c2",
+      "2a77c30de1986f72"
+    ],
+    "zh": [
+      "664aedd17169dd7c",
+      "994b13cc4a3bd125",
+      "8ec3345956c55eb3",
+      "b64520cf1d57e92d",
+      "e93060e2360e0054",
+      "164317e948bb93c2",
+      "2a77c30de1986f72"
+    ]
+  },
+  "flujo-cierre-de-mes": {
+    "en": [
+      "fb17e7d2c1d2ce61",
+      "f3fdae04f9f22178",
+      "38f4160ed8038b0c",
+      "0afa4cc0001fa769",
+      "41b7e0f48936aad2",
+      "8c8ef90494826cf5",
+      "39097e035176750f",
+      "3c47fd064907aeb3",
+      "899b969138dae873",
+      "9357b048633d2c58",
+      "7d3e34238b9656f5"
+    ],
+    "zh": [
+      "fb17e7d2c1d2ce61",
+      "f3fdae04f9f22178",
+      "38f4160ed8038b0c",
+      "0afa4cc0001fa769",
+      "41b7e0f48936aad2",
+      "8c8ef90494826cf5",
+      "39097e035176750f",
+      "3c47fd064907aeb3",
+      "899b969138dae873",
+      "9357b048633d2c58",
+      "7d3e34238b9656f5"
+    ]
+  },
+  "flujo-gasto-a-reembolso": {
+    "en": [
+      "9877214be84996f5",
+      "b6440fbac5b6c189",
+      "5a29df5f639510a1",
+      "f95693a9acf22bad",
+      "3cf8795f99677e34",
+      "17d64dd951fce786",
+      "7dd517d1b888c680",
+      "efa0a4943f9a997f",
+      "5a7e03ad9637bad1",
+      "6dae4fd3c65c03f4"
+    ],
+    "zh": [
+      "9877214be84996f5",
+      "b6440fbac5b6c189",
+      "5a29df5f639510a1",
+      "f95693a9acf22bad",
+      "3cf8795f99677e34",
+      "17d64dd951fce786",
+      "7dd517d1b888c680",
+      "efa0a4943f9a997f",
+      "5a7e03ad9637bad1",
+      "6dae4fd3c65c03f4"
+    ]
+  },
+  "flujo-idea-a-proyecto": {
+    "en": [
+      "582aa487ace6e971",
+      "0e3d9cd016ec4fa3",
+      "6899e8b1083e3d69",
+      "7b683cb528b88765",
+      "8dab4f6a1d92c6bd",
+      "7d6108892fff8f21",
+      "f47b59067fafff46",
+      "0e62e589fc2d6522",
+      "9f23bbdc9f2a29ab"
+    ],
+    "zh": [
+      "582aa487ace6e971",
+      "0e3d9cd016ec4fa3",
+      "6899e8b1083e3d69",
+      "7b683cb528b88765",
+      "8dab4f6a1d92c6bd",
+      "7d6108892fff8f21",
+      "f47b59067fafff46",
+      "0e62e589fc2d6522",
+      "9f23bbdc9f2a29ab"
     ]
   },
   "flujo-oportunidad-a-cobro": {
@@ -47,6 +851,700 @@
       "e66ead29eba4f228"
     ]
   },
+  "flujo-persona-nueva": {
+    "en": [
+      "716914b29052a1e6",
+      "41702a42fedab334",
+      "5f51893f4a468cf5",
+      "eb40a38211fdd837",
+      "4de624068989b45c",
+      "aeb6deb2c24474f6",
+      "f0ed33163e473c9b",
+      "ec8046c78b79a0ed",
+      "d3d2003d2beb0715",
+      "aef19d875d932303"
+    ],
+    "zh": [
+      "716914b29052a1e6",
+      "41702a42fedab334",
+      "5f51893f4a468cf5",
+      "eb40a38211fdd837",
+      "4de624068989b45c",
+      "aeb6deb2c24474f6",
+      "f0ed33163e473c9b",
+      "ec8046c78b79a0ed",
+      "d3d2003d2beb0715",
+      "aef19d875d932303"
+    ]
+  },
+  "flujo-ticket-resuelto": {
+    "en": [
+      "65ace7a8e399c4f4",
+      "daf1c846f56b199b",
+      "4c291824e10b3311",
+      "10eb0c7da2e6138c",
+      "0a300d64856554f3",
+      "4d51d077099dc065",
+      "5439ded824ed599b",
+      "e11cd2f4c10e9902",
+      "7225230164f565bf",
+      "32791ed88da1d574",
+      "f252d2a276ca4708"
+    ],
+    "zh": [
+      "65ace7a8e399c4f4",
+      "daf1c846f56b199b",
+      "4c291824e10b3311",
+      "10eb0c7da2e6138c",
+      "0a300d64856554f3",
+      "4d51d077099dc065",
+      "5439ded824ed599b",
+      "e11cd2f4c10e9902",
+      "7225230164f565bf",
+      "32791ed88da1d574",
+      "f252d2a276ca4708"
+    ]
+  },
+  "formacion-y-habilidades": {
+    "en": [
+      "1245a1b649787d1d",
+      "fd2826edb049b980",
+      "e1cc243eb88c14e1",
+      "2115a9aa6ab17947",
+      "2c288157ed977aef",
+      "bc6aebf0ceb1eaec",
+      "b63c27331015530f",
+      "9adee7251b0c2585"
+    ],
+    "zh": [
+      "1245a1b649787d1d",
+      "fd2826edb049b980",
+      "e1cc243eb88c14e1",
+      "2115a9aa6ab17947",
+      "2c288157ed977aef",
+      "bc6aebf0ceb1eaec",
+      "b63c27331015530f",
+      "9adee7251b0c2585"
+    ]
+  },
+  "gastos": {
+    "en": [
+      "bedf903839059f4b",
+      "920d632570aeece8",
+      "fba58b4c00240676",
+      "044e926c79b32187",
+      "3459a724860fb8c1",
+      "edd2dfc104518637",
+      "31093f1ece9f81e8",
+      "a35571a6cbcb156d",
+      "2d4a8fec90787633",
+      "ed9f11673f937fd7"
+    ],
+    "zh": [
+      "bedf903839059f4b",
+      "920d632570aeece8",
+      "fba58b4c00240676",
+      "044e926c79b32187",
+      "3459a724860fb8c1",
+      "edd2dfc104518637",
+      "31093f1ece9f81e8",
+      "a35571a6cbcb156d",
+      "2d4a8fec90787633",
+      "ed9f11673f937fd7"
+    ]
+  },
+  "gestionar-el-portal": {
+    "en": [
+      "79bec579ec06d8f6",
+      "1b35db3158b891ad",
+      "8d2b367a554ad948",
+      "4c3d2040fe48a014",
+      "2c46d2045a6369cd",
+      "b63efa74c8697ac2",
+      "dfbbaadc8e89cba7",
+      "accccf897e6189b3"
+    ],
+    "zh": [
+      "79bec579ec06d8f6",
+      "1b35db3158b891ad",
+      "8d2b367a554ad948",
+      "4c3d2040fe48a014",
+      "2c46d2045a6369cd",
+      "b63efa74c8697ac2",
+      "dfbbaadc8e89cba7",
+      "accccf897e6189b3"
+    ]
+  },
+  "informes": {
+    "en": [
+      "c4db3e1252a4c234",
+      "550bbc62d1614d6a",
+      "b8202f843f7bd6b5",
+      "0c22c1816ef02e55",
+      "ab2c7d71682ecb7f",
+      "81cadad21b68521a",
+      "8f906acdfe852597"
+    ],
+    "zh": [
+      "c4db3e1252a4c234",
+      "550bbc62d1614d6a",
+      "b8202f843f7bd6b5",
+      "0c22c1816ef02e55",
+      "ab2c7d71682ecb7f",
+      "81cadad21b68521a",
+      "8f906acdfe852597"
+    ]
+  },
+  "instalar-y-mantener": {
+    "en": [
+      "eceeeef95c590430",
+      "05c34155bcdb0be8",
+      "c7f1ea39405fcd0b",
+      "59d662569e22827a",
+      "4ac86eb83e4c2788",
+      "25243fbcdfb4bdbb",
+      "13bf9d70474c4db0",
+      "109f86dd4eb167d2"
+    ],
+    "zh": [
+      "eceeeef95c590430",
+      "05c34155bcdb0be8",
+      "c7f1ea39405fcd0b",
+      "59d662569e22827a",
+      "4ac86eb83e4c2788",
+      "25243fbcdfb4bdbb",
+      "13bf9d70474c4db0",
+      "109f86dd4eb167d2"
+    ]
+  },
+  "inventario-cmdb": {
+    "en": [
+      "ce94584822ad6613",
+      "ad30d5ec2ec4c4c4",
+      "06591513c0026ef7",
+      "d62be6906eef054b",
+      "fc731eda024a611d",
+      "4fcb54f0330e3c2d",
+      "ecdeae8c329a0870",
+      "ddf5faad2ee77a28",
+      "b49029d2c73c06f3"
+    ],
+    "zh": [
+      "ce94584822ad6613",
+      "ad30d5ec2ec4c4c4",
+      "06591513c0026ef7",
+      "d62be6906eef054b",
+      "fc731eda024a611d",
+      "4fcb54f0330e3c2d",
+      "ecdeae8c329a0870",
+      "ddf5faad2ee77a28",
+      "b49029d2c73c06f3"
+    ]
+  },
+  "lecciones-y-pir": {
+    "en": [
+      "fb627c913363b741",
+      "2dbfa8e37fd39f8f",
+      "409e19fe8a5f48ad",
+      "0a9ff077d0ffac37",
+      "d3307dbc3af30df8",
+      "731802fc8e2e8d8e",
+      "ea4c8027ed2442b9"
+    ],
+    "zh": [
+      "fb627c913363b741",
+      "2dbfa8e37fd39f8f",
+      "409e19fe8a5f48ad",
+      "0a9ff077d0ffac37",
+      "d3307dbc3af30df8",
+      "731802fc8e2e8d8e",
+      "ea4c8027ed2442b9"
+    ]
+  },
+  "mi-cuenta": {
+    "en": [
+      "042aaa6d307ca05e",
+      "c5d486f08ce302c7",
+      "8aba18a60e15d74a",
+      "82bc80b137c66bee",
+      "12824d8ce9bdcdb0",
+      "d7eb370732cc16ad",
+      "e665d6ae1c174963",
+      "9b7dfb1c17353654",
+      "2c30f5ca58168fde",
+      "af548b497dd5f628",
+      "d4216866531c6ebb"
+    ],
+    "zh": [
+      "042aaa6d307ca05e",
+      "c5d486f08ce302c7",
+      "8aba18a60e15d74a",
+      "82bc80b137c66bee",
+      "12824d8ce9bdcdb0",
+      "d7eb370732cc16ad",
+      "e665d6ae1c174963",
+      "9b7dfb1c17353654",
+      "2c30f5ca58168fde",
+      "af548b497dd5f628",
+      "d4216866531c6ebb"
+    ]
+  },
+  "mi-departamento": {
+    "en": [
+      "794e9be3813e3634",
+      "cc8568438fc316ce",
+      "3ce331e3115a4140",
+      "7cf2826c91700aea",
+      "495fba07b40a88b7",
+      "a06b33aa0b808937",
+      "c96ccd49598ff744",
+      "5f49825118f6fff1",
+      "3249e70175c62250",
+      "482dda69603de780"
+    ],
+    "zh": [
+      "794e9be3813e3634",
+      "cc8568438fc316ce",
+      "3ce331e3115a4140",
+      "7cf2826c91700aea",
+      "495fba07b40a88b7",
+      "a06b33aa0b808937",
+      "c96ccd49598ff744",
+      "5f49825118f6fff1",
+      "3249e70175c62250",
+      "482dda69603de780"
+    ]
+  },
+  "mi-dia-y-avisos": {
+    "en": [
+      "f28d57a8ad24baab",
+      "4f1a975202ea9df2",
+      "945db16ec03c33d2",
+      "92098909c540e1bf",
+      "315431d0b087f7f5",
+      "bd61a3b3b35d8ff8",
+      "b0470ada7129a1b7",
+      "6c6de2ff1a3c6090",
+      "49f66e53744eae01"
+    ],
+    "zh": [
+      "f28d57a8ad24baab",
+      "4f1a975202ea9df2",
+      "945db16ec03c33d2",
+      "92098909c540e1bf",
+      "315431d0b087f7f5",
+      "bd61a3b3b35d8ff8",
+      "b0470ada7129a1b7",
+      "6c6de2ff1a3c6090",
+      "49f66e53744eae01"
+    ]
+  },
+  "mis-equipos": {
+    "en": [
+      "81f946fa2861b5d9",
+      "fee5183de82a0ee0",
+      "b279405e07f1e4e0",
+      "c5f2ec7cc5d82846",
+      "3c64a9d66d3ce9bf",
+      "8ac88b8b77904a2b",
+      "3e7ab4d201aa99b3"
+    ],
+    "zh": [
+      "81f946fa2861b5d9",
+      "fee5183de82a0ee0",
+      "b279405e07f1e4e0",
+      "c5f2ec7cc5d82846",
+      "3c64a9d66d3ce9bf",
+      "8ac88b8b77904a2b",
+      "3e7ab4d201aa99b3"
+    ]
+  },
+  "objetivos-y-evaluaciones": {
+    "en": [
+      "2d0a73cd3499a19e",
+      "a067a0cd7b5dc6ad",
+      "02853899bba73ea2",
+      "7d239fd5b6fa81e1",
+      "c464b44d7568f4e1",
+      "d5be591577ae0051",
+      "1c4572c2abc82335",
+      "a42a3e4769a245bc",
+      "efedc0d566277d6f"
+    ],
+    "zh": [
+      "2d0a73cd3499a19e",
+      "a067a0cd7b5dc6ad",
+      "02853899bba73ea2",
+      "7d239fd5b6fa81e1",
+      "c464b44d7568f4e1",
+      "d5be591577ae0051",
+      "1c4572c2abc82335",
+      "a42a3e4769a245bc",
+      "efedc0d566277d6f"
+    ]
+  },
+  "oportunidades-y-contratos": {
+    "en": [
+      "359f26e642dff97d",
+      "505be7558bcab62d",
+      "e875b4067da73638",
+      "2ff0bd08561d8798",
+      "9a6fa4a23918f6cc",
+      "3b4b90202378613b",
+      "5cb24267213a95c1",
+      "791d7d67a280a808"
+    ],
+    "zh": [
+      "359f26e642dff97d",
+      "505be7558bcab62d",
+      "e875b4067da73638",
+      "2ff0bd08561d8798",
+      "9a6fa4a23918f6cc",
+      "3b4b90202378613b",
+      "5cb24267213a95c1",
+      "791d7d67a280a808"
+    ]
+  },
+  "planificar-el-trabajo": {
+    "en": [
+      "1a986e3268c38122",
+      "445ffa171d8c97dd",
+      "8a265f9e77cf109d",
+      "fca51a6cf3e480c5",
+      "a133f4037b5bde39",
+      "5db15d679bebdb33",
+      "aeacf85e31e2cc32",
+      "4240195114bf493c"
+    ],
+    "zh": [
+      "1a986e3268c38122",
+      "445ffa171d8c97dd",
+      "8a265f9e77cf109d",
+      "fca51a6cf3e480c5",
+      "a133f4037b5bde39",
+      "5db15d679bebdb33",
+      "aeacf85e31e2cc32",
+      "4240195114bf493c"
+    ]
+  },
+  "plataforma-de-datos": {
+    "en": [
+      "a1bcfc3e247ca9f4",
+      "919e900a12a2be05",
+      "d7f0bd4eccf02347",
+      "7e32a34ac607ee79",
+      "ec0feedd79320e28",
+      "906850a1831d0363",
+      "c19961f1e5f3c774",
+      "f3629d13003ba946",
+      "b26eceebed93b5dc",
+      "1802ae5d2c486e2a"
+    ],
+    "zh": [
+      "a1bcfc3e247ca9f4",
+      "919e900a12a2be05",
+      "d7f0bd4eccf02347",
+      "7e32a34ac607ee79",
+      "ec0feedd79320e28",
+      "906850a1831d0363",
+      "c19961f1e5f3c774",
+      "f3629d13003ba946",
+      "b26eceebed93b5dc",
+      "1802ae5d2c486e2a"
+    ]
+  },
+  "plataforma-empresas": {
+    "en": [
+      "e9d9d4a2135c4e96",
+      "2098dea317dce9aa",
+      "165d193384a62905",
+      "c09a286b1b0d4f28",
+      "b6d5d5e4b04b6589",
+      "c900ab109f9fff27",
+      "579977aebe807367"
+    ],
+    "zh": [
+      "e9d9d4a2135c4e96",
+      "2098dea317dce9aa",
+      "165d193384a62905",
+      "c09a286b1b0d4f28",
+      "b6d5d5e4b04b6589",
+      "c900ab109f9fff27",
+      "579977aebe807367"
+    ]
+  },
+  "portal-del-proveedor": {
+    "en": [
+      "5808c39eee952081",
+      "b409be76f962ba3a",
+      "a55139248537791a",
+      "c72d911be18ff075",
+      "8f79970b14ab2445",
+      "b726ac1dfc16ddfc",
+      "2a70f38e6219384b",
+      "b576ec368776ae55"
+    ],
+    "zh": [
+      "5808c39eee952081",
+      "b409be76f962ba3a",
+      "a55139248537791a",
+      "c72d911be18ff075",
+      "8f79970b14ab2445",
+      "b726ac1dfc16ddfc",
+      "2a70f38e6219384b",
+      "b576ec368776ae55"
+    ]
+  },
+  "portal-documentos-y-facturas": {
+    "en": [
+      "2c07b3693864e2b2",
+      "2a68662739c1b0d2",
+      "1a09c885bf6498f2",
+      "d0c1a514d9e544cf",
+      "316957a2a00d07c8",
+      "7a0b83d13d6511f0",
+      "bc2ad334d4dc0c5f",
+      "894d727e69761d4d"
+    ],
+    "zh": [
+      "2c07b3693864e2b2",
+      "2a68662739c1b0d2",
+      "1a09c885bf6498f2",
+      "d0c1a514d9e544cf",
+      "316957a2a00d07c8",
+      "7a0b83d13d6511f0",
+      "bc2ad334d4dc0c5f",
+      "894d727e69761d4d"
+    ]
+  },
+  "portal-entrar": {
+    "en": [
+      "c928b8b076aa6f1b",
+      "02b67bcc3d7e30d6",
+      "d6d0220549ca9bf6",
+      "42a8eea21c29df12",
+      "08073d12aacb4e41",
+      "d11ad1527609cc71",
+      "34334223205bb227",
+      "1876aa19319335f7",
+      "f528984ca45ac0f2"
+    ],
+    "zh": [
+      "c928b8b076aa6f1b",
+      "02b67bcc3d7e30d6",
+      "d6d0220549ca9bf6",
+      "42a8eea21c29df12",
+      "08073d12aacb4e41",
+      "d11ad1527609cc71",
+      "34334223205bb227",
+      "1876aa19319335f7",
+      "f528984ca45ac0f2"
+    ]
+  },
+  "portal-mi-empresa": {
+    "en": [
+      "352421edb28d3a02",
+      "9f41284f5cadd339",
+      "10b822a6d61601a8",
+      "bff99ee62ee4d30a",
+      "792de605f19af4f6",
+      "bcc142e95ab4d723",
+      "2561342b121c395d",
+      "cf081b1d10e88335",
+      "a9a17c1ad60d61d1"
+    ],
+    "zh": [
+      "352421edb28d3a02",
+      "9f41284f5cadd339",
+      "10b822a6d61601a8",
+      "bff99ee62ee4d30a",
+      "792de605f19af4f6",
+      "bcc142e95ab4d723",
+      "2561342b121c395d",
+      "cf081b1d10e88335",
+      "a9a17c1ad60d61d1"
+    ]
+  },
+  "portal-proyecto": {
+    "en": [
+      "4db8d56d57a688b6",
+      "507de795b0cce584",
+      "41fecb0ff2afe9cc",
+      "985bf4a84af44904",
+      "d8c8c8f66a9addd3",
+      "afac852715b9d795",
+      "d7bb24ec24628a82",
+      "7a2da1f80bdcd8c0",
+      "51fd57c26899ebbc"
+    ],
+    "zh": [
+      "4db8d56d57a688b6",
+      "507de795b0cce584",
+      "41fecb0ff2afe9cc",
+      "985bf4a84af44904",
+      "d8c8c8f66a9addd3",
+      "afac852715b9d795",
+      "d7bb24ec24628a82",
+      "7a2da1f80bdcd8c0",
+      "51fd57c26899ebbc"
+    ]
+  },
+  "portal-soporte": {
+    "en": [
+      "fe983b787661b9f9",
+      "b71a013eee839a51",
+      "9d3e97e22c1c5b6e",
+      "70e22596cc503fbc",
+      "4f26ded5c6c2fb55",
+      "19d97ca65058ff23",
+      "ede0638e0f46cb79",
+      "d4e6f46af18c9eed",
+      "6e2ef3996bb6c613"
+    ],
+    "zh": [
+      "fe983b787661b9f9",
+      "b71a013eee839a51",
+      "9d3e97e22c1c5b6e",
+      "70e22596cc503fbc",
+      "4f26ded5c6c2fb55",
+      "19d97ca65058ff23",
+      "ede0638e0f46cb79",
+      "d4e6f46af18c9eed",
+      "6e2ef3996bb6c613"
+    ]
+  },
+  "preguntar-y-metricas": {
+    "en": [
+      "7e7d5b2870af55f3",
+      "8b21c58b512b098a",
+      "4387798fd08eeee9",
+      "9e365737b9a8adf0",
+      "d9f824275ff41974",
+      "ba2a4379a7d74d72",
+      "dae5d3473d937f3e",
+      "07aff7ffd8c9564e"
+    ],
+    "zh": [
+      "7e7d5b2870af55f3",
+      "8b21c58b512b098a",
+      "4387798fd08eeee9",
+      "9e365737b9a8adf0",
+      "d9f824275ff41974",
+      "ba2a4379a7d74d72",
+      "dae5d3473d937f3e",
+      "07aff7ffd8c9564e"
+    ]
+  },
+  "presupuestos-y-rentabilidad": {
+    "en": [
+      "2b19ba8a1e97c830",
+      "cde56783e33e68cb",
+      "42adcfd77555620c",
+      "189ab58aa897de6e",
+      "437d02b71637ceac",
+      "e1ea8c17c15678e1",
+      "91ce51ad8eceb8c6"
+    ],
+    "zh": [
+      "2b19ba8a1e97c830",
+      "cde56783e33e68cb",
+      "42adcfd77555620c",
+      "189ab58aa897de6e",
+      "437d02b71637ceac",
+      "e1ea8c17c15678e1",
+      "91ce51ad8eceb8c6"
+    ]
+  },
+  "prevision-de-personas": {
+    "en": [
+      "0e8c24d08ecfe0dd",
+      "916954cf2093250a",
+      "1df2add940a133fd",
+      "14422ecb3070d4d3",
+      "95589934cdd4aec7",
+      "827085c8afadaf65"
+    ],
+    "zh": [
+      "0e8c24d08ecfe0dd",
+      "916954cf2093250a",
+      "1df2add940a133fd",
+      "14422ecb3070d4d3",
+      "95589934cdd4aec7",
+      "827085c8afadaf65"
+    ]
+  },
+  "proveedores": {
+    "en": [
+      "bfe4b8bd31aed363",
+      "0f540cd674186d0e",
+      "65e5b61f465b6c95",
+      "69d8580a19eff551",
+      "4c3a4554c97a7037",
+      "5be2dfa3a14db602",
+      "44b39bb6ea282fbf",
+      "5bcdc41b21276d11",
+      "6e0b47358818e5f9"
+    ],
+    "zh": [
+      "bfe4b8bd31aed363",
+      "0f540cd674186d0e",
+      "65e5b61f465b6c95",
+      "69d8580a19eff551",
+      "4c3a4554c97a7037",
+      "5be2dfa3a14db602",
+      "44b39bb6ea282fbf",
+      "5bcdc41b21276d11",
+      "6e0b47358818e5f9"
+    ]
+  },
+  "proyectos": {
+    "en": [
+      "e427900723451648",
+      "e134113426a3aaef",
+      "8caf39a6f7290279",
+      "15bf3422333dd91e",
+      "6e12fa680530a468",
+      "0c1d51918d810e14",
+      "dd285c12cfed5f5b",
+      "cb36b6b9dc15daf6",
+      "dccf01035c10ddef",
+      "de16b972bd33bbfc"
+    ],
+    "zh": [
+      "e427900723451648",
+      "e134113426a3aaef",
+      "8caf39a6f7290279",
+      "15bf3422333dd91e",
+      "6e12fa680530a468",
+      "0c1d51918d810e14",
+      "dd285c12cfed5f5b",
+      "cb36b6b9dc15daf6",
+      "dccf01035c10ddef",
+      "de16b972bd33bbfc"
+    ]
+  },
+  "pruebas-y-versiones": {
+    "en": [
+      "d140cfaf9cc0bdd2",
+      "ac728ab32b89b4f0",
+      "037c994f1b4ae0e2",
+      "3e12e07d9a05b625",
+      "84c3b0ea2ed5e9e1",
+      "362e38e24b544281",
+      "ab90ae7f44ec82d0",
+      "43761d20911c000a"
+    ],
+    "zh": [
+      "d140cfaf9cc0bdd2",
+      "ac728ab32b89b4f0",
+      "037c994f1b4ae0e2",
+      "3e12e07d9a05b625",
+      "84c3b0ea2ed5e9e1",
+      "362e38e24b544281",
+      "ab90ae7f44ec82d0",
+      "43761d20911c000a"
+    ]
+  },
   "registrar-horas": {
     "en": [
       "135f33c57fbc9ea4",
@@ -61,6 +1559,154 @@
       "fa7d0a941b047a85",
       "8a8fb6db3aa38981",
       "8c137fc0d190eb36"
+    ]
+  },
+  "reuniones-y-calendario": {
+    "en": [
+      "1b0e7e79e3843df1",
+      "6935d127486b151d",
+      "c4c224764accd498",
+      "1dc13d7de4af2ebf",
+      "9550bbb249495d81",
+      "0ab54c29ac239439",
+      "ab03ac16243294fb",
+      "4f7d1376bc78a9ec",
+      "ebf91fe1839a7947"
+    ],
+    "zh": [
+      "1b0e7e79e3843df1",
+      "6935d127486b151d",
+      "c4c224764accd498",
+      "1dc13d7de4af2ebf",
+      "9550bbb249495d81",
+      "0ab54c29ac239439",
+      "ab03ac16243294fb",
+      "4f7d1376bc78a9ec",
+      "ebf91fe1839a7947"
+    ]
+  },
+  "salud-de-los-proyectos": {
+    "en": [
+      "f8b5dc045f854f9a",
+      "07f72ac389ae481d",
+      "9a17526d82b4f32f",
+      "89fa20e9b711e665",
+      "305223eb0dfdbbc4",
+      "e76f79f3f46636cc",
+      "248bc48de568e581",
+      "b05b3a5bc4a8cad5",
+      "b0542d44cc7c0468",
+      "3baea935aae1f538"
+    ],
+    "zh": [
+      "f8b5dc045f854f9a",
+      "07f72ac389ae481d",
+      "9a17526d82b4f32f",
+      "89fa20e9b711e665",
+      "305223eb0dfdbbc4",
+      "e76f79f3f46636cc",
+      "248bc48de568e581",
+      "b05b3a5bc4a8cad5",
+      "b0542d44cc7c0468",
+      "3baea935aae1f538"
+    ]
+  },
+  "solicitudes": {
+    "en": [
+      "a5cb4dcd7dce68c9",
+      "562d53b89e6511c5",
+      "d6df3aa16e379777",
+      "dd8e36d6f14f7737",
+      "391320e6b093a3f9",
+      "a4c11a2e44a182ae",
+      "36b1a69f7d8607b0",
+      "08bfccc5e0ce8bd4"
+    ],
+    "zh": [
+      "a5cb4dcd7dce68c9",
+      "562d53b89e6511c5",
+      "d6df3aa16e379777",
+      "dd8e36d6f14f7737",
+      "391320e6b093a3f9",
+      "a4c11a2e44a182ae",
+      "36b1a69f7d8607b0",
+      "08bfccc5e0ce8bd4"
+    ]
+  },
+  "tareas": {
+    "en": [
+      "872808176d8996b7",
+      "bcb035de07f6dee0",
+      "187431938f7ee117",
+      "d6a8969b5b8426ac",
+      "4289a44e0abae6d8",
+      "3bee683f9dc39cbf",
+      "ed75a6393430a5a9",
+      "16418c604eeb07c5",
+      "130d67b608bb05cb",
+      "1aa4562382ca8b19"
+    ],
+    "zh": [
+      "872808176d8996b7",
+      "bcb035de07f6dee0",
+      "187431938f7ee117",
+      "d6a8969b5b8426ac",
+      "4289a44e0abae6d8",
+      "3bee683f9dc39cbf",
+      "ed75a6393430a5a9",
+      "16418c604eeb07c5",
+      "130d67b608bb05cb",
+      "1aa4562382ca8b19"
+    ]
+  },
+  "tickets": {
+    "en": [
+      "a9c549fb93623fac",
+      "faa0c483b7a9257b",
+      "e9d8bca5703b6be7",
+      "dfbf2ec4e8483e4c",
+      "591a5732c694e3f1",
+      "720ef58bb5de37dc",
+      "8cb414a2522227da",
+      "b0ff958e98ba22e3",
+      "abc7ba317740ad36",
+      "1027bfa1c2174312"
+    ],
+    "zh": [
+      "a9c549fb93623fac",
+      "faa0c483b7a9257b",
+      "e9d8bca5703b6be7",
+      "dfbf2ec4e8483e4c",
+      "591a5732c694e3f1",
+      "720ef58bb5de37dc",
+      "8cb414a2522227da",
+      "b0ff958e98ba22e3",
+      "abc7ba317740ad36",
+      "1027bfa1c2174312"
+    ]
+  },
+  "trabajar-como-externo": {
+    "en": [
+      "3a201b746e022ac0",
+      "20718e010bdec115",
+      "d0da05288c057bdd",
+      "86a515b67aa278b9",
+      "a8cb8e03c57991b2",
+      "91c75b33d9ee49f2",
+      "02716009da409175",
+      "fcd0dfa3011e04c6",
+      "63e4531dade73f71"
+    ],
+    "zh": [
+      "3a201b746e022ac0",
+      "20718e010bdec115",
+      "d0da05288c057bdd",
+      "86a515b67aa278b9",
+      "a8cb8e03c57991b2",
+      "91c75b33d9ee49f2",
+      "02716009da409175",
+      "fcd0dfa3011e04c6",
+      "63e4531dade73f71"
     ]
   }
 }

@@ -109,4 +109,8 @@ export interface DynamicField extends ContenidoTraducido {
 
 interface RoutingHint { when?: { field?: string; equals?: unknown; in?: unknown[] }; set?: Record<string, unknown> }
 
+/** Se valora al resolver (no hace falta esperar al cierre); reabierto, deja de pedirse hasta que se resuelva otra vez. */
+export const pendienteDeValorar = (t: { status?: string; csat_score?: number | null }): boolean =>
+  !t.csat_score && (t.status === 'resolved' || t.status === 'closed')
+
 export interface DynamicRules { fields?: DynamicField[]; routing_hints?: RoutingHint[] }

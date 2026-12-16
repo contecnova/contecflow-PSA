@@ -1277,11 +1277,28 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
   auditoría ni proceso. **Privilegios:** cada página sigue la capacidad de su pantalla; el texto no contiene datos.
   **RGPD:** las capturas salen de la demo (personas ficticias). La traducción envía al proveedor elegido solo el texto
   del manual; sin datos personales, clientes ni secretos.
+- **Manual del cliente (`/portal/ayuda`):** se abre sin sesión a propósito. Solo enseña las páginas escritas para el
+  cliente; las internas no se listan ni se abren por su dirección. No llama a la API.
+- **Facturable por defecto:** decide el proyecto y la persona puede cambiarlo; la corrección posterior se audita como
+  antes. **Riesgo tratado:** trabajo de cliente sin facturar por un olvido. Un cliente interno nunca nace facturable.
 - **Referencias opcionales en blanco** (`app/db/referencias_vacias.py`): se guardan como «sin referencia» en todos los
   modelos. No relaja ninguna regla: las obligatorias siguen fallando y las que no existen dan 409.
 - **Horas:** se guarda lo escrito (centésimas). **Riesgo tratado:** horas perdidas o no registradas sin saberlo, con
   efecto en nómina, coste y factura. Los controles (tope diario y semanal, cierre de periodo, horas extra, aprobación por
   otra persona) no cambian; la auditoría del alta, tampoco.
+- **Privacidad corregida:** la persona evaluada recibía de la API el nombre y las respuestas de sus compañeros (evaluación
+  360) y borradores sin enviar; ahora lo de compañeros y equipo le llega anónimo y sin nota. La encuesta del portal decía
+  ser anónima y guarda el contacto: el texto dice ahora la verdad en los 8 idiomas. Sin cambios en retención.
+- **Privilegios:** ninguna guarda del servidor se relaja, salvo `GET /expenses/export`, que pasa de los responsables a
+  toda persona con gastos y **solo entrega los suyos** a quien no es responsable. `/performance-reviews` se abre a la
+  plantilla (no a externos), acotada a lo propio en el servidor; `/automations` pide `automatizacion.gestionar`. Los
+  botones de casos de prueba, proyectos, cambios, problemas y artículos siguen la capacidad de su ruta.
+- **Cifras veraces:** el resumen ejecutivo sin IA no cuenta como cero una métrica sin certificar. **Riesgo tratado:**
+  decidir con un dato falso.
+- **Auditoría:** reabrir desde el portal deja el mismo historial y rastro que por correo; rechazar una aprobación lleva
+  siempre motivo; rehacer un informe ejecutivo retirado queda como `generate` sobre el mismo código; el inicio y el fin
+  de las llamadas, como antes (registro propio del chat). El aviso de llamada respeta el silencio de cada persona.
+- **Segregación y control:** `/meet` se saltaba la cuota de llamadas y el permiso de llamar a clientes; ya no.
 - **BPM:** [BPM.md](BPM.md) §30.
 
 ## 8. Descartado (no es proceso de negocio)

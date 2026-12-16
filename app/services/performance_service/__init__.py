@@ -53,6 +53,7 @@ from app.services.performance_service.evaluaciones import (  # noqa: F401
     submit_review,
     get_user_review_history,
     avg_score,
+    reservar_para_la_persona_evaluada,
     serialize_review,
     serialize_reviews,
     reviews_de_campana,

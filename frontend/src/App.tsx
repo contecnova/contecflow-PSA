@@ -51,6 +51,7 @@ const ClientPortalPage       = pantallaPerezosa(() => import('./pages/ClientPort
 const CalendarPage           = pantallaPerezosa(() => import('./pages/CalendarPage'))
 const PortalClientePage      = pantallaPerezosa(() => import('./pages/PortalClientePage'))
 const PortalPublicViewPage   = pantallaPerezosa(() => import('./pages/PortalPublicViewPage'))
+const PortalAyudaPage = pantallaPerezosa(() => import('./pages/portal-client/PortalAyudaPage'))  // docs/MANUAL.md
 const PortalRestablecerContrasenaPage = pantallaPerezosa(() => import('./pages/portal-client/RecuperarContrasena'))  // 23-11-2026
 const ServiceDeskPage        = pantallaPerezosa(() => import('./pages/ServiceDeskPage'))
 const InvoicesPage           = pantallaPerezosa(() => import('./pages/InvoicesPage'))
@@ -537,6 +538,8 @@ function AppRoutes() {
       {/* Migración 212: acceso temporal de solo lectura del auditor externo (token; todo queda registrado). */}
       <Route path="/auditor/:token" element={<AuditorPublicoPage />} />
       <Route path="/auditoria-externa/:token" element={<AuditorExternoPage />} />
+      <Route path="/portal/ayuda" element={<PortalAyudaPage />} />
+      <Route path="/portal/ayuda/:pagina" element={<PortalAyudaPage />} />
       <Route path="/portal/reset-password" element={<PortalRestablecerContrasenaPage />} />
 
       <Route path="/sprints" element={<ProtectedRoute><Layout><SprintsPage /></Layout></ProtectedRoute>} />

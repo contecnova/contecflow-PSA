@@ -95,7 +95,7 @@ copias y actualización. Necesita Docker Desktop (en Windows, si falta, el setup
 ```bash
 ./setup.sh install     # Linux / macOS (o Git Bash): controles, construye y arranca; base vacía: pregunta demo/clean
 ./setup.sh demo        # base NUEVA desde cero (copia previa de la actual) + demo de 10 años
-./setup.sh clean       # igual, con base vacía salvo el usuario admin
+./setup.sh clean       # borra todos los datos salvo el usuario admin (sin copia previa)
 ./setup.sh start       # arranques siguientes (conserva la base)
 ./setup.sh stop        # para los contenedores (conserva los datos)
 ./setup.sh update      # git pull, copia previa, imágenes nuevas, migraciones y salud
@@ -224,93 +224,89 @@ Linux y Windows) con `pip install --require-hashes`; se regeneran con `python sc
 
 ### 2.1 Software
 
-| Pieza | Modo local (`setup.sh` / `setup.bat`) | Modo Docker (`setup docker`, producción) |
+| Pieza | Instalación normal (todo en Docker) | Modo programador (`setup dev`) |
 |---|---|---|
-| Python | 3.10 o superior. Si falta, `setup.sh` intenta instalar 3.12 (Homebrew, apt, dnf, yum, pacman, zypper, apk) y `setup.bat` descarga 3.12.7 | Python 3 del sistema solo para `scripts/docker_stack.py` (biblioteca estándar) |
-| Node.js y npm | 18 o superior (solo se avisa por debajo); si falta, se instala (`setup.bat` descarga 20.11.0). La imagen usa Node 20 | No hace falta (se construye en la imagen) |
-| Docker con Compose v2 | Opcional (los dos lanzadores, `scripts/preparar_local.py infra`): en una instalación nueva levanta PostgreSQL y Redis y apunta el `.env` a ellos; una SQLite con datos se conserva; sin Docker, SQLite. `CONTECFLOW_INFRA_DOCKER=0` lo omite | Obligatorio |
-| PostgreSQL | Opcional (SQLite por defecto) | 16, en contenedor |
-| Redis | Opcional. Con Redis (el de `REDIS_URL`, uno local en 6379 o el de Docker en 6381) el setup arranca Celery worker y beat; sin Redis arranca **sin Celery** y las tareas programadas las ejecuta el planificador integrado de la API (APScheduler), con aviso. Ver [3.2](#32-demo-clean-install-y-update-paso-a-paso) y [13.3](#133-planificador-celery-beat-o-apscheduler) | 7, en contenedor |
-| `lsof` (o `fuser`), `curl` | `setup.sh` los usa para liberar puertos y esperar a los servicios; sin `curl` espera con Python y sin `lsof`/`fuser` avisa (no puede liberar puertos ajenos) | — |
+| Docker con Compose v2 | Obligatorio (2.20 o superior recomendado). Si falta, el setup intenta instalarlo: winget en Windows, Homebrew en macOS o el gestor de paquetes en Linux. En Windows necesita WSL2 | Obligatorio: PostgreSQL y Redis van en Docker |
+| Python | 3.10 o superior, solo para lanzar el setup (biblioteca estándar) | 3.10 o superior; si falta, se instala |
+| Node.js y npm | No hace falta: la web se construye dentro de la imagen | 18 o superior; si falta, se instala |
+| Git | Para que `update` traiga el código; sin él se actualiza con el que hay | Igual |
+| PostgreSQL 16, Redis 7 y almacén S3 | Van en contenedores; no se instala nada en el equipo | PostgreSQL y Redis en contenedores; los ficheros, en `uploads/` |
+
+SQLite ya no es una base de trabajo (desde el 02-12-2026).
 
 ### 2.2 Hardware
 
-El repositorio no fija límites de CPU ni memoria en `docker-compose.yml`. Lo único configurado: Redis con `maxmemory` `REDIS_MAXMEMORY` (256 MB por defecto), Prometheus con retención `PROMETHEUS_RETENTION` (15 días) y `PROMETHEUS_RETENTION_SIZE` (5 GB), Alertmanager con `ALERTMANAGER_RETENTION` (120 h), `API_WORKERS` (4 procesos uvicorn) y `WORKER_CONCURRENCY` (4). La primera construcción de imágenes tarda varios minutos.
+`setup check` lo comprueba antes de cada arranque:
+
+| | Mínimo (por debajo, para) | Recomendado (por debajo, avisa) |
+|---|---|---|
+| Memoria para Docker | 4 GB | 6 GB |
+| Disco libre | 10 GB | 20 GB |
+
+Los consumos que se pueden ajustar en el `.env`: `API_WORKERS` (4 procesos), `WORKER_CONCURRENCY` (4), `REDIS_MAXMEMORY` (256 MB), `PROMETHEUS_RETENTION` (15 días), `PROMETHEUS_RETENTION_SIZE` (5 GB) y `ALERTMANAGER_RETENTION` (120 h).
 
 ### 2.3 Puertos
 
-Todos los puertos de Docker se publican solo en `127.0.0.1`.
+Se publican solo en `127.0.0.1`.
 
 | Puerto | Servicio | Variable |
 |---|---|---|
-| 3000 | Vite (web en local) | `FRONTEND_PORT` (`setup.sh`, `setup.bat`, `make`), `VITE_PORT` (Vite) |
-| 8000 | API en local | `BACKEND_PORT` (`setup.sh`, `setup.bat`, `make`) |
-| 5434 | PostgreSQL (Docker) | `POSTGRES_PORT` (compose), `CF_POSTGRES_PORT` (`setup.sh` y `setup.bat`) |
-| 6381 | Redis (Docker) | `REDIS_PORT` (compose), `CF_REDIS_PORT` (`setup.sh` y `setup.bat`: dónde publicar y buscar el Redis de Docker) |
-| 9003 | Almacén S3 (versitygw) | `MINIO_PORT` |
-| 8080 | Web con nginx (Docker) | `WEB_PORT` |
+| 8080 | Web y API (nginx) | `WEB_PORT` |
+| 5434 | PostgreSQL | `POSTGRES_PORT`; con `setup dev`, `CF_POSTGRES_PORT` |
+| 6381 | Redis | `REDIS_PORT`; con `setup dev`, `CF_REDIS_PORT` |
+| 9003 | Almacén S3 | `MINIO_PORT` |
 | 3001 | Grafana | `GRAFANA_PORT` |
 | 9090 | Prometheus | `PROMETHEUS_PORT` |
 | 9093 | Alertmanager | `ALERTMANAGER_PORT` |
+| 3000 y 8000 | Web (Vite) y API, solo con `setup dev` | `FRONTEND_PORT` y `BACKEND_PORT` |
 | 9808 / 9809 | `/metrics` del worker y de beat (solo red interna) | `CELERY_METRICS_PORT` |
 
 ---
 
 ## 3. Instalación y arranque (setup.sh y setup.bat)
 
-`setup.sh` (Linux, macOS, Git Bash) y `setup.bat` (Windows) son la entrada única y **hacen lo mismo** (01-12-2026, cierre 3k): mismos comandos y alias, mismos pasos en el mismo orden, mismos mensajes (`[INFO]`, `[OK]`, `[WARN]`, `[ERROR]`, `[PASO n/3]`) y la lógica común en los mismos scripts de Python (`scripts/preparar_local.py`, `migrar.py`, `comprobar_esquema.py`, `rol_de_aplicacion.py`, `estado_pgvector.py`, `docker_stack.py`, `modo_tareas.py`, `sincronizar_contrasenas_demo.py`, `credenciales_iniciales.py`, `copia_local.py`, `test_postgres.py`, `cobertura.py`, `release.py`). Solo cambia lo que es del sistema: cómo se instala Python o Node, cómo se lanzan y paran los procesos y dónde quedan los logs ([3.3](#33-lo-que-cambia-por-sistema)). Sin argumentos, o con `help`, muestran la ayuda; una opción desconocida da error y la ayuda.
+`setup.sh` (Linux, macOS, Git Bash) y `setup.bat` (Windows; en PowerShell, `.\setup.bat`) son la entrada única y hacen lo mismo. Por defecto levantan **todo en Docker, igual que en producción** (`scripts/docker_stack.py`). Sin argumentos, o con `help`, enseñan la ayuda.
 
 ### 3.1 Comandos
 
-| Comando (`./setup.sh …` o `setup.bat …`) | Qué hace |
+| Comando | Qué hace |
 |---|---|
-| `demo` (alias `seed`) | Instala o actualiza, migra, carga los datos demo y arranca |
-| `clean` (alias `zero`, `cero`, `admin-only`, `admin_only`) | Instala o actualiza, migra, **borra todos los datos** salvo admin y arranca |
-| `install` | Instala y pregunta el modo de datos (1 = demo, 2 = clean) |
-| `start` | Solo arranca, conservando la base; antes aplica migraciones pendientes (y, si falta, instala) |
-| `start demo` / `start clean` | Arranca re-sembrando con ese modo |
-| `stop` | Para API, web, worker y beat (los contenedores siguen; lo recuerda si hay alguno en marcha) |
-| `update` | Actualiza dependencias y esquema (migraciones con copia previa y comprobación); no arranca |
-| `docker [demo\|clean]` (alias `docker-start`, `docker-up`) | Todo en Docker: infraestructura, app y observabilidad (`scripts/docker_stack.py arrancar`) |
-| `docker-status` | Estado de los contenedores y URLs (`docker_stack.py estado`) |
-| `docker-stop` | Para todos los contenedores de todos los perfiles, sin `-v` (conserva datos; `docker_stack.py parar`) |
-| `docker-clean` | Para Docker y borra los volúmenes **regenerables**; conserva PostgreSQL y S3. Solo en desarrollo o pruebas (`docker_stack.py limpiar`) |
-| `backup` | Copia local de la base (SQLite o PostgreSQL) y de `uploads/` en `backups/`, con verificación ([10.2](#102-scriptsbackupsh)) |
-| `restore <carpeta>` | Verifica la copia, para la app, guarda una copia de lo actual y restaura (pide confirmación; [10.4](#104-restaurar)) |
-| `migrar-almacen-s3 [--simular\|--sin-borrar\|--limite N\|--prefijos a,b]` | Pasa los ficheros del respaldo local (`uploads/`) al S3/MinIO de la plataforma con la misma clave: idempotente y reanudable, comprueba el SHA-256 releyendo de S3, olvida las URL firmadas guardadas y borra lo local solo tras verificar; con el stack Docker arrancado corre dentro de `contecflow-api` (`scripts/migrar_almacen_a_s3.py`, [docs/ALMACENAMIENTO.md](docs/ALMACENAMIENTO.md)) |
-| `test-postgres [args]` | Tests contra un PostgreSQL efímero en Docker ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
-| `cobertura [--solo backend\|frontend] [args]` | Informes de cobertura en `cobertura/`, sin umbrales ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
-| `lint-css` | stylelint sobre `frontend/src` ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
-| `release …` | Proceso de versión (`scripts/release.py`; [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)) |
-| `help` (o `-h`, `--help`; en Windows también `/?`) | La ayuda |
+| `install` | Comprueba el equipo, construye y arranca. Si la base está vacía, pregunta: 1 = datos de ejemplo, 2 = solo `admin` |
+| `demo` (alias `seed`) | **Rehace la base desde cero** con los datos de ejemplo; antes guarda una copia de la que hubiera |
+| `clean` (alias `zero`, `cero`, `admin-only`) | Arranca y **borra todos los datos** salvo `admin`. No hace copia: lanza antes `backup` |
+| `start` | Arranca conservando los datos y aplica las migraciones pendientes. `start demo` y `start clean` equivalen a los dos anteriores |
+| `stop` | Para todos los contenedores; conserva los datos |
+| `status` | Estado de los contenedores y direcciones |
+| `check` | Solo las comprobaciones: Docker, WSL2, Compose, memoria, disco y puertos |
+| `update` | Trae el código, hace una copia, descarga y reconstruye las imágenes, migra y comprueba que responde. Sin copia no actualiza |
+| `actualizar [aplicar\|vigilar\|estado]` | Aplica la versión aprobada en Configuración, Actualizaciones; si falla, vuelve a la anterior |
+| `backup` | Copia de la base y de los ficheros en `backups/` ([10](#10-copias-de-seguridad-y-restauración)) |
+| `restore <carpeta>` | Verifica la copia, para la aplicación y restaura; pide confirmación |
+| `prueba-recuperacion [<carpeta>]` | Ensaya la recuperación en un entorno aparte y deja el acta |
+| `pruebas-intrusion <url>` | ZAP y nuclei en Docker contra la instalación |
+| `migrar-almacen-s3 [--simular\|--sin-borrar\|--limite N\|--prefijos a,b]` | Pasa los ficheros de `uploads/` al almacén S3 ([docs/ALMACENAMIENTO.md](docs/ALMACENAMIENTO.md)) |
+| `docker-clean` | Borra los volúmenes regenerables; conserva PostgreSQL y S3. Solo en desarrollo o pruebas |
+| `dev [install\|demo\|clean\|start\|stop\|update\|backup\|restore <carpeta>]` | Modo programador: API y web en el equipo, con recarga en caliente; PostgreSQL y Redis en Docker |
+| `test-postgres`, `e2e`, `cobertura`, `lint-css` | Pruebas y calidad a mano ([16.6](#166-calidad-a-mano-postgresql-cobertura-y-stylelint)) |
+| `release …` | Proceso de versión ([docs/DESPLIEGUE.md](docs/DESPLIEGUE.md)) |
 
-`SETUP_INIT_MODE=demo|clean` hace `start` (o `install`) no interactivo (CI): `SETUP_INIT_MODE=demo ./setup.sh start` o `set SETUP_INIT_MODE=demo && setup.bat start`.
+`docker`, `docker-start` y `docker-up` equivalen a `start`; `docker-stop`, a `stop`; `docker-status`, a `status`. Para no preguntar (CI): `SETUP_INIT_MODE=demo ./setup.sh start` (o `clean`).
 
-Variables que leen los dos lanzadores: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_HOST`, `CF_POSTGRES_PORT`, `CF_REDIS_PORT`, `CONTECFLOW_TAREAS` (`auto` por defecto; `celery` o `integrado` para forzar el modo de las tareas programadas) y `CONTECFLOW_INFRA_DOCKER` (`0`: no levantar PostgreSQL ni Redis en Docker en el modo local).
+Variables del modo programador: `BACKEND_PORT`, `FRONTEND_PORT`, `BACKEND_HOST` (`0.0.0.0` abre la API a la red local), `CF_POSTGRES_PORT`, `CF_REDIS_PORT`, `CONTECFLOW_TAREAS` (`auto`, `celery` o `integrado`; [13.3](#133-planificador-celery-beat-o-apscheduler)) y `CONTECFLOW_INFRA_DOCKER=0` (usar un PostgreSQL propio).
 
 ### 3.2 `demo`, `clean`, `install` y `update` paso a paso
 
-1. **`[PASO 1/3] Configurando backend`**
-   - Busca Python 3.10+, lo instala si falta y crea `.venv`.
-   - `pip install --require-hashes -r requirements.lock` solo si cambió el fichero (huella en `.venv/.req_hash`). Igual con `requirements-ml.lock` (`.req_ml_hash`; en macOS instala además `libomp` para LightGBM). Instala `requirements-discovery.txt` si existe o, si no, `boto3` / `kubernetes` cuando el `.env` tiene `AWS_ACCESS_KEY_ID` / `KUBECONFIG` o `K8S_IN_CLUSTER=true`.
-   - **`scripts/preparar_local.py env`**: si no hay `.env` (o está vacío) copia `.env.example`; después rellena solo lo que falta o es un marcador (ver [3.5](#35-qué-escribe-en-env)). Si `ENVIRONMENT` no es un valor admitido (`app/core/entorno.py`, la misma tabla que usa `Settings`), **se para**.
-   - **`scripts/preparar_local.py infra`**: si hay Docker (intenta arrancar el daemon y espera hasta 3 min) y la base del `.env` es una SQLite **sin datos** (instalación nueva) o ya es el PostgreSQL de Docker, completa lo que el compose exige, crea los volúmenes persistentes, levanta `postgres` y `redis`, espera a PostgreSQL (30 s) y Redis (15 s) y apunta `DATABASE_URL` a PostgreSQL en `127.0.0.1:5434` y `REDIS_URL` a `127.0.0.1:6381`. Una SQLite con usuarios **se conserva** (no se cambia de base a nadie en silencio); un PostgreSQL propio no se toca; si `DATABASE_URL` viene del entorno del proceso, no hace nada. Si el `.env` ya apunta al PostgreSQL de Docker y Docker no responde, **se para**. Sin Docker, SQLite.
-   - **`scripts/preparar_local.py base --rehacer-vacia`**: con SQLite, `PRAGMA quick_check` (si falla, quita `-wal`/`-shm` y repite; si sigue mal, se para) y, si la base no tiene usuarios, la rehace desde cero; migra con `scripts/migrar.py` (base vacía: esquema de los modelos + `stamp`; con datos: `upgrade head` con copia previa si hay migraciones destructivas, [5.4](#54-copia-automática-antes-de-migrar)), comprueba el esquema real con `scripts/comprobar_esquema.py` (si falla, **se para**), prepara el rol de aplicación sin privilegios con PostgreSQL (`scripts/rol_de_aplicacion.py`, [5.2](#52-rol-de-aplicación-y-rls)) y dice el estado de pgvector.
-   - `sync_demo_passwords` (ver [3.9](#39-primer-acceso-y-usuarios-demo)).
-2. **`[PASO 2/3] Configurando frontend`**: instala Node si falta (avisa por debajo de 18) y ejecuta `npm install --no-fund --no-audit --prefer-offline --legacy-peer-deps` en `frontend/` solo si cambió `package.json` (huella en `node_modules/.pkg_hash`) o falta Vite.
-3. **Datos**: `demo` → `python -m app.db.seed` (siembra base y, al final, la **historia de 10 años**, ver
-   [«Datos de demostración»](#datos-de-demostración-10-años-de-uso)); `clean` → `python scripts/reset_to_admin_only.py`; `install` pregunta. Ambos se niegan (salida 2) si `ENVIRONMENT` no es `development`, `dev`, `local`, `test`, `testing` o `demo`. `update` no llega aquí: termina tras el paso 2.
-4. **`[PASO 3/3] Arrancando servicios`** (también lo hace `start`, que antes aplica `preparar_local.py base` sin rehacer nada):
-   - Si falta el entorno virtual o el frontend, los prepara.
-   - `sync_demo_passwords` y **modo de las tareas programadas** (`scripts/modo_tareas.py`): busca un Redis que responda — el de `REDIS_URL`, uno local en 6379 o el de Docker en `CF_REDIS_PORT` (6381) con `REDIS_PASSWORD` — y, si el `.env` no tenía `REDIS_URL`, escribe el que respondió. Con Redis: modo **celery**. Sin Redis: modo **integrado**, con un recuadro `[WARN]`, y no se lanzan procesos que fallarían. `CONTECFLOW_TAREAS=celery|integrado` lo fuerza.
-   - Para lo que quedara de un arranque anterior y libera `BACKEND_PORT` y `FRONTEND_PORT` (espera hasta 15 s a que queden libres; si no, se para).
-   - Arranca la API: `uvicorn app.main:app --host ${BACKEND_HOST:-127.0.0.1} --port $BACKEND_PORT` con `ENABLE_APSCHEDULER=0 ENABLE_CELERY_BEAT=1` (celery) o `ENABLE_APSCHEDULER=1 ENABLE_CELERY_BEAT=0` (integrado: APScheduler replica todo el calendario de beat dentro de la API), y espera a `/health` hasta 600 s (si el proceso muere antes, enseña el log y se para).
-   - En modo celery: worker (colas `celery,documentos`) y beat.
-   - Limpia la caché de Vite si cambió el código (`.ts`, `.tsx`, `.js`, `.jsx`), valida JSX con `frontend/validate.cjs` si cambió, arranca `npm run dev -- --port $FRONTEND_PORT` con `API_URL=http://localhost:$BACKEND_PORT` y espera hasta 300 s (si no responde, se para).
-   - Imprime URLs, el modo de las tareas y los usuarios (`scripts/credenciales_iniciales.py`, [3.9](#39-primer-acceso-y-usuarios-demo)), y abre el navegador.
-5. **`stop`**: para worker, beat, API y web y lo que quede en los dos puertos; si hay contenedores de Contecflow en marcha, lo recuerda (`preparar_local.py aviso-docker`), sin pararlos.
+En Docker (lo normal):
 
-Para abrir la API a la red local: `BACKEND_HOST=0.0.0.0 ./setup.sh start` o `set BACKEND_HOST=0.0.0.0` antes de `setup.bat start`.
+1. Comprueba el equipo ([3.4](#34-modo-docker-por-defecto-setup-installdemocleanstartstopstatusupdatecheck)).
+2. Completa el `.env` con lo que falte ([3.5](#35-qué-escribe-en-env)) y crea los volúmenes persistentes.
+3. Con `demo`, copia la base actual y la rehace vacía. Con `update`, antes trae el código y hace la copia.
+4. Construye las imágenes, aplica las migraciones (si fallan, la API no arranca) y levanta todo.
+5. Espera a que la API responda (hasta 5 minutos), carga los datos si se pidieron y enseña direcciones y usuarios.
+
+Con `setup dev`: prepara `.venv` y `frontend/node_modules` (solo si cambiaron sus dependencias), levanta PostgreSQL y Redis en Docker, migra y comprueba el esquema, y arranca API, worker, beat y Vite en el equipo. `setup dev update` actualiza dependencias y esquema sin arrancar; `setup dev stop` no para los contenedores.
+
+`demo` y `clean` se niegan fuera de desarrollo o pruebas.
 
 #### Datos de demostración (10 años de uso)
 
@@ -339,6 +335,8 @@ queda vacío). Solo la base: `python -m app.db.seed --sin-historia`; solo la his
 `python -m app.db.seed_parts.historia [módulo…] [--forzar]`.
 
 ### 3.3 Lo que cambia por sistema
+
+Solo afecta al modo programador (`setup dev`); en Docker es igual en todos.
 
 | | `setup.sh` (Linux, macOS, Git Bash) | `setup.bat` (Windows) |
 |---|---|---|
@@ -1748,6 +1746,11 @@ Rutas de la API obsoletas (siguen respondiendo, fuera de OpenAPI; pasa tus integ
 
 | Síntoma | Causa | Solución |
 |---|---|---|
+| `Docker no está disponible` | Docker no está instalado o no ha arrancado | Abre Docker Desktop, espera y repite; `setup check` dice qué falta |
+| `WSL2 no está disponible` | Windows sin WSL2 | `wsl --install` en una consola de administrador, reinicia y repite |
+| Docker con poca memoria, o la construcción se corta con `rpc error … EOF` | Menos de 4-6 GB para Docker | Súbela en Docker Desktop, Settings, Resources; repite |
+| `SELF_SIGNED_CERT_IN_CHAIN` o `CERTIFICATE_VERIFY_FAILED` al construir | Proxy de empresa cuya CA no está en el equipo | Instala la CA; [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md), «Docker detrás de un proxy» |
+| La API no está sana al arrancar | Migraciones o configuración | El setup enseña su log; `docker compose logs api migrate` |
 | La API no arranca: `SECRET_KEY must be at least 32 characters long`, `must be changed from the default value` o `entropy is too low` | `SECRET_KEY` corta, marcador o poco variada | `python -c "import secrets; print(secrets.token_hex(32))"` en `.env`; los setup la regeneran solos |
 | `ENVIRONMENT must be one of development, test, staging, production (alias: …), got '...'` | Valor desconocido (p. ej. `desarrollo`) | Usa `development`, `test`, `staging` o `production`, o un alias (`dev`, `local`, `demo`, `testing`, `stage`, `pre`, `preprod`, `prod`, `prd`). Desde el 23-11-2026 los alias que aceptan los scripts arrancan también la API |
 | `SUPERADMIN_PASSWORD is a known weak/default value`, `must be at least 16 characters`, `WEBHOOK_SECRET must be configured in production`, `ALLOWED_ORIGINS contains localhost values` | Validadores de producción | Lista de [12.1](#121-lista-de-comprobación) |
@@ -1761,24 +1764,22 @@ Rutas de la API obsoletas (siguen respondiendo, fuera de OpenAPI; pasa tus integ
 | `RLS_REQUIRED: aislamiento en la base (RLS) desarmado: … Conecta con APP_DB_USER` | La app conecta como dueño o superusuario en `staging`/`production` | Ejecuta `scripts/rol_de_aplicacion.py` (o el servicio `migrate`) y usa `APP_DB_USER` en `DATABASE_URL` |
 | `Dual scheduler mode detected (APScheduler + Celery Beat)` | Los dos planificadores activos | `ENABLE_APSCHEDULER=0` con beat, o `ENABLE_CELERY_BEAT=0` sin él |
 | `Rate limiter backend is not available. Redis is required in production` | Redis caído o `REDIS_URL` mal en producción | Levanta Redis y revisa `REDIS_URL`/`REDIS_PASSWORD` |
-| `El backend no respondió en 60 segundos` / `El puerto 8000 sigue ocupado` | Puerto ocupado o error de Python | `lsof -i :8000` (Windows: `netstat -ano`), lee `/tmp/contecflow-backend.log` o `%TEMP%\contecflow-backend.err.log`; cambia `BACKEND_PORT` |
-| `Celery worker no ha arrancado (¿Redis parado?)`; tareas que no corren (SLA, buzón, avisos) | Sin Redis o sin `REDIS_URL` (en Windows el `.env` del setup no la trae) | Levanta Redis (`docker compose up -d redis`) y define `REDIS_URL`; revisa los logs del worker y beat |
+| `El backend no respondió…` / `El puerto 8000 sigue ocupado` (`setup dev`) | Puerto ocupado o error de Python | `lsof -i :8000` (Windows: `netstat -ano`), lee el log ([3.6](#36-logs-y-pid)); cambia `BACKEND_PORT` |
+| `Celery worker no ha arrancado (¿Redis parado?)`, o tareas que no corren (SLA, buzón, avisos) | Redis parado | `setup status`; `docker compose logs worker beat`; `setup start` lo levanta |
 | Worker de Celery falla en Windows | El pool por defecto no funciona en Windows | `--pool=solo` (lo pone `setup.bat`) |
-| El setup para con «Docker no está disponible» | Desde el 02-12-2026 no hay vuelta a SQLite: todo necesita Docker | `setup check` dice qué falta (Docker, WSL2, memoria, disco, puertos); arréglalo y repite |
-| `external volume "contecflow_postgres_data" not found` | Máquina nueva sin los volúmenes externos | `docker volume create contecflow_postgres_data contecflow_s3_data` |
-| `define POSTGRES_PASSWORD` (u otra) al hacer `up` | Variable obligatoria del compose ausente | `./setup.sh update` o `setup docker` la generan; o defínela en `.env` |
-| Grafana no arranca: `GRAFANA_ADMIN_PASSWORD vacia o 'admin'` | Contraseña de Grafana no definida | `setup docker` la genera; o defínela |
-| `node-exporter/cAdvisor no arrancaron` | Docker Desktop no expone lo que necesitan | Normal en Windows/macOS: el resto funciona y esos paneles quedan vacíos |
-| `npm install falló` / `Vite no encontrado` / `Errores en JSX detectados` | Dependencias rotas o código inválido | `cd frontend && npm install --legacy-peer-deps`; borra `node_modules` si persiste; corrige lo que marque `validate.cjs` |
+| `external volume "contecflow_postgres_data" not found` | `docker compose` a mano en una máquina nueva | Usa `setup start`, que crea los volúmenes; o `docker volume create` con `contecflow_postgres_data`, `contecflow_s3_data` y `contecflow_uploads_data` |
+| `define POSTGRES_PASSWORD` (u otra) al hacer `up` | `docker compose` a mano sin la variable en el `.env` | `setup start` la genera; o defínela en el `.env` |
+| Grafana no arranca: `GRAFANA_ADMIN_PASSWORD vacia o 'admin'` | Contraseña de Grafana sin definir | `setup start` la genera; o defínela |
+| `node-exporter/cAdvisor no arrancaron` | Algunas versiones de Docker Desktop no exponen lo que necesitan | El resto funciona; esos paneles quedan vacíos |
+| `npm install falló` / `Vite no encontrado` / `Errores en JSX detectados` (`setup dev`) | Dependencias rotas o código inválido | `cd frontend && npm install --legacy-peer-deps`; borra `node_modules` si persiste; corrige lo que marque `validate.cjs` |
 | Login con 403 `CSRF protection: origin not allowed` | El origen del navegador no está en `ALLOWED_ORIGINS` | Añádelo (p. ej. `http://localhost:8080` en Docker, el dominio público en producción) |
 | La sesión no se mantiene por HTTP | En `staging`/`production` las cookies llevan `Secure` | Sirve por HTTPS, o usa `ENVIRONMENT=development` solo en local |
 | Respuestas 429 | Limitador (`RATE_LIMIT_DEFAULT`, por defecto `200/minute`; el login tiene su propio límite por IP) | Espera o ajusta el límite; detrás de proxy, configura `TRUSTED_PROXY_CIDRS` para que no cuente a todos como la IP del proxy |
 | No salen correos | Sin `SMTP_HOST` el envío se registra y no sale | Configura `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` ([9](#9-integraciones-y-pruebas-de-conexión)) |
 | `ERROR: Sembrar los datos de demostración borra datos y ENVIRONMENT=…` (salida 2) | Semilla o `clean` fuera de desarrollo | Solo en desarrollo o pruebas; en producción ver [12.3](#123-primer-administrador) |
 | `DEFAULT_USER_PASSWORD still has a placeholder value` | Marcador en `.env` | Pon una contraseña o ejecuta el setup |
-| `setup.bat demo` deja la base sin usuarios con `UnicodeEncodeError` | Consola sin UTF-8 al sembrar | El script fija `PYTHONUTF8=1`; si lanzas la semilla a mano, haz `set PYTHONUTF8=1` |
-| `SQLite quick_check falló` | Restos de un cierre brusco | El setup limpia `-wal`/`-shm`; si sigue, borra la base y migra de nuevo (solo en desarrollo) |
-| No entra `admin` | `SUPERADMIN_PASSWORD` y `DEFAULT_USER_PASSWORD` difieren | Prueba las dos ([3.9](#39-primer-acceso-y-usuarios-demo)) |
+| La siembra a mano en Windows falla con `UnicodeEncodeError` | Consola sin UTF-8 | `set PYTHONUTF8=1` antes de lanzarla (el setup ya lo hace) |
+| No entra `admin` | Se usa la contraseña de los usuarios de ejemplo | La suya es `SUPERADMIN_PASSWORD` del `.env` ([3.9](#39-primer-acceso-y-usuarios-demo)) |
 
 ---
 

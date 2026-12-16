@@ -13,8 +13,8 @@ Casos de aceptación del grupo «Equipo y personas» del menú lateral: panel de
 | Habilidades | `/skills` | UAT-EQU-024 a 027, 092 a 103 (16) |
 | Organigrama | `/org-chart` | UAT-EQU-028 a 031, 104 a 111 (12) |
 | OKRs | `/okrs` | UAT-EQU-032 a 035, 112 a 119 (12) |
-| Evaluaciones de desempeño | `/performance-reviews` | UAT-EQU-036 a 040, 120 a 140 (26) |
-| Formación y certificaciones | `/training` | UAT-EQU-041 a 045, 141 a 150 (15) |
+| Evaluaciones de desempeño | `/performance-reviews` | UAT-EQU-036 a 040, 120 a 140, 151 (27) |
+| Formación y certificaciones | `/training` | UAT-EQU-041 a 045, 141 a 150, 152 (16) |
 
 Total: 150 casos.
 
@@ -1438,11 +1438,11 @@ Quién ve qué: admin, pm y hr abren la pantalla; team_lead, employee y subcontr
 - **Ruta:** `/performance-reviews` · **Rol:** pm (ana.torres) · **Tipo:** seguridad
 - **Precondición:** Sesión como `ana.torres@example.com`; ciclos en borrador y activos.
 - **Pasos:**
-  1. Abrir «Ciclos» y pasar el ratón por «Nuevo ciclo», «Activar», «Asignar», «Cerrar ciclo» y «Nueva campaña».
+  1. Abrir «Ciclos» y buscar «Nuevo ciclo», «Activar», «Asignar», «Cerrar ciclo» y «Nueva campaña».
   2. Comprobar las pestañas visibles.
   3. Expandir un ciclo en borrador.
 - **Esperado:**
-  - Todos esos botones están desactivados y su ayuda dice «Solo admin / RR. HH.».
+  - Ninguno de esos botones aparece; la pantalla se abre en «Mis evaluaciones».
   - Las pestañas son «Ciclos», «Mis evaluaciones» y «Mi plan»; no existe «Panel de RR. HH.».
   - La plantilla de preguntas se ve sin poder editarse.
   - Sin ciclos se lee «Cuando RR.HH. inicie un ciclo, aparecerá aquí.».
@@ -1717,6 +1717,20 @@ Quién ve qué: admin, pm y hr abren la pantalla; team_lead, employee y subcontr
   - Estados, tipos de evaluación, motivos de bloqueo, avisos y vacíos salen traducidos; los textos de las preguntas se ven en el idioma elegido cuando existe traducción; no quedan claves sin traducir.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
+### UAT-EQU-151 · Cada persona abre solo sus evaluaciones
+- **Ruta:** `/performance-reviews` · **Rol:** employee (luis.vega) · **Tipo:** seguridad
+- **Precondición:** un ciclo activo con evaluaciones enviadas sobre Luis (de su responsable y de un compañero) y otras sobre Sara.
+- **Pasos:**
+  1. Como Luis abrir «Evaluaciones de desempeño» desde el menú.
+  2. En «Ciclos», desplegar el ciclo.
+  3. Repetir como subcontratado.
+- **Esperado:**
+  - Se abre en «Mis evaluaciones»; Luis no ve ningún botón para gestionar ciclos ni la pestaña «Panel de RR. HH.».
+  - Solo salen las suyas y las que él hace; ninguna de Sara.
+  - La de su responsable muestra la nota y quién la hizo. La de su compañero sale como anónima, sin nombre ni nota; y una sin enviar no enseña nada del borrador.
+  - El subcontratado no tiene la entrada en el menú y la ruta da «Acceso denegado».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
 ## Formación y certificaciones (`/training`)
 
 Quién ve qué: cualquier persona interna (admin, pm, team_lead, hr, employee) abre la pantalla; el subcontratado no. Crear, editar y borrar cursos es solo de admin y hr. Las inscripciones se listan para todos en solo lectura (la pantalla no ofrece apuntarse ni aprobar inscripciones). En «Certificaciones» admin, hr, pm y team_lead ven las de todas las personas; el resto, solo las suyas; cada persona crea, edita y borra las suyas y admin y hr las de cualquiera.
@@ -1753,8 +1767,9 @@ Quién ve qué: cualquier persona interna (admin, pm, team_lead, hr, employee) a
   2. Ordenar por cada columna con clic en su cabecera.
 - **Esperado:**
   - Se ve una tabla con «Empleado», «Curso», «Estado» (Planificado, En curso, Completado o Cancelado), «Inicio», «Fin» y «Nota» (como «8/10», o «—» sin nota); las notas de 7 o más se marcan como buenas y las inferiores como bajas.
-  - La pantalla es de solo lectura: no hay botón para inscribirse, cambiar el estado ni aprobar.
+  - La pantalla es de solo lectura: Luis no ve «Inscribir» ni puede cambiar el estado ni aprobar.
   - Sin inscripciones se lee «Sin inscripciones» con «Todavía no hay empleados inscritos en cursos».
+  - Luis solo ve sus propias inscripciones.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-EQU-142 · El empleado no gestiona inscripciones
@@ -1893,3 +1908,17 @@ Quién ve qué: cualquier persona interna (admin, pm, team_lead, hr, employee) a
 - **Esperado:**
   - Pestañas, estados, alertas de caducidad, avisos y vacíos salen traducidos; no queda español ni claves sin traducir.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-EQU-152 · Inscribir a una persona en un curso
+- **Ruta:** `/training` · **Rol:** hr (rrhh) · **Tipo:** funcional
+- **Precondición:** al menos un curso en el catálogo.
+- **Pasos:**
+  1. En «Inscripciones» pulsar «Inscribir»; mirar el botón del formulario sin persona o sin curso.
+  2. Elegir a Luis Vega en «Persona *», un curso en «Curso *» y la fecha de «Inicio»; pulsar «Inscribir».
+  3. Entrar como luis.vega y abrir «Inscripciones».
+- **Esperado:**
+  - Sin persona o sin curso «Inscribir» está desactivado.
+  - «Inscripción creada»: la fila sale como «Planificado» y el curso suma un inscrito. Luis la ve en su lista.
+  - Dirección, jefes de proyecto, jefes de equipo y RR. HH. ven el botón; un empleado, no.
+- **Resultado:** ☐ OK ☐ KO — notas:
+

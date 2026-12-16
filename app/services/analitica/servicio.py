@@ -102,11 +102,12 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
     from app.services.analitica.gobierno.auditoria import registrar
     from app.services.analitica.metricas import calculadas
     from app.services.analitica.metricas.compilador import compilar
-    from app.services.analitica.metricas.gobierno import cargar_metrica
+    from app.services.analitica.metricas.gobierno import cargar_metrica, nombre_de_metrica
     from app.services.analitica.metricas.modelo import definicion_de_fila
     from app.services.analitica.motor import ejecutar as motor
     from app.services.analitica.motor.enrutador import Decision, enrutar
     from app.services.analitica.sql.politica import contexto_de
+    from app.core.capacidades import nombre_de_capacidad
     from app.core.codigos_de_error import error
 
     org = _org_de(usuario, org_id)
@@ -114,12 +115,13 @@ def consultar_metrica(db: Session, usuario, clave: str, consulta: MetricQuery, *
     caps = capacidades(db, usuario)
     m = cargar_metrica(db, org, clave)
     if m.estado == "retirada":
-        raise error(409, "analitica_metrica_retirada", clave=clave)
+        raise error(409, "analitica_metrica_retirada", clave=nombre_de_metrica(m))
     if m.estado != "certificada" and "analitica.catalogo" not in caps:
-        raise error(403, "analitica_metrica_no_certificada", clave=clave)
+        raise error(403, "analitica_metrica_no_certificada", clave=nombre_de_metrica(m))
     # F5: datos salariales o personales (p. ej. costes por persona) exigen además su capacidad.
     if getattr(m, "capacidad_requerida", None) and m.capacidad_requerida not in caps             and not getattr(usuario, "is_superadmin", False):
-        raise error(403, "analitica_metrica_sin_capacidad", clave=clave, capacidad=m.capacidad_requerida)
+        raise error(403, "analitica_metrica_sin_capacidad", clave=nombre_de_metrica(m),
+                    capacidad=nombre_de_capacidad(m.capacidad_requerida))
     lim = limites(db, org)
     alcance = alcance_de(db, usuario, caps)
     definicion = definicion_de_fila(m)

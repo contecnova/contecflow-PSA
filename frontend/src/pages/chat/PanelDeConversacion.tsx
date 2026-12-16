@@ -26,7 +26,7 @@ import { EmptyState } from '../../components/ui'
 import { AvisoDelEditor, BotonesDeLlamada, CabeceraDeConversacion, EditorDeChat, PanelDeChat, PanelVacio, SeparadorDeDia, ZonaDeMensajes, cambiaDeDia } from '../../components/chat'
 import { POLL_FREQUENT_MS, TYPING_IDLE_MS, TYPING_SWEEP_MS } from '../../constants/timings'
 import { CHAT_MESSAGES_PAGE_SIZE } from '../../constants/pagination'
-import { type ChatBot, type Conv, IconBtn, type LinkPicker, type Msg, tituloConv, type TypingDetail, type UserLike } from './compartido'
+import { type ChatBot, type Conv, IconBtn, type LinkPicker, type Msg, tituloConv, type TypingDetail, type UserLike, abrirVentanaDeLlamada } from './compartido'
 import { AddGroupMembersModal, ConvHeaderMenu } from './ModalesDeConversacion'
 import { Loader } from './PanelDeContexto'
 import { MentionMenu, MessageBubble, SlashMenu, ThreadPanel } from './Mensajes'
@@ -320,7 +320,7 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
         url: c.livekit_url,
         kind,
       }))
-      const ventana = window.open(`/chat/call/${c.call_id}?kind=${kind}`, '_blank', 'width=1100,height=720')
+      const ventana = abrirVentanaDeLlamada(c.call_id, kind)
       if (!ventana) {
         // 23-11-2026 (04 B10): el navegador bloqueó la ventana emergente; las credenciales de la llamada
         // no se dejan en sessionStorage sin dueño.

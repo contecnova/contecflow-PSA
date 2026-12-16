@@ -62,3 +62,10 @@ def test_el_manual_de_verdad_esta_al_dia():
     atrasadas = [f"{f.stem} ({i})" for f in (mt.MANUAL / "contenido" / "es").glob("*.md") for i in mt.DESTINOS
                  if huellas.get(f.stem, {}).get(i) != [mt.huella(s) for s in mt.secciones(f.read_text(encoding="utf-8"))]]
     assert atrasadas == []
+
+
+def test_una_traduccion_escrita_fuera_se_apunta_sin_darla_por_revisada(manual):
+    (manual / "contenido" / "en").mkdir(parents=True)
+    (manual / "contenido" / "en" / "horas.md").write_text(PAGINA, encoding="utf-8")
+    assert mt.registrar(manual) == 1 and mt.registrar(manual) == 0
+    assert _estado(manual) == {"horas": {"en": "sin_revisar"}}

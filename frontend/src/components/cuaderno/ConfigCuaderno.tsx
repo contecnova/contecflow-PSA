@@ -24,7 +24,10 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { confirmar } from '../../context/ConfirmContext'
-import { downloadBlob, extractErr } from '../../utils/helpers'
+import { downloadBlob, extractErr, fmtDate } from '../../utils/helpers'
+import { esFichaCompleta, gdprApi, governanceApi } from '../../services/api'
+import { useListaDeUsuarios } from '../../hooks/useListas'
+import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
 import { cuadernoApi, CLAVES_CUADERNO } from '../../services/api/cuaderno'
 import type { ConfigCuaderno as Config, DocJSON, Plantilla } from '../../services/api/cuaderno'
 import { COLORES, ICONOS_DE_ETIQUETA, IconoDeEtiqueta } from './comun'
@@ -79,6 +82,12 @@ function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; o
   )
 }
 
+/** Los derechos, con los nombres de la pantalla de solicitudes (Configuración › Empresa › RGPD). */
+const DERECHO: Record<string, string> = {
+  erasure: 'enterprise.derecho_al_olvido_art_17', portability: 'pagina_ent.portabilidad_art_20', access: 'pagina_ent.acceso_art_15',
+  rectification: 'enterprise.rectificacion_art_16', restriction: 'pagina_ent.limitacion_art_18',
+}
+
 function AccesoExcepcional() {
   const t = useAppT()
   const toast = useToast()
@@ -87,6 +96,18 @@ function AccesoExcepcional() {
   const [rgpd, setRgpd] = useState('')
   const [justificacion, setJustificacion] = useState('')
   const [formato, setFormato] = useState<'md' | 'pdf'>('md')
+  const { puede } = useAuth()
+  const veBloqueos = puede('gobierno.administrar')
+  const veSolicitudes = puede('cab.administrar')
+  const { data: personas = [] } = useListaDeUsuarios()
+  const { data: bloqueos = [] } = useQuery({ queryKey: ['grc-legal-holds'], queryFn: () => governanceApi.legalHolds().then(r => r.data), enabled: veBloqueos })
+  const { data: solicitudes = [] } = useQuery({ queryKey: ['cuaderno', 'config', 'solicitudes-rgpd'],
+    queryFn: () => gdprApi.list({ page: 1, page_size: SELECTOR_LIST_SIZE }).then(r => r.data), enabled: veSolicitudes })
+  // Solo los que el servidor admite como motivo para esa persona (app/services/cuaderno/rgpd.py, `motivo_valido`).
+  const ficha = personas.find(p => p.id === persona)
+  const suyos = [persona, ficha && esFichaCompleta(ficha) ? ficha.email : '', ficha && esFichaCompleta(ficha) ? ficha.username : ''].filter(Boolean)
+  const bloqueosDeLaPersona = bloqueos.filter(b => b.is_active && ['*', 'notebooks', 'notebook_pages'].includes(b.entity) && suyos.includes(b.value))
+  const solicitudesDeLaPersona = solicitudes.filter(s => !!persona && s.subject_user_id === persona && (s.status === 'pending' || s.status === 'processing'))
   const pedir = useMutation({
     mutationFn: () => cuadernoApi.accesoExcepcional(persona, { legal_hold_id: bloqueo || undefined, gdpr_request_id: rgpd || undefined, justification: justificacion, format: formato }),
     onSuccess: b => { downloadBlob(b, `cuadernos.${formato}`); toast.success(t('cuaderno.excepcional_hecho')) },
@@ -96,9 +117,13 @@ function AccesoExcepcional() {
     <div className="cdn-form">
       <p className="cdn-ayuda">{t('cuaderno.excepcional_ayuda')}</p>
       <div className="ui-rejilla-campos">
-        <FormField label={t('cuaderno.excepcional_persona')}><UserSelect value={persona} onChange={id => setPersona(id)} /></FormField>
-        <Input label={t('cuaderno.excepcional_bloqueo')} value={bloqueo} onChange={e => setBloqueo(e.target.value.trim())} maxLength={36} />
-        <Input label={t('cuaderno.excepcional_rgpd')} value={rgpd} onChange={e => setRgpd(e.target.value.trim())} maxLength={36} />
+        <FormField label={t('cuaderno.excepcional_persona')}><UserSelect value={persona} onChange={id => { setPersona(id); setBloqueo(''); setRgpd('') }} /></FormField>
+        {veBloqueos && <Select label={t('cuaderno.excepcional_bloqueo')} value={bloqueo} onChange={e => setBloqueo(e.target.value)} disabled={!bloqueosDeLaPersona.length}
+          placeholder={t(!persona ? 'cuaderno.excepcional_elige_persona' : bloqueosDeLaPersona.length ? 'pagina_ent.seleccionar' : 'cuaderno.excepcional_sin_bloqueo')}
+          options={bloqueosDeLaPersona.map(b => ({ value: b.id, label: `${b.case_reference} · ${fmtDate(b.created_at)}` }))} />}
+        {veSolicitudes && <Select label={t('cuaderno.excepcional_rgpd')} value={rgpd} onChange={e => setRgpd(e.target.value)} disabled={!solicitudesDeLaPersona.length}
+          placeholder={t(!persona ? 'cuaderno.excepcional_elige_persona' : solicitudesDeLaPersona.length ? 'pagina_ent.seleccionar' : 'cuaderno.excepcional_sin_rgpd')}
+          options={solicitudesDeLaPersona.map(s => ({ value: s.id, label: `${t(DERECHO[s.request_type] ?? 'pagina_ent.tipo')} · ${fmtDate(s.created_at)}` }))} />}
       </div>
       <Textarea label={t('cuaderno.excepcional_justificacion')} value={justificacion} onChange={e => setJustificacion(e.target.value)} rows={3} maxLength={2000} required />
       <div className="cdn-form__acciones">

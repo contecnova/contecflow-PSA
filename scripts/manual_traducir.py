@@ -3,6 +3,7 @@
     python scripts/manual_traducir.py                        # traduce lo que falte o haya cambiado
     python scripts/manual_traducir.py --comprobar            # no traduce: dice qué falta (sale con 1 si hay algo)
     python scripts/manual_traducir.py --revisada PAGINA en   # una persona da por buena esa traducción
+    python scripts/manual_traducir.py --registrar            # apunta las escritas fuera de aquí, sin revisar
 
 El castellano (`frontend/src/manual/contenido/es`) es la fuente. Cada página se parte por sus títulos `##`; de cada
 sección se guarda la huella del castellano del que salió su traducción (`huellas.json`), así que cambiar un párrafo
@@ -24,7 +25,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 MANUAL = RAIZ / "frontend" / "src" / "manual"
 DESTINOS = ("en", "zh")
 #: Lo que una traducción tiene que conservar tal cual: textos de la pantalla, destinos de enlaces, capturas y avisos.
-INTOCABLE = re.compile(r"\{\{[\w.]+\}\}|\]\((?:manual|app|captura|https?):[^)]*\)|\[!\w+\]")
+INTOCABLE = re.compile(r"\{\{[\w.:-]+\}\}|\]\((?:manual|app|portal|captura|https?):[^)]*\)|\[!\w+\]")
 Traductor = Callable[[str, str], str]
 
 
@@ -127,8 +128,8 @@ def actualizar(carpeta: Path, *, traducir: Traductor | None, avisar=print) -> in
     return quedan
 
 
-def dar_por_revisada(carpeta: Path, pagina: str, idioma: str) -> None:
-    """Una persona responde de que la traducción corresponde al castellano de ahora."""
+def dar_por_revisada(carpeta: Path, pagina: str, idioma: str, *, estado_final: str | None = None) -> None:
+    """Una persona responde de que la traducción corresponde al castellano de ahora (sin `estado_final`)."""
     fuente = (carpeta / "contenido" / "es" / f"{pagina}.md").read_text(encoding="utf-8")
     traducida = (carpeta / "contenido" / idioma / f"{pagina}.md").read_text(encoding="utf-8")
     originales, traducidas = secciones(fuente), secciones(traducida)
@@ -139,16 +140,31 @@ def dar_por_revisada(carpeta: Path, pagina: str, idioma: str) -> None:
             raise SystemExit(f"[manual] {pagina} ({idioma}): no coinciden botones, enlaces o capturas en «{o.splitlines()[0]}»")
     huellas, estado = _leer_json(carpeta / "huellas.json"), _leer_json(carpeta / "estado.json")
     _anotar(huellas, pagina, idioma, [huella(s) for s in originales])
-    _anotar(estado, pagina, idioma, None)
+    _anotar(estado, pagina, idioma, estado_final)
     _guardar_json(carpeta / "huellas.json", huellas)
     _guardar_json(carpeta / "estado.json", estado)
+
+
+def registrar(carpeta: Path) -> int:
+    """Las traducciones que existen y no constan (las escribió una IA o una persona fuera de aquí): hechas, sin revisar."""
+    huellas, nuevas = _leer_json(carpeta / "huellas.json"), 0
+    for idioma in DESTINOS:
+        for f in sorted((carpeta / "contenido" / idioma).glob("*.md")):
+            if idioma not in huellas.get(f.stem, {}):
+                dar_por_revisada(carpeta, f.stem, idioma, estado_final="sin_revisar")
+                nuevas += 1
+    return nuevas
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--comprobar", action="store_true", help="no traduce: dice qué falta")
     p.add_argument("--revisada", nargs=2, metavar=("PAGINA", "IDIOMA"), help="da por buena una traducción")
+    p.add_argument("--registrar", action="store_true", help="apunta como «sin revisar» las traducciones escritas fuera")
     a = p.parse_args(argv)
+    if a.registrar:
+        print(f"[manual] {registrar(MANUAL)} traducción(es) registradas")
+        return 0
     if a.revisada:
         dar_por_revisada(MANUAL, *a.revisada)
         return 0

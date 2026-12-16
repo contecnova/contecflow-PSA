@@ -157,10 +157,13 @@ def _ver(db, e) -> dict:
     from app.models.user import User
     ids = [x for x in (e.user_id, e.decidida_por_user_id, e.terminada_por_user_id) if x]
     nombres = {u.id: u.full_name for u in db.query(User).filter(User.organization_id == e.organization_id, User.id.in_(ids))}
+    from app.core.capacidades import nombre_de_capacidad
     ahora = _ahora()
     vigente = e.estado == "activa" and _aware(e.caduca_el) is not None and _aware(e.caduca_el) > ahora
     return {"codigo": e.codigo, "solicitante": nombres.get(e.user_id), "es_mia": False,
-            "capacidades": list(e.capacidades or []), "motivo": e.motivo, "minutos": e.minutos,
+            "capacidades": list(e.capacidades or []),
+            "capacidades_nombres": [nombre_de_capacidad(c) for c in e.capacidades or []],
+            "motivo": e.motivo, "minutos": e.minutos,
             "estado": "caducada" if e.estado == "activa" and not vigente else e.estado,
             "pedida_el": e.created_at, "solicitud_caduca_el": e.solicitud_caduca_el,
             "decidida_por": nombres.get(e.decidida_por_user_id), "decidida_el": e.decidida_el,

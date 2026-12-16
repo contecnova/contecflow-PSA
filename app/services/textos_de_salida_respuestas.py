@@ -540,10 +540,13 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
         "pt": "Pediu para redefinir a sua palavra-passe do {producto}.\n\nLigação de redefinição (válida durante {minutos} minutos):\n{enlace}\n\nSe não foi você, ignore este e-mail.",
         "pl": "Poproszono o zresetowanie hasła do {producto}.\n\nLink do resetu (ważny {minutos} minut):\n{enlace}\n\nJeśli to nie Ty, zignoruj tę wiadomość."},
     # ── BI: narrativa de respaldo sin modelo (bi_storytelling._fallback_narrative) ──
-    "bi.narrativa.resumen": {
-        "es": "**Resumen ejecutivo** (generado automáticamente)\n\nEl portfolio activo cuenta con {proyectos} proyectos en curso. En el mes se han imputado {horas} horas, un {facturable}% facturables. El pipeline ponderado es de {pipeline} y hay {tickets} tickets abiertos.{extra}",
-        "en": "**Executive summary** (generated automatically)\n\nActive portfolio: {proyectos} projects in progress. {horas} hours logged this month ({facturable}% billable). Weighted pipeline {pipeline}; {tickets} open tickets.{extra}",
-        "zh": "**执行摘要**（自动生成）\n\n当前组合中有 {proyectos} 个进行中的项目。本月已记录 {horas} 小时，其中 {facturable}% 可计费。加权销售管道为 {pipeline}，未结工单 {tickets} 个。{extra}"},
+    "bi.narrativa.cabecera": {"es": "**Resumen ejecutivo** (generado automáticamente)\n\n", "en": "**Executive summary** (generated automatically)\n\n", "zh": "**执行摘要**（自动生成）\n\n"},
+    "bi.narrativa.sin_datos": {"es": "Todavía no hay cifras que resumir: las métricas de la empresa están sin certificar.", "en": "There are no figures to summarise yet: the company's metrics have not been certified.", "zh": "目前没有可汇总的数据：公司的指标尚未认证。"},
+    "bi.narrativa.proyectos": {"es": " Proyectos en curso: {n}.", "en": " Projects in progress: {n}.", "zh": "进行中的项目：{n} 个。"},
+    "bi.narrativa.horas": {"es": " Horas registradas este mes: {horas}.", "en": " Hours logged this month: {horas}.", "zh": "本月已记录工时：{horas} 小时。"},
+    "bi.narrativa.facturable": {"es": " El {facturable}% de las horas es facturable.", "en": " {facturable}% of the hours are billable.", "zh": "可计费工时占 {facturable}%。"},
+    "bi.narrativa.pipeline": {"es": " Pipeline ponderado: {pipeline}.", "en": " Weighted pipeline: {pipeline}.", "zh": "加权销售管道：{pipeline}。"},
+    "bi.narrativa.tickets": {"es": " Tickets abiertos: {n}.", "en": " Open tickets: {n}.", "zh": "未结工单：{n} 个。"},
     "bi.narrativa.margen": {"es": " El margen medio de los proyectos es del {margen}%.", "en": " Average project margin {margen}%.", "zh": "项目平均利润率为 {margen}%。"},
     "bi.narrativa.oportunidades": {"es": " Hay {n} oportunidades abiertas.", "en": " {n} open opportunities.", "zh": "有 {n} 个未结商机。"},
     "bi.narrativa.riesgo": {"es": " {n} proyectos activos tienen riesgo alto.", "en": " {n} active high-risk projects.", "zh": "{n} 个进行中的项目风险较高。"},

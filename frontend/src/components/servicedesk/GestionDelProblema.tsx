@@ -137,7 +137,7 @@ function Rca({ problema, esAdmin }: { problema: SdProblema; esAdmin: boolean }) 
         <dt>{t('sd_mercado.solucion_temporal')}</dt><dd>{problema.workaround || '—'}</dd>
         <dt>{t('sd_mercado.solucion')}</dt><dd>{problema.fix_description || '—'}</dd>
       </dl>
-      <div><Button variant="secondary" onClick={() => setAsistente(true)}>{t('sd_mercado.rca_asistente')}</Button></div>
+      {esAdmin && <div><Button variant="secondary" onClick={() => setAsistente(true)}>{t('sd_mercado.rca_asistente')}</Button></div>}
       {esAdmin && (
         <div className="ds-card ds-card--compacto sdm-card">
           <div className="sdm-card__head"><CheckCircle2 size={14} aria-hidden="true" />{t('sd_mercado.rca_aprobar')}</div>

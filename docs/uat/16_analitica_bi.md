@@ -48,7 +48,7 @@ Total de casos: 80.
 - **Ruta:** `/executive` y `/projects/:id/analytics` · **Rol:** pm · **Tipo:** funcional
 - **Precondición:** panel ejecutivo con proyectos.
 - **Pasos:**
-  1. Pulsar un proyecto de la tabla.
+  1. En «Estado de proyectos», pulsar el nombre de un proyecto (es un enlace a su análisis).
   2. Ver «Detalle del proyecto» con «Margen actual», «Ingresos» y «Coste», y la tabla de imputaciones por «Persona» y «Horas».
   3. Seleccionar una persona y revisar su tendencia.
   4. Pulsar «Exportar miembros (CSV)», «Exportar tendencia (CSV)» y «PDF».
@@ -64,6 +64,17 @@ Total de casos: 80.
   1. Abrir «Panel ejecutivo».
 - **Esperado:**
   - «No hay datos para el período seleccionado.» con estado vacío y sin errores.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-082 · Resumen ejecutivo con métricas sin certificar
+- **Ruta:** `/executive` · **Rol:** pm · **Tipo:** negativo
+- **Precondición:** sin proveedor de IA y con las métricas de la empresa en borrador.
+- **Pasos:**
+  1. Abrir «Panel ejecutivo» y leer «Resumen ejecutivo IA».
+  2. Certificar «Proyectos activos» y pulsar el botón de regenerar.
+- **Esperado:**
+  - Primero dice que no hay cifras que resumir; nunca «0 proyectos».
+  - Después cuenta los proyectos en curso y nada más.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-BI-004 · Acceso denegado al panel ejecutivo
@@ -256,7 +267,7 @@ Total de casos: 80.
   2. Ordenar por «Entidad», «Descripción», «Columna de fecha», «Columnas» y «Origen».
   3. Pulsar «Editar <entidad>», cambiar la «Etiqueta» por idioma y guardar («Cambios guardados»).
   4. Activar y desactivar el interruptor «Activa».
-  5. Abrir las columnas de una entidad y pulsar «Editar la columna <columna>»: cambiar «Etiqueta», «Sensibilidad», «Capacidad requerida» (ayuda «Opcional: solo la ve quien tenga esta capacidad»), «Unidad», «Sinónimos» y «Visibilidad»; guardar.
+  5. Abrir las columnas de una entidad y pulsar «Editar la columna <columna>»: cambiar «Etiqueta», «Sensibilidad», «Permiso necesario» (una lista con el nombre de cada permiso; ayuda «Opcional: solo la ve quien tenga este permiso»), «Unidad», «Sinónimos» y «Visibilidad»; guardar.
 - **Esperado:**
   - Los cambios se reflejan y quedan en auditoría. Marcar una columna como oculta o de baja exige permiso de certificación (el botón «Guardar» se deshabilita sin él).
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -336,12 +347,12 @@ Total de casos: 80.
 - **Ruta:** `/reports` · **Rol:** pm · **Tipo:** funcional
 - **Precondición:** gráfico generado.
 - **Pasos:**
-  1. Escribir «Nombre del informe» y guardarlo; ver «Guardados (1)».
+  1. Elegir métrica, gráfico, periodo, proyecto, departamento y color; escribir «Nombre del informe» y guardarlo; ver «Guardados (1)».
   2. Pulsar la exportación de imagen; probarla también sin tipo de gráfico visual.
-  3. En «Guardados» pulsar «Editar» sobre el informe y volver a guardar.
+  3. En «Guardados» pulsar «Editar» sobre el informe, cambiarle el nombre y el gráfico y volver a guardar.
   4. Pulsar «Eliminar informe» y confirmar.
 - **Esperado:**
-  - El informe se guarda y se abre con los mismos parámetros; sin gráfico visual: «Selecciona un tipo de gráfico visual primero»; tras eliminar: «Sin informes guardados — Genera un informe y guárdalo para verlo aquí». Queda auditoría.
+  - «Editar» recupera todo lo guardado (métrica, gráfico, periodo, filtros, color y nombre) y guardar actualiza ese informe, sin crear otro; la tarjeta de «Guardados» respeta el departamento; sin gráfico visual: «Selecciona un tipo de gráfico visual primero»; tras eliminar: «Sin informes guardados — Genera un informe y guárdalo para verlo aquí». Queda auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-BI-028 · Plantillas de informe
@@ -526,9 +537,10 @@ Total de casos: 80.
 - **Pasos:**
   1. Si no hay reglas leer «Sin reglas de alerta» y pulsar «Cargar reglas por defecto».
   2. Escribir «Nombre de la regla», elegir «Métrica», «Condición» y «Severidad» y pulsar «Crear» (deshabilitado sin nombre).
+     Con «Supera umbral» o «Por debajo del umbral» aparece «Umbral» y es obligatorio.
   3. Pulsar «Eliminar la regla <nombre>» y confirmar «¿Eliminar esta regla de alerta? Dejará de vigilar su métrica.».
 - **Esperado:**
-  - La regla aparece y desaparece; sin disparos: «Sin alertas disparadas — Cuando una regla se cumpla, la alerta aparecerá aquí.». Queda auditoría.
+  - La regla aparece (con su umbral, si lo tiene) y desaparece; sin disparos: «Sin alertas disparadas — Cuando una regla se cumpla, la alerta aparecerá aquí.». Queda auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-BI-045 · Alertas inteligentes: marcar como vista
@@ -863,7 +875,7 @@ Total de casos: 80.
 - **Precondición:** actividad registrada.
 - **Pasos:**
   1. Abrir «Gobierno del dato» (subtítulo «RGPD, auditoría, linaje, clasificación de campos y colaboración en los paneles»).
-  2. En «Auditoría y linaje» escribir un usuario en «Filtrar por usuario (identificador)» y pulsar «Filtrar».
+  2. En «Auditoría y linaje» elegir a una persona por su nombre en «Filtrar por persona» y pulsar «Filtrar».
   3. Escribir «Tabla origen» y «Tabla destino» y pulsar «Añadir»; pulsar «Refrescar».
 - **Esperado:**
   - Salen los eventos del usuario (o «Sin eventos de auditoría»); la relación de linaje aparece con una flecha «hacia» (o «Sin relaciones de linaje»). Queda auditoría del alta.

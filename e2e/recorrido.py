@@ -14,24 +14,32 @@ import re
 import subprocess
 from pathlib import Path
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, expect
 
 RAIZ = Path(__file__).resolve().parents[1]
 CAPTURAS = os.environ.get("E2E_CAPTURAS") == "1"
 IDIOMAS = ("es", "en", "zh")
 ANCHO_MAXIMO = 1200
+ALTO_DE_DIALOGO = 1400
+CARGANDO = ".page-content .uiinde-box-20, .page-content .ds-cargando, [role=dialog] .ds-cargando"   # el girador del kit
+ESPERA_DE_CARGA_MS = 30_000
+CONTENIDO = ".page-content, .chat-page"   # la pantalla sin el menú (el chat ocupa todo el alto, sin PageShell)
 
 _textos: dict[str, dict] = {}
 
 
-def _diccionario(idioma: str) -> dict:
-    if idioma not in _textos:
-        fichero = (RAIZ / "frontend" / "src" / "i18n" / "langs" / f"{idioma}.mjs").as_uri()
-        r = subprocess.run(["node", "--input-type=module", "-e",
+PORTAL = "portal:"   # `{{portal:clave}}`: el texto está en el diccionario del portal de clientes
+
+
+def _diccionario(idioma: str, portal: bool = False) -> dict:
+    nombre = f"portal/{idioma}.ts" if portal else f"langs/{idioma}.mjs"
+    if nombre not in _textos:
+        fichero = (RAIZ / "frontend" / "src" / "i18n" / nombre).as_uri()
+        r = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e",
                             f"import d from {json.dumps(fichero)}; process.stdout.write(JSON.stringify(d))"],
                            capture_output=True, encoding="utf-8", check=True)
-        _textos[idioma] = json.loads(r.stdout)
-    return _textos[idioma]
+        _textos[nombre] = json.loads(r.stdout)
+    return _textos[nombre]
 
 
 class Recorrido:
@@ -42,6 +50,8 @@ class Recorrido:
         self._capturas: dict = {}
 
     def t(self, clave: str, **valores) -> str:
+        if clave.startswith(PORTAL):
+            return _diccionario(self.idioma, portal=True)[clave[len(PORTAL):]]
         valor = _diccionario(self.idioma)
         for parte in clave.split("."):
             valor = valor[parte]
@@ -79,16 +89,21 @@ class Recorrido:
 
         from PIL import Image
         pagina.evaluate("document.documentElement.setAttribute('data-theme', 'light')")
+        tamano = pagina.viewport_size
+        if zona:   # un diálogo más alto que la ventana saldría cortado
+            pagina.set_viewport_size({"width": tamano["width"], "height": ALTO_DE_DIALOGO})
         pagina.wait_for_load_state("networkidle")
         pagina.add_style_tag(content=".toast-context-e5 { display: none !important }")
+        expect(pagina.locator(CARGANDO)).to_have_count(0, timeout=ESPERA_DE_CARGA_MS)
         caja = None
         for _ in range(20):   # hasta que el diálogo deja de moverse o crecer
             pagina.wait_for_timeout(200)
-            anterior, caja = caja, (zona or pagina.locator(".page-content").first).bounding_box()
+            anterior, caja = caja, (zona or pagina.locator(CONTENIDO).first).bounding_box()
             if caja == anterior:
                 break
         if zona:
             imagen = zona.screenshot(animations="disabled")
+            pagina.set_viewport_size(tamano)
         else:   # sin zona: lo que se ve de la pantalla, sin el menú (a la anchura de lectura no se leería)
             alto = pagina.viewport_size["height"]
             imagen = pagina.screenshot(animations="disabled", clip={

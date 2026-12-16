@@ -16,7 +16,7 @@ const CARGAR: Record<IdiomaDelManual, () => Promise<{ default: Record<string, st
 }
 const ESTADO = estado as Record<string, Partial<Record<IdiomaDelManual, AvisoDeTraduccion>>>
 
-export const idiomaDelManual = (idioma: string): IdiomaDelManual => (idioma in CARGAR ? idioma as IdiomaDelManual : 'es')
+export const idiomaDelManual = (idioma: string, respaldo = 'es'): IdiomaDelManual => (idioma in CARGAR ? idioma : respaldo) as IdiomaDelManual
 
 /** Todas las páginas en `idioma`, con las que falten en castellano. */
 export async function cargarManual(idioma: IdiomaDelManual): Promise<Record<string, PaginaCargada>> {

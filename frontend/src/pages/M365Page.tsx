@@ -12,7 +12,7 @@ import { PRODUCT_NAME } from '../constants/brand'
 import { useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { m365Api, apiUrl } from '../services/api'
+import { m365Api } from '../services/api'
 import type { CalendarioM365Leido, EstadoM365, HitosEnCalendarioM365 } from '../services/api/tipos-plataforma'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -209,7 +209,7 @@ function TeamsTab() {
             <li>{t('m365.una_aprobacion_queda_pendiente_por_mas_de')}</li>
           </ul>
           <p className="m365-nota">
-            {t('m365.estas_se_activan_via_las')} <strong>{t('pagina_m365.automatizaciones')}</strong> {t('m365.o_mediante_el_endpoint')} <code className="ds-codigo">POST {apiUrl('/m365/teams/notify-project')}</code>.
+            {t('m365.estas_se_activan_via_las')} <strong>{t('pagina_m365.automatizaciones')}</strong>.
           </p>
         </Section>
       </Card>
@@ -230,7 +230,7 @@ function ConfigTab({ status }: { status?: EstadoM365 | null }) {
     { n: 2, title: t('pagina_m365.asignar_permisos_graph'), desc: t('pagina_m365.en_la_app_api_permissions_add') },
     { n: 3, title: t('pagina_m365.crear_client_secret'), desc: t('pagina_m365.en_la_app_certificates_secrets_new') },
     { n: 4, title: t('pagina_m365.configurar_teams_webhook'), desc: t('pagina_m365.en_un_canal_de_teams_connectors') },
-    { n: 5, title: t('pagina_m365.anadir_variables_de_entorno'), desc: t('pagina_m365.anade_las_4_variables_a_tu', { PRODUCT_NAME }), code: 'AZURE_TENANT_ID=...\nAZURE_CLIENT_ID=...\nAZURE_CLIENT_SECRET=...\nTEAMS_WEBHOOK_URL=https://...' },
+    { n: 5, title: t('pagina_m365.anadir_variables_de_entorno'), desc: t('pagina_m365.anade_las_4_variables_a_tu', { PRODUCT_NAME }) },
   ]
 
   return (
@@ -252,7 +252,6 @@ function ConfigTab({ status }: { status?: EstadoM365 | null }) {
                 <div className="u-stack-6 u-min0">
                   <span className="m365-paso__titulo">{s.title}</span>
                   <span className="m365-paso__desc">{s.desc}</span>
-                  {s.code && <pre className="ds-codigo ds-card ds-card--compacto m365-codigo">{s.code}</pre>}
                 </div>
               </li>
             ))}

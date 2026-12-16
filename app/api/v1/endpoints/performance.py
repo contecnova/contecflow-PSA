@@ -72,6 +72,12 @@ def _can_view_review(current_user: User, review, db: Session) -> bool:
     return bool(reviewee and reviewee.manager_id == current_user.id)
 
 
+def _para_quien_lee(cu: User, evaluaciones: list[dict]) -> list[dict]:
+    if _is_perf_privileged_viewer(cu):
+        return evaluaciones
+    return [performance_service.reservar_para_la_persona_evaluada(e, cu.id) for e in evaluaciones]
+
+
 def _can_view_campaign(current_user: User, camp, db: Session) -> bool:
     if _is_perf_privileged_viewer(current_user):
         return True
@@ -276,11 +282,11 @@ def list_reviews(
     offset: int = Query(0, ge=0),
 ):
     reviews, total = performance_service.list_cycle_reviews(
-        db, cycle_id, limit=limit, offset=offset,
+        db, cycle_id, limit=limit, offset=offset, solo_de=None if _is_perf_privileged_viewer(cu) else cu.id,
     )
     reviews = [r for r in reviews if _can_view_review(cu, r, db)]
     response.headers["X-Total-Count"] = str(total)
-    return _ser_reviews(reviews)
+    return _para_quien_lee(cu, _ser_reviews(reviews))
 
 
 @router.get("/my-reviews", summary="Mis evaluaciones pendientes")
@@ -344,7 +350,7 @@ def user_review_history(user_id: str, db: Session = Depends(get_db),
     if not _can_view_subject(cu, target):
         raise error_http(403, "sin_permiso", detail="Acceso denegado")
     reviews = performance_service.get_user_review_history(db, user_id)
-    return APIListResponse.ok(items=_ser_reviews(reviews))
+    return APIListResponse.ok(items=_para_quien_lee(cu, _ser_reviews(reviews)))
 
 
 # ── 360° Campaigns ────────────────────────────────────────────────────────────
@@ -361,7 +367,7 @@ def list_cycle_campaigns(
     if not c:
         raise error_http(404, "no_encontrado", detail="Ciclo no encontrado", que="ciclo")
     campaigns, total = performance_service.list_cycle_campaigns(
-        db, cycle_id, limit=limit, offset=offset,
+        db, cycle_id, limit=limit, offset=offset, solo_de=None if _is_perf_privileged_viewer(cu) else cu.id,
     )
     campaigns = [camp for camp in campaigns if _can_view_campaign(cu, camp, db)]
     response.headers["X-Total-Count"] = str(total)

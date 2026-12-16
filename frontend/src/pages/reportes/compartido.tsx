@@ -41,6 +41,7 @@ import {
 import type { CatalogoDeMetricas, ConsultaDeMetrica, FilaDeMetrica, OpcionesDeFiltroAnalitico } from '../../services/api/tipos-analitica'
 import { CHART_COLORS_EXTENDED } from '../../constants/theme'
 import { etiquetaCategoriaMetrica } from '../../i18n/catalogoMetricas'
+import { isoConDesfase, type ValorPeriodo } from '../../utils/periodo'
 
 /** El eje es de importes si su etiqueta (la pone el servidor) lleva el simbolo o
  *  el codigo de la moneda de la empresa, o el '€' con el que la escribe hoy. */
@@ -82,16 +83,29 @@ export type FilterOptions = Partial<OpcionesDeFiltroAnalitico>
 
 /** Configuración de un informe del explorador (lo que se guarda). */
 export interface ReportConfig {
+  /** Solo si se está editando un informe guardado: guardar lo actualiza. */
+  id?: string
   name?: string
   metric?: string
   chartType?: string
   color?: string
   dateFrom?: string
   dateTo?: string
+  /** Periodo elegido (accesos rápidos incluidos); `dateFrom`/`dateTo` son los de los informes guardados antes. */
+  periodo?: ValorPeriodo
   projectId?: string
   userId?: string
   department?: string
   topN?: number
+}
+
+/** El periodo de un informe guardado. Los de antes solo tienen días (ambos incluidos): se leen como rango libre. */
+export function periodoGuardado(c?: ReportConfig | null): ValorPeriodo | null {
+  if (c?.periodo) return c.periodo
+  if (!c?.dateFrom || !c.dateTo) return null
+  const fin = new Date(`${c.dateTo}T00:00:00`)
+  fin.setDate(fin.getDate() + 1)
+  return { preset: 'custom', desde: isoConDesfase(new Date(`${c.dateFrom}T00:00:00`)), hasta: isoConDesfase(fin), granularidad: 'auto', comparar: false }
 }
 
 /** Informe guardado en `extra.informes_guardados` de las preferencias. */

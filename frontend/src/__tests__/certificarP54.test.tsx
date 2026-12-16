@@ -32,7 +32,7 @@ import { ZonasYConductosTab } from '../components/cmdb/ZonasYConductos'
 
 const envolver = (n: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{n}</QueryClientProvider>)
 
-const ELEVACION = { codigo: 'ELV-0001', solicitante: 'Ana Pérez', es_mia: false, capacidades: ['cifrado.administrar'], motivo: 'Incidencia',
+const ELEVACION = { codigo: 'ELV-0001', solicitante: 'Ana Pérez', es_mia: false, capacidades: ['cifrado.administrar'], capacidades_nombres: ['Administrar el cifrado'], motivo: 'Incidencia',
   minutos: 30, estado: 'pendiente', pedida_el: '2026-12-09T08:00:00Z', solicitud_caduca_el: null, decidida_por: null, decidida_el: null,
   comentario: null, empieza_el: null, caduca_el: null, terminada_por: null, terminada_el: null, motivo_fin: null, usos: 0 }
 
@@ -48,7 +48,7 @@ describe('Elevación temporal', () => {
     envolver(<ElevacionesSection />)
     expect(await screen.findByText('ELV-0001')).toBeTruthy()
     expect(screen.getByText('Ana Pérez')).toBeTruthy()
-    fireEvent.click(screen.getByLabelText(/cmdb\.ver/))
+    fireEvent.click(screen.getByLabelText(/CMDB y panel de agentes/))
     fireEvent.change(screen.getByLabelText(/pam\.motivo/), { target: { value: 'Revisar la incidencia mayor' } })
     fireEvent.click(screen.getByRole('button', { name: 'pam.pedir' }))
     await waitFor(() => expect(pam.pedir).toHaveBeenCalledWith(['cmdb.ver'], 'Revisar la incidencia mayor', 60))

@@ -418,10 +418,11 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 - **Precondición:** sesión de `rrhh@example.com`.
 - **Pasos:**
   1. Abrir «Asignación por IA».
-  2. Revisar las pestañas «Probar», «Perfiles», «Estadísticas» y «Configuración».
+  2. Revisar las pestañas «Perfiles», «Probar» y «Estadísticas».
 - **Esperado:**
   - Se ve «Motor:» y «Método activo:» con el modo y la vectorización en uso.
   - Si el método real difiere del configurado aparece «Se está usando en realidad:».
+  - El modo no se cambia aquí: está en Ajustes › Asignación por IA (UAT-IA-040).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-036 · Generar perfiles automáticamente
@@ -471,10 +472,10 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-040 · Cambiar el modo del motor
-- **Ruta:** `/semantic-engine` (pestaña «Configuración») · **Rol:** hr (rrhh@example.com) · **Tipo:** auditoría
+- **Ruta:** `/settings/ia-asignacion` · **Rol:** hr (rrhh@example.com) · **Tipo:** auditoría
 - **Precondición:** sesión de RRHH.
 - **Pasos:**
-  1. En «Modo del motor» elegir «Solo reglas» y guardar.
+  1. En Ajustes abrir la asignación por IA y en «Modo del motor» elegir «Solo reglas» y guardar.
   2. Repetir UAT-IA-039.
   3. Volver a «Híbrido».
 - **Esperado:**
@@ -642,6 +643,8 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 - **Esperado:**
   - Se abre «Nueva regla» con los campos precargados; al guardar queda como regla propia.
   - Sin plantillas: «No hay plantillas disponibles.».
+  - Las condiciones se leen con palabras («Presupuesto consumido (%)»); ningún campo ni valor sale con su clave o id.
+  - Con el campo «Proyecto», «Persona» o «Responsable», el valor se elige de una lista.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-055 · Regla de ámbito global
@@ -697,14 +700,14 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-060 · Acceso a Automatizaciones por rol
-- **Ruta:** `/automations` · **Rol:** employee (luis.vega), team_lead · **Tipo:** seguridad
+- **Ruta:** `/automations` · **Rol:** employee (luis.vega), team_lead, hr · **Tipo:** seguridad
 - **Precondición:** sesión de `luis.vega`.
 - **Pasos:**
   1. Abrir `/automations` por dirección con `luis.vega`.
-  2. Con un `team_lead` abrir la pantalla.
+  2. Con un `team_lead` y con una persona de RR. HH., buscar «Automatizaciones» en el menú y abrir la pantalla.
 - **Esperado:**
-  - `luis.vega` es denegado (las llamadas de la pantalla devuelven acceso denegado, nunca datos).
-  - El `team_lead` puede gestionar reglas pero no ejecutar el barrido periódico, que es solo de dirección.
+  - `luis.vega` no la ve en el menú y, por dirección, llega a la página de acceso denegado.
+  - El `team_lead` y RR. HH. la ven en el menú y gestionan reglas (dirección y jefes de proyecto, igual); el ámbito general se llama «Global (todos los proyectos)». No pueden ejecutar el barrido periódico, que es solo de dirección.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-061 · Ejecutar el barrido de fechas y umbrales (solo dirección)

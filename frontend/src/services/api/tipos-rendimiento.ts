@@ -245,7 +245,7 @@ export type EvaluacionDeDesempeno = {
   cycle_id: string
   reviewee_id: string
   reviewee_name: string | null
-  reviewer_id: string
+  reviewer_id: string | null
   reviewer_name: string | null
   review_type: string
   status: string

@@ -135,8 +135,8 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
   return (
     <Modal open={open} onClose={onClose} title={t('tasks.new_task')}>
       <div className="ui-rejilla-campos">
-        <Input className="ui-rejilla-campos__ancho" error={campos.de('title')} label={t('tasks.title_required')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('tasks.task_title')} />
-        <Select className="ui-rejilla-campos__ancho" error={campos.de('project_id')} label={t('tasks.project_required')} placeholder={false} id={`${idCampo}-2`} value={form.project_id} onChange={e => { campos.limpiar('project_id'); setForm(f => ({ ...f, project_id: e.target.value, supplier_id: '', supplier_work_package_id: '' })) }}>
+        <Input className="ui-rejilla-campos__ancho" error={campos.de('title')} required label={t('tasks.task_title')} id={`${idCampo}-1`} value={form.title} onChange={set('title')} placeholder={t('tasks.task_title')} />
+        <Select className="ui-rejilla-campos__ancho" error={campos.de('project_id')} required label={t('tasks.col_project')} placeholder={false} id={`${idCampo}-2`} value={form.project_id} onChange={e => { campos.limpiar('project_id'); setForm(f => ({ ...f, project_id: e.target.value, supplier_id: '', supplier_work_package_id: '' })) }}>
           <option value="">{t('tasks.select_project_option')}</option>
           {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
         </Select>

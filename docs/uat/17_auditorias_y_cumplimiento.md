@@ -444,7 +444,7 @@ Total de casos: 65.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-AUD-036 · Enlaces para auditores externos
-- **Ruta:** `/auditorias` (pestaña «Externos y portales») · **Rol:** pm · **Tipo:** seguridad
+- **Ruta:** `/auditorias` (pestaña «Externos y portales») · **Rol:** admin · **Tipo:** seguridad
 - **Precondición:** auditor externo con NDA firmado e independencia declarada (ficha en Certificaciones).
 - **Pasos:**
   1. Pulsar «Conceder enlace»; elegir «Auditor», auditoría o plan, el modo y la caducidad, y confirmar.
@@ -452,6 +452,7 @@ Total de casos: 65.
   3. Pulsar «Registro» para ver los accesos y los «Usos».
   4. Pulsar «Revocar», confirmar «El enlace deja de funcionar al momento.» y abrir otra vez el enlace.
   5. Intentar conceder el enlace a un auditor sin NDA o sin independencia.
+  6. Entrar como `ana.torres` (pm): no puede conceder enlaces, solo lo hace administración.
 - **Esperado:**
   - El enlace solo muestra lo concedido (sin menú de la aplicación) y cada consulta queda en el registro; tras revocarlo deja de funcionar al momento («Revocado»); sin NDA o independencia no se concede. Queda auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -671,7 +672,7 @@ Total de casos: 65.
 - **Precondición:** control abierto y documento aprobado en Documentos.
 - **Pasos:**
   1. Filtrar por «Estado» y ordenar por «Título», «Origen», «Tipo», «Estado», «Huella» y «Caduca».
-  2. Pulsar «Evidencia nueva», elegir «Control», «Título», «Tipo», «Documento» o «Enlace», «Huella SHA-256», «Válida desde» y «Caduca»; guardar.
+  2. Pulsar «Evidencia nueva», elegir «Control», «Título», «Tipo», «Documento» (buscarlo por su título y elegirlo) o «Enlace», «Huella SHA-256», «Válida desde» y «Caduca»; guardar.
   3. Como admin pulsar «Borrar la evidencia <título>» confirmando.
 - **Esperado:**
   - Con un documento solo cuenta cuando está aprobado (flujo de Documentos). Borrar queda en el registro de auditoría y con bloqueo legal no se puede. Un pm no ve el borrado.

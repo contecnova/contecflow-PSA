@@ -14,7 +14,7 @@ import StatusBadge from '../../components/ui/StatusBadge'
 import { useDialogo } from '../../components/ui/useDialogo'
 import { TextosDeInterfazProvider, type TraductorDeCodigos } from '../../components/ui/useTextoUi'
 import { mensajeDeError } from '../../utils/mensajeDeError'
-import { Button, Pulsable, Input } from '../../components/ui'
+import { Button, EnlaceBoton, Pulsable, Input } from '../../components/ui'
 import { Timer, Map as MapIcon, Headphones, FlaskConical, Receipt } from 'lucide-react'
 import { OlvideMiContrasena } from './RecuperarContrasena'  // 23-11-2026: «¿Olvidaste tu contraseña?»
 import { borrarCachesDeApi, CLAVES_DE_SESION_DEL_PORTAL, vaciarCacheDeConsultas } from '../../utils/limpiezaDeSesion'
@@ -579,6 +579,7 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
           {/* 24-11-2026: enlace, centrado y separado de «Entrar» (antes un botón con borde pegado al formulario). */}
           <div className="poclco-olvido">
             <Button variant="link" onClick={() => { setError(''); setOlvido(true) }}>{t('portal_recuperar.enlace')}</Button>
+            <EnlaceBoton variant="ghost" externo href="/portal/ayuda">{t('ayuda.abrir')}</EnlaceBoton>
           </div>
           </>)}
         </div>

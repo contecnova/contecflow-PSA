@@ -39,7 +39,6 @@
 .dg-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
 textarea.dg-input { resize: vertical; }
 .dg-input--xs { padding: var(--space-1-5) var(--space-3); font-size: var(--text-xs); }
-.dg-input--filter { width: 130px; padding: var(--space-1-5) var(--space-3); font-size: var(--text-xs); }
 .dg-input--grow { flex: 1; min-width: 80px; }
 .dg-input--search { flex: 1; min-width: 160px; }
 .dg-input--fill { flex: 1; }

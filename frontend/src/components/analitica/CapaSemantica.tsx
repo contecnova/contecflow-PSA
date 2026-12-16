@@ -25,11 +25,21 @@ import { CLAVES_ANALITICA, analiticaApi } from '../../services/api/analitica'
 import type {
   Columna, Entidad, EstadoDeEntidadEnAlmacen, I18n, Relacion, Sensibilidad, Termino,
 } from '../../services/api/analitica'
+import { authApi } from '../../services/api'
+import { STALE_REFERENCE_DATA_MS } from '../../constants/timings'
 import { SensibilidadDeColumna, TONO_CARGA, formatearBytes } from './comun'
 
 const IDIOMAS = ['es', 'en', 'zh'] as const
 const SENSIBILIDADES: Sensibilidad[] = ['publica', 'interna', 'personal', 'salarial']
 const lista = (texto: string) => texto.split(',').map(s => s.trim()).filter(Boolean)
+
+/** Los permisos con su nombre legible (la matriz del servidor), por orden alfabético. */
+function usePermisos() {
+  const { data = [] } = useQuery({ queryKey: ['auth', 'capacidades', 'catalogo'], staleTime: STALE_REFERENCE_DATA_MS,
+    queryFn: () => authApi.capacidades().then(r => [...r.data.catalogo].sort((a, b) => a.descripcion.localeCompare(b.descripcion))) })
+  return data
+}
+const nombreDePermiso = (permisos: { id: string; descripcion: string }[], id: string) => permisos.find(p => p.id === id)?.descripcion ?? id
 
 function useRefrescar() {
   const qc = useQueryClient()
@@ -46,6 +56,7 @@ export function EntidadesSemanticas() {
   const [elegida, setElegida] = useState<string | null>(null)
   const [editarEntidad, setEditarEntidad] = useState<Entidad | null>(null)
   const [editarColumna, setEditarColumna] = useState<Columna | null>(null)
+  const permisos = usePermisos()
   const entidad = entidades.find(e => e.clave === elegida) ?? null
   const activar = useMutation({
     mutationFn: ({ clave, activa }: { clave: string; activa: boolean }) => analiticaApi.editarEntidad(clave, { activa }),
@@ -81,7 +92,7 @@ export function EntidadesSemanticas() {
                 <span className="u-stack-6"><span>{c.etiqueta || c.columna}</span><span className="u-text3-mono-xs">{c.columna}</span></span>) },
               { key: 'tipo', label: t('analitica.tipo_dato'), render: (_v, c) => c.tipo || '—' },
               { key: 'sensibilidad', label: t('analitica.sensibilidad'), render: (_v, c) => <SensibilidadDeColumna valor={c.sensibilidad} /> },
-              { key: 'capacidad_requerida', label: t('analitica.capacidad_requerida'), render: (_v, c) => (c.capacidad_requerida ? <span className="u-mono">{c.capacidad_requerida}</span> : '—') },
+              { key: 'capacidad_requerida', label: t('analitica.capacidad_requerida'), render: (_v, c) => (c.capacidad_requerida ? nombreDePermiso(permisos, c.capacidad_requerida) : '—') },
               { key: 'unidad', label: t('analitica.unidad'), render: (_v, c) => c.unidad || '—' },
               { key: 'sinonimos', label: t('analitica.sinonimos'), sortable: false, render: (_v, c) => c.sinonimos.join(', ') || '—' },
               { key: 'visible', label: t('analitica.visible'), render: (_v, c) => (
@@ -144,6 +155,7 @@ function EditorDeColumna({ entidad, columna, onClose, onHecho }: { entidad: stri
   const t = useAppT()
   const toast = useToast()
   const { puede } = useAuth()
+  const permisos = usePermisos()
   const [etiqueta, setEtiqueta] = useState<I18n>(columna.etiqueta_i18n ?? {})
   const [unidad, setUnidad] = useState(columna.unidad ?? '')
   const [sinonimos, setSinonimos] = useState(columna.sinonimos.join(', '))
@@ -170,8 +182,9 @@ function EditorDeColumna({ entidad, columna, onClose, onHecho }: { entidad: stri
         <div className="ui-rejilla-campos">
           <Select label={t('analitica.sensibilidad')} value={sensibilidad} onChange={e => marcar(setSensibilidad)(e.target.value as Sensibilidad)}
             options={SENSIBILIDADES.map(s => ({ value: s, label: t(`analitica.sensibilidad_${s}`) }))} />
-          <Input label={t('analitica.capacidad_requerida')} value={capacidad} inputClassName="u-mono" hint={t('analitica.capacidad_requerida_ayuda')}
-            onChange={e => marcar(setCapacidad)(e.target.value)} />
+          <Select label={t('analitica.capacidad_requerida')} value={capacidad} hint={t('analitica.capacidad_requerida_ayuda')}
+            placeholder={t('analitica.capacidad_ninguna')} onChange={e => marcar(setCapacidad)(e.target.value)}
+            options={permisos.map(p => ({ value: p.id, label: p.descripcion }))} />
           <Input label={t('analitica.unidad')} value={unidad} onChange={e => marcar(setUnidad)(e.target.value)} />
           <Input label={t('analitica.sinonimos')} value={sinonimos} hint={t('analitica.lista_comas')} onChange={e => marcar(setSinonimos)(e.target.value)} />
         </div>

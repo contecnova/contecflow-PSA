@@ -466,9 +466,9 @@ def _competencias(db, ctx, r: Recuento, personas: list[dict]) -> None:
     # Tarifas: de venta (por grado y año, con IPC) e interna para repercutir a clientes internos.
     t_venta, t_interna = r.insertar(RateTable, [
         {"name": "Tarifas de venta por grado", "description": "Precio/hora por grado; se revisa cada enero con IPC",
-         "is_default": True, "is_active": True, "applies_to": "external", "created_at": utc(inicio)},
+         "is_default": True, "is_active": True, "applies_to": "role", "created_at": utc(inicio)},
         {"name": "Tarifa interna de repercusión", "description": "Coste estándar + 8 % para clientes internos",
-         "is_default": False, "is_active": True, "applies_to": "internal", "created_at": utc(inicio)}])
+         "is_default": False, "is_active": True, "applies_to": "role", "created_at": utc(inicio)}])
     filas = []
     for anio in range(inicio.year, hoy.year + 1):
         sube = round((ipc(anio, inicio.year) / ipc(anio - 1, inicio.year) - 1) * 100, 2)

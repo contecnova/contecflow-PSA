@@ -8,7 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { issueTypesApi, customFieldsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { CampoPersonalizado, TipoDeIncidencia } from '../services/api/tipos-rendimiento'
-import { Button, Spinner, EmptyState, Modal, Pulsable, Select, TablaSimple, Checkbox, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, Pulsable, Select, TablaSimple, Checkbox, useErroresDeCampo, Avanzado, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Pencil, Plus, Tag, Trash2, Wand2 } from 'lucide-react'
@@ -74,13 +74,10 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
   return (
     <Modal open onClose={onClose} title={isEdit ? t('issue_types.edit_modal_title') : t('issue_types.new_modal_title')}>
       <div className="u-stack-14">
-        <div className="ui-rejilla-campos">
-          <Input error={campos.de('name')} label={t('issue_types.name')} id={`${idCampo}-1`} value={form.name} onChange={e => {
-            const n = e.target.value
-            setForm(f => ({...f, name:n, value: isEdit ? f.value : autoValue(n)}))
-          }} />
-          <Input error={campos.de('value')} label={t('issue_types.value_internal')} id={`${idCampo}-2`} value={form.value} onChange={e => set('value')(e.target.value)} disabled={isEdit} inputClassName="ds-codigo" />
-        </div>
+        <Input error={campos.de('name')} label={t('issue_types.name')} id={`${idCampo}-1`} value={form.name} onChange={e => {
+          const n = e.target.value
+          setForm(f => ({...f, name:n, value: isEdit ? f.value : autoValue(n)}))
+        }} />
         <div className="ui-rejilla-campos">
           <Input error={campos.de('icon')} label={t('issue_types.icon')} id={`${idCampo}-3`} value={form.icon} onChange={e => set('icon')(e.target.value)} />
           <div>
@@ -116,6 +113,9 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
             </div>
           </div>
         )}
+        <Avanzado abierto={!!campos.de('value') || (!!form.name && !form.value)}>
+          <Input error={campos.de('value')} label={t('issue_types.value_internal')} id={`${idCampo}-2`} value={form.value} hint={t('uikit.valor_interno_ayuda')} onChange={e => set('value')(e.target.value)} disabled={isEdit} inputClassName="ds-codigo" />
+        </Avanzado>
         <div className="ityp-row-2">
           <Button variant="secondary" onClick={onClose}>{t('issue_types.cancel')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || (!isEdit && !form.value)} loading={isPending}>
@@ -208,7 +208,6 @@ export default function IssueTypesPage(): JSX.Element {
               <div key={typeItem.id} className="ityp-box-3 issuetyp-sx7 issue-types-page-e4" style={{ '--issue-types-page-border': `1px solid ${alpha(typeItem.color, '40')}` } as CSSProperties}>
                 <div className="ityp-box-4">{typeItem.icon || <Tag size={18} aria-hidden />}</div>
                 <div className="u-base-600 issue-types-page-e8" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</div>
-                <div className="u-text3-mono-xs">{typeItem.value}</div>
                 {typeItem.is_subtask && <div className="ityp-box-5">{t('issue_types.subtask')}</div>}
               </div>
             ))}
@@ -221,7 +220,7 @@ export default function IssueTypesPage(): JSX.Element {
             <TablaSimple claseTabla="ityp-table">
               <thead>
                 <tr className="u-border-b">
-                  {[t('issue_types.type'), t('issue_types.value'), t('issue_types.description'), t('issue_types.subtask'), t('issue_types.required_fields'), t('issue_types.actions')].map(h => (
+                  {[t('issue_types.type'), t('issue_types.description'), t('issue_types.subtask'), t('issue_types.required_fields'), t('issue_types.actions')].map(h => (
                     <th key={h} className="ityp-th">{h}</th>
                   ))}
                 </tr>
@@ -237,7 +236,6 @@ export default function IssueTypesPage(): JSX.Element {
                         <span id={`${idCampo}-${typeItem.id}-n`} className="u-600 issue-types-page-e8" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</span>
                       </div>
                     </td>
-                    <td className="ityp-td"><code className="ds-codigo">{typeItem.value}</code></td>
                     <td className="ityp-td-2">
                       {typeItem.description || '—'}
                     </td>

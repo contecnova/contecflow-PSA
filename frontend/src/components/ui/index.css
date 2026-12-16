@@ -446,6 +446,8 @@
   display: inline-flex;
   color: var(--text-3);
 }
+/* Una cifra larga («2.216.483 €») manda sobre el icono, que es adorno: si no caben los dos, el icono pasa debajo. */
+.ds-card.ui-kpi .ui-kpi__fila { flex-wrap: wrap; }
 .ui-kpi__icono svg {
   width: 16px;
   height: 16px;

@@ -270,7 +270,7 @@ export function SelectorDeFichero({ fichero, onFichero, etiqueta, disabled, acce
   return (
     <div className="doc-fichero">
       <input ref={ref} type="file" className="u-sr-only" aria-label={etiqueta} disabled={disabled} accept={accept}
-        onChange={e => onFichero(e.target.files?.[0] ?? null)} />
+        onChange={e => { onFichero(e.target.files?.[0] ?? null); e.target.value = '' }} />
       <Button variant="secondary" icon={<Paperclip />} onClick={() => ref.current?.click()} disabled={disabled}>
         {fichero ? t('documentos.cambiar_fichero') : etiqueta}
       </Button>

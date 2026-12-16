@@ -33,11 +33,17 @@ export interface BotMeta {
   card?: string; task_id?: string; ticket?: { number?: string | number | null; id?: string; assignee?: string }
   // Sin ids a la vista (30-11-2026): etiquetas legibles que el servidor añade junto a los ids.
   task_code?: string | null; task_title?: string | null; project_label?: string | null
-  hours?: number; project_id?: string; title?: string; text?: string; room?: string; actions?: unknown[]
+  hours?: number; project_id?: string; title?: string; text?: string; actions?: unknown[]
+  // Tarjeta de llamada (card `call`, app/services/collaboration/aviso_de_llamada.py).
+  call_id?: string; kind?: string; ended?: boolean
   source?: string; question?: string; options?: PollOption[]
   // Acta del asistente de reuniones (card `meeting_minutes`, 19-11-2026)
   meeting_id?: string; document_id?: string | null; link?: string; status?: string
 }
+
+/** Abre la ventana de una llamada. `null` si el navegador la ha bloqueado. */
+export const abrirVentanaDeLlamada = (callId: string, kind: string) =>
+  window.open(`/chat/call/${callId}?kind=${kind}`, '_blank', 'width=1100,height=720')
 
 /** `_serialize_message` (app/services/collaboration/messages.py). */
 export interface Msg {

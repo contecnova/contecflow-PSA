@@ -14,7 +14,7 @@ import { Button, EmptyState, IconButton, StatusBadge, Select } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { etiquetaMetricaBi } from '../../i18n/catalogoMetricas'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
-import { extractErr, fmtDate } from '../../utils/helpers'
+import { extractErr, fmtDate, localeActivo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
@@ -35,6 +35,9 @@ export default function SmartAlertsPanel() {
   const [metric, setMetric] = useState<string>('revenue')
   const [condition, setCondition] = useState<string>('trend_down')
   const [severity, setSeverity] = useState<string>('warning')
+  const [umbral, setUmbral] = useState<string>('')
+  const conUmbral = condition.startsWith('threshold_')
+  const umbralValido = !conUmbral || (umbral.trim() !== '' && Number.isFinite(Number(umbral)))
 
   const { data: rules } = useQuery({
     queryKey: ['bi-alert-rules', tick],
@@ -65,10 +68,11 @@ export default function SmartAlertsPanel() {
     try { await biSmartAlertsApi.evaluate(); setTick(x => x + 1) } catch (e) { alFallar(e) }
   }
   async function createRule() {
-    if (!name.trim()) return
+    if (!name.trim() || !umbralValido) return
     try {
-      await biSmartAlertsApi.createRule({ name, metric_key: metric, condition, severity })
+      await biSmartAlertsApi.createRule({ name, metric_key: metric, condition, severity, ...(conUmbral ? { threshold: Number(umbral) } : {}) })
       setName('')
+      setUmbral('')
       setTick(x => x + 1)
     } catch (e) { alFallar(e) }
   }
@@ -105,20 +109,20 @@ export default function SmartAlertsPanel() {
               {(supported?.metrics || [{ key: 'revenue', label: 'revenue', is_custom: false }]).map(m => <option key={m.key} value={m.key}>{etiquetaDeMetrica(m.key)}</option>)}
             </Select>
             <Select suelto aria-label={t('smartalerts.condicion')} value={condition} onChange={e => setCondition(e.target.value)} className="ds-input smalpa-form-select" placeholder={false}>
-              {/* Sin campo de umbral: las condiciones `threshold_*` se crean desde Configuración (el servidor exige `threshold`). */}
-              {(supported?.conditions ?? ['trend_down', 'trend_up', 'anomaly']).filter(c => !c.startsWith('threshold_')).map(c => <option key={c} value={c}>{etiquetaCodigo(t, 'condicion_alerta', c)}</option>)}
+              {(supported?.conditions ?? ['trend_down', 'trend_up', 'anomaly']).map(c => <option key={c} value={c}>{etiquetaCodigo(t, 'condicion_alerta', c)}</option>)}
             </Select>
+            {conUmbral && <Input type="number" step="any" aria-label={t('smartalerts.umbral')} title={t('smartalerts.umbral_ayuda')} placeholder={t('smartalerts.umbral')} value={umbral} onChange={e => setUmbral(e.target.value)} className="smalpa-form-select" />}
             <Select suelto aria-label={t('smartalerts.severidad')} value={severity} onChange={e => setSeverity(e.target.value)} className="ds-input smalpa-form-select" placeholder={false}>
               {SEVERIDADES.map(s => <option key={s} value={s}>{etiquetaSeveridad(s)}</option>)}
             </Select>
-            <Button icon={<Plus />} onClick={() => { void createRule() }} disabled={!name.trim()}>{t('smartalerts.crear')}</Button>
+            <Button icon={<Plus />} onClick={() => { void createRule() }} disabled={!name.trim() || !umbralValido}>{t('smartalerts.crear')}</Button>
           </div>
           {reglas.map(rule => (
             <div key={rule.id} className="smalpa-row">
               <span className={`ds-status-dot ds-status-dot--${tonoSeveridad(rule.severity)}`} aria-hidden="true" />
               <div className="smalpa-row-main">
                 <div className="u-text1-sm-600">{rule.name}</div>
-                <div className="u-text3-2xs">{etiquetaDeMetrica(rule.metric_key)} · {etiquetaCodigo(t, 'condicion_alerta', rule.condition)} · {etiquetaSeveridad(rule.severity)}</div>
+                <div className="u-text3-2xs">{etiquetaDeMetrica(rule.metric_key)} · {etiquetaCodigo(t, 'condicion_alerta', rule.condition)}{rule.threshold != null && rule.condition.startsWith('threshold_') ? ` (${rule.threshold.toLocaleString(localeActivo())})` : ''} · {etiquetaSeveridad(rule.severity)}</div>
               </div>
               <StatusBadge kind={rule.enabled ? 'success' : 'neutral'}>
                 {rule.enabled ? t('smartalerts.activa') : t('smartalerts.pausada')}

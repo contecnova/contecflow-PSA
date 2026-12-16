@@ -425,7 +425,7 @@ export default function ProjectDetailPage() {
           ...(project.client_name ? [{ value: project.client_name }] : []),
         ]}
         actions={<>
-          {tab === 'overview' && !editing && (
+          {gestiona && tab === 'overview' && !editing && (
             <Button variant="secondary" icon={<Edit2 />} onClick={() => setEditing(true)}>{t('project_detail.edit_button')}</Button>
           )}
           {/* Paso 4 (24-11-2026): botones y enlaces del kit (antes pd-btn-* y pd-enlace-cabecera). */}

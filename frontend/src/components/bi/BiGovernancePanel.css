@@ -132,18 +132,6 @@
   font-weight: 700;
 }
 
-.bigopa-inputbase {
-  width: 100%;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-1);
-  font-size: var(--text-sm);
-  font-family: inherit;
-  outline: none;
-  box-sizing: border-box;
-}
 .bigopa-fieldlabel {
   font-size: var(--text-2xs);
   font-weight: 700;

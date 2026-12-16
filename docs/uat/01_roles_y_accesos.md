@@ -55,6 +55,7 @@ datos dentro de cada pantalla (p. ej. un empleado solo ve sus imputaciones).
 | `/approvals` | colaboracion.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
 | `/skills` | colaboracion.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
 | `/training` | colaboracion.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
+| `/performance-reviews` | colaboracion.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
 | `/reports` | colaboracion.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
 | `/documents` | documentos.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
 | `/portfolio/intake` | cartera.usar | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
@@ -95,7 +96,6 @@ datos dentro de cada pantalla (p. ej. un empleado solo ve sus imputaciones).
 | `/capacity` | recursos.ver | ✅ | ✅ | ⛔ | ✅ | ⛔ | ⛔ | ✅ |
 | `/org-chart` | recursos.ver | ✅ | ✅ | ⛔ | ✅ | ⛔ | ⛔ | ✅ |
 | `/okrs` | recursos.ver | ✅ | ✅ | ⛔ | ✅ | ⛔ | ⛔ | ✅ |
-| `/performance-reviews` | recursos.ver | ✅ | ✅ | ⛔ | ✅ | ⛔ | ⛔ | ✅ |
 | `/resource-forecast` | recursos.prevision | ✅ | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/resource-scheduler` | recursos.prevision | ✅ | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/bpm` | bpm.usar | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |
@@ -137,9 +137,9 @@ datos dentro de cada pantalla (p. ej. un empleado solo ve sus imputaciones).
 | `/exports` | exportar.ver | ✅ | ✅ | ⛔ | ✅ | ⛔ | ⛔ | ✅ |
 | `/data-platform` | datos.plataforma | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/data-governance` | datos.plataforma | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
+| `/automations` | automatizacion.gestionar | ✅ | ✅ | ✅ | ✅ | ⛔ | ⛔ | ✅ |
 | `/nexus-agent` | ia.ver | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/oracle` | ia.ver | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
-| `/automations` | ia.ver | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/contracts-ai` | ia.ver | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/sprint-planning` | ia.ver | ✅ | ✅ | ⛔ | ⛔ | ⛔ | ⛔ | ✅ |
 | `/semantic-engine` | ia.asignacion | ✅ | ✅ | ⛔ | ✅ | ⛔ | ⛔ | ✅ |
@@ -266,9 +266,10 @@ datos dentro de cada pantalla (p. ej. un empleado solo ve sus imputaciones).
 - **Ruta:** `/supplier-portal` · **Rol:** subcontractor (UAT Externo) · **Tipo:** seguridad
 - **Pasos:**
   1. Entrar como UAT Externo.
-  2. Intentar `/projects`, `/resources`, `/documents`, `/clients`.
+  2. Abrir `/projects` e intentar `/resources`, `/documents`, `/clients`.
 - **Esperado:**
   - Solo abre lo que la matriz le da (portal de proveedores si es contacto, sus tareas e imputaciones).
+  - `/projects` abre, pero solo con los proyectos en los que participa.
   - El resto da «Acceso denegado»; la búsqueda global no devuelve nada de otros.
 - **Resultado:** ☐ OK ☐ KO — notas:
 

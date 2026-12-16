@@ -122,7 +122,7 @@ def usuario_explicable(db, quien_pregunta, user_id: str):
 
 
 def rutas(app) -> list[dict]:
-    """Las operaciones de la API (método y plantilla), para elegir en la pantalla."""
+    """Las operaciones de la API con su nombre y su apartado, para elegirlas en la pantalla por lo que hacen."""
     vistas, salida = set(), []
     for r in app.routes:
         camino = getattr(r, "path", "")
@@ -131,7 +131,8 @@ def rutas(app) -> list[dict]:
         for m in sorted((getattr(r, "methods", None) or set()) - {"HEAD", "OPTIONS"}):
             if (m, camino) not in vistas:
                 vistas.add((m, camino))
-                salida.append({"method": m, "path": camino})
+                salida.append({"method": m, "path": camino, "nombre": r.summary or r.name.replace("_", " "),
+                               "grupo": str(r.tags[0]) if getattr(r, "tags", None) else ""})
     return salida
 
 

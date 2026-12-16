@@ -155,6 +155,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
 
   const isCurrency = esEjeDeMoneda(meta?.y_label, fmtMoneda)
   const isPercent = meta?.y_label?.includes('%')
+  const serieUnica = nombreDeSerie('value', 0)
   const fmtY = (v: number | string) => {
     const n = Number(v) || 0
     return isCurrency ? fmtMoneda(n, { compacto: true }) : isPercent ? `${n}%` : String(n)
@@ -236,7 +237,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
           <XAxis dataKey="label" tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} />
           <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
           <Tooltip content={<CustomTooltip isCurrency={isCurrency} isPercent={isPercent} />} />
-          <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2.5} dot={{ fill: color, r: 4 }} activeDot={{ r: 6 }} />
+          <Line type="monotone" dataKey="value" name={serieUnica} stroke={color} strokeWidth={2.5} dot={{ fill: color, r: 4 }} activeDot={{ r: 6 }} />
         </LineChart>
       </ResponsiveContainer>
     )
@@ -256,7 +257,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
           <XAxis dataKey="label" tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} />
           <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
           <Tooltip content={<CustomTooltip isCurrency={isCurrency} isPercent={isPercent} />} />
-          <Area type="monotone" dataKey="value" stroke={color} strokeWidth={2} fill="url(#areaGrad)" />
+          <Area type="monotone" dataKey="value" name={serieUnica} stroke={color} strokeWidth={2} fill="url(#areaGrad)" />
         </AreaChart>
       </ResponsiveContainer>
     )
@@ -267,10 +268,10 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
       <ResponsiveContainer width="100%" height={height}>
         <ScatterChart margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>
           <CartesianGrid strokeDasharray="3 3" stroke="var(--surface-4)" />
-          <XAxis dataKey="label" type="category" tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} />
-          <YAxis dataKey="value" tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
+          <XAxis dataKey="label" type="category" name={meta?.x_label} tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} />
+          <YAxis dataKey="value" name={serieUnica} tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
           <Tooltip content={<CustomTooltip isCurrency={isCurrency} isPercent={isPercent} />} />
-          <Scatter data={data} fill={color} />
+          <Scatter name={serieUnica} data={data} fill={color} />
         </ScatterChart>
       </ResponsiveContainer>
     )
@@ -284,7 +285,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
         <XAxis dataKey="label" tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} angle={-30} textAnchor="end" interval={0} />
         <YAxis tick={{ fontSize: "var(--text-xs)", fill: 'var(--text-2)' }} tickFormatter={fmtY} width={60} />
         <Tooltip content={<CustomTooltip isCurrency={isCurrency} isPercent={isPercent} />} />
-        <Bar dataKey="value" radius={[3, 3, 0, 0]}>
+        <Bar dataKey="value" name={serieUnica} radius={[3, 3, 0, 0]}>
           {data.map((row, i) => (
             <Cell key={i} fill={row.status ? STATUS_COLORS[row.status] || color : color} />
           ))}

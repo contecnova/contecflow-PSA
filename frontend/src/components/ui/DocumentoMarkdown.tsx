@@ -21,7 +21,7 @@ export interface DocumentoMarkdownProps {
 }
 
 const TONO: Record<TonoDeNota, TonoDeAviso> = { consejo: 'info', importante: 'aviso', ojo: 'peligro' }
-const EN_LINEA = /(\*\*[^*]+\*\*|`[^`]+`|\{\{[\w.]+\}\}|\[[^\]]+\]\([^)\s]+\))/
+const EN_LINEA = /(\*\*[^*]+\*\*|`[^`]+`|\{\{[\w.:-]+\}\}|\[[^\]]+\]\([^)\s]+\))/
 
 function enLinea(texto: string, p: DocumentoMarkdownProps): ReactNode {
   return texto.split(EN_LINEA).map((trozo, i) => {

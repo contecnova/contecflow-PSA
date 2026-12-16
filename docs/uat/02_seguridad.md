@@ -33,15 +33,15 @@ Total: 158 casos.
 - **Ruta:** `/settings/organizations` · **Rol:** admin (usuario `admin`, superadmin) · **Tipo:** funcional
 - **Precondición:** Aplicación de pruebas con la demo. La empresa A es la de la demo. Los casos de aislamiento (UAT-SEG-051 a UAT-SEG-071) dependen de este.
 - **Pasos:**
-  1. Entrar como `admin` y abrir Configuración → Empresa → Organizaciones.
-  2. Pulsar «Nueva organización». Rellenar «Nombre» (`Empresa B UAT`), «Slug (identificador único)» (`uat-b`), «Email del admin» (`admin.b@example.com`) y «Nombre del admin» (`Admin B`). Pulsar «Crear».
+  1. Entrar como `admin` y abrir Configuración → Empresa → Empresas de la plataforma.
+  2. Pulsar «Nueva empresa». Rellenar «Nombre» (`Empresa B UAT`), «Slug (identificador único)» (`uat-b`), «Email del admin» (`admin.b@example.com`) y «Nombre del admin» (`Admin B`). Pulsar «Crear».
   3. Anotar la contraseña inicial del administrador de B (el texto «Con el correo se crea el primer administrador de la empresa; su contraseña inicial se enseña una sola vez.» avisa de que se muestra una vez).
   4. Cerrar sesión y entrar como `admin.b@example.com` (si el modo de entrada pide empresa, usar el código `uat-b`; si la instalación está en «correo y selector», elegir «Empresa B UAT»). Cambiar la contraseña si la aplicación lo exige.
   5. En la empresa B crear, con nombres reconocibles: un proyecto «UAT-B Proyecto secreto», un cliente «UAT-B Cliente secreto», una tarea «UAT-B Tarea secreta» y un ticket de Service Desk «UAT-B Ticket secreto». Subir a Documentos un fichero llamado «UAT-B-confidencial.pdf».
   6. Como `admin.b`, en Ajustes → Usuarios crear un empleado `empleado.b@example.com` con su contraseña.
   7. Entrar como `luis.vega` (empresa A) y comprobar que existen proyectos y clientes de la demo. Anotar el nombre de un proyecto y de un cliente de A.
 - **Esperado:**
-  - La empresa B aparece en la lista de organizaciones con su plan, usuarios y zona horaria; nunca con su identificador.
+  - La empresa B aparece en la lista de empresas con su plan, usuarios y zona horaria; nunca con su identificador.
   - La empresa B arranca vacía (sin proyectos de la demo) y sus datos marcados existen solo allí.
   - La creación queda en la cadena de auditoría de la plataforma.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -605,7 +605,7 @@ Total: 158 casos.
 - **Ruta:** `/settings/organizations` · **Rol:** admin (usuario `admin`, superadmin) · **Tipo:** seguridad
 - **Precondición:** Empresa B (UAT-SEG-001) con `empleado.b` con sesión abierta.
 - **Pasos:**
-  1. En Organizaciones seleccionar «Empresa B UAT» y pulsar «Suspender».
+  1. En «Empresas de la plataforma» seleccionar «Empresa B UAT» y pulsar «Suspender».
   2. Con `empleado.b`, hacer una petición y volver a entrar.
   3. Pulsar «Activar» y repetir.
 - **Esperado:**
@@ -662,7 +662,7 @@ Total: 158 casos.
 - **Pasos:**
   1. Entrar como `admin` con una IP y a una hora que a `empleado.b` le están vetadas.
   2. Elegir la empresa B con motivo (UAT-SEG-065) y abrir sus proyectos.
-  3. Usar «Entrar como» sobre `empleado.b` (Organizaciones).
+  3. Usar «Entrar como» sobre `empleado.b` («Empresas de la plataforma»).
   4. Comprobar que `ENABLE_SUPERADMIN_BYPASS` está apagado: no existe forma de entrar como superadmin sin contraseña.
 - **Esperado:**
   - El superadmin entra y trabaja (es la vía de recuperación si una empresa se deja fuera), pero solo dentro de la empresa elegida, con plazo, y queda registrado.
@@ -846,7 +846,7 @@ Total: 158 casos.
 
 ### UAT-SEG-061 · Cambiar de empresa o salir vacía lo de la empresa anterior
 - **Ruta:** `Cabecera (selector de empresa)` · **Rol:** employee (luis.vega) · **Tipo:** seguridad
-- **Precondición:** Una persona con pertenencia en A y en B (como `admin` en Organizaciones → «Asignar usuario» añadir a `luis.vega` a la empresa B) e instalación en modo «correo y selector». Ver UAT-ENT-069.
+- **Precondición:** Una persona con pertenencia en A y en B (como `admin` en «Empresas de la plataforma» → «Asignar usuario» añadir a `luis.vega` a la empresa B) e instalación en modo «correo y selector». Ver UAT-ENT-069.
 - **Pasos:**
   1. Como Luis, abrir Proyectos en A y anotar los proyectos.
   2. Cambiar a B con el selector y mirar Proyectos.
@@ -934,7 +934,7 @@ Total: 158 casos.
 - **Pasos:**
   1. Con la clave: `curl -s -H "X-API-Key: <clave>" $BASE/api/v1/projects` (debe ver A) y con otra ruta de B.
   2. Pedir elegir empresa con la clave: `curl -s -i -H "X-API-Key: <clave>" -H "$ORIGEN" -H "Content-Type: application/json" -d '{"organization_id":"<ID_B>","motivo":"prueba"}' $BASE/api/v1/plataforma/acceso-empresa`.
-  3. «Entrar como» `empleado.b` desde Organizaciones con un motivo y comprobar que solo se ve la empresa B.
+  3. «Entrar como» `empleado.b` desde «Empresas de la plataforma» con un motivo y comprobar que solo se ve la empresa B.
 - **Esperado:**
   - La clave solo trabaja en la empresa en la que se creó; en las demás 409 o sin datos.
   - La elección de empresa con una clave de API responde 409 `acceso_superadmin_sin_sesion`.
@@ -1417,7 +1417,7 @@ Total: 158 casos.
   3. Escribir un motivo y unos «Minutos» superiores al máximo permitido; pulsar «Pedir».
   4. Poner un motivo válido y un tiempo permitido; pulsar «Pedir».
 - **Esperado:**
-  - La lista de capacidades se muestra con su código y descripción, sin ids técnicos.
+  - La lista de permisos se muestra por su nombre (qué deja hacer), sin códigos técnicos; en la tabla, igual.
   - Sin motivo o con minutos fuera del máximo, se rechaza con un mensaje claro.
   - La petición válida aparece como pendiente con su código `ELV-nnnn` y el aviso «Elevación … pedida: espera la aprobación».
   - Se avisa en la aplicación a quien puede aprobar.
@@ -1859,10 +1859,10 @@ Total: 158 casos.
 - **Precondición:** Superadmin con la empresa de la demo elegida. Un ticket cerrado de la demo anotado por su número.
 - **Pasos:**
   1. En la sección de bloqueos legales pulsar crear.
-  2. Elegir el tipo («Tickets»), el campo por el que se bloquea (por ejemplo el número del ticket o el proyecto), el valor y una referencia de caso («caso» obligatorio).
+  2. Elegir el tipo («Tickets»), el campo por el que se bloquea (por ejemplo el solicitante o el proyecto), elegir a quién o qué por su nombre en la lista y una referencia de caso («caso» obligatorio).
   3. Guardar y revisar la lista.
 - **Esperado:**
-  - El bloqueo aparece activo con su referencia de caso, el tipo con nombre legible y los campos por nombre («Conversación», «Proyecto»…), nunca por columna técnica.
+  - El bloqueo aparece activo con su referencia de caso, el tipo y el campo con nombre legible («Conversación», «Proyecto»…) y lo bloqueado por su nombre, nunca por columna técnica ni identificador.
   - Queda en la auditoría con quién lo creó.
   - La API rechaza crear un bloqueo sin referencia de caso o sobre un campo no permitido para ese tipo.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -1914,7 +1914,7 @@ Total: 158 casos.
 - **Pasos:**
   1. En la lista de tipos de la pestaña Retención, comprobar que el registro de auditoría no aparece como tipo con retención.
   2. Aplicar la retención con todas las políticas activas.
-  3. En Organizaciones pulsar «Dar de baja» sobre la empresa B (con motivo), mirar el estado de cuarentena y volver a pulsar «Deshacer baja».
+  3. En «Empresas de la plataforma» pulsar «Dar de baja» sobre la empresa B (con motivo), mirar el estado de cuarentena y volver a pulsar «Deshacer baja».
 - **Esperado:**
   - La auditoría no se borra por retención y sigue verificándose tras aplicarla.
   - La baja de empresa suspende la empresa y avisa de la fecha de borrado definitivo («Baja: se borra el {fecha}»); solo la purga tras la cuarentena borra la auditoría de esa empresa y deshacer la baja la conserva.
@@ -1987,7 +1987,7 @@ Total: 158 casos.
 - **Esperado:**
   - Los cuatro niveles están siempre; se puede renombrar, colorear y marcarlos, pero no cambiar su base ni apagarlos.
   - «Restablecer» borra la personalización.
-  - El nivel propio se crea (clave en minúsculas de 2 a 20 caracteres) con su base D6; claves inválidas se rechazan.
+  - El nivel propio se crea (clave en minúsculas de 2 a 20 caracteres) con su nivel básico; claves inválidas se rechazan.
   - En pantalla se ve el nombre del nivel, nunca la clave sola.
   - Quedan `CREATE`, `UPDATE` y `DELETE` en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:

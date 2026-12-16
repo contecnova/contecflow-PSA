@@ -1,14 +1,15 @@
 // Marco del portal de cliente (navegacion lateral, cabecera y avisos). 23-11-2026: troceado de PortalUI sin cambio de comportamiento.
 import { useEffect, useState } from 'react'
 import type { CSSProperties, ComponentType, ReactNode } from 'react'
-import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Receipt, Headphones, MessageSquare, Settings, LogOut, Bell, Menu, Plus, Sparkles, PanelLeftClose, ClipboardCheck, Trophy, FileSignature, ThumbsUp, Activity, Bot, GanttChart, UserCog, Plug, ShieldCheck } from 'lucide-react'
+import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Receipt, Headphones, MessageSquare, Settings, LogOut, Bell, Menu, Plus, Sparkles, PanelLeftClose, ClipboardCheck, Trophy, FileSignature, ThumbsUp, Activity, Bot, GanttChart, UserCog, Plug, ShieldCheck, CircleHelp } from 'lucide-react'
 import { useClientAuth, useLang } from './portalClientContext'
 import PortalQuickCreateMenu from './PortalQuickCreateMenu'
 import CampanaDelPortal from './CampanaDelPortal'
 // PENDIENTE 76, bloques 5-7: alertas (y su banner), mi formación, documentación viva y reuniones.
 import { BookOpenText, CalendarClock, GraduationCap, ShieldAlert } from 'lucide-react'
 import { BannerDeAlertas } from './BannerDeAlertas'
-import { Buscador, Contador, Pulsable } from '../../components/ui'
+import { Buscador, Contador, EnlaceBoton, Pulsable } from '../../components/ui'
+import { paginaDelPortal } from '../../manual/indice'
 
 // ── Section configuration (grouped like the backoffice) ──────────────────────
 export const PORTAL_NAV_GROUPS = [
@@ -24,7 +25,7 @@ export const PORTAL_NAV_GROUPS = [
     label: 'Entrega', labelKey: 'group_delivery',
     items: [
       { id: 'roadmap',  icon: Map,          labelKey: 'nav_roadmap',  fallback: 'Hoja de ruta' },
-      { id: 'uat',      icon: FlaskConical, labelKey: 'nav_uat',      fallback: 'Pruebas UAT' },
+      { id: 'uat',      icon: FlaskConical, labelKey: 'nav_uat',      fallback: 'Pruebas de aceptación' },
       { id: 'requests', icon: Lightbulb,    labelKey: 'nav_requests', fallback: 'Solicitudes' },
       { id: 'proyecto', icon: GanttChart, labelKey: 'pv.nav_proyecto', fallback: 'Proyecto en vivo' },
       { id: 'aprobaciones', icon: FileSignature, labelKey: 'pv.nav_aprobaciones', fallback: 'Aprobaciones' },
@@ -34,7 +35,7 @@ export const PORTAL_NAV_GROUPS = [
   {
     label: 'Soporte', labelKey: 'group_support',
     items: [
-      { id: 'support',  icon: Headphones,     labelKey: 'nav_support',  fallback: 'Autoservicio' },
+      { id: 'support',  icon: Headphones,     labelKey: 'nav_support',  fallback: 'Soporte' },
       { id: 'messages', icon: MessageSquare,  labelKey: 'nav_messages', fallback: 'Mensajes' },
       { id: 'estado', icon: Activity, labelKey: 'pv.nav_estado', fallback: 'Estado del servicio' },
       { id: 'asistente_cuenta', icon: Bot, labelKey: 'pv.nav_asistente', fallback: 'Pregunta a tu cuenta' },
@@ -260,6 +261,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
             >
               <Plus size={16} />
             </Pulsable>
+            <EnlaceBoton variant="secondary" icon={<CircleHelp />} externo href={`/portal/ayuda/${paginaDelPortal(section) ?? ''}`} title={t('ayuda.abrir_titulo')}>{t('ayuda.abrir')}</EnlaceBoton>
             {/* Campana de avisos del cliente (16-11-2026): contador y panel. */}
             <CampanaDelPortal onSection={onSection} enVivo={avisosEnVivo} />
             <div className="portui-row-32">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>

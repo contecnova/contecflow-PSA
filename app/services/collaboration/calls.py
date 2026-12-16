@@ -115,8 +115,11 @@ def start_call(db: Session, user, *, conversation_id: str, kind: str) -> Collabo
         payload={"conversation_id": conversation_id, "kind": kind},
     )
     db.commit()
+    from app.services.collaboration import aviso_de_llamada
+    con_clientes = portal_chat.conversacion_con_clientes(db, conversation_id)
+    aviso_de_llamada.anunciar(db, user, call, con_tarjeta=not con_clientes)
     # El cliente del portal se entera al momento (su aviso de llamada entrante).
-    if portal_chat.conversacion_con_clientes(db, conversation_id):
+    if con_clientes:
         portal_chat._publicar(conversation_id, "call.started", None, {"call_id": call.id, "kind": kind})
     return call
 
@@ -136,6 +139,8 @@ def join_call(db: Session, user, call_id: str) -> CollaborationCall:
 
     call = _llamada_de_la_org(db, call_id, org)
     assert_conversation_access(db, user, call.conversation_id)
+    if call.status == "ended":
+        raise error(409, "portal_llamada_terminada")
 
     ya_estaba = (
         db.query(CollaborationCallParticipant)
@@ -205,6 +210,8 @@ def end_call(db: Session, user, call_id: str) -> bool:
         payload={"duration_seconds": call.duration_seconds},
     )
     db.commit()
+    from app.services.collaboration import aviso_de_llamada
+    aviso_de_llamada.dar_por_terminada(db, call)
     return True
 
 

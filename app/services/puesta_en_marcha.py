@@ -70,7 +70,7 @@ def lista(db: Session, org: str) -> dict:
                {"policies": _contar(db, SLAPolicy, org, SLAPolicy.is_active.is_(True))}, "/settings/sd?sub=sla"),
         _punto("sso", sso >= 1, {"active_sso": sso}, "/settings/enterprise?tab=sso", necesario=False),
         _punto("mfa", bool(getattr(empresa, "require_mfa", False)),
-               {"require_mfa": bool(getattr(empresa, "require_mfa", False))}, None, necesario=False),
+               {"require_mfa": bool(getattr(empresa, "require_mfa", False))}, "/settings/seguridad-cuentas", necesario=False),
         _punto("branding", _contar(db, OrgBranding, org) >= 1, {"configured": _contar(db, OrgBranding, org) >= 1},
                "/settings/branding", necesario=False),
         _punto("ai_budget", tope > 0, {"daily_budget_usd": tope}, "/settings/runtime-flags", necesario=False),

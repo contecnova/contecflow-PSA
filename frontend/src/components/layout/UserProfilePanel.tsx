@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import useUserPreferences from '../../hooks/useUserPreferences'
 import { useAppLang } from '../../i18n/AppLangContext'
+import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { Bell, Languages, Palette, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react'
 import { Avatar, Button, Checkbox, IconButton, Pulsable, useErroresDeCampo, Input, cambiosGuardados, rutaDeConfiguracion } from '../ui'
 import { EVENTO_PERSONALIZAR_MENU } from './menuLateral'
@@ -187,7 +188,7 @@ export default function UserProfilePanel({ onClose }: Props) {
               {user?.full_name}
             </div>
             <div className="usprpa-box-2">
-              {user?.role} · {user?.department || traducir('userprofilepanel.sin_departamento')}
+              {etiquetaCodigo(traducir, 'rol_usuario', user?.role)} · {user?.department || traducir('userprofilepanel.sin_departamento')}
             </div>
           </div>
           <Pulsable aria-label={traducir('common.close')} onClick={onClose} className="usprpa-box-3" data-cierra-dialogo="">✕</Pulsable>

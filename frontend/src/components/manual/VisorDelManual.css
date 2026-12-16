@@ -14,7 +14,7 @@ a.ayuda__enlace, a.ayuda__resultado { text-decoration: none; }
 .ayuda__resultado strong { color: var(--accent); font-weight: 600; }
 .ayuda__resultado p { color: var(--text-2); font-size: 14px; margin-top: var(--space-1); }
 .ayuda__resumen { color: var(--text-2); font-size: 16px; margin: 0 0 var(--space-6); max-width: 780px; }
-.ayuda__pie { display: flex; justify-content: space-between; gap: var(--space-4); max-width: 780px; margin-top: var(--space-10); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.ayuda__pie { display: flex; justify-content: space-between; gap: var(--space-4); max-width: 780px; margin-top: var(--space-10); padding-top: var(--space-4); border-top: 1px solid var(--surface-4); }
 .ayuda__aviso { max-width: 780px; margin-bottom: var(--space-5); }
 
 @media (width <= 1280px) {

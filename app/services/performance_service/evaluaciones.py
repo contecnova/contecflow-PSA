@@ -3,6 +3,7 @@
 Parte de `app.services.performance_service` (auditoria 2026-11, #24): se partio por responsabilidad
 sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timezone
 import uuid as _uuid
@@ -58,7 +59,9 @@ def eligible_reviewers(db: Session, *, reviewee: User, review_type: str) -> list
 
 
 def list_cycle_reviews(db: Session, cycle_id: str,
-                       *, limit: int = 100, offset: int = 0):
+                       *, limit: int = 100, offset: int = 0, solo_de: "str | None" = None):
+    """`solo_de`: las que puede ver esa persona (evaluada, evaluadora o responsable directa de la evaluada). Se
+    acota en la consulta: filtrar la página ya leída dejaba fuera las suyas en ciclos grandes y contaba las ajenas."""
     q = (
         db.query(PerformanceReview)
         .options(joinedload(PerformanceReview.reviewee),
@@ -66,6 +69,9 @@ def list_cycle_reviews(db: Session, cycle_id: str,
         .filter(PerformanceReview.cycle_id == cycle_id)
         .order_by(PerformanceReview.created_at.desc())
     )
+    if solo_de:
+        q = q.filter(or_(PerformanceReview.reviewee_id == solo_de, PerformanceReview.reviewer_id == solo_de,
+                         PerformanceReview.reviewee.has(User.manager_id == solo_de)))
     total = q.count()
     items = q.limit(limit).offset(offset).all()
     return items, total
@@ -217,6 +223,24 @@ def serialize_reviews(reviews) -> list[dict]:
     db = object_session(reviews[0])
     datos = motor.respuestas_y_resultados(db, reviews) if db is not None else {}
     return [serialize_review(r, *(datos.get(r.id) or ({}, None))) for r in reviews]
+
+
+#: Lo que delata a quien evalúa o lo que contestó.
+_CAMPOS_RESERVADOS = ("reviewer_id", "reviewer_name", "evaluacion", "score_quality", "score_delivery",
+                      "score_teamwork", "score_leadership", "score_innovation", "score_overall",
+                      "strengths", "improvements", "goals_next", "submitted_at")
+
+
+def reservar_para_la_persona_evaluada(datos: dict, lector_id: str) -> dict:
+    """16-12-2026: cada persona abre sus evaluaciones. La de un compañero o de su equipo es anónima para ella (como
+    en el panel 360°, que la da agregada), y la que aún no se ha enviado no enseña el borrador de nadie."""
+    if datos["reviewee_id"] != lector_id or datos["reviewer_id"] == lector_id:
+        return datos
+    anonima = datos["review_type"] in ("peer", "upward")
+    if not anonima and datos["status"] == ReviewStatus.submitted:
+        return datos
+    quita = _CAMPOS_RESERVADOS if anonima else _CAMPOS_RESERVADOS[2:]
+    return {**datos, **{k: None for k in quita}, "answers": {}, "anonima": anonima}
 
 
 def serialize_review(r, respuestas: "dict | None" = None, resultado=_SIN_LEER) -> dict:

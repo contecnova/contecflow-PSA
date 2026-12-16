@@ -144,7 +144,7 @@ export default function DeliverablesPage(): JSX.Element {
     enabled: !!selectedProject,
   })
 
-  const { data: overview = [] } = useQuery({
+  const { data: overview = [], isLoading: cargandoOverview } = useQuery({
     queryKey: ['deliverables-overview'],
     queryFn: () => deliverablesApi.overviewAll().then(r => r.data),
     enabled: tab === 'overview',
@@ -266,7 +266,7 @@ export default function DeliverablesPage(): JSX.Element {
       )}
 
       {tab === 'overview' && (
-        overview.length === 0 ? (
+        cargandoOverview ? <Spinner /> : overview.length === 0 ? (
           <EmptyState icon={<Package />} title={t('deliverables.sin_entregables_en_la_vista_global')} description={t('deliverables.sin_entregables_global_desc')} />
         ) : (
           <div className="ds-card ds-card--plano u-scroll-x">

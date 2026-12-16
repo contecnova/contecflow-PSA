@@ -259,3 +259,7 @@ export function codigoDeErrorDePeriodo(e: unknown): { motivo: string; params: Re
   }
   return null
 }
+
+/** ¿El mes (1-12) es el de hoy o uno posterior? Cerrarlo ahora deja fuera los días que faltan. */
+export const mesSinTerminar = (anio: number, mes: number, hoy = new Date()): boolean =>
+  anio * 12 + mes >= hoy.getFullYear() * 12 + hoy.getMonth() + 1

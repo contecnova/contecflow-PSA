@@ -12,6 +12,7 @@
  */
 import { useState, useId, type ReactNode } from 'react'
 import { extractErr, fmtCurrency, fmtDate, localeActivo } from '../utils/helpers'
+import { mesSinTerminar } from '../utils/periodo'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { revenueRecognitionApi } from '../services/api'
@@ -25,7 +26,7 @@ import { BarChart3, BookOpen, CheckCircle2, Circle, ClipboardList, Clock, FileTe
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
-import { openConfirmGlobal, pedirTexto } from '../context/ConfirmContext'
+import { confirmar, openConfirmGlobal, pedirTexto } from '../context/ConfirmContext'
 import DateInput from '../components/ui/DateInput'
 import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -291,6 +292,12 @@ export default function RevenuePage() {
     },
     onError: e => toast.error(extractErr(e, t('revenue_page.error_cerrar_periodo'))),
   })
+  const pedirCierre = async () => {
+    const { year, month, notes } = closePeriod
+    if (mesSinTerminar(year, month) && !await confirmar({ title: t('cierre.mes_sin_terminar_titulo', { periodo: periodo(year, month) }),
+      message: t('cierre.mes_sin_terminar'), confirmLabel: t('cierre.cerrar_igualmente'), danger: true })) return
+    closePeriodMut({ year, month, notes: notes || null })
+  }
   const { mutate: reopenPeriodMut } = useMutation({
     // PENDIENTE 54 (docs/CIERRE_DE_PERIODOS.md): reabrir se pide con motivo y lo aprueba otra persona.
     mutationFn: async ({ year, month }: { year: number; month: number }) => {
@@ -652,7 +659,7 @@ export default function RevenuePage() {
             <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCloseModal(false)}>{t('revenue_page.cancelar')}</Button>
               <Button
-                onClick={() => closePeriodMut({ year: closePeriod.year, month: closePeriod.month, notes: closePeriod.notes || null })}
+                onClick={() => { void pedirCierre() }}
                 disabled={closingPeriod || closedPeriodKeys.has(`${closePeriod.year}-${closePeriod.month}`)}
               >
                 {closingPeriod ? t('revenue_page.cerrando') : t('revenue_page.cerrar_periodo')}

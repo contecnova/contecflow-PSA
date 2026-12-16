@@ -9,6 +9,7 @@ import { Badge, Button, LoadBar, Pulsable } from '../../components/ui'
 import ProjectRiskBadge from '../../components/ui/ProjectRiskBadge'
 import { Pencil, ArrowRight, ChevronDown } from 'lucide-react'
 import { EtiquetaDeCatalogo } from '../../components/catalogos/Catalogo'
+import { useAuth } from '../../context/AuthContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { alpha } from '../../constants/theme'
 import { useTono } from '../../hooks/useOrgSettings'
@@ -57,9 +58,17 @@ export function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSum
   )
 }
 
+/** El estado, solo para leer: quien no gestiona proyectos no lo cambia. */
+function EstadoDeProyecto({ estado }: { estado: string }) {
+  const traducir = useAppT()
+  const etiqueta = PROJECT_STATUSES.find(s => s.value === estado)
+  return <Badge label={estado} display={etiqueta ? traducir(etiqueta.label) : undefined} _color={undefined} />
+}
+
 export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { project: ProjectSummary; onClick: (p: ProjectSummary) => void; onStatusChange: (id: string, s: string) => void; onEdit: (p: ProjectSummary) => void }) {
   const traducir = useAppT()
   const tono = useTono()
+  const gestiona = useAuth().puede('proyectos.gestionar')
   return (
     <div className="ds-card prj-tarjeta"
     >
@@ -72,7 +81,9 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
           {project.client_name && <div className="ds-muted">{traducir('proyectos_ui.cliente_nombre', { nombre: project.client_name })}</div>}
         </Pulsable>
         <div className="prj-stack">
-          <StatusDropdown project={project} onUpdate={status => onStatusChange(project.id, status)} />
+          {gestiona
+            ? <StatusDropdown project={project} onUpdate={status => onStatusChange(project.id, status)} />
+            : <EstadoDeProyecto estado={project.status} />}
           <Badge label={project.risk_level} display={undefined} _color={undefined} />
           <ProjectRiskBadge projectId={project.id} hasData={(project.task_count ?? project.team_size ?? 1) > 0} />
         </div>
@@ -99,9 +110,11 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
           <Link to={`/projects/${project.id}`} onClick={e => e.stopPropagation()} className="prj-enlace-ver">
             {traducir('proyectos_ui.ver')} <ArrowRight size={12} />
           </Link>
-          <Button variant="secondary" size="sm" icon={<Pencil />} onClick={e => { e.stopPropagation(); onEdit(project) }}>
-            {traducir('common.edit')}
-          </Button>
+          {gestiona && (
+            <Button variant="secondary" size="sm" icon={<Pencil />} onClick={e => { e.stopPropagation(); onEdit(project) }}>
+              {traducir('common.edit')}
+            </Button>
+          )}
         </div>
       </div>
     </div>

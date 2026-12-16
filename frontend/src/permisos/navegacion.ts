@@ -40,6 +40,8 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('colaboracion.ver', [
     '/chat', '/chat/call/:callId', '/calendar', '/wiki', '/search', '/approvals',
     '/skills', '/training',
+    // 16-12-2026: cada persona interna abre SUS evaluaciones (el servidor acota); gestionar ciclos pide `evaluaciones.gestionar`.
+    '/performance-reviews',
     // M16 (23-11-2026): /reports se queda aquí a propósito: su API (`/analytics/catalogue|query`) la abre
     // cualquiera con sesión y `colaboracion.ver` (internos) dice «…informes». La pestaña de programados
     // se ve solo con `informes.programar` (ReportsPage).
@@ -80,7 +82,7 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('proyectos.panel', ['/projects-dashboard']),
   ...con('proyectos.gobierno', ['/deliverables', '/changes', '/risks', '/git', '/esign']),
   ...con('equipo.ver', ['/team-dashboard', '/resources/planning', '/alm/altas-y-bajas']),
-  ...con('recursos.ver', ['/resources', '/capacity', '/org-chart', '/okrs', '/performance-reviews']),
+  ...con('recursos.ver', ['/resources', '/capacity', '/org-chart', '/okrs']),
   ...con('recursos.prevision', ['/resource-forecast', '/resource-scheduler']),
   // M16: la API de procesos e instancias BPMN es `bpm.usar` (catálogo, bandeja) / `bpm.gestionar` (editar).
   ...con('bpm.usar', ['/bpm']),
@@ -117,7 +119,8 @@ export const RUTAS: RutaDeclarada[] = [
   ...con('alertas.ver', ['/alerts']),
   ...con('exportar.ver', ['/exports']),
   ...con('datos.plataforma', ['/data-platform', '/data-governance']),
-  ...con('ia.ver', ['/nexus-agent', '/oracle', '/automations', '/contracts-ai', '/sprint-planning']),
+  ...con('automatizacion.gestionar', ['/automations']),
+  ...con('ia.ver', ['/nexus-agent', '/oracle', '/contracts-ai', '/sprint-planning']),
   ...con('ia.asignacion', ['/semantic-engine']),
   // 01-12-2026: `/chat/admin` es una redirección (rutasAntiguas.ts) a Ajustes, que comprueba su sección.
 ]

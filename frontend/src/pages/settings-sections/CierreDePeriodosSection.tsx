@@ -12,10 +12,11 @@ import { Lock } from 'lucide-react'
 import {
   Aviso, Button, EmptyState, Input, Section, Select, Spinner, StatusBadge, Tabla, type ColumnaTabla, type StatusBadgeKind,
 } from '../../components/ui'
-import { pedirTexto } from '../../context/ConfirmContext'
+import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
+import { mesSinTerminar } from '../../utils/periodo'
 import { cierreApi, type PeriodoCerrado, type ReaperturaDePeriodo } from '../../services/api/certificar'
 
 const CLAVE = ['cierre-periodos']
@@ -44,6 +45,13 @@ export default function CierreDePeriodosSection() {
     onSuccess: () => { toast.success(t('cierre.cerrado')); recargar() },
     onError: e => toast.error(extractErr(e, t('cierre.err'))),
   })
+
+  const pedirCierre = async () => {
+    const [a, m] = mes.split('-').map(Number)
+    if (mesSinTerminar(a, m) && !await confirmar({ title: t('cierre.mes_sin_terminar_titulo', { periodo: mes }),
+      message: t('cierre.mes_sin_terminar'), confirmLabel: t('cierre.cerrar_igualmente'), danger: true })) return
+    cerrar.mutate()
+  }
 
   if (q.isLoading) return <Spinner label={t('cierre.cargando')} />
   const d = q.data
@@ -94,7 +102,7 @@ export default function CierreDePeriodosSection() {
             options={d.ambitos.map(a => ({ value: a, label: t(`cierre.ambito_${a}`) }))} />
           <Input label={t('cierre.col_periodo')} type="month" value={mes} onChange={e => setMes(e.target.value)} />
         </div>
-        <div><Button icon={<Lock />} loading={cerrar.isPending} disabled={!mes} onClick={() => cerrar.mutate()}>{t('cierre.cerrar')}</Button></div>
+        <div><Button icon={<Lock />} loading={cerrar.isPending} disabled={!mes} onClick={() => { void pedirCierre() }}>{t('cierre.cerrar')}</Button></div>
       </Section>
       <Section title={t('cierre.cerrados')}>
         {d.periodos.length === 0 ? <EmptyState compacto title={t('cierre.sin_cerrados')} />

@@ -4,6 +4,43 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 16-12-2026 — Manual completo en tres idiomas y lo que destapó escribirlo
+
+- **Manual completo** (`/ayuda`): 73 páginas en castellano, inglés y chino para trabajadores internos y externos, jefes de proyecto, RR. HH., soporte,
+  dirección y administración. Cada pantalla, cada apartado de Ajustes y cada sección del portal tiene la suya.
+- **Ayuda en el portal de clientes** (`/portal/ayuda`): botón «Ayuda» dentro del portal y en su pantalla de entrada.
+- **Llamadas del chat**: los demás participantes reciben un aviso con enlace directo y en la conversación aparece
+  «Llamada iniciada» con «Unirse», que pasa a «Llamada terminada» al colgar. Antes no se enteraban ni había cómo entrar.
+  `/meet` comprueba ahora los mismos permisos y límites que el botón. A una llamada terminada ya no se entra.
+- **Rechazar** una solicitud pide siempre el motivo, también desde la lista.
+- **Excel de gastos**: cada persona se baja los suyos (antes el botón salía y daba error); los responsables, los de todos.
+- **Informe ejecutivo del portal** retirado: se puede volver a preparar; antes se quedaba bloqueado para siempre.
+- **Demandas** cuyo flujo ya crea la propuesta de cartera, el proyecto o el cambio al aprobarse: «Ejecutar» no lo repite.
+- Casos de prueba, proyectos y «Nueva tarea» del inicio: los botones de crear, editar o cambiar el estado solo salen a
+  quien puede usarlos.
+- **Tickets en el portal**: responder a un ticket resuelto lo reabre, igual que por correo (ajuste `SD_REOPEN_ON_REPLY`),
+  y el cliente puede valorarlo en cuanto está resuelto; al valorarlo se cierra. Si falla el envío, el texto no se pierde.
+- **Evaluaciones**: cada persona de la plantilla abre las suyas. Lo que opinan sus compañeros le llega anónimo y no ve
+  borradores. **Privacidad:** antes la API le enviaba el nombre de quien opinaba.
+- **Encuesta del portal**: decía que era anónima y no lo es (se guarda con el nombre); ahora lo dice, en los 8 idiomas.
+- **Formación**: «Inscribir» a una persona en un curso desde la pantalla.
+- **Informes guardados**: «Editar» recupera periodo, filtros, nombre y color, y actualiza el mismo informe.
+- **Alertas inteligentes** con umbral desde el formulario. **Automatizaciones** se abre con su propio permiso.
+- **Cerrar un mes que no ha terminado** pide confirmación.
+- **Nunca un identificador que escribir**: persona, cliente, documento, equipo o canal se eligen por su nombre en gobierno
+  del dato, certificaciones, cuaderno, bloqueo legal, «Explicar acceso», administración del chat y «Del ticket al PR».
+  Los valores internos de tipos, flujos y campos se generan del nombre y quedan plegados en «Avanzado».
+- Cambios, problemas, incidentes mayores y artículos: los botones solo salen a quien el servidor deja usarlos.
+- **Resumen ejecutivo** sin IA: cuenta solo lo que tiene cifra; antes decía «0 proyectos» si la métrica estaba sin certificar.
+- **Automatizaciones**: las condiciones enseñan el nombre del campo y su valor; proyecto y persona se eligen de una lista.
+- **Aprobaciones**: todos los tipos con su nombre (antes «portfolio_gate»). Calendario con el título de los hitos, que salía
+  vacío. Tarjetas de cifras: el icono ya no tapa un número largo.
+- Calendario con el nombre del tipo de ausencia; gráficos de informes con el de la medida; avisos de métricas y permisos
+  con su nombre; el selector de fichero de «Pedir ausencia» es el de la aplicación, en el idioma de cada persona.
+- **Entregables**, vista global: mientras carga lo enseña; antes decía «Sin entregables» hasta que llegaban.
+- Textos: «petición de cambio» en vez de «CR»; sin siglas, variables del servidor ni códigos internos a la vista.
+- README: requisitos, instalación y resolución de problemas según el `setup` actual.
+
 ## 16-12-2026 — Manual de usuario dentro de la aplicación; horas y contratos que no se guardaban
 
 - **Ayuda** (`/ayuda`, primera fase): manual paso a paso en castellano, inglés y chino, con buscador, capturas y los

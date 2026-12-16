@@ -24,6 +24,8 @@ import { Button, Modal, PieDeModal, Spinner, Select, SelectRico, TablaSimple, Ch
 import { CampoFecha } from '../ui/SelectorDeFecha'
 import DateInput from '../ui/DateInput'
 import { UserSelect } from '../ui/EntitySelect'
+import { SelectorDeFichero } from '../documentos/comun'
+import { useAppT } from '../../i18n/AppLangContext'
 import IconoDeAusencia from './IconoDeAusencia'
 import { AvisoDeError, ErrorDeCampo, hayDeCampo } from './admin/comun'
 import { fecha, modosDeTipo, nombreDeTipo, num, textoDeTramos, tramosDe, useTa, useTipos, useTiposDeDocumento, useTurnos } from './comun'
@@ -201,6 +203,7 @@ export default function FormularioDeAusencia({ abierto, onCerrar, editar }: {
 }
 
 function Adjuntos({ docs, valor, onChange }: { docs: { id: string; nombre: string }[]; valor: Adjunto[]; onChange: (a: Adjunto[]) => void }) {
+  const t = useAppT()
   const { ta } = useTa()
   const [tipoId, setTipoId] = useState('')
   return (
@@ -210,8 +213,8 @@ function Adjuntos({ docs, valor, onChange }: { docs: { id: string; nombre: strin
         <Select suelto className="aus-campo" aria-label={ta('tipo_de_documento')} value={tipoId} onChange={e => setTipoId(e.target.value)} placeholder={ta('elige_tipo_de_documento')}>
           {docs.map(d => <option key={d.id} value={d.id}>{d.nombre}</option>)}
         </Select>
-        <input type="file" className="aus-campo" aria-label={ta('fichero')} disabled={!tipoId}
-          onChange={e => { const f = e.target.files?.[0]; if (f && tipoId) onChange([...valor, { tipoId, fichero: f }]); e.target.value = '' }} />
+        <SelectorDeFichero fichero={null} etiqueta={t('documentos.elegir_fichero')} disabled={!tipoId}
+          onFichero={f => { if (f && tipoId) onChange([...valor, { tipoId, fichero: f }]) }} />
       </div>
       {valor.length > 0 && (
         <ul className="aus-lista-simple">

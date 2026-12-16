@@ -26,7 +26,7 @@ interface CalendarEvent {
 }
 
 interface TaskItem { id: string | number; due_date?: string; title?: string; status?: string }
-interface MilestoneItem { id: string | number; due_date?: string; title?: string }
+interface MilestoneItem { id: string | number; due_date?: string; name?: string }
 interface SprintItem { id: string | number; start_date?: string; end_date?: string; name?: string }
 
 /** Tipos de evento: color (token), icono y clave i18n de la etiqueta. */
@@ -107,7 +107,7 @@ export default function CalendarPage(): JSX.Element {
     queryKey: ['cal-milestones', year, month],
     queryFn: () => projectsApi.milestones({ date_from: dateFrom, date_to: dateTo })
       .then(r => (unwrapList(r) as MilestoneItem[]).map((m): CalendarEvent => ({
-        date: m.due_date ?? '', type: 'milestone', title: m.title ?? '', id: m.id,
+        date: m.due_date ?? '', type: 'milestone', title: m.name ?? '', id: m.id,
       }))),
   })
 
@@ -130,7 +130,7 @@ export default function CalendarPage(): JSX.Element {
         if (!a.start_date) return []
         return diasDelMes(a.start_date, a.end_date || a.start_date, dateFrom, dateTo).map(date => ({
           date, type: 'absence', id: `${a.id}_${date}`,
-          title: t('calendar.absence_title', { user: a.user_name || t('calendar.team'), type: a.type || t('calendar.type_absence') }) }))
+          title: t('calendar.absence_title', { user: a.user_name || t('calendar.team'), type: a.type_label || t('calendar.type_absence') }) }))
       })),
   })
 
