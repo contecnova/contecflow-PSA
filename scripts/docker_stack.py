@@ -562,8 +562,35 @@ MIN_RAM_GB, AVISO_RAM_GB = 4, 6
 MIN_DISCO_GB, AVISO_DISCO_GB = 10, 20
 
 
+#: Paquetes de la distribución con Docker Engine y Compose v2, por gestor (los de Debian no traen Compose v2).
+PAQUETES_DE_DOCKER = {
+    "apt-get": (["apt-get", "update"], ["apt-get", "install", "-y", "docker.io", "docker-compose-v2"]),
+    "dnf": (["dnf", "install", "-y", "moby-engine", "docker-compose"],),
+    "pacman": (["pacman", "-Sy", "--noconfirm", "docker", "docker-compose"],),
+    "zypper": (["zypper", "--non-interactive", "install", "docker", "docker-compose"],),
+    "apk": (["apk", "add", "--no-cache", "docker", "docker-cli-compose"],),
+}
+
+
+def _instalar_docker_en_linux() -> bool:
+    """Con el gestor de paquetes del sistema y sudo (como winget en Windows). False si no se puede."""
+    gestor = next((g for g in PAQUETES_DE_DOCKER if shutil.which(g)), None)
+    sudo = [] if os.geteuid() == 0 else ["sudo"]
+    if not gestor or (sudo and not shutil.which("sudo")):
+        return False
+    info(f"Docker no está instalado. Instalándolo con {gestor} (pedirá tu contraseña)...")
+    for orden in PAQUETES_DE_DOCKER[gestor]:
+        if subprocess.run([*sudo, *orden]).returncode != 0:
+            return False
+    if shutil.which("systemctl"):
+        subprocess.run([*sudo, "systemctl", "enable", "--now", "docker"], capture_output=True)
+    if sudo:
+        subprocess.run([*sudo, "usermod", "-aG", "docker", os.environ.get("USER", "")], capture_output=True)
+    return bool(shutil.which("docker"))
+
+
 def _instalar_docker() -> None:
-    """Docker no está: en Windows se instala con winget (pide permisos); en el resto se explica."""
+    """Docker no está: se instala (winget, Homebrew o el gestor de la distribución); si no se puede, se explica."""
     sistema = platform.system()
     if sistema == "Windows" and shutil.which("winget"):
         info("Docker Desktop no está instalado. Instalándolo con winget (Windows pedirá permisos)...")
@@ -575,9 +602,19 @@ def _instalar_docker() -> None:
         else:
             fallo("winget no pudo instalar Docker Desktop: "
                   "https://docs.docker.com/desktop/setup/install/windows-install/")
+    elif sistema == "Darwin" and shutil.which("brew"):
+        info("Docker Desktop no está instalado. Instalándolo con Homebrew (macOS puede pedir tu contraseña)...")
+        if subprocess.run(["brew", "install", "--cask", "docker"]).returncode == 0:
+            ok("Docker Desktop instalado. Ábrelo una vez para aceptar sus condiciones y repite este comando.")
+        else:
+            fallo("Homebrew no pudo instalar Docker Desktop: "
+                  "https://docs.docker.com/desktop/setup/install/mac-install/")
     elif sistema == "Darwin":
-        fallo("Instala Docker Desktop: `brew install --cask docker` o "
-              "https://docs.docker.com/desktop/setup/install/mac-install/")
+        fallo("Instala Docker Desktop: https://docs.docker.com/desktop/setup/install/mac-install/ "
+              "(o Homebrew, https://brew.sh, y repite: este comando lo instalará).")
+    elif sistema == "Linux" and _instalar_docker_en_linux():
+        ok("Docker instalado. Cierra la sesión y vuelve a entrar (tu usuario ya está en el grupo docker) y repite "
+           "este comando.")
     else:
         fallo("Instala Docker Engine y el plugin compose: https://docs.docker.com/engine/install/ "
               "(y añade tu usuario al grupo docker).")

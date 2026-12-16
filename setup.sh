@@ -511,7 +511,10 @@ matar_grupo() {
 
 kill_port() {
   if check_command lsof; then
-    lsof -ti:"$1" -sTCP:LISTEN 2>/dev/null | xargs -r kill -9 2>/dev/null || true
+    local pids
+    pids=$(lsof -ti:"$1" -sTCP:LISTEN 2>/dev/null || true)
+    # Sin `xargs -r`: el xargs de macOS antiguo no lo admite.
+    [ -z "$pids" ] || kill -9 $pids 2>/dev/null || true
   elif check_command fuser; then
     fuser -k -n tcp "$1" >/dev/null 2>&1 || true
   fi

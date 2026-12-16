@@ -298,7 +298,7 @@ REM Pruebas de intrusion automaticas (PENDIENTE 54): ZAP y nuclei en Docker.
 :docker_intrusion
 call :docker_stack_python
 if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\pruebas_intrusion.py" %ARG%
+"!DS_PY!" "%SCRIPT_DIR%\scripts\pruebas_intrusion.py" %2 %3 %4 %5 %6
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 
@@ -315,7 +315,7 @@ REM Prueba de recuperacion ante desastres (PENDIENTE 54): entorno desechable, mi
 :docker_dr
 call :docker_stack_python
 if errorlevel 1 goto :error
-"!DS_PY!" "%SCRIPT_DIR%\scripts\prueba_recuperacion.py" %ARG%
+"!DS_PY!" "%SCRIPT_DIR%\scripts\prueba_recuperacion.py" %2 %3 %4 %5 %6
 set "DS_RC=!errorlevel!"
 endlocal & exit /b %DS_RC%
 
