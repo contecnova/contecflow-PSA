@@ -24,7 +24,7 @@ class WikiPageVisibilityIn(BaseModel):
 
 class WikiTareaIn(BaseModel):
     bloque: int = Field(..., ge=0, description="Posición de la casilla dentro de la página")
-    texto: str = Field(default="", description="Texto que la persona tenía delante: si ya no es ese, no se marca")
+    texto: TextoLargo = Field(default="", description="Texto que la persona tenía delante: si ya no es ese, no se marca")
     hecha: bool = Field(..., description="Casilla marcada o sin marcar")
 
 class WikiTemplateIn(BaseModel):

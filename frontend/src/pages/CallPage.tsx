@@ -98,7 +98,6 @@ export default function CallPage(): JSX.Element {
       .catch((e: unknown) => { if (vivo) setErrorDeCredenciales(extractErr(e, t('call.error_unirse'))) })
     return () => { vivo = false }
   }, [callId, creds.token, t])
-  const livekitRoom = creds.room ?? null
   const livekitUrl = creds.url ?? null
   const livekitToken = creds.token ?? null
   // El tipo (vídeo/voz) sí puede venir en la URL: no es una credencial.
@@ -397,10 +396,7 @@ export default function CallPage(): JSX.Element {
   return (
     <div className="call">
       <header className="call-header">
-        <div>
-          <h1 className="call-title">{t('call.meeting_title')}</h1>
-          <div className="call-room">{t('call.room_label')} {livekitRoom?.slice(-12)}{isLiveKitReal ? ' · LiveKit' : ' · dev'}</div>
-        </div>
+        <h1 className="call-title">{t('call.meeting_title')}</h1>
         <div className="call-status">
           <QualityBadge q={networkQuality} fallback={autoFallback} t={t} />
           <span aria-label={t('call.duracion')}>{fmtDuration(duration)}</span>

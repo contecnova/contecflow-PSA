@@ -13,6 +13,7 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 | Asignación por IA (`/semantic-engine`) y su configuración | UAT-IA-035 a UAT-IA-046 |
 | Automatizaciones (`/automations`) | UAT-IA-047 a UAT-IA-061 |
 | BPM — Procesos de negocio (`/bpm`) | UAT-IA-062 a UAT-IA-079 |
+| Contratos IA (`/contracts-ai`) | UAT-IA-080 a UAT-IA-081 |
 
 ## Proveedores y modelos de IA
 
@@ -789,7 +790,7 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-068 · Iniciar una instancia con variables
-- **Ruta:** `/bpm` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Ruta:** `/bpm` · **Rol:** pm (ana.torres) · **Tipo:** funcional
 - **Precondición:** proceso ejecutable publicado con una compuerta que lee la variable `importe`.
 - **Pasos:**
   1. Abrir el proceso, ir a «Ejecución» e «Iniciar».
@@ -797,7 +798,7 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
   3. Confirmar.
 - **Esperado:**
   - Aviso «Instancia iniciada» y la instancia aparece en «Instancias» en estado «En curso», con «Proceso», «Paso» y «Cuándo».
-  - La compuerta toma el camino acorde con el importe.
+  - La compuerta toma el camino acorde con el importe. Quien solo usa procesos (`luis.vega`) no puede iniciarla.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-IA-069 · Completar un paso desde «Mi bandeja»
@@ -912,4 +913,30 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
   1. Cambiar a inglés y chino y abrir BPM cada vez.
 - **Esperado:**
   - Categorías, estados, tipos de paso y acciones salen traducidos; los problemas de validación del diagrama también.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Contratos IA
+
+### UAT-IA-080 · Analizar un contrato con IA
+- **Ruta:** `/contracts-ai` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Proveedor de IA configurado y un contrato en PDF con texto.
+- **Pasos:**
+  1. Con «Pegar texto», elegir «Proyecto (opcional)», pegar el contrato y pulsar «Analizar con IA».
+  2. Con «Subir PDF», elegir el PDF y analizarlo.
+  3. Abrir cada análisis de la lista de recientes.
+- **Esperado:**
+  - «Contrato analizado correctamente» o «PDF analizado correctamente» y el análisis aparece en la lista.
+  - La ficha muestra resumen del alcance, riesgo, valor total, alertas de desviación y las cláusulas con su impacto, vencimiento y «Ver cita textual»; la cita está en el contrato.
+  - Ningún identificador en pantalla. El proveedor es el configurado por la empresa.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-IA-081 · Contratos IA: entradas que no valen y sin proveedor
+- **Ruta:** `/contracts-ai` · **Rol:** pm (ana.torres) · **Tipo:** negativo
+- **Precondición:** Un PDF escaneado sin texto, otro de más de 10 MB y la IA sin configurar.
+- **Pasos:**
+  1. Intentar analizar un texto demasiado corto.
+  2. Subir el PDF sin texto y el de más de 10 MB.
+  3. Repetir un análisis válido sin proveedor de IA.
+- **Esperado:**
+  - El botón está apagado con texto insuficiente; los PDF se rechazan diciendo por qué; sin proveedor se explica que falta configurarlo. No queda ningún análisis a medias.
 - **Resultado:** ☐ OK ☐ KO — notas:

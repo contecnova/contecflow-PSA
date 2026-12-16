@@ -409,6 +409,9 @@ Qué se hizo:
   `python -m app.services.resumen_de_imputaciones actualizar|reconstruir [--empresa ID]`: `setup` lo lanza tras sembrar
   la demo y el servicio `migrate` tras migrar (si falla, avisa y sigue); `reconstruir` rehace todo (×10: ~40 s;
   ×1: 7 s).
+- **Comprobación** (15-12-2026): antes de fiarse de la frontera guardada, `actualizar` compara en SQL las imputaciones
+  anteriores a ella con los meses y con el acumulado (`descuadre`: número, horas y coste); si no cuadra, rehace la
+  empresa entera y lo deja en el log. La demo creaba fronteras inventadas (relleno genérico; tablas ahora en `EXENTAS`).
 - **Tipo del coste** (migración `375_dinero_exacto_en_el_resumen_de_imputaciones`, 14-12-2026): `coste` y
   `coste_convertido` en `NUMERIC(18, 6)` (`Rate`), no `Float`. No `NUMERIC(18, 2)`: medido con el volcado de la demo
   (×1, 366 proyectos de la empresa principal), con 2 decimales 15 proyectos quedaban hasta 0,03 € lejos de la cifra en
@@ -674,3 +677,22 @@ experiencia (saltar a la página N, el total). Con el archivo, el `OFFSET` de es
 historial de predicciones, opciones de formularios dinámicos ×2, cola de revisión semántica, auditoría de ajustes,
 alias `limit` de `/tasks`); ahora 0. Vigilante estático `tests/test_listas_con_tope.py` (AST de `app/api`, con la
 excepción de `/portal/conocimiento/preguntas`, que pagina sin parámetro de tamaño).
+
+### Listas con una consulta por fila (PENDIENTE 80, 15-12-2026)
+
+Encontradas en el log de la API de la demo (aviso de «N consultas en una petición») y medidas con la base de la demo en
+solo lectura, el código de antes contra el nuevo, comparando la respuesta entera:
+
+| Cálculo | Antes | Ahora | Cómo |
+|---|---:|---:|---|
+| Valor ganado de la cartera (`/projects/evm/portfolio`) | 2.523 consultas, 30 s | 21, 2,2 s | `precargar` + `costes_en_bloque`; las tareas, sin sus imputaciones ni comentarios |
+| Riesgo de proyectos (`/risk-scores`, alertas y BI), sin la previsión | 709, 3,7 s | 11, 1,1 s | `datos_de_riesgo` y `riesgo_de_proyecto.calcular_en_bloque` |
+| Rendimiento por agente (`/sd/metrics/agent-performance`) | 196, 1,3 s | 1, 19 ms | una consulta con las columnas que se usan |
+| Bandeja de procesos (`/bpmn-instances/inbox`, 162 pasos) | 103, 0,7 s | 7, 0,15 s | `_Grafos.precargar` |
+| Evolución del margen (12 meses, 55.000 imputaciones) | 78, 8,3 s | 22, 2,9 s | `alm_costes.Recursos` una vez para todos los meses; tarifa por perfil y día, no por imputación |
+
+Tiempos en la máquina de desarrollo con la API fuera de Docker: valen para comparar entre sí, no como objetivo. Las
+respuestas son idénticas, salvo el valor ganado de un proyecto: la lista usa el resumen de imputaciones, que en esa base
+estaba incompleto (ver «Comprobación» arriba). El margen sigue por encima de 300 ms: recorre en Python cada imputación
+del periodo (tarifa y tipo de cambio del día). Pruebas: `tests/test_listas_sin_consultas_por_fila.py` y
+`test_la_evolucion_no_crece_con_el_numero_de_meses`.

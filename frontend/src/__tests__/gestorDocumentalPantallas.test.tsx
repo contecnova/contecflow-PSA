@@ -181,7 +181,7 @@ describe('un solo explorador en todas partes', () => {
   })
   it('la página es PageShell + PageHeader y usa el explorador, la papelera y el panel de preguntas', () => {
     const s = leer('pages/DocumentsPage.tsx')
-    expect(s).toMatch(/<PageShell>/)
+    expect(s).toMatch(/<PageShell\b/)
     expect(s).toMatch(/<PageHeader\b/)
     for (const c of ['ExploradorDeDocumentos', 'PapeleraDeDocumentos', 'PreguntarALosDocumentos']) expect(s).toContain(`<${c}`)
   })

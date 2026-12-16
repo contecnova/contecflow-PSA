@@ -154,6 +154,13 @@ class SemFeedback(Base):
     created_at      = Column(DateTime(timezone=True), server_default=func.now())
 
 
+def _modelo_de_partida() -> str:
+    """El del ajuste `SEMANTIC_EMBEDDINGS_BACKEND` (15-12-2026): con el transformer fijo, la primera asignación de
+    cada empresa cargaba torch dentro de la API (95 s con la API parada, medido)."""
+    transformer = (settings.SEMANTIC_EMBEDDINGS_BACKEND or "").strip().lower() == "transformer"
+    return settings.EMBEDDING_MODEL_NAME if transformer else "tfidf"
+
+
 class SemConfig(Base):
     """Configuración del motor semántico por organización."""
     __tablename__ = "sem_config"
@@ -178,7 +185,7 @@ class SemConfig(Base):
     auto_assign_tickets = Column(Boolean, default=False)  # si True, asigna sin confirmación
     auto_assign_tasks   = Column(Boolean, default=False)
     # Modelo local
-    local_model_name    = Column(String(200), default=lambda: settings.EMBEDDING_MODEL_NAME)
+    local_model_name    = Column(String(200), default=_modelo_de_partida)
     # Actualizado
     updated_at  = Column(DateTime(timezone=True), onupdate=func.now())
     created_at  = Column(DateTime(timezone=True), server_default=func.now())

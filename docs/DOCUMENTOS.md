@@ -62,7 +62,8 @@ Decisiones de diseño (con motivo):
   permiso de carpeta: el autor es administrador de su documento). Con carpeta, hay que poder **editarla**.
 - Sin tipo: el por defecto de la carpeta (si la categoría es la de por defecto, «otro») o el de su categoría.
 - Crear carpeta: `documentos.gestionar` o ser editor de la carpeta padre. Cambiarla (nombre, tipo por defecto,
-  clasificación, retención, herencia): administrador de la carpeta o `documentos.administrar`. Mover una rama:
+  clasificación, retención, herencia): administrador de la carpeta o `documentos.administrar`. Quien corta la
+  herencia y se quedaría fuera recibe su concesión de administración (auditada). Mover una rama:
   administrar la carpeta y editar el destino; se reescribe la `ruta` de toda la rama. Nombres únicos entre hermanas
   (409 `carpeta_nombre_repetido`).
 - Árbol visible (`GET /documents/carpetas`): las carpetas que puedo leer, las que llevan a un documento que puedo

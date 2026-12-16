@@ -3,6 +3,7 @@ rate_card_service.py — Service layer for Rate Cards (RateTable / RateEntry / R
 """
 import uuid
 from datetime import date
+from types import SimpleNamespace
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -428,6 +429,8 @@ class TarifasPrecargadas:
             q = q.filter(RateTable.organization_id.in_(orgs))
         self._tablas = q.all() if orgs else []
         self._cache: dict = {}
+        self._de_tablas: dict = {}
+        self._por_perfil: dict = {}
 
     def hay_tarifas(self, org_id) -> bool:
         """Como `profitability_service._hay_tarifas`: alguna tabla activa de esa empresa."""
@@ -439,10 +442,28 @@ class TarifasPrecargadas:
                 r = _elegir_excepcion(self._exc.get((columna, ambito_id, perfil), ()), columna, perfil, hoy)
                 if r:
                     return r
-        org = project.organization_id
-        tablas = [t for t in self._tablas if org is None or t.organization_id == org]
-        return (_elegir_en_tablas(tablas, perfil, getattr(project, "client_id", None), project.id, hoy)
-                or {"billing_rate": None, "source": "not_found", "role_label": perfil})
+        return self._en_tablas(perfil, project, hoy)
+
+    def _en_tablas(self, perfil: str, project, hoy: str) -> dict:
+        """Lo que dicen las tablas no depende del proyecto, solo de su empresa y de si tiene cliente: se busca una vez
+        por perfil y día (15-12-2026: 27.179 búsquedas al abrir la rentabilidad de un año)."""
+        org, cliente = project.organization_id, getattr(project, "client_id", None)
+        clave = (org, bool(cliente), perfil, hoy)
+        if clave not in self._de_tablas:
+            self._de_tablas[clave] = (_elegir_en_tablas(self._tablas_del_perfil(org, perfil), perfil, cliente,
+                                                        project.id, hoy)
+                                      or {"billing_rate": None, "source": "not_found", "role_label": perfil})
+        return self._de_tablas[clave]
+
+    def _tablas_del_perfil(self, org, perfil: str) -> list:
+        """Las tablas de la empresa con solo las entradas activas de ese perfil (las demás no pueden elegirse)."""
+        clave = (org, perfil.lower())
+        if clave not in self._por_perfil:
+            self._por_perfil[clave] = [
+                SimpleNamespace(id=t.id, name=t.name, applies_to=t.applies_to, is_default=t.is_default, entries=entradas)
+                for t in self._tablas if org is None or t.organization_id == org
+                if (entradas := [e for e in (t.entries or []) if e.is_active and e.label.lower() == clave[1]])]
+        return self._por_perfil[clave]
 
     def tarifa(self, usuario, project, fecha) -> float:
         perfil = (getattr(usuario, "job_title", None) or "").strip()

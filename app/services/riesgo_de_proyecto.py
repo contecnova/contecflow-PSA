@@ -38,14 +38,25 @@ def peor(*niveles: Optional[str]) -> Optional[str]:
     return max(validos, key=ORDEN.index) if validos else None
 
 
-def _prevision(db: Session, proyecto) -> Optional[dict]:
-    """El componente de previsión (None si el proyecto no tiene datos para preverlo)."""
+def _previsiones(db: Session, proyectos: list) -> dict:
+    """``{project_id: componente de previsión o None}``, con una llamada al modelo por empresa."""
     from app.services import ml_trainer
-    try:
-        r = ml_trainer.predict_project(db, proyecto.id, proyecto.organization_id, is_superadmin=True)
-    except Exception:  # noqa: BLE001 - sin previsión el riesgo sigue teniendo su estado actual
-        logger.warning("riesgo de proyecto: sin previsión para %s", proyecto.id, exc_info=True)
-        return None
+    por_empresa: dict = {}
+    for p in proyectos:
+        por_empresa.setdefault(p.organization_id, []).append(p.id)
+    salida: dict = {}
+    for org, ids in por_empresa.items():
+        try:
+            crudas = ml_trainer.predict_projects(db, ids, org, is_superadmin=True)
+        except Exception:  # noqa: BLE001 - sin previsión el riesgo sigue teniendo su estado actual
+            logger.warning("riesgo de proyecto: sin previsión para %s proyectos", len(ids), exc_info=True)
+            crudas = {}
+        salida.update({pid: _prevision(crudas.get(pid) or {}) for pid in ids})
+    return salida
+
+
+def _prevision(r: dict) -> Optional[dict]:
+    """El componente de previsión (None si el proyecto no tiene datos para preverlo)."""
     if r.get("error") or not r.get("risk_level"):
         return None
     return {
@@ -61,9 +72,19 @@ def _prevision(db: Session, proyecto) -> Optional[dict]:
 
 def calcular(db: Session, proyecto) -> dict:
     """Calcula los dos componentes y el semáforo único (no guarda)."""
-    from app.services.cab_service.riesgo import compute_risk_score
-    actual = compute_risk_score(db, proyecto)
-    prevision = _prevision(db, proyecto)
+    return calcular_en_bloque(db, [proyecto])[proyecto.id]
+
+
+def calcular_en_bloque(db: Session, proyectos: list) -> dict:
+    """``{project_id: los dos componentes y el semáforo}`` con un número fijo de consultas (no guarda)."""
+    from app.services.cab_service.riesgo import compute_risk_score, datos_de_riesgo
+    if not proyectos:
+        return {}
+    datos, previsiones = datos_de_riesgo(db, proyectos), _previsiones(db, proyectos)
+    return {p.id: _componer(compute_risk_score(db, p, datos), previsiones.get(p.id)) for p in proyectos}
+
+
+def _componer(actual: dict, prevision: Optional[dict]) -> dict:
     return {
         **actual,
         "estado_actual": {k: actual.get(k) for k in ("overall_score", "level", "schedule_risk", "budget_risk",
@@ -144,23 +165,47 @@ def vigente(db: Session, proyecto, *, refrescar: bool = False, confirmar: bool =
     return {**datos, "computed_at": datetime.now(timezone.utc).isoformat()[:16], "cached": False}
 
 
-def vigentes(db: Session, proyectos: list) -> dict:
+def vigentes(db: Session, proyectos: list, *, refrescar: bool = False, confirmar: bool = True) -> dict:
     """``{project_id: riesgo}`` de varios proyectos, igual que `vigente` uno a uno pero leyendo las filas recientes
-    en una consulta (PENDIENTE 79: la cartera hacía una por proyecto). Los que no tienen fila fresca se recalculan
-    con `vigente` (lo mismo que antes)."""
+    en una consulta (PENDIENTE 79: la cartera hacía una por proyecto) y recalculando juntos los que no tienen fila
+    fresca (15-12-2026; antes, uno a uno). Si el cálculo conjunto falla, uno a uno: el valor del que no se pueda
+    calcular es su excepción y quien llama decide."""
     from app.services.cab_service.riesgo import _ajustes_de_riesgo
     previas = ultimas(db, [p.id for p in proyectos])
     minutos: dict = {}
-    salida = {}
+    salida, caducados = {}, []
     for p in proyectos:
         if p.organization_id not in minutos:
             minutos[p.organization_id] = _ajustes_de_riesgo(db, p.organization_id).RISK_CACHE_MINUTES
         previa = previas.get(p.id)
-        if fresca(previa, minutos[p.organization_id]) and previa.nivel:
+        if not refrescar and fresca(previa, minutos[p.organization_id]) and previa.nivel:
             salida[p.id] = de_fila(previa)
-            continue
+        else:
+            caducados.append(p)
+    salida.update(_recalcular(db, caducados, confirmar))
+    return salida
+
+
+def _recalcular(db: Session, proyectos: list, confirmar: bool) -> dict:
+    """``{project_id: riesgo nuevo}``, guardado."""
+    try:
+        nuevos = calcular_en_bloque(db, proyectos)
+    except Exception:  # noqa: BLE001 - un proyecto con datos malos no deja a los demás sin riesgo
+        logger.warning("riesgo de proyecto: el cálculo conjunto falló; se calcula uno a uno", exc_info=True)
+        return _uno_a_uno(db, proyectos, confirmar)
+    ahora = datetime.now(timezone.utc).isoformat()[:16]
+    for p in proyectos:
+        guardar(db, p, nuevos[p.id])
+    if confirmar and proyectos:
+        db.commit()
+    return {pid: {**datos, "computed_at": ahora, "cached": False} for pid, datos in nuevos.items()}
+
+
+def _uno_a_uno(db: Session, proyectos: list, confirmar: bool) -> dict:
+    salida: dict = {}
+    for p in proyectos:
         try:
-            salida[p.id] = vigente(db, p)
+            salida[p.id] = vigente(db, p, refrescar=True, confirmar=confirmar)
         except Exception as e:  # noqa: BLE001 - quien llama decide (la cartera cuenta el proyecto sin datos)
             logger.debug("riesgo de proyecto: sin cálculo para %s", p.id, exc_info=True)
             salida[p.id] = e

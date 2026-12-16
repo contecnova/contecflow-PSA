@@ -54,9 +54,8 @@ def registrar(db: Session, req, actor: Actor, decision: str, *, desde: Optional[
     # M92 (auditoría 22-11-2026): el expediente se bloquea hasta el commit antes
     # de leer la última transición: dos decisiones a la vez ya no encadenan las
     # dos sobre el mismo `prev_hash` (cadena bifurcada).
-    from app.db.session import is_postgres
-    if is_postgres():
-        db.refresh(req, with_for_update=True)
+    from app.db.bloqueo_de_fila import bloquear_fila
+    bloquear_fila(db, req)
     ultima = db.query(DemandTransition).filter(DemandTransition.request_id == req.id) \
         .order_by(DemandTransition.seq.desc()).first()
     seq = (ultima.seq + 1) if ultima else 1

@@ -440,13 +440,8 @@ def run_agent(
     # Create execution record immediately and return; worker runs the loop async
     execution = agent_execution_service.create_agent_execution(db, current_user.id, payload.instruction)
 
-    from app.worker import run_agent_task
-    run_agent_task.delay(
-        execution.id,
-        payload.instruction,
-        str(current_user.id),
-        payload.auto_approve,
-    )
+    from app.services.ai_chat.agente_en_segundo_plano import encolar_ejecucion
+    encolar_ejecucion(db, execution, payload.instruction, current_user.id, payload.auto_approve)
 
     return APIResponse.ok(data={
         "execution_id": execution.id,

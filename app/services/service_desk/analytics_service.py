@@ -84,56 +84,46 @@ def get_itil_metrics_payload(
     }
 
 
+def _minutos_entre(desde: datetime, hasta: datetime) -> float:
+    """Minutos entre dos fechas; sin zona, UTC."""
+    def _utc(dt):
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+    return (_utc(hasta) - _utc(desde)).total_seconds() / 60
+
+
+def _rendimiento(agent_id: str, nombre: str, tickets: list) -> dict:
+    resueltos = [t for t in tickets if t.resolved_at and t.created_at]
+    valoraciones = [t.csat_score for t in tickets if t.csat_score]
+    return {
+        "agent_id": agent_id,
+        "agent_name": nombre,
+        "total": len(tickets),
+        "resolved": len(resueltos),
+        "open": len(tickets) - len(resueltos),
+        "mttr_minutes": (round(sum(_minutos_entre(t.created_at, t.resolved_at) for t in resueltos) / len(resueltos), 0)
+                         if resueltos else 0),
+        "avg_csat": round(sum(valoraciones) / len(valoraciones), 2) if valoraciones else None,
+        "sla_breaches": sum(1 for t in tickets
+                            if getattr(t.sla_resolution_status, "value", t.sla_resolution_status) == "breached"),
+    }
+
+
 def get_agent_performance_payload(db: Session, p: Periodo) -> list[dict]:
-    """Rendimiento por agente de los tickets creados en ``[p.desde, p.hasta)``."""
-    agents = db.query(User).filter(User.is_active == True).all()
-    result = []
+    """Rendimiento por agente de los tickets creados en ``[p.desde, p.hasta)``.
 
-    for agent in agents:
-        agent_tickets = db.query(Ticket).filter(
-            Ticket.assigned_to_user_id == agent.id,
-            filtro_de_periodo(Ticket.created_at, p),
-        ).all()
-        if not agent_tickets:
-            continue
-
-        resolved = [t for t in agent_tickets if t.resolved_at and t.created_at]
-        mttr = 0
-        if resolved:
-            def _safe_dt(dt):
-                return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
-
-            mttr = round(
-                sum(
-                    (_safe_dt(t.resolved_at) - _safe_dt(t.created_at)).total_seconds() / 60
-                    for t in resolved
-                )
-                / len(resolved),
-                0,
-            )
-
-        csat_scores = [t.csat_score for t in agent_tickets if t.csat_score]
-        breached = sum(
-            1
-            for t in agent_tickets
-            if t.sla_resolution_status and t.sla_resolution_status.value == "breached"
-        )
-
-        result.append(
-            {
-                "agent_id": agent.id,
-                "agent_name": agent.full_name,
-                "total": len(agent_tickets),
-                "resolved": len(resolved),
-                "open": len(agent_tickets) - len(resolved),
-                "mttr_minutes": mttr,
-                "avg_csat": round(sum(csat_scores) / len(csat_scores), 2) if csat_scores else None,
-                "sla_breaches": breached,
-            }
-        )
-
-    result.sort(key=lambda x: -x["resolved"])
-    return result
+    15-12-2026: una consulta con las columnas que se usan; antes, una por persona activa (193 en la demo) y con el
+    ticket entero."""
+    filas = db.query(
+        Ticket.assigned_to_user_id, User.full_name, Ticket.created_at, Ticket.resolved_at, Ticket.csat_score,
+        Ticket.sla_resolution_status,
+    ).join(User, User.id == Ticket.assigned_to_user_id).filter(
+        User.is_active.is_(True), filtro_de_periodo(Ticket.created_at, p)).all()
+    por_agente: dict = {}
+    for f in filas:
+        por_agente.setdefault((f.assigned_to_user_id, f.full_name), []).append(f)
+    resultado = [_rendimiento(agente, nombre, tickets) for (agente, nombre), tickets in por_agente.items()]
+    resultado.sort(key=lambda x: (-x["resolved"], x["agent_name"] or ""))
+    return resultado
 
 
 # ── Phase 3 — Advanced Analytics + BI Storytelling (Sprint 19-20) ────────────

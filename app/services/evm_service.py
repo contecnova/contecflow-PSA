@@ -36,7 +36,7 @@ from datetime import date, timedelta
 from typing import Optional
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core import timeutil
 from app.models.marketplace import GanttBaseline, GanttBaselineTask
@@ -233,13 +233,16 @@ def precargar(db: Session, proyectos: list) -> PrecargaEVM:
     from collections import defaultdict
     from app.models.imputation import Imputation
 
+    # Solo las columnas: las imputaciones y los comentarios que el modelo carga con cada tarea no se usan aquí
+    # (15-12-2026: con la demo eran 65.000 objetos y más de la mitad del tiempo de la pantalla).
+    sin_relaciones = lazyload("*")
     ids = [p.id for p in proyectos]
     tareas, bases, filas, tarifas = defaultdict(list), {}, defaultdict(list), {}
     for trozo in _en_trozos(ids):
-        for t in db.query(Task).filter(Task.project_id.in_(trozo), Task.is_active.is_(True),
+        for t in db.query(Task).options(sin_relaciones).filter(Task.project_id.in_(trozo), Task.is_active.is_(True),
                                        Task.status != TaskStatus.cancelled):
             tareas[t.project_id].append(t)
-        for b in db.query(GanttBaseline).filter(GanttBaseline.project_id.in_(trozo),
+        for b in db.query(GanttBaseline).options(sin_relaciones).filter(GanttBaseline.project_id.in_(trozo),
                                                 GanttBaseline.is_current.is_(True)):
             bases.setdefault(b.project_id, b)  # una vigente por proyecto; si hubiera dos, la primera, como antes
         for pid, media in (db.query(Imputation.project_id, func.avg(Imputation.hourly_rate_snapshot))
@@ -248,7 +251,7 @@ def precargar(db: Session, proyectos: list) -> PrecargaEVM:
             tarifas[pid] = media
     ids_base = [b.id for b in bases.values()]
     for trozo in _en_trozos(ids_base):
-        for f in db.query(GanttBaselineTask).filter(GanttBaselineTask.baseline_id.in_(trozo)):
+        for f in db.query(GanttBaselineTask).options(sin_relaciones).filter(GanttBaselineTask.baseline_id.in_(trozo)):
             filas[f.baseline_id].append(f)
     return PrecargaEVM(tareas=dict(tareas), bases=bases, filas=dict(filas), tarifas=tarifas, calendarios={})
 

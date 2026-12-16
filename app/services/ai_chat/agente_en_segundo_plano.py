@@ -18,6 +18,20 @@ from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 logger = logging.getLogger(__name__)
 
 
+def encolar_ejecucion(db, execution, instruction: str, user_id: str, auto_approve: bool = False) -> None:
+    """La confirma y la manda al worker. Sin cola queda como fallida y se dice (antes, «en cola» para siempre)."""
+    from app.core.codigos_de_error import error
+    from app.core.segundo_plano import enviar_tarea
+    db.commit()   # el worker la busca por su id
+    try:
+        enviar_tarea("app.worker.run_agent_task", args=[str(execution.id), instruction, str(user_id), auto_approve])
+    except Exception as exc:
+        logger.warning("NexusAgent sin cola: %s", exc)
+        execution.status = "failed"
+        db.commit()
+        raise error(503, "agente_sin_cola") from exc
+
+
 class EjecucionNoEncontrada(LookupError):
     """La ejecucion o el usuario que la pidio ya no existen."""
 

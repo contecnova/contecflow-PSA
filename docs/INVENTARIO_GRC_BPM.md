@@ -1228,6 +1228,31 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **BPM:** sin procesos nuevos de negocio; el proceso de aprobación es el mismo, ahora con su circuito visible al
   decidir (`docs/APPROVAL_ENGINE.md`, «Ficha de una solicitud»). La aceptación de una versión (UAT) es parte del proceso de versión
   (`docs/seguridad/ciclo_de_desarrollo_seguro.md` §2), no un proceso de la aplicación.
+- **Integridad de la demanda:** en PostgreSQL el bloqueo de la fila descartaba los cambios pendientes (datos de la
+  solicitud y estado al ponerla en espera, pedir información, resolverla o ejecutarla), aunque la transición sí
+  quedaba en el log: expediente y log podían no coincidir. Corregido en `app/db/bloqueo_de_fila.py`, único sitio
+  permitido para bloquear filas (vigilante `tests/test_bloqueo_de_fila.py`). Sin cambio en el proceso ni en permisos.
+- **Carpetas sin herencia:** al cortar la herencia, quien la corta recibe una concesión de administración explícita
+  (auditada, `GRANT` con motivo `corta_la_herencia`) si se quedaba sin acceso; nadie más gana nada. Se puede quitar.
+- **Disponibilidad:** con la cola caída, el primer intento falla en 1 s y no se repite hasta pasado el plazo
+  (`CELERY_SEGUNDOS_SIN_COLA`). Las bandejas (`automations`, tickets) no pierden eventos; los webhooks que no se
+  pueden encolar se registran en el log, como antes.
+- **Reglas de auditoría de la empresa** (`PATCH /auditorias/configuracion/planificacion`, `auditorias.administrar`,
+  misma ruta): eficacia diferida, firma, independencia y segregación de formularios. Aflojar una segregación es
+  una decisión de control: cada cambio queda en la cadena de auditoría con el antes y el después. El proyecto de las
+  acciones se comprueba que es de la empresa. Sin datos personales nuevos ni cambios de retención.
+- **Exactitud del coste (control):** el resumen mensual de imputaciones podía quedar incompleto con una frontera que no
+  era suya y el panel daba menos coste que la rentabilidad. `descuadre` compara imputaciones, horas e importe con el
+  resumen en cada actualización (arranque y tarea periódica), lo deja en el log y lo rehace. Es un dato derivado: no se
+  toca ninguna imputación ni la auditoría.
+- **Riesgo, valor ganado, agentes, procesos y margen:** mismas cifras, mismas guardas y mismo filtro de empresa; solo
+  cambia cuántas consultas hacen. Las alertas de riesgo leen la misma fuente única, en bloque.
+- **Informes programados (facturación):** los destinatarios se validan al crear y al editar (un solo criterio,
+  `topes_de_texto.es_correo`). A quién se puede enviar no cambia.
+- **Fechas de las tareas programadas:** `en_cada_organizacion` publica la zona de cada empresa, así que plazos, avisos
+  y vencimientos se calculan con su día y coinciden con lo que ve en pantalla. Sin datos, permisos ni retención nuevos.
+- **Almacén local:** mientras no acaba la primera medida de la carpeta, la cuota total no se puede comprobar y el
+  fichero entra; el límite por fichero se aplica siempre. Solo afecta a instalaciones sin S3 (pruebas y demo).
 
 ## 8. Descartado (no es proceso de negocio)
 

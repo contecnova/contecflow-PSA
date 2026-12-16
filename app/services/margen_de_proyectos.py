@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date
+from functools import cache
 from typing import Callable, Hashable, Iterable, Optional
 
 from sqlalchemy.orm import Session
@@ -186,8 +187,10 @@ def _sumar_alm(db: Session, tramos: Iterable[tuple], ids: list, por_id: dict, mo
     """Coste de licencias y equipos por tramo, convertido al último día de cada tramo."""
     from app.services import alm_costes
 
+    # 15-12-2026: los recursos se leen una vez para todos los tramos (antes, unas 12 consultas por mes).
+    recursos = alm_costes.Recursos(db, project_ids=ids, solo_importes=True)
     for k, ini, fin in tramos:
-        for li in alm_costes.lineas(db, ini, fin, project_ids=ids, solo_importes=True):
+        for li in recursos.lineas(ini, fin):
             if li.project_id in por_id and li.amount:
                 datos[li.project_id][k]["alm_cost"] += alm_costes._convertir(
                     db, li.amount, li.currency, moneda[li.project_id], fin, fx)
@@ -217,7 +220,8 @@ def cifras_por_tramo(
     activos: dict = defaultdict(set)
     if not proyectos:
         return datos, activos, {}
-    clave = clave or (lambda _f: "total")
+    # Una vez por fecha, no por imputación: en un año hay cientos de fechas y decenas de miles de imputaciones.
+    clave = cache(clave or (lambda _f: "total"))
     if tramos is None:
         tramos = [("total", desde or alm_costes.ORIGEN, hasta or timeutil.today())]
 

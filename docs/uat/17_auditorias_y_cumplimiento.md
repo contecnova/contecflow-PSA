@@ -17,7 +17,7 @@
 | Ejecutor móvil y trabajo sin conexión (/auditorias/:id/movil) | UAT-AUD-017 a UAT-AUD-020 |
 | Hallazgos y acciones | UAT-AUD-021 a UAT-AUD-024 |
 | Planificación | UAT-AUD-025 a UAT-AUD-028 |
-| LPA, ámbitos y escalado | UAT-AUD-029 a UAT-AUD-033 |
+| LPA, ámbitos y escalado | UAT-AUD-029 a UAT-AUD-033, UAT-AUD-066 |
 | Externos y portales | UAT-AUD-034 a UAT-AUD-036 |
 | Formularios de auditoría (/auditorias/formularios) | UAT-AUD-037 a UAT-AUD-046 |
 | Certificaciones (/certificaciones) | UAT-AUD-047 a UAT-AUD-063 |
@@ -393,6 +393,19 @@ Total de casos: 65.
   4. En el «Registro de escalados» filtrar por «Abiertos» y «Todos» y pulsar «Dar por resuelto».
 - **Esperado:**
   - La regla se guarda; si ya escaló algo, borrarla la desactiva y el registro la conserva. El escalado registra fecha, código, regla, nivel y destinatario, y el aviso llega al destinatario. Queda auditoría. Un pm ve la pestaña pero los interruptores y «Nueva regla» están deshabilitados o ausentes.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-AUD-066 · Reglas de auditoría de la empresa
+- **Ruta:** `/auditorias` (pestaña «Escalado») · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** un hallazgo con una acción correctiva abierta.
+- **Pasos:**
+  1. En «Reglas de la empresa» poner «Días hasta verificar la eficacia» a 0, elegir «Proyecto de las tareas de las acciones» y pulsar «Guardar». Recargar.
+  2. Dar la acción por hecha y, con otra persona, verificar su eficacia.
+  3. Activar «Firma obligatoria de quien audita», guardar e intentar enviar una auditoría sin firmar.
+  4. Activar «Quien diseña un formulario no lo publica», guardar e intentar publicar un formulario propio.
+  5. Entrar como pm y abrir la misma pestaña.
+- **Esperado:**
+  - Lo guardado sigue tras recargar. Con 0 días se verifica el mismo día (con 30, avisa de la fecha a partir de la cual se puede). Sin firma no se envía; quien diseñó no publica. Las acciones nuevas crean su tarea en el proyecto elegido. «Guardar» está apagado si no hay cambios. El pm no ve «Reglas de la empresa». Cada cambio queda en la auditoría con el antes y el después.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-AUD-033 · Panel de auditorías

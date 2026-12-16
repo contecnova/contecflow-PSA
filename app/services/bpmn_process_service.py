@@ -1074,9 +1074,8 @@ def save_new_version(db: Session, *, process_id: str, bpmn_xml: str,
     validar_xml(db, proc.organization_id, bpmn_xml)
     # Auditoría 22-11-2026 (baja): la fila del proceso se bloquea antes de
     # numerar (dos guardados a la vez daban la misma versión).
-    from app.db.session import is_postgres
-    if is_postgres():
-        db.refresh(proc, with_for_update=True)
+    from app.db.bloqueo_de_fila import bloquear_fila
+    bloquear_fila(db, proc)
     next_version = (proc.latest_version or 0) + 1
     v = BPMNProcessVersion(
         process_id=process_id, version=next_version, bpmn_xml=bpmn_xml,

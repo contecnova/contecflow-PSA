@@ -44,6 +44,7 @@ import importlib
 import inspect
 import logging
 import sys
+import time
 from app.core.entorno import en_pruebas
 from typing import Any, Callable, Optional
 
@@ -147,6 +148,18 @@ def resolver(ruta: str) -> Callable:
 
 _cliente_celery = None
 
+#: Encolar no cuelga una petición: un segundo para conectar y ningún reintento (los de kombu por defecto eran
+#: más de 6 s por escritura con Redis caído, medido el 15-12-2026).
+_ENVIO_SIN_ESPERAS = {"socket_connect_timeout": 1, "socket_timeout": 2, "max_retries": 0,
+                      "interval_start": 0, "interval_step": 0, "interval_max": 0}
+
+
+class SinCola(RuntimeError):
+    """No hay broker (o acaba de fallar): no se intenta enviar."""
+
+
+_sin_cola_hasta = 0.0
+
 
 def _celery():
     """La app Celery del worker si ya esta cargada; si no, un cliente solo para
@@ -160,16 +173,32 @@ def _celery():
         from app.core.config import settings
 
         _cliente_celery = Celery("contecflow", broker=settings.REDIS_URL, backend=settings.REDIS_URL)
+        _cliente_celery.conf.broker_transport_options = _ENVIO_SIN_ESPERAS
     return _cliente_celery
 
 
 def enviar_tarea(nombre: str, args: list | tuple = (), kwargs: Optional[dict] = None, **opciones: Any):
     """Encola la tarea `nombre` del worker (p. ej. `app.worker.deliver_webhook`).
 
-    Mismo efecto que `tarea.apply_async(args=..., **opciones)`; lanza si el
-    broker no responde, como aquel: quien llama decide que hacer.
+    Dispara y olvida (no se guarda el resultado). Lanza si el broker no responde:
+    quien llama decide que hacer. Sin `REDIS_URL`, o durante
+    `CELERY_SEGUNDOS_SIN_COLA` tras un fallo, lanza `SinCola` sin esperar: con
+    Redis caído, cada escritura de un ticket pagaba la espera de la conexión.
     """
-    return _celery().send_task(nombre, args=list(args), kwargs=kwargs or {}, **opciones)
+    global _sin_cola_hasta
+    from kombu.exceptions import OperationalError
+    from app.core.config import settings
+
+    if not en_pruebas() and not settings.REDIS_URL:
+        raise SinCola("REDIS_URL vacío")
+    if time.monotonic() < _sin_cola_hasta:
+        raise SinCola("el broker acaba de fallar")
+    try:
+        return _celery().send_task(nombre, args=list(args), kwargs=kwargs or {},
+                                   **{"retry": False, "ignore_result": True, **opciones})
+    except (OSError, OperationalError):
+        _sin_cola_hasta = time.monotonic() + settings.CELERY_SEGUNDOS_SIN_COLA
+        raise
 
 
 _SIN_COLA = False
@@ -320,7 +349,7 @@ def encolar(funcion: Callable, *args: Any, _organizacion: Optional[str] = None,
         logger.warning("encolar: %s no está en FUNCIONES_ENCOLABLES; se ejecuta en la petición", ruta_de(funcion))
     if _hay_cola() and encolable:
         try:
-            opciones: dict = {"retry": False}
+            opciones: dict = {}
             cola = cola_de(ruta_de(funcion))
             if cola:
                 opciones["queue"] = cola

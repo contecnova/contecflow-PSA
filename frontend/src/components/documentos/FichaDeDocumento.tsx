@@ -25,7 +25,7 @@ import {
 } from 'lucide-react'
 import {
   AccionesDeFila, Aviso, Button, Cargando, Segmentado, Drawer, EmptyState, EnlaceBoton, EstadoDeError, IconButton, Modal, PieDeModal, Section,
-  StatusBadge, Tabla, Tabs, type StatusBadgeKind,
+  StatusBadge, Tabla, TablaSimple, Tabs, type StatusBadgeKind,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -315,15 +315,12 @@ function VistaDeTabla({ documentoId, versionId, sinVista }: { documentoId: strin
           opciones={hojas.map((h, i) => ({ valor: String(i), etiqueta: h.nombre || String(i + 1) }))} />
       )}
       {!actual.filas.length ? <p className="doc-ayuda">{t('documentos.hoja_vacia')}</p> : (
-        <div className="doc-tabla-previa">
-          <table>
-            <tbody>
-              {actual.filas.map((f, i) => (
-                <tr key={i}>{f.map((c, j) => i === 0 ? <th key={j} scope="col">{c ?? ''}</th> : <td key={j}>{c ?? ''}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <TablaSimple etiqueta={actual.nombre || t('documentos.hojas')} densidad="compacta" cabeceraFija className="doc-tabla-previa">
+          <thead><tr>{actual.filas[0].map((c, j) => <th key={j} scope="col">{c ?? ''}</th>)}</tr></thead>
+          <tbody>
+            {actual.filas.slice(1).map((f, i) => <tr key={i}>{f.map((c, j) => <td key={j}>{c ?? ''}</td>)}</tr>)}
+          </tbody>
+        </TablaSimple>
       )}
       {actual.recortada && <p className="doc-ayuda">{t('documentos.tabla_recortada', { n: actual.filas.length })}</p>}
     </div>

@@ -76,6 +76,10 @@ EXENTAS: dict[str, str] = {
     "translation_cache": "caché de traducciones automáticas; se llena sola al traducir",
     "sem_embedding_cache": "caché de vectores del motor semántico; se llena sola al calcular",
     "conocimiento_fragmentos": "fragmentos del índice de conocimiento con su vector: los crea el indexador; uno inventado lleva texto en `embedding` y rompía la preparación de pgvector al arrancar (15-12-2026)",
+    "resumen_imputaciones_estado": "hasta qué mes está resumida cada empresa: uno inventado hacía que el resumen se "
+                                   "construyera solo desde ahí y el panel daba costes de menos (15-12-2026)",
+    "resumen_imputaciones_mes": "resumen derivado de las imputaciones; lo construye `resumen_de_imputaciones`",
+    "resumen_imputaciones_total": "acumulado del resumen de imputaciones; lo construye `resumen_de_imputaciones`",
     "fts_index": "índice de búsqueda de texto derivado de las demás tablas; lo mantiene el indexador",
     "webauthn_credentials": "llaves de acceso (passkeys): una inventada obligaría a esa persona a entrar con una llave "
                             "que no existe",

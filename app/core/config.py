@@ -509,6 +509,8 @@ class Settings(
         env="CONOCIMIENTO_DATOS_PERSONALES_TIPOS")
     # Cola Celery propia de documentos (vacío: la general). El worker la consume con `-Q celery,documentos`.
     CELERY_COLA_DOCUMENTOS: str = Field(default="documentos", env="CELERY_COLA_DOCUMENTOS")
+    # Tras un fallo al encolar (Redis caído), segundos en que no se vuelve a intentar: las peticiones no esperan.
+    CELERY_SEGUNDOS_SIN_COLA: int = Field(default=30, ge=0, env="CELERY_SEGUNDOS_SIN_COLA")
 
     # ── Notifications ──────────────────────────────────────────────────────
     SLACK_WEBHOOK_URL: Optional[str] = Field(default=None, env="SLACK_WEBHOOK_URL")

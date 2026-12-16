@@ -331,6 +331,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   2. Leer el modo actual («plataforma») y el aviso sobre almacenamiento local si lo hay.
 - **Esperado:**
   - Se indica dónde se guardan los ficheros de la empresa; sin datos secretos a la vista.
+  - En local se ve el espacio usado; justo tras arrancar, con muchos ficheros, puede decir «Midiendo el espacio usado…» (nunca un cero) y al volver a abrir sale la cifra. Subir un documento mientras tanto no espera.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-030 · Almacenamiento: destino propio y prueba de conexión

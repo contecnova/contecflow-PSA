@@ -798,20 +798,35 @@ def cumplimiento_de(db: Session, org: Optional[str], d: date, h: date, *, agrupa
 
 # ── Configuración del planificador y del escalado (auditorias.administrar) ───
 
+#: Interruptores y reglas de la empresa que se cambian con esta configuración.
+INTERRUPTORES = ("planificador_activo", "escalado_activo", "firma_exigida", "independencia_por_defecto",
+                 "disenador_no_publica")
+
+
 def ver_configuracion(db: Session, usuario) -> dict:
     c = config(db, org_de(usuario))
-    return {"planificador_activo": bool(c.planificador_activo), "escalado_activo": bool(c.escalado_activo)}
+    return {**{k: bool(getattr(c, k)) for k in INTERRUPTORES},
+            "dias_verificacion_eficacia": int(c.dias_verificacion_eficacia),
+            "proyecto_acciones_id": c.proyecto_acciones_id}
 
 
 def guardar_configuracion(db: Session, usuario, datos: dict) -> dict:
+    from app.models.project import Project
     from app.services.auditorias.datos import config_para_guardar
-    c = config_para_guardar(db, org_de(usuario))
-    antes = {"planificador_activo": bool(c.planificador_activo), "escalado_activo": bool(c.escalado_activo)}
-    for k in ("planificador_activo", "escalado_activo"):
-        if k in datos and datos[k] is not None:
-            setattr(c, k, bool(datos[k]))
+    org = org_de(usuario)
+    antes = ver_configuracion(db, usuario)
+    c = config_para_guardar(db, org)
+    for k in (*INTERRUPTORES, "dias_verificacion_eficacia"):
+        if datos.get(k) is not None:
+            setattr(c, k, datos[k])
+    if "proyecto_acciones_id" in datos:   # vacío: el del ámbito o el del programa (`hallazgos._proyecto_de`)
+        pid = datos["proyecto_acciones_id"] or None
+        if pid and db.query(Project.id).filter(Project.id == pid, Project.organization_id == org).first() is None:
+            raise error(404, "no_encontrado", que="proyecto")
+        c.proyecto_acciones_id = pid
     c.updated_por = usuario.id
-    auditar(db, usuario, "UPDATE", "configuracion", c.id, "planificacion", antes=antes,
-            despues={"planificador_activo": bool(c.planificador_activo), "escalado_activo": bool(c.escalado_activo)})
+    db.flush()
+    despues = ver_configuracion(db, usuario)
+    auditar(db, usuario, "UPDATE", "configuracion", c.id, "planificacion", antes=antes, despues=despues)
     db.commit()
-    return ver_configuracion(db, usuario)
+    return despues

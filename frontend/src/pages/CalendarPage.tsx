@@ -1,6 +1,6 @@
 /**
  * CalendarPage v23 — Vista calendario global unificada
- * Muestra: tareas con fecha, milestones, sprints, ausencias, vencimientos
+ * Muestra: tareas con fecha, milestones, sprints, ausencias
  * y, con `fde.trabajo` (PENDIENTE 75, docs/FDE.md §1.8), las estancias en cliente de la agenda de campo.
  */
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { tasksApi, projectsApi, sprintsApi, absencesApi, unwrapList } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Calendar, ChevronLeft, ChevronRight, ListChecks, Flag, RefreshCw, Palmtree, FileText, KeyRound, MapPin } from 'lucide-react'
+import { Calendar, ChevronLeft, ChevronRight, ListChecks, Flag, RefreshCw, Palmtree, MapPin } from 'lucide-react'
 import { Button, EstadoDeError, IconButton, Select } from '../components/ui'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
@@ -30,13 +30,11 @@ interface MilestoneItem { id: string | number; due_date?: string; title?: string
 interface SprintItem { id: string | number; start_date?: string; end_date?: string; name?: string }
 
 /** Tipos de evento: color (token), icono y clave i18n de la etiqueta. */
-const EVENT_TYPES: Record<'task' | 'milestone' | 'sprint' | 'absence' | 'contract' | 'license' | 'estancia', { color: string; icon: ReactNode; labelKey: string }> = {
+const EVENT_TYPES: Record<'task' | 'milestone' | 'sprint' | 'absence' | 'estancia', { color: string; icon: ReactNode; labelKey: string }> = {
   task:      { color: 'var(--success)', icon: <ListChecks size={12} />, labelKey: 'calendar.type_task' },
   milestone: { color: 'var(--accent)', icon: <Flag size={12} />, labelKey: 'calendar.type_milestone' },
   sprint:    { color: 'var(--purple)', icon: <RefreshCw size={12} />, labelKey: 'calendar.type_sprint' },
   absence:   { color: 'var(--warning)', icon: <Palmtree size={12} />, labelKey: 'calendar.type_absence' },
-  contract:  { color: 'var(--danger)', icon: <FileText size={12} />, labelKey: 'calendar.type_contract' },
-  license:   { color: 'var(--warning)', icon: <KeyRound size={12} />, labelKey: 'calendar.type_license' },
   // PENDIENTE 75 (docs/FDE.md §1.8): estancia de un FDE en un cliente (solo con `fde.trabajo`).
   estancia:  { color: 'var(--info)', icon: <MapPin size={12} />, labelKey: 'calendar.type_estancia' },
 }

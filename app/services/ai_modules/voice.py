@@ -15,7 +15,7 @@ from app.models.ai_chat import (
 )
 from app.models.imputation import Imputation
 from app.models.project import Project
-from app.core.segundo_plano import enviar_tarea
+from app.services.ai_chat.agente_en_segundo_plano import encolar_ejecucion
 from app.core import timeutil
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 
@@ -248,7 +248,7 @@ def _voice_handle_other(db, current_user, transcript: str, result: dict) -> None
         status="queued",
     )
     db.add(exec_record); db.flush()
-    enviar_tarea("app.worker.run_agent_task", args=[str(exec_record.id), transcript, str(current_user.id)])
+    encolar_ejecucion(db, exec_record, transcript, current_user.id)
     result["action"] = _t(db, current_user, "enviado_al_agente", producto=NOMBRE_DEL_PRODUCTO)
     result["execution_id"] = str(exec_record.id)
 

@@ -41,7 +41,8 @@ const TIPOS_CON_LIMITE = ['video', 'presentacion', 'documento', 'imagen', 'otro'
 function AlmacenamientoLocal({ local }: { local: AlmacenLocal }) {
   const { t } = useAppLang()
   const tono = local.lleno ? 'peligro' : local.aviso ? 'aviso' : 'info'
-  const uso = local.cuota_mb
+  // Sin medida todavía (el recorrido va aparte y puede tardar): se dice, no se enseña un cero.
+  const uso = local.usado_mb === null ? t('almacenLocal.midiendo') : local.cuota_mb
     ? t('almacenLocal.uso_de', { usado: local.usado_mb, cuota: local.cuota_mb, pct: local.pct ?? 0 })
     : t('almacenLocal.uso_sin_cuota', { usado: local.usado_mb })
   const limites = Object.entries(local.limites_mb)
@@ -53,7 +54,7 @@ function AlmacenamientoLocal({ local }: { local: AlmacenLocal }) {
         </Aviso>
         <div>
           <p className="almacen-tenue">{uso}</p>
-          {local.cuota_mb ? <LoadBar value={local.usado_mb} max={local.cuota_mb} height={8} label={uso} /> : null}
+          {local.cuota_mb && local.usado_mb !== null ? <LoadBar value={local.usado_mb} max={local.cuota_mb} height={8} label={uso} /> : null}
         </div>
         {limites.length > 0 && (
           <p className="almacen-tenue">{t('almacenLocal.limites', {

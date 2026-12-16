@@ -470,7 +470,7 @@ si una pregunta de la empresa la usa). Las **etiquetas de riesgo** se editan ya 
   `aud_configuracion.proyecto_acciones_id`, el proyecto al que apunta el ámbito o el del programa de certificación);
   responsable, plazo y estado se reflejan en la tarea (hecha → `done`).
 - **Verificación de eficacia diferida**: al hacerse, `verificar_el` = hoy + `dias_verificacion_eficacia` (correctivas
-  y preventivas); antes, 409 `aud_verificacion_antes_de_plazo`.
+  y preventivas); antes, 409 `aud_verificacion_antes_de_plazo`. Los días (0–365) se cambian en «Reglas de la empresa».
 - **Destino (D12)**: `riesgo` (enlaza un riesgo de la empresa o lo crea en el registro de riesgos del proyecto con
   `risk_service.create_risk`) o `mejora` (enlaza o crea una lección aprendida con `lecciones.crear`).
 - **Filas de Certificaciones**: corregir, cerrar, acciones, hecha y verificar van por la **fachada de Certificaciones**
@@ -692,7 +692,9 @@ Se incluye **al principio** del router de `auditorias.py` para que `/{auditoria_
 `POST /programas/{id}/estado`, `POST /planes/previsualizar` (no guarda), `POST /planes`, `PATCH` y `DELETE
 /planes/{id}`, `POST /planes/{id}/generar`, `POST /escalados/{id}/resolver`; con `auditorias.administrar`: `POST`,
 `PATCH` y `DELETE /niveles-lpa[/{id}]`, `POST`, `PATCH` y `DELETE /reglas-escalado[/{id}]`, `PATCH
-/configuracion/planificacion`. **16 rutas de escritura con guarda**: `RUTAS_ESPERADAS` 1544 → **1560** (contado
+/configuracion/planificacion`, que desde el 15-12-2026 guarda también las **reglas de la empresa** (pestaña Escalado,
+`ReglasDeLaEmpresa.tsx`): `dias_verificacion_eficacia` (0–365), `firma_exigida`, `independencia_por_defecto`,
+`disenador_no_publica` y `proyecto_acciones_id` (de la empresa, o vacío). **16 rutas de escritura con guarda**: `RUTAS_ESPERADAS` 1544 → **1560** (contado
 leyendo el fichero, sin ejecutar). Códigos nuevos (es/en/zh, `auditorias.json` + `--sincronizar`):
 `aud_rrule_no_valida`, `aud_plan_sin_recurrencia`, `aud_plan_inactivo`, `aud_nivel_repetido`, `aud_nivel_en_uso`,
 `aud_regla_repetida`; entidades `aud_programa`, `aud_plan`, `aud_nivel_lpa`, `aud_regla_escalado`, `aud_escalado`.

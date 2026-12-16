@@ -116,9 +116,9 @@
    "zh": "Microsoft Graph 拒绝令牌（{status}）：请检查租户 ID、客户端 ID，以及 Microsoft 365 / Graph 密钥是否已过期。"
   },
   "buzon_graph_sin_permiso": {
-   "es": "Microsoft Graph responde {status} al leer el buzón {buzon}: la aplicación de Entra ID no tiene el permiso de aplicación Mail.Read (o Mail.ReadWrite para marcar como leídos) con consentimiento de administrador, o una directiva de acceso de Exchange no le deja ese buzón. Concédelo en Entra ID › Registros de aplicaciones › Permisos de API.",
-   "en": "Microsoft Graph returns {status} when reading mailbox {buzon}: the Entra ID app lacks the Mail.Read application permission (or Mail.ReadWrite to mark as read) with admin consent, or an Exchange application access policy does not allow that mailbox. Grant it in Entra ID › App registrations › API permissions.",
-   "zh": "读取邮箱 {buzon} 时 Microsoft Graph 返回 {status}：Entra ID 应用缺少经管理员同意的应用程序权限 Mail.Read（标记已读需 Mail.ReadWrite），或 Exchange 应用访问策略不允许该邮箱。请在 Entra ID › 应用注册 › API 权限中授予。"
+   "es": "Microsoft Graph responde {status} al leer el buzón {buzon}: el token de la aplicación de Entra ID no lleva el permiso de aplicación Mail.Read (o Mail.ReadWrite para marcar como leídos). Permisos de aplicación que sí lleva: {permisos}. En Entra ID › Registros de aplicaciones › Permisos de API, el permiso debe ser de tipo «Aplicación» (no «Delegado») y con «Conceder consentimiento de administrador» en verde.",
+   "en": "Microsoft Graph returns {status} when reading mailbox {buzon}: the Entra ID app token does not carry the Mail.Read application permission (or Mail.ReadWrite to mark as read). Application permissions it does carry: {permisos}. In Entra ID › App registrations › API permissions the permission must be of type \"Application\" (not \"Delegated\") with \"Grant admin consent\" shown in green.",
+   "zh": "读取邮箱 {buzon} 时 Microsoft Graph 返回 {status}：Entra ID 应用的令牌不含应用程序权限 Mail.Read（标记已读需 Mail.ReadWrite）。令牌已有的应用程序权限：{permisos}。在 Entra ID › 应用注册 › API 权限中，权限类型必须是“应用程序”（不是“委托”），并且“授予管理员同意”显示为绿色。"
   },
   "buzon_graph_no_existe": {
    "es": "Microsoft Graph no encuentra el buzón {buzon} ({status}): comprueba la dirección y que tenga licencia de Exchange Online (un buzón compartido también vale).",

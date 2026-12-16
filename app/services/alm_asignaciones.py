@@ -239,11 +239,10 @@ def _bloquear_licencia(db: Session, lic: ALMLicense, padre: Optional[ALMAsignaci
     """M89 (auditoría 22-11-2026): la licencia (y la bolsa) se bloquean hasta el
     commit: dos asignaciones a la vez ya no pasan las dos el recuento de
     asientos (sobreasignación)."""
-    from app.db.session import is_postgres
-    if is_postgres():
-        db.refresh(lic, with_for_update=True)
-        if padre is not None:
-            db.refresh(padre, with_for_update=True)
+    from app.db.bloqueo_de_fila import bloquear_fila
+    bloquear_fila(db, lic)
+    if padre is not None:
+        bloquear_fila(db, padre)
 
 
 def _comprobar_licencia_asignable(lic: ALMLicense, mode: str) -> None:

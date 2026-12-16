@@ -56,7 +56,10 @@ export interface EscaladoAud {
   url: string | null
 }
 export interface InformeGeneracion { plan: string; creadas: number; saltadas: number; sin_auditor: number; codigos: string[] }
-export interface ConfigPlanificacion { planificador_activo: boolean; escalado_activo: boolean }
+export interface ConfigPlanificacion {
+  planificador_activo: boolean; escalado_activo: boolean; firma_exigida: boolean; independencia_por_defecto: boolean
+  disenador_no_publica: boolean; dias_verificacion_eficacia: number; proyecto_acciones_id: string | null
+}
 
 type Datos = Record<string, unknown>
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)

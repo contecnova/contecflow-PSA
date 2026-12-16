@@ -160,6 +160,7 @@ function AjustesDeEmpresa() {
       queryKey: ['settings', 'runtime', g.grupo],
       queryFn: () => settingsApi.runtimeGroup(g.grupo).then(r => r.data),
       retry: false,
+      enabled: puedeEscribir,   // la lectura pide el mismo permiso: sin él, siempre 403
     })),
   })
   const isLoading = grupos.some(g => g.isLoading)
@@ -184,7 +185,7 @@ function AjustesDeEmpresa() {
   })
   const { data: proveedoresIa = [] } = useQuery<{ id: string; name: string }[]>({
     queryKey: ['ai-providers'], queryFn: () => aiProvidersApi.list().then(r => (r.data ?? []) as unknown as { id: string; name: string }[]),
-    retry: false,
+    retry: false, enabled: puedeEscribir,
   })
   const poner = (clave: string, valor: string) => setValores(v => ({ ...v, [clave]: valor }))
   const ayuda = (clave: string) => (AJUSTES_CON_AYUDA.has(clave) ? t(`documentos.ajuste_${clave}_ayuda`) : undefined)

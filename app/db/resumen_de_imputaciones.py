@@ -12,7 +12,7 @@ es derivado; aquí está lo que lo rehace por SQL (sin traer imputaciones a Pyth
   par (también los cruces por EUR). La empresa del tipo acota (uno global: todas).
 - Lo que el ORM no ve (SQL a mano, `query().update()`, restaurar una copia) no se refleja hasta
   `python -m app.services.resumen_de_imputaciones reconstruir` (lo hacen `setup` tras la demo y la migración en
-  cada arranque con `actualizar`, que solo rehace las empresas sin resumen).
+  cada arranque con `actualizar`, que rehace las empresas sin resumen y las que no cuadran: `descuadre`).
 
 Las tarifas no entran: el coste de una imputación es su foto (`cost_amount` / `hourly_rate_snapshot`); cambiar una
 tarifa no cambia imputaciones ya hechas (si un servicio las recalcula, lo hace por el ORM y el enganche lo ve).
@@ -150,6 +150,33 @@ def rehacer_totales(conexion, *, organization_id: str, hasta: date, project_id: 
          "importe_todas", "imputaciones_todas", "moneda_origen", "moneda_destino", "coste_convertido", "convertido",
          "actualizado_en"], sumas))
     return max(int(r.rowcount or 0), 0)
+
+
+def descuadre(conexion, *, organization_id: str, hasta: date) -> Optional[dict]:
+    """Las cifras que no cuadran del resumen de la empresa, para el log (None si coincide con sus imputaciones
+    anteriores a `hasta`).
+
+    15-12-2026: `actualizar` se fiaba del estado guardado; con uno que no era suyo (la carga de la demo inventaba la
+    fila, una copia restaurada a medias) el resumen quedaba incompleto para siempre y el panel daba costes de menos
+    en 141 de 338 proyectos. Son tres sumas en SQL: imputaciones, meses y acumulado."""
+    from app.models.imputation import Imputation as I
+    from app.models.resumen_de_imputaciones import ResumenImputacionMes as R, ResumenImputacionTotal as T
+    if hasta.day != 1:
+        return {"hasta": hasta.isoformat()}   # la frontera es siempre un día 1: esta no la puso el resumen
+    coste = func.sum(case((I.is_active.is_(True), coste_bruto_sql()), else_=0.0))
+    reales = conexion.execute(select(func.count(), func.sum(I.hours), coste).where(
+        I.organization_id == organization_id, I.date < hasta)).one()
+    for nombre, tabla, extra in (("meses", R, [R.mes < hasta]), ("acumulado", T, [])):
+        guardado = conexion.execute(select(
+            func.sum(tabla.imputaciones_todas), func.sum(tabla.horas_todas), func.sum(tabla.coste),
+        ).where(tabla.organization_id == organization_id, *extra)).one()
+        n, horas, importe = (float(v or 0) for v in guardado)
+        real_n, real_horas, real_importe = (float(v or 0) for v in reales)
+        # Los importes se guardan con 6 decimales: el redondeo admitido crece con las filas, nunca por debajo de 1.
+        if n != real_n or abs(horas - real_horas) > 1 or abs(importe - real_importe) > max(1.0, real_n * 1e-5):
+            return {"tabla": nombre, "imputaciones": n, "horas": horas, "coste": round(importe, 2),
+                    "reales": [real_n, real_horas, round(real_importe, 2)]}
+    return None
 
 
 def leer_hasta(conexion, organizaciones: Iterable[str], bloquear: bool = False) -> dict:

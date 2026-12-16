@@ -161,7 +161,7 @@ function InvoicesTab() {
 
   // Revisión 2026-11: la columna de acciones era `auto` y cada fila es su propia
   // rejilla, así que las filas con y sin botón se desalineaban.
-  const COLUMNAS = '150px 80px 1fr 110px 120px 120px 110px 120px 40px'
+  const COLUMNAS = '150px 80px 1fr 110px 120px 120px 110px 190px 40px'
   const [abierta, setAbierta] = useState<string | null>(null)
   const STATUS_CFG: Record<InvoiceStatus, { label: string; color: string }> = {
     draft: { label: t('invoices.status_draft'), color: 'var(--text-2)' },

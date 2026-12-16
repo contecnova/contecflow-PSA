@@ -186,6 +186,18 @@ def pytest_sessionfinish(session, exitstatus):
     print(f"\n[e2e] informe: {RESULTADOS / 'ultima_pasada.md'}")
 
 
+def datos(r):
+    """`data`, la lista o el cuerpo tal cual (`/auth/me`) de una respuesta correcta; si no lo es, la prueba falla diciendo qué contestó el servidor."""
+    assert r.ok, f"{r.status} {r.url}: {r.text()[:600]}"
+    cuerpo = r.json()
+    return cuerpo.get("data", cuerpo.get("items", cuerpo)) if isinstance(cuerpo, dict) else cuerpo
+
+
+def rechazado(r, *estados: int) -> None:
+    """El servidor dice que no por permisos o reglas, no por la protección CSRF ni por un error suyo."""
+    assert r.status in estados and "CSRF" not in r.text(), f"{r.status}: {r.text()[:300]}"
+
+
 def esperar(cond, segundos: float = 15, paso: float = 0.5):
     """Espera a que `cond()` sea verdadera (para efectos asíncronos del servidor)."""
     limite = time.monotonic() + segundos

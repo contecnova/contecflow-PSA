@@ -685,9 +685,8 @@ def decidir(db: Session, u, budget_id: str, aprobado: bool, motivo: Optional[str
     b = _cargar(db, budget_id)
     # M1: la decisión bloquea la fila (dos aprobadores a la vez no la deciden
     # dos veces ni sustituyen dos versiones).
-    from app.db.session import is_postgres
-    if is_postgres():
-        db.refresh(b, with_for_update=True)
+    from app.db.bloqueo_de_fila import bloquear_fila
+    bloquear_fila(db, b)
     if not desde_bandeja and not puede_aprobar(db, u):
         raise error(403, "presupuestos_rol_no_aprueba", detail="Aprobar presupuestos es de los roles de BUDGET_APPROVER_ROLES")
     if b.estado != "enviado":

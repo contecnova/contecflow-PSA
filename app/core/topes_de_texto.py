@@ -20,6 +20,7 @@ reiniciar (como el resto de `Settings`).
 """
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from typing import Annotated, Optional
 
@@ -94,8 +95,16 @@ def largo_de_columna(ruta: str) -> int:
     return int(largo)
 
 
+_CORREO = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
+
+def es_correo(texto: object) -> bool:
+    """¿Tiene forma de dirección de correo? Un solo criterio (16-12-2026): admite dominios internos (`.local`)."""
+    return isinstance(texto, str) and _CORREO.fullmatch(texto) is not None
+
+
 __all__ = [
     "TOPE_ID", "TOPE_CODIGO", "TOPE_NOMBRE", "TOPE_EMAIL", "TOPE_URL", "TOPE_BUSQUEDA", "TOPE_SECRETO", "TOPE_TOKEN",
     "TOPE_LARGO", "TOPE_DOCUMENTO", "TextoId", "TextoCodigo", "TextoNombre", "TextoEmail", "TextoUrl",
-    "TextoBusqueda", "TextoSecreto", "TextoToken", "TextoLargo", "TextoDocumento", "largo_de_columna",
+    "TextoBusqueda", "TextoSecreto", "TextoToken", "TextoLargo", "TextoDocumento", "largo_de_columna", "es_correo",
 ]

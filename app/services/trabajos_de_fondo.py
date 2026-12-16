@@ -65,8 +65,14 @@ def en_cada_organizacion(tarea: str, trabajo: Trabajo, *,
 
     Confirma tras cada organizacion. Si alguna falla se deshace solo lo suyo, se
     sigue con las demas y al final se lanza `FalloEnOrganizaciones`.
+
+    16-12-2026: «hoy» (`timeutil.today()`) es el dia de CADA empresa. Sin zona
+    publicada era el dia UTC: entre las 00:00 y la 01:00 en Madrid, o toda la
+    tarde en Mexico, la tarea trabajaba con un dia distinto del que ve la empresa.
     """
+    from app.core.timeutil import resolve_zone, using_zone
     from app.db import session as _sesion
+    from app.services.settings_service.por_empresa import zona_de_empresa
 
     with _sesion.worker_db_session() as db:
         activas = organizaciones_activas(db)
@@ -87,7 +93,8 @@ def en_cada_organizacion(tarea: str, trabajo: Trabajo, *,
         # iteración; sin empresa no abre) en vez de `como_organizacion`.
         with _sesion.worker_db_session() as db, _sesion.con_empresa(db, org_id):
             try:
-                resultados[org_id] = trabajo(db, org_id)
+                with using_zone(resolve_zone(zona_de_empresa(db, org_id))):
+                    resultados[org_id] = trabajo(db, org_id)
                 db.commit()
             except Exception as exc:
                 db.rollback()

@@ -129,8 +129,8 @@ def test_enviar_tarea_encola_por_nombre_sin_importar_el_worker(monkeypatch):
     monkeypatch.setattr(segundo_plano, "_celery", lambda: _Falso())
     segundo_plano.enviar_tarea("app.worker.deliver_webhook", args=("h", "{}", "e"))
     segundo_plano.enviar_tarea("app.worker.automations_procesar_eventos", retry=False)
-    assert enviadas == [("app.worker.deliver_webhook", ["h", "{}", "e"], {}, {}),
-                        ("app.worker.automations_procesar_eventos", [], {}, {"retry": False})]
+    assert enviadas == [("app.worker.deliver_webhook", ["h", "{}", "e"], {}, {"retry": False, "ignore_result": True}),
+                        ("app.worker.automations_procesar_eventos", [], {}, {"retry": False, "ignore_result": True})]
     # Los nombres existen en el worker.
     import app.worker as w
     nombres = set(w.celery_app.tasks)

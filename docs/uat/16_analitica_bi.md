@@ -18,7 +18,7 @@
 | Constructor de informes (/informes) | UAT-BI-032 a UAT-BI-036 |
 | Predicciones (/predictions) | UAT-BI-037 a UAT-BI-039 |
 | Alertas (/alerts) | UAT-BI-040 a UAT-BI-046 |
-| EVM — Valor ganado (/evm) | UAT-BI-047 a UAT-BI-049 |
+| EVM — Valor ganado (/evm) | UAT-BI-047 a UAT-BI-049, UAT-BI-081 |
 | Cartera de proyectos (/portfolio) | UAT-BI-050 a UAT-BI-053 |
 | Propuestas de cartera (/portfolio/intake) | UAT-BI-054 a UAT-BI-057 |
 | Burnup y velocidad (/sprint-charts) | UAT-BI-058 a UAT-BI-059 |
@@ -372,10 +372,11 @@ Total de casos: 80.
 - **Ruta:** `/reports` · **Rol:** pm · **Tipo:** negativo
 - **Precondición:** formulario «Nuevo informe» abierto.
 - **Pasos:**
-  1. Guardar sin nombre ni destinatarios.
-  2. Poner un destinatario sin formato de correo.
+  1. Dejar vacío el nombre o los destinatarios.
+  2. Escribir `ana@empresa.com, esto no es un correo` y pulsar «Programar».
 - **Esperado:**
-  - No se crea: «Error al crear» o validación del campo.
+  - Sin nombre o sin destinatarios, «Programar» está deshabilitado.
+  - Se rechaza diciendo qué destinatario no es un correo válido; no se crea y lo escrito no se pierde.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-BI-031 · Acceso a informes programados por permiso
@@ -579,6 +580,17 @@ Total de casos: 80.
   1. Escribir `/evm`.
 - **Esperado:**
   - «Acceso denegado».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-081 · El coste de un proyecto es el mismo en todas las pantallas
+- **Ruta:** `/evm`, `/profitability` y la ficha del proyecto · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** demo con historia; un proyecto activo que lleve varios años con horas (por ejemplo, el proyecto interno).
+- **Pasos:**
+  1. En «EVM — Valor ganado» apuntar el coste real del proyecto en la lista de la cartera.
+  2. Abrir la ficha de valor ganado del mismo proyecto.
+  3. En «Rentabilidad», sin periodo, buscar el mismo proyecto.
+- **Esperado:**
+  - El coste es el mismo en los tres sitios, también en proyectos de hace años. La lista de la cartera abre en pocos segundos con más de cien proyectos.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Cartera de proyectos (/portfolio)

@@ -118,3 +118,37 @@ def test_el_bloque_no_crece_con_el_numero_de_proyectos(db, proyecto):
         return n
 
     assert contar(["p-b1", "p-m0"]) >= contar(["p-b1", "p-b2", "p-m0", "p-m1", "p-m2", "p-m3"])
+
+
+def test_la_evolucion_no_crece_con_el_numero_de_meses(db, proyecto):
+    """15-12-2026: cada mes releía licencias, activos y contratos (178 consultas con 13 meses). Las cifras no cambian:
+    la suma de los meses es el periodo entero."""
+    from app.models.alm import ALMLicense
+    from app.services.margen_de_proyectos import cifras_por_tramo
+    _datos(db)
+    db.add(ALMLicense(name="Suscripción", type="subscription", project_id="p-b1", annual_cost=365.0, total_seats=1,
+                      purchase_date=date(2025, 1, 1), is_active=True, organization_id="1"))
+    db.commit()
+    meses = [(m, date(2026, m, 1), date(2026, m, 28)) for m in range(1, 7)]
+
+    def medir(tramos):
+        proyectos = db.query(Project).filter(Project.id == "p-b1").all()
+        n = 0
+
+        def _cuenta(*_a):
+            nonlocal n
+            n += 1
+        event.listen(db.bind, "before_cursor_execute", _cuenta)
+        try:
+            datos, _, _ = cifras_por_tramo(db, proyectos, tramos[0][1], tramos[-1][2],
+                                           clave=lambda f: f.month, tramos=tramos)
+        finally:
+            event.remove(db.bind, "before_cursor_execute", _cuenta)
+        return n, {k: round(d["alm_cost"], 2) for k, d in datos["p-b1"].items() if d["alm_cost"]}
+
+    entero = [("todo", meses[0][1], meses[-1][2])]
+    medir(entero)      # los ajustes quedan en caché
+    uno, _ = medir(entero)
+    seis, alm = medir(meses)
+    assert seis <= uno
+    assert alm == {m: 28.0 for m in range(1, 7)}   # 1 € al día

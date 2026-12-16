@@ -98,6 +98,21 @@ def test_cortar_la_herencia_deja_solo_lo_de_la_carpeta(client, admin_token, dev_
     assert _ve(client, dev_token, doc)
 
 
+def test_quien_corta_la_herencia_sigue_administrando_su_carpeta(client, admin_token, pm_token, dev_token):
+    suya = _carpeta(client, pm_token, "Reservado", hereda_permisos=False)
+    doc = _subir(client, pm_token, "Plan reservado", carpeta=suya)
+    assert not _ve(client, dev_token, doc)
+    _conceder(client, pm_token, suya, user_id="dev-test-id")
+    assert _ve(client, dev_token, doc)
+    # Lo mismo al cortarla después, con el acceso que llegaba de arriba.
+    arriba = _carpeta(client, admin_token, "Proyectos X")
+    _conceder(client, admin_token, arriba, user_id="pm-test-id", access_level="admin")
+    abajo = _carpeta(client, pm_token, "Interno", padre=arriba)
+    r = client.patch(f"{API}/carpetas/{abajo}", json={"hereda_permisos": False}, headers=auth(pm_token))
+    assert r.status_code == 200, r.text
+    _conceder(client, pm_token, abajo, user_id="dev-test-id")
+
+
 def test_la_concesion_del_documento_gana_a_la_denegacion_heredada(client, admin_token, dev_token):
     a = _carpeta(client, admin_token, "Legal")
     doc = _subir(client, admin_token, "NDA", carpeta=a)

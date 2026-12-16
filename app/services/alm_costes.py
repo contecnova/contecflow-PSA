@@ -404,32 +404,37 @@ def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date,
 
 # ── Entrada ───────────────────────────────────────────────────────────────────
 
-def lineas(db: Session, desde: date, hasta: date, *, project_id: Optional[str] = None,
-           incluir_ociosos: bool = True, sin_amortizacion: bool = False,
-           project_ids: Optional[Iterable[str]] = None, solo_importes: bool = False) -> list[Linea]:
-    """Todas las líneas de coste del periodo [desde, hasta], ambos incluidos.
+class Recursos:
+    """Las licencias, activos y contratos que pueden costar algo, leídos UNA vez para calcular varios periodos.
 
-    Con ``project_id`` solo se cargan los recursos que pueden imputarle algo
-    (y se devuelven solo sus líneas). ``sin_amortizacion``: solo cuotas
-    (suscripciones, contratos, renting), lo que se paga; para presupuestos. ``solo_importes``: sin cliente,
-    departamento ni centro de coste de cada línea (`_Cache`), para quien solo suma importes por proyecto."""
-    if hasta < desde:
-        return []
-    cache = _Cache(db, solo_importes)
-    salida: list[Linea] = []
-    # PENDIENTE 78 (13-12-2026): las asignaciones (y su padre) y las licencias de cada contrato se cargan de una vez
-    # para todos (`selectinload`); antes, una consulta por licencia, activo y contrato al recorrerlos.
-    asignaciones = selectinload(ALMLicense.assignments)
-    lics = db.query(ALMLicense).options(asignaciones, asignaciones.selectinload(ALMAsignacion.parent)).filter(
-        ALMLicense.is_active.is_(True))
-    de_activo = selectinload(ALMAsset.assignments)
-    activos = db.query(ALMAsset).options(de_activo, de_activo.selectinload(ALMAsignacion.parent))
-    contratos = db.query(ALMContract).options(selectinload(ALMContract.licenses)).filter(
-        ALMContract.is_active.isnot(False))
-    # Auditoría 22-11-2026 (§7.2): `project_ids` = la misma poda para una lista
-    # de proyectos (el margen en bloque), sin una pasada por proyecto.
-    ids = ({project_id} if project_id else set()) | set(project_ids or ())
-    if ids:
+    15-12-2026: quien reparte por meses (evolución del margen, presupuestos) llamaba a `lineas` en bucle y releía lo
+    mismo en cada mes (178 consultas y 3,2 s en la pantalla de rentabilidad). La poda y las opciones son las de
+    `lineas`."""
+
+    def __init__(self, db: Session, *, project_ids: Optional[Iterable[str]] = None, solo_importes: bool = False):
+        self.db = db
+        self.ids = set(project_ids or ())
+        self.cache = _Cache(db, solo_importes)
+        lics, activos, contratos = self._consultas()
+        self.contratos = contratos.all()
+        self.licencias = lics.all()
+        self.activos = activos.all()
+        self.reparto, self.sobrante = _reparto_de_contratos(self.contratos)
+
+    def _consultas(self) -> tuple:
+        db, ids = self.db, self.ids
+        # PENDIENTE 78 (13-12-2026): las asignaciones (y su padre) y las licencias de cada contrato se cargan de una
+        # vez para todos (`selectinload`); antes, una consulta por licencia, activo y contrato al recorrerlos.
+        asignaciones = selectinload(ALMLicense.assignments)
+        lics = db.query(ALMLicense).options(asignaciones, asignaciones.selectinload(ALMAsignacion.parent)).filter(
+            ALMLicense.is_active.is_(True))
+        de_activo = selectinload(ALMAsset.assignments)
+        activos = db.query(ALMAsset).options(de_activo, de_activo.selectinload(ALMAsignacion.parent))
+        contratos = db.query(ALMContract).options(selectinload(ALMContract.licenses)).filter(
+            ALMContract.is_active.isnot(False))
+        if not ids:
+            return lics, activos, contratos
+        # Auditoría 22-11-2026 (§7.2): la misma poda para uno o muchos proyectos, sin una pasada por proyecto.
         ids_asig = db.query(ALMAsignacion.id).filter(or_(
             ALMAsignacion.holder_project_id.in_(ids), ALMAsignacion.charge_project_id.in_(ids)))
         de_proyecto = or_(ALMAsignacion.id.in_(ids_asig), ALMAsignacion.parent_id.in_(ids_asig))
@@ -439,20 +444,41 @@ def lineas(db: Session, desde: date, hasta: date, *, project_id: Optional[str] =
             db.query(ALMAsignacion.asset_id).filter(de_proyecto))))
         contratos = contratos.filter(or_(ALMContract.project_id.in_(ids), ALMContract.id.in_(
             db.query(ALMLicense.contract_id).filter(ALMLicense.id.in_(lics.with_entities(ALMLicense.id))))))
-    contratos = contratos.all()
-    reparto, sobrante = _reparto_de_contratos(contratos)
-    for lic in lics.all():
-        _lineas_de_licencia(db, cache, lic, desde, hasta, _cuota_anual(db, lic, reparto), salida, sin_amortizacion)
-    for a in activos.all():
-        _lineas_de_activo(cache, a, desde, hasta, salida, sin_amortizacion)
-    for c in contratos:
-        if c.id in sobrante:
-            _lineas_de_contrato(cache, c, sobrante[c.id], desde, hasta, salida)
-    if ids:
-        salida = [li for li in salida if li.project_id in ids]
-    if not incluir_ociosos:
-        salida = [li for li in salida if li.kind != "idle"]
-    return salida
+        return lics, activos, contratos
+
+    def lineas(self, desde: date, hasta: date, *, incluir_ociosos: bool = True,
+               sin_amortizacion: bool = False) -> list[Linea]:
+        """Las líneas de coste de [desde, hasta], ambos incluidos, sin volver a leer los recursos."""
+        salida: list[Linea] = []
+        if hasta < desde:
+            return salida
+        for lic in self.licencias:
+            _lineas_de_licencia(self.db, self.cache, lic, desde, hasta, _cuota_anual(self.db, lic, self.reparto),
+                                salida, sin_amortizacion)
+        for a in self.activos:
+            _lineas_de_activo(self.cache, a, desde, hasta, salida, sin_amortizacion)
+        for c in self.contratos:
+            if c.id in self.sobrante:
+                _lineas_de_contrato(self.cache, c, self.sobrante[c.id], desde, hasta, salida)
+        return [li for li in salida if (not self.ids or li.project_id in self.ids)
+                and (incluir_ociosos or li.kind != "idle")]
+
+
+def lineas(db: Session, desde: date, hasta: date, *, project_id: Optional[str] = None,
+           incluir_ociosos: bool = True, sin_amortizacion: bool = False,
+           project_ids: Optional[Iterable[str]] = None, solo_importes: bool = False) -> list[Linea]:
+    """Todas las líneas de coste del periodo [desde, hasta], ambos incluidos.
+
+    Con ``project_id`` solo se cargan los recursos que pueden imputarle algo
+    (y se devuelven solo sus líneas). ``sin_amortizacion``: solo cuotas
+    (suscripciones, contratos, renting), lo que se paga; para presupuestos. ``solo_importes``: sin cliente,
+    departamento ni centro de coste de cada línea (`_Cache`), para quien solo suma importes por proyecto.
+    Para varios periodos, `Recursos` una vez y sus `lineas` por periodo."""
+    if hasta < desde:
+        return []
+    ids = ({project_id} if project_id else set()) | set(project_ids or ())
+    return Recursos(db, project_ids=ids, solo_importes=solo_importes).lineas(
+        desde, hasta, incluir_ociosos=incluir_ociosos, sin_amortizacion=sin_amortizacion)
 
 
 def _convertir(db: Session, importe: float, de: str, a: str, fecha: date, cache: dict) -> float:
@@ -696,11 +722,12 @@ def por_mes_y_partida(db: Session, meses: list[str], *, project_id: Optional[str
     facturados = meses_facturados(db)
     fx: dict = {}
     salida: dict[str, dict[str, float]] = {}
+    recursos = Recursos(db, project_ids=[project_id] if project_id else None)
+    partidas = _partidas_de_licencias(db, {lic.id for lic in recursos.licencias})
     for mes in meses:
         d0, d1 = _limites_de_mes(mes)
-        lineas_del_mes = [li for li in lineas(db, d0, d1, project_id=project_id, sin_amortizacion=True)
+        lineas_del_mes = [li for li in recursos.lineas(d0, d1, sin_amortizacion=True)
                           if project_id or li.cost_center_id in (cost_center_ids or [])]
-        partidas = _partidas_de_licencias(db, {li.license_id for li in lineas_del_mes})
         for li in lineas_del_mes:
             if mes in facturados.get(li.contract_id or "", set()) or mes in facturados.get(li.license_id or "", set()):
                 continue

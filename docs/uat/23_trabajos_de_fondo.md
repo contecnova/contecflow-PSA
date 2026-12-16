@@ -11,7 +11,7 @@ Alcance: tareas programadas y a demanda del worker (`app/worker.py`, `docs/WORKE
 | Documentos, cuaderno y conocimiento | UAT-FON-029 a 034 |
 | Seguridad, cumplimiento y auditoría | UAT-FON-035 a 046 |
 | Personas, ausencias y avisos | UAT-FON-047 a 052 |
-| Analítica, IA y mantenimiento | UAT-FON-053 a 060 |
+| Analítica, IA y mantenimiento | UAT-FON-053 a 061 |
 
 ## Planificador y seguridad de arranque
 
@@ -569,4 +569,14 @@ Alcance: tareas programadas y a demanda del worker (`app/worker.py`, `docs/WORKE
   1. Buscar los cambios hechos por el sistema (retención, rotación, purga, facturas de iguala).
 - **Esperado:**
   - Cada cambio de datos consta como hecho por el sistema, con hora y sin datos personales innecesarios.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-FON-061 · «Hoy» es el día de cada empresa
+- **Ruta:** `/configuracion` y `/auditorias` · **Rol:** admin de dos empresas · **Tipo:** funcional
+- **Precondición:** dos empresas con zonas horarias que estén en días distintos (p. ej. Tokio y Los Ángeles), cada una con un plan de auditoría diario activo, sin antelación y sin auditorías generadas.
+- **Pasos:**
+  1. Ejecutar la tarea de planificación de auditorías.
+  2. Abrir la lista de auditorías en cada empresa.
+- **Esperado:**
+  - Cada empresa tiene una auditoría con la fecha de su día de hoy; pulsar después «Generar ahora» no crea ninguna más.
 - **Resultado:** ☐ OK ☐ KO — notas:

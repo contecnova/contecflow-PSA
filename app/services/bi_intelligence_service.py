@@ -414,7 +414,7 @@ def ml_predict_project_overrun_lgbm(
     `heuristica`), o `none` si el proyecto no tiene datos para preverlo.
     """
     from app.models.project import Project
-    from app.services.riesgo_de_proyecto import vigente
+    from app.services.riesgo_de_proyecto import vigentes
 
     q = db.query(Project).filter(Project.status == "active")
     if organization_id:
@@ -425,8 +425,11 @@ def ml_predict_project_overrun_lgbm(
         return {"generated_at": _iso_now(), "engine": "none", "predictions": []}
 
     predicciones, motores = [], set()
+    riesgos = vigentes(db, proyectos)
     for proyecto in proyectos:
-        prevision = (vigente(db, proyecto) or {}).get("prevision") or {}
+        if isinstance(riesgos[proyecto.id], Exception):
+            raise riesgos[proyecto.id]
+        prevision = riesgos[proyecto.id].get("prevision") or {}
         if not prevision.get("nivel"):
             continue
         motores.add(prevision.get("motor") or "heuristica")

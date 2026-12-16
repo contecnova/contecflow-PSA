@@ -1,0 +1,478 @@
+{
+ "codigos": {
+  "almacen_sin_configurar": {
+   "es": "Falta configurar el destino propio: bucket y las dos claves",
+   "en": "The own storage destination is not configured: bucket and both keys are required",
+   "zh": "尚未配置自有存储目标：需要存储桶和两个密钥"
+  },
+  "almacen_mismo_destino": {
+   "es": "El destino propio es el mismo bucket que el de la plataforma: elige otro",
+   "en": "The own destination is the same bucket as the platform's: choose another one",
+   "zh": "自有目标与平台使用同一个存储桶：请选择其他存储桶"
+  },
+  "almacen_sin_verificar": {
+   "es": "Prueba la conexión del destino propio (después del último cambio) antes de activarlo",
+   "en": "Test the connection of the own destination (after its last change) before activating it",
+   "zh": "启用前请测试自有目标的连接（在最后一次修改之后）"
+  },
+  "almacen_prueba_fallida": {
+   "es": "La prueba de conexión con el destino propio ha fallado",
+   "en": "The connection test with the own destination failed",
+   "zh": "自有目标的连接测试失败"
+  },
+  "almacen_migracion_en_curso": {
+   "es": "Ya hay una migración de ficheros en curso ({migracion})",
+   "en": "A file migration is already in progress ({migracion})",
+   "zh": "已有文件迁移正在进行（{migracion}）"
+  },
+  "almacen_migracion_no_reanudable": {
+   "es": "La migración {migracion} no se puede reanudar (estado: {estado})",
+   "en": "Migration {migracion} cannot be resumed (status: {estado})",
+   "zh": "迁移 {migracion} 无法继续（状态：{estado}）"
+  },
+  "analitica_ocupada": {
+   "es": "El motor analítico está al máximo de consultas a la vez; inténtalo en unos segundos",
+   "en": "The analytics engine is at its maximum of concurrent queries; try again in a few seconds",
+   "zh": "分析引擎的并发查询已达上限，请几秒后重试"
+  },
+  "buzon_graph_directiva_exchange": {
+   "es": "Microsoft Graph responde {status} al leer el buzón {buzon}, aunque el token sí lleva el permiso de aplicación Mail.Read/Mail.ReadWrite ({permisos}): lo bloquea Exchange Online. Una directiva de acceso de aplicaciones (New-ApplicationAccessPolicy) o RBAC para aplicaciones limita la aplicación a ciertos buzones y este no está incluido. En Exchange Online PowerShell: Test-ApplicationAccessPolicy -Identity {buzon} -AppId <id de la aplicación>; añade el buzón al grupo de la directiva. Los cambios pueden tardar hasta 1 hora.",
+   "en": "Microsoft Graph returns {status} when reading mailbox {buzon}, even though the token does carry the Mail.Read/Mail.ReadWrite application permission ({permisos}): Exchange Online is blocking it. An application access policy (New-ApplicationAccessPolicy) or RBAC for Applications restricts the app to certain mailboxes and this one is not included. In Exchange Online PowerShell: Test-ApplicationAccessPolicy -Identity {buzon} -AppId <application id>; add the mailbox to the policy's group. Changes can take up to 1 hour.",
+   "zh": "读取邮箱 {buzon} 时 Microsoft Graph 返回 {status}，但令牌确实含有应用程序权限 Mail.Read/Mail.ReadWrite（{permisos}）：是 Exchange Online 阻止了访问。应用访问策略（New-ApplicationAccessPolicy）或应用程序 RBAC 将该应用限制为部分邮箱，而此邮箱不在其中。在 Exchange Online PowerShell 中：Test-ApplicationAccessPolicy -Identity {buzon} -AppId <应用 ID>；将该邮箱加入策略的组。更改最多可能需要 1 小时生效。"
+  },
+  "cert_auditoria_cerrada": {
+   "es": "La auditoría está cerrada: su agenda y sus muestras ya no se cambian",
+   "en": "The audit is closed: its agenda and samples can no longer be changed",
+   "zh": "审核已关闭:其议程和样本不能再修改"
+  },
+  "cert_texto_oficial_codificacion": {
+   "es": "El fichero del texto oficial no está en UTF-8",
+   "en": "The official text file is not UTF-8",
+   "zh": "官方文本文件不是 UTF-8 编码"
+  },
+  "cert_texto_oficial_demasiadas_filas": {
+   "es": "El fichero del texto oficial tiene más de {maximo} filas",
+   "en": "The official text file has more than {maximo} rows",
+   "zh": "官方文本文件超过 {maximo} 行"
+  },
+  "cert_texto_oficial_formato": {
+   "es": "El fichero del texto oficial no es un CSV ni un JSON con las columnas marco e id_control",
+   "en": "The official text file is neither a CSV nor a JSON with the columns marco and id_control",
+   "zh": "官方文本文件不是包含 marco 和 id_control 列的 CSV 或 JSON"
+  },
+  "correo_propio_por_enlace": {
+   "es": "Tu correo se cambia desde tu perfil y se confirma con el enlace que llega al correo nuevo",
+   "en": "Change your email from your profile and confirm it with the link sent to the new address",
+   "zh": "请在个人资料中更改你的电子邮件，并通过发送到新邮箱的链接确认"
+  },
+  "datos_relacionados_no_validos": {
+   "es": "Algún dato relacionado no existe o ya está en uso: revisa lo que has elegido",
+   "en": "A related item does not exist or is already in use: check what you selected",
+   "zh": "某个关联数据不存在或已被使用：请检查你的选择"
+  },
+  "cr_ya_decidida": {
+   "es": "La petición de cambio ya está aprobada o implementada: el presupuesto no se puede rechazar",
+   "en": "The change request is already approved or implemented: the estimate can no longer be rejected",
+   "zh": "变更请求已批准或已实施：不能再拒绝该报价"
+  },
+  "graph_sin_permisos_de_aplicacion": {
+   "es": "Credenciales correctas (token obtenido), pero el token no lleva ningún permiso de aplicación. En Entra ID › Registros de aplicaciones › Permisos de API, los permisos deben ser de tipo «Aplicación» (no «Delegado») y hay que pulsar «Conceder consentimiento de administrador» (estado en verde). Después vuelve a probar.",
+   "en": "Credentials are valid (token obtained), but the token carries no application permission at all. In Entra ID › App registrations › API permissions the permissions must be of type \"Application\" (not \"Delegated\") and you must click \"Grant admin consent\" (status in green). Then test again.",
+   "zh": "凭据有效（已获取令牌），但令牌不含任何应用程序权限。在 Entra ID › 应用注册 › API 权限中，权限类型必须是“应用程序”（不是“委托”），并且必须点击“授予管理员同意”（状态为绿色）。然后重试。"
+  },
+  "campo_no_editable": {
+   "es": "Ese dato no se puede cambiar aquí",
+   "en": "That field cannot be changed here",
+   "zh": "此处不能修改该字段"
+  },
+  "horas_negativas": {
+   "es": "Las horas no pueden ser negativas",
+   "en": "Hours cannot be negative",
+   "zh": "小时数不能为负数"
+  },
+  "rgpd_proposito_no_valido": {
+   "es": "Finalidad de consentimiento no admitida: {proposito}",
+   "en": "Unsupported consent purpose: {proposito}",
+   "zh": "不支持的同意用途：{proposito}"
+  },
+  "rgpd_grabacion_limitada": {
+   "es": "No se puede grabar: una persona de la llamada tiene limitado el tratamiento de sus datos",
+   "en": "Cannot record: a person on the call has restricted the processing of their data",
+   "zh": "无法录音：通话中有人已限制对其数据的处理"
+  },
+  "portal_grabacion_servidor_sin_configurar": {
+   "es": "Falta configurar el egress de LiveKit de la empresa (Integraciones › livekit_egress)",
+   "en": "The company's LiveKit egress is not configured (Integrations › livekit_egress)",
+   "zh": "尚未配置本公司的 LiveKit 录制出口(集成 › livekit_egress)"
+  },
+  "portal_grabacion_egress_fallo": {
+   "es": "El servidor de LiveKit no pudo grabar la llamada",
+   "en": "The LiveKit server could not record the call",
+   "zh": "LiveKit 服务器无法录制该通话"
+  },
+  "portal_grabacion_firma_no_valida": {
+   "es": "Aviso de LiveKit con firma no válida",
+   "en": "LiveKit notification with an invalid signature",
+   "zh": "LiveKit 通知签名无效"
+  },
+  "portal_grabacion_demasiado_grande": {
+   "es": "La grabación pasa del tamaño máximo que permite la empresa",
+   "en": "The recording exceeds the maximum size allowed by the company",
+   "zh": "录音超过公司允许的最大大小"
+  },
+  "periodo_cerrado": {
+   "es": "El periodo {periodo} de {ambito} está cerrado: pide su reapertura para cambiarlo",
+   "en": "The {ambito} period {periodo} is closed: request its reopening to change it",
+   "zh": "{ambito} 的期间 {periodo} 已关账：如需修改请申请重新开放"
+  },
+  "cierre_ambito_no_valido": {
+   "es": "Ámbito no válido: {ambito}. Válidos: {validos}",
+   "en": "Invalid scope: {ambito}. Valid: {validos}",
+   "zh": "无效的范围：{ambito}。有效值：{validos}"
+  },
+  "cierre_periodo_no_valido": {
+   "es": "Periodo no válido: {periodo}",
+   "en": "Invalid period: {periodo}",
+   "zh": "无效的期间：{periodo}"
+  },
+  "cierre_periodo_futuro": {
+   "es": "No se puede cerrar un mes que aún no ha empezado ({periodo})",
+   "en": "A month that has not started yet cannot be closed ({periodo})",
+   "zh": "不能关闭尚未开始的月份（{periodo}）"
+  },
+  "cierre_motivo_obligatorio": {
+   "es": "Escribe el motivo de la reapertura",
+   "en": "Write the reason for the reopening",
+   "zh": "请填写重新开放的理由"
+  },
+  "cierre_reapertura_ya_pedida": {
+   "es": "Ya está pedida la reapertura {reapertura}",
+   "en": "Reopening {reapertura} has already been requested",
+   "zh": "已申请重新开放 {reapertura}"
+  },
+  "cierre_reapertura_no_encontrada": {
+   "es": "No existe la reapertura {reapertura}",
+   "en": "Reopening {reapertura} does not exist",
+   "zh": "重新开放 {reapertura} 不存在"
+  },
+  "cierre_sod_misma_persona": {
+   "es": "Quien pide la reapertura no puede aprobarla",
+   "en": "Whoever requests the reopening cannot approve it",
+   "zh": "申请人不能批准自己的重新开放申请"
+  },
+  "cierre_estado_no_valido": {
+   "es": "No se puede en el estado actual ({estado})",
+   "en": "Not possible in the current state ({estado})",
+   "zh": "当前状态（{estado}）下无法执行"
+  },
+  "cmdb_sl_no_valido": {
+   "es": "Nivel de seguridad no válido: de 0 a 4 por requisito ({validos})",
+   "en": "Invalid security level: 0 to 4 per requirement ({validos})",
+   "zh": "无效的安全等级：每项要求 0 到 4（{validos}）"
+  },
+  "cmdb_codigo_no_valido": {
+   "es": "Código no válido: {codigo}",
+   "en": "Invalid code: {codigo}",
+   "zh": "无效的编号：{codigo}"
+  },
+  "cmdb_nombre_obligatorio": {
+   "es": "El nombre es obligatorio",
+   "en": "The name is required",
+   "zh": "名称为必填项"
+  },
+  "cmdb_zona_no_encontrada": {
+   "es": "No existe la zona {zona}",
+   "en": "Zone {zona} does not exist",
+   "zh": "区域 {zona} 不存在"
+  },
+  "cmdb_conducto_no_encontrado": {
+   "es": "No existe el conducto {conducto}",
+   "en": "Conduit {conducto} does not exist",
+   "zh": "管道 {conducto} 不存在"
+  },
+  "cmdb_conducto_misma_zona": {
+   "es": "Un conducto une dos zonas distintas",
+   "en": "A conduit links two different zones",
+   "zh": "管道必须连接两个不同的区域"
+  },
+  "fde_sin_acceso_cuenta": {
+   "es": "No llevas la cuenta de {cliente}: pide la asignación a tu responsable",
+   "en": "You do not work on the {cliente} account: ask your manager to assign it to you",
+   "zh": "你未负责客户 {cliente} 的账户：请向你的负责人申请分配"
+  },
+  "fde_codigo_no_valido": {
+   "es": "Código no válido: {codigo}",
+   "en": "Invalid code: {codigo}",
+   "zh": "代码无效：{codigo}"
+  },
+  "fde_valor_no_permitido": {
+   "es": "{campo}: valor no permitido ({valor}). Válidos: {validos}",
+   "en": "{campo}: value not allowed ({valor}). Valid: {validos}",
+   "zh": "{campo}：不允许的值（{valor}）。有效值：{validos}"
+  },
+  "fde_credencial_con_secreto": {
+   "es": "Las credenciales van en el gestor de accesos privilegiados: guarda solo su referencia, nunca el secreto",
+   "en": "Credentials live in the privileged access manager: store only their reference, never the secret",
+   "zh": "凭据保存在特权访问管理器中：只保存其引用，绝不保存密钥本身"
+  },
+  "fde_fechas_no_validas": {
+   "es": "La fecha de fin no puede ser anterior a la de inicio",
+   "en": "The end date cannot be earlier than the start date",
+   "zh": "结束日期不能早于开始日期"
+  },
+  "fde_fase_fuera_de_orden": {
+   "es": "La fase {fase} necesita antes la fase {anterior}",
+   "en": "Stage {fase} first needs stage {anterior}",
+   "zh": "阶段 {fase} 之前需要先完成阶段 {anterior}"
+  },
+  "fde_estancia_solapada": {
+   "es": "Ya hay una estancia de esa persona en esas fechas ({estancia})",
+   "en": "That person already has a stay on those dates ({estancia})",
+   "zh": "此人在这些日期已有驻场安排（{estancia}）"
+  },
+  "fde_cliente_sin_proyecto": {
+   "es": "El cliente {cliente} no tiene proyectos activos para registrar la petición",
+   "en": "Client {cliente} has no active projects to log the request against",
+   "zh": "客户 {cliente} 没有可登记该需求的进行中项目"
+  },
+  "clasificacion_nivel_no_valido": {
+   "es": "Nivel de clasificación no válido: {nivel}. Válidos: {validos}",
+   "en": "Invalid classification level: {nivel}. Valid: {validos}",
+   "zh": "无效的密级：{nivel}。有效值：{validos}"
+  },
+  "clasificacion_clave_no_valida": {
+   "es": "Clave de nivel no válida: {nivel} (minúsculas, cifras y _; de 2 a 20)",
+   "en": "Invalid level key: {nivel} (lowercase, digits and _; 2 to 20)",
+   "zh": "无效的级别键：{nivel}（小写字母、数字和 _；2 到 20 个字符）"
+  },
+  "clasificacion_color_no_valido": {
+   "es": "Color no válido: {color}. Válidos: {validos}",
+   "en": "Invalid colour: {color}. Valid: {validos}",
+   "zh": "无效的颜色：{color}。有效值：{validos}"
+  },
+  "clasificacion_nombre_obligatorio": {
+   "es": "Un nivel propio necesita nombre",
+   "en": "A custom level needs a name",
+   "zh": "自定义级别需要名称"
+  },
+  "clasificacion_nivel_en_uso": {
+   "es": "El nivel {nivel} está en uso ({usos}): cambia antes esos proyectos y tickets",
+   "en": "Level {nivel} is in use ({usos}): change those projects and tickets first",
+   "zh": "级别 {nivel} 正在使用（{usos}）：请先修改相关项目和工单"
+  },
+  "clasificacion_impide_ia": {
+   "es": "La clasificación ({nivel}) no permite enviarlo a la IA externa y no hay IA local",
+   "en": "The classification ({nivel}) does not allow sending it to external AI and there is no local AI",
+   "zh": "该密级（{nivel}）不允许发送给外部 AI，且没有本地 AI"
+  },
+  "pam_elevacion_no_encontrada": {
+   "es": "No existe la elevación {elevacion}",
+   "en": "Elevation {elevacion} does not exist",
+   "zh": "权限提升 {elevacion} 不存在"
+  },
+  "pam_desactivada": {
+   "es": "La elevación temporal está desactivada en la empresa",
+   "en": "Temporary elevation is turned off in the company",
+   "zh": "公司已关闭临时权限提升"
+  },
+  "pam_sin_capacidades": {
+   "es": "Elige al menos una capacidad",
+   "en": "Choose at least one capability",
+   "zh": "请至少选择一项权限"
+  },
+  "pam_capacidad_no_elevable": {
+   "es": "No se pueden pedir: {capacidades}",
+   "en": "These cannot be requested: {capacidades}",
+   "zh": "以下权限不可申请：{capacidades}"
+  },
+  "pam_motivo_corto": {
+   "es": "El motivo debe tener al menos {minimo} caracteres",
+   "en": "The reason must be at least {minimo} characters",
+   "zh": "原因至少需要 {minimo} 个字符"
+  },
+  "pam_minutos_fuera_de_rango": {
+   "es": "La duración debe estar entre 1 y {maximo} minutos",
+   "en": "The duration must be between 1 and {maximo} minutes",
+   "zh": "时长必须在 1 到 {maximo} 分钟之间"
+  },
+  "pam_ya_pendiente": {
+   "es": "Ya tienes la elevación {elevacion} pendiente",
+   "en": "You already have elevation {elevacion} pending",
+   "zh": "你已有待处理的权限提升 {elevacion}"
+  },
+  "pam_sod_misma_persona": {
+   "es": "Quien pide la elevación no puede aprobarla",
+   "en": "Whoever requests the elevation cannot approve it",
+   "zh": "申请人不能批准自己的权限提升"
+  },
+  "pam_estado_no_valido": {
+   "es": "No se puede en el estado actual ({estado})",
+   "en": "Not possible in the current state ({estado})",
+   "zh": "当前状态（{estado}）下无法执行"
+  },
+  "kms_local_sin_clave": {
+   "es": "Falta KMS_LOCAL_MASTER_KEY en el .env para el KMS local",
+   "en": "KMS_LOCAL_MASTER_KEY is missing in .env for the local KMS",
+   "zh": ".env 中缺少本地 KMS 所需的 KMS_LOCAL_MASTER_KEY"
+  },
+  "kms_desenvolver_fallo": {
+   "es": "El KMS ({proveedor}) no pudo desenvolver la clave",
+   "en": "The KMS ({proveedor}) could not unwrap the key",
+   "zh": "KMS（{proveedor}）无法解封密钥"
+  },
+  "kms_envolver_fallo": {
+   "es": "El KMS ({proveedor}) no pudo envolver la clave",
+   "en": "The KMS ({proveedor}) could not wrap the key",
+   "zh": "KMS（{proveedor}）无法封装密钥"
+  },
+  "kms_referencia_obligatoria": {
+   "es": "Indica la clave del KMS ({proveedor})",
+   "en": "Enter the KMS key ({proveedor})",
+   "zh": "请填写 KMS 密钥（{proveedor}）"
+  },
+  "kms_sdk_no_instalado": {
+   "es": "Falta instalar el SDK del KMS ({proveedor}): {paquete}",
+   "en": "The KMS SDK is not installed ({proveedor}): {paquete}",
+   "zh": "未安装 KMS SDK（{proveedor}）：{paquete}"
+  },
+  "kms_proveedor_no_valido": {
+   "es": "Proveedor KMS no válido: {proveedor}. Válidos: {validos}",
+   "en": "Invalid KMS provider: {proveedor}. Valid: {validos}",
+   "zh": "无效的 KMS 提供方：{proveedor}。有效值：{validos}"
+  },
+  "kms_huella_no_coincide": {
+   "es": "La clave de la versión {version} no coincide con su huella",
+   "en": "The key of version {version} does not match its fingerprint",
+   "zh": "版本 {version} 的密钥与其指纹不符"
+  },
+  "kms_clave_no_encontrada": {
+   "es": "No existe la versión {version} de la clave de la empresa",
+   "en": "Version {version} of the company key does not exist",
+   "zh": "公司密钥版本 {version} 不存在"
+  },
+  "kms_sobre_no_valido": {
+   "es": "Dato cifrado no válido o de otra empresa",
+   "en": "Invalid encrypted data or from another company",
+   "zh": "加密数据无效或属于其他公司"
+  },
+  "kms_sin_clave_activa": {
+   "es": "La empresa no tiene clave de cifrado activa",
+   "en": "The company has no active encryption key",
+   "zh": "公司没有有效的加密密钥"
+  },
+  "rgpd_ia_excluida": {
+   "es": "No se usa la IA: la persona afectada tiene limitado este tratamiento de sus datos.",
+   "en": "AI not used: the person concerned has restricted this processing of their data.",
+   "zh": "未使用人工智能：相关人员已限制对其数据的此项处理。"
+  },
+  "sso_inquilino_no_permitido": {
+   "es": "Tu cuenta de Microsoft es de otra organización (inquilino) y no puede entrar aquí",
+   "en": "Your Microsoft account belongs to another organization (tenant) and cannot sign in here",
+   "zh": "您的 Microsoft 帐户属于其他组织（租户），无法在此登录"
+  },
+  "sso_emisor_no_valido": {
+   "es": "El emisor del token no corresponde al inquilino del proveedor SSO",
+   "en": "The token issuer does not match the SSO provider tenant",
+   "zh": "令牌颁发者与 SSO 提供商租户不匹配"
+  },
+  "sso_clave_no_casa_con_certificado": {
+   "es": "La clave privada no corresponde al certificado de la aplicación",
+   "en": "The private key does not match the application certificate",
+   "zh": "私钥与应用程序证书不匹配"
+  },
+  "sso_portal_sin_cliente": {
+   "es": "Tu cuenta no está asignada a ningún cliente del portal: pide acceso a tu contacto",
+   "en": "Your account is not assigned to any portal customer: ask your contact for access",
+   "zh": "您的帐户未分配给任何门户客户：请联系您的联系人获取访问权限"
+  },
+  "sso_asignacion_no_valida": {
+   "es": "La asignación de grupos o dominios a clientes no es válida (o algún cliente no es de esta empresa)",
+   "en": "The group or domain to customer assignment is not valid (or a customer is not from this company)",
+   "zh": "组或域到客户的分配无效（或某个客户不属于本公司）"
+  },
+  "sso_ambito_no_valido": {
+   "es": "El ámbito del proveedor SSO tiene que ser «app» o «portal»",
+   "en": "The SSO provider scope must be 'app' or 'portal'",
+   "zh": "SSO 提供商范围必须是“app”或“portal”"
+  },
+  "sso_inquilino_no_valido": {
+   "es": "Cada inquilino (tenant ID) tiene que ser un GUID",
+   "en": "Each tenant ID must be a GUID",
+   "zh": "每个租户 ID 必须是 GUID"
+  },
+  "ticket_pr_git_clonado": {
+   "es": "No se pudo clonar el repositorio ({paso})",
+   "en": "Could not clone the repository ({paso})",
+   "zh": "无法克隆仓库（{paso}）"
+  },
+  "ticket_pr_git_clonado_tiempo": {
+   "es": "El clonado del repositorio superó el tiempo máximo ({segundos} s)",
+   "en": "Cloning the repository exceeded the maximum time ({segundos} s)",
+   "zh": "克隆仓库超过最长时间（{segundos} 秒）"
+  },
+  "ticket_pr_tls_no_confiable": {
+   "es": "La conexión TLS con {paso} no es de confianza: su certificado no lo firma ninguna CA conocida. Si hay un proxy que inspecciona TLS, el administrador de la plataforma debe añadir su CA (guía de despliegue, «Proxy que inspecciona TLS»)",
+   "en": "The TLS connection to {paso} is not trusted: its certificate is not signed by any known CA. If a proxy inspects TLS, the platform administrator must add its CA (deployment guide, «Proxy that inspects TLS»)",
+   "zh": "与 {paso} 的 TLS 连接不受信任：其证书不是由任何已知 CA 签发的。如果有检查 TLS 的代理，平台管理员必须添加其 CA（部署指南，「检查 TLS 的代理」）"
+  },
+  "ticket_pr_anfitrion_no_dedicado": {
+   "es": "Los agentes de código solo se ejecutan en el anfitrión Docker dedicado y no está configurado: no se ha ejecutado nada",
+   "en": "Code agents only run on the dedicated Docker host and it is not configured: nothing has been run",
+   "zh": "代码智能体只在专用 Docker 主机上运行，而该主机尚未配置：未运行任何内容"
+  },
+  "ticket_pr_ca_no_valida": {
+   "es": "El almacén de confianza del agente configurado en la plataforma no existe o no contiene certificados: no se ha ejecutado nada",
+   "en": "The agent trust store configured on the platform does not exist or contains no certificates: nothing has been run",
+   "zh": "平台上配置的智能体信任库不存在或不包含证书：未运行任何内容"
+  },
+  "informe_destinatarios_no_validos": {
+   "es": "Estos destinatarios no son un correo válido: {destinatarios}",
+   "en": "These recipients are not a valid email address: {destinatarios}",
+   "zh": "以下收件人不是有效的电子邮件地址：{destinatarios}"
+  }
+ },
+ "que": {
+  "despliegue": {
+   "es": "Despliegue",
+   "en": "Deployment",
+   "zh": "部署"
+  },
+  "resultado_de_valor": {
+   "es": "Resultado de valor",
+   "en": "Value outcome",
+   "zh": "价值成果"
+  },
+  "necesidad": {
+   "es": "Necesidad de producto",
+   "en": "Product need",
+   "zh": "产品需求"
+  },
+  "fuente_de_datos": {
+   "es": "Fuente de datos",
+   "en": "Data source",
+   "zh": "数据源"
+  },
+  "estancia": {
+   "es": "Estancia en cliente",
+   "en": "Client stay",
+   "zh": "驻场安排"
+  },
+  "peticion": {
+   "es": "Petición",
+   "en": "Request",
+   "zh": "需求"
+  },
+  "ficha": {
+   "es": "Ficha",
+   "en": "Record",
+   "zh": "记录"
+  },
+  "migracion_de_almacen": {
+   "es": "Migración de almacenamiento",
+   "en": "Storage migration",
+   "zh": "存储迁移"
+  }
+ },
+ "textos": {},
+ "entidades": {}
+}

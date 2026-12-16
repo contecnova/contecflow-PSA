@@ -579,8 +579,8 @@ def _force_tfidf_embeddings():
     """Keep the semantic engine on the pure-Python TF-IDF encoder for the whole
     test suite.
 
-    The production `SemConfig.local_model_name` column defaults to
-    "all-MiniLM-L6-v2", and `SemanticAssigner._resolve_embeddings_runtime`
+    A company can have "all-MiniLM-L6-v2" in `SemConfig.local_model_name`, and
+    `SemanticAssigner._resolve_embeddings_runtime`
     prioritises that value over the `SEMANTIC_EMBEDDINGS_BACKEND=tfidf` env
     flag. So any test that constructs a `SemanticAssigner` (directly or via an
     endpoint) would trigger a real `SentenceTransformer(...)` download from

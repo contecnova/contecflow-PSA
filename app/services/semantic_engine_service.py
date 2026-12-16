@@ -13,6 +13,7 @@ from app.models.task import Task
 from app.models.user import User
 from app.services.semantic_classifier import SemanticAssigner
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from app.core.config import settings
 
 
@@ -160,7 +161,11 @@ def cache_item_embedding(db: Session, item_id: str, item_type: str,
             embedding=json.dumps(emb), assigned_user_id=user_id,
             resolution_quality=calidad,
         )
-        db.add(cache)
+        try:
+            with db.begin_nested():
+                db.add(cache)
+        except IntegrityError:   # otro cierre guardó el mismo texto mientras se codificaba
+            return cache_item_embedding(db, item_id, item_type, text, user_id, commit=commit, calidad=calidad)
     if commit:
         db.commit()
     else:
@@ -704,7 +709,10 @@ def precargar_en_segundo_plano() -> None:
             from app.db.session import SessionLocal, declarar_sistema
             db = declarar_sistema(SessionLocal(), "arranque: precarga del modelo semántico")
             try:
-                backend, modelo = resolve_embeddings_backend_and_model(get_or_create_config(db))
+                # La primera empresa que use transformer; sin ninguna, el ajuste de la instalación.
+                cfg = db.query(SemConfig).filter(SemConfig.local_model_name.isnot(None),
+                                                 SemConfig.local_model_name.notin_(("", "tfidf"))).first()
+                backend, modelo = resolve_embeddings_backend_and_model(cfg or SemConfig(local_model_name="tfidf"))
             finally:
                 db.close()
             entorno = (settings.SEMANTIC_EMBEDDINGS_BACKEND or "tfidf").strip().lower()

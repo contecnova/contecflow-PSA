@@ -111,3 +111,26 @@ def test_la_orden_de_setup_no_falla_aunque_ya_exista(db, proyecto, args, monkeyp
     assert resumen.main(args) == 0
     db.expire_all()
     assert db.get(ResumenImputacionEstado, "1").hasta == mes_actual()
+
+
+@pytest.mark.parametrize("hasta", [date(2026, 4, 1), date(2026, 4, 18)])
+def test_un_estado_que_no_cuadra_se_rehace_solo(db, proyecto, monkeypatch, hasta):
+    """15-12-2026: la demo traía un `hasta` inventado; solo se resumía desde ahí y el panel daba costes de menos."""
+    _datos(db)
+    vivo = _cifras(db, monkeypatch, False)
+    db.add(ResumenImputacionEstado(organization_id="1", hasta=hasta))
+    db.commit()
+    resumen.actualizar_empresa(db, "1")
+    db.commit()
+    assert db.query(ResumenImputacionMes).count() == 3       # también marzo, anterior al `hasta` inventado
+    assert db.get(ResumenImputacionEstado, "1").hasta == mes_actual()
+    assert _cifras(db, monkeypatch, True) == vivo
+    assert resumen.actualizar_empresa(db, "1")["filas"] == 0   # cuadrado, no se rehace nada
+
+
+def test_la_demo_no_inventa_el_resumen():
+    from app.db.seed_parts.historia.zz_relleno import EXENTAS
+    from app.models import resumen_de_imputaciones as modelos
+    tablas = {m.__tablename__ for m in vars(modelos).values()
+              if getattr(m, "__module__", "") == modelos.__name__ and hasattr(m, "__tablename__")}
+    assert tablas and tablas <= set(EXENTAS)

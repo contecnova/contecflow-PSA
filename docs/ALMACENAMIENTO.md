@@ -108,7 +108,10 @@ Sin S3 configurado, los ficheros van al **respaldo local** `uploads/` (cifrados 
 | Cuota total de `uploads/` (sin `collaboration/`) | `ALMACEN_LOCAL_CUOTA_MB` (2048; 0 = sin cuota) | 507 `almacen_local_lleno` (`{usado_mb}`, `{cuota_mb}`) |
 | Aviso | `ALMACEN_LOCAL_AVISO_PCT` (80) | aviso en Configuración › Empresa › Almacenamiento |
 
-El uso se mide recorriendo `uploads/` con caché de 60 s y se suma al escribir. `almacen_por_empresa.estado()` devuelve
+La carpeta es `UPLOAD_DIR` (`uploads` por defecto; relativa, desde la raíz del proyecto). El uso se mide recorriéndola
+en un hilo aparte, como mucho cada 60 s (o 20 veces lo que tardó el recorrido, si es más), y se suma lo escrito; quien
+sube no espera (15-12-2026: con una carpeta grande esperaba 51 s). Solo la primera medida se aguarda, 2 s como mucho:
+hasta tenerla la cuota no se comprueba y `usado_mb` es `null` (la pantalla dice «Midiendo…»). `almacen_por_empresa.estado()` devuelve
 `local: {local, usado_mb, cuota_mb, pct, aviso_pct, aviso, lleno, limites_mb}` y la pantalla lo pinta (uso frente a
 cuota, límites por tipo y cómo migrar).
 

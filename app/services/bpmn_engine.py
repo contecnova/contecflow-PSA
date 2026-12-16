@@ -1043,6 +1043,16 @@ class _Grafos:
     def de(self, inst: BPMNInstance) -> Grafo:
         return self.version(inst.process_id, inst.version)
 
+    def precargar(self, instancias: Iterable[BPMNInstance]) -> None:
+        """Los diagramas de varias instancias en una consulta (15-12-2026: la bandeja hacía una por versión)."""
+        from sqlalchemy import tuple_
+        pares = {(i.process_id, i.version) for i in instancias} - self._cache.keys()
+        if not pares:
+            return
+        for v in self.db.query(BPMNProcessVersion).filter(
+                tuple_(BPMNProcessVersion.process_id, BPMNProcessVersion.version).in_(pares)):
+            self._cache[(v.process_id, v.version)] = leer(v.bpmn_xml)
+
     def version(self, process_id: str, version: int) -> Grafo:
         clave = (process_id, version)
         if clave not in self._cache:
@@ -2583,6 +2593,7 @@ def bandeja(db: Session, user) -> list[dict]:
     nombres = _nombres(db, {p.instance.process_id for p in mios})
     personas = _personas(db, [p.assignee_user_id for p in mios])
     grafos = _Grafos(db)
+    grafos.precargar(p.instance for p in mios)
     return [{**serializar_paso(p, grafos, personas), "process_id": p.instance.process_id,
              "process_name": nombres.get(p.instance.process_id), "business_key": p.instance.business_key,
              "variables": _variables(p.instance)} for p in mios]

@@ -139,6 +139,23 @@ def _validar_retencion(dias):
 
 # ── Crear, cambiar, mover ────────────────────────────────────────────────────
 
+def _conservar_acceso(db, usuario, carpeta) -> None:
+    """Quien corta la herencia sigue administrando la carpeta, con una concesión suya a la vista y auditada.
+
+    15-12-2026: sin ella, la carpeta se creaba y desaparecía para quien la acababa de crear (404), que
+    tampoco podía dar acceso a nadie.
+    """
+    from app.models.documents import DocumentAccessLevel, DocumentoPermisoCarpeta
+    db.flush()
+    if (carpeta.hereda_permisos or tiene_capacidad(db, usuario, "documentos.administrar")
+            or mapa(db, usuario).nivel_de_carpeta(carpeta.id).nivel >= ADMIN):
+        return
+    db.add(DocumentoPermisoCarpeta(organization_id=carpeta.organization_id, carpeta_id=carpeta.id,
+                                   user_id=usuario.id, access_level=DocumentAccessLevel.admin, granted_by=usuario.id))
+    auditar(db, usuario, "GRANT", RECURSO_CARPETA, carpeta.id, carpeta.nombre,
+            despues={"user_id": usuario.id, "access_level": "admin", "motivo": "corta_la_herencia"})
+
+
 def crear(db, usuario, datos: dict):
     """Carpeta nueva. Pide `documentos.gestionar` o ser editor de la carpeta padre."""
     org = empresa_de(db, usuario)
@@ -156,6 +173,7 @@ def crear(db, usuario, datos: dict):
     auditar(db, usuario, "CREATE", RECURSO_CARPETA, c.id, c.nombre,
             despues={"padre_id": padre.id, "clasificacion": clasif, "retencion_dias": c.retencion_dias,
                      "hereda_permisos": c.hereda_permisos})
+    _conservar_acceso(db, usuario, c)
     db.commit()
     return c
 
@@ -220,6 +238,7 @@ def actualizar(db, usuario, carpeta, datos: dict):
         if "clasificacion" in despues:
             eventos.emitir(db, "clasificacion", carpeta.organization_id, carpeta_id=carpeta.id)
         if "hereda_permisos" in despues:
+            _conservar_acceso(db, usuario, carpeta)
             eventos.emitir(db, "permisos", carpeta.organization_id, carpeta_id=carpeta.id)
     db.commit()
     return carpeta

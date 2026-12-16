@@ -199,9 +199,13 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /portal > Facturas · **Rol:** contacto de cliente · **Tipo:** funcional
 - **Precondición:** cliente con facturas emitidas.
 - **Pasos:**
-  1. Abrir «Facturas».
+  1. Abrir «Facturas» y revisar las pestañas «Cobro», «Previsión» y «Revisión».
+  2. Pulsar «PDF» en una factura.
+  3. Comparar con las facturas de ese cliente en la aplicación interna.
 - **Esperado:**
-  - Solo facturas del cliente; ninguna de otra empresa.
+  - «Pendiente de pago», «Vencido» y «Pagado este año» coinciden con la aplicación interna; las vencidas dicen «Vencida hace N días».
+  - El PDF se descarga.
+  - Solo salen facturas emitidas de ese cliente: ni borradores ni facturas de otro.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-019 · Pruebas UAT del cliente
@@ -218,10 +222,13 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /portal > Aprobaciones y Votaciones · **Rol:** contacto de cliente · **Tipo:** funcional
 - **Precondición:** hay una aprobación y una votación abiertas para el cliente.
 - **Pasos:**
-  1. Abrir «Aprobaciones» y aprobar una.
-  2. Abrir «Votaciones» y votar.
+  1. Abrir «Aprobaciones», pulsar «Aprobar» en una pendiente, escribir nombre y cargo de quien firma, marcar «Firmo esta decisión…» y confirmar.
+  2. Abrir «Votación de peticiones» y pulsar el voto de una petición; volver a pulsarlo.
+  3. Mirar una petición ya hecha.
 - **Esperado:**
-  - Queda registrada la decisión y no se puede votar dos veces.
+  - La aprobación pasa de «Pendientes» a «Historial» con «firmada por» y su nombre.
+  - El primer clic suma un voto y el segundo lo quita: nunca cuenta más de uno por persona.
+  - En una petición hecha el botón de voto está deshabilitado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-021 · Base de conocimiento, Estadísticas y Estado del servicio
@@ -337,18 +344,20 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /portal > Encuestas · **Rol:** contacto de cliente · **Tipo:** negativo
 - **Precondición:** encuesta ya contestada.
 - **Pasos:**
-  1. Intentar responderla de nuevo.
+  1. Abrir «Encuestas» y buscar la encuesta en «Respondidas».
+  2. Enviar de nuevo la respuesta por la API (`POST /api/v1/portal/surveys/{id}/respond`).
 - **Esperado:**
-  - Se avisa de que ya fue respondida y no se duplica el voto.
+  - En pantalla solo se puede consultar lo respondido: no hay botón de enviar.
+  - La API la rechaza por ya respondida y la respuesta original no cambia.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-032 · Encuesta inexistente
 - **Ruta:** /portal > Encuestas · **Rol:** contacto de cliente · **Tipo:** negativo
-- **Precondición:** enlace de encuesta alterado o de otra empresa.
+- **Precondición:** sesión de portal y el identificador de una encuesta de otro cliente.
 - **Pasos:**
-  1. Abrir un enlace de encuesta que no existe.
+  1. Enviar por la API una respuesta a una encuesta que no existe y a otra de un cliente distinto.
 - **Esperado:**
-  - Mensaje de encuesta no encontrada, sin datos de otras empresas.
+  - Las dos dan el mismo error, «encuesta no encontrada»: no se distingue la ajena de la inexistente.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-033 · Resultados NPS en la aplicación interna
@@ -523,10 +532,10 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /portal/view/:token · **Rol:** anónimo · **Tipo:** negativo
 - **Precondición:** enlace revocado.
 - **Pasos:**
-  1. Revocar el enlace desde el proyecto.
-  2. Abrirlo de nuevo.
+  1. Revocar el enlace desde el proyecto y abrirlo.
+  2. Abrir un enlace con el token inventado.
 - **Esperado:**
-  - No se muestra nada del proyecto y el mensaje es neutro.
+  - Las dos veces: «Enlace no válido» y «Este enlace ha expirado o no existe.», sin nombre ni código del proyecto.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-051 · Acceso de auditor externo
@@ -545,7 +554,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Pasos:**
   1. Abrir el enlace caducado y uno con el token alterado.
 - **Esperado:**
-  - Ambos se rechazan sin revelar información.
+  - En los dos: «Enlace no válido» y «El enlace ha caducado, se ha revocado o no existe. Pide uno nuevo a la empresa.», sin datos de la auditoría ni de la empresa.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-053 · Auditoría de accesos del auditor
@@ -572,47 +581,57 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
 - **Precondición:** paquetes asignados al proveedor.
 - **Pasos:**
-  1. Abrir la sección de paquetes de trabajo.
+  1. Abrir la pestaña «Paquetes de trabajo».
+  2. Comparar con la pestaña «Paquetes de trabajo» de su ficha en `/subcontractors`.
 - **Esperado:**
-  - Solo se ven los de su proveedor.
+  - Cada paquete muestra su estado, su avance y, si los tiene, los criterios de aceptación; los aceptados dicen «aceptado el» con su fecha.
+  - Son los mismos que en su ficha; ninguno de otro proveedor. Sin paquetes: «Sin paquetes de trabajo».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-056 · Servicios y SLA
 - **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
 - **Precondición:** servicios con SLA contratados.
 - **Pasos:**
-  1. Abrir un servicio y ver su SLA.
+  1. Abrir la pestaña «Servicios».
+  2. Pulsar «Ver SLA» en un servicio.
 - **Esperado:**
-  - Se muestra el cumplimiento del SLA de ese servicio.
+  - El servicio muestra sus horas de respuesta y de resolución y el objetivo en %.
+  - El SLA muestra «Resueltos», «Cumplimiento», «Respuesta en plazo» y «Resolución en plazo», con las mismas cifras que la ficha interna.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-057 · Subir un informe
 - **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
-- **Precondición:** sesión iniciada.
+- **Precondición:** contacto del portal de un proveedor activo, con al menos un paquete o un servicio abierto.
 - **Pasos:**
-  1. Pulsar «Subir informe», rellenar y adjuntar un fichero.
-  2. Enviar.
+  1. En la pestaña «Informes» pulsar «Subir informe o evidencia».
+  2. Elegir el tipo y el paquete o servicio, escribir el resumen y adjuntar un fichero en «Evidencias (ficheros)».
+  3. Pulsar «Enviar».
 - **Esperado:**
-  - Aparece «Informe enviado» y el informe consta con su adjunto.
-  - El responsable interno lo ve en la gestión de proveedores.
+  - Aparece «Enviado: tu responsable lo revisará» y el informe queda en la lista con su adjunto.
+  - El responsable interno recibe un aviso y lo ve en la ficha del proveedor.
+  - Con el proveedor suspendido se avisa «puedes consultar, pero no subir nada».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-058 · Informe incompleto
 - **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** negativo
 - **Precondición:** sesión iniciada.
 - **Pasos:**
-  1. Enviar el informe sin completar los datos obligatorios.
+  1. Abrir «Subir informe o evidencia» y dejar el resumen vacío.
+  2. Escribir el resumen y no elegir paquete ni servicio.
 - **Esperado:**
-  - Se bloquea con aviso y no se crea el informe.
+  - En los dos casos «Enviar» está deshabilitado y no se crea ningún informe.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-059 · Consumo y extractos
 - **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** funcional
 - **Precondición:** consumo y extractos del proveedor.
 - **Pasos:**
-  1. Abrir consumo y extractos.
+  1. Abrir la pestaña «Consumo» y mirar el periodo.
+  2. Abrir la pestaña «Estados de cuenta».
 - **Esperado:**
-  - Importes del proveedor propio; ninguno de otro proveedor.
+  - El consumo muestra por contrato cantidad, importe, créditos por SLA, bonus y esperado, en la moneda del contrato.
+  - Cada estado muestra periodo, esperado, factura y diferencia, y los disputados su motivo.
+  - Las cifras coinciden con su ficha interna; ninguna es de otro proveedor. La consulta queda en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-060 · Subcontratista sin marca de portal
@@ -621,7 +640,8 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Pasos:**
   1. Abrir `/supplier-portal`.
 - **Esperado:**
-  - Pantalla de sin acceso; en la API todas las rutas devuelven 403 salvo la consulta de estado, que indica que no está habilitado.
+  - «No tienes acceso al portal del proveedor» y «Lo concede tu responsable en la empresa, en la ficha de tu proveedor.».
+  - En la API, todas las rutas devuelven 403 salvo la consulta de estado (`/supplier-portal/me`), que indica que no está habilitado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-061 · Otros roles no entran al portal del proveedor
@@ -630,25 +650,28 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Pasos:**
   1. Abrir `/supplier-portal` con cada rol.
 - **Esperado:**
-  - Sin acceso en todos: solo el rol subcontratista lo usa.
+  - «Acceso denegado» en los tres: la pantalla solo es del rol subcontratista, aunque quien entra sea administrador.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-062 · Aislamiento entre proveedores
 - **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** seguridad
 - **Precondición:** dos proveedores con informes.
 - **Pasos:**
-  1. Entrar con uno y comprobar que no ve informes ni extractos del otro.
+  1. Entrar con el primero y anotar un informe, un paquete y un estado de cuenta.
+  2. Entrar con el segundo y revisar las mismas pestañas.
+  3. Con la sesión del segundo, pedir por la API el SLA de un servicio y el adjunto de un informe del primero.
 - **Esperado:**
-  - Separación total de datos.
+  - El segundo no ve nada de lo anotado.
+  - La API responde que no existe, sin dar el nombre del otro proveedor.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-063 · Auditoría del portal del proveedor
 - **Ruta:** /grc > Registro de auditoría · **Rol:** admin · **Tipo:** auditoría
 - **Precondición:** UAT-POR-057 hecho.
 - **Pasos:**
-  1. Buscar el envío del informe.
+  1. Filtrar por el usuario del proveedor y la fecha del envío.
 - **Esperado:**
-  - Consta el envío con autor, proveedor y hora.
+  - Constan la creación del informe, la de su adjunto y cada apertura del adjunto, con persona, proveedor, fecha y hora.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Subcontratistas
@@ -657,9 +680,13 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /subcontractors · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** ninguna.
 - **Pasos:**
-  1. Abrir la pantalla de subcontratistas y crear uno con nombre y caducidad del acceso.
+  1. Pulsar «Nuevo subcontratista», elegir «Persona (freelance)» y rellenar sus datos, el responsable interno y la fecha de fin de acceso.
+  2. Guardar y anotar la contraseña temporal si aparece.
+  3. Abrir su ficha.
 - **Esperado:**
-  - Aparece en la lista con su fecha de caducidad.
+  - Aparece en la lista como «Activo», con código propio.
+  - La contraseña temporal se enseña una sola vez.
+  - La ficha muestra la persona con su fecha de fin de acceso.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-065 · Menú limitado del subcontratista
@@ -685,10 +712,13 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Ruta:** /subcontractors · **Rol:** admin · **Tipo:** auditoría
 - **Precondición:** subcontratista activo.
 - **Pasos:**
-  1. Desactivar el acceso.
-  2. Consultar la auditoría.
+  1. En la ficha del subcontratista, pestaña «Personas», pulsar desactivar en la persona y confirmar.
+  2. Intentar entrar con su cuenta.
+  3. Buscar el cambio en el registro de auditoría.
 - **Esperado:**
-  - No puede entrar y la acción consta en auditoría.
+  - La persona queda como «Inactivo» y no puede iniciar sesión.
+  - Las horas y el coste que ya tenía no cambian.
+  - La baja consta en la auditoría con quién y cuándo.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-068 · Permiso de gestión de subcontratistas
@@ -697,7 +727,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Pasos:**
   1. Abrir `/subcontractors`.
 - **Esperado:**
-  - Sin acceso o sin acciones de gestión.
+  - «Acceso denegado»; «Subcontratistas» no está en su menú y no se carga ningún dato.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Formularios públicos
@@ -785,7 +815,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Pasos:**
   1. Abrir la pantalla.
 - **Esperado:**
-  - Sin acceso.
+  - «Acceso denegado»; «Formularios públicos» no está en su configuración.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-078 · Auditoría del formulario público

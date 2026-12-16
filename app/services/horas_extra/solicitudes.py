@@ -663,9 +663,8 @@ def compensar(db: Session, p: PeticionDeHorasExtra, actor_id: Optional[str]) -> 
 def liquidar(db: Session, usuario, p: PeticionDeHorasExtra, referencia: str) -> PeticionDeHorasExtra:
     # M26: la fila se bloquea antes de comprobar (dos liquidaciones a la vez no
     # la pagan dos veces: la segunda ve `liquidada_en`).
-    from app.db.session import is_postgres
-    if is_postgres():
-        db.refresh(p, with_for_update=True)
+    from app.db.bloqueo_de_fila import bloquear_fila
+    bloquear_fila(db, p)
     if p.estado != "aprobada" or p.compensacion != "pago":
         raise error_con_codigo(409, "horas_extra_no_liquidable")
     if p.liquidada_en is not None:

@@ -10,7 +10,9 @@ from __future__ import annotations
 import uuid
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[3] / "uploads" / "reuniones"
+from app.core.config import settings
+
+RAIZ = Path(__file__).resolve().parents[3] / settings.UPLOAD_DIR / "reuniones"
 
 _EXTENSIONES = {"audio/webm": "webm", "audio/ogg": "ogg", "audio/mpeg": "mp3", "audio/mp4": "m4a",
                 "audio/wav": "wav", "audio/x-wav": "wav", "video/webm": "webm"}

@@ -155,8 +155,12 @@ class ProjectService(ServiceBase):
         # línea base vigente y EV por el avance real de cada tarea. Aquí solo se
         # añaden los campos de la ficha.
         from app.services.evm_service import evm_de_proyecto
-        d = evm_de_proyecto(self.db, proj)
+        return self._ficha_evm(proj, evm_de_proyecto(self.db, proj))
+
+    def _ficha_evm(self, proj: Project, d: dict) -> dict:
+        """Los campos de la ficha (tareas, semáforos y fechas) sobre el valor ganado `d` de `proj`."""
         d.pop("_partidas", None)
+        project_id = proj.id
         total, hechas = self.db.query(
             func.count(Task.id), func.sum(case((Task.status == TaskStatus.done, 1), else_=0)),
         ).filter(Task.project_id == project_id, Task.is_active.is_(True),
@@ -170,12 +174,17 @@ class ProjectService(ServiceBase):
             "pct_time_elapsed": d["pct_planned"],
             "total_tasks": total or 0,
             "done_tasks": int(hechas or 0),
+            **self._semaforos_evm(d, org),
+            "start_date": proj.start_date.isoformat() if proj.start_date else None,
+            "planned_end": proj.end_date_planned.isoformat() if proj.end_date_planned else None,
+        }
+
+    def _semaforos_evm(self, d: dict, org: Optional[str]) -> dict:
+        return {
             "health": _evm_health(d["cpi"], d["spi"], self.db, org),
             "cpi_status": estado_de_indice(d["cpi"], self.db, org_id=org),
             "spi_status": estado_de_indice(d["spi"], self.db, org_id=org),
             "tcpi_status": estado_de_indice(d["tcpi"], self.db, menor_es_mejor=True, org_id=org),
-            "start_date": proj.start_date.isoformat() if proj.start_date else None,
-            "planned_end": proj.end_date_planned.isoformat() if proj.end_date_planned else None,
         }
 
     def evm_portfolio(self) -> list:
@@ -184,12 +193,20 @@ class ProjectService(ServiceBase):
         Revisión 2026-11: tenía su propia copia sin los respaldos de AC y de
         fechas, y la lista y la ficha daban valores distintos del mismo proyecto.
         """
-        activos = self.db.query(Project.id).filter(
+        from app.services.evm_service import evm_de_proyecto, precargar
+        from app.services.margen_de_proyectos import costes_en_bloque
+        activos = self.db.query(Project).filter(
             Project.status.in_([ProjectStatus.active, ProjectStatus.on_hold])
         ).all()
+        # 15-12-2026: coste, tareas y líneas base de todos de una vez (antes, unas 15 consultas por proyecto).
+        costes, pre = costes_en_bloque(self.db, activos), precargar(self.db, activos)
         campos = ("project_id", "project_name", "bac", "ac", "ev", "pv", "cpi", "spi", "eac", "tcpi",
                   "pct_complete", "health", "cpi_status", "spi_status", "tcpi_status", "has_schedule")
-        results = [{k: d[k] for k in campos} for d in (self.evm(pid) for (pid,) in activos) if d]
+        results = []
+        for proj in activos:
+            d = evm_de_proyecto(self.db, proj, ac=costes[proj.id], precarga=pre)
+            d.update(self._semaforos_evm(d, proj.organization_id), project_id=proj.id, project_name=proj.name)
+            results.append({k: d[k] for k in campos})
         return sorted(results, key=lambda r: r["health"] == "red", reverse=True)
 
 

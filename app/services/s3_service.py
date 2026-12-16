@@ -25,8 +25,9 @@ from app.core.codigos_de_error import ErrorConCodigo
 
 logger = logging.getLogger(__name__)
 
-# Root for local file uploads (sibling of app/)
-_LOCAL_UPLOAD_ROOT = Path(__file__).resolve().parent.parent.parent / "uploads"
+# Raíz de los ficheros en local: `UPLOAD_DIR` (relativa, desde la raíz del proyecto). 15-12-2026: estaba fija en
+# `uploads/` y una instancia con su propia carpeta (la copia de las pruebas e2e) escribía en la de la otra.
+_LOCAL_UPLOAD_ROOT = Path(__file__).resolve().parent.parent.parent / settings.UPLOAD_DIR
 
 _EXTENSION_SEGURA = re.compile(r"[a-z0-9]{1,10}")
 _SEGMENTO_SEGURO = re.compile(r"[A-Za-z0-9_.-]{1,80}")

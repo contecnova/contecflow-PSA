@@ -374,6 +374,15 @@ def _ultimas_predicciones(db: Session, ids: list) -> dict:
             for f in db.query(sub).filter(sub.c.orden == 1).all()}
 
 
+def _confirmar_sin_releer(db: Session) -> None:
+    """Confirma sin caducar lo ya leído: si no, quien pidió las predicciones de cien proyectos los relee uno a uno."""
+    previo, db.expire_on_commit = db.expire_on_commit, False
+    try:
+        db.commit()
+    finally:
+        db.expire_on_commit = previo
+
+
 def _registrar_predicciones(db: Session, organization_id: str, resultados: dict, features: dict) -> None:
     """Persist prediction log (best-effort), solo de las que cambian respecto a la última, con un solo commit.
 
@@ -399,7 +408,7 @@ def _registrar_predicciones(db: Session, organization_id: str, resultados: dict,
             ))
             nuevas += 1
         if nuevas:
-            db.commit()
+            _confirmar_sin_releer(db)
     except Exception:
         logger.warning("Fallo persistiendo MLPredictionLog de %d proyectos", len(resultados), exc_info=True)
         db.rollback()

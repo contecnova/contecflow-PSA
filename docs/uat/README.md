@@ -82,6 +82,12 @@ Flujos que hay hoy (15-12-2026):
 | `test_01_accesos_por_rol.py` | Cada rol recorre todas las pantallas: abre lo suyo y recibe «Acceso denegado» en lo ajeno | dirección (admin), pm, hr, employee | UAT-ROL-002, UAT-ROL-003 |
 | `test_10_flujo_ausencias.py` | Pedir unas vacaciones → no se autoaprueban → RR. HH. las aprueba en «Por decidir» → «Aprobada»; RR. HH. tampoco aprueba las suyas | employee, hr | UAT-MIT-143, UAT-MIT-150 |
 | `test_11_flujo_gasto_con_aprobacion.py` | Registrar y enviar un gasto → la PM lo revisa en su ficha (qué se aprueba y circuito) y lo aprueba con nota → aprobado | employee, pm | UAT-MIT-206, UAT-MIT-247, UAT-MIT-218 |
+| `test_12_flujo_oportunidad_a_cobro.py` | Oportunidad ganada → proyecto y contrato → horas imputadas y aprobadas por otra persona → factura (sin facturar dos veces) → cobro parcial y total | pm, employee | UAT-CLI-058, UAT-CLI-063, UAT-CLI-068, UAT-CLI-076, UAT-CLI-077, UAT-CLI-078, UAT-CLI-086 |
+| `test_13_flujo_ticket_de_cliente.py` | Un cliente abre una incidencia en su portal → el equipo la atiende (nota interna que el cliente no ve) → resuelta → valoración y cierre | cliente, pm | UAT-POR-045, UAT-SOP-005, UAT-SOP-014, UAT-SOP-017 |
+| `test_14_flujo_demanda_a_cartera.py` | Una persona propone una iniciativa → la PMO la evalúa → dirección la aprueba → queda en Cartera. Comprueba además que solo la ven quien la pidió y quien interviene (15-12-2026) | direccion, employee, employee2, pm | UAT-PRY-067, UAT-PRY-068, UAT-PRY-069, UAT-PRY-070 |
+| `test_15_flujo_auditoria_con_hallazgo.py` | Auditoría con formulario propio → no conformidad mayor → acción correctiva verificada por otra persona → cierre favorable; antes, la empresa cambia sus reglas | dirección, employee, employee2 | UAT-AUD-003, UAT-AUD-006, UAT-AUD-008, UAT-AUD-022, UAT-AUD-024, UAT-AUD-041, UAT-AUD-066 |
+| `test_16_flujo_documento_con_permisos.py` | Carpeta reservada con un PDF → nadie más la ve → lectura a una persona, que no puede cambiar ni compartir → se retira y deja de verlo | pm, employee | UAT-MIT-171, UAT-MIT-175, UAT-MIT-177, UAT-MIT-178, UAT-MIT-180 |
+| `test_17_flujo_proceso.py` | La PM publica y arranca un proceso → quien toca lo completa desde su ficha → sigue con la PM y termina; quien no interviene no lo ve | pm, employee, employee2 | UAT-MIT-013, UAT-MIT-248, UAT-IA-064, UAT-IA-068, UAT-IA-069, UAT-IA-070 |
 
 ## Cómo se mantiene al día
 

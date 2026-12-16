@@ -25,7 +25,7 @@ export interface EstadoDeAlmacen {
 }
 
 export interface AlmacenLocal {
-  local: boolean; usado_mb: number; cuota_mb: number | null; pct: number | null; aviso_pct: number
+  local: boolean; usado_mb: number | null; cuota_mb: number | null; pct: number | null; aviso_pct: number
   aviso: boolean; lleno: boolean; limites_mb: Record<string, number>
 }
 

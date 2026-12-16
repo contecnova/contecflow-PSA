@@ -27,6 +27,7 @@ Casos de aceptación del grupo «Mi trabajo» del menú lateral: panel de trabaj
 | Mis equipos y licencias | `/my-equipment` | UAT-MIT-224 a UAT-MIT-232 (9) |
 | Portal del proveedor (visto desde un operador interno) | `/supplier-portal` | UAT-MIT-233 a UAT-MIT-235 (3) |
 | Mi departamento (portal de la unidad interna) | `/mi-departamento` | UAT-MIT-236 a UAT-MIT-246 (11) |
+| Calendario y videollamada | `/calendar`, `/chat/call/:callId` | UAT-MIT-249 a UAT-MIT-251 (3) |
 
 Total: 246 casos.
 
@@ -848,7 +849,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-073 · Abrir directamente `/timer` e `/imputar`
-- **Ruta:** `/timesheets` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Ruta:** `/imputar` y `/timer` · **Rol:** employee (luis.vega) · **Tipo:** funcional
 - **Precondición:** Sesión iniciada.
 - **Pasos:**
   1. Escribir `/timer` y después `/imputar` en el navegador.
@@ -1960,6 +1961,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   3. Usar «Mover la carpeta {nombre}».
 - **Esperado:**
   - Aparecen «Carpeta guardada» y «Carpeta movida»; las carpetas del sistema se pueden renombrar y ajustar pero no mover.
+  - Al crearla sin «Hereda los permisos…» (o al quitárselo), quien lo hace la sigue viendo y administrando, con su concesión en «Permisos».
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -2037,7 +2039,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   2. Abrir el CSV.
   3. Abrir una hoja vacía y un fichero grande.
 - **Esperado:**
-  - Se muestra la tabla con las celdas; una hoja vacía dice «Hoja vacía» y un fichero grande «Se muestran las primeras {n} filas; descarga el fichero para verlo entero.»
+  - Se muestra la tabla con las celdas y la primera fila queda fija al desplazarse; una hoja vacía dice «Hoja vacía» y un fichero grande «Se muestran las primeras {n} filas; descarga el fichero para verlo entero.»
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-183 · Vista previa de vídeo y audio con transcripción
@@ -2743,4 +2745,44 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   1. Escribir `/mi-departamento`.
 - **Esperado:**
   - Se muestra la pantalla de acceso prohibido (403) y no se carga ningún dato de la pantalla pedida.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Calendario y videollamada
+
+### UAT-MIT-249 · Calendario del mes
+- **Ruta:** `/calendar` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Una tarea con vencimiento, una ausencia aprobada y un sprint en el mes.
+- **Pasos:**
+  1. Buscar «Calendario» en la búsqueda global y abrirlo.
+  2. Pasar de mes con las flechas y volver con «Hoy».
+  3. Usar «Filtrar por tipo de evento».
+  4. Cambiar el idioma a inglés y a chino.
+- **Esperado:**
+  - Cada tarea, hito, inicio y fin de sprint sale en su día; una ausencia ocupa todos sus días. El total del mes cuadra con lo pintado y cambia con el filtro.
+  - El filtro y la leyenda solo tienen Tarea, Hito, Sprint y Ausencia (y Estancia para quien trabaja en clientes).
+  - El mes y los días de la semana salen en el idioma elegido. Solo se ve lo que la persona puede ver en las pantallas de origen.
+  - Si falla una de las consultas se avisa con botón de reintentar, no un mes vacío.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-250 · Entrar en una videollamada y usar sus controles
+- **Ruta:** `/chat/call/:callId` · **Rol:** employee (luis.vega) y pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Servidor de llamadas configurado y una conversación entre los dos.
+- **Pasos:**
+  1. Iniciar la llamada desde el chat y aceptarla con la otra persona.
+  2. Silenciar, apagar la cámara, compartir pantalla, levantar la mano y activar subtítulos.
+  3. Abrir el chat y los participantes; escribir un mensaje.
+  4. Salir con una persona y terminar para todos con la otra.
+- **Esperado:**
+  - Cada control cambia de estado a la vista de la otra persona; el chat y los participantes son los de la llamada.
+  - Solo se ven nombres de personas: ni el identificador de la sala ni el nombre del servidor.
+  - Salir deja la llamada en marcha; terminarla la cierra para todos. Sin servidor configurado se avisa con claridad.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-251 · Videollamada ajena
+- **Ruta:** `/chat/call/:callId` · **Rol:** employee (diego.mora) · **Tipo:** seguridad
+- **Precondición:** Una llamada en curso en la que Diego no participa.
+- **Pasos:**
+  1. Abrir la dirección de esa llamada.
+- **Esperado:**
+  - No entra: se ve el motivo y no aparece ningún participante ni mensaje.
 - **Resultado:** ☐ OK ☐ KO — notas:

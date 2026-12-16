@@ -27,7 +27,8 @@ el código.
   declaradas en `app/worker.py` y comprobadas por
   `tests/test_auditoria_2026_11_arquitectura_c2.py`:
   - *por organización*: `en_cada_organizacion` (`app/services/trabajos_de_fondo.py`)
-    corre el trabajo una vez por organización activa, con su sesión y su tenant;
+    corre el trabajo una vez por organización activa, con su sesión, su tenant y su zona
+    horaria (`timeutil.today()` es el día de la empresa, no el UTC; 16-12-2026);
   - *por sujeto* (`TAREAS_POR_SUJETO`): el contexto sale del argumento;
   - *por fila* (`TAREAS_POR_FILA`): el servicio publica la organización de cada
     fila que procesa;

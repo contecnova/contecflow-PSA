@@ -1,6 +1,6 @@
 /**
  * Auditorías F3 · Escalado (docs/AUDITORIAS.md §12.5): interruptores del planificador y del escalado, reglas de la
- * empresa (evento, tras cuántas horas, destino, condición y proceso BPM; `auditorias.administrar`) y registro de
+ * empresa (`ReglasDeLaEmpresa`) y de escalado (evento, tras cuántas horas, destino, condición y proceso BPM; `auditorias.administrar`) y registro de
  * escalados con su estado (resolver a mano con `auditorias.gestionar`). Los avisos van por el sistema común.
  */
 import { useState } from 'react'
@@ -19,6 +19,7 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanificacion'
 import type { EscaladoAud, ReglaEscalado } from '../../services/api/auditoriasPlanificacion'
 import { textoEn, useCatalogoAud, useOpcionesDePersonas } from './comun'
+import { ReglasDeLaEmpresa } from './ReglasDeLaEmpresa'
 import { CLAVES_AUD_IA, audIaApi } from '../../services/api/auditoriasIa'
 
 const EVENTOS = ['auditoria_vencida', 'accion_vencida', 'nc_mayor', 'nota_roja']
@@ -67,6 +68,7 @@ export default function Escalado() {
             onChange={v => interruptorIa.mutate(v)} />
         </div>
       </Card>
+      {administra && config && <ReglasDeLaEmpresa config={config} />}
       <div className="u-stack-12">
         <div className="frm-fila">
           <strong>{t('aud.esc_reglas')}</strong>

@@ -378,14 +378,14 @@ class AlertEngine:
         from app.services import riesgo_de_proyecto as riesgo
         count = 0
         proyectos = self.db.query(Project).filter(Project.status == ProjectStatus.active).all()
+        configuradas = {org: self._config(AlertType.project_risk, org) for org in {p.organization_id for p in proyectos}}
+        proyectos = [p for p in proyectos if configuradas[p.organization_id][0]]
+        riesgos = riesgo.vigentes(self.db, proyectos, confirmar=False)
         for p in proyectos:
-            activa, umbral, severidad = self._config(AlertType.project_risk, p.organization_id)
-            if not activa:
-                continue
-            try:
-                r = riesgo.vigente(self.db, p, confirmar=False)
-            except Exception:  # noqa: BLE001 - un proyecto sin datos no para el resto de alertas
-                logger.warning("alerta de riesgo: sin riesgo vigente para %s", p.id, exc_info=True)
+            _, umbral, severidad = configuradas[p.organization_id]
+            r = riesgos[p.id]
+            if isinstance(r, Exception):   # un proyecto sin datos no para el resto de alertas
+                logger.warning("alerta de riesgo: sin riesgo vigente para %s", p.id, exc_info=r)
                 continue
             nivel = r.get("nivel")
             orden = riesgo.ORDEN.index(nivel) + 1 if nivel in riesgo.ORDEN else 0

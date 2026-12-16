@@ -32,6 +32,7 @@ ignore = [
 # Los tests usan assert por definición, y credenciales de prueba embebidas.
 [lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S108"]
+"e2e/**" = ["S101", "S110", "S105", "S106", "S108"]
 "app/db/seed_parts/**" = ["S105", "S106"]  # datos de demo
 # PENDIENTE 70 (10-12-2026): S608 en módulos que generan DDL o SQL de mantenimiento con
 # IDENTIFICADORES (tablas, columnas, roles, vistas) sacados de constantes o del catálogo

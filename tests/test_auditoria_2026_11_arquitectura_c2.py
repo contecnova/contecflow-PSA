@@ -220,6 +220,19 @@ def test_33_en_cada_organizacion_publica_el_contexto_de_cada_una(db, monkeypatch
     assert dict(db.info) == antes, "el contexto se devuelve como estaba"
 
 
+def test_33_hoy_es_el_dia_de_cada_empresa_y_no_el_utc(db, monkeypatch, seed_multitenant):
+    """16-12-2026: las tareas por empresa trabajan con el día de la empresa."""
+    from app.core import timeutil
+    from app.services.settings_service import por_empresa
+    from app.services.trabajos_de_fondo import en_cada_organizacion
+
+    _sesion_de_pruebas(monkeypatch, db)
+    zonas = {"org-a-test": "Pacific/Kiritimati", "org-b-test": "Etc/GMT+12"}   # 26 horas entre las dos
+    monkeypatch.setattr(por_empresa, "zona_de_empresa", lambda _db, org, **_k: zonas[org])
+    dias = en_cada_organizacion("prueba", lambda _s, _o: timeutil.today())["por_organizacion"]
+    assert dias["org-a-test"] > dias["org-b-test"]
+
+
 def test_33_37_un_fallo_no_para_a_las_demas_deja_traza_y_la_tarea_falla(db, monkeypatch, seed_multitenant, caplog):
     import logging
     from app.services.trabajos_de_fondo import FalloEnOrganizaciones, en_cada_organizacion

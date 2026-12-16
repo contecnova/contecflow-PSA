@@ -36,6 +36,11 @@ def _hoy():
     return timeutil.today()
 
 
+def _zona_de(usuario):
+    from app.core import timeutil
+    return timeutil.using_zone(timeutil.zone_for_user(usuario))
+
+
 def _ambito(db, admin, responsable_id="pm-test-id", nombre="Línea 1"):
     from app.services.auditorias import datos
     a = datos.crear_ambito(db, admin, {"nombre": nombre, "nivel": "linea", "responsable_id": responsable_id})
@@ -125,7 +130,8 @@ def test_generar_es_idempotente_y_asigna_por_rotacion_con_independencia(client, 
     from app.services.auditorias.planificacion import generar_plan
     p = db.get(AudPlan, plan["id"])
     p.generado_hasta = None
-    r2 = generar_plan(db, p)
+    with _zona_de(admin):   # como en la petición: «hoy» es el día de la persona, no el UTC
+        r2 = generar_plan(db, p)
     db.commit()
     assert r2["creadas"] == 0 and r2["saltadas"] == 4
     assert db.query(AudAuditoria).filter(AudAuditoria.plan_id == plan["id"]).count() == 4
@@ -355,6 +361,37 @@ def test_escalado_respeta_el_interruptor_y_las_horas(client, db, admin_token):
     antes = db.query(AudEscalado).filter(AudEscalado.organization_id == org).count()
     assert escalado.evaluar(db, org, datetime.now(timezone.utc) + timedelta(days=10))["escalados"] == 0
     assert db.query(AudEscalado).filter(AudEscalado.organization_id == org).count() == antes
+
+
+def test_las_reglas_de_la_empresa_se_cambian_y_mandan(db, client, admin_token, pm_token):
+    from datetime import date
+    from app.models.auditorias import AudAccion, AudAuditoria, AudHallazgo
+    from app.services.auditorias import catalogo, hallazgos
+    admin = _preparar(db)
+    org, ruta = admin.organization_id, f"{BASE}/configuracion/planificacion"
+    assert client.get(ruta, headers=auth(admin_token)).json()["data"]["dias_verificacion_eficacia"] == 30
+    cambio = {"dias_verificacion_eficacia": 0, "firma_exigida": True, "proyecto_acciones_id": None}
+    assert client.patch(ruta, headers=auth(pm_token), json=cambio).status_code == 403
+    assert client.patch(ruta, headers=auth(admin_token), json={"dias_verificacion_eficacia": 366}).status_code == 422
+    assert client.patch(ruta, headers=auth(admin_token), json={"proyecto_acciones_id": "de-otra"}).status_code == 404
+    r = client.patch(ruta, headers=auth(admin_token), json=cambio)
+    assert r.status_code == 200, r.text
+    assert r.json()["data"]["firma_exigida"] is True and r.json()["data"]["planificador_activo"] is True
+    catalogo.asegurar_tipos(db, org)
+    a = AudAuditoria(organization_id=org, origen="auditorias", codigo="AUD-8101", tipo="calidad", estado="enviada")
+    db.add(a)
+    db.flush()
+    h = AudHallazgo(organization_id=org, origen="auditorias", auditoria_id=a.id, codigo="HAL-8101", tipo="nc_mayor",
+                    titulo="Pasillo", estado="abierto")
+    db.add(h)
+    db.flush()
+    x = AudAccion(organization_id=org, origen="auditorias", hallazgo_id=h.id, clase="correctiva", plan="Despejar",
+                  estado="abierta", responsable_id=admin.id)
+    db.add(x)
+    db.commit()
+    hallazgos.marcar_hecha(db, admin, x.id)
+    db.refresh(x)
+    assert x.verificar_el == _hoy()   # sin espera: la verificación ya se puede hacer
 
 
 def test_escalado_de_nc_mayor_y_nota_roja(db):

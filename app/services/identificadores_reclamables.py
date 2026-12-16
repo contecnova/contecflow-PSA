@@ -44,7 +44,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import logging
-import re
 import secrets
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -52,6 +51,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Iterable, Optional
 
 from app.core.codigos_de_error import error
+from app.core.topes_de_texto import es_correo
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +346,7 @@ def iniciar_verificacion(db, usuario, nombre: str, valor: str) -> dict:
     org = usuario.organization_id
     _auditar(db, usuario, "IDENTIFICADOR_VERIFICACION_INICIADA", espacio, v)
     if espacio.metodo == "correo":
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", v):
+        if not es_correo(v):
             raise error(422, "identificador_correo_no_valido")
         codigo = crear_codigo(db, usuario, "verificar_identificador", clave=nombre, valor=v)
         enviado = _enviar_codigo_por_correo(v, codigo)

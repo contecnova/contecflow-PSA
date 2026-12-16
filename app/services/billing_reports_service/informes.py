@@ -12,6 +12,7 @@ from app.models.user import User
 from app.models.billing_reports import ScheduledReport
 from app.core.errores import ErrorDeDominio
 from app.core.codigos_de_error import error
+from app.core.topes_de_texto import es_correo
 
 
 # (24-11-2026, cierre de F5) Retirados los `run_*_report` y `run_system_report` del catálogo de
@@ -23,13 +24,22 @@ from app.core.codigos_de_error import error
 # SCHEDULED REPORTS CRUD
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def _destinatarios(correos) -> str:
+    """La lista para guardar, sin huecos. 16-12-2026: se aceptaba cualquier texto y el envío fallaba en silencio."""
+    limpios = [str(c or "").strip() for c in correos or []]
+    malos = [c for c in limpios if c and not es_correo(c)]
+    if malos:
+        raise error(422, "informe_destinatarios_no_validos", destinatarios=", ".join(malos[:5]))
+    return json.dumps([c for c in limpios if c])
+
+
 def create_scheduled_report(payload, current_user: User, db: Session) -> dict:
     from app.services.scheduled_reports import proxima_ejecucion
     r = ScheduledReport(
         name=payload.name,
         metric=payload.metric,
         frequency=payload.frequency,
-        recipients=json.dumps(payload.recipients),
+        recipients=_destinatarios(payload.recipients),
         include_pdf=payload.include_pdf,
         filters_json=payload.filters_json or "{}",
         report_type=payload.report_type or "custom",
@@ -37,7 +47,7 @@ def create_scheduled_report(payload, current_user: User, db: Session) -> dict:
         day_of_week=payload.day_of_week,
         day_of_month=payload.day_of_month,
         send_hour=8 if payload.send_hour is None else payload.send_hour,
-        recipients_extra=json.dumps(payload.recipients_extra),
+        recipients_extra=_destinatarios(payload.recipients_extra),
         created_by=current_user.id,
     )
     r.next_run_at = proxima_ejecucion(r)
@@ -64,7 +74,7 @@ def update_scheduled_report(report_id: str, payload: dict, db: Session) -> dict:
         raise error(422, "campos_no_editables", detail=f"Campos no editables: {', '.join(ajenos)}", campos=', '.join(ajenos))
     for k, v in payload.items():
         if k in ("recipients", "recipients_extra"):
-            setattr(r, k, json.dumps(v))
+            setattr(r, k, _destinatarios(v))
         else:
             setattr(r, k, v)
     if {"frequency", "send_hour", "day_of_week", "day_of_month"} & set(payload):

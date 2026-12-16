@@ -210,12 +210,12 @@ def test_almacen_local_limite_por_tipo_y_cuota(monkeypatch):
     from app.services import almacen_local
     monkeypatch.setattr(almacen_local, "limites", lambda: {"video": 1, "otro": 1})
     monkeypatch.setattr(settings, "ALMACEN_LOCAL_CUOTA_MB", 2)
-    monkeypatch.setattr(almacen_local, "uso_bytes", lambda refrescar=False: 0)
+    monkeypatch.setattr(almacen_local, "uso_bytes", lambda: 0)
     with pytest.raises(ErrorDeDominio) as e:
         almacen_local.comprobar(2 * 1024 * 1024, "clip.mp4")
     assert e.value.status_code == 413 and e.value.code == "almacen_local_fichero_grande"
     almacen_local.comprobar(512 * 1024, "nota.txt")                       # cabe
-    monkeypatch.setattr(almacen_local, "uso_bytes", lambda refrescar=False: 2 * 1024 * 1024)
+    monkeypatch.setattr(almacen_local, "uso_bytes", lambda: 2 * 1024 * 1024)
     with pytest.raises(ErrorDeDominio) as e:
         almacen_local.comprobar(1024, "nota.txt")
     assert e.value.status_code == 507 and e.value.code == "almacen_local_lleno"

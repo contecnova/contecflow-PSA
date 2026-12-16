@@ -22,12 +22,12 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.core.topes_de_texto import es_correo
 from app.services.audit import audit_log
 from app.services.cmdb_software.riesgo import calculo as calc
 
 TIPOS = ("cyber_risk", "vuln_management")
 FRECUENCIAS = ("daily", "weekly", "monthly")
-_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _filtros(r) -> dict:
@@ -125,7 +125,7 @@ def _poner_destinatarios(r, d: dict) -> None:
     if isinstance(lista, str):
         lista = re.split(r"[\s,;]+", lista)
     lista = [x.strip() for x in lista if x and x.strip()]
-    if not lista or any(not _CORREO.match(x) for x in lista):
+    if not lista or any(not es_correo(x) for x in lista):
         raise error(422, "swr_destinatarios")
     r.recipients = json.dumps(list(dict.fromkeys(lista))[:50])
 

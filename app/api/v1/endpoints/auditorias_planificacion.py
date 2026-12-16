@@ -101,6 +101,11 @@ class ReglaIn(BaseModel):
 class ConfiguracionIn(BaseModel):
     planificador_activo: Optional[bool] = None
     escalado_activo: Optional[bool] = None
+    firma_exigida: Optional[bool] = None
+    independencia_por_defecto: Optional[bool] = None
+    disenador_no_publica: Optional[bool] = None
+    dias_verificacion_eficacia: Optional[int] = Field(None, ge=0, le=365)
+    proyecto_acciones_id: Optional[str] = Field(None, max_length=36)
 
 
 # ── Programas ────────────────────────────────────────────────────────────────
@@ -273,13 +278,13 @@ def resolver_escalado(escalado_id: str, db: Session = Depends(get_db),
 
 # ── Interruptores del planificador y del escalado ────────────────────────────
 
-@router.get("/configuracion/planificacion", summary="¿Están activos el planificador y el escalado?")
+@router.get("/configuracion/planificacion", summary="Planificador, escalado y reglas de la empresa")
 def ver_configuracion(db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("auditorias.gestionar"))):
     return _ok(planificacion.ver_configuracion(db, current_user))
 
 
-@router.patch("/configuracion/planificacion", summary="Activar o parar el planificador y el escalado")
+@router.patch("/configuracion/planificacion", summary="Cambiar el planificador, el escalado y las reglas de la empresa")
 def guardar_configuracion(payload: ConfiguracionIn, db: Session = Depends(get_db),
                           current_user: User = Depends(requiere_capacidad("auditorias.administrar"))):
     return _ok(planificacion.guardar_configuracion(db, current_user, _d(payload)))

@@ -16,7 +16,7 @@ nueva), todo en vivo, como antes: el resumen nunca da una cifra a medias.
   reconvertir lo que un tipo de cambio con fecha pasada afecta.
 - `actualizar` (tarea de beat `resumen-imputaciones`, a `RESUMEN_IMPUTACIONES_MINUTO` de cada hora; y
   `python -m app.services.resumen_de_imputaciones actualizar`): por empresa, construye lo que falte (todo si no hay
-  estado; los meses entre `hasta` y el mes en curso al cambiar de mes), convierte lo pendiente y concilia monedas (si
+  estado o si no cuadra con las imputaciones; los meses entre `hasta` y el mes en curso al cambiar de mes), convierte lo pendiente y concilia monedas (si
   cambió la de una persona, un proyecto o la empresa, se reconvierte esa pareja).
 - `reconstruir`: borra y rehace el resumen entero (tras restaurar una copia o cargar datos por SQL). Idempotente.
 
@@ -254,6 +254,10 @@ def actualizar_empresa(db: Session, org: str, *, reconstruir: bool = False) -> d
     filas = 0
     from app.services.settings_service.por_empresa import moneda_de_empresa
     moneda = moneda_de_empresa(db, org)
+    motivo = motor.descuadre(conexion, organization_id=org, hasta=hasta) if hasta is not None and not reconstruir else None
+    if motivo:
+        logger.warning("resumen de imputaciones: no cuadra en la empresa %s (%s); se rehace entero", org, motivo)
+        reconstruir = True
     if reconstruir or hasta is None:
         filas = motor.rehacer(conexion, organization_id=org, hasta=tope, moneda_empresa=moneda)
     elif hasta < tope:

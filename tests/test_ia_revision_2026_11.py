@@ -325,8 +325,9 @@ def test_EL_HALLAZGO_el_historial_de_predicciones_trae_el_nombre_del_proyecto(db
 def test_EL_HALLAZGO_los_proyectos_en_riesgo_traen_CPI_y_SPI(db, monkeypatch):
     from app.services import ml_trainer
     _proyecto(db, code="RSK")
-    monkeypatch.setattr(ml_trainer, "predict_project", lambda *a, **k: {
-        "risk_level": "high", "cpi": 0.71, "spi": 0.84, "cost_overrun_prob": 0.8, "schedule_overrun_prob": 0.6})
+    monkeypatch.setattr(ml_trainer, "predict_projects", lambda _db, ids, *a, **k: {i: {
+        "risk_level": "high", "cpi": 0.71, "spi": 0.84, "cost_overrun_prob": 0.8, "schedule_overrun_prob": 0.6}
+        for i in ids})
     fila = ml_trainer.portfolio_risk_summary(db, "1")["at_risk_projects"][0]
     assert (fila["cpi"], fila["spi"]) == (0.71, 0.84)
 
@@ -375,13 +376,13 @@ def test_EL_HALLAZGO_la_carga_del_equipo_se_mide_y_no_es_un_85_fijo(db):
 
 def test_EL_HALLAZGO_el_riesgo_de_presupuesto_usa_el_coste_real(db):
     from app.models.imputation import Imputation
-    from app.services.cab_service import _risk_budget
+    from app.services.cab_service import compute_risk_score
     p = _proyecto(db, code="BGT", budget_amount=1000)
     db.add(Imputation(user_id="dev-test-id", project_id=p.id, organization_id="1",
                       date=date.today(), hours=10, cost_amount=1200))
     db.commit()
     # 10 h × 80 €/h = 800 € (80 %, sin riesgo); el coste real es 1.200 € (120 %).
-    assert _risk_budget(db, p) == pytest.approx(40)
+    assert compute_risk_score(db, p)["budget_risk"] == pytest.approx(40)
 
 
 def test_EL_HALLAZGO_la_etiqueta_de_entrenamiento_compara_euros(db):
@@ -405,7 +406,8 @@ def test_EL_HALLAZGO_la_etiqueta_de_entrenamiento_compara_euros(db):
 def test_EL_HALLAZGO_sin_datos_no_cuenta_como_riesgo_bajo(db, monkeypatch):
     from app.services import ml_trainer
     _proyecto(db, code="SND")
-    monkeypatch.setattr(ml_trainer, "predict_project", lambda *a, **k: {"error": "Datos insuficientes"})
+    monkeypatch.setattr(ml_trainer, "predict_projects", lambda _db, ids, *a, **k: {
+        i: {"error": "Datos insuficientes"} for i in ids})
     r = ml_trainer.portfolio_risk_summary(db, "1")
     assert r["risk_counts"]["low"] == 0 and r["without_data"] >= 1
 
@@ -431,8 +433,9 @@ def test_EL_HALLAZGO_el_tiempo_de_espera_de_la_IA_es_un_ajuste(db, monkeypatch):
 def test_EL_HALLAZGO_los_pesos_del_riesgo_se_cambian_desde_admin(db):
     from app.services import settings_service
     from app.services.cab_service import compute_risk_score
-    p = _proyecto(db, code="PES", start_date=date.today() - timedelta(days=50),
-                  end_date_planned=date.today() + timedelta(days=50))
+    from app.core import timeutil
+    hoy = timeutil.today()   # el «hoy» del cálculo: con la fecha local fallaba entre las 0:00 y la 1:00
+    p = _proyecto(db, code="PES", start_date=hoy - timedelta(days=50), end_date_planned=hoy + timedelta(days=50))
     from app.models.task import Task
     db.add(Task(code="TSK-PES", project_id=p.id, title="T", status="todo", organization_id="1"))
     db.commit()

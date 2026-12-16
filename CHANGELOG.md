@@ -42,6 +42,44 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   `data`, `steps[].outcome`, `steps[].activity` y `upcoming`) con consultas fijas. **Permisos:** una instancia (y el
   listado) ya solo la ven quien gestiona procesos, quien la inició y quien tiene o hizo uno de sus pasos; antes
   cualquier interno veía todas las de la empresa con sus variables.
+- **Demanda en PostgreSQL: se perdían cambios al guardar.** Al crear una solicitud desaparecía lo escrito en sus
+  campos (y enviarla de una vez daba «faltan campos obligatorios»), y no quedaba el estado al ponerla en espera,
+  pedir información, resolverla o ejecutarla. Causa: el bloqueo de la fila antes de apuntar la transición la releía
+  de la base y pisaba lo que aún no se había escrito. Los bloqueos de fila van ahora por un único sitio
+  (`app/db/bloqueo_de_fila.py`) que escribe antes. Lo que se perdió no se recupera: las solicitudes creadas sin
+  datos hay que completarlas.
+- **Auditorías → Escalado → «Reglas de la empresa»** (quien administra auditorías): días hasta verificar la
+  eficacia de una acción (30 por defecto), firma obligatoria, independencia por defecto, quien diseña un formulario
+  no lo publica y proyecto de las tareas de las acciones. El programa ya las aplicaba, pero no se podían cambiar.
+- **Con Redis caído o sin configurar, guardar ya no espera.** Cada escritura en un ticket (y todo lo que avisa al
+  worker) esperaba la conexión: 6 s o más (medido); crear uno, 15 s. Ahora es 1 s la primera vez y nada durante
+  `CELERY_SEGUNDOS_SIN_COLA` (ajuste nuevo, 30); lo pendiente lo recogen las tareas periódicas, como antes.
+  NexusAgent sin cola contesta «no puede empezar ahora» en vez de quedarse «en cola» para siempre.
+- **Asignación por IA**: una empresa nueva empieza con el modelo del ajuste (`SEMANTIC_EMBEDDINGS_BACKEND`, por defecto
+  `tfidf`), no siempre con el transformer. Con `requirements-ml` instalado, el primer cierre de un ticket lo cargaba
+  dentro de la API y la dejaba parada (95 s medidos). Las empresas que ya lo usan no cambian.
+- **Documentos**: quien crea una carpeta que no hereda permisos (o se lo corta a una suya) sigue administrándola, con
+  su concesión a la vista en «Permisos». Antes la carpeta se creaba y desaparecía para quien la creó.
+- **Panel de dirección: costes de menos en proyectos antiguos (demo).** La carga de la demo inventaba la marca de
+  «resumido hasta» del resumen mensual de imputaciones, y los años anteriores no se sumaban: 141 de 338 proyectos con
+  menos coste en el panel que en Rentabilidad (el mayor, 15,1 M€ en vez de 30,5). La demo ya no toca esas tablas y
+  el resumen se compara con las imputaciones cada vez que se actualiza; si no cuadra, se rehace solo. **Al actualizar**
+  se corrige en el primer arranque, sin hacer nada.
+- **Pantallas que tardaban con muchos proyectos** (medido con la demo de 10 años, mismas cifras): valor ganado de la
+  cartera, de 2.523 consultas y 30 s a 21 y 2,2 s; riesgo de proyectos, de 880 a unas 30; rendimiento por agente, de
+  196 a 1; «Mi bandeja» de procesos, de 103 a 7; evolución del margen, de 78 a 22.
+- **Subir un fichero sin S3 ya no espera** a que se mida la carpeta de ficheros (51 s medidos con una grande): se mide
+  aparte. La carpeta es la de `UPLOAD_DIR`; antes estaba fija en `uploads/` aunque el ajuste dijera otra. **Aviso al
+  actualizar:** quien hubiera cambiado `UPLOAD_DIR` tiene sus ficheros en `uploads/`; hay que moverlos a su carpeta.
+- **Tareas programadas: «hoy» es el día de cada empresa.** Las que van empresa a empresa usaban el día UTC, distinto del
+  que ve la empresa a ciertas horas (entre las 00:00 y la 01:00 en Madrid, o por la tarde en América). Ahora usan la
+  zona horaria de la empresa (`DEFAULT_TIMEZONE`).
+- **Informes programados**: un destinatario que no es un correo se rechaza al guardar y se dice cuál; antes se aceptaba y
+  el envío fallaba sin avisar.
+- **Vista previa de Excel y CSV**: usa la tabla común, con la primera fila fija al desplazarse.
+- **Calendario**: el filtro y la leyenda ya no ofrecen «Vencimiento» ni «Licencia», que nunca tenían datos.
+  **Videollamada**: no enseña el identificador de la sala ni el nombre del servidor.
+- **Facturas**: el botón «Marcar como pagada» ya no tapa el de descargar el PDF.
 - **Formación:** el listado de inscripciones (`GET /training/enrollments`) devolvía las de toda la empresa a cualquier
   empleado (con notas y resultados). Ahora quien no gestiona formación ve solo las suyas.
 - **Exportación del UAT** (Mi departamento): ya no incluye las notas internas de los casos, y la prioridad y el estado

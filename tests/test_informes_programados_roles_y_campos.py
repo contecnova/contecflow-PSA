@@ -32,3 +32,12 @@ def test_el_patch_solo_cambia_campos_editables(client, pm_token, db):
     db.expire_all()
     fila = db.query(ScheduledReport).filter(ScheduledReport.id == rid).one()
     assert (fila.name, fila.frequency, fila.organization_id) == ("Mensual", "monthly", org)
+
+
+def test_un_destinatario_que_no_es_un_correo_se_rechaza_al_crear_y_al_editar(client, pm_token):
+    malo = {"name": "Semanal", "recipients": ["jefa@acme-demo.com", "esto no es un correo"]}
+    r = client.post(BASE, headers=auth(pm_token), json=malo)
+    assert r.status_code == 422 and "esto no es un correo" in r.text, r.text
+    rid = _crear(client, pm_token)
+    r = client.patch(f"{BASE}/{rid}", headers=auth(pm_token), json={"recipients": ["sin-arroba"]})
+    assert r.status_code == 422, r.text

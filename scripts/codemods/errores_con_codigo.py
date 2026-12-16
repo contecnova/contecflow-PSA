@@ -90,6 +90,12 @@ def _bloque(texto: str, marca: str, lineas: list[str], sangria: str) -> str:
     if not ini or not fin:
         raise SystemExit(f"faltan las marcas {marca}")
     cuerpo = "".join(f"{sangria}{l}\n" for l in lineas)
+    # 15-12-2026: lo escrito a mano dentro del bloque se borraba en silencio (unos cien códigos en uso).
+    clave = re.compile(r'^\s*"?(\w+)"?:', re.M)
+    perdidos = sorted(set(clave.findall(texto[ini.end() + 1: fin.start()])) - set(clave.findall(cuerpo)))
+    if perdidos:
+        raise SystemExit(f"{marca}: {len(perdidos)} claves del bloque no están en las fuentes; añádelas antes: "
+                         f"{', '.join(perdidos)}")
     return texto[: ini.end() + 1] + cuerpo + texto[fin.start():]
 
 

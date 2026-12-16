@@ -4,6 +4,11 @@
    "es": "La limitación del tratamiento ya está levantada",
    "en": "The processing restriction has already been lifted",
    "zh": "该处理限制已解除"
+  },
+  "agente_sin_cola": {
+   "es": "El agente no puede empezar ahora: el servicio de tareas en segundo plano no responde. Inténtalo en unos minutos",
+   "en": "The agent cannot start now: the background task service is not responding. Try again in a few minutes",
+   "zh": "代理现在无法启动：后台任务服务无响应。请几分钟后重试"
   }
  },
  "que": {

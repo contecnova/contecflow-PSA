@@ -5,9 +5,10 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from types import SimpleNamespace
-from sqlalchemy import func
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.models.project import Project
@@ -45,7 +46,40 @@ def _ajustes_de_riesgo(db: Session, org_id=None) -> SimpleNamespace:
         k: (getattr(leidos, k, None) if getattr(leidos, k, None) is not None else getattr(settings, k))
         for k in _CLAVES_DE_RIESGO})
 
-def _risk_schedule(db: Session, project: Project, today: date, aj=None) -> float:
+
+@dataclass
+class DatosDeRiesgo:
+    """Lo que la puntuación lee de cada proyecto, por proyecto, cargado de una vez para una lista."""
+
+    tareas: dict        # {pid: (total, terminadas)}
+    costes: dict        # {pid: coste interno real}
+    cambios: dict       # {pid: peticiones de cambio abiertas}
+    riesgos: dict       # {pid: riesgos vivos de probabilidad alta}
+    cargas: dict        # {pid: `carga_del_equipo`}
+    ajustes: dict       # {empresa: pesos y umbrales}
+
+
+def datos_de_riesgo(db: Session, proyectos: list, today: date | None = None) -> DatosDeRiesgo:
+    """15-12-2026: un número FIJO de consultas para uno o cien proyectos. La lista de riesgos puntuaba proyecto a
+    proyecto: 880 consultas y 6,4 s con los 113 de la demo."""
+    from app.services.ml_features import carga_del_equipo_en_bloque, costes_reales
+    ids = [p.id for p in proyectos]
+    tareas = {pid: (total, int(hechas or 0)) for pid, total, hechas in db.query(
+        Task.project_id, func.count(Task.id), func.sum(case((Task.status == "done", 1), else_=0)))
+        .filter(Task.project_id.in_(ids)).group_by(Task.project_id)}
+    cambios = {pid: n for pid, n in db.query(ChangeRequest.project_id, func.count(ChangeRequest.id)).filter(
+        ChangeRequest.project_id.in_(ids), ChangeRequest.status.in_(["submitted", "under_review"]))
+        .group_by(ChangeRequest.project_id)}
+    riesgos = {pid: n for pid, n in db.query(Risk.project_id, func.count(Risk.id)).filter(
+        Risk.project_id.in_(ids), Risk.status.in_(["identified", "analyzing", "mitigating", "monitoring"]),
+        Risk.probability.in_(["high", "very_high"])).group_by(Risk.project_id)}
+    return DatosDeRiesgo(
+        tareas=tareas, costes=costes_reales(db, ids), cambios=cambios, riesgos=riesgos,
+        cargas=carga_del_equipo_en_bloque(db, proyectos, today or timeutil.today()),
+        ajustes={org: _ajustes_de_riesgo(db, org) for org in {p.organization_id for p in proyectos}})
+
+
+def _risk_schedule(project: Project, today: date, datos: DatosDeRiesgo, aj) -> float:
     """Compute schedule risk component (0-100)."""
     if not (project.start_date and project.end_date_planned):
         return 0.0
@@ -54,24 +88,18 @@ def _risk_schedule(db: Session, project: Project, today: date, aj=None) -> float
     if total_days <= 0:
         return 0.0
     time_pct = elapsed_days / total_days * 100
-    total_tasks = db.query(func.count(Task.id)).filter(Task.project_id == project.id).scalar() or 1
-    done_tasks = db.query(func.count(Task.id)).filter(
-        Task.project_id == project.id, Task.status == "done"
-    ).scalar() or 0
+    total_tasks, done_tasks = datos.tareas.get(project.id, (1, 0))
     completion_pct = done_tasks / total_tasks * 100
     behind_pct = max(time_pct - completion_pct, 0)
-    aj = aj or _ajustes_de_riesgo(db, project.organization_id)
     return min(behind_pct * aj.RISK_SCHEDULE_FACTOR, 100)
 
 
-def _risk_budget(db: Session, project: Project, aj=None) -> float:
+def _risk_budget(project: Project, datos: DatosDeRiesgo, aj) -> float:
     """Compute budget risk component (0-100)."""
     if not (project.budget_amount and project.budget_amount > 0):
         return 0.0
     # Coste interno real (antes horas × 80 €/h escrito aqui).
-    from app.services.ml_features import coste_real
-    budget_pct = coste_real(db, project.id) / project.budget_amount * 100
-    aj = aj or _ajustes_de_riesgo(db, project.organization_id)
+    budget_pct = datos.costes.get(project.id, 0.0) / project.budget_amount * 100
     if budget_pct > 100:
         return min((budget_pct - 100) * aj.RISK_BUDGET_OVER_FACTOR, 100)
     if budget_pct > aj.RISK_BUDGET_WARN_PCT:
@@ -79,25 +107,14 @@ def _risk_budget(db: Session, project: Project, aj=None) -> float:
     return 0.0
 
 
-def _risk_scope(db: Session, project: Project, aj=None) -> float:
+def _risk_scope(project: Project, datos: DatosDeRiesgo, aj) -> float:
     """Compute scope risk (open CRs)."""
-    open_crs = db.query(func.count(ChangeRequest.id)).filter(
-        ChangeRequest.project_id == project.id,
-        ChangeRequest.status.in_(["submitted", "under_review"]),
-    ).scalar() or 0
-    aj = aj or _ajustes_de_riesgo(db, project.organization_id)
-    return min(open_crs * aj.RISK_POINTS_PER_OPEN_CR, 100)
+    return min(datos.cambios.get(project.id, 0) * aj.RISK_POINTS_PER_OPEN_CR, 100)
 
 
-def _risk_resource(db: Session, project: Project, aj=None) -> float:
+def _risk_resource(project: Project, datos: DatosDeRiesgo, aj) -> float:
     """Compute resource risk (open high-priority risks)."""
-    high_risks = db.query(func.count(Risk.id)).filter(
-        Risk.project_id == project.id,
-        Risk.status.in_(["identified", "analyzing", "mitigating", "monitoring"]),
-        Risk.probability.in_(["high", "very_high"]),
-    ).scalar() if hasattr(Risk, 'project_id') else 0
-    aj = aj or _ajustes_de_riesgo(db, project.organization_id)
-    return min((high_risks or 0) * aj.RISK_POINTS_PER_HIGH_RISK, 100)
+    return min(datos.riesgos.get(project.id, 0) * aj.RISK_POINTS_PER_HIGH_RISK, 100)
 
 
 def _risk_recommendation(level: str) -> str:
@@ -106,20 +123,20 @@ def _risk_recommendation(level: str) -> str:
     return texto(f"riesgo.recomendacion.{level if level in ('critical', 'high', 'medium') else 'low'}")
 
 
-def compute_risk_score(db: Session, project: Project) -> dict:
-    from app.services.ml_features import carga_del_equipo
-    """
-    Rule-based risk scoring. Returns score components and overall risk level.
-    """
+def compute_risk_score(db: Session, project: Project, datos: DatosDeRiesgo | None = None) -> dict:
+    """Rule-based risk scoring. Returns score components and overall risk level.
+
+    `datos` (de `datos_de_riesgo`): para puntuar una lista sin consultas por proyecto."""
     today = timeutil.today()
-    aj = _ajustes_de_riesgo(db, project.organization_id)
+    datos = datos or datos_de_riesgo(db, [project], today)
+    aj = datos.ajustes[project.organization_id]
     score = {
-        "schedule_risk": round(_risk_schedule(db, project, today, aj), 1),
-        "budget_risk": round(_risk_budget(db, project, aj), 1),
-        "scope_risk": _risk_scope(db, project, aj),
-        "resource_risk": _risk_resource(db, project, aj),
+        "schedule_risk": round(_risk_schedule(project, today, datos, aj), 1),
+        "budget_risk": round(_risk_budget(project, datos, aj), 1),
+        "scope_risk": _risk_scope(project, datos, aj),
+        "resource_risk": _risk_resource(project, datos, aj),
         # Antes siempre 0: quienes imputan al proyecto y pasan de su capacidad.
-        "overloaded_members": carga_del_equipo(db, project.id, today)["overloaded_members"],
+        "overloaded_members": datos.cargas[project.id]["overloaded_members"],
     }
 
     overall = (
@@ -163,17 +180,20 @@ def _is_risk_cache_fresh(cached, ttl_minutes: int = 60) -> bool:
 def get_risk_scores(refresh: bool, db: Session) -> dict:
     """D-32 (01-12-2026): la lista sale de la fuente única (`riesgo_de_proyecto.vigente`), con los dos
     componentes (estado actual y previsión) y el semáforo único `nivel`."""
-    from app.services.riesgo_de_proyecto import vigente
+    from app.services.riesgo_de_proyecto import vigentes
     projects = db.query(Project).filter(
         Project.status.in_(["active", "planning"])
     ).all()
+    riesgos = vigentes(db, projects, refrescar=refresh, confirmar=False)
     results = []
     for project in projects:
+        if isinstance(riesgos[project.id], Exception):
+            raise riesgos[project.id]
         results.append({
             "project_id": project.id,
             "project_name": project.name,
             "project_code": project.code,
-            **vigente(db, project, refrescar=refresh, confirmar=False),
+            **riesgos[project.id],
         })
     db.commit()
     results.sort(key=lambda x: -(x.get("overall_score") or 0))
