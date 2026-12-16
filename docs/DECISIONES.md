@@ -234,3 +234,9 @@ otro); (3) si el frontend lleva suelo o solo informe.
 ## 11. Informe de cumplimiento: verificación de la cadena — **DECIDIDO por el usuario el 10-12-2026**
 
 Propuesta de la auditoría 55 [A1] §3 (el informe GRC verificaba la cadena HMAC entera en cada apertura: ~1,7 s con 60.067 filas, creciendo). **Decisión:** punto de control verificado por el beat (cada noche) + verificación solo del tramo nuevo al abrir el informe; la evidencia indica «cadena verificada hasta la fila X (fecha) y tramo nuevo verificado ahora». Se aplica en el PENDIENTE 71. **Aplicado 10-12-2026**: tarea del beat `auditoria_verificar_cadena` (horario `AUDIT_CHAIN_CHECKPOINT_HOUR`/`_MINUTE`), tabla `audit_chain_checkpoints` (migración 309, firmada con HMAC), informe con verificación del tramo nuevo y evidencia es/en/zh; sin punto de control o con más de `AUDIT_CHAIN_CHECKPOINT_MAX_AGE_HOURS`, entera. Detalle en docs/INVENTARIO_GRC_BPM.md §7.16.
+
+
+## 12. Horas facturables por defecto y estilo del manual — **DECIDIDO por el usuario el 16-12-2026**
+
+- **Horas facturables:** encendidas por defecto en los proyectos de cliente. Regla: las horas siguen a `projects.is_billable`, y un proyecto nuevo con cliente externo nace facturable (`app/models/project.py`). Los existentes no se cambian solos.
+- **Manual:** aprobado el estilo de la muestra (tono, detalle y capturas) para todas las páginas; siguen las fases 2 y 3 (PENDIENTE 82).

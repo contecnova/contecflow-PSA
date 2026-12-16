@@ -47,6 +47,7 @@ export type ProjectPhase = { id: string; name: string; start_date?: string | nul
 export type ProjectDetail = ProjectSummary & {
   description?: string | null
   client_id?: string | null
+  is_billable?: boolean
   billing_type?: string | null
   /** Importe del contrato (moneda de la empresa): base de los hitos por % (A-MP10). */
   contract_amount?: number | null
@@ -70,6 +71,7 @@ export type ProjectForm = {
   start_date: string
   end_date_planned: string
   client_id: string
+  is_billable: boolean
   billing_type: string
   retainer_amount: string | number
   retainer_day: string | number

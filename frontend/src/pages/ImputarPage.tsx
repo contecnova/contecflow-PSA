@@ -396,7 +396,12 @@ export default function ImputarPage(): JSX.Element {
         <div className="u-mb-20">
           <Select label={<>{t('imputa_page.project_label')}<span className="u-danger">*</span></>} placeholder={false} id={`${idCampo}-1`}
             value={form.project_id}
-            onChange={e => set('project_id')(e.target.value)}
+            onChange={e => {
+              const id = e.target.value
+              set('project_id')(id)
+              // Facturable, lo que diga el proyecto; la persona lo puede cambiar (decisión del 16-12-2026).
+              set('is_billable')(!!projects.find(p => p.id === id)?.is_billable)
+            }}
           >
             <option value="">{t('imputa_page.project_placeholder')}</option>
             {projects.map(p => (

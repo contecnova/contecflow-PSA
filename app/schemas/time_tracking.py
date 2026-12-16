@@ -35,7 +35,7 @@ class TimerStartPayload(BaseModel):
 
 class TimerStopPayload(BaseModel):
     description: Optional[TextoLargo] = Field(None, description="Descripción del trabajo realizado durante el timer")
-    is_billable: bool = Field(True, description="Indica si las horas serán facturables")
+    is_billable: Optional[bool] = Field(None, description="Si son facturables. Sin indicarlo: lo que diga el proyecto")
     task_id: Optional[str] = Field(None, description="ID de la tarea final a la que imputar el tiempo", max_length=largo_de_columna("imputations.task_id"))
     force_duplicate: bool = Field(False, description="Fuerza la creación aunque ya exista una imputación similar")
     # M31 (auditoría 22-11-2026): un cronómetro olvidado se para indicando las horas reales.

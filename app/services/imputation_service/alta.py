@@ -290,6 +290,8 @@ def validate_and_create_imputation(payload, current_user: User, db: Session, ant
     from app.services.horas_extra import control as control_horas_extra
     control_horas_extra.antes_de_imputar(db, current_user.id, payload.date, payload.hours)
 
+    if payload.is_billable is None:
+        payload.is_billable = bool(project.is_billable)   # sin decirlo, lo que diga el proyecto (16-12-2026)
     imputation = _crear_imputacion(payload, current_user, db)
     if antes_de_confirmar is not None:
         antes_de_confirmar(imputation)
@@ -322,7 +324,7 @@ def validate_and_create_imputation(payload, current_user: User, db: Session, ant
 
 def crear_imputacion_validada(current_user: User, db: Session, *, project_id: str, fecha, horas: float,
                               task_id: Optional[str] = None, description: Optional[str] = None,
-                              is_billable: bool = False, force_duplicate: bool = False,
+                              is_billable: Optional[bool] = None, force_duplicate: bool = False,
                               antes_de_confirmar=None, work_type: Optional[str] = None) -> Imputation:
     """Alta de imputación desde cualquier vía que no sea el formulario (cronómetro,
     Slack, bots, voz, importador CSV): construye el payload y pasa por
@@ -339,7 +341,7 @@ def crear_imputacion_validada(current_user: User, db: Session, *, project_id: st
     if not (0 < horas <= TOPE_DIARIO_HORAS):
         raise error(400, "imputar_mas_de_24h", horas=horas)
     payload = SimpleNamespace(project_id=project_id, task_id=task_id, date=fecha, hours=horas,
-                              description=description, is_billable=bool(is_billable),
+                              description=description, is_billable=is_billable,
                               force_duplicate=bool(force_duplicate), work_type=work_type)
     return validate_and_create_imputation(payload, current_user, db, antes_de_confirmar=antes_de_confirmar)
 

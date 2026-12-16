@@ -478,7 +478,7 @@ def log_time(db: Session, user, args: dict) -> dict:
     fecha = date.fromisoformat(args["date"]) if args.get("date") else today_for_user(user)
     i = crear_imputacion_validada(user, db, project_id=proyecto.id, fecha=fecha, horas=args["hours"],
                                   task_id=_tarea_del_proyecto(db, user, args.get("task"), proyecto.id),
-                                  description=args.get("description"), is_billable=bool(args.get("is_billable")),
+                                  description=args.get("description"), is_billable=args.get("is_billable"),
                                   force_duplicate=bool(args.get("force_duplicate")))
     return _imputacion(i)
 
@@ -780,7 +780,7 @@ HERRAMIENTAS: tuple[Herramienta, ...] = (
         "date": _s("Day, YYYY-MM-DD (default: today in your time zone).", format="date"),
         "task": _s("Task id or code inside that project (optional).", maxLength=60),
         "description": _s("What you did.", maxLength=2000),
-        "is_billable": {"type": "boolean", "default": False, "description": "Billable hours."},
+        "is_billable": {"type": "boolean", "description": "Billable hours (default: as the project)."},
         "force_duplicate": {"type": "boolean", "default": False,
                             "description": "Log it even if a similar entry already exists that day."}},
        Politica(_POST, "/imputations", None), log_time, escribe=True, requeridos=("project", "hours")),
@@ -793,7 +793,7 @@ HERRAMIENTAS: tuple[Herramienta, ...] = (
     _h("stop_timer", "Stop timer",
        "Stop your running timer and log its time through the validated timesheet entry.",
        {"description": _s("What you did.", maxLength=2000),
-        "is_billable": {"type": "boolean", "default": True, "description": "Billable hours."},
+        "is_billable": {"type": "boolean", "description": "Billable hours (default: as the project)."},
         "task": _s("Task id or code to log the time on (optional).", maxLength=60),
         "hours": {"type": "number", "minimum": 0.01, "maximum": 24,
                   "description": "Real hours to log if the timer was left running (at most the measured time)."},

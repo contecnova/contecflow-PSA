@@ -6937,7 +6937,6 @@ const zh = {
     cerrar: "关闭",
     proyecto_obligatorio: "项目 *",
     tarea_opcional: "任务（可选）",
-    tiempo_facturable: "可计费时间",
     iniciando: "正在开始…",
     iniciar: "开始",
     cancelar: "取消",
@@ -22176,6 +22175,8 @@ const zh = {
     recientes: '最近',
   },
   proyectos_ui: {
+    facturable: '可计费项目',
+    facturable_ayuda: '该项目的工时默认为可计费；每个人在登记时可以更改。',
     col_proyecto: "项目",
     col_tipo: "类型",
     col_pm: "项目经理",

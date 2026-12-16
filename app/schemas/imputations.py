@@ -16,7 +16,7 @@ class ImputationCreate(BaseModel):
     date: _date = Field(..., description="Fecha de la imputación")
     hours: float = Field(..., gt=0, le=24, description="Horas imputadas (mayor que 0 y máximo 24)")
     description: Optional[TextoLargo] = Field(default=None, description="Descripción del trabajo imputado")
-    is_billable: bool = Field(default=False, description="Indica si la imputación es facturable")
+    is_billable: Optional[bool] = Field(default=None, description="Si es facturable. Sin indicarlo: lo que diga el proyecto")
     force_duplicate: bool = Field(default=False, description="Fuerza la creación aunque ya exista una imputación similar")
 
     @field_validator("hours")

@@ -13,7 +13,7 @@ You can only log hours on active projects where you are on the team. If a projec
 3. Check the {{imputa_page.date_label}}. If you are logging another day, change it.
 4. Press one of the hour buttons or type the number in {{imputa_page.horas_a_mano}}. You can use decimals: `2.25` is two and a quarter hours.
 5. In {{imputa_page.description_label}}, say what you did. The client may end up reading it on the invoice.
-6. Turn on {{imputa_page.billable_label}} if the work is charged to the client. It starts off: unless you turn it on, those hours will not reach the invoice.
+6. Check {{imputa_page.billable_label}}. When you choose the project it comes on for a client project and off for an internal one. Change it if this work is an exception: only billable hours reach the invoice.
 7. Press {{imputa_page.submit}}. The entry appears below, under {{imputa_page.today_entries}}.
 
 ![Luis's hours on the project, about to be logged](captura:horas-registrar)

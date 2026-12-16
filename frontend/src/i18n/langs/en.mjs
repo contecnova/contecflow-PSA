@@ -6937,7 +6937,6 @@ const en = {
     cerrar: "Close",
     proyecto_obligatorio: "Project *",
     tarea_opcional: "Task (optional)",
-    tiempo_facturable: "Billable time",
     iniciando: "Starting…",
     iniciar: "Start",
     cancelar: "Cancel",
@@ -22171,6 +22170,8 @@ const en = {
     recientes: 'Recent',
   },
   proyectos_ui: {
+    facturable: 'Billable project',
+    facturable_ayuda: 'Its hours start as billable; each person can change it when logging them.',
     col_proyecto: "Project",
     col_tipo: "Type",
     col_pm: "PM",

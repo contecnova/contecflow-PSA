@@ -1009,5 +1009,5 @@ Ningún proceso cambia de pasos ni de responsables.
 
 | Proceso | Qué se nota |
 |---|---|
-| `timesheet_approval` | Las horas sin tarea vuelven a poder registrarse y lo escrito (2,25 h) llega tal cual a la semana que se aprueba |
+| `timesheet_approval` | Las horas sin tarea vuelven a poder registrarse y lo escrito (2,25 h) llega tal cual a la semana que se aprueba. «Facturable» sale como diga el proyecto |
 | Oportunidad → proyecto → contrato → horas → factura → cobro | El manual lo cuenta paso a paso y `e2e/test_20_manual_oportunidad_a_cobro.py` lo recorre por la pantalla |

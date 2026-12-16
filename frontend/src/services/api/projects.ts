@@ -26,6 +26,8 @@ export interface ProjectListItem {
   risk_level: ProjectRisk
   pm_name: string | null
   client_name: string | null
+  /** Si sus horas son facturables por defecto. */
+  is_billable: boolean | null
   department: string | null
   budget_amount: number | null
   total_cost_spent: number | null

@@ -295,7 +295,7 @@ def _crear_imputacion(db: Session, row: dict, i: int, current_user: User, ctx: d
     return crear_imputacion_validada(
         user, db, project_id=project.id, fecha=fecha, horas=row.get("hours"),
         description=row.get("description", ""),
-        is_billable=(row.get("is_billable") or "true").strip().lower() == "true",
+        is_billable=(row["is_billable"].strip().lower() == "true") if (row.get("is_billable") or "").strip() else None,
         # Auditoria 2026-08/09: sin respaldo a «development»; si el CSV no trae
         # el campo, la fila se queda sin tipo de trabajo (lo resuelve el informe).
         work_type=row.get("work_type") or None,

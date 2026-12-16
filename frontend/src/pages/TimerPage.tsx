@@ -20,6 +20,7 @@ import { Timer, Play, Pause, Square, Trash2, FolderOpen, History, WifiOff } from
 import { useToast } from '../context/ToastContext'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
+import { useListaDeProyectos } from '../hooks/useListas'
 import { DEFAULT_PAGE_SIZE, LARGE_PAGE_SIZE, NOTIFICATIONS_POLL_MS, STALE_5_MIN_MS, POLL_DEFAULT_MS, CLOCK_TICK_MS } from '../constants/timings'
 import { fmtDate, formateadorDeFecha, extractErr } from '../utils/helpers'
 import './TimerPage.css'
@@ -58,13 +59,12 @@ function computeElapsed(timer: TimerData | null | undefined) {
 
 function StartModal({ onClose, onStart, isPending }: {
   onClose: () => void
-  onStart: (p: { project_id: string; task_id: string | null; is_billable: boolean }) => void
+  onStart: (p: { project_id: string; task_id: string | null }) => void
   isPending: boolean
 }) {
   const traducir = useAppT()
   const [projectId, setProjectId] = useState('')
   const [taskId,    setTaskId]    = useState('')
-  const [billable,  setBillable]  = useState(true)
 
   const { data: projects = [] } = useQuery<Array<{ id: string; name?: string }>>({
     queryKey: ['projects-list-timer'],
@@ -94,12 +94,10 @@ function StartModal({ onClose, onStart, isPending }: {
             {tasks.map(t => <option key={t.id} value={t.id}>{t.title || (t as { name?: string }).name}</option>)}
           </Select>
         </FormField>
-        <Checkbox className="tm-check" checked={!!billable} onChange={setBillable}
-          label={traducir('timer.tiempo_facturable')} />
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{traducir('timer.cancelar')}</Button>
           <Button icon={<Play />} disabled={!projectId} loading={isPending}
-            onClick={() => onStart({ project_id: projectId, task_id: taskId || null, is_billable: billable })}>
+            onClick={() => onStart({ project_id: projectId, task_id: taskId || null })}>
             {isPending ? traducir('timer.iniciando') : traducir('timer.iniciar')}
           </Button>
         </PieDeModal>
@@ -118,7 +116,10 @@ function StopModal({ currentTimer, onClose, onStop, onCancelTimer, pendingAction
 }) {
   const traducir = useAppT()
   const [description, setDescription] = useState('')
-  const [billable, setBillable] = useState(true)
+  // Facturable, lo que diga el proyecto hasta que la persona lo cambie (decisión del 16-12-2026).
+  const [elegido, setElegido] = useState<boolean | null>(null)
+  const { data: proyectos = [] } = useListaDeProyectos()
+  const billable = elegido ?? !!proyectos.find(p => p.id === currentTimer?.project_id)?.is_billable
   const [taskId, setTaskId] = useState<string>(currentTimer?.task_id ? String(currentTimer.task_id) : '')
   const [forceDuplicate, setForceDuplicate] = useState(false)
 
@@ -151,7 +152,7 @@ function StopModal({ currentTimer, onClose, onStop, onCancelTimer, pendingAction
             {tasks.map(task => <option key={task.id} value={task.id}>{task.title || (task as { name?: string }).name}</option>)}
           </Select>
         </FormField>
-        <Checkbox className="tm-check" checked={!!billable} onChange={setBillable}
+        <Checkbox className="tm-check" checked={billable} onChange={setElegido}
           label={traducir('timer.marcar_como_facturable')} />
         <Checkbox className="tm-check tm-check--top" checked={!!forceDuplicate} onChange={setForceDuplicate}
           label={traducir('timer.permitir_imputacion_duplicada_y_avisar_al_manager')} />

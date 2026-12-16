@@ -13,7 +13,7 @@ resumen: 记录每天的时间，并提交整周工时以供审批。
 3. 检查 {{imputa_page.date_label}}。如果登记的是其他日期，请修改。
 4. 点击某个小时数按钮，或在 {{imputa_page.horas_a_mano}} 中输入数字。可以使用小数：`2.25` 表示两小时十五分钟。
 5. 在 {{imputa_page.description_label}} 中说明您做了什么。客户可能会在发票上看到这段内容。
-6. 如果该工作向客户收费，请打开 {{imputa_page.billable_label}}。默认是关闭的：不打开，这些工时就不会进入发票。
+6. 查看 {{imputa_page.billable_label}}。选择项目后，客户项目默认打开，内部项目默认关闭。如果这项工作是例外，请手动更改：只有可计费工时才会进入发票。
 7. 点击 {{imputa_page.submit}}。该记录会出现在下方的 {{imputa_page.today_entries}} 中。
 
 ![Luis 在项目上的工时，即将登记](captura:horas-registrar)

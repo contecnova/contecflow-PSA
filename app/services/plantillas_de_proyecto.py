@@ -339,7 +339,7 @@ def instanciar(db: Session, user, template_id: str, datos: dict) -> dict:
         budget_hours=t.estimated_hours, budget_amount=datos.get("budget_amount"),
         billing_type=datos.get("billing_type") or get_runtime_str(db, "DEFAULT_BILLING_TYPE", org)
         or settings.DEFAULT_BILLING_TYPE,
-        is_billable=datos.get("is_billable", True), created_by=getattr(user, "id", None),
+        is_billable=datos.get("is_billable"), created_by=getattr(user, "id", None),
     )
     db.add(proyecto)
     db.commit()

@@ -91,7 +91,7 @@ def list_projects(
             project_type=p.project_type, status=p.status,
             risk_level=p.risk_level,
             pm_name=p.project_manager.full_name if p.project_manager else None,
-            client_name=p.client_name,
+            client_name=p.client_name, is_billable=p.is_billable,
             department=p.department,
             budget_amount=p.budget_amount,
             total_cost_spent=enriched["total_cost_spent"],

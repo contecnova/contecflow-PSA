@@ -18,6 +18,13 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   centésimas, igual que el cronómetro. El tiempo que llega desde un ticket sigue redondeándose a medias horas.
   **Aviso al actualizar:** las horas ya registradas no se recalculan.
 - La ficha del proyecto enseña el tipo con su nombre («Consultoría») y no su código.
+- **Horas facturables**: al registrar horas o parar el cronómetro, «Facturable» sale como diga el proyecto (antes,
+  siempre apagado en el formulario y siempre encendido en el cronómetro) y se puede cambiar. Vale también para la API,
+  el MCP y la importación cuando no lo indican.
+- **Proyecto facturable**: casilla nueva en la ficha del proyecto. Un proyecto nuevo con cliente externo nace facturable
+  por cualquier vía (formulario, oportunidad, demanda, cartera, plantilla, importación); uno interno, no. Antes los
+  creados desde una oportunidad o desde el formulario no lo eran y sus horas no contaban en el margen mensual.
+  **Aviso al actualizar:** los proyectos que ya existen no se tocan; revisa su casilla si tienen cliente.
 
 ## 16-12-2026 — `setup.sh` y `setup.bat` hacen lo mismo
 

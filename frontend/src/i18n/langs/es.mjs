@@ -14174,7 +14174,6 @@ const es = {
     cerrar: "Cerrar",
     proyecto_obligatorio: "Proyecto *",
     tarea_opcional: "Tarea (opcional)",
-    tiempo_facturable: "Tiempo facturable",
     iniciando: "Iniciando…",
     iniciar: "Iniciar",
     cancelar: "Cancelar",
@@ -21762,6 +21761,8 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
     recientes: 'Recientes',
   },
   proyectos_ui: {
+    facturable: 'Proyecto facturable',
+    facturable_ayuda: 'Sus horas salen marcadas como facturables; cada persona puede cambiarlo al registrarlas.',
     col_proyecto: "Proyecto",
     col_tipo: "Tipo",
     col_pm: "PM",

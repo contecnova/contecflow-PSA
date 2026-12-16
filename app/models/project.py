@@ -1,4 +1,4 @@
-from sqlalchemy import Index, Column, String, Float, Integer, DateTime, Enum, Text, ForeignKey, Boolean, Date
+from sqlalchemy import Index, Column, String, Float, Integer, DateTime, Enum, Text, ForeignKey, Boolean, Date, event, select
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -72,6 +72,7 @@ class Project(Base):
     client_name = Column(String(255))          # Nombre libre (fallback si no hay client_id)
     client_id   = Column(String(36), ForeignKey("clients.id", ondelete="SET NULL"), nullable=True, index=True)
     department = Column(String(100), nullable=True)  # Internal department
+    # Sin decirlo al crear: facturable si tiene cliente externo (`_facturable_por_defecto`, al final del fichero).
     is_billable = Column(Boolean, default=False)
     billing_rate = Column(Rate, nullable=True) # €/hour billed to client
     contract_amount = Column(Money, nullable=True)  # Total contract value €
@@ -199,3 +200,21 @@ class ProjectMember(Base):
     project = relationship("Project", back_populates="members")
     user    = relationship("User")  # unidireccional: nadie navega la inversa (PENDIENTE 55)
 
+
+def _facturable_por_defecto(_mapper, conexion, proyecto) -> None:
+    """Quién decide si un proyecto nuevo es facturable cuando nadie lo dice (decisión del usuario, 16-12-2026).
+
+    Lo es si tiene un cliente externo o un retainer recurrente; un departamento o una filial (cliente interno) no se
+    factura. Va en el modelo porque un proyecto nace por muchas vías (formulario, oportunidad, demanda, cartera,
+    plantilla, importación) y antes solo algunas lo marcaban: sus horas no llegaban ni a la factura ni al margen.
+    """
+    if proyecto.is_billable is not None:
+        return
+    proyecto.is_billable = proyecto.billing_type == FACTURACION_RETAINER
+    if proyecto.client_id and not proyecto.is_billable:
+        from app.models.clients import Client
+        tipo = conexion.execute(select(Client.kind).where(Client.id == proyecto.client_id)).scalar()
+        proyecto.is_billable = tipo is not None and tipo != "interno"
+
+
+event.listen(Project, "before_insert", _facturable_por_defecto)

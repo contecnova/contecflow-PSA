@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi } from '../../services/api'
 import type { ProjectCreatePayload } from '../../services/api'
 import { settingsApi } from '../../services/api/settings'
-import { Button, Modal, PieDeModal, FormField, ClientSelect, Select, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Button, Modal, PieDeModal, FormField, ClientSelect, Select, useErroresDeCampo, Input, Textarea, Checkbox } from '../../components/ui'
 import { extractErr } from '../../utils/helpers'
 import { OpcionesDeCatalogo } from '../../components/catalogos/Catalogo'
 import { BILLING_TYPES } from '../../constants/api'
@@ -48,7 +48,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
     client_name: '', department: '', budget_amount: '', contract_amount: '',
     description: '', risk_level: 'low',
     start_date: '', end_date_planned: '',
-    client_id: '', billing_type: '',
+    client_id: '', is_billable: false, billing_type: '',
     retainer_amount: '', retainer_day: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -71,6 +71,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
         start_date: src.start_date?.split('T')[0] || '',
         end_date_planned: src.end_date_planned?.split('T')[0] || '',
         client_id: src.client_id || '',
+        is_billable: !!src.is_billable,
         billing_type: src.billing_type || '',
         retainer_amount: src.retainer_amount || '',
         retainer_day: src.retainer_day || '',
@@ -152,7 +153,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
           <ClientSelect
             id={`${idCampo}-cliente`}
             value={form.client_id}
-            onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({ ...f, client_id: id, client_name: client ? client.name : '' })) }}
+            onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({ ...f, client_id: id, client_name: client ? client.name : '', is_billable: !!client && client.kind !== 'interno' })) }}
             placeholder={traducir('projects.selecciona_un_cliente')}
           />
         </FormField>
@@ -164,6 +165,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
           <option value="">{traducir('projects.no_billing')}</option>
           {(BILLING_TYPES as { value: string; label: string }[]).map(o => <option key={o.value} value={o.value}>{etiquetaCodigo(traducir, 'billing_type', o.value, o.label)}</option>)}
         </Select>
+        <Checkbox label={t('proyectos_ui.facturable')} ayuda={t('proyectos_ui.facturable_ayuda')} checked={form.is_billable} onChange={v => setForm(f => ({ ...f, is_billable: v }))} />
         <Input error={err('budget_amount')} label={t('proyectos_ui.presupuesto_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-presupuesto`} type="number" value={form.budget_amount} onChange={set('budget_amount')} placeholder={t('proyectos_ui.presupuesto_total')} aria-label={t('proyectos_ui.presupuesto_total')} />
         <Input error={err('contract_amount')} label={t('proyectos_ui.contrato_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-contrato`} type="number" min="0" step="0.01" value={form.contract_amount} onChange={set('contract_amount')} placeholder={t('proyectos_ui.contrato_ayuda')} aria-label={t('proyectos_ui.contrato_ayuda')} />
         {form.billing_type === 'recurring_retainer' && (

@@ -78,7 +78,7 @@ def test_manual_de_la_oportunidad_al_cobro(como, recorrido):
     r.elegir(r.campo(luis, "imputa_page.project_label"), nombre)
     luis.get_by_label(r.t("imputa_page.horas_a_mano")).fill("2")   # tres idiomas el mismo día: dentro de la jornada de Luis
     luis.get_by_label(r.t("imputa_page.description_label")).first.fill(TAREA[idioma])
-    luis.get_by_text(r.t("imputa_page.billable_label"), exact=True).first.click()
+    expect(luis.get_by_role("checkbox", name=r.t("imputa_page.billable_label"))).to_be_checked()   # proyecto de cliente
     r.captura(luis, "horas-registrar")
     r.boton(luis, "imputa_page.submit").click()
     expect(luis.get_by_text(r.t("imputa_page.today_entries")).first).to_be_visible()

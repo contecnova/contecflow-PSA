@@ -631,11 +631,23 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Precondición:** Luis es miembro de un proyecto activo y hoy no ha imputado en él.
 - **Pasos:**
   1. Elegir «Proyecto» y dejar «Tarea» sin elegir.
-  2. Escribir 2,25 en «Otra cantidad», activar «Horas facturables» y pulsar «Registrar horas».
+  2. Escribir 2,25 en «Otra cantidad», dejar «Horas facturables» como sale y pulsar «Registrar horas».
   3. Repetir lo mismo con el mismo proyecto y día.
 - **Esperado:**
   - La primera vez se guarda y en «Entradas de hoy» sale con 2,25 h, sin redondear.
   - La segunda avisa de que ya existe una imputación y ofrece permitir el duplicado.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-255 · «Facturable» sigue al proyecto
+- **Ruta:** `/time` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Luis está en un proyecto con cliente externo y en uno interno.
+- **Pasos:**
+  1. Elegir el proyecto de cliente y mirar «Horas facturables».
+  2. Cambiar al proyecto interno.
+  3. Iniciar y parar el cronómetro en el proyecto de cliente.
+- **Esperado:**
+  - Con el de cliente sale encendido; con el interno, apagado; en los dos se puede cambiar.
+  - Al parar el cronómetro, «Marcar como facturable» sale marcado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-051 · Horas fuera de rango
@@ -715,7 +727,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Precondición:** Sin sesión de cronómetro abierta.
 - **Pasos:**
   1. Abrir la pestaña «Cronómetro» y pulsar «Nueva sesión» (o «Iniciar cronómetro»).
-  2. Elegir el proyecto, una tarea opcional y «Tiempo facturable»; pulsar «Iniciar».
+  2. Elegir el proyecto, y una tarea opcional; pulsar «Iniciar».
   3. Esperar y pulsar «Pausar», luego «Reanudar».
   4. Pulsar «Detener y guardar», revisar «Descripción del trabajo» y pulsar «Guardar y cerrar».
 - **Esperado:**

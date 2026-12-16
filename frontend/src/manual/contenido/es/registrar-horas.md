@@ -13,7 +13,7 @@ Solo puedes apuntar horas en proyectos activos en los que estés en el equipo. S
 3. Comprueba la {{imputa_page.date_label}}. Si apuntas algo de otro día, cámbiala.
 4. Pulsa uno de los botones de horas o escribe el número en {{imputa_page.horas_a_mano}}. Puedes usar decimales: `2,25` son dos horas y cuarto.
 5. Cuenta en {{imputa_page.description_label}} qué has hecho. El cliente puede llegar a leerlo en la factura.
-6. Activa {{imputa_page.billable_label}} si el trabajo se le cobra al cliente. Sale apagado: si no lo activas, esas horas no llegan a la factura.
+6. Mira {{imputa_page.billable_label}}. Al elegir el proyecto sale encendido si es un proyecto de cliente y apagado si es interno. Cámbialo si este trabajo es una excepción: solo las horas facturables llegan a la factura.
 7. Pulsa {{imputa_page.submit}}. La entrada aparece debajo, en {{imputa_page.today_entries}}.
 
 ![Horas de Luis en el proyecto, a punto de registrarse](captura:horas-registrar)
