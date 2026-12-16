@@ -26,10 +26,10 @@ Casos de aceptación del grupo «Mi trabajo» del menú lateral: panel de trabaj
 | Aprobaciones (bandeja) | `/approvals` | UAT-MIT-216 a UAT-MIT-223 (8) |
 | Mis equipos y licencias | `/my-equipment` | UAT-MIT-224 a UAT-MIT-232 (9) |
 | Portal del proveedor (visto desde un operador interno) | `/supplier-portal` | UAT-MIT-233 a UAT-MIT-235 (3) |
-| Mi departamento (portal de la unidad interna) | `/mi-departamento` | UAT-MIT-236 a UAT-MIT-246 (11) |
+| Mi departamento (portal de la unidad interna) | `/mi-departamento` | UAT-MIT-236 a UAT-MIT-246, UAT-MIT-252 (12) |
 | Calendario y videollamada | `/calendar`, `/chat/call/:callId` | UAT-MIT-249 a UAT-MIT-251 (3) |
 
-Total: 246 casos.
+Total: 248 casos.
 
 ## Mi panel de trabajo («Mi día») (`/work-dashboard`)
 
@@ -131,6 +131,17 @@ Total: 246 casos.
   - Tras marcar aparece «Todas marcadas como leídas» y se lee «Todo al día — no tienes notificaciones sin leer».
   - Abrir una lleva a su elemento y la marca como leída.
   - Los contadores «Total hoy» / «Total recientes» y el indicador «Tiempo real activo» o «Desconectado» son coherentes.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-253 · Muchos avisos seguidos no frenan la pantalla
+- **Ruta:** `/inbox` · **Rol:** employee (luis.vega) · **Tipo:** rendimiento
+- **Precondición:** Otra persona asigna a Luis 20 tickets o tareas seguidos.
+- **Pasos:**
+  1. Dejar abierta la Bandeja de entrada mientras llegan los avisos.
+  2. Navegar a otra pantalla y volver.
+- **Esperado:**
+  - El contador de la campana sube al llegar el primero y se pone al día en unos 10 segundos; la navegación no se frena.
+  - Al acabar, el número de avisos sin leer es el correcto.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-010 · Menciones: responder, resolver y marcar leída
@@ -2745,6 +2756,17 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   1. Escribir `/mi-departamento`.
 - **Esperado:**
   - Se muestra la pantalla de acceso prohibido (403) y no se carga ningún dato de la pantalla pedida.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-252 · Mi departamento abre al momento
+- **Ruta:** `/mi-departamento` · **Rol:** responsable de una unidad interna · **Tipo:** rendimiento
+- **Precondición:** Demo de 10 años; unidad con personas, tickets y servicios compartidos.
+- **Pasos:**
+  1. Pulsar «Mi departamento» en el menú.
+  2. Abrir la pestaña de coste y presupuesto.
+- **Esperado:**
+  - La pantalla reacciona al pulsar y el resumen se ve en unos 2 segundos como mucho; el coste, también.
+  - Las cifras coinciden con las de la unidad en «Clientes internos».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Calendario y videollamada

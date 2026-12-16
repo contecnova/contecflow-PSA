@@ -13695,7 +13695,7 @@ const en = {
     cfg_sincronizacion: "Synchronisation",
     cfg_sincronizacion_desc: "How often and how much the sources are queried",
     cfg_ticket: "Automatic ticket",
-    cfg_ticket_desc: "Opens a ticket for each new finding from a given severity",
+    cfg_ticket_desc: "Opens one ticket per product version to update, with all its new findings from a given severity",
     cfg_ticket_desde: "Open ticket from",
     cfg_ticket_nunca: "Never",
     cfg_ticket_o_mas: "{sev} or higher",

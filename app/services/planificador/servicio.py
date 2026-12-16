@@ -21,6 +21,7 @@ import math
 from datetime import date, datetime, timezone
 from typing import Optional
 
+from sqlalchemy import bindparam
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
@@ -143,25 +144,39 @@ def preparar(db: Session, proyecto: Project, tareas: list[Task]):
 
 # ── Cálculo ──────────────────────────────────────────────────────────────────
 
-def _guardar(db: Session, tareas: list[Task], resultado: ResultadoPlan) -> None:
-    """Escribe el resultado en las tareas sin tocar `updated_at` ni `version`:
-    recalcular no es que alguien haya editado la tarea."""
+#: Columnas de `Task` con el resultado del CPM.
+CAMPOS_DEL_PLAN = ("early_start", "early_finish", "late_start", "late_finish", "total_float_days", "free_float_days",
+                   "is_critical")
+
+
+def _guardar(db: Session, tareas: list[Task], resultado: ResultadoPlan) -> bool:
+    """Escribe el resultado en las tareas sin tocar `updated_at` ni `version`: recalcular no es que alguien haya
+    editado la tarea.
+
+    Solo las que cambian y en un envío (16-12-2026): antes, abrir el plan hacía un UPDATE por tarea —1 800 consultas
+    y 20 s en un proyecto grande— aunque nada hubiera cambiado, y bloqueaba las filas a los demás. Devuelve si ha escrito algo."""
     ahora = datetime.now(timezone.utc)
+    cambios = []
     for t in tareas:
         r = resultado.tareas.get(t.id)
         if r is None:
             continue
-        db.query(Task).filter(Task.id == t.id).update({
-            Task.early_start: r.inicio_temprano,
-            Task.early_finish: r.fin_temprano,
-            Task.late_start: r.inicio_tardio,
-            Task.late_finish: r.fin_tardio,
-            Task.total_float_days: r.holgura_total,
-            Task.free_float_days: r.holgura_libre,
-            Task.is_critical: bool(r.critica),
-            Task.schedule_computed_at: ahora,
-            Task.updated_at: Task.updated_at,
-        }, synchronize_session=False)
+        nuevo = {"early_start": r.inicio_temprano, "early_finish": r.fin_temprano, "late_start": r.inicio_tardio,
+                 "late_finish": r.fin_tardio, "total_float_days": r.holgura_total, "free_float_days": r.holgura_libre,
+                 "is_critical": bool(r.critica)}
+        if t.schedule_computed_at is None or any(getattr(t, k) != v for k, v in nuevo.items()):
+            cambios.append({"p_id": t.id, **{f"p_{k}": v for k, v in nuevo.items()}})
+    if not cambios:
+        return False
+    tabla = Task.__table__
+    db.flush()
+    db.connection().execute(
+        tabla.update().where(tabla.c.id == bindparam("p_id")).values(
+            **{k: bindparam(f"p_{k}") for k in CAMPOS_DEL_PLAN},
+            schedule_computed_at=ahora, updated_at=tabla.c.updated_at), cambios)
+    for t in tareas:   # lo leído antes ya no vale (las demás columnas no se tocan)
+        db.expire(t, [*CAMPOS_DEL_PLAN, "schedule_computed_at"])
+    return True
 
 
 def calcular_plan(db: Session, user, project_id: str, guardar: bool = True) -> dict:
@@ -173,10 +188,11 @@ def calcular_plan(db: Session, user, project_id: str, guardar: bool = True) -> d
     inicio, cal_empresa, calendarios, plan, vinculos = preparar(db, proyecto, tareas)
     critico, casi = _umbrales(db, proyecto.organization_id)
     resultado = calcular(plan, vinculos, inicio, cal_empresa, critico)
-    if guardar:
-        _guardar(db, tareas, resultado)
+    # La respuesta, antes de confirmar: el commit caduca las tareas y leerlas después era una consulta por cada una.
+    salida = _payload(db, proyecto, tareas, plan, resultado, cal_empresa, vinculos, casi)
+    if guardar and _guardar(db, tareas, resultado):
         db.commit()
-    return _payload(db, proyecto, tareas, plan, resultado, cal_empresa, vinculos, casi)
+    return salida
 
 
 def recalcular_si_procede(db: Session, project_id: Optional[str]) -> None:

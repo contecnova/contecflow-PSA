@@ -140,14 +140,32 @@ def segmentos_para_ia(db: Session, reunion, actor=None) -> tuple[list, bool]:
     return [s for s in reunion.segmentos if s.participant_id not in fuera and s.user_id not in usuarios], True
 
 
-def resumen(db: Session, usuario, m) -> dict:
+def resumenes(db: Session, usuario, consulta, limite: int = 200) -> list[dict]:
+    """La lista de reuniones con sus relaciones leídas en bloque (16-12-2026: 950 consultas con 200 reuniones)."""
+    from sqlalchemy.orm import joinedload, selectinload
+
+    from app.models.ai_chat import AIMeeting
     from app.models.clients import Client
-    cliente = db.get(Client, m.client_id) if m.client_id else None
+    from app.models.project import Project
+    filas = (consulta.options(joinedload(AIMeeting.project).lazyload(Project.phases), selectinload(AIMeeting.actions),
+                              selectinload(AIMeeting.audios), selectinload(AIMeeting.participantes))
+             .order_by(AIMeeting.created_at.desc()).limit(limite).all())
+    ids = {m.client_id for m in filas if m.client_id}
+    nombres = dict(db.query(Client.id, Client.name).filter(Client.id.in_(ids)).all()) if ids else {}
+    return [resumen(db, usuario, m, nombres) for m in filas]
+
+
+def resumen(db: Session, usuario, m, clientes: Optional[dict] = None) -> dict:
+    """`clientes` (``{id: nombre}``): los de toda la lista, para no pedirlos uno a uno."""
+    from app.models.clients import Client
+    if clientes is None:
+        cliente = db.get(Client, m.client_id) if m.client_id else None
+        clientes = {m.client_id: cliente.name} if cliente is not None else {}
     return {
         "id": m.id, "title": m.title, "status": m.status, "origin": m.origin or "transcript",
         "platform": m.platform, "project_id": m.project_id,
         "project_name": m.project.name if m.project_id and m.project else None,
-        "client_id": m.client_id, "client_name": getattr(cliente, "name", None),
+        "client_id": m.client_id, "client_name": clientes.get(m.client_id),
         "meeting_date": _iso(m.meeting_date), "duration_min": m.duration_min,
         "actions_count": len(m.actions), "created_actions": sum(1 for a in m.actions if a.is_created),
         "has_audio": bool(m.audios), "consent_pending": not consentimiento_completo(m),

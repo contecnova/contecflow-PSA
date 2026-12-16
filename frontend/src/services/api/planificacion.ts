@@ -99,7 +99,17 @@ export interface CargaPorPersona {
     weeks: { week: string; capacity: number; hours: number; project_hours: number | null; pct: number | null; state: 'over' | 'under' | 'ok' }[] }[]
 }
 
+/** Una tarea como la pinta el Gantt (`GET /planning/gantt`). */
+export interface TareaDelGantt {
+  id: string; code: string; title: string; project_id: string; status: string
+  start_date: string | null; due_date: string | null; created_at: string | null
+  progress_pct: number | null; story_points: number | null; is_critical: boolean; total_float_days: number | null
+  assignee_name: string | null; baseline_start: string | null; baseline_end: string | null
+}
+
 export const planificacionApi = {
+  gantt: (params: { project_id?: string; due_date_from?: string; due_date_to?: string }) =>
+    D<{ items: TareaDelGantt[]; total: number }>(api.get('/planning/gantt', { params })),
   carga: (params: { project_id?: string; from?: string; weeks?: number }) => D<CargaPorPersona>(api.get('/planning/workload', { params })),
   plan: (projectId: string) => D<PlanDelProyecto>(api.get(`/planning/projects/${projectId}/schedule`)),
   replanificar: (projectId: string) => D<{ moved: Movimiento[]; total_moved: number }>(api.post(`/planning/projects/${projectId}/schedule/apply`)),

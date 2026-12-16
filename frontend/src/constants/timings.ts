@@ -20,6 +20,8 @@ export const PRESENCE_POLL_MS = 60_000
 export const POLL_JOB_STATUS_MS = 1_500      // estado de un trabajo/agente en cola hasta que termina
 export const POLL_RUN_DETAIL_MS = 4_000      // detalle de una ejecución de flujo en curso
 export const POLL_FAST_MS = 5_000
+/** Con avisos en vivo a ráfagas, cada cuánto se vuelven a pedir como mucho (16-12-2026: 120 peticiones por minuto). */
+export const AVISOS_REFRESCO_MIN_MS = 10_000
 export const POLL_RUN_LIST_MS = 8_000        // lista de ejecuciones de flujo
 export const POLL_LIVE_MS = 15_000
 export const POLL_ACTIVE_CHAT_MS = 20_000    // mensajes de la conversación abierta en el panel

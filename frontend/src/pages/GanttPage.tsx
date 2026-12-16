@@ -7,8 +7,8 @@ import { useState, useCallback, useMemo } from 'react'
 import { useToast } from '../context/ToastContext'
 import { extractErr } from '../utils/helpers'
 import { useListaDeProyectos } from '../hooks/useListas'
-import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
-import { tasksApi, taskDependenciesApi, aiCopilotApi, planificacionApi, type NodoDelPlan } from '../services/api'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { taskDependenciesApi, aiCopilotApi, planificacionApi, type NodoDelPlan } from '../services/api'
 import type { SugerenciaDelGantt, SugerenciasDelGantt } from '../services/api/tipos-analitica'
 import type { CambioDeFechas, DependenciaDeTarea } from '../services/api/tipos-proyectos'
 import { BarChart2, CalendarDays, CalendarCheck } from 'lucide-react'
@@ -24,10 +24,9 @@ import { useAuth } from '../context/AuthContext'
 import SmartScheduleModal from '../components/SmartScheduleModal'
 import ModalAutoPlanificar from '../components/planificador/ModalAutoPlanificar'
 import { STALE_DEFAULT_MS, STALE_NEAR_LIVE_MS, STALE_SHORT_MS } from '../constants/timings'
-import { SCHEDULE_TASKS_LIST_SIZE } from '../constants/pagination'
 import './GanttPage.css'
 
-/** Con «Todos los proyectos», tope de planes que se piden a la vez. */
+/** Con «Todos los proyectos», tope de proyectos que se auto-planifican a la vez. */
 const MAX_PLANES = 30
 /** 15-12-2026: con «Todos los proyectos», ventana de fechas (vencimiento) alrededor de hoy: meses hacia atrás y
  *  opciones hacia delante. Con años de historia, sin ventana el Gantt pintaba 2017. */
@@ -81,13 +80,8 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
   }, [projectId, meses])
   const { data: respuesta, isLoading } = useQuery({
     queryKey: ['gantt-tasks', projectId, ventana],
-    queryFn:  () => {
-      const params = { page_size: SCHEDULE_TASKS_LIST_SIZE, ...(projectId ? { project_id: projectId } : ventana) }
-      return tasksApi.list(params).then(r => ({
-        items: r.data,
-        total: Number(r.headers?.['x-total-count'] ?? r.data.length) || r.data.length,
-      }))
-    },
+    // 16-12-2026: una petición con lo que se pinta (antes, /tasks página a página y el plan de cada proyecto).
+    queryFn:  () => planificacionApi.gantt(projectId ? { project_id: projectId } : { ...ventana }),
     staleTime: STALE_NEAR_LIVE_MS,
   })
   const rawTasks = useMemo(() => respuesta?.items ?? [], [respuesta])
@@ -131,27 +125,25 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
     return out
   }, [aiSuggestionsResp])
 
-  // 16-11-2026: plan del motor (camino crítico) de cada proyecto mostrado. Las
-  // tareas sin fechas se pintan con las tempranas como «planificadas (sin fijar)».
+  // 16-11-2026: plan del motor (camino crítico) del proyecto elegido. Las tareas sin fechas se pintan con las
+  // tempranas como «planificadas (sin fijar)». Con todos los proyectos, la ruta crítica y la holgura son las del
+  // último cálculo guardado, que ya vienen con las tareas.
   const idsDeProyecto = useMemo(() => projectId
     ? [projectId]
-    : [...new Set(rawTasks.map(t => t.project_id).filter(Boolean).map(String))].slice(0, MAX_PLANES),
+    : [...new Set(rawTasks.map(t => t.project_id).filter(Boolean))].slice(0, MAX_PLANES),
   [projectId, rawTasks])
-  const planes = useQueries({
-    queries: idsDeProyecto.map(pid => ({
-      queryKey: ['plan', pid],
-      queryFn: () => planificacionApi.plan(pid),
-      staleTime: STALE_SHORT_MS,
-      retry: false,
-    })),
+  const { data: plan } = useQuery({
+    queryKey: ['plan', projectId],
+    queryFn: () => planificacionApi.plan(projectId),
+    enabled: !!projectId,
+    staleTime: STALE_SHORT_MS,
+    retry: false,
   })
-  const marcaDePlanes = planes.map(q => q.dataUpdatedAt).join(',')
   const nodosPorTarea = useMemo(() => {
     const out: Record<string, NodoDelPlan> = {}
-    for (const q of planes) for (const n of q.data?.nodes ?? []) out[n.id] = n
+    for (const n of plan?.nodes ?? []) out[n.id] = n
     return out
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- `marcaDePlanes` resume los datos de los planes
-  }, [marcaDePlanes])
+  }, [plan])
 
   // Optimistic local overrides for in-flight drags
   const [localDates, setLocalDates] = useState<Record<string, DateOverride>>({})
@@ -169,6 +161,10 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
       const usarPlan = (!inicio || !fin) && planCompleto && !!nodo.early_start && !!nodo.early_finish
       return {
         ...t,
+        assignee_name: t.assignee_name ?? undefined,
+        story_points: t.story_points ?? undefined,
+        baseline_start: t.baseline_start ?? undefined,
+        baseline_end: t.baseline_end ?? undefined,
         start_date: usarPlan ? nodo.early_start : (inicio ?? t.created_at?.slice(0, 10)),
         due_date: usarPlan ? nodo.early_finish : fin,
         is_planned: usarPlan,
@@ -177,6 +173,23 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
       }
     })
   }, [rawTasks, localDates, filter, nodosPorTarea])
+  // Con todos los proyectos, una fila de cabecera por proyecto que pliega sus tareas (vienen ordenadas por proyecto).
+  const filas = useMemo(() => {
+    if (projectId) return tasks
+    const proyectoPorId = new Map(projects.map(p => [String(p.id), p]))
+    const out: Array<(typeof tasks)[number] | { id: string; title: string; is_group: true }> = []
+    let actual = ''
+    for (const tarea of tasks) {
+      const grupo = `proyecto-${tarea.project_id}`
+      if (grupo !== actual) {
+        actual = grupo
+        const p = proyectoPorId.get(tarea.project_id)
+        out.push({ id: grupo, title: p ? `${p.code} — ${p.name}` : '', is_group: true })
+      }
+      out.push({ ...tarea, group_id: grupo } as (typeof tasks)[number])
+    }
+    return out
+  }, [tasks, projects, projectId])
   // GanttChart pinta filas genéricas (con índice): la copia deja pasar el proyecto tal cual.
   const filasDeProyecto = useMemo(() => projects.map(p => ({ ...p })), [projects])
 
@@ -262,7 +275,7 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
       ) : (
         <div className="gantt-box-2">
           <GanttChart
-            tasks={tasks}
+            tasks={filas}
             projects={filasDeProyecto}
             mode="project"
             onTaskUpdate={puedeEditar ? handleTaskUpdate : undefined}

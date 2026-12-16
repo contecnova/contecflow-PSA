@@ -164,60 +164,73 @@ def avisos(db: Session, cliente, presupuesto: Optional[dict] = None) -> list[str
 
 # ── Miembros (deducidos, sin altas) ──────────────────────────────────────────
 
-def departamentos_de(db: Session, cliente) -> list:
-    """Departamentos (filas) que forman la unidad: el suyo, el de su centro y los de su área."""
-    from app.models.alm import ALMCostCenter
-    from app.models.settings import Department
-    ids = set()
-    if cliente.department_id:
-        ids.add(cliente.department_id)
-    if cliente.cost_center_id:
-        cc = db.get(ALMCostCenter, cliente.cost_center_id)
-        if cc is not None and cc.department_id:
-            ids.add(cc.department_id)
-    q = db.query(Department)
-    filas = q.filter(Department.id.in_(ids)).all() if ids else []
-    if cliente.area_id:
-        filas += [d for d in q.filter(Department.area_id == cliente.area_id).all() if d.id not in ids]
-    return filas
+class _Estructura:
+    """Departamentos, áreas y centros de coste de varias unidades, leídos de una vez."""
+
+    def __init__(self, db: Session, clientes: list):
+        from app.models.alm import ALMCostCenter
+        from app.models.settings import Area, Department
+
+        def por_id(modelo, ids: set) -> dict:
+            return {x.id: x for x in db.query(modelo).filter(modelo.id.in_(ids))} if ids else {}
+
+        areas = {c.area_id for c in clientes if c.area_id}
+        self.areas = por_id(Area, areas)
+        self.centros = por_id(ALMCostCenter, {c.cost_center_id for c in clientes if c.cost_center_id})
+        propios = ({c.department_id for c in clientes} | {cc.department_id for cc in self.centros.values()}) - {None}
+        self.deps = (db.query(Department).filter(Department.id.in_(propios) | Department.area_id.in_(areas)).all()
+                     if propios or areas else [])
+
+    def departamentos(self, cliente) -> list:
+        cc = self.centros.get(cliente.cost_center_id)
+        ids = {cliente.department_id, cc.department_id if cc is not None else None} - {None}
+        return [d for d in self.deps if d.id in ids or (cliente.area_id and d.area_id == cliente.area_id)]
+
+    def jefes(self, cliente) -> set:
+        estructura = [*self.departamentos(cliente), self.areas.get(cliente.area_id),
+                      self.centros.get(cliente.cost_center_id)]
+        return {x.manager_id for x in estructura if x is not None and x.manager_id}
 
 
 def jefes_de(db: Session, cliente) -> set:
     """Jefes de la estructura de la unidad (departamentos, área, centro de coste)."""
-    from app.models.alm import ALMCostCenter
-    from app.models.settings import Area
-    jefes = {d.manager_id for d in departamentos_de(db, cliente) if d.manager_id}
-    if cliente.area_id:
-        a = db.get(Area, cliente.area_id)
-        if a is not None and a.manager_id:
-            jefes.add(a.manager_id)
-    if cliente.cost_center_id:
-        cc = db.get(ALMCostCenter, cliente.cost_center_id)
-        if cc is not None and cc.manager_id:
-            jefes.add(cc.manager_id)
-    return jefes
+    return _Estructura(db, [cliente]).jefes(cliente)
 
 
 def designaciones(db: Session, cliente_id: str) -> list:
     return db.query(InternalClientRole).filter(InternalClientRole.client_id == cliente_id).all()
 
 
-def miembros(db: Session, cliente) -> list:
-    """Usuarios activos de la unidad: los de sus departamentos, el responsable y los designados."""
+def miembros_ids_por_unidad(db: Session, clientes: list) -> dict[str, set]:
+    """``{unidad: ids}`` de los usuarios activos de cada unidad: los de sus departamentos, el responsable, los jefes
+    y los designados. Número FIJO de consultas para una unidad o para todas (16-12-2026: el reparto de costes lo
+    preguntaba unidad a unidad)."""
     from app.models.user import User
-    nombres = [d.name for d in departamentos_de(db, cliente) if d.name]
-    extra = {cliente.business_owner_id} | {r.user_id for r in designaciones(db, cliente.id)} | jefes_de(db, cliente)
-    extra.discard(None)
+    estructura = _Estructura(db, clientes)
+    nombres, sueltos = {}, {}
+    for c in clientes:
+        nombres[c.id] = {d.name for d in estructura.departamentos(c) if d.name}
+        sueltos[c.id] = ({c.business_owner_id} | estructura.jefes(c)) - {None}
+    for cid, uid in db.query(InternalClientRole.client_id, InternalClientRole.user_id).filter(
+            InternalClientRole.client_id.in_(list(sueltos))):
+        sueltos[cid].add(uid)
     # La empresa la acota el filtro de tenant de la sesión (ficha y pertenencias).
-    q = db.query(User).filter(User.is_active.is_(True))
-    por_dep = q.filter(User.department.in_(nombres)).all() if nombres else []
-    vistos = {u.id for u in por_dep}
-    otros = db.query(User).filter(User.id.in_(extra - vistos), User.is_active.is_(True)).all() if extra - vistos else []
-    return sorted(por_dep + otros, key=lambda u: (u.full_name or "").lower())
+    activos = db.query(User.id, User.department).filter(
+        User.is_active.is_(True),
+        User.department.in_(set().union(*nombres.values())) | User.id.in_(set().union(*sueltos.values()))).all()
+    return {c.id: {u for u, dep in activos if dep in nombres[c.id] or u in sueltos[c.id]} for c in clientes}
+
+
+def miembros(db: Session, cliente) -> list:
+    """Las fichas de `miembros_ids`, por nombre."""
+    from app.models.user import User
+    ids = miembros_ids(db, cliente)
+    filas = db.query(User).filter(User.id.in_(ids)).all() if ids else []
+    return sorted(filas, key=lambda u: (u.full_name or "").lower())
 
 
 def miembros_ids(db: Session, cliente) -> set:
-    return {u.id for u in miembros(db, cliente)}
+    return miembros_ids_por_unidad(db, [cliente])[cliente.id]
 
 
 def es_direccion(db: Session, usuario) -> bool:

@@ -91,6 +91,31 @@ def _get_active_model(db: Session, organization_id: str) -> Optional[MLModel]:
     )
 
 
+def precargar_en_segundo_plano() -> None:
+    """Importa scikit-learn en un hilo tras el arranque si alguna empresa tiene un modelo activo.
+
+    16-12-2026: lo pagaba la primera persona que abría Proyectos en cada proceso (≈9 s esperando la insignia de
+    riesgo). Sin modelos no se carga: la memoria se sigue ahorrando (PENDIENTE 72)."""
+    import threading
+
+    def _precargar():
+        try:
+            from app.db.session import SessionLocal, declarar_sistema
+            db = declarar_sistema(SessionLocal(), "arranque: precarga de la predicción de riesgo")
+            try:
+                hay_modelo = db.query(MLModel.id).filter(MLModel.is_active.is_(True)).first() is not None
+            finally:
+                db.close()
+            if hay_modelo:
+                import sklearn.ensemble  # noqa: F401
+                import sklearn.pipeline  # noqa: F401
+        except Exception:  # noqa: BLE001 - es una precarga: sin ella, la primera predicción tarda
+            logger.debug("precarga de sklearn: excepcion ignorada", exc_info=True)
+
+    if _SKLEARN_AVAILABLE:
+        threading.Thread(target=_precargar, name="precarga-sklearn", daemon=True).start()
+
+
 # ── Training ───────────────────────────────────────────────────────────────────
 
 def train_model(db: Session, organization_id: str) -> dict:

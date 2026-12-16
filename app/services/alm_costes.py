@@ -90,19 +90,17 @@ class _Cache:
     def __init__(self, db: Session, solo_importes: bool = False):
         self.db = db
         self.solo_importes = solo_importes
-        self.proyectos: dict = {}
+        self.proyectos: Optional[dict] = None
         self.centros_por_dep: Optional[dict] = None
-        self.dep_por_nombre: Optional[dict] = None
-        self.usuarios: dict = {}
+        self.usuarios: Optional[dict] = None
 
     def cliente_de_proyecto(self, pid):
         if not pid or self.solo_importes:
             return None
-        if pid not in self.proyectos:
+        if self.proyectos is None:
             from app.models.project import Project
-            fila = self.db.query(Project.client_id).filter(Project.id == pid).first()
-            self.proyectos[pid] = fila[0] if fila else None
-        return self.proyectos[pid]
+            self.proyectos = dict(self.db.query(Project.id, Project.client_id).filter(Project.client_id.isnot(None)).all())
+        return self.proyectos.get(pid)
 
     def centro_de_departamento(self, dep_id):
         if self.solo_importes:
@@ -116,14 +114,13 @@ class _Cache:
     def departamento_de_usuario(self, uid):
         if self.solo_importes:
             return None
-        if uid not in self.usuarios:
+        if self.usuarios is None:   # de una vez: eran 204 consultas en el coste de una unidad (16-12-2026)
             from app.models.settings import Department
             from app.models.user import User
-            if self.dep_por_nombre is None:
-                self.dep_por_nombre = {n: i for i, n in self.db.query(Department.id, Department.name)}
-            fila = self.db.query(User.department).filter(User.id == uid).first()
-            self.usuarios[uid] = self.dep_por_nombre.get(fila[0]) if fila and fila[0] else None
-        return self.usuarios[uid]
+            por_nombre = {n: i for i, n in self.db.query(Department.id, Department.name)}
+            self.usuarios = {u: por_nombre.get(d) for u, d in
+                             self.db.query(User.id, User.department).filter(User.department.isnot(None))}
+        return self.usuarios.get(uid)
 
 
 def cargo_de(cache: _Cache, a: ALMAsignacion, recurso) -> dict:

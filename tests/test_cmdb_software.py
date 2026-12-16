@@ -358,3 +358,53 @@ def test_herramienta_de_nexus_con_politica():
     from app.services.ai_chat.tool_execution.schema import AGENT_TOOLS
     assert "search_software_inventory" in _HANDLERS and "search_software_inventory" in POLITICAS
     assert any(t["name"] == "search_software_inventory" for t in AGENT_TOOLS)
+
+
+# ── Ticket automático: uno por versión que hay que actualizar ────────────────
+
+def _hallazgos(db, producto, version, n, severidad="high", desde=0):
+    from app.models.cmdb_software import Vulnerability, VulnerabilityFinding
+    ids_ = []
+    for i in range(desde, desde + n):
+        v = Vulnerability(organization_id=ORG, vuln_id=f"CVE-2026-{producto.name[:3]}{version}-{i}", title="x")
+        db.add(v)
+        db.flush()
+        f = VulnerabilityFinding(organization_id=ORG, finding_key=f"{producto.id}:{version}:{i}", vulnerability_id=v.id,
+                                 product_id=producto.id, affected_version=version, fixed_version="9.9",
+                                 status="open", severity=severidad)
+        db.add(f)
+        db.flush()
+        ids_.append(f.id)
+    db.commit()
+    return ids_
+
+
+def test_ticket_automatico_uno_por_version_y_reutiliza_el_abierto(db):
+    """16-12-2026: uno por hallazgo abrió 20 853 tickets en una noche."""
+    from app.models.enterprise import AuditLog
+    from app.models.cmdb_software import SoftwareProduct, VulnerabilityFinding
+    from app.models.service_desk.tickets import Ticket
+    from app.services.cmdb_software import ajustes, gestion
+    ajustes.guardar(db, ORG, {"auto_ticket_min_severity": "high"})
+    p = SoftwareProduct(organization_id=ORG, name="OpenSSL", owner_user_id="pm-test-id",
+                        match_key="t:openssl")
+    db.add(p)
+    db.commit()
+    antes = db.query(Ticket).count()
+    uno = _hallazgos(db, p, "1.0.2", 5)
+    otro = _hallazgos(db, p, "3.0", 3, "critical")
+    bajo = _hallazgos(db, p, "3.0", 1, "low", desde=50)
+    assert gestion.tickets_automaticos(db, ORG, uno + otro + bajo) == 2
+    db.commit()
+    assert db.query(Ticket).count() == antes + 2
+    filas = {f.id: f for f in db.query(VulnerabilityFinding).filter(VulnerabilityFinding.product_id == p.id)}
+    assert len({filas[i].ticket_id for i in uno}) == 1 and filas[uno[0]].ticket_id != filas[otro[0]].ticket_id
+    assert all(filas[i].status == "in_progress" for i in uno + otro) and filas[bajo[0]].ticket_id is None
+    t = db.get(Ticket, filas[uno[0]].ticket_id)
+    assert "OpenSSL 1.0.2" in t.title and "5" in t.title and "CVE-2026-Ope1.0.2-4" in t.description
+    assert str(getattr(t.priority, "value", t.priority)) == "p2_high"
+    assert db.query(AuditLog).filter(AuditLog.resource_id.in_(uno)).count() == len(uno)
+    # Al día siguiente, otra vulnerabilidad de la misma versión: al mismo ticket; si es más grave, uno nuevo.
+    assert gestion.tickets_automaticos(db, ORG, (nuevo := _hallazgos(db, p, "1.0.2", 1, desde=100))) == 0
+    assert db.get(VulnerabilityFinding, nuevo[0]).ticket_id == t.id
+    assert gestion.tickets_automaticos(db, ORG, _hallazgos(db, p, "1.0.2", 1, "critical", desde=200)) == 1

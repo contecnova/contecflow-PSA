@@ -770,8 +770,10 @@ async def lifespan(_app: FastAPI):
     # la primera vez; se precarga en un hilo para que «Reconstruir vectores» y la
     # asignación no esperen. No retrasa el arranque.
     if not _is_testing:
+        from app.services import ml_trainer
         from app.services.semantic_engine_service import precargar_en_segundo_plano
         precargar_en_segundo_plano()
+        ml_trainer.precargar_en_segundo_plano()
 
     # PENDIENTE 67: lo último del arranque (congela lo ya cargado) y lo primero al apagar.
     _vigia_del_bucle = _arrancar_vigia_del_bucle(_is_testing)

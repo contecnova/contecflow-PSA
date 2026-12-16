@@ -159,6 +159,10 @@ desde que se detecta. El semáforo de lo que queda usa la métrica común
   *cambio* (petición de cambio con los CIs afectados y su análisis de impacto)
   o *tarea* (en el proyecto del software hecho en casa). El enlace queda en el
   hallazgo.
+- **Ticket automático** (a partir de la severidad elegida en Configuración): uno por **producto y versión afectada**,
+  que es lo que se actualiza, con sus vulnerabilidades (hasta 40 en el texto) y dónde está instalado. Si esa versión ya
+  tiene un ticket automático abierto de igual o mayor prioridad, los hallazgos nuevos se enlazan a él y se añade un
+  comentario interno; si lo nuevo es más grave, se abre otro. Un registro de auditoría por hallazgo.
 - **Excepción**: motivo, controles compensatorios y caducidad (máximo
   `exception_max_days`). La aprueba el motor de aprobaciones si la empresa
   tiene flujo `vuln_exception`; si no, un administrador (`software.aprobar`),

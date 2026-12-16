@@ -257,3 +257,6 @@
     color-mix(in srgb, var(--text-2) 35%, transparent) 0 1.5px,
     color-mix(in srgb, var(--accent) 10%, transparent) 1.5px 5px);
 }
+
+/* Espacio de las filas que no se pintan por quedar fuera de la vista. */
+.gantchar-hueco { height: var(--gantt-chart-height); }

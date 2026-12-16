@@ -75,6 +75,9 @@ const HEADER_H = HDR_TOP + HDR_BOT
 const LABEL_W  = 252
 const BAR_PAD  = 7
 const MS_R     = 7
+/** Alto visible (el `max-height` de `.gantchar-box-9`) y margen que se pinta por encima y por debajo. */
+const ALTO_VISIBLE = 540
+const MARGEN_DE_FILAS = 400
 
 const STATUS_COLOR: Record<string, string> = {
   todo: 'var(--text-3)',
@@ -276,7 +279,19 @@ export default function GanttChart({
     return acc.rows
   }, [items])
 
-  const totalContentH = rowsLayout.reduce((acc, r) => acc + r.h, 0)
+  const ultimaFila = rowsLayout[rowsLayout.length - 1]
+  const totalContentH = ultimaFila ? ultimaFila.y + ultimaFila.h : 0
+
+  // 16-12-2026: solo se pintan las filas a la vista (con miles de tareas, pintarlas todas bloqueaba la pantalla).
+  // `tramo` cambia cada `MARGEN_DE_FILAS / 2` píxeles, no en cada evento de desplazamiento.
+  const [tramo, setTramo] = useState(0)
+  const visibles = useMemo(() => {
+    const centro = tramo * (MARGEN_DE_FILAS / 2)
+    return rowsLayout.filter(r => r.y + r.h >= centro - MARGEN_DE_FILAS && r.y <= centro + ALTO_VISIBLE + MARGEN_DE_FILAS)
+  }, [rowsLayout, tramo])
+  const huecoArriba = visibles[0]?.y ?? 0
+  const ultimaVisible = visibles[visibles.length - 1]
+  const huecoAbajo = ultimaVisible ? totalContentH - ultimaVisible.y - ultimaVisible.h : 0
   const svgHeight = HEADER_H + totalContentH + 16
 
   const itemYCenter = useMemo(() => {
@@ -285,8 +300,12 @@ export default function GanttChart({
     return map
   }, [rowsLayout])
 
+  const itemPorId = useMemo(() => new Map(items.map(i => [i.id, i])), [items])
+
   const onRightScroll = useCallback((e: React.UIEvent<HTMLDivElement>) => {
-    if (labelRef.current) labelRef.current.scrollTop = e.currentTarget.scrollTop
+    const alto = e.currentTarget.scrollTop
+    if (labelRef.current) labelRef.current.scrollTop = alto
+    setTramo(Math.round(alto / (MARGEN_DE_FILAS / 2)))
   }, [])
 
   useEffect(() => {
@@ -328,7 +347,7 @@ export default function GanttChart({
         const scrollY2 = scrollRef.current?.scrollTop || 0
         const relY    = me.clientY - (svgR2?.top || 0) + scrollY2 - HEADER_H
         const hit     = rowsLayout.find(r => relY >= r.y && relY < r.y + r.h)
-        if (hit && hit.item.id !== item.id) onDepCreate({ predecessor_id: item.id, successor_id: hit.item.id })
+        if (hit && !hit.isGroup && hit.item.id !== item.id) onDepCreate({ predecessor_id: item.id, successor_id: hit.item.id })
       }
       document.addEventListener('mousemove', onMove)
       document.addEventListener('mouseup', onUp)
@@ -422,7 +441,8 @@ export default function GanttChart({
             </span>
           </div>
           <div ref={labelRef} className="gantchar-box-5">
-            {rowsLayout.map(({ item, h, isGroup }) => {
+            <div className="gantchar-hueco" style={{ '--gantt-chart-height': px(huecoArriba) } as CSSProperties} />
+            {visibles.map(({ item, h, isGroup }) => {
               const dueD = parseDate(item.due_date)
               const isOverdue = !isGroup && !!item.due_date && !!dueD && dueD < today &&
                 !['done', 'closed', 'cancelled'].includes(item.status || '')
@@ -462,6 +482,7 @@ export default function GanttChart({
                 </div>
               )
             })}
+            <div className="gantchar-hueco" style={{ '--gantt-chart-height': px(huecoAbajo) } as CSSProperties} />
           </div>
         </div>
 
@@ -520,7 +541,7 @@ export default function GanttChart({
             )}
 
             {/* Bars */}
-            {rowsLayout.map(({ item, y: rowY, h, isGroup }) => {
+            {visibles.map(({ item, y: rowY, h, isGroup }) => {
               const svgY = HEADER_H + rowY
               if (isGroup) {
                 return <rect key={item.id} x={0} y={svgY} width={chartW} height={h} fill="color-mix(in srgb, var(--accent) 4%, transparent)" />
@@ -658,8 +679,8 @@ export default function GanttChart({
 
             {/* Dependency arrows */}
             {dependencies.map((dep, di) => {
-              const pred = items.find(t => t.id === dep.predecessor_id)
-              const succ = items.find(t => t.id === dep.successor_id)
+              const pred = itemPorId.get(dep.predecessor_id)
+              const succ = itemPorId.get(dep.successor_id)
               if (!pred || !succ) return null
               const predEndD   = parseDate(pred.due_date || pred.end_date_planned)
               const succStartD = parseDate(succ.start_date)

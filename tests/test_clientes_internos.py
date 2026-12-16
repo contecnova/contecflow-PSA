@@ -380,3 +380,25 @@ def test_precio_interno_del_catalogo_cuenta(db):
                   resolved_at=datetime(2026, 3, 15, tzinfo=timezone.utc)))
     db.commit()
     assert C.coste(db, u, date(2026, 3, 1), date(2026, 3, 31))["by_source"]["catalogo"] == 150.0
+
+
+def test_el_reparto_no_consulta_unidad_a_unidad(db):
+    """16-12-2026: «Mi departamento» tardaba 2,8 s (472 consultas). El número no depende de las unidades."""
+    from sqlalchemy import event
+    from app.services.clientes_internos import costes as C, unidades as U
+    unidades = []
+    for i in range(6):
+        d = _departamento(db, f"Dep {i}")
+        unidades.append(_unidad(db, name=f"Unidad {i}", department_id=d.id))
+    db.commit()
+    por_unidad = U.miembros_ids_por_unidad(db, unidades)
+    assert por_unidad == {u.id: {m.id for m in U.miembros(db, u)} for u in unidades}
+    n = []
+    event.listen(db.get_bind(), "before_cursor_execute", lambda *a: n.append(1))
+    cuentas = []
+    for grupo in (unidades[:1], unidades):
+        del n[:]
+        for criterio in ("usuarios", "tickets", "licencias", "software"):
+            assert set(C.conductores(db, criterio, grupo, date(2026, 1, 1), date(2026, 12, 31))) == {u.id for u in grupo}
+        cuentas.append(len(n))
+    assert cuentas[0] == cuentas[1], cuentas

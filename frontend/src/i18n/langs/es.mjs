@@ -12011,7 +12011,7 @@ const es = {
     cfg_sincronizacion: "Sincronización",
     cfg_sincronizacion_desc: "Cada cuánto y cuánto se consulta a las fuentes",
     cfg_ticket: "Ticket automático",
-    cfg_ticket_desc: "Abre un ticket para cada hallazgo nuevo a partir de una severidad",
+    cfg_ticket_desc: "Abre un ticket por cada versión de producto que hay que actualizar, con todos sus hallazgos nuevos desde una severidad",
     cfg_ticket_desde: "Abrir ticket desde",
     cfg_ticket_nunca: "Nunca",
     cfg_ticket_o_mas: "{sev} o más",

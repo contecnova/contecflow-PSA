@@ -215,3 +215,48 @@ def test_rutas_del_planificador_responden(client, admin_token, db, proyecto):
                  "/api/v1/portfolio-intake/proposals",
                  "/api/v1/templates"):
         assert client.get(ruta, headers=h).status_code == 200, ruta
+
+
+# ── 16-12-2026: abrir el plan o el Gantt no hace una consulta por tarea ──────
+
+def _contar(db):
+    from sqlalchemy import event
+    n = []
+    event.listen(db.get_bind(), "before_cursor_execute", lambda *a: n.append(a[2]))
+    return n
+
+
+def test_el_plan_solo_escribe_lo_que_cambia_y_no_consulta_por_tarea(db, proyecto, pm):
+    from app.services.planificador.servicio import calcular_plan
+    ids = [_tarea(db, proyecto, f"T{i}", 2).id for i in range(30)]
+    editada = {t.id: (t.updated_at, t.version) for t in db.query(Task).filter(Task.id.in_(ids))}
+    sql = _contar(db)
+    plan = calcular_plan(db, pm, proyecto.id)
+    primera = len(sql)
+    assert len(plan["nodes"]) == 30 and primera < 40, primera
+    db.expire_all()
+    for t in db.query(Task).filter(Task.id.in_(ids)):
+        assert t.early_start is not None and t.schedule_computed_at is not None
+        assert (t.updated_at, t.version) == editada[t.id]
+    del sql[:]
+    assert calcular_plan(db, pm, proyecto.id) == plan
+    assert not [s for s in sql if s.lstrip().upper().startswith("UPDATE TASKS")]
+
+
+def test_gantt_en_una_peticion(client, admin_token, db, proyecto):
+    h = {"Authorization": f"Bearer {admin_token}"}
+    dentro = _tarea(db, proyecto, "Dentro", 2, assignee_id="dev-test-id")
+    _tarea(db, proyecto, "Fuera", 2, inicio=proyecto.start_date + timedelta(days=400))
+    hasta = (proyecto.start_date + timedelta(days=30)).isoformat()
+    sql = _contar(db)
+    r = client.get("/api/v1/planning/gantt", params={"due_date_to": hasta}, headers=h)
+    assert r.status_code == 200 and len(sql) < 30
+    datos = r.json()["data"]
+    fila = next(t for t in datos["items"] if t["id"] == dentro.id)
+    assert fila["assignee_name"] and fila["status"] == "todo" and fila["due_date"] == dentro.due_date.isoformat()
+    assert "Fuera" not in {t["title"] for t in datos["items"]}
+    r = client.get("/api/v1/planning/gantt", params={"project_id": proyecto.id}, headers=h)
+    assert {t["title"] for t in r.json()["data"]["items"]} == {"Dentro", "Fuera"}
+    assert client.get("/api/v1/planning/gantt", params={"project_id": "no-existe"}, headers=h).status_code == 404
+    client.cookies.clear()
+    assert client.get("/api/v1/planning/gantt").status_code == 401

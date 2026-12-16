@@ -1258,6 +1258,19 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **Almacén local:** mientras no acaba la primera medida de la carpeta, la cuota total no se puede comprobar y el
   fichero entra; el límite por fichero se aplica siempre. Solo afecta a instalaciones sin S3 (pruebas y demo).
 
+
+## 7.37 Rendimiento de pantallas y ticket automático por versión (PENDIENTE 81, 16-12-2026; sin migración)
+
+- **Vulnerabilidades (ticket automático):** un ticket por producto y versión. **Auditoría:** un registro por hallazgo en
+  la cadena común, como antes; el comentario en un ticket reutilizado es interno (no lo ve el cliente). **BPM:**
+  `software_vulnerability_management`, [BPM.md](BPM.md) §29. **Riesgo:** 20 853 tickets en una noche tapaban los
+  importantes y retrasaban los avisos; ese riesgo operativo queda tratado.
+- **`GET /planning/gantt`** (nueva, lectura): mismo permiso que leer tareas (ABAC) y mismo alcance que la lista; con
+  proyecto, 404 si la persona no lo ve. Datos que ya daba `/tasks`, en menos campos. Sin identificadores en pantalla.
+- **Plan de un proyecto:** mismas fechas; solo se escriben las filas que cambian (dato derivado, sin auditoría por tarea).
+- **Mi departamento, reuniones, lecciones y avisos:** mismos datos, permisos y cifras con menos consultas.
+- **RGPD y retención:** sin datos personales nuevos ni plazos distintos.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

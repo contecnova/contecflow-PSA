@@ -637,9 +637,15 @@ def de_origen(db: Session, usuario, origen_tipo: str, origen_id: str) -> list[di
 
 # ── Pendientes de capturar ────────────────────────────────────────────────────
 
+def _solo_columnas(db: Session, modelo):
+    """Consulta de `modelo` sin sus relaciones: aquí solo se miran sus datos (los sprints arrastraban sus tareas)."""
+    from sqlalchemy.orm import lazyload
+    return db.query(modelo).options(lazyload("*"))
+
+
 def _proyectos_cerrados(db: Session, de_la_empresa, desde_fecha):
     from app.models.project import Project
-    for p in de_la_empresa(db.query(Project), Project.organization_id).filter(
+    for p in de_la_empresa(_solo_columnas(db, Project), Project.organization_id).filter(
             Project.status.in_(("completed", "closed"))).all():
         cuando = p.end_date_real or (p.updated_at.date() if getattr(p, "updated_at", None) else None)
         if cuando is None or cuando >= desde_fecha:
@@ -649,7 +655,7 @@ def _proyectos_cerrados(db: Session, de_la_empresa, desde_fecha):
 def _problemas_resueltos(db: Session, usuario, desde):
     from app.models.service_desk.problems import Problem
     from app.services.service_desk.scoping import scope_problem_query
-    for pr in scope_problem_query(db.query(Problem), db, usuario).filter(Problem.status.in_(ESTADOS_DE_PROBLEMA_RESUELTOS)).all():
+    for pr in scope_problem_query(_solo_columnas(db, Problem), db, usuario).filter(Problem.status.in_(ESTADOS_DE_PROBLEMA_RESUELTOS)).all():
         cuando = getattr(pr, "resolved_at", None) or getattr(pr, "updated_at", None)
         if cuando is None or _aware(cuando) >= desde:
             yield "problem", pr.id, pr.number, pr.title, cuando
@@ -657,7 +663,7 @@ def _problemas_resueltos(db: Session, usuario, desde):
 
 def _incidentes_mayores_resueltos(db: Session, de_la_empresa, desde):
     from app.models.service_desk.problems import MajorIncident
-    for m in de_la_empresa(db.query(MajorIncident), MajorIncident.organization_id).filter(
+    for m in de_la_empresa(_solo_columnas(db, MajorIncident), MajorIncident.organization_id).filter(
             MajorIncident.status.in_(ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS)).all():
         if m.resolved_at is None or _aware(m.resolved_at) >= desde:
             yield "major_incident", m.id, m.number, m.title, m.resolved_at
@@ -666,7 +672,7 @@ def _incidentes_mayores_resueltos(db: Session, de_la_empresa, desde):
 def _sprints_con_retrospectiva(db: Session, de_la_empresa, desde_fecha):
     from app.models.project import Project
     from app.models.sprints import Sprint
-    for s in de_la_empresa(db.query(Sprint).join(Project, Project.id == Sprint.project_id),
+    for s in de_la_empresa(_solo_columnas(db, Sprint).join(Project, Project.id == Sprint.project_id),
                            Project.organization_id).filter(Sprint.status == "completed").all():
         if (s.to_improve or s.went_well or s.action_items) and (s.end_date is None or s.end_date >= desde_fecha):
             yield "sprint", s.id, s.name, s.name, s.end_date

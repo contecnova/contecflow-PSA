@@ -12,7 +12,7 @@
  * contador y la lista. Sólo si el socket no está abierto sondea, cada
  * `NOTIFICATIONS_POLL_MS`.
  */
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { avisosApi, CLAVE_ALERTAS, type AvisoDelServidor } from '../../services/api/avisos'
@@ -20,9 +20,10 @@ import type { Alerta } from '../../services/api/tipos-documentos'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { queryKeys } from '../../constants/queryKeys'
-import { NOTIFICATIONS_POLL_MS, POLL_DEFAULT_MS, STALE_LIVE_MS, STALE_SHORT_MS } from '../../constants/timings'
+import { AVISOS_REFRESCO_MIN_MS, NOTIFICATIONS_POLL_MS, POLL_DEFAULT_MS, STALE_LIVE_MS, STALE_SHORT_MS } from '../../constants/timings'
 import useAvisosEnVivo, { type DetalleDelMensaje, type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
 import { useMarcoAbierto } from '../../lib/marcoDiferido'
+import { agrupar } from '../../utils/agrupar'
 import BandejaDesplegable, { type AvisoDeLaBandeja } from '../avisos/BandejaDesplegable'
 
 /** Cuántos avisos enseña el panel. */
@@ -82,9 +83,15 @@ export default function CampanaDeAvisos({ activo = true }: { activo?: boolean })
   const navigate = useNavigate()
   const [verLista, setVerLista] = useState(false)
 
+  // Una ráfaga de avisos (un trabajo nocturno que crea miles) es un refresco cada `AVISOS_REFRESCO_MIN_MS`, no uno
+  // por aviso: dejaba el navegador sin conexiones libres y toda la aplicación lenta.
+  const refrescarAgrupado = useMemo(() => agrupar(() => refrescarAvisos(qc), AVISOS_REFRESCO_MIN_MS), [qc])
+  useEffect(() => () => refrescarAgrupado.cancelar(), [refrescarAgrupado])
   const alRecibir = useCallback((m: MensajeDeAvisos, detalle: DetalleDelMensaje) => {
-    if (m.type && MENSAJES_DE_AVISOS.has(m.type)) refrescarAvisos(qc, detalle.primeroDeLaConexion)
-  }, [qc])
+    if (!m.type || !MENSAJES_DE_AVISOS.has(m.type)) return
+    if (detalle.primeroDeLaConexion) refrescarAvisos(qc, true)
+    else refrescarAgrupado()
+  }, [qc, refrescarAgrupado])
   const enVivo = useAvisosEnVivo(activo, alRecibir)
 
   const { total, alertas } = useContadorDeAvisos(activo, !enVivo)

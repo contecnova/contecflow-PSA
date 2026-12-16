@@ -13691,7 +13691,7 @@ const zh = {
     cfg_sincronizacion: "同步",
     cfg_sincronizacion_desc: "查询来源的频率和数量",
     cfg_ticket: "自动工单",
-    cfg_ticket_desc: "从指定严重程度起，为每个新发现自动创建工单",
+    cfg_ticket_desc: "对每个需要更新的产品版本创建一张工单，汇总其达到指定严重程度的全部新发现",
     cfg_ticket_desde: "自动开单的最低严重程度",
     cfg_ticket_nunca: "从不",
     cfg_ticket_o_mas: "{sev} 及以上",

@@ -4,6 +4,25 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 16-12-2026 — «Mi departamento», Gantt y reuniones rápidos; un ticket de vulnerabilidad por versión
+
+- **Ticket automático de vulnerabilidades**: uno por **producto y versión** que hay que actualizar, no uno por
+  hallazgo. En la demo, la primera noche abrió 20 853 tickets (90 versiones de 29 productos) y unos 75 000 avisos, que
+  frenaron toda la aplicación. El ticket lista las vulnerabilidades y dónde está instalado; si la versión ya tiene un
+  ticket automático abierto de igual o mayor prioridad, se le añade un comentario interno en vez de abrir otro. Cada
+  hallazgo queda enlazado y auditado como antes.
+  **Aviso al actualizar:** los tickets ya abiertos por la versión anterior no se tocan.
+- **Avisos en ráfaga**: la campana refresca sus listas como mucho una vez cada 10 s (antes, con cada aviso).
+- **Mi departamento** (y el coste de las unidades internas): personas, criterios de reparto, tickets y licencias se leen
+  de una vez y no unidad a unidad. Resumen: de 2,8 s y 472 consultas a 0,3-0,6 s y 45; coste: de 4,3 s y 465 a 0,3-0,6 s y 37.
+- **Gantt**: una petición (`GET /planning/gantt`, nueva, tope `GANTT_MAX_TASKS`) en vez de 13 páginas de tareas y el
+  plan de hasta 30 proyectos; solo se pinta lo que está a la vista. Con «Todos los proyectos» las tareas salen bajo la
+  cabecera de su proyecto y **sin camino crítico ni fechas calculadas**: se ven al elegir un proyecto.
+- **Plan de un proyecto**: solo guarda las tareas cuyas fechas calculadas cambian (antes hasta 1 865 consultas y 22 s).
+- **Asistente de reuniones** (956 consultas → 9) y **Lecciones aprendidas** (2,6 s → 0,1-0,2 s).
+- **Riesgo de desvío**: la librería de predicción se carga al arrancar y no al abrir la primera pantalla (≈9 s), solo si
+  alguna empresa tiene un modelo activo.
+
 ## 15-12-2026 — UAT completo y pruebas extremo a extremo; vista previa de PDF con S3; Gantt de todos los proyectos
 
 - **UAT completo** en [`docs/uat/`](docs/uat/README.md): un fichero por área del menú más roles, seguridad y

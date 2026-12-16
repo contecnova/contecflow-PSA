@@ -113,6 +113,10 @@ TEXTOS_SERVICIOS_A_L: dict[str, dict[str, str]] = {
     "sw_remediacion.dentro_de": {"es": "Dentro de: {producto} {version}", "en": "Within: {producto} {version}", "zh": "所属：{producto} {version}"},
     "sw_remediacion.maquina": {"es": "Máquina: {nombre}", "en": "Machine: {nombre}", "zh": "机器：{nombre}"},
     "sw_remediacion.plazo": {"es": "Plazo de remediación (SLA): {fecha}", "en": "Remediation deadline (SLA): {fecha}", "zh": "修复期限（SLA）：{fecha}"},
+    "sw_remediacion.grupo_titulo": {"es": "Actualizar {producto} {version}: {n} vulnerabilidades", "en": "Update {producto} {version}: {n} vulnerabilities", "zh": "更新 {producto} {version}：{n} 个漏洞"},
+    "sw_remediacion.grupo_vulns": {"es": "Vulnerabilidades ({n}): {lista}", "en": "Vulnerabilities ({n}): {lista}", "zh": "漏洞（{n}）：{lista}"},
+    "sw_remediacion.grupo_sitios": {"es": "Dónde está ({n}): {lista}", "en": "Where it is ({n}): {lista}", "zh": "所在位置（{n}）：{lista}"},
+    "sw_remediacion.y_mas": {"es": " y {n} más", "en": " and {n} more", "zh": " 等另外 {n} 项"},
     "sw_remediacion.version_corregida": {"es": "la versión corregida", "en": "the fixed version", "zh": "修复版本"},
     # Cabecera de la exportación de hallazgos (30-11-2026, sin nombres técnicos a la vista).
     "sw_export.vulnerabilidad": {"es": "Vulnerabilidad", "en": "Vulnerability", "zh": "漏洞"},

@@ -168,6 +168,28 @@ cache.invalidar("dashboard")                          # de todas las empresas
 Pruebas: `tests/test_rendimiento_plataforma_78.py` (compresión, caché con y sin Redis, `ANALYZE`, compose y nginx);
 vitest `opcionesDeConsultas.test.ts`, `useAvisosEnVivo.test.tsx`, `TasksPageKanban.test.tsx`.
 
+## 6. Pantallas lentas del 16-12-2026 (PENDIENTE 81)
+
+Antes: registro de la instalación con la demo de 10 años, mientras se repartían unos 75 000 avisos. Después: dentro del
+contenedor `contecflow-api`, misma base en solo lectura, ya sin esa cola (primera y segunda llamada). Parte de la mejora
+de **tiempo** es esa cola; la de **consultas**, del código.
+
+| Petición | Antes | Después |
+|---|---|---|
+| `/internal-portal/units/{id}/summary` | 2,8 s · 472 consultas | 0,56 / 0,32 s · 45 |
+| `/internal-portal/units/{id}/cost` | 4,3 s · 465 | 0,28 / 0,55 s · 37 |
+| `/meeting-assistant/meetings` | 4,1 s · 956 | 0,23 / 0,09 s · 9 |
+| `/lessons/pendientes` | 2,6 s | 0,17 / 0,10 s · 11 |
+| Gantt, todos los proyectos | 13 páginas de `/tasks` en fila y hasta 30 `/schedule` | una petición: 0,24 / 0,15 s · 7 |
+| `/planning/projects/{id}/schedule` | hasta 22 s · 1 865 | 0,6-1,0 s · 25 (fuera de Docker) |
+| `/predictions/overrun-risk`, primera del proceso | 6,8-9,4 s | precarga al arrancar (sin medir en Docker) |
+
+Por encima del objetivo (<300 ms, <30 consultas): el resumen y el coste de la unidad y el plan de un proyecto.
+
+Pruebas: `test_el_reparto_no_consulta_unidad_a_unidad`, `test_el_plan_solo_escribe_lo_que_cambia_y_no_consulta_por_tarea`,
+`test_gantt_en_una_peticion`, `test_ticket_automatico_uno_por_version_y_reutiliza_el_abierto`; vitest
+`GanttPlanificado.test.tsx`, `agrupar.test.ts`.
+
 ## Pendiente medido (fuera de la plataforma)
 
 - `GET /approvals/requests/pending-my-action` (6,9 s, 4 612 consultas de `users`; resuelto: 0,3-0,6 s, ver CHANGELOG) y `GET /dashboard/projects-health`

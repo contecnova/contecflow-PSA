@@ -45,6 +45,7 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     # que siembra (contrato en historia/LEEME.md). Cubre los módulos p62-p90, p985, p986 y los auxiliares.
     "db/seed_parts/historia/": ("siembra de demostración de 10 años por lotes, fuera de producción y acotada por "
                                 "`organization_id` (historia/LEEME.md)"),
+    "db/solo_uno.py": "solo `pg_try_advisory_lock`/`pg_advisory_unlock` (cerrojo de arranque); no lee filas",
     "main.py": "`SELECT 1` de salud de la base",
     "models/imputation.py": "`postgresql_where` de un índice parcial (" + _ESQUEMA + ")",
     "models/financial.py": "`postgresql_where`/`sqlite_where` del índice parcial de hojas pendientes (" + _ESQUEMA + ")",

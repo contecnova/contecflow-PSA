@@ -18,7 +18,7 @@ import { useAuth } from '../context/AuthContext'
 import { DEFAULT_PAGE_SIZE, POLL_DEFAULT_MS } from '../constants/timings'
 import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
-import useAvisosEnVivo, { type DetalleDelMensaje, type MensajeDeAvisos } from '../hooks/useAvisosEnVivo'
+import useAvisosEnVivo, { type MensajeDeAvisos } from '../hooks/useAvisosEnVivo'
 import { COLOR_DE_TONO, estiloDeAviso, sinEmojis } from '../components/avisos/iconosDeAviso'
 import { refrescarAvisos } from '../components/layout/CampanaDeAvisos'
 import { avisosApi } from '../services/api/avisos'
@@ -263,7 +263,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
 
   // Tiempo real (16-11-2026): el WebSocket de avisos es uno por pestaña y lo
   // comparte con la campana de la barra superior (`useAvisosEnVivo`).
-  const alRecibir = useCallback((msg: MensajeDeAvisos, detalle: DetalleDelMensaje) => {
+  const alRecibir = useCallback((msg: MensajeDeAvisos) => {
     if (msg.type !== 'notifications') return
     const firstId = msg.items?.[0]?.id || null
     const changed =
@@ -271,11 +271,10 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
       lastWsNotifRef.current.firstId !== firstId
     if (!changed) return
     lastWsNotifRef.current = { count: msg.count ?? null, firstId }
-    // PENDIENTE 70: la foto inicial de la conexión no es un cambio: solo lo caducado.
-    refrescarAvisos(qc, detalle.primeroDeLaConexion)
+    // El refresco de las listas lo hace la campana (misma conexión y mismas claves), agrupado.
     if (!((msg.count ?? 0) > 0 || firstId)) return
     toastRef.current?.info?.(t((msg.count ?? 0) > 1 ? 'pagina_notif.nuevas_otros' : 'pagina_notif.nuevas_uno', { n: msg.count ?? 0 }))
-  }, [qc, t])
+  }, [t])
   const wsConnected = useAvisosEnVivo(!!user, alRecibir)
 
   const FILTERS = [

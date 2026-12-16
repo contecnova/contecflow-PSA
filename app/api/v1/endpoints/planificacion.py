@@ -1,5 +1,6 @@
 """Proyectos — planificador, nivelación, valor ganado y vistas guardadas (rev. 173).
 
+    GET  /planning/gantt                            tareas que pinta el Gantt, en una petición
     GET  /planning/projects/{id}/schedule           camino crítico con calendarios
     POST /planning/projects/{id}/schedule/apply     mover tareas a sus fechas tempranas
     GET  /planning/projects/{id}/leveling           propuesta de nivelación
@@ -26,7 +27,7 @@ from app.core.deps import get_current_user, get_db, requiere_capacidad
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services import evm_service, vistas_guardadas
-from app.services.planificador import nivelacion
+from app.services.planificador import gantt, nivelacion
 from app.services.planificador.servicio import aplicar_plan, calcular_plan, proyecto_visible
 from app.core.codigos_de_error import error
 
@@ -34,6 +35,18 @@ from app.api.v1.ruta_rgpd import RutaConRgpdSoloMarcadas, analitica_de_personas
 from app.core.topes_de_texto import TextoId, largo_de_columna
 
 router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
+
+
+# ── Gantt ────────────────────────────────────────────────────────────────────
+
+@router.get("/gantt", summary="Tareas del Gantt: de un proyecto o las que vencen entre dos fechas")
+def get_gantt(project_id: Optional[TextoId] = None, due_date_from: Optional[date] = None,
+              due_date_to: Optional[date] = None, db: Session = Depends(get_db),
+              current_user: User = Depends(get_current_user)):
+    enforce_abac(db, current_user, "task", action="read")
+    if project_id:
+        proyecto_visible(db, current_user, project_id)
+    return APIResponse.ok(data=gantt.tareas_del_gantt(db, current_user, project_id, due_date_from, due_date_to))
 
 
 # ── Camino crítico ───────────────────────────────────────────────────────────

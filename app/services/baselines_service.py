@@ -306,22 +306,23 @@ def fechas_de_linea_base_vigente(db: Session, project_id: str) -> dict[str, tupl
 
 
 def anotar_linea_base(db: Session, tareas: list) -> list:
-    """Pone `baseline_start`/`baseline_end` a una página de tareas (dos consultas
+    """Pone `baseline_start`/`baseline_end` a una página de tareas (una consulta
     para toda la página, sea de uno o de varios proyectos)."""
-    proyectos = {t.project_id for t in tareas if getattr(t, "project_id", None)}
-    if not proyectos:
-        return tareas
-    vigentes = dict(db.query(GanttBaseline.project_id, GanttBaseline.id).filter(
-        GanttBaseline.project_id.in_(proyectos), GanttBaseline.is_current.is_(True)).all())
-    if not vigentes:
-        return tareas
-    fechas = {(b, tid): (s, e) for b, tid, s, e in db.query(
-        GanttBaselineTask.baseline_id, GanttBaselineTask.task_id,
-        GanttBaselineTask.start_date, GanttBaselineTask.end_date,
-    ).filter(GanttBaselineTask.baseline_id.in_(list(vigentes.values())),
-             GanttBaselineTask.task_id.in_([t.id for t in tareas])).all()}
+    fechas = fechas_de_lineas_base(db, {t.project_id for t in tareas if getattr(t, "project_id", None)},
+                                   [t.id for t in tareas])
     for t in tareas:
-        par = fechas.get((vigentes.get(t.project_id), t.id))
-        if par:
-            t.baseline_start, t.baseline_end = par
+        if t.id in fechas:
+            t.baseline_start, t.baseline_end = fechas[t.id]
     return tareas
+
+
+def fechas_de_lineas_base(db: Session, proyectos: set, tareas: list[str]) -> dict[str, tuple]:
+    """``{tarea: (inicio, fin)}`` de la línea base vigente de su proyecto, en una consulta."""
+    if not proyectos or not tareas:
+        return {}
+    return {tid: (s, e) for tid, s, e in db.query(
+        GanttBaselineTask.task_id, GanttBaselineTask.start_date, GanttBaselineTask.end_date,
+    ).join(GanttBaseline, GanttBaseline.id == GanttBaselineTask.baseline_id)
+        .join(Task, (Task.id == GanttBaselineTask.task_id) & (Task.project_id == GanttBaseline.project_id))
+        .filter(GanttBaseline.project_id.in_(proyectos), GanttBaseline.is_current.is_(True),
+                GanttBaselineTask.task_id.in_(tareas)).all()}

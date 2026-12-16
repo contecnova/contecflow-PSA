@@ -49,6 +49,8 @@ TRANSICIONES = {
     "mitigated": ("in_progress", "false_positive"),
     "false_positive": ("open",),
 }
+#: Marca de los tickets que abre el trabajo diario (además de `vulnerabilidad`, la de todos los de remediación).
+ETIQUETA_AUTOMATICA = "ticket-automatico"
 PRIORIDAD_TICKET = {"critical": "p1_critical", "high": "p2_high", "medium": "p3_medium", "unknown": "p3_medium",
                     "low": "p4_low", "none": "p4_low"}
 
@@ -513,26 +515,118 @@ def listar_excepciones(db: Session, org, estado: Optional[str] = None) -> list[d
 
 # ── Ticket automático ────────────────────────────────────────────────────────
 
+#: Vulnerabilidades y sitios que se detallan en el texto del ticket (el resto, como «y N más»; todas en el módulo).
+MAX_EN_EL_TICKET = 40
+
+
+def _texto_del_grupo(db: Session, org, producto: SoftwareProduct, version: Optional[str],
+                     hallazgos: list[VulnerabilityFinding]) -> tuple[str, str]:
+    """(título, descripción) del ticket que corrige todos los hallazgos de una versión de un producto."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto as _tx
+    _id = idioma_de_salida(db, org_id=org)
+
+    def lista(valores: list[str]) -> str:
+        resto = len(valores) - MAX_EN_EL_TICKET
+        return ", ".join(valores[:MAX_EN_EL_TICKET]) + (_tx("sw_remediacion.y_mas", _id, n=resto) if resto > 0 else "")
+
+    peor_primero = sorted(hallazgos, key=lambda f: (-ORDEN_SEV.get(f.severity, 0), -(f.priority_score or 0)))
+    codigos = dict(db.query(Vulnerability.id, Vulnerability.vuln_id).filter(
+        Vulnerability.id.in_({f.vulnerability_id for f in hallazgos})).all())
+    vulns = list(dict.fromkeys(f"{codigos.get(f.vulnerability_id)} ({f.severity})" for f in peor_primero))
+    instancias = {f.instance_id for f in hallazgos if f.instance_id}
+    padres = {f.parent_version_id for f in hallazgos if f.parent_version_id}
+    sitios = [n for (n,) in db.query(SoftwareInstance.name).filter(SoftwareInstance.id.in_(instancias))] if instancias else []
+    if padres:
+        sitios += [f"{n} {v or ''}".strip() for n, v in db.query(SoftwareProduct.name, SoftwareVersion.version).join(
+            SoftwareVersion, SoftwareVersion.product_id == SoftwareProduct.id).filter(SoftwareVersion.id.in_(padres))]
+    corregidas = sorted({f.fixed_version for f in hallazgos if f.fixed_version})
+    plazo = min((f.sla_due_at for f in hallazgos if f.sla_due_at), default=None)
+    lineas = [_tx("sw_remediacion.afecta", _id, producto=producto.name, version=version or ""),
+              _tx("sw_remediacion.corregida", _id, version=", ".join(corregidas) or _tx("sw_remediacion.sin_version", _id)),
+              _tx("sw_remediacion.grupo_vulns", _id, n=len(vulns), lista=lista(vulns))]
+    if sitios:
+        sitios = sorted(set(sitios))
+        lineas.append(_tx("sw_remediacion.grupo_sitios", _id, n=len(sitios), lista=lista(sitios)))
+    if plazo:
+        lineas.append(_tx("sw_remediacion.plazo", _id, fecha=plazo.date().isoformat()))
+    titulo = _tx("sw_remediacion.grupo_titulo", _id, n=len(vulns), producto=producto.name, version=version or "").strip()
+    return titulo[:250], "\n".join(lineas)
+
+
+def _ticket_abierto_del_grupo(db: Session, org, producto_id: str, version: Optional[str], prioridad: str):
+    """El ticket automático sin cerrar de esa versión que ya tiene al menos esa prioridad, o None."""
+    from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
+    from app.models.service_desk.tickets import Ticket
+    iguales_o_mas = sorted({p for p in PRIORIDAD_TICKET.values() if p <= prioridad})   # p1_… < p2_… < p3_…
+    return (db.query(Ticket).join(VulnerabilityFinding, VulnerabilityFinding.ticket_id == Ticket.id)
+            .filter(VulnerabilityFinding.organization_id == org, VulnerabilityFinding.product_id == producto_id,
+                    VulnerabilityFinding.affected_version.is_(None) if version is None
+                    else VulnerabilityFinding.affected_version == version,
+                    Ticket.tags.contains(ETIQUETA_AUTOMATICA), Ticket.priority.in_(iguales_o_mas),
+                    Ticket.status.notin_(ESTADOS_DE_TICKET_CERRADOS))
+            .order_by(Ticket.created_at).first())
+
+
+def _ticket_para_grupo(db: Session, org, producto: SoftwareProduct, version: Optional[str],
+                       hallazgos: list[VulnerabilityFinding], dueno) -> bool:
+    """Enlaza los hallazgos al ticket abierto de esa versión o abre uno. ``True`` si lo abre."""
+    from app.schemas.service_desk import TicketCreateIn
+    from app.services.service_desk.comment_service import add_internal_comment
+    from app.services.service_desk.ticket_creation_service import build_internal_ticket
+    prioridad = min(PRIORIDAD_TICKET.get(f.severity, "p3_medium") for f in hallazgos)
+    titulo, descripcion = _texto_del_grupo(db, org, producto, version, hallazgos)
+    t = _ticket_abierto_del_grupo(db, org, producto.id, version, prioridad)
+    abierto = t is None
+    if abierto:
+        t = build_internal_ticket(db, TicketCreateIn(title=titulo, description=descripcion, ticket_type="incident",
+                                                     priority=prioridad, tags=f"vulnerabilidad,{ETIQUETA_AUTOMATICA}"),
+                                  dueno.id)
+        db.flush()
+    else:
+        add_internal_comment(db, t, t.id, f"{titulo}\n{descripcion}", False, dueno)
+    for f in hallazgos:
+        f.ticket_id = t.id
+        if f.status in ("open", "triaged"):
+            f.status = "in_progress"
+    db.flush()
+    for f in hallazgos:
+        audit_log(db, dueno, "UPDATE", "sw_finding", f.id, f.finding_key[:80],
+                  new_values={"ticket_id": t.id, "status": f.status}, metadata={"remediation": "ticket", "auto": True})
+    return abierto
+
+
 def tickets_automaticos(db: Session, org, ids_nuevos: list[str]) -> int:
-    """Ticket para los hallazgos nuevos desde la severidad configurada (a nombre del propietario del producto)."""
+    """Tickets de los hallazgos nuevos desde la severidad configurada, a nombre del propietario del producto.
+
+    **Uno por versión de producto que hay que actualizar**, no uno por hallazgo (16-12-2026): la corrección es la
+    misma para todas sus vulnerabilidades y para todos los sitios donde está. Con uno por hallazgo, una empresa con
+    29 productos abrió 20 853 tickets en una noche (serían 90) y decenas de miles de avisos."""
     from app.models.user import User
-    conf = ajustes.leer(db, org)
-    minimo = conf.get("auto_ticket_min_severity")
+    minimo = ajustes.leer(db, org).get("auto_ticket_min_severity")
     if not minimo or not ids_nuevos:
         return 0
+    severidades = [s for s, orden in ORDEN_SEV.items() if orden >= ORDEN_SEV[minimo]]
+    grupos: dict[tuple, list] = {}
+    for f in _q(db, VulnerabilityFinding, org).filter(
+            VulnerabilityFinding.id.in_(ids_nuevos), VulnerabilityFinding.ticket_id.is_(None),
+            VulnerabilityFinding.severity.in_(severidades)).order_by(VulnerabilityFinding.id):
+        grupos.setdefault((f.product_id, f.affected_version), []).append(f)
+    if not grupos:
+        return 0
+    productos = {p.id: p for p in _q(db, SoftwareProduct, org).filter(SoftwareProduct.id.in_({p for p, _v in grupos}))}
+    duenos = {u.id: u for u in db.query(User).filter(
+        User.id.in_({p.owner_user_id for p in productos.values() if p.owner_user_id}), User.is_active.is_(True))}
     n = 0
-    for f in _q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.id.in_(ids_nuevos)):
-        if ORDEN_SEV.get(f.severity, 0) < ORDEN_SEV[minimo] or f.ticket_id:
-            continue
-        p = db.get(SoftwareProduct, f.product_id)
-        dueno = db.get(User, p.owner_user_id) if p and p.owner_user_id else None
-        if dueno is None or not dueno.is_active:
+    for (producto_id, version), hallazgos in grupos.items():
+        producto = productos.get(producto_id)
+        dueno = duenos.get(producto.owner_user_id) if producto else None
+        if dueno is None:
             continue
         try:
             with db.begin_nested():
-                remediar(db, org, f, "ticket", dueno)
-            n += 1
+                n += _ticket_para_grupo(db, org, producto, version, hallazgos, dueno)
         except Exception:  # noqa: BLE001 - un ticket que no se puede abrir no para el resto
-            logging.getLogger(__name__).debug("tickets_automaticos: excepcion ignorada", exc_info=True)
-            continue
+            logging.getLogger(__name__).warning("tickets_automaticos: no se pudo abrir el de %s %s",
+                                                producto.name, version, exc_info=True)
     return n

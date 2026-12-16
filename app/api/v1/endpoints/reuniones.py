@@ -157,8 +157,7 @@ def listar(status: Optional[str] = None, project_id: Optional[str] = None, q: Op
         consulta = consulta.filter(AIMeeting.project_id == project_id)
     if q and q.strip():
         consulta = consulta.filter(contiene(AIMeeting.title, q.strip()))
-    filas = consulta.order_by(AIMeeting.created_at.desc()).limit(200).all()
-    return APIListResponse.ok(items=[consultas.resumen(db, current_user, m) for m in filas])
+    return APIListResponse.ok(items=consultas.resumenes(db, current_user, consulta))
 
 
 @router.post("/meetings", summary="Alta: grabación propia, transcripción pegada o subida", dependencies=_IA)

@@ -1,5 +1,6 @@
 // 16-11-2026: el Gantt pinta las fechas del motor de planificación (sin fijar)
-// cuando las tareas no tienen start/due, con «Todos los proyectos».
+// cuando las tareas no tienen start/due. 16-12-2026: las tareas llegan en una petición y, con «Todos los
+// proyectos», no se pide el plan de ninguno y solo se pintan las filas a la vista.
 import { vi, describe, it, expect } from 'vitest'
 import { render, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -8,10 +9,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 const { api } = vi.hoisted(() => ({
   api: {
     projectsApi: { list: vi.fn() },
-    tasksApi: { list: vi.fn() },
     taskDependenciesApi: { getByProject: vi.fn(), bulkDates: vi.fn(), create: vi.fn() },
     aiCopilotApi: { ganttSuggestions: vi.fn() },
-    planificacionApi: { plan: vi.fn(), replanificar: vi.fn() },
+    planificacionApi: { gantt: vi.fn(), plan: vi.fn(), replanificar: vi.fn() },
   },
 }))
 
@@ -37,7 +37,7 @@ const nodo = (id: string, es: string, ef: string, critica: boolean) => ({
 describe('Gantt con plan calculado', () => {
   it('tareas sin fechas ⇒ barras planificadas (sin fijar)', async () => {
     api.projectsApi.list.mockResolvedValue({ data: [{ id: 'p1', code: 'PRJ-0001', name: 'Uno' }] })
-    api.tasksApi.list.mockResolvedValue({ data: [
+    api.planificacionApi.gantt.mockResolvedValue({ total: 2, items: [
       { id: 't1', title: 'Diseño', status: 'todo', project_id: 'p1', start_date: null, due_date: null },
       { id: 't2', title: 'Obra', status: 'todo', project_id: 'p1', start_date: null, due_date: null },
     ] })
@@ -50,7 +50,7 @@ describe('Gantt con plan calculado', () => {
     const { container } = render(
       <MemoryRouter>
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-          <GanttPage />
+          <GanttPage projectId="p1" />
         </QueryClientProvider>
       </MemoryRouter>,
     )
@@ -58,5 +58,24 @@ describe('Gantt con plan calculado', () => {
     await waitFor(() => expect(container.querySelectorAll('rect[data-planificada="true"]').length).toBe(2))
     expect(api.planificacionApi.plan).toHaveBeenCalledWith('p1')
     expect(container.textContent).not.toContain('ganttchart.sin_fechas_definidas')
+  })
+
+  it('todos los proyectos ⇒ una petición, sin planes, agrupado y solo las filas a la vista', async () => {
+    api.planificacionApi.plan.mockClear()
+    api.planificacionApi.gantt.mockReset().mockResolvedValue({ total: 2000, items: Array.from({ length: 2000 }, (_, i) => ({
+      id: `t${i}`, title: `Tarea ${i}`, status: 'todo', project_id: 'p1', start_date: '2026-12-01', due_date: '2026-12-10',
+    })) })
+    const { container, findAllByText } = render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <GanttPage />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    await findAllByText('PRJ-0001 — Uno')
+    expect(api.planificacionApi.gantt).toHaveBeenCalledTimes(1)
+    expect(api.planificacionApi.plan).not.toHaveBeenCalled()
+    expect(container.querySelectorAll('clipPath').length).toBeGreaterThan(5)
+    expect(container.querySelectorAll('clipPath').length).toBeLessThan(60)
   })
 })

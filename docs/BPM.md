@@ -988,3 +988,17 @@ Sin procesos de negocio nuevos ni cambiados. Detalle en [RENDIMIENTO.md](RENDIMI
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:
 
 - Detalle de instancia: cada subinstancia trae `process_name` y `business_key`; los pasos sin nombre salen como «Paso sin nombre», nunca con su `element_id`.
+
+## 29. Vulnerabilidades: la remediación automática va por versión (16-12-2026, PENDIENTE 81)
+
+Proceso `software_vulnerability_management`, paso «Remediación»: con el ticket automático activado, el trabajo diario abre
+**un ticket por producto y versión que hay que actualizar** (antes, uno por hallazgo). Los pasos y los responsables no
+cambian: el ticket va al responsable del producto, los hallazgos pasan a «En curso» y se cierran al reevaluar.
+
+| Situación | Qué hace el trabajo diario |
+|---|---|
+| Versión sin ticket automático abierto | abre uno con la prioridad del hallazgo más grave y enlaza todos |
+| Ya hay uno abierto de igual o mayor prioridad | enlaza los nuevos y añade un comentario interno |
+| Lo nuevo es más grave que el ticket abierto | abre otro con su prioridad |
+
+El resto del PENDIENTE 81 (Mi departamento, Gantt, reuniones, lecciones, avisos) es rendimiento: ningún proceso cambia.

@@ -21,13 +21,13 @@
 | Service Desk: herramientas | UAT-SOP-039 |
 | Service Desk: configuración (Ajustes › Service Desk) | UAT-SOP-040 a UAT-SOP-051 |
 | CMDB: inventario (/cmdb) | UAT-SOP-052 a UAT-SOP-060 |
-| CMDB: software y vulnerabilidades | UAT-SOP-061 a UAT-SOP-072 |
+| CMDB: software y vulnerabilidades | UAT-SOP-061 a UAT-SOP-072, UAT-SOP-091 |
 | Licencias y activos (/alm) | UAT-SOP-073 a UAT-SOP-080 |
 | Altas y bajas de equipos y licencias (/alm/altas-y-bajas) | UAT-SOP-081 a UAT-SOP-086 |
 | Panel del agente (/agent-dashboard) | UAT-SOP-087 a UAT-SOP-088 |
 | Idioma y rendimiento del grupo | UAT-SOP-089 a UAT-SOP-090 |
 
-Total de casos: 90.
+Total de casos: 91.
 
 ## Estado del soporte (/support-dashboard)
 
@@ -834,6 +834,20 @@ Total de casos: 90.
   3. En «Clases» elegir «Tipo», añadir campos con «+ Añadir campo» (clave, etiqueta, tipo), ordenarlos con «Subir» y «Bajar», quitar uno y pulsar «Guardar cambios».
 - **Esperado:**
   - «Agente registrado» y el token solo se enseña una vez; «Agente revocado»; «Campos de la clase guardados». Sin agentes: «No hay agentes registrados. Registra el primero arriba.». Un pm no ve estas pestañas. Queda auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-091 · Ticket automático: uno por versión que hay que actualizar
+- **Ruta:** `/settings/cmdb-software`, `/cmdb` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Un producto con varias vulnerabilidades altas en una misma versión instalada y otra versión también afectada; ticket automático activado a partir de «Alta».
+- **Pasos:**
+  1. Esperar al trabajo diario de software y vulnerabilidades (04:20).
+  2. Abrir «Service Desk» y buscar por el nombre del producto.
+  3. Abrir el ticket y, en «Vulnerabilidades», los hallazgos de esa versión.
+  4. Importar otra vulnerabilidad alta de la misma versión y repetir el trabajo.
+- **Esperado:**
+  - Hay un ticket por cada versión afectada, no uno por vulnerabilidad; el título dice producto, versión y cuántas son.
+  - El texto lista las vulnerabilidades y dónde está instalado; todos los hallazgos enlazan con ese ticket y están «En curso».
+  - La vulnerabilidad nueva se añade al mismo ticket con un comentario interno; no se abre otro.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Licencias y activos (/alm)

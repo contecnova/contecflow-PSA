@@ -16,7 +16,7 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Matriz RACI | `/raci` | UAT-PRY-043 a 044, 179 a 185 (9) |
 | Registro de cambios | `/changelog` | UAT-PRY-045 a 046, 186 a 193 (10) |
 | UAT: aceptación de usuario | `/uat` | UAT-PRY-047 a 050, 194 a 198 (9) |
-| Gantt | `/gantt` | UAT-PRY-051 a 052, 199 a 224 (28) |
+| Gantt | `/gantt` | UAT-PRY-051 a 052, 199 a 224, 342 (29) |
 | Gantt de épicas | `/epic-gantt` | UAT-PRY-053, 225 a 231 (8) |
 | Épicas | `/epics` | UAT-PRY-054 a 055, 232 a 243 (14) |
 | Entregables | `/deliverables` | UAT-PRY-056 a 059, 244 a 253 (14) |
@@ -28,7 +28,7 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Integración Git | `/git` | UAT-PRY-077 a 079, 317 a 325 (12) |
 | Wiki | `/wiki` | UAT-PRY-080 a 084, 326 a 341 (21) |
 
-Total: 340 casos.
+Total: 341 casos.
 
 ## Panel de proyectos (`/projects-dashboard`)
 
@@ -2460,6 +2460,19 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   1. Abrir el Gantt en inglés y en chino; recorrer las escalas, las pestañas del plan y el modal «Auto-planificar».
 - **Esperado:**
   - Todo aparece traducido (menú «Gantt» / «甘特图»; meses y fechas en el idioma activo), sin claves ni texto en español.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-342 · Gantt de todos los proyectos con muchas tareas
+- **Ruta:** `/gantt` · **Rol:** pm (ana.torres) · **Tipo:** rendimiento
+- **Precondición:** Demo de 10 años (cientos de tareas en el rango).
+- **Pasos:**
+  1. Abrir «Gantt» con «Todos los proyectos» y contar el tiempo hasta ver las barras.
+  2. Desplazarse hasta el final de la lista y volver arriba.
+  3. Elegir un proyecto.
+- **Esperado:**
+  - Se ve en unos 2 segundos como mucho; las tareas salen bajo la cabecera de su proyecto (código y nombre) y arranca en hoy.
+  - Al desplazarse, nombres y barras siguen alineados, sin huecos en blanco.
+  - La ruta crítica, las fechas calculadas y las pestañas del plan aparecen al elegir un proyecto, no con «Todos los proyectos».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Gantt de épicas (`/epic-gantt`)

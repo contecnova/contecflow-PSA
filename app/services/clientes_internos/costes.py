@@ -13,6 +13,7 @@ import json
 from datetime import date, datetime, time, timezone
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
@@ -78,15 +79,15 @@ def _horas(db: Session, unidad, proyectos: list, desde: date, hasta: date) -> li
     por_id = {p.id: p for p in proyectos}
     tarifas, defecto = _tarifas(db, unidad)
     agregado: dict = {}
-    usuarios: dict = {}
-    for imp in db.query(Imputation).filter(Imputation.project_id.in_(ids), Imputation.is_active.is_(True),
-                                           Imputation.date >= desde, Imputation.date <= hasta):
+    imputaciones = db.query(Imputation).filter(Imputation.project_id.in_(ids), Imputation.is_active.is_(True),
+                                               Imputation.date >= desde, Imputation.date <= hasta).all()
+    personas = {i.user_id for i in imputaciones}
+    usuarios = {u.id: u for u in db.query(User).filter(User.id.in_(personas))} if personas else {}
+    for imp in imputaciones:
         horas = float(imp.hours or 0)
         if horas <= 0:
             continue
-        if imp.user_id not in usuarios:
-            usuarios[imp.user_id] = db.get(User, imp.user_id)
-        u = usuarios[imp.user_id]
+        u = usuarios.get(imp.user_id)
         tarifa = tarifas.get(((u.job_title if u else "") or "").strip().lower(), defecto) if tarifas else None
         if tarifa:
             importe = horas * tarifa
@@ -158,35 +159,23 @@ def _utc(dt):
 
 # ── Catálogo interno ─────────────────────────────────────────────────────────
 
-def _tickets_del_periodo(db: Session, unidad, desde: date, hasta: date, resueltos: bool = False):
+def _tickets_del_periodo(db: Session, unidades: list, desde: date, hasta: date, resueltos: bool = False):
     from app.models.service_desk.tickets import Ticket
     ini = datetime.combine(desde, time.min, tzinfo=timezone.utc)
     fin = datetime.combine(hasta, time.max, tzinfo=timezone.utc)
-    q = db.query(Ticket).filter(Ticket.client_id == unidad.id)
-    if resueltos:
-        return q.filter(Ticket.resolved_at.isnot(None), Ticket.resolved_at >= ini, Ticket.resolved_at <= fin)
-    return q.filter(Ticket.created_at >= ini, Ticket.created_at <= fin)
+    fecha = Ticket.resolved_at if resueltos else Ticket.created_at
+    return db.query(Ticket).filter(Ticket.client_id.in_([u.id for u in unidades]), fecha >= ini, fecha <= fin)
 
 
 def _catalogo(db: Session, unidad, desde: date, hasta: date) -> list[dict]:
     from app.models.service_desk.catalog import ServiceItem
-    agregado: dict = {}
-    for t in _tickets_del_periodo(db, unidad, desde, hasta, resueltos=True).filter(
-            _tick_con_servicio()):
-        agregado[t.service_item_id] = agregado.get(t.service_item_id, 0) + 1
-    salida = []
-    for sid, n in agregado.items():
-        s = db.get(ServiceItem, sid)
-        if s is None or not s.internal_price:
-            continue
-        salida.append(_linea("catalogo", s.name, n * float(s.internal_price), quantity=n,
-                             unit_amount=float(s.internal_price), ref=sid))
-    return salida
-
-
-def _tick_con_servicio():
     from app.models.service_desk.tickets import Ticket
-    return Ticket.service_item_id.isnot(None)
+    filas = (_tickets_del_periodo(db, [unidad], desde, hasta, resueltos=True)
+             .join(ServiceItem, ServiceItem.id == Ticket.service_item_id).filter(ServiceItem.internal_price.isnot(None))
+             .with_entities(ServiceItem.id, ServiceItem.name, ServiceItem.internal_price, func.count(Ticket.id))
+             .group_by(ServiceItem.id, ServiceItem.name, ServiceItem.internal_price).order_by(ServiceItem.name).all())
+    return [_linea("catalogo", nombre, n * float(precio), quantity=n, unit_amount=float(precio), ref=sid)
+            for sid, nombre, precio, n in filas if precio]
 
 
 # ── Licencias y equipos (ALM) ────────────────────────────────────────────────
@@ -249,10 +238,9 @@ def tco_de_aplicacion(db: Session, producto, desde: date, hasta: date, moneda: s
                 licencias += alm_costes._convertir(db, li.amount, li.currency, moneda, hasta, fx)
     horas = 0.0
     if producto.project_id:
-        for imp in db.query(Imputation).filter(Imputation.project_id == producto.project_id,
-                                               Imputation.is_active.is_(True), Imputation.date >= desde,
-                                               Imputation.date <= hasta):
-            horas += float(imp.cost_amount or 0)
+        horas = float(db.query(func.sum(Imputation.cost_amount)).filter(
+            Imputation.project_id == producto.project_id, Imputation.is_active.is_(True),
+            Imputation.date >= desde, Imputation.date <= hasta).scalar() or 0)
     instancias = db.query(SoftwareInstance).filter(SoftwareInstance.product_id == producto.id,
                                                    SoftwareInstance.is_active.is_(True)).count()
     return {"product_id": producto.id, "name": producto.name, "instances": instancias,
@@ -275,23 +263,28 @@ def _software(db: Session, unidad, desde: date, hasta: date, miembros: set, ya_c
 
 # ── Reparto de servicios compartidos ─────────────────────────────────────────
 
-def conductor(db: Session, criterio: str, unidad, desde: date, hasta: date) -> float:
-    """Valor del criterio de reparto para la unidad en el periodo."""
+def conductores(db: Session, criterio: str, unidades: list, desde: date, hasta: date) -> dict[str, float]:
+    """``{unidad: valor del criterio de reparto en el periodo}``, en bloque para todas las unidades."""
+    ids = [u.id for u in unidades]
+    cuenta: dict = {}
     if criterio == "usuarios":
-        return float(len(U.miembros_ids(db, unidad)))
-    if criterio == "tickets":
-        return float(_tickets_del_periodo(db, unidad, desde, hasta).count())
-    if criterio == "licencias":
+        cuenta = {uid: len(m) for uid, m in U.miembros_ids_por_unidad(db, unidades).items()}
+    elif criterio == "tickets":
+        from app.models.service_desk.tickets import Ticket
+        cuenta = dict(_tickets_del_periodo(db, unidades, desde, hasta)
+                      .with_entities(Ticket.client_id, func.count(Ticket.id)).group_by(Ticket.client_id).all())
+    elif criterio == "licencias":
         from app.models.alm import ALMAsignacion
-        ids = U.miembros_ids(db, unidad)
-        q = db.query(ALMAsignacion).filter(ALMAsignacion.status == "active", ALMAsignacion.license_id.isnot(None))
-        return float(q.filter((ALMAsignacion.holder_client_id == unidad.id)
-                              | (ALMAsignacion.holder_user_id.in_(ids or {""}))).count())
-    if criterio == "software":
+        miembros = U.miembros_ids_por_unidad(db, unidades)
+        titulares = db.query(ALMAsignacion.holder_client_id, ALMAsignacion.holder_user_id).filter(
+            ALMAsignacion.status == "active", ALMAsignacion.license_id.isnot(None)).all()
+        cuenta = {uid: sum(1 for c, p in titulares if c == uid or p in miembros[uid]) for uid in ids}
+    elif criterio == "software":
         from app.models.cmdb_software import SoftwareInstance
-        return float(db.query(SoftwareInstance).filter(SoftwareInstance.client_id == unidad.id,
-                                                       SoftwareInstance.is_active.is_(True)).count())
-    return 0.0
+        cuenta = dict(db.query(SoftwareInstance.client_id, func.count(SoftwareInstance.id)).filter(
+            SoftwareInstance.client_id.in_(ids), SoftwareInstance.is_active.is_(True))
+            .group_by(SoftwareInstance.client_id).all())
+    return {uid: float(cuenta.get(uid, 0)) for uid in ids}
 
 
 def _cuotas_fijas(servicio) -> dict:
@@ -303,18 +296,36 @@ def _cuotas_fijas(servicio) -> dict:
         return {}
 
 
-def reparto(db: Session, servicio, desde: date, hasta: date, usuario=None) -> dict:
-    """Reparto del coste del servicio en el periodo entre todas las unidades activas."""
+class _Reparto:
+    """Unidades activas y valores de cada criterio en un periodo, una vez para todos los servicios que los usan."""
+
+    def __init__(self, db: Session, desde: date, hasta: date, usuario=None):
+        self.db, self.desde, self.hasta = db, desde, hasta
+        self.unidades = U.unidades(db, usuario)
+        self._valores: dict = {}
+
+    def valores(self, criterio: str) -> dict[str, float]:
+        if criterio not in self._valores:
+            self._valores[criterio] = conductores(self.db, criterio, self.unidades, self.desde, self.hasta)
+        return self._valores[criterio]
+
+
+def reparto(db: Session, servicio, desde: date, hasta: date, usuario=None, contexto: Optional[_Reparto] = None) -> dict:
+    """Reparto del coste del servicio en el periodo entre todas las unidades activas.
+
+    `contexto`: el de un cálculo con varios servicios, para no releer las unidades por cada uno."""
+    contexto = contexto or _Reparto(db, desde, hasta, usuario)
     meses = _meses_entre(desde, hasta)
     total = float(servicio.monthly_amount or 0) * meses
-    unidades = U.unidades(db, usuario)
+    unidades = contexto.unidades
     if servicio.criterion == "fijo":
         cuotas = _cuotas_fijas(servicio)
         filas = [(u, cuotas.get(u.id, 0.0)) for u in unidades]
         suma = sum(v for _, v in filas) or 0.0
         pcts = [(u, v, (v / 100.0) if suma else 0.0) for u, v in filas]
     else:
-        filas = [(u, conductor(db, servicio.criterion, u, desde, hasta)) for u in unidades]
+        valores = contexto.valores(servicio.criterion)
+        filas = [(u, valores[u.id]) for u in unidades]
         suma = sum(v for _, v in filas)
         pcts = [(u, v, (v / suma) if suma else 0.0) for u, v in filas]
     shares = [{"client_id": u.id, "client_name": u.name, "driver": round(v, 2), "pct": round(p * 100, 2),
@@ -331,6 +342,7 @@ def reparto(db: Session, servicio, desde: date, hasta: date, usuario=None) -> di
 
 def _reparto(db: Session, unidad, desde: date, hasta: date) -> list[dict]:
     salida = []
+    contexto = None
     for s in db.query(InternalSharedCost).filter(InternalSharedCost.is_active.is_(True)):
         if s.organization_id and unidad.organization_id and s.organization_id != unidad.organization_id:
             continue
@@ -339,7 +351,8 @@ def _reparto(db: Session, unidad, desde: date, hasta: date) -> list[dict]:
         memo = db.info.setdefault("_repartos_internos", {})
         clave = (s.id, desde, hasta)
         if clave not in memo:
-            memo[clave] = reparto(db, s, desde, hasta)
+            contexto = contexto or _Reparto(db, desde, hasta)
+            memo[clave] = reparto(db, s, desde, hasta, contexto=contexto)
         r = memo[clave]
         mia = next((x for x in r["shares"] if x["client_id"] == unidad.id), None)
         if mia and mia["amount"]:

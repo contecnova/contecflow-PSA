@@ -95,7 +95,7 @@ Horas en `DEFAULT_TIMEZONE`. Día de la semana en notación Celery (0 = domingo)
 | `bpm-flujos-reconciliar` | `bpm_flujos_reconciliar` | diaria 03:40 | organización | Flujos de los editores en el BPM: crea, versiona (huella) o archiva lo que el enganche tras confirmar no vio (migración 227, docs/BPM.md §12) |
 | `problem-auto-detect` | `problem_auto_detect` | cada hora :05 | organización | Crea Problems por incidentes repetidos |
 | `cmdb-discovery` | `cmdb_discovery_run` | cada 15 min | organización | Discovery de CMDB de los proveedores cuya ventana venció |
-| `cmdb-software-diario` | `cmdb_software_diario` | diario 04:20 | organización | CMDB de software: avisos (si `auto_sync`), reevaluación de hallazgos y SLA, caducidad de excepciones, ticket automático (docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md) |
+| `cmdb-software-diario` | `cmdb_software_diario` | diario 04:20 | organización | CMDB de software: avisos (si `auto_sync`), reevaluación de hallazgos y SLA, caducidad de excepciones, ticket automático (uno por producto y versión, PENDIENTE 81) (docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md) |
 | `change-impact-batch-score` | `change_impact_batch_score` | cada 10 min | organización | Puntúa cambios pendientes de CAB |
 | `routing-outcome-scan` | `routing_outcome_scan` | cada hora :20 | organización | Resultado de asignaciones de tickets cerrados |
 | `predictive-scan` | `predictive_scan` | cada 30 min | organización | Predicciones sobre tickets abiertos |
