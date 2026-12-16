@@ -149,7 +149,7 @@ class Settings(
     # predicción de riesgo de cada proyecto (0 = sin caché). El cálculo en bloque ya es rápido; esto evita repetirlo
     # cuando varias personas abren la lista de proyectos a la vez.
     PREDICCIONES_CACHE_TTL_S: int = Field(default=120, ge=0, env="PREDICCIONES_CACHE_TTL_S")
-    # PENDIENTE 78: segundos de los KPIs y la salud de proyectos del panel de dirección en la caché común (por
+    # PENDIENTE 78: segundos de los KPIs, la salud de proyectos, el margen del BI y el valor ganado en la caché común (por
     # empresa y día; 0 = sin caché). Antes 60 s fijos y por proceso.
     PANEL_CACHE_TTL_S: int = Field(default=60, ge=0, env="PANEL_CACHE_TTL_S")
     # PENDIENTE 79 (13-12-2026, pieza 2): el panel y la lista de proyectos leen los meses cerrados del resumen

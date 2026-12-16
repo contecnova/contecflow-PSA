@@ -168,8 +168,9 @@ api.interceptors.response.use(
     }
 
     // 409 `empresa_requerida` (30-11-2026, multitenant §5.1): el superadmin sin empresa elegida
-    // pide datos de empresa; el selector de empresa de la cabecera abre la elección.
-    if (status === 409 && err.response?.data?.code === 'empresa_requerida') {
+    // pide datos de empresa; el selector de empresa de la cabecera abre la elección. Un sondeo (`deFondo`) no:
+    // la ventana saltaba cada minuto sin que nadie hubiera pedido nada (16-12-2026).
+    if (status === 409 && !original?.deFondo && err.response?.data?.code === 'empresa_requerida') {
       window.dispatchEvent(new CustomEvent('contecflow:empresa-requerida', { detail: { path: requestPath } }))
     }
 

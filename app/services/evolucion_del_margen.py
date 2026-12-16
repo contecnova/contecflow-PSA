@@ -33,7 +33,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
-from app.core.periodo import FORMATO_CLAVE, Periodo
+from app.core.periodo import FORMATO_CLAVE, MES, Periodo
 from app.core.codigos_de_error import ErrorConCodigo
 
 POR = ("proyecto", "cliente")
@@ -82,7 +82,8 @@ def _por_proyecto_y_tramo(db: Session, p: Periodo, proyectos: list) -> tuple[dic
     from app.services.margen_de_proyectos import COSTES, cifras_por_tramo
     crudo, activos, _ = cifras_por_tramo(
         db, proyectos, p.fecha_desde, p.fecha_hasta,
-        clave=lambda f: p.clave(f) if p.contiene(f) else None, tramos=_tramos(p))
+        clave=lambda f: p.clave(f) if p.contiene(f) else None, tramos=_tramos(p),
+        por_meses=p.granularidad == MES)
     datos: dict = defaultdict(lambda: defaultdict(lambda: dict.fromkeys(_CAMPOS, 0.0)))
     for pid, tramos in crudo.items():
         for k, d in tramos.items():

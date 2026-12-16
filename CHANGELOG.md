@@ -67,7 +67,8 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   se corrige en el primer arranque, sin hacer nada.
 - **Pantallas que tardaban con muchos proyectos** (medido con la demo de 10 años, mismas cifras): valor ganado de la
   cartera, de 2.523 consultas y 30 s a 21 y 2,2 s; riesgo de proyectos, de 880 a unas 30; rendimiento por agente, de
-  196 a 1; «Mi bandeja» de procesos, de 103 a 7; evolución del margen, de 78 a 22.
+  196 a 1; «Mi bandeja» de procesos, de 103 a 7; evolución del margen, de 78 a 22 y de 2,4 s a 0,8 s; KPIs del BI, de 4-6 s a
+  1-3 s. Las visitas repetidas del margen, los KPIs y el valor ganado salen de la caché del panel (`PANEL_CACHE_TTL_S`, 60 s).
 - **Subir un fichero sin S3 ya no espera** a que se mida la carpeta de ficheros (51 s medidos con una grande): se mide
   aparte. La carpeta es la de `UPLOAD_DIR`; antes estaba fija en `uploads/` aunque el ajuste dijera otra. **Aviso al
   actualizar:** quien hubiera cambiado `UPLOAD_DIR` tiene sus ficheros en `uploads/`; hay que moverlos a su carpeta.
@@ -76,6 +77,10 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   zona horaria de la empresa (`DEFAULT_TIMEZONE`).
 - **Informes programados**: un destinatario que no es un correo se rechaza al guardar y se dice cuál; antes se aceptaba y
   el envío fallaba sin avisar.
+- **Superadministrador sin empresa elegida**: la ventana «Elegir empresa» saltaba cada minuto por el contador del chat.
+  Ya solo se abre cuando se pide algo de una empresa.
+- **Arranque de la API**: con varios procesos, los catálogos de cada empresa los pone al día uno solo
+  (`app/db/solo_uno.py`); antes lo intentaban todos a la vez y dejaban errores de clave duplicada en el log.
 - **Vista previa de Excel y CSV**: usa la tabla común, con la primera fila fija al desplazarse.
 - **Calendario**: el filtro y la leyenda ya no ofrecen «Vencimiento» ni «Licencia», que nunca tenían datos.
   **Videollamada**: no enseña el identificador de la sala ni el nombre del servidor.

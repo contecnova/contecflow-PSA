@@ -693,6 +693,20 @@ solo lectura, el código de antes contra el nuevo, comparando la respuesta enter
 
 Tiempos en la máquina de desarrollo con la API fuera de Docker: valen para comparar entre sí, no como objetivo. Las
 respuestas son idénticas, salvo el valor ganado de un proyecto: la lista usa el resumen de imputaciones, que en esa base
-estaba incompleto (ver «Comprobación» arriba). El margen sigue por encima de 300 ms: recorre en Python cada imputación
-del periodo (tarifa y tipo de cambio del día). Pruebas: `tests/test_listas_sin_consultas_por_fila.py` y
+estaba incompleto (ver «Comprobación» arriba). Pruebas: `tests/test_listas_sin_consultas_por_fila.py` y
 `test_la_evolucion_no_crece_con_el_numero_de_meses`.
+
+**Margen e ingreso sin recorrer imputaciones (16-12-2026).** `cifras_por_tramo` traía a Python cada imputación. Ahora la
+base suma por proyecto, persona, facturable y mes, y baja a día solo donde el valor depende de él: conversión de moneda
+y meses en los que una tarifa empieza o acaba a mitad (`TarifasPrecargadas.meses_partidos`). Comparado con el código
+anterior sobre la base de la demo (342 proyectos, 328.000 imputaciones): ninguna cifra difiere en más de 0,005.
+
+| Cálculo | Antes | Ahora |
+|---|---:|---:|
+| Toda la historia | 15,5 s | 5,4 s |
+| 12 meses, por mes | 2,6 s | 1,1 s |
+| `/analytics/olap/kpis` | 3,9-6,0 s | 1,1-2,7 s |
+| `/analytics/olap/margin-evolution` (y su desglose) | 2,3-4,3 s | 0,7-0,8 s |
+
+El primer cálculo sigue por encima de 300 ms; las visitas siguientes salen de la caché del panel (`PANEL_CACHE_TTL_S`),
+igual que el valor ganado de la cartera. Prueba: `test_sumar_por_mes_da_lo_mismo_que_dia_a_dia`.

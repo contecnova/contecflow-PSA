@@ -71,14 +71,17 @@ def _ttl_del_panel() -> int:
     return int(getattr(settings, "PANEL_CACHE_TTL_S", 60) or 0)
 
 
-def _con_cache(nombre: str, db: Session, org: Optional[str], calcular):
-    """`calcular()` (JSON) desde la caché común del panel, o calculado y guardado con su TTL."""
+def con_cache_del_panel(nombre: str, db: Session, org: Optional[str], calcular, **filtros):
+    """`calcular()` (JSON) desde la caché común del panel, o calculado y guardado con su TTL.
+
+    `filtros`: lo que cambia el resultado además de la empresa y el día (periodo, proyecto, cliente…).
+    """
     from app.core import cache_compartida as cache
     ttl = _ttl_del_panel()
     if ttl <= 0:
         return calcular()
     vista, partes = _ambito(db, org)
-    return cache.obtener_o_calcular(nombre, vista, calcular, ttl_s=ttl, partes=partes)
+    return cache.obtener_o_calcular(nombre, vista, calcular, ttl_s=ttl, partes={**partes, **filtros})
 
 
 def vaciar_cache_del_panel(org: Optional[str] = None) -> None:
@@ -93,8 +96,7 @@ def get_global_kpis(db: Session, current_user: Optional[User] = None):
     org = _org_id(current_user)
     # Revision multitenant 2026-11b: superadmin (todas) y usuario sin empresa
     # (ninguna) daban los dos `None` y compartian entrada (ahora: `_ambito`).
-    datos = _con_cache(_CACHE_KPIS, db, org,
-                       lambda: _calcular_kpis(db, org).model_dump(mode="json"))
+    datos = con_cache_del_panel(_CACHE_KPIS, db, org, lambda: _calcular_kpis(db, org).model_dump(mode="json"))
     return DashboardKPIs(**datos)
 
 
@@ -240,8 +242,8 @@ def _project_health_score(
 
 def get_projects_health(db: Session, current_user: Optional[User] = None) -> list:
     org = _org_id(current_user)
-    datos = _con_cache(_CACHE_SALUD, db, org,
-                       lambda: [i.model_dump(mode="json") for i in _calcular_salud(db, org)])
+    datos = con_cache_del_panel(_CACHE_SALUD, db, org,
+                                lambda: [i.model_dump(mode="json") for i in _calcular_salud(db, org)])
     return [ProjectHealthItem(**d) for d in datos]
 
 

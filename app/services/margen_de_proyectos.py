@@ -45,14 +45,13 @@ COSTES = ("internal_cost", "expenses_cost", "subcontract_cost", "alm_cost")
 
 
 class _Imp:
-    """Imputación ligera (sin ORM) con su persona, para el ingreso por tarifa."""
+    """Horas y coste de una persona en un proyecto (de un día o de un mes), para el ingreso por tarifa."""
 
-    __slots__ = ("project_id", "date", "hours", "is_billable", "user", "cost", "rate")
+    __slots__ = ("project_id", "date", "hours", "is_billable", "user", "cost")
 
     def __init__(self, fila, usuario) -> None:
-        (self.project_id, self.date, self.hours, self.is_billable, self.cost, self.rate) = (
-            fila.project_id, fila.date, float(fila.hours or 0), bool(fila.is_billable),
-            fila.cost_amount, fila.hourly_rate_snapshot)
+        (self.project_id, self.date, self.hours, self.is_billable, self.cost) = (
+            fila.project_id, fila.date, float(fila.hours or 0), bool(fila.is_billable), float(fila.cost or 0))
         self.user = usuario
 
 
@@ -96,15 +95,39 @@ def _monedas_de_proyectos(db: Session, proyectos: list) -> dict:
     return moneda
 
 
-def _imputaciones_y_personas(db: Session, ids: list, desde: Optional[date], hasta: Optional[date]) -> tuple[list, dict]:
-    """Imputaciones activas del periodo y ``{uid: _Persona}`` de sus autores."""
+def _imputaciones_y_personas(db: Session, proyectos: list, moneda: dict, desde: Optional[date], hasta: Optional[date],
+                             meses_partidos: Optional[set]) -> tuple[list, dict]:
+    """Horas y coste de las imputaciones activas, sumados en la base, y ``{uid: _Persona}`` de sus autores.
+
+    16-12-2026: antes llegaba a Python cada imputación (160.000 en el KPI de margen medio con la demo de 10 años: 7 s).
+    Tarifa, cambio e ingreso son proporcionales a las horas del día, así que se suma por proyecto, persona,
+    facturable y **mes**; se baja a **día** solo donde el valor depende de él: lo que hay que convertir de moneda
+    (con el tipo de su fecha) y los `meses_partidos` (una tarifa empieza o acaba a mitad). `meses_partidos` None:
+    siempre por día (tramos más cortos que un mes). Cada fila lleva una fecha suya, la primera del grupo.
+    """
+    from sqlalchemy import and_, case, extract, func, literal, or_
     from app.models.imputation import Imputation
     from app.models.user import User
 
-    q = db.query(Imputation.project_id, Imputation.user_id, Imputation.date, Imputation.hours,
-                 Imputation.is_billable, Imputation.cost_amount, Imputation.hourly_rate_snapshot).filter(
+    ids = [pr.id for pr in proyectos]
+    anio, mes, dia = (extract(parte, Imputation.date) for parte in ("year", "month", "day"))
+    por_dia = literal(True)
+    if meses_partidos is not None:
+        de_moneda: dict = defaultdict(list)
+        for pr in proyectos:
+            de_moneda[moneda[pr.id]].append(pr.id)
+        convierte = [Imputation.project_id.in_([pr.id for pr in proyectos
+                                                if (pr.currency or moneda[pr.id]) != moneda[pr.id]])]
+        convierte += [and_(Imputation.project_id.in_(pids), User.currency.isnot(None), User.currency != mon)
+                      for mon, pids in de_moneda.items()]
+        por_dia = or_(*convierte, *[and_(anio == a, mes == m) for a, m in sorted(meses_partidos)])
+    q = db.query(Imputation.project_id, Imputation.user_id, Imputation.is_billable,
+                 func.min(Imputation.date).label("date"), func.sum(Imputation.hours).label("hours"),
+                 func.sum(_coste_bruto_sql()).label("cost")).outerjoin(User, User.id == Imputation.user_id).filter(
         Imputation.project_id.in_(ids), Imputation.is_active.is_(True))
-    filas = _filtrar_periodo(q, Imputation.date, desde, hasta).all()
+    filas = _filtrar_periodo(q, Imputation.date, desde, hasta).group_by(
+        Imputation.project_id, Imputation.user_id, Imputation.is_billable, anio, mes,
+        case((por_dia, dia), else_=0)).all()
     uids = {f.user_id for f in filas if f.user_id}
     personas = ({u.id: _Persona(u) for u in db.query(User.id, User.currency, User.job_title, User.hourly_rate)
                  .filter(User.id.in_(uids)).all()} if uids else {})
@@ -124,13 +147,6 @@ def _hitos_facturados(db: Session, ids: list, desde: Optional[date], hasta: Opti
     return hitos
 
 
-def _coste_bruto(imp: _Imp) -> float:
-    """``cost_amount`` de la imputación o, sin él, horas × tarifa de la foto (0 sin tarifa)."""
-    if imp.cost is not None:
-        return imp.cost
-    return imp.hours * float(imp.rate) if imp.rate else 0.0
-
-
 def _sumar_imputaciones(db: Session, filas: list, personas: dict, por_id: dict, moneda: dict,
                         clave: Callable, datos: dict, activos: dict, fx: dict) -> dict:
     """Horas y coste de personal por tramo; devuelve ``{pid: [_Imp]}`` para el ingreso."""
@@ -146,20 +162,18 @@ def _sumar_imputaciones(db: Session, filas: list, personas: dict, por_id: dict, 
         if imp.is_billable:
             d["billable_hours"] += imp.hours
         d["internal_cost"] += coste_de_imputacion_en_moneda(
-            db, _coste_bruto(imp), getattr(imp.user, "currency", None),
+            db, imp.cost, getattr(imp.user, "currency", None),
             getattr(pr, "currency", None) or moneda[pr.id], moneda[pr.id], imp.date, fx)
         activos[k].add(pr.id)
         imps_de[pr.id].append(imp)
     return imps_de
 
 
-def _sumar_ingresos(db: Session, proyectos: list, por_id: dict, imps_de: dict, hitos: dict,
-                    clave: Callable, dentro: Callable, datos: dict) -> None:
+def _sumar_ingresos(db: Session, tarifas, por_id: dict, imps_de: dict, hitos: dict, clave: Callable,
+                    dentro: Callable, datos: dict) -> None:
     """Ingreso por tarifas / ``billing_rate`` / hitos facturados, repartido por tramo."""
     from app.services.profitability_service import partidas_de_ingreso
-    from app.services.rate_card_service import TarifasPrecargadas
 
-    tarifas = TarifasPrecargadas(db, proyectos)
     for pid, pr in por_id.items():
         for fecha, importe in partidas_de_ingreso(db, pr, imps_de.get(pid, []), hitos.get(pid, []),
                                                   tarifas.hay_tarifas(pr.organization_id), tarifas.tarifa):
@@ -204,23 +218,26 @@ def cifras_por_tramo(
     *,
     clave: Optional[Callable[[date], Hashable]] = None,
     tramos: Optional[Iterable[tuple]] = None,
+    por_meses: bool = False,
 ) -> tuple[dict, dict, dict]:
     """``({pid: {clave: {campo: importe}}}, {clave: {pid con imputación}}, {pid: moneda})``.
 
     ``clave(fecha)`` reparte cada partida en su tramo (sin ella, un único tramo
     ``"total"``); ``tramos`` = ``[(clave, primer día, último día)]`` para el
-    coste de ALM, que se calcula por días. Todo en la moneda de la empresa de
+    coste de ALM, que se calcula por días. ``por_meses``: ningún tramo de ``clave`` parte un
+    mes (permite sumar por mes en la base). Todo en la moneda de la empresa de
     cada proyecto. Los tipos que falten quedan en el ``TiposQueFaltan`` activo.
     """
     from app.core import timeutil
     from app.services import alm_costes
     from app.services.currency_rates_service import TablaDeTipos
+    from app.services.rate_card_service import TarifasPrecargadas
 
     datos: dict = defaultdict(lambda: defaultdict(lambda: dict.fromkeys(CAMPOS, 0.0)))
     activos: dict = defaultdict(set)
     if not proyectos:
         return datos, activos, {}
-    # Una vez por fecha, no por imputación: en un año hay cientos de fechas y decenas de miles de imputaciones.
+    por_meses = por_meses or clave is None
     clave = cache(clave or (lambda _f: "total"))
     if tramos is None:
         tramos = [("total", desde or alm_costes.ORIGEN, hasta or timeutil.today())]
@@ -233,11 +250,13 @@ def cifras_por_tramo(
     moneda = _monedas_de_proyectos(db, proyectos)
 
     with TablaDeTipos(db):
-        filas, personas = _imputaciones_y_personas(db, ids, desde, hasta)
+        tarifas = TarifasPrecargadas(db, proyectos)
+        filas, personas = _imputaciones_y_personas(db, proyectos, moneda, desde, hasta,
+                                                   tarifas.meses_partidos() if por_meses else None)
         hitos = _hitos_facturados(db, ids, desde, hasta)
         fx: dict = {}
         imps_de = _sumar_imputaciones(db, filas, personas, por_id, moneda, clave, datos, activos, fx)
-        _sumar_ingresos(db, proyectos, por_id, imps_de, hitos, clave, dentro, datos)
+        _sumar_ingresos(db, tarifas, por_id, imps_de, hitos, clave, dentro, datos)
         _sumar_externos(db, ids, moneda, desde, hasta, clave, dentro, datos)
         _sumar_alm(db, tramos, ids, por_id, moneda, datos, fx)
     return datos, activos, moneda

@@ -432,6 +432,18 @@ class TarifasPrecargadas:
         self._de_tablas: dict = {}
         self._por_perfil: dict = {}
 
+    def meses_partidos(self) -> set:
+        """``{(año, mes)}`` en los que alguna tarifa empieza o acaba a mitad: fuera de ellos, la de una persona en un
+        proyecto es la misma todo el mes (el escalado anual cambia el 1 de enero)."""
+        from datetime import timedelta
+        partidos: set = set()
+        for x in [o for lista in self._exc.values() for o in lista] + [e for t in self._tablas for e in t.entries or []]:
+            for corte in (_fecha(x.valid_from) if x.valid_from else None,
+                          _fecha(x.valid_to) + timedelta(days=1) if x.valid_to else None):
+                if corte and corte.day != 1:
+                    partidos.add((corte.year, corte.month))
+        return partidos
+
     def hay_tarifas(self, org_id) -> bool:
         """Como `profitability_service._hay_tarifas`: alguna tabla activa de esa empresa."""
         return any(t.organization_id == org_id for t in self._tablas)

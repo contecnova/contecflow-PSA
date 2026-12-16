@@ -376,10 +376,12 @@ def get_olap_kpis(
     # sesión. Misma audiencia que /executive y margin-evolution (`analitica.ver`).
     current_user: User = Depends(requiere_capacidad("analitica.ver")),
 ):
+    from app.services.dashboard_service import con_cache_del_panel
     from app.services.olap.query_engine import get_kpi_summary
     org_id = getattr(current_user, "organization_id", None)
     with sesion_de_lectura(db, "analytics.olap") as lectura:   # PENDIENTE 79 (pieza 8)
-        return APIResponse.ok(data=get_kpi_summary(org_id, db=lectura))
+        return APIResponse.ok(data=con_cache_del_panel("panel.kpis_bi", lectura, org_id,
+                                                       lambda: get_kpi_summary(org_id, db=lectura)))
 
 
 @router.get("/olap/pipeline-funnel", summary="Embudo del pipeline (PostgreSQL)")
@@ -422,6 +424,11 @@ def _periodo_de_margen(p: Periodo, months: Optional[int], db: Session, org_id) -
     return base
 
 
+def _clave_de_periodo(p: Periodo) -> list:
+    """Lo que distingue un periodo de otro en la clave de la caché: por días (el de por defecto acaba «ahora»)."""
+    return [str(p.fecha_desde), str(p.fecha_hasta), str(p.zona), p.granularidad]
+
+
 @router.get("/olap/margin-evolution", summary="Evolución del margen: ingreso, coste y margen por mes, semana o día")
 def get_olap_margin_evolution(
     months: Optional[int] = Query(None, ge=1, le=36, description="Compatibilidad: últimos N meses naturales, por mes (si no llegan `desde` ni `days`)."),
@@ -439,10 +446,14 @@ def get_olap_margin_evolution(
     reglas de la rentabilidad sobre la base transaccional
     (``app/services/evolucion_del_margen.py``); dato financiero: admin y PM."""
     from app.services import evolucion_del_margen as _em
+    from app.services.dashboard_service import con_cache_del_panel
     org_id = getattr(current_user, "organization_id", None)
     p = _periodo_de_margen(p, months, db, org_id)
     with sesion_de_lectura(db, "analytics.margen") as lectura:
-        return APIListResponse.ok(items=_em.serie(lectura, org_id, p, proyecto_id=proyecto_id, cliente_id=cliente_id))
+        return APIListResponse.ok(items=con_cache_del_panel(
+            "panel.margen", lectura, org_id,
+            lambda: _em.serie(lectura, org_id, p, proyecto_id=proyecto_id, cliente_id=cliente_id),
+            periodo=_clave_de_periodo(p), proyecto=proyecto_id, cliente=cliente_id))
 
 
 @router.get("/olap/margin-evolution/breakdown", summary="Evolución del margen: totales del periodo por proyecto o cliente")
@@ -460,11 +471,14 @@ def get_olap_margin_breakdown(
     ``nombre``, ``revenue``, ``total_cost``, ``margin``, ``margin_pct``,
     ``hours`` (y ``proyectos`` por cliente), de más a menos margen."""
     from app.services import evolucion_del_margen as _em
+    from app.services.dashboard_service import con_cache_del_panel
     org_id = getattr(current_user, "organization_id", None)
     p = _periodo_de_margen(p, months, db, org_id)
     with sesion_de_lectura(db, "analytics.margen") as lectura:
-        return APIListResponse.ok(items=_em.desglose(lectura, org_id, p, por, limite=limit,
-                                                     proyecto_id=proyecto_id, cliente_id=cliente_id))
+        return APIListResponse.ok(items=con_cache_del_panel(
+            "panel.margen_desglose", lectura, org_id,
+            lambda: _em.desglose(lectura, org_id, p, por, limite=limit, proyecto_id=proyecto_id, cliente_id=cliente_id),
+            periodo=_clave_de_periodo(p), proyecto=proyecto_id, cliente=cliente_id, por=por, limite=limit))
 
 
 @router.get("/olap/utilization", summary="Utilización por usuario (PostgreSQL)")

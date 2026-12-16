@@ -11,6 +11,7 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
 | Actualizaciones de la plataforma | UAT-PLA-033 a 050 |
 | Ajustes de la instalación | UAT-PLA-051 a 056 |
 | Métricas y observabilidad | UAT-PLA-057 a 068 |
+| Sin empresa elegida | UAT-PLA-069 |
 
 ## Empresas (alta, edición, estado)
 
@@ -646,4 +647,17 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
   1. Disparar cualquier alerta de prueba.
 - **Esperado:**
   - El receptor recibe la notificación sin datos personales.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Sin empresa elegida
+
+### UAT-PLA-069 · La ventana de elegir empresa no salta sola
+- **Ruta:** /plataforma y después /tickets · **Rol:** superadmin sin empresa elegida · **Tipo:** funcional
+- **Precondición:** haber pulsado «Salir de la empresa» o no haber elegido ninguna.
+- **Pasos:**
+  1. Cerrar la ventana si está abierta y quedarse tres minutos en una pantalla de plataforma.
+  2. Abrir `/tickets`.
+- **Esperado:**
+  - En la pantalla de plataforma no se abre ninguna ventana sola.
+  - En `/tickets`, que necesita empresa, se abre «Elegir empresa».
 - **Resultado:** ☐ OK ☐ KO — notas:

@@ -152,3 +152,37 @@ def test_la_evolucion_no_crece_con_el_numero_de_meses(db, proyecto):
     seis, alm = medir(meses)
     assert seis <= uno
     assert alm == {m: 28.0 for m in range(1, 7)}   # 1 € al día
+
+
+def test_sumar_por_mes_da_lo_mismo_que_dia_a_dia(db, proyecto):
+    """16-12-2026: la base suma por mes, salvo donde el valor depende del día: una tarifa que cambia a mitad de mes y
+    una persona que cobra en otra moneda con el tipo de cada fecha."""
+    from app.models.advanced_config import RateEntry, RateTable
+    from app.services.margen_de_proyectos import cifras_por_tramo
+    pm = db.query(User).filter(User.username == "pm_test").one()
+    dev = db.query(User).filter(User.username == "dev_test").one()
+    pm.currency, pm.job_title, dev.currency, dev.job_title = "USD", "Consultor", "EUR", "Consultor"
+    db.add(RateTable(id="rt-m", name="General", is_default=True, organization_id="1", entries=[
+        RateEntry(label="Consultor", billing_rate=100, valid_to=date(2026, 3, 15), organization_id="1"),
+        RateEntry(label="Consultor", billing_rate=200, valid_from=date(2026, 3, 16), organization_id="1")]))
+    db.add(ExchangeRate(from_currency="USD", to_currency="EUR", rate=0.9, effective_date=date(2026, 1, 1)))
+    db.add(ExchangeRate(from_currency="USD", to_currency="EUR", rate=0.5, effective_date=date(2026, 4, 10)))
+    for persona in (pm, dev):
+        for dia in (date(2026, 3, 2), date(2026, 3, 20), date(2026, 4, 6), date(2026, 4, 20)):
+            db.add(Imputation(id=str(uuid.uuid4()), user_id=persona.id, project_id="p-b1", date=dia, hours=1,
+                              cost_amount=10, is_billable=True, organization_id="1", description="horas"))
+    db.commit()
+    p = db.get(Project, "p-b1")
+    p.currency = "EUR"
+
+    def cifras(por_meses):
+        datos, activos, _ = cifras_por_tramo(db, [p], date(2026, 3, 1), date(2026, 4, 30), clave=lambda f: f.month,
+                                             tramos=[(3, date(2026, 3, 1), date(2026, 3, 31)),
+                                                     (4, date(2026, 4, 1), date(2026, 4, 30))], por_meses=por_meses)
+        return {k: {c: round(v, 6) for c, v in d.items()} for k, d in datos["p-b1"].items()}, dict(activos)
+
+    por_mes, por_dia = cifras(True), cifras(False)
+    assert por_mes == por_dia
+    marzo, abril = por_mes[0][3], por_mes[0][4]
+    assert (marzo["revenue"], marzo["internal_cost"], marzo["hours"]) == (600.0, 38.0, 4.0)   # 2×100 + 2×200; 20 + 20×0,9
+    assert (abril["revenue"], abril["internal_cost"]) == (800.0, 34.0)                        # 4×200; 20 + 9 + 5

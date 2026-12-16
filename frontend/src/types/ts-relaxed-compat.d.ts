@@ -1,4 +1,5 @@
 import 'react'
+import 'axios'
 
 declare module '*.css' {
   const css: string
@@ -17,6 +18,13 @@ declare global {
     readonly hot?: {
       decline: () => void
     }
+  }
+}
+
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Petición que la pantalla hace sola (sondeos): sin empresa elegida no abre el selector del superadmin. */
+    deFondo?: boolean
   }
 }
 

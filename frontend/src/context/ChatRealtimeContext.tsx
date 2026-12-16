@@ -116,12 +116,18 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
   const locationRef = useRef(location)
   useEffect(() => { locationRef.current = location }, [location])
 
+  // Superadmin sin empresa elegida: no hay avisos que contar. Se deja de preguntar; al elegirla se recarga la página.
+  const sinEmpresa = useRef(false)
+  useEffect(() => { sinEmpresa.current = false }, [user?.id])
   const refresh = useCallback(async (): Promise<void> => {
-    if (!user?.id) return
+    if (!user?.id || sinEmpresa.current) return
     try {
-      const list: unknown[] = await collabApi.listNotifications(true)
+      const list: unknown[] = await collabApi.listNotifications(true, true)
       setUnread((list || []).length)
-    } catch { /* noop */ }
+    } catch (e) {
+      const r = (e as { response?: { status?: number; data?: { code?: string } } })?.response
+      if (r?.status === 409 && r.data?.code === 'empresa_requerida') sinEmpresa.current = true
+    }
   }, [user?.id])
 
   useEffect(() => {

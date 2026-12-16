@@ -262,5 +262,7 @@ def get_evm(project_id: str, db: Session = Depends(get_db),
 @router.get("/evm/portfolio", summary="EVM de toda la cartera activa")
 def get_evm_portfolio(db: Session = Depends(get_db),
                       current_user: User = Depends(requiere_capacidad("proyectos.dirigir"))):
-    return APIListResponse.ok(items=calculate_evm_portfolio(db))
+    from app.services.dashboard_service import con_cache_del_panel
+    return APIListResponse.ok(items=con_cache_del_panel(
+        "panel.valor_ganado", db, current_user.organization_id, lambda: calculate_evm_portfolio(db)))
 

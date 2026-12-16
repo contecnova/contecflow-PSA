@@ -354,7 +354,7 @@ Decisiones B2 y A3 de §5.1. Migración `220_acceso_de_superadmin` (padre `219_c
 9. **Interfaz**: en la cabecera, el selector del superadmin (`SelectorDeEmpresaDePlataforma`, dentro de
    `SelectorDeEmpresa`) con empresa, motivo y duración; arriba, fija, la franja «Estás viendo la empresa X hasta las
    HH:MM» (la misma que «Entrar como») con «Cambiar» y «Salir». Un 409 `empresa_requerida` en cualquier pantalla abre
-   la elección (evento `contecflow:empresa-requerida` del cliente). Cambiar o salir vacía lo de la empresa anterior
+   la elección (evento `contecflow:empresa-requerida` del cliente), salvo los sondeos (`deFondo`). Cambiar o salir vacía lo de la empresa anterior
    (`limpiarAlCambiarDeEmpresa`: react-query, caché de la API del service worker, copia offline de BI y claves
    locales) y recarga en el inicio.
 

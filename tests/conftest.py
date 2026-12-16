@@ -646,6 +646,9 @@ def _estado_de_modulo_limpio():
     # PENDIENTE 14 (06-12-2026): la caché corta de rol/GRC/ABAC no pasa de un test a otro (la base se vacía sin ORM).
     from app.core import cache_de_politicas
     cache_de_politicas.invalidar_local()
+    # 16-12-2026: ni la caché común (panel, margen, valor ganado), por la misma razón.
+    from app.core import cache_compartida
+    cache_compartida.vaciar_memoria()
     yield
 
 

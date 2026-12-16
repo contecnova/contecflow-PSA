@@ -51,7 +51,7 @@ export const collabApi = {
   setPresence:  (d: Record<string, unknown>) => api.post(`${root}/presence/me`, d).then(r => r.data),
 
   // Notifications
-  listNotifications: (unread_only=false) => api.get(`${root}/notifications`, { params: { unread_only } }).then(unwrapList),
+  listNotifications: (unread_only=false, deFondo=false) => api.get(`${root}/notifications`, { params: { unread_only }, deFondo }).then(unwrapList),
   markAllRead:       () => api.post(`${root}/notifications/mark-all-read`).then(r => r.data),
   listRules:    () => api.get(`${root}/notification-rules`).then(unwrapList),
   upsertRule:   (d: Record<string, unknown>) => api.put(`${root}/notification-rules`, d).then(r => r.data),

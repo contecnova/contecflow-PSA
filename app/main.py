@@ -512,6 +512,19 @@ def _arrancar_planificador_de_colaboracion(_is_testing) -> None:
             logger.warning("Collab scheduler no inicializado: %s", _exc)
 
 
+def _sembrar_una_vez(_is_testing) -> None:
+    """Los catálogos sembrados de cada empresa los pone al día un solo proceso de los que arrancan a la vez."""
+    if _is_testing:
+        return
+    from app.db.solo_uno import solo_uno
+    try:
+        with solo_uno("arranque: catálogos sembrados") as me_toca:
+            if me_toca:
+                _sincronizar_catalogo_bpm(_is_testing)
+    except Exception:
+        logger.warning("Arranque: no se pudieron poner al día los catálogos sembrados", exc_info=True)
+
+
 def _sincronizar_catalogo_bpm(_is_testing) -> None:
     """24-11-2026: pone al día los procesos BPM sembrados sin editar (ver
     `bpmn_process_service.sincronizar_catalogo_sembrado`). Best-effort: un fallo
@@ -751,7 +764,7 @@ async def lifespan(_app: FastAPI):
 
     # Collaboration: scheduled message dispatcher
     _arrancar_planificador_de_colaboracion(_is_testing)
-    _sincronizar_catalogo_bpm(_is_testing)
+    _sembrar_una_vez(_is_testing)
 
     # 23-11-2026: el modelo semántico (si es transformer) tarda minutos en cargar
     # la primera vez; se precarga en un hilo para que «Reconstruir vectores» y la

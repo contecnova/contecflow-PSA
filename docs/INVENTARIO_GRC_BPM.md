@@ -1245,8 +1245,12 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
   era suya y el panel daba menos coste que la rentabilidad. `descuadre` compara imputaciones, horas e importe con el
   resumen en cada actualización (arranque y tarea periódica), lo deja en el log y lo rehace. Es un dato derivado: no se
   toca ninguna imputación ni la auditoría.
+- **Caché del margen, los KPIs del BI y el valor ganado:** por empresa y día, con la guarda de la ruta siempre antes; solo
+  cifras de proyectos y clientes, sin datos de personas.
 - **Riesgo, valor ganado, agentes, procesos y margen:** mismas cifras, mismas guardas y mismo filtro de empresa; solo
   cambia cuántas consultas hacen. Las alertas de riesgo leen la misma fuente única, en bloque.
+- **Arranque y selector del superadministrador:** sin datos, permisos ni retención nuevos. La API sigue respondiendo 409
+  sin empresa elegida; solo deja de abrirse la ventana por peticiones que nadie ha hecho.
 - **Informes programados (facturación):** los destinatarios se validan al crear y al editar (un solo criterio,
   `topes_de_texto.es_correo`). A quién se puede enviar no cambia.
 - **Fechas de las tareas programadas:** `en_cada_organizacion` publica la zona de cada empresa, así que plazos, avisos
