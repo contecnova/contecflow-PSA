@@ -8,6 +8,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.periodo import SIN_HORA, Periodo, periodo
+from app.core.invalidacion_por_tablas import vigilar
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services import profitability_service
@@ -16,6 +17,13 @@ from app.core.codigos_de_error import error_http, desde_valor
 from app.services.textos_de_salida import texto
 
 router = APIRouter()
+
+# PENDIENTE 86 (16-12-2026): la rentabilidad de la cartera recorre todo lo imputado desde el principio: va a la caché del
+# panel (`PANEL_CACHE_TTL_S`), una sola entrada para las dos listas. Al confirmar un cambio en estas tablas se recalcula en
+# el acto; las horas y el avance de las tareas, que se escriben sin parar, se ven al caducar. La ficha, siempre al día.
+_CACHE = "rentabilidad.cartera"
+vigilar(_CACHE, {"projects", "project_milestones", "expenses", "expense_allocations", "subcontractor_timelogs",
+                 "alm_licenses", "alm_contracts", "rate_tables", "rate_entries", "rate_overrides", "exchange_rates"})
 
 #: Imputaciones e hitos son por día de calendario: sin hora; totales, sin serie.
 _PERIODO = periodo(dias_por_defecto=90, granularidades=SIN_HORA, serie=False,
@@ -38,6 +46,15 @@ def _milestone_out(m) -> dict:
         "is_billed": m.is_billed, "billed_at": str(m.billed_at) if m.billed_at else None,
         "is_completed": m.is_completed, "sort_order": m.sort_order,
     }
+
+
+def _cartera(db: Session, usuario: User, status, client_kind, date_from, date_to) -> list:
+    """`_rentabilidad_de_todos` desde la caché del panel."""
+    from app.services.dashboard_service import con_cache_del_panel
+    return con_cache_del_panel(
+        _CACHE, db, getattr(usuario, "organization_id", None),
+        lambda: _rentabilidad_de_todos(db, status, client_kind, date_from, date_to),
+        estado=status, tipo_de_cliente=client_kind, desde=str(date_from), hasta=str(date_to))
 
 
 def _rentabilidad_de_todos(db: Session, status, client_kind, date_from, date_to) -> list:
@@ -71,7 +88,7 @@ def get_profitability_summary(
     response: Response = None,
 ):
     date_from, date_to = _fechas(p)
-    results = _rentabilidad_de_todos(db, status, client_kind, date_from, date_to)
+    results = _cartera(db, current_user, status, client_kind, date_from, date_to)
 
     total_revenue = sum(r["billing_revenue"] for r in results)
     total_cost = sum(r["total_cost"] for r in results)
@@ -105,7 +122,7 @@ def get_profitability_projects(
 ):
     """Returns a flat list of projects with profitability metrics (margin_pct, revenue, cost, etc.)."""
     date_from, date_to = _fechas(p)
-    results = _rentabilidad_de_todos(db, status, client_kind, date_from, date_to)
+    results = _cartera(db, current_user, status, client_kind, date_from, date_to)
 
     return APIListResponse.ok(items=sorted(results, key=lambda x: -(x.get("gross_margin") or 0)))
 
@@ -118,7 +135,7 @@ def get_project_profitability(
     response: Response = None,
 ):
 
-    project = profitability_service.get_project_with_tasks(db, project_id)
+    project = profitability_service.get_project(db, project_id)
     if not project:
         raise error_http(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
 

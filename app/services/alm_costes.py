@@ -152,20 +152,33 @@ def _tramos(desde: date, hasta: date, puntos: Iterable[Optional[date]]):
     return list(zip(orden, orden[1:], strict=False))
 
 
-def _fin_real(a: ALMAsignacion) -> Optional[date]:
-    """Último día que cuenta (None: abierta)."""
-    return a.ended_on if a.status == "ended" else None
+@dataclass(slots=True)
+class _Asignacion:
+    """Lo que el reparto mira de una asignación que cuenta, leído una vez (`_que_cuentan`).
+
+    PENDIENTE 86 (16-12-2026): el reparto por meses preguntaba cientos de miles de veces a los objetos del ORM y
+    volvía a resolver el cargo de la misma asignación en cada mes."""
+    id: str
+    parent_id: Optional[str]
+    quantity: int
+    mode: Optional[str]
+    desde: date
+    fin: Optional[date]              # último día que cuenta (None: abierta)
+    holder_type: Optional[str]
+    holder_id: Optional[str]
+    cargo: dict
+
+    def vigente(self, dia: date) -> bool:
+        return self.desde <= dia and (self.fin is None or dia <= self.fin)
 
 
-def _cuenta(a: ALMAsignacion) -> bool:
-    return a.status in ("active", "ended") and not (a.status == "ended" and a.ended_on is None)
-
-
-def _vigente(a: ALMAsignacion, dia: date) -> bool:
-    if not _cuenta(a) or dia < a.valid_from:
-        return False
-    fin = _fin_real(a)
-    return fin is None or dia <= fin
+def _que_cuentan(cache: _Cache, recurso) -> list[_Asignacion]:
+    """Las asignaciones activas o terminadas con fecha de una licencia o un activo, en su orden."""
+    return [_Asignacion(id=a.id, parent_id=a.parent_id, quantity=a.quantity or 0, mode=a.mode, desde=a.valid_from,
+                        fin=a.ended_on if a.status == "ended" else None, holder_type=a.holder_type,
+                        holder_id=a.holder_id, cargo=cargo_de(cache, a, recurso))
+            for a in (recurso.assignments or ())
+            if a.status == "active" or (a.status == "ended" and a.ended_on is not None)]
 
 
 # ── Licencias ─────────────────────────────────────────────────────────────────
@@ -226,11 +239,11 @@ def _amortizacion_de_licencia(db: Session, lic: ALMLicense, sin_amortizacion: bo
     return float(lic.purchase_price) / dias_amort, lic.purchase_date + timedelta(days=dias_amort - 1)
 
 
-def _puntos_de_asignaciones(asignaciones: list) -> list:
+def _puntos_de_asignaciones(asignaciones: list[_Asignacion]) -> list:
     """Días en que empieza o deja de contar cada asignación (cortes de tramo)."""
     puntos: list = []
     for a in asignaciones:
-        puntos += [a.valid_from, (_fin_real(a) + UN_DIA) if _fin_real(a) else None]
+        puntos += [a.desde, (a.fin + UN_DIA) if a.fin else None]
     return puntos
 
 
@@ -241,31 +254,31 @@ def _sumar(acumulado: dict, clave, importe: float, dias: int) -> None:
     celda[1] += dias
 
 
-def _repartir_bolsa(bolsa: ALMAsignacion, asignaciones: list, t0: date, parte: float, dias: int,
+def _repartir_bolsa(bolsa: _Asignacion, hijas: list[_Asignacion], t0: date, parte: float, dias: int,
                     acumulado: dict) -> float:
     """Reparte la parte de una bolsa entre sus hijas vigentes, por asientos y hasta
     agotarlos; devuelve lo no repartido, que paga el titular de la bolsa."""
-    hijas = [h for h in asignaciones if h.parent_id == bolsa.id and _vigente(h, t0)]
     usados_bolsa = 0
     for h in hijas:
-        q = min(h.quantity or 0, max(0, (bolsa.quantity or 0) - usados_bolsa))
-        usados_bolsa += q
-        if q and bolsa.quantity:
-            _sumar(acumulado, ("a", h.id), parte * q / bolsa.quantity, dias)
-    return parte * max(0, (bolsa.quantity or 0) - usados_bolsa) / (bolsa.quantity or 1)
+        if h.vigente(t0):
+            q = min(h.quantity, max(0, bolsa.quantity - usados_bolsa))
+            usados_bolsa += q
+            if q and bolsa.quantity:
+                _sumar(acumulado, ("a", h.id), parte * q / bolsa.quantity, dias)
+    return parte * max(0, bolsa.quantity - usados_bolsa) / (bolsa.quantity or 1)
 
 
-def _repartir_tramo_de_licencia(lic: ALMLicense, asignaciones: list, t0: date, dias: int, coste: float,
+def _repartir_tramo_de_licencia(lic: ALMLicense, por_padre: dict, t0: date, dias: int, coste: float,
                                 con_total, acumulado: dict) -> None:
     """El coste de un tramo: por asientos a las asignaciones de primer nivel (y de las
     bolsas a sus hijas); lo no asignado, ocioso de la licencia."""
-    primeras = [a for a in asignaciones if a.parent_id is None and _vigente(a, t0)]
-    usados = sum(a.quantity or 0 for a in primeras)
+    primeras = [a for a in por_padre.get(None, ()) if a.vigente(t0)]
+    usados = sum(a.quantity for a in primeras)
     asientos = float(lic.total_seats) if con_total else float(max(usados, 1))
     for a in primeras:
-        parte = coste * (a.quantity or 0) / asientos
+        parte = coste * a.quantity / asientos
         if a.mode == "pool":
-            parte = _repartir_bolsa(a, asignaciones, t0, parte, dias, acumulado)
+            parte = _repartir_bolsa(a, por_padre.get(a.id, ()), t0, parte, dias, acumulado)
         _sumar(acumulado, ("a", a.id), parte, dias)
     if con_total and usados < asientos:
         _sumar(acumulado, ("idle", lic.id), coste * (asientos - usados) / asientos, dias)
@@ -276,7 +289,7 @@ def _repartir_tramo_de_licencia(lic: ALMLicense, asignaciones: list, t0: date, d
         _sumar(acumulado, ("idle", lic.id), coste, dias)
 
 
-def _emitir_lineas_de_licencia(cache: _Cache, lic: ALMLicense, asignaciones: list, acumulado: dict,
+def _emitir_lineas_de_licencia(cache: _Cache, lic: ALMLicense, asignaciones: list[_Asignacion], acumulado: dict,
                                moneda: str, salida: list) -> None:
     """Una línea por asignación con importe y una de ocioso, si lo hay."""
     por_id = {a.id: a for a in asignaciones}
@@ -293,11 +306,11 @@ def _emitir_lineas_de_licencia(cache: _Cache, lic: ALMLicense, asignaciones: lis
         salida.append(Linea(kind="license", resource_type="license", resource_id=lic.id, resource_name=lic.name,
                             amount=importe, days=dias, currency=moneda, assignment_id=a.id,
                             holder_type=a.holder_type, holder_id=a.holder_id, license_id=lic.id,
-                            contract_id=lic.contract_id, **cargo_de(cache, a, lic)))
+                            contract_id=lic.contract_id, **a.cargo))
 
 
-def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, desde: date, hasta: date,
-                        cuota_anual: float, salida: list, sin_amortizacion: bool = False) -> None:
+def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, asignaciones: list[_Asignacion],
+                        desde: date, hasta: date, cuota_anual: float, salida: list, sin_amortizacion: bool = False) -> None:
     inicio, fin = _ventana_licencia(lic)
     amort_diaria, amort_fin = _amortizacion_de_licencia(db, lic, sin_amortizacion)
     if not cuota_anual and not amort_diaria:
@@ -306,7 +319,9 @@ def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, desde: date
     a1 = min(hasta, fin) if fin else hasta
     if a1 < a0:
         return
-    asignaciones = [a for a in (lic.assignments or []) if _cuenta(a)]
+    por_padre: dict = defaultdict(list)
+    for a in asignaciones:
+        por_padre[a.parent_id].append(a)
     puntos = [inicio, (fin + UN_DIA) if fin else None, (amort_fin + UN_DIA) if amort_fin else None]
     puntos += _puntos_de_asignaciones(asignaciones)
     metrica = lic.metric or LicenseMetric.named_user.value
@@ -318,7 +333,7 @@ def _lineas_de_licencia(db: Session, cache: _Cache, lic: ALMLicense, desde: date
         diaria = cuota_anual / DIAS_DEL_ANO + (amort_diaria if amort_fin and t0 <= amort_fin else 0.0)
         if diaria <= 0:
             continue
-        _repartir_tramo_de_licencia(lic, asignaciones, t0, dias, diaria * dias, con_total, acumulado)
+        _repartir_tramo_de_licencia(lic, por_padre, t0, dias, diaria * dias, con_total, acumulado)
     _emitir_lineas_de_licencia(cache, lic, asignaciones, acumulado, moneda, salida)
 
 
@@ -359,7 +374,7 @@ def _tasas_de_activo(activo: ALMAsset, sin_amortizacion: bool) -> list:
     return tasas
 
 
-def _emitir_lineas_de_activo(cache: _Cache, activo: ALMAsset, asignaciones: list, acumulado: dict,
+def _emitir_lineas_de_activo(cache: _Cache, activo: ALMAsset, asignaciones: list[_Asignacion], acumulado: dict,
                              salida: list) -> None:
     """Una línea por titular con importe; lo que no tuvo nadie, ocioso del activo."""
     por_id = {a.id: a for a in asignaciones}
@@ -375,15 +390,14 @@ def _emitir_lineas_de_activo(cache: _Cache, activo: ALMAsset, asignaciones: list
         a = por_id[ident]
         salida.append(Linea(kind="asset", resource_type="asset", resource_id=activo.id, resource_name=activo.name,
                             amount=importe, days=dias, currency=moneda, assignment_id=a.id,
-                            holder_type=a.holder_type, holder_id=a.holder_id, **cargo_de(cache, a, activo)))
+                            holder_type=a.holder_type, holder_id=a.holder_id, **a.cargo))
 
 
-def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date, salida: list,
-                      sin_amortizacion: bool = False) -> None:
+def _lineas_de_activo(cache: _Cache, activo: ALMAsset, asignaciones: list[_Asignacion], desde: date, hasta: date,
+                      salida: list, sin_amortizacion: bool = False) -> None:
     tasas = _tasas_de_activo(activo, sin_amortizacion)   # (inicio, fin, diaria)
     if not tasas:
         return
-    asignaciones = [a for a in (activo.assignments or []) if _cuenta(a)]
     puntos = []
     for i, f, _ in tasas:
         puntos += [i, (f + UN_DIA) if f else None]
@@ -394,7 +408,7 @@ def _lineas_de_activo(cache: _Cache, activo: ALMAsset, desde: date, hasta: date,
         if diaria <= 0:
             continue
         dias = (t1 - t0).days
-        titular = next((a for a in asignaciones if _vigente(a, t0)), None)
+        titular = next((a for a in asignaciones if a.vigente(t0)), None)
         _sumar(acumulado, titular.id if titular else None, diaria * dias, dias)
     _emitir_lineas_de_activo(cache, activo, asignaciones, acumulado, salida)
 
@@ -408,14 +422,19 @@ class Recursos:
     mismo en cada mes (178 consultas y 3,2 s en la pantalla de rentabilidad). La poda y las opciones son las de
     `lineas`."""
 
-    def __init__(self, db: Session, *, project_ids: Optional[Iterable[str]] = None, solo_importes: bool = False):
+    def __init__(self, db: Session, *, project_ids: Optional[Iterable[str]] = None, solo_importes: bool = False,
+                 solo_cuotas: bool = False):
+        """`solo_cuotas`: para pedir siempre `lineas(sin_amortizacion=True)`; no lee los equipos sin renting."""
         self.db = db
         self.ids = set(project_ids or ())
         self.cache = _Cache(db, solo_importes)
         lics, activos, contratos = self._consultas()
         self.contratos = contratos.all()
         self.licencias = lics.all()
+        if solo_cuotas:
+            activos = activos.filter(ALMAsset.lease_monthly_cost > 0)
         self.activos = activos.all()
+        self._asignaciones: dict[str, list[_Asignacion]] = {}
         self.reparto, self.sobrante = _reparto_de_contratos(self.contratos)
 
     def _consultas(self) -> tuple:
@@ -443,6 +462,11 @@ class Recursos:
             db.query(ALMLicense.contract_id).filter(ALMLicense.id.in_(lics.with_entities(ALMLicense.id))))))
         return lics, activos, contratos
 
+    def _de(self, recurso) -> list[_Asignacion]:
+        if recurso.id not in self._asignaciones:
+            self._asignaciones[recurso.id] = _que_cuentan(self.cache, recurso)
+        return self._asignaciones[recurso.id]
+
     def lineas(self, desde: date, hasta: date, *, incluir_ociosos: bool = True,
                sin_amortizacion: bool = False) -> list[Linea]:
         """Las líneas de coste de [desde, hasta], ambos incluidos, sin volver a leer los recursos."""
@@ -450,10 +474,10 @@ class Recursos:
         if hasta < desde:
             return salida
         for lic in self.licencias:
-            _lineas_de_licencia(self.db, self.cache, lic, desde, hasta, _cuota_anual(self.db, lic, self.reparto),
-                                salida, sin_amortizacion)
+            _lineas_de_licencia(self.db, self.cache, lic, self._de(lic), desde, hasta,
+                                _cuota_anual(self.db, lic, self.reparto), salida, sin_amortizacion)
         for a in self.activos:
-            _lineas_de_activo(self.cache, a, desde, hasta, salida, sin_amortizacion)
+            _lineas_de_activo(self.cache, a, self._de(a), desde, hasta, salida, sin_amortizacion)
         for c in self.contratos:
             if c.id in self.sobrante:
                 _lineas_de_contrato(self.cache, c, self.sobrante[c.id], desde, hasta, salida)
@@ -704,38 +728,55 @@ def _partidas_de_licencias(db: Session, ids: set) -> dict:
             .filter(ALMLicense.id.in_(ids), ALMLicense.partida_presupuesto.isnot(None)).all() if p}
 
 
-def por_mes_y_partida(db: Session, meses: list[str], *, project_id: Optional[str] = None,
-                      cost_center_ids: Optional[list[str]] = None, moneda: Optional[str] = None,
-                      partida_por_defecto: str = "herramientas") -> dict[str, dict[str, float]]:
-    """{mes: {partida: importe}} que se paga por licencias, contratos y renting imputados al ámbito
-    (sin amortizaciones), sin los meses ya facturados con un gasto (ese mes ya es real por el gasto).
+class PorMesYPartida:
+    """Lo que se paga por licencias, contratos y renting (sin amortizaciones), por mes, ámbito y partida.
 
-    PENDIENTE 77: cada licencia cuenta en su `partida_presupuesto` (una suscripción de IA por asiento, en
-    `ia`); el resto, en `partida_por_defecto` (`BUDGET_ALM_LINE_TYPE`). Lo usan el comprometido (meses que
-    quedan) y el real (meses pasados) del presupuesto."""
-    if not meses or (not project_id and not cost_center_ids):
-        return {}
-    moneda = (moneda or _pe.moneda_de_empresa(db)).upper()
-    facturados = meses_facturados(db)
-    fx: dict = {}
-    salida: dict[str, dict[str, float]] = {}
-    recursos = Recursos(db, project_ids=[project_id] if project_id else None)
-    partidas = _partidas_de_licencias(db, {lic.id for lic in recursos.licencias})
-    for mes in meses:
-        d0, d1 = _limites_de_mes(mes)
-        lineas_del_mes = [li for li in recursos.lineas(d0, d1, sin_amortizacion=True)
-                          if project_id or li.cost_center_id in (cost_center_ids or [])]
-        for li in lineas_del_mes:
-            if mes in facturados.get(li.contract_id or "", set()) or mes in facturados.get(li.license_id or "", set()):
-                continue
-            tipo = partidas.get(li.license_id or "", partida_por_defecto)
-            fila = salida.setdefault(mes, {})
-            fila[tipo] = fila.get(tipo, 0.0) + _convertir(db, li.amount, li.currency, moneda, d0, fx)
-    return {m: {t: round(v, 2) for t, v in fila.items() if v} for m, fila in salida.items()}
+    PENDIENTE 86 (16-12-2026): los recursos, las facturas y las líneas de cada mes se leen y calculan UNA vez para
+    todos los ámbitos que se pregunten (`de`); la lista de presupuestos lo repetía entero por cada uno.
 
+    - Sin los meses ya facturados con un gasto: ese mes ya es real por el gasto.
+    - PENDIENTE 77: cada licencia cuenta en su `partida_presupuesto` (una suscripción de IA por asiento, en `ia`);
+      el resto, en `partida_por_defecto` (`BUDGET_ALM_LINE_TYPE`)."""
 
-def comprometido_por_mes(db: Session, meses: list[str], *, project_id: Optional[str] = None,
-                         cost_center_ids: Optional[list[str]] = None, moneda: Optional[str] = None) -> dict[str, float]:
-    """{mes: importe} de `por_mes_y_partida`, sin separar por partida."""
-    por_partida = por_mes_y_partida(db, meses, project_id=project_id, cost_center_ids=cost_center_ids, moneda=moneda)
-    return {m: round(sum(f.values()), 2) for m, f in por_partida.items() if sum(f.values())}
+    def __init__(self, db: Session, project_ids: Optional[Iterable[str]] = None):
+        """Con `project_ids` solo se leen los recursos que pueden imputarles algo (y no vale para centros de coste)."""
+        self.db = db
+        self._recursos = Recursos(db, project_ids=project_ids, solo_cuotas=True)
+        self._facturados = meses_facturados(db)
+        self._partidas = _partidas_de_licencias(db, {lic.id for lic in self._recursos.licencias})
+        self._meses: dict[str, tuple[dict, dict]] = {}
+
+    def _del_mes(self, mes: str) -> tuple[dict, dict]:
+        """({proyecto: [líneas]}, {centro de coste: [líneas]}) de un mes, sin lo ya facturado."""
+        if mes not in self._meses:
+            por_proyecto: dict = defaultdict(list)
+            por_centro: dict = defaultdict(list)
+            for li in self._recursos.lineas(*_limites_de_mes(mes), sin_amortizacion=True):
+                if any(mes in self._facturados.get(k or "", ()) for k in (li.contract_id, li.license_id)):
+                    continue
+                if li.project_id:
+                    por_proyecto[li.project_id].append(li)
+                if li.cost_center_id:
+                    por_centro[li.cost_center_id].append(li)
+            self._meses[mes] = (por_proyecto, por_centro)
+        return self._meses[mes]
+
+    def de(self, meses: list[str], *, project_id: Optional[str] = None, cost_center_ids: Optional[list[str]] = None,
+           moneda: Optional[str] = None, partida_por_defecto: str = "herramientas") -> dict[str, dict[str, float]]:
+        """{mes: {partida: importe}} de un proyecto o de unos centros de coste, en `moneda`."""
+        if not project_id and not cost_center_ids:
+            return {}
+        moneda = (moneda or _pe.moneda_de_empresa(self.db)).upper()
+        fx: dict = {}
+        salida: dict[str, dict[str, float]] = {}
+        for mes in meses:
+            por_proyecto, por_centro = self._del_mes(mes)
+            lineas_ = por_proyecto.get(project_id, ()) if project_id else [
+                li for c in dict.fromkeys(cost_center_ids or ()) for li in por_centro.get(c, ())]
+            fila: dict[str, float] = defaultdict(float)
+            for li in lineas_:
+                fila[self._partidas.get(li.license_id or "", partida_por_defecto)] += _convertir(
+                    self.db, li.amount, li.currency, moneda, _limites_de_mes(mes)[0], fx)
+            if fila:
+                salida[mes] = {t: round(v, 2) for t, v in fila.items() if v}
+        return salida

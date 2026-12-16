@@ -282,7 +282,7 @@ def test_la_narrativa_vuelve_a_hablar_de_margen_oportunidades_y_riesgo(monkeypat
     kpis = bi_storytelling.kpis_del_catalogo(None, ORG_A)
     assert kpis["avg_margin_pct"] == 23.4 and kpis["open_opps"] == 7.0 and kpis["high_risk_projects"] is None
     texto = bi_storytelling._fallback_narrative(kpis, "es", "€")
-    assert "23.4%" in texto and "7 oportunidades abiertas" in texto and "riesgo alto" not in texto
+    assert "23,4%" in texto and "7 oportunidades abiertas" in texto and "riesgo alto" not in texto
     assert "bi_narrative:v5" in (APP / "services/bi_storytelling.py").read_text(encoding="utf-8")
 
 

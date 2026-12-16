@@ -34,6 +34,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
+from app.db.precarga import precargar
 from app.models.alm import ALMAsignacion, ALMLicense
 from app.models.alm_integracion import TIPOS_DE_ELEMENTO, ALMItemDeCatalogo, ALMPeticion
 from app.models.user import User
@@ -372,7 +373,13 @@ def listar(db: Session, *, user_id: Optional[str] = None, estado: Optional[str] 
         q = q.filter((ALMPeticion.beneficiario_id == user_id) | (ALMPeticion.solicitante_id == user_id))
     if estado:
         q = q.filter(ALMPeticion.estado == estado)
-    salida = [serializar(db, p) for p in q.order_by(ALMPeticion.created_at.desc()).all()]
+    filas = q.order_by(ALMPeticion.created_at.desc(), ALMPeticion.id).all()
+    from app.models.service_desk import Ticket
+    en_sesion = (precargar(db, Ticket, (i for p in filas for i in (p.ticket_id, p.compra_ticket_id))),
+                 precargar(db, ALMLicense, (p.license_id for p in filas)),
+                 precargar(db, User, (p.beneficiario_id for p in filas)))
+    salida = [serializar(db, p) for p in filas]
+    del en_sesion
     if db.dirty:
         db.commit()  # `_al_dia` pudo marcar rechazadas
     return salida

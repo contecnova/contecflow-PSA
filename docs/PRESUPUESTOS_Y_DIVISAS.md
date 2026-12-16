@@ -27,6 +27,20 @@ Dos tipos de partida más en `BUDGET_LINE_TYPES` (la migración 320 los añade t
 - Moneda del precio (`budget_lines.moneda`, ISO de 3 letras): en las partidas «unidades × precio» cada mes se
   convierte al tipo de ese mes a la moneda del presupuesto.
 
+### Cómo se calcula el real (PENDIENTE 86, 16-12-2026)
+
+Un solo cálculo, `app/services/presupuestos_real.py`: `RealEnLote(db, presupuestos).real(b)`. La ficha es un lote de uno;
+la lista, el resumen, el cuadro de control y las alertas, un lote por empresa y ejercicio (`por_lotes`). Las cifras no
+cambian.
+
+- Las horas y su coste llegan sumados por proyecto o persona y mes; por día, solo si la persona cobra en otra moneda (cuenta
+  el tipo de ese día).
+- Un presupuesto que empieza a mitad de mes cuenta desde su día: también las horas con las que se reparte el uso de IA sin
+  proyecto.
+- Los selectores (ejercicio, «copiar de», plantilla) usan `GET /budgets/names`: última versión de cada uno, sin cifras.
+- Lista, resumen y cuadro van a la caché del panel (`PANEL_CACHE_TTL_S`). Se rehacen al confirmar un cambio en
+  presupuestos, gastos, facturas, licencias, contratos o tipos de cambio; las horas y el uso de IA, al caducar.
+
 ## 2. Tipos de cambio del BCE
 
 Reutiliza `exchange_rate_service`, `currency_sync` y el trabajo `actualizar-tipos-de-cambio` del worker.

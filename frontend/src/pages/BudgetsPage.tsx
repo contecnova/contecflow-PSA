@@ -49,7 +49,7 @@ export default function BudgetsPage() {
   const estrecho = useMediaQuery('(max-width: 760px)')
   const lista = useQuery({ queryKey: ['presupuestos', 'lista', year, ambito], queryFn: () => presupuestosApi.listar({ year, ambito: ambito || undefined }) })
   const resumen = useQuery({ queryKey: ['presupuestos', 'resumen', year], queryFn: () => presupuestosApi.resumen(year) })
-  const todos = useQuery({ queryKey: ['presupuestos', 'años'], queryFn: () => presupuestosApi.listar({}) })
+  const todos = useQuery({ queryKey: ['presupuestos', 'nombres'], queryFn: () => presupuestosApi.nombres() })
   // Los años que ofrece el selector salen de los datos (y el actual), no de una lista escrita.
   const anios = useMemo(() => Array.from(new Set([anioActual, ...(todos.data ?? []).map(b => b.year)])).sort(), [todos.data, anioActual])
   const moneda = lista.data?.[0]?.currency
@@ -170,7 +170,7 @@ function NuevoPresupuesto({ onClose, onCreado }: { onClose: () => void; onCreado
   const areas = useQuery({ queryKey: ['areas'], queryFn: () => presupuestosApi.areas() })
   const campanas = useQuery({ queryKey: ['presupuestos', 'campanas'], queryFn: () => presupuestosApi.campanas() })
   const plantillas = useQuery({ queryKey: ['presupuestos', 'plantillas'], queryFn: () => presupuestosApi.plantillas() })
-  const existentes = useQuery({ queryKey: ['presupuestos', 'años'], queryFn: () => presupuestosApi.listar({}) })
+  const existentes = useQuery({ queryKey: ['presupuestos', 'nombres'], queryFn: () => presupuestosApi.nombres() })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(v => ({ ...v, [k]: e.target.value }))
   const conTecho = f.ambito === 'area' || f.ambito === 'departamento'
   const crear = async () => {

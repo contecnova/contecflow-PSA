@@ -8,8 +8,9 @@ from __future__ import annotations
 import json
 import re
 from datetime import timedelta
+from functools import cached_property
 from app.core import timeutil
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
@@ -49,15 +50,20 @@ def _peor(severidades) -> Optional[str]:
 class _Ciclos:
     """Memoriza el ciclo de vida (versión exacta o rama) de (producto, versión)."""
 
-    def __init__(self, db, org, avisar_dias: int = 90):
-        self.db, self.org, self.memo = db, org, {}
+    def __init__(self, db, org, avisar_dias: int = 90, versiones: Optional[Iterable] = None):
+        """`versiones`: las de la empresa (`cat.versiones_de`), si quien llama ya las tiene leídas."""
+        self.db, self.org, self.memo, self._leidas = db, org, {}, versiones
         self.hoy = timeutil.today()
         self.limite = self.hoy + timedelta(days=avisar_dias)
+
+    @cached_property
+    def _versiones(self) -> dict:
+        return cat.con_fin_de_vida(cat.versiones_de(self.db, self.org) if self._leidas is None else self._leidas)
 
     def estado(self, product_id: str, version: Optional[str]) -> dict:
         clave = (product_id, version)
         if clave not in self.memo:
-            fila = cat.ciclo_de_vida(self.db, self.org, product_id, version)
+            fila = cat.ciclo_de_vida(self._versiones.get(product_id, []), version)
             estado = None
             if fila is not None:
                 if fila.eol_date and fila.eol_date < self.hoy:
@@ -480,88 +486,140 @@ def impacto(db: Session, org, product_id: Optional[str] = None, instance_id: Opt
     }
 
 
+class _Lectura:
+    """El software de la empresa, cada tabla leída una vez y solo si se pide.
+
+    PENDIENTE 86 (16-12-2026): el cuadro de mando reúne fin de vida, deriva y licencias, y cada uno leía lo mismo."""
+
+    def __init__(self, db: Session, org):
+        self.db, self.org = db, org
+
+    @cached_property
+    def conf(self) -> dict:
+        return ajustes.leer(self.db, self.org)
+
+    @cached_property
+    def productos(self) -> dict[str, SoftwareProduct]:
+        return {p.id: p for p in _q(self.db, SoftwareProduct, self.org)}
+
+    @cached_property
+    def versiones(self) -> dict:
+        return {v.id: v for v in cat.versiones_de(self.db, self.org)}
+
+    @cached_property
+    def instancias(self) -> list[SoftwareInstance]:
+        return _q(self.db, SoftwareInstance, self.org).filter(SoftwareInstance.is_active.is_(True)).all()
+
+    @cached_property
+    def componentes(self) -> list:
+        C = SoftwareComponent
+        return _q(self.db, C, self.org).with_entities(C.id, C.component_product_id, C.component_version,
+                                                      C.parent_version_id, C.license_spdx, C.scope).all()
+
+    @cached_property
+    def cis(self) -> dict[str, ConfigurationItem]:
+        return {c.id: c for c in _q(self.db, ConfigurationItem, self.org).filter(
+            ConfigurationItem.id.in_({i.ci_id for i in self.instancias if i.ci_id} or {""}))}
+
+    def instancia(self, i: SoftwareInstance) -> dict:
+        return cat.serializar_instancia(i, self.productos.get(i.product_id), self.cis.get(i.ci_id))
+
+    def padre(self, c) -> tuple:
+        """(versión, producto) que lleva el componente."""
+        pv = self.versiones.get(c.parent_version_id)
+        return pv, self.productos.get(pv.product_id) if pv else None
+
+
 # ── Fin de vida ──────────────────────────────────────────────────────────────
 
-def fin_de_vida(db: Session, org, dias: Optional[int] = None, solo_produccion: bool = False) -> dict:
-    conf = ajustes.leer(db, org)
-    ciclos = _Ciclos(db, org, int(dias if dias is not None else conf.get("eol_warning_days") or 90))
-    prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
-    instancias, componentes = [], []
-    q = _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True), SoftwareInstance.status != "retired")
-    if solo_produccion:
-        q = q.filter(SoftwareInstance.environment == "prod")
-    lista = q.all()
-    cis = {c.id: c for c in _q(db, ConfigurationItem, org).filter(
-        ConfigurationItem.id.in_({i.ci_id for i in lista if i.ci_id} or {""}))}
-    for i in lista:
-        e = ciclos.estado(i.product_id, i.version)
-        if e["lifecycle"]:
-            instancias.append({**cat.serializar_instancia(i, prods.get(i.product_id), cis.get(i.ci_id)), **e})
-    for c in _q(db, SoftwareComponent, org):
-        e = ciclos.estado(c.component_product_id, c.component_version)
-        if e["lifecycle"]:
-            pv = db.get(SoftwareVersion, c.parent_version_id)
-            pp = prods.get(pv.product_id) if pv else None
-            componentes.append({"component_id": c.id, "name": prods[c.component_product_id].name
-                                if c.component_product_id in prods else None, "version": c.component_version,
-                                "parent_product_id": pp.id if pp else None, "parent_product_name": pp.name if pp else None,
-                                "parent_version": pv.version if pv else None, **e})
+def _con_ciclo(leido: _Lectura, dias: Optional[int] = None, solo_produccion: bool = False) -> tuple[list, list]:
+    """([(instancia, ciclo)], [(componente, ciclo)]) de lo que ya no tiene soporte o lo pierde pronto."""
+    ciclos = _Ciclos(leido.db, leido.org, int(dias if dias is not None else leido.conf.get("eol_warning_days") or 90),
+                     leido.versiones.values())
+    en_uso = (i for i in leido.instancias if i.status != "retired" and (not solo_produccion or i.environment == "prod"))
+    instancias = [(i, ciclos.estado(i.product_id, i.version)) for i in en_uso]
+    componentes = [(c, ciclos.estado(c.component_product_id, c.component_version)) for c in leido.componentes]
+    return [x for x in instancias if x[1]["lifecycle"]], [x for x in componentes if x[1]["lifecycle"]]
+
+
+def _cuenta_de_ciclos(instancias: list, componentes: list) -> dict:
     cuenta = {"eol": 0, "unsupported": 0, "soon": 0}
-    for x in instancias + componentes:
-        cuenta[x["lifecycle"]] += 1
-    return {"instances": instancias, "components": componentes, "summary": cuenta}
+    for _, e in instancias + componentes:
+        cuenta[e["lifecycle"]] += 1
+    return cuenta
+
+
+def fin_de_vida(db: Session, org, dias: Optional[int] = None, solo_produccion: bool = False) -> dict:
+    leido = _Lectura(db, org)
+    instancias, componentes = _con_ciclo(leido, dias, solo_produccion)
+    filas = []
+    for c, e in componentes:
+        pv, pp = leido.padre(c)
+        prod = leido.productos.get(c.component_product_id)
+        filas.append({"component_id": c.id, "name": prod.name if prod else None, "version": c.component_version,
+                      "parent_product_id": pp.id if pp else None, "parent_product_name": pp.name if pp else None,
+                      "parent_version": pv.version if pv else None, **e})
+    return {"instances": [{**leido.instancia(i), **e} for i, e in instancias], "components": filas,
+            "summary": _cuenta_de_ciclos(instancias, componentes)}
 
 
 # ── Deriva y líneas base ─────────────────────────────────────────────────────
 
-def deriva(db: Session, org) -> dict:
-    prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
-    instancias = _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True)).all()
-    cis = {c.id: c for c in _q(db, ConfigurationItem, org).filter(
-        ConfigurationItem.id.in_({i.ci_id for i in instancias if i.ci_id} or {""}))}
-    lineas = {}
-    for b in _q(db, SoftwareBaseline, org).filter(SoftwareBaseline.is_active.is_(True)):
-        lineas.setdefault(b.product_id, []).append(b)
-    con_deriva, incumplen = [], []
-    for i in instancias:
-        base = json.loads(i.baseline_config_json) if i.baseline_config_json else None
-        actual = json.loads(i.config_json) if i.config_json else {}
-        if i.drift_detected_at:
-            con_deriva.append({**cat.serializar_instancia(i, prods.get(i.product_id), cis.get(i.ci_id)),
-                               "changed_keys": cfg.diferencias(base, actual)})
-        for b in lineas.get(i.product_id, []):
-            if b.environment and b.environment != i.environment:
-                continue
-            fallos = cfg.evaluar_linea_base(actual, json.loads(b.rules_json))
+def _incumplimientos(leido: _Lectura) -> list[tuple]:
+    """[(instancia, línea base, fallos)] de las instancias activas que no cumplen una línea base de su producto."""
+    lineas: dict = {}
+    for b in _q(leido.db, SoftwareBaseline, leido.org).filter(SoftwareBaseline.is_active.is_(True)):
+        lineas.setdefault(b.product_id, []).append((b, json.loads(b.rules_json)))
+    salida = []
+    for i in leido.instancias:
+        suyas = [x for x in lineas.get(i.product_id, ()) if not x[0].environment or x[0].environment == i.environment]
+        actual = json.loads(i.config_json) if suyas and i.config_json else {}
+        for b, reglas in suyas:
+            fallos = cfg.evaluar_linea_base(actual, reglas)
             if fallos:
-                incumplen.append({"instance_id": i.id, "instance_name": i.name,
-                                  "product_name": prods[i.product_id].name if i.product_id in prods else None,
-                                  "ci_name": cis[i.ci_id].name if i.ci_id in cis else None,
-                                  "environment": i.environment, "baseline_id": b.id, "baseline_name": b.name,
-                                  "baseline_approved": bool(b.approved_at), "violations": fallos})
-    return {"drift": con_deriva, "violations": incumplen,
-            "summary": {"drift": len(con_deriva), "violations": sum(len(x["violations"]) for x in incumplen),
-                        "instances_with_violations": len(incumplen)}}
+                salida.append((i, b, fallos))
+    return salida
+
+
+def _resumen_de_deriva(leido: _Lectura, incumplen: list[tuple]) -> dict:
+    return {"drift": sum(1 for i in leido.instancias if i.drift_detected_at),
+            "violations": sum(len(fallos) for _, _, fallos in incumplen), "instances_with_violations": len(incumplen)}
+
+
+def deriva(db: Session, org) -> dict:
+    leido = _Lectura(db, org)
+    incumplen = _incumplimientos(leido)
+    con_deriva = [{**leido.instancia(i), "changed_keys": cfg.diferencias(
+        json.loads(i.baseline_config_json) if i.baseline_config_json else None,
+        json.loads(i.config_json) if i.config_json else {})} for i in leido.instancias if i.drift_detected_at]
+    violaciones = []
+    for i, b, fallos in incumplen:
+        prod, ci = leido.productos.get(i.product_id), leido.cis.get(i.ci_id)
+        violaciones.append({"instance_id": i.id, "instance_name": i.name, "product_name": prod.name if prod else None,
+                            "ci_name": ci.name if ci else None, "environment": i.environment, "baseline_id": b.id,
+                            "baseline_name": b.name, "baseline_approved": bool(b.approved_at), "violations": fallos})
+    return {"drift": con_deriva, "violations": violaciones, "summary": _resumen_de_deriva(leido, incumplen)}
 
 
 # ── Licencias ────────────────────────────────────────────────────────────────
 
-def licencias(db: Session, org) -> dict:
-    conf = ajustes.leer(db, org)
-    prods = {p.id: p for p in _q(db, SoftwareProduct, org)}
-    vers = {v.id: v for v in _q(db, SoftwareVersion, org)}
+def licencias(db: Session, org, leido: Optional[_Lectura] = None) -> dict:
+    leido = leido or _Lectura(db, org)
+    conf = leido.conf
     por_familia: dict = {f: 0 for f in lic.FAMILIAS}
     problemas = []
-    for c in _q(db, SoftwareComponent, org):
-        comp = prods.get(c.component_product_id)
-        pv = vers.get(c.parent_version_id)
-        padre = prods.get(pv.product_id) if pv else None
+    evaluadas: dict = {}     # la misma licencia en el mismo software se evalúa una vez
+    for c in leido.componentes:
+        comp = leido.productos.get(c.component_product_id)
+        pv, padre = leido.padre(c)
         licencia = c.license_spdx or (comp.license_spdx if comp else None)
-        familia = lic.familia_de_expresion(licencia)
+        clave = (licencia, padre.id if padre else None)
+        if clave not in evaluadas:
+            evaluadas[clave] = (lic.familia_de_expresion(licencia), lic.evaluar(
+                licencia, padre.distribution if padre else None, padre.origin if padre else None,
+                conf.get("licenses_allowed"), conf.get("licenses_denied"), padre.license_spdx if padre else None))
+        familia, r = evaluadas[clave]
         por_familia[familia] += 1
-        r = lic.evaluar(licencia, padre.distribution if padre else None, padre.origin if padre else None,
-                        conf.get("licenses_allowed"), conf.get("licenses_denied"),
-                        padre.license_spdx if padre else None)
         if r and c.scope not in ("dev", "test"):
             problemas.append({"component_id": c.id, "name": comp.name if comp else None, "version": c.component_version,
                               "license": licencia, **r, "parent_product_id": padre.id if padre else None,
@@ -576,49 +634,52 @@ def licencias(db: Session, org) -> dict:
 
 # ── Cuadro de mando ──────────────────────────────────────────────────────────
 
-def cuadro_de_mando(db: Session, org) -> dict:
+def _hallazgos(db: Session, org, productos: dict) -> dict:
+    """Las cifras de vulnerabilidades del cuadro de mando."""
     from datetime import datetime, timezone
-    ahora = datetime.now(timezone.utc)
     vivos = _q(db, VulnerabilityFinding, org).filter(VulnerabilityFinding.status.in_(VIVOS))
-    por_sev = dict(vivos.with_entities(VulnerabilityFinding.severity, func.count())
-                   .group_by(VulnerabilityFinding.severity).all())
-    por_estado = dict(_q(db, VulnerabilityFinding, org).with_entities(VulnerabilityFinding.status, func.count())
-                      .group_by(VulnerabilityFinding.status).all())
-    fuera = vivos.filter(VulnerabilityFinding.sla_due_at < ahora).count()
-    kev = vivos.join(Vulnerability, Vulnerability.id == VulnerabilityFinding.vulnerability_id).filter(
-        Vulnerability.kev.is_(True)).count()
-    top = (vivos.with_entities(VulnerabilityFinding.product_id, func.count(), func.max(VulnerabilityFinding.priority_score))
-           .group_by(VulnerabilityFinding.product_id)
-           .order_by(func.max(VulnerabilityFinding.priority_score).desc()).limit(10).all())
-    nombres = {p.id: p.name for p in _q(db, SoftwareProduct, org).filter(
-        SoftwareProduct.id.in_([t[0] for t in top] or [""]))}
-    eol = fin_de_vida(db, org)
-    der = deriva(db, org)
-    lic_ = licencias(db, org)
-    sin_dueno = _q(db, SoftwareProduct, org).filter(SoftwareProduct.is_active.is_(True),
-                                                    SoftwareProduct.owner_user_id.is_(None),
-                                                    SoftwareProduct.origin.in_(("purchased", "saas", "in_house"))).count()
+    por_sev: dict = {}
+    por_estado: dict = {}
+    for estado, sev, n in _q(db, VulnerabilityFinding, org).with_entities(
+            VulnerabilityFinding.status, VulnerabilityFinding.severity, func.count()).group_by(
+            VulnerabilityFinding.status, VulnerabilityFinding.severity):
+        por_estado[estado] = por_estado.get(estado, 0) + n
+        if estado in VIVOS:
+            por_sev[sev] = por_sev.get(sev, 0) + n
+    peor = func.max(VulnerabilityFinding.priority_score)
+    top = vivos.with_entities(VulnerabilityFinding.product_id, func.count(), peor).group_by(
+        VulnerabilityFinding.product_id).order_by(peor.desc()).limit(10).all()
+    return {
+        "findings_live": sum(por_sev.values()), "findings_by_severity": por_sev, "findings_by_status": por_estado,
+        "findings_out_of_sla": vivos.filter(VulnerabilityFinding.sla_due_at < datetime.now(timezone.utc)).count(),
+        "findings_kev": vivos.join(Vulnerability, Vulnerability.id == VulnerabilityFinding.vulnerability_id).filter(
+            Vulnerability.kev.is_(True)).count(),
+        "findings_possible": vivos.filter(VulnerabilityFinding.score_detail.like('%"possible": true%')).count(),
+        "top_products": [{"product_id": p, "name": productos[p].name if p in productos else None, "findings": n,
+                          "max_priority": m} for p, n, m in top],
+    }
+
+
+def cuadro_de_mando(db: Session, org) -> dict:
+    leido = _Lectura(db, org)
+    conf = leido.conf
+    instancias, componentes = _con_ciclo(leido)
+    activos = [p for p in leido.productos.values() if p.is_active]
+    aplicaciones = [p for p in activos if p.origin in ("purchased", "saas", "in_house")]
     excepciones = dict(_q(db, VulnerabilityException, org).with_entities(VulnerabilityException.status, func.count())
                        .group_by(VulnerabilityException.status).all())
-    conf = ajustes.leer(db, org)
     return {
-        "products": _q(db, SoftwareProduct, org).filter(SoftwareProduct.is_active.is_(True)).count(),
-        "applications": _q(db, SoftwareProduct, org).filter(SoftwareProduct.is_active.is_(True),
-                                                             SoftwareProduct.origin.in_(("purchased", "saas", "in_house"))).count(),
-        "versions": _q(db, SoftwareVersion, org).count(),
-        "instances": _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True)).count(),
-        "components": _q(db, SoftwareComponent, org).count(),
-        "machines": _q(db, SoftwareInstance, org).filter(SoftwareInstance.is_active.is_(True))
-        .with_entities(func.count(func.distinct(SoftwareInstance.ci_id))).scalar() or 0,
-        "findings_live": sum(por_sev.values()), "findings_by_severity": por_sev, "findings_by_status": por_estado,
-        "findings_out_of_sla": fuera, "findings_kev": kev,
-        "findings_possible": vivos.filter(VulnerabilityFinding.score_detail.like('%"possible": true%')).count(),
+        "products": len(activos), "applications": len(aplicaciones), "versions": len(leido.versiones),
+        "instances": len(leido.instancias), "components": len(leido.componentes),
+        "machines": len({i.ci_id for i in leido.instancias if i.ci_id}),
+        **_hallazgos(db, org, leido.productos),
         "scanners": _escaneos(db, org),
-        "top_products": [{"product_id": t[0], "name": nombres.get(t[0]), "findings": t[1], "max_priority": t[2]}
-                         for t in top],
-        "eol": eol["summary"], "eol_in_production": sum(1 for x in eol["instances"]
-                                                        if x["environment"] == "prod" and x["lifecycle"] in ("eol", "unsupported")),
-        "drift": der["summary"], "licenses": lic_["summary"], "products_without_owner": sin_dueno,
+        "eol": _cuenta_de_ciclos(instancias, componentes),
+        "eol_in_production": sum(1 for i, e in instancias
+                                 if i.environment == "prod" and e["lifecycle"] in ("eol", "unsupported")),
+        "drift": _resumen_de_deriva(leido, _incumplimientos(leido)),
+        "licenses": licencias(db, org, leido)["summary"],
+        "products_without_owner": sum(1 for p in aplicaciones if p.owner_user_id is None),
         "exceptions": excepciones, "last_sync_at": conf.get("last_sync_at"),
         "sources_active": [f for f in ("osv", "nvd", "ghsa", "epss", "kev", "eol") if conf.get(f"{f}_enabled")],
         "last_sync_status": conf.get("last_sync_status"),

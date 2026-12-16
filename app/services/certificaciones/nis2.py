@@ -23,6 +23,7 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.certificaciones import CertComunicacion, CertIncidente, CertPrograma
 from app.services.certificaciones.comun import (
     ahora, auditar, aware, config, elegir, fecha_hora, iso, json_de, nombre_de, org_de, propio, siguiente_codigo,
@@ -65,8 +66,8 @@ def relojes(inc: CertIncidente, cfg, momento: Optional[datetime] = None) -> dict
     return salida
 
 
-def serializar(db: Session, inc: CertIncidente, detalle: bool = False) -> dict:
-    cfg = config(db, inc.organization_id)
+def serializar(db: Session, inc: CertIncidente, detalle: bool = False, cfg=None) -> dict:
+    cfg = cfg or config(db, inc.organization_id)
     ticket = None
     if inc.ticket_id:
         from app.models.service_desk.tickets import Ticket
@@ -93,7 +94,15 @@ def listar(db: Session, usuario, solo_abiertos: bool = False) -> list[dict]:
     q = db.query(CertIncidente).filter(CertIncidente.organization_id == org)
     if solo_abiertos:
         q = q.filter(CertIncidente.estado.notin_(("cerrado", "descartado")))
-    return [serializar(db, i) for i in q.order_by(CertIncidente.detectado_en.desc()).all()]
+    filas = q.order_by(CertIncidente.detectado_en.desc()).all()
+    from app.models.service_desk.tickets import Ticket
+    from app.models.user import User
+    en_sesion = (precargar(db, Ticket, (i.ticket_id for i in filas)),
+                 precargar(db, User, (i.responsable_id for i in filas)))
+    cfg = config(db, org)
+    salida = [serializar(db, i, cfg=cfg) for i in filas]
+    del en_sesion
+    return salida
 
 
 def _ticket(db: Session, org: str, ref: Optional[str]):

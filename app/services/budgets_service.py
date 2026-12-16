@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.mfa import Budget, BudgetLine
 from app.services import presupuestos_preparar as prep
+from app.services.presupuestos_real import RealEnLote, por_lotes
 from app.services.presupuestos_preparar import meses_del_periodo, repartir_por_igual  # noqa: F401  (viven alli: rompe el ciclo)
 from app.services.audit import audit_log
 from app.core.errores import ErrorDeDominio
@@ -111,64 +112,8 @@ def _plan_mensual(b: Budget, sentido: str = "gasto") -> dict[str, dict[str, floa
 
 
 def _usuarios_del_ambito(db: Session, b: Budget) -> Optional[list[str]]:
-    from app.models.user import User
-    if b.ambito == "departamento":
-        departamentos = [b.department] if b.department else []
-    elif b.ambito == "area":
-        from app.models.settings import Department
-        if b.area_id:
-            departamentos = [n for (n,) in db.query(Department.name).filter(Department.area_id == b.area_id).all()]
-        else:   # presupuestos de área anteriores a las áreas de verdad
-            departamentos = [d.strip() for d in (b.area or "").split(",") if d.strip()]
-    else:
-        return None
-    if not departamentos:
-        return []
-    return [uid for (uid,) in db.query(User.id).filter(User.department.in_(departamentos)).all()]
-
-
-def _primer_dia_tras(fin: date) -> date:
-    """El día 1 del mes siguiente al de ``fin`` (límite exclusivo del periodo)."""
-    return date(fin.year + (fin.month == 12), 1 if fin.month == 12 else fin.month + 1, 1)
-
-
-def _imputaciones_del_ambito(db: Session, desde: date, hasta: date, proyecto: Optional[str],
-                            usuarios: Optional[list]) -> tuple[list, dict, dict]:
-    """``(imputaciones, {uid: tarifa}, {uid: moneda})`` del periodo: las del proyecto o
-    las de las personas del ámbito.
-
-    M1 (auditoría 22-11-2026): solo imputaciones activas; tarifa y moneda de
-    las personas que imputaron, en UNA consulta (antes la tabla de personas
-    entera, dos veces); y sin el `hasattr(User, "currency")` que, si la columna
-    cambiaba de nombre, dejaba de convertir en silencio."""
-    from app.models.imputation import Imputation
-    from app.models.user import User
-    q = db.query(Imputation).filter(Imputation.date >= desde, Imputation.date < hasta,
-                                    Imputation.is_active.is_(True))
-    q = q.filter(Imputation.project_id == proyecto) if proyecto else q.filter(Imputation.user_id.in_(usuarios or [""]))
-    imputaciones = q.all()
-    uids = {i.user_id for i in imputaciones if i.user_id}
-    personas = ({uid: (tarifa, cur) for uid, tarifa, cur in db.query(User.id, User.hourly_rate, User.currency)
-                 .filter(User.id.in_(uids)).all()} if uids else {})
-    return imputaciones, {uid: v[0] for uid, v in personas.items()}, {uid: v[1] for uid, v in personas.items()}
-
-
-def _sumar_personal(imputaciones: list, tarifas: dict, moneda_de: dict, tipo: str, sumar, convertir) -> None:
-    """Coste de cada imputación (el suyo o horas × tarifa) en el tipo de personal."""
-    for i in imputaciones:
-        coste = (float(i.cost_amount) if i.cost_amount is not None
-                 else float(i.hours or 0) * float(i.hourly_rate_snapshot or tarifas.get(i.user_id) or 0))
-        sumar(i.date, tipo, convertir(coste, moneda_de.get(i.user_id), i.date))
-
-
-def _mapa_de_categorias(db: Session, organization_id) -> dict:
-    """``BUDGET_EXPENSE_TYPE_MAP``: ``{categoría de gasto: tipo de partida}``."""
-    mapa = {}
-    for par in _csv(db, "BUDGET_EXPENSE_TYPE_MAP", organization_id):
-        if ":" in par:
-            k, v = par.split(":", 1)
-            mapa[k.strip()] = v.strip()
-    return mapa
+    """Las personas del departamento o área; None en un presupuesto de proyecto."""
+    return RealEnLote(db, [b]).usuarios(b)
 
 
 def _gastos_del_ambito(db: Session, desde: date, hasta: date, proyecto: Optional[str],
@@ -188,103 +133,9 @@ def _gastos_del_ambito(db: Session, desde: date, hasta: date, proyecto: Optional
                                                   Expense.id.in_(por_reparto))).all(), proyecto)
 
 
-def _sumar_subcontrata(db: Session, b: Budget, proyecto: str, desde: date, hasta: date, sumar, convertir) -> None:
-    """El coste de las horas de subcontrata en el proyecto, en el tipo de la categoría «subcontract»."""
-    from app.models.enterprise import Subcontractor, SubcontractorTimeLog
-    from app.services.presupuestos_seguir import tipo_de_gasto
-    tipo_sub = tipo_de_gasto(db, b.organization_id, "subcontract")
-    for log, cur in db.query(SubcontractorTimeLog, Subcontractor.currency).join(
-            Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(
-            SubcontractorTimeLog.project_id == proyecto, SubcontractorTimeLog.is_active.isnot(False),
-            SubcontractorTimeLog.cost_amount.isnot(None),
-            SubcontractorTimeLog.log_date >= desde, SubcontractorTimeLog.log_date < hasta).all():
-        sumar(log.log_date, tipo_sub, convertir(log.cost_amount, cur, log.log_date))
-
-
-def _sumar_ia_y_herramientas(db: Session, b: Budget, proyecto, usuarios, desde: date, hasta: date, real: dict,
-                             sumar, convertir, tipos_validos: set) -> None:
-    """PENDIENTE 77: el uso de IA del ámbito y lo pagado por ALM en los meses pasados (`presupuestos_ia`)."""
-    from app.services import presupuestos_ia as ia
-    from app.services.presupuestos_seguir import _centros_de_coste
-
-    def sumar_mes(mes, tipo, importe):
-        real.setdefault(mes, {})
-        real[mes][tipo] = real[mes].get(tipo, 0.0) + float(importe)
-
-    ia.sumar_real(db, b, proyecto, usuarios, desde, hasta, sumar, convertir, tipos_validos)
-    centros = [] if proyecto else _centros_de_coste(db, b)
-    ia.sumar_alm_pasado(db, b, proyecto, centros, meses_del_periodo(b.periodo_desde, b.periodo_hasta),
-                        sumar_mes, tipos_validos)
-
-
-def _real_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
-    """{mes: {tipo: importe}} calculado de imputaciones y gastos del ámbito."""
-    if not (b.periodo_desde and b.periodo_hasta):
-        return {}
-    proyecto = b.project_id if b.ambito in ("proyecto", "proyecto_previsto") else None
-    usuarios = _usuarios_del_ambito(db, b)
-    if b.ambito in ("proyecto", "proyecto_previsto") and not proyecto:
-        return {}       # un proyecto previsto sin vincular no tiene real todavía
-    desde = b.periodo_desde
-    hasta = _primer_dia_tras(b.periodo_hasta)
-    real: dict[str, dict[str, float]] = {}
-
-    # Revisión 2026-11: cada importe en la moneda del presupuesto, con el tipo de su fecha
-    # (la del usuario para las horas, la del gasto, la de la subcontrata), como la rentabilidad.
-    from app.services.profitability_service import get_fx_rate
-    from app.services.settings_service.por_empresa import moneda_de_empresa
-    moneda = (b.currency or moneda_de_empresa(db, registro=b)).upper()
-    cache: dict = {}
-
-    def convertir(importe, de, fecha) -> float:
-        de = (de or moneda).upper()
-        return float(importe) * (get_fx_rate(db, de, moneda, fecha, _cache=cache) if de != moneda else 1.0)
-
-    def sumar(fecha, tipo, importe):
-        mes = f"{fecha.year}-{fecha.month:02d}"
-        real.setdefault(mes, {})
-        # M1: se acumula sin redondear y se redondea una vez al final (antes,
-        # un redondeo por partida que se iba sumando).
-        real[mes][tipo] = real[mes].get(tipo, 0.0) + float(importe)
-
-    # Personal: imputaciones.
-    imputaciones, tarifas, moneda_de = _imputaciones_del_ambito(db, desde, hasta, proyecto, usuarios)
-    tipos_validos = set(tipos(db, b.organization_id))
-    if "personal" in tipos_validos:
-        _sumar_personal(imputaciones, tarifas, moneda_de, "personal", sumar, convertir)
-    # El resto: gastos por su categoría.
-    mapa = _mapa_de_categorias(db, b.organization_id)
-    for g, importe in _gastos_del_ambito(db, desde, hasta, proyecto, usuarios):
-        cat = str(getattr(g.category, "value", g.category))
-        tipo = mapa.get(cat) if mapa.get(cat) in tipos_validos else ("otros" if "otros" in tipos_validos else cat)
-        sumar(g.expense_date, tipo, convertir(importe, g.currency, g.expense_date))
-    if proyecto:
-        _sumar_subcontrata(db, b, proyecto, desde, hasta, sumar, convertir)
-    _sumar_ia_y_herramientas(db, b, proyecto, usuarios, desde, hasta, real, sumar, convertir, tipos_validos)
-    # Pedidos facturados: real en el mes de su factura. Y un mes cerrado vale lo que se congeló.
-    from app.services.presupuestos_seguir import cierres, real_de_pedidos
-    for mes, por_tipo in real_de_pedidos(db, b).items():
-        for tipo, importe in por_tipo.items():
-            real.setdefault(mes, {})
-            real[mes][tipo] = round(real[mes].get(tipo, 0.0) + importe, 2)
-    real = {mes: {t: round(v, 2) for t, v in por_tipo.items()} for mes, por_tipo in real.items()}
-    real.update(cierres(db, b))
-    return real
-
-
-def _real_ingresos(db: Session, b: Budget) -> dict[str, float]:
-    """{mes: ingreso} de las facturas emitidas del proyecto (base imponible, sin anuladas ni borradores)."""
-    from app.models.billing_reports import Invoice, InvoiceStatus
-    if b.ambito not in ("proyecto", "proyecto_previsto") or not b.project_id or not b.periodo_desde:
-        return {}
-    hasta = _primer_dia_tras(b.periodo_hasta)
-    salida: dict[str, float] = {}
-    for f in db.query(Invoice).filter(Invoice.project_id == b.project_id,
-                                      Invoice.status.in_([InvoiceStatus.sent, InvoiceStatus.paid, InvoiceStatus.overdue]),
-                                      Invoice.issue_date >= b.periodo_desde, Invoice.issue_date < hasta).all():
-        mes = f"{f.issue_date.year}-{f.issue_date.month:02d}"
-        salida[mes] = round(salida.get(mes, 0.0) + float(f.subtotal or 0), 2)
-    return salida
+def _real_mensual(db: Session, b: Budget, lote: Optional[RealEnLote] = None) -> dict[str, dict[str, float]]:
+    """{mes: {tipo: importe}} del ámbito (`presupuestos_real`). Para varios, un `lote` con todos."""
+    return (lote or RealEnLote(db, [b])).real(b)
 
 
 def _por_tipo(db: Session, b: Budget, plan: dict, real: dict, prev: dict) -> list[dict]:
@@ -307,21 +158,20 @@ def _por_tipo(db: Session, b: Budget, plan: dict, real: dict, prev: dict) -> lis
     return salida
 
 
-def informe(db: Session, b: Budget, con_desglose: bool = False) -> dict:
+def informe(db: Session, b: Budget, con_desglose: bool = False, lote: Optional[RealEnLote] = None) -> dict:
     """Plan contra real por mes y por tipo, desviación y previsión al cierre; ingresos y margen.
-    `con_desglose`: además, el detalle de IA y herramientas (solo la ficha)."""
-    plan, real = _plan_mensual(b), _real_mensual(db, b)
+    `con_desglose`: además, el detalle de IA y herramientas (solo la ficha). `lote`: lo leído ya para varios."""
+    lote = lote or RealEnLote(db, [b])
+    plan, real = _plan_mensual(b), _real_mensual(db, b, lote)
     plan_ing = {m: round(sum(t.values()), 2) for m, t in _plan_mensual(b, "ingreso").items()}
-    real_ing = _real_ingresos(db, b)
+    real_ing = lote.ingresos(b)
     amort = prep.amortizacion(b)
     meses = meses_del_periodo(b.periodo_desde, b.periodo_hasta) if b.periodo_desde and b.periodo_hasta else []
     actual = _mes_actual()
     # Una sola previsión al cierre, la del seguimiento: real de lo pasado o cerrado, el mes en
     # curso por lo menos lo previsto, y el resto según el método de reprevisión de cada tipo.
-    from app.models.mfa import BudgetClose
-    from app.services.presupuestos_seguir import metodos_por_defecto, origen, prevision_por_mes
-    cerrados = {c for (c,) in db.query(BudgetClose.mes).filter(BudgetClose.origen_id == origen(b)).all()} if b.id else set()
-    prev = prevision_por_mes(b, meses, plan, real, cerrados, metodos_por_defecto(db, b.organization_id))
+    from app.services.presupuestos_seguir import metodos_por_defecto, prevision_por_mes
+    prev = prevision_por_mes(b, meses, plan, real, set(lote.cierres(b)), metodos_por_defecto(db, b.organization_id))
     prevision = sum(sum(v.values()) for v in prev.values())
     filas = []
     for m in meses:
@@ -350,29 +200,37 @@ def informe(db: Session, b: Budget, con_desglose: bool = False) -> dict:
     return salida
 
 
-def _nombres(b: Budget) -> dict:
-    """Los nombres que enseña la pantalla: área, presupuesto padre, responsable y campaña."""
-    from sqlalchemy.orm import object_session
+def _por_id(db: Session, columna, clave, ids) -> dict:
+    """{id: nombre} de unas fichas, en una consulta (ninguna si no hay)."""
+    ids = {i for i in ids if i}
+    return dict(db.query(clave, columna).filter(clave.in_(ids)).all()) if ids else {}
 
+
+def _nombres(db: Session, presupuestos: list[Budget]) -> dict[str, dict]:
+    """{presupuesto: los nombres que enseña la pantalla}: proyecto, área, presupuesto padre, responsable y campaña."""
     from app.models.mfa import BudgetCampaign
+    from app.models.project import Project
     from app.models.settings import Area
     from app.models.user import User
-    db = object_session(b)
-    if db is None:
-        return {}
-    padre = prep._ultima(db, b.padre_id) if b.padre_id else None
-    return {
-        "area_name": db.query(Area.name).filter(Area.id == b.area_id).scalar() if b.area_id else None,
-        "padre_name": padre.name if padre else None, "padre_ambito": padre.ambito if padre else None,
-        "padre_ficha_id": padre.id if padre else None,
-        "responsable_name": db.query(User.full_name).filter(User.id == b.responsable_id).scalar() if b.responsable_id else None,
-        "campana_name": db.query(BudgetCampaign.nombre).filter(BudgetCampaign.id == b.campana_id).scalar() if b.campana_id else None,
-    }
+    proyectos = _por_id(db, Project.name, Project.id, [b.project_id for b in presupuestos])
+    areas = _por_id(db, Area.name, Area.id, [b.area_id for b in presupuestos])
+    personas = _por_id(db, User.full_name, User.id, [b.responsable_id for b in presupuestos])
+    campanas = _por_id(db, BudgetCampaign.nombre, BudgetCampaign.id, [b.campana_id for b in presupuestos])
+    padres = prep.ultimas(db, [b.padre_id for b in presupuestos])
+    salida = {}
+    for b in presupuestos:
+        padre = padres.get(b.padre_id)
+        salida[b.id] = {
+            "project_name": proyectos.get(b.project_id), "area_name": areas.get(b.area_id),
+            "padre_name": padre.name if padre else None, "padre_ambito": padre.ambito if padre else None,
+            "padre_ficha_id": padre.id if padre else None,
+            "responsable_name": personas.get(b.responsable_id), "campana_name": campanas.get(b.campana_id)}
+    return salida
 
 
-def _cabecera(b: Budget) -> dict:
+def _cabecera(b: Budget, nombres: dict) -> dict:
     return {"id": b.id, "name": b.name, "year": b.year, "ambito": b.ambito, "department": b.department,
-            "area": b.area, "project_id": b.project_id, "project_name": b.project.name if b.project else None,
+            "area": b.area, "project_id": b.project_id,
             "cliente_id": b.cliente_id, "tipo_proyecto": b.tipo_proyecto,
             "periodo_desde": b.periodo_desde.isoformat() if b.periodo_desde else None,
             "periodo_hasta": b.periodo_hasta.isoformat() if b.periodo_hasta else None,
@@ -381,7 +239,7 @@ def _cabecera(b: Budget) -> dict:
             "approved_at": b.approved_at.isoformat() if b.approved_at else None,
             "area_id": b.area_id, "padre_id": b.padre_id, "techo": b.techo, "responsable_id": b.responsable_id,
             "campana_id": b.campana_id, "escenario": b.escenario, "supuestos": prep.supuestos(b),
-            "total_plan": prep.total_de_gasto(b), "total_ingreso": prep.total_de_ingreso(b), **_nombres(b)}
+            "total_plan": prep.total_de_gasto(b), "total_ingreso": prep.total_de_ingreso(b), **nombres}
 
 
 def detalle(db: Session, u, budget_id: str) -> dict:
@@ -390,7 +248,7 @@ def detalle(db: Session, u, budget_id: str) -> dict:
     versiones = (db.query(Budget).filter(Budget.origen_id == (b.origen_id or b.id))
                  .order_by(Budget.version).all())
     hijos = prep.hijos(db, b)
-    return {**_cabecera(b), "lineas": [_linea_dict(l) for l in b.lines], "informe": informe(db, b, con_desglose=True),
+    return {**_cabecera(b, _nombres(db, [b])[b.id]), "lineas": [_linea_dict(l) for l in b.lines], "informe": informe(db, b, con_desglose=True),
             "versiones": [{"id": v.id, "version": v.version, "estado": v.estado,
                            "total_plan": prep.total_de_gasto(v)} for v in versiones],
             "hijos": [{"id": h.id, "name": h.name, "ambito": h.ambito, "estado": h.estado, "version": h.version,
@@ -416,13 +274,16 @@ def _seguir(db: Session, u, b: Budget) -> dict:
             "puedo_gestionar": puede_gestionar(db, u), "puedo_decidir_traspasos": puede_aprobar(db, u)}
 
 
-def _vigentes(db: Session, year=None, ambito=None, *, aprobada_primero: bool = False) -> list[Budget]:
+def _vigentes(db: Session, year=None, ambito=None, *, proyecto: Optional[str] = None,
+              aprobada_primero: bool = False) -> list[Budget]:
     """Una versión por presupuesto: la última, o —para los totales— la aprobada si la hay."""
     q = db.query(Budget).options(joinedload(Budget.lines))
     if year:
         q = q.filter(Budget.year == year)
     if ambito:
         q = q.filter(Budget.ambito == ambito)
+    if proyecto:
+        q = q.filter(Budget.project_id == proyecto)
     elegidos: dict[str, Budget] = {}
     for b in q.all():
         clave = b.origen_id or b.id
@@ -437,39 +298,54 @@ def _vigentes(db: Session, year=None, ambito=None, *, aprobada_primero: bool = F
     return list(elegidos.values())
 
 
+def _con_informe(db: Session, presupuestos: list[Budget]) -> list[tuple[Budget, dict]]:
+    """Cada presupuesto con su informe, leyendo una vez lo de todos (PENDIENTE 86)."""
+    return [(b, informe(db, b, lote=lote)) for b, lote in por_lotes(db, presupuestos)]
+
+
+def _de_la_lista(db: Session, filas: list[tuple[Budget, dict]]) -> list[dict]:
+    nombres = _nombres(db, [b for b, _ in filas])
+    return [{**_cabecera(b, nombres[b.id]), "total_real": inf["total_real"], "plan_hasta_hoy": inf["plan_hasta_hoy"],
+             "desviacion_hasta_hoy": inf["desviacion_hasta_hoy"], "prevision_cierre": inf["prevision_cierre"]}
+            for b, inf in filas]
+
+
 def listar(db: Session, u, *, year: Optional[int] = None, ambito: Optional[str] = None,
-           estado: Optional[str] = None, aprobada_primero: bool = False) -> list[dict]:
+           estado: Optional[str] = None, proyecto: Optional[str] = None, aprobada_primero: bool = False) -> list[dict]:
     """La última versión de cada presupuesto, con su plan, su real y la desviación."""
-    ultimos = {b.id: b for b in _vigentes(db, year, ambito, aprobada_primero=aprobada_primero)}
-    salida = []
-    for b in sorted(ultimos.values(), key=lambda x: (-(x.year or 0), x.name)):
-        if estado and b.estado != estado:
-            continue
-        inf = informe(db, b)
-        salida.append({**_cabecera(b), "total_real": inf["total_real"], "plan_hasta_hoy": inf["plan_hasta_hoy"],
-                       "desviacion_hasta_hoy": inf["desviacion_hasta_hoy"], "prevision_cierre": inf["prevision_cierre"]})
-    return salida
+    vigentes = [b for b in _vigentes(db, year, ambito, proyecto=proyecto, aprobada_primero=aprobada_primero)
+                if not estado or b.estado == estado]
+    filas = sorted(_con_informe(db, vigentes), key=lambda x: (-(x[0].year or 0), x[0].name))
+    return _de_la_lista(db, filas)
+
+
+def nombres_de_vigentes(db: Session) -> list[dict]:
+    """La última versión de cada presupuesto, de todos los ejercicios y sin cifras: para elegir uno o saber qué años
+    hay (PENDIENTE 86: los selectores calculaban el real de los 10 años)."""
+    campos = (Budget.id, Budget.name, Budget.year, Budget.ambito, Budget.estado, Budget.version)
+    ultimas = {f.origen_id or f.id: f for f in db.query(*campos, Budget.origen_id).order_by(Budget.version)}
+    return [{c.key: getattr(f, c.key) for c in campos}
+            for f in sorted(ultimas.values(), key=lambda f: (-(f.year or 0), f.name))]
 
 
 def resumen(db: Session, u, year: Optional[int] = None) -> dict:
     """Totales del ejercicio sobre la última versión aprobada (o la vigente si ninguna lo está)."""
     yr = year or timeutil.today().year
-    lista = listar(db, u, year=yr, aprobada_primero=True)
+    filas = _con_informe(db, _vigentes(db, yr, aprobada_primero=True))
     por_mes: dict[str, dict] = {}
-    for item in lista:
-        for f in informe(db, _cargar(db, item["id"]))["meses"]:
+    for _, inf in filas:
+        for f in inf["meses"]:
             if not f["mes"].startswith(str(yr)):
                 continue
             d = por_mes.setdefault(f["mes"], {"mes": f["mes"], "plan": 0.0, "real": 0.0})
             d["plan"] = round(d["plan"] + f["plan"], 2)
             d["real"] = round(d["real"] + f["real"], 2)
-    return {"year": yr, "presupuestos": len(lista),
-            "aprobados": sum(1 for x in lista if x["estado"] == "aprobado"),
-            "total_plan": round(sum(x["total_plan"] for x in lista), 2),
-            "total_real": round(sum(x["total_real"] for x in lista), 2),
-            "plan_hasta_hoy": round(sum(x["plan_hasta_hoy"] for x in lista), 2),
-            "prevision_cierre": round(sum(x["prevision_cierre"] for x in lista), 2),
-            "por_mes": [por_mes[m] for m in sorted(por_mes)]}
+    total = lambda campo: round(sum(inf[campo] for _, inf in filas), 2)  # noqa: E731
+    return {"year": yr, "presupuestos": len(filas),
+            "aprobados": sum(1 for b, _ in filas if b.estado == "aprobado"),
+            "total_plan": round(sum(prep.total_de_gasto(b) for b, _ in filas), 2),
+            "total_real": total("total_real"), "plan_hasta_hoy": total("plan_hasta_hoy"),
+            "prevision_cierre": total("prevision_cierre"), "por_mes": [por_mes[m] for m in sorted(por_mes)]}
 
 
 # ── Alta y cabecera ───────────────────────────────────────────────────────────

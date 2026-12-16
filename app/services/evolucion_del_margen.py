@@ -30,7 +30,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.codigos_de_error import error
 from app.core.periodo import FORMATO_CLAVE, MES, Periodo
@@ -43,7 +43,8 @@ _CAMPOS = ("revenue", "total_cost", "hours")
 def _proyectos(db: Session, org_id, proyecto_id: Optional[str], cliente_id: Optional[str]) -> list:
     from app.models.clients import Client
     from app.models.project import Project
-    q = db.query(Project).filter(Project.is_active.is_(True))
+    # Sin las fases, que el modelo carga con cada proyecto: aquí no se miran.
+    q = db.query(Project).options(lazyload(Project.phases)).filter(Project.is_active.is_(True))
     if org_id is not None:
         q = q.filter(Project.organization_id == str(org_id))
     if proyecto_id:
@@ -79,19 +80,26 @@ def _por_proyecto_y_tramo(db: Session, p: Periodo, proyectos: list) -> tuple[dic
     (``margen_de_proyectos.cifras_por_tramo``), el mismo de rentabilidad, el
     panel, el EVM y el BI, repartido por tramo. Antes era una copia propia.
     """
-    from app.services.margen_de_proyectos import COSTES, cifras_por_tramo
+    from app.services.margen_de_proyectos import cifras_por_tramo
     crudo, activos, _ = cifras_por_tramo(
         db, proyectos, p.fecha_desde, p.fecha_hasta,
         clave=lambda f: p.clave(f) if p.contiene(f) else None, tramos=_tramos(p),
         por_meses=p.granularidad == MES)
-    datos: dict = defaultdict(lambda: defaultdict(lambda: dict.fromkeys(_CAMPOS, 0.0)))
-    for pid, tramos in crudo.items():
-        for k, d in tramos.items():
-            if k is None:
-                continue
-            datos[pid][k] = {"revenue": d["revenue"], "hours": d["hours"],
-                             "total_cost": sum(d[c] for c in COSTES)}
+    datos = {pid: {k: _resumir(d) for k, d in tramos.items() if k is not None} for pid, tramos in crudo.items()}
     return datos, {k: v for k, v in activos.items() if k is not None}
+
+
+def _resumir(d: dict) -> dict:
+    from app.services.margen_de_proyectos import COSTES
+    return {"revenue": d["revenue"], "hours": d["hours"], "total_cost": sum(d[c] for c in COSTES)}
+
+
+def _por_proyecto(db: Session, p: Periodo, proyectos: list) -> dict:
+    """``{project_id: {revenue, total_cost, hours}}`` del periodo entero: lo mismo que sumar los tramos de la serie
+    (licencias y equipos se convierten en cada tramo), sin repartir por días lo demás."""
+    from app.services.margen_de_proyectos import CAMPOS, cifras_por_tramo
+    crudo, _, _ = cifras_por_tramo(db, proyectos, p.fecha_desde, p.fecha_hasta, tramos=_tramos(p))
+    return {pid: _resumir({c: sum(d[c] for d in tramos.values()) for c in CAMPOS}) for pid, tramos in crudo.items()}
 
 
 def _cerrar(d: dict) -> dict:
@@ -132,13 +140,11 @@ def desglose(db: Session, org_id, p: Periodo, por: str = "proyecto", *, limite: 
     if por not in POR:
         raise ErrorConCodigo("valor_no_valido", detail=f"desglose no admitido: {por!r}", valor=por)
     proyectos = _proyectos(db, org_id, proyecto_id, cliente_id)
-    datos, _ = _por_proyecto_y_tramo(db, p, proyectos)
+    datos = _por_proyecto(db, p, proyectos)
     totales: dict = {}
     for pr in proyectos:
         t = dict.fromkeys(_CAMPOS, 0.0)
-        for d in datos.get(pr.id, {}).values():
-            for c in _CAMPOS:
-                t[c] += d[c]
+        t.update(datos.get(pr.id, {}))
         if not any(t.values()):
             continue
         if por == "proyecto":

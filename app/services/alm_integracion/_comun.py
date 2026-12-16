@@ -131,16 +131,17 @@ def enlazar_ticket(db: Session, ticket_id: Optional[str], tipo: str, recurso_id:
 
 def tickets_del_recurso(db: Session, tipo: str, recurso_id: str, solo_abiertos: bool = False) -> list[dict]:
     """El otro sentido del enlace: los tickets de un activo o licencia."""
+    return tickets_de_recursos(db, tipo, [recurso_id], solo_abiertos)[recurso_id]
+
+
+def tickets_de_recursos(db: Session, tipo: str, recursos: list[str], solo_abiertos: bool = False) -> dict[str, list]:
+    """{recurso: sus tickets, del más nuevo al más antiguo} de varios activos o licencias, en una consulta."""
     from app.models.service_desk import Ticket
-    from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
-    q = db.query(Ticket).filter(Ticket.linked_resource_type == tipo, Ticket.linked_resource_id == recurso_id)
-    filas = q.order_by(Ticket.created_at.desc()).all()
-    salida = []
-    for t in filas:
-        estado = getattr(t.status, "value", t.status)
-        if solo_abiertos and estado in ESTADOS_DE_TICKET_CERRADOS:
-            continue
-        salida.append(serializar_ticket(t))
+    salida: dict[str, list] = {r: [] for r in recursos}
+    for t in db.query(Ticket).filter(Ticket.linked_resource_type == tipo, Ticket.linked_resource_id.in_(recursos)
+                                     ).order_by(Ticket.created_at.desc()).all() if recursos else ():
+        if not (solo_abiertos and ticket_cerrado(t)):
+            salida[t.linked_resource_id].append(serializar_ticket(t))
     return salida
 
 
@@ -223,9 +224,15 @@ def acta_de(db: Session, acta_id: Optional[str]):
 
 def ultima_acta(db: Session, asignacion_id: str, tipo: str):
     """El acta (``delivery`` | ``return``) más reciente de una asignación."""
+    return ultimas_actas(db, [asignacion_id], tipo).get(asignacion_id)
+
+
+def ultimas_actas(db: Session, asignaciones_ids: list[str], tipo: str) -> dict:
+    """{asignación: su acta más reciente de ese tipo}, en una consulta."""
     from app.models.alm import ALMActa
-    return (db.query(ALMActa).filter(ALMActa.assignment_id == asignacion_id, ALMActa.kind == tipo)
-            .order_by(ALMActa.created_at.desc()).first())
+    filas = db.query(ALMActa).filter(ALMActa.assignment_id.in_(asignaciones_ids), ALMActa.kind == tipo).order_by(
+        ALMActa.created_at).all() if asignaciones_ids else ()
+    return {a.assignment_id: a for a in filas}
 
 
 def serializar_acta(a) -> Optional[dict]:

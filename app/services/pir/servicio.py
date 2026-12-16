@@ -498,10 +498,18 @@ def mias_pendientes(db: Session, usuario) -> list[dict]:
     return [serializar(db, p) for p in filas]
 
 
-def resumen_de_cambio(db: Session, change_id: str) -> dict:
-    """Para la ficha del cambio y la compatibilidad con `pir_notes`/`pir_success`/`pir_date` (migración 206)."""
-    filas = db.query(PirRevision).filter(PirRevision.change_id == change_id, PirRevision.estado != "descartado") \
-        .order_by(PirRevision.created_at.desc()).all()
+def resumenes_de_cambios(db: Session, cambios_ids: list[str]) -> dict[str, dict]:
+    """{id del cambio: resumen de su PIR} para la lista y la ficha, y la compatibilidad con `pir_notes`/
+    `pir_success`/`pir_date` (migración 206). PENDIENTE 86: una consulta para todos, no una por cambio."""
+    por_cambio: dict[str, list] = {i: [] for i in cambios_ids}
+    for p in db.query(PirRevision).filter(PirRevision.change_id.in_(cambios_ids), PirRevision.estado != "descartado"
+                                          ).order_by(PirRevision.created_at.desc()).all() if cambios_ids else ():
+        por_cambio[p.change_id].append(p)
+    return {i: _resumen_de_cambio(filas) for i, filas in por_cambio.items()}
+
+
+def _resumen_de_cambio(filas: list[PirRevision]) -> dict:
+    """El de un cambio, de sus PIR de la más nueva a la más antigua."""
     ultima = filas[0] if filas else None
     obligatoria_pendiente = any(p.obligatorio and p.estado not in HECHOS for p in filas)
     return {

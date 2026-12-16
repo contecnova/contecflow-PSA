@@ -106,6 +106,8 @@ export interface Comparacion {
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)
 
 export const presupuestosApi = {
+  /** De todos los ejercicios y sin cifras: para elegir uno o saber qué años hay. */
+  nombres: () => D<Pick<Presupuesto, 'id' | 'name' | 'year' | 'ambito' | 'estado' | 'version'>[]>(api.get('/budgets/names')),
   listar: (params: Record<string, unknown>) => D<Presupuesto[]>(api.get('/budgets', { params })),
   resumen: (year?: number) => D<{ year: number; presupuestos: number; aprobados: number; total_plan: number; total_real: number
     plan_hasta_hoy: number; prevision_cierre: number; por_mes: { mes: string; plan: number; real: number }[] }>(api.get('/budgets/summary', { params: { year } })),

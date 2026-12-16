@@ -190,6 +190,54 @@ Pruebas: `test_el_reparto_no_consulta_unidad_a_unidad`, `test_el_plan_solo_escri
 `test_gantt_en_una_peticion`, `test_ticket_automatico_uno_por_version_y_reutiliza_el_abierto`; vitest
 `GanttPlanificado.test.tsx`, `agrupar.test.ts`.
 
+## 7. Pantallas lentas con 10 años de datos (PENDIENTE 86, 16-12-2026)
+
+Medido sobre una copia aislada de la demo con historia (310.000 imputaciones), Windows. **Antes**: respuesta HTTP con el
+código anterior; las consultas, contadas con la misma sonda que «después» (las de presupuestos, del registro de la API). **Después**: la función, sin caché y con los ajustes ya leídos.
+Cada respuesta se comparó entera con la de antes.
+
+| Petición | Antes | Después |
+|---|---|---|
+| `/budgets?year=2026` | 36,7 s · 7.283 o más consultas | 1,6-1,8 s · 31 |
+| `/budgets?year=2022` | 8,8 s | 2,3-2,5 s · 31 |
+| `/budgets/summary?year=2026` | 85,6 s · 14.414 | 1,3-1,5 s · 27 |
+| `/budgets/control-board?year=2026` | 55,5 s | 1,4-2,2 s · 28 |
+| `/budgets/control-board?year=2023` | 25,2 s | 2,3-3,2 s · 28 |
+| `/profitability/summary` | 29,4 s · 153 | 3,5-5,5 s · 27 |
+| `/internal-clients/overview` | 4,2 s · 243 | 0,64 s · 31 |
+| `/analytics/olap/margin-evolution` (12 meses) | 1,2 s · 20 | 0,89 s · 17 |
+| su desglose por proyecto (365 días) | 2,5 s · 20 | 0,94 s · 17 |
+| `/cmdb/software/dashboard` | 5,9 s · 1.162 | 0,25 s · 17 |
+| `/cmdb/software/analysis/eol` | 5,4 s · 1.129 | 0,22 s · 10 |
+| `/certificaciones/panel` | 8,6 s · 1.322 | 0,23 s · 17 |
+| `/sd/changes` | 0,5 s · 209 | 0,07 s · 6 |
+| `/pipeline/pipeline` y `/pipeline` | 2,6 s · 478 | 0,11 s · 2 |
+| `/alm/integracion/mio` | 1,8 s · 110 | 0,08 s · 19 |
+| `/skills/matrix` | 0,56 s · 1,2 MB | 0,07 s · 145 KB |
+| Perfiles de habilidades | una petición por persona | una petición: 0,01 s · 1 |
+
+**Cómo**: cada cálculo «de uno» es ahora un lote de uno, sin dos versiones de la misma cuenta.
+
+- `app/services/presupuestos_real.py` (`RealEnLote`, `por_lotes`): imputaciones, gastos, subcontrata, uso de IA, facturas,
+  pedidos y cierres se leen una vez por empresa y ejercicio, ya sumados por la base; detalle en
+  [PRESUPUESTOS_Y_DIVISAS.md](PRESUPUESTOS_Y_DIVISAS.md) §1.
+- `alm_costes`: `PorMesYPartida` reparte licencias y contratos por mes para todos los ámbitos; las asignaciones se leen una
+  vez a objetos ligeros (`_Asignacion`), con su cargo ya resuelto.
+- `clientes_internos/costes.py` (`CostesEnLote`), `cmdb_software/analisis.py` (`_Lectura`), `pir.resumenes_de_cambios`,
+  `certificaciones.programas.aplicabilidad_de`, `evm_service.progresos_por_tareas` y, para las listas cuyo serializador pide
+  filas sueltas, `app/db/precarga.py`.
+- Caché del panel (§5) en la lista, el resumen y el cuadro de presupuestos y en la rentabilidad de la cartera, con
+  invalidación por tablas (`app/core/invalidacion_por_tablas.py`).
+
+**Por encima de 300 ms en la primera apertura** (PENDIENTE 87): presupuestos, rentabilidad, margen y clientes internos. Suman
+en vivo las imputaciones: la de la cartera, 280.000 desde el principio. Las visitas siguientes a presupuestos, rentabilidad y
+margen salen de la caché.
+
+**Diferencias aceptadas**: en el desglose del margen, 5 proyectos con ingresos acabados en medio céntimo exacto cambian en
+1 céntimo (el redondeo depende del orden en que se suman los decimales).
+
+Pruebas (las consultas no crecen con las filas y el lote da lo mismo que uno a uno): `tests/test_rendimiento_86_*.py`.
+
 ## Pendiente medido (fuera de la plataforma)
 
 - `GET /approvals/requests/pending-my-action` (6,9 s, 4 612 consultas de `users`; resuelto: 0,3-0,6 s, ver CHANGELOG) y `GET /dashboard/projects-health`

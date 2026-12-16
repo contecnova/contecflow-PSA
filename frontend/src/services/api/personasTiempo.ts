@@ -2,7 +2,7 @@
 import type { AxiosResponse } from 'axios'
 import type { ConfirmacionOk, SkillDelCatalogo } from './tipos-alm'
 import type { Campana360, CicloDeEvaluacion, EjecucionDeRecordatorios, EvaluacionDeDesempeno, EvaluadoresElegibles, FormularioDeCiclo, TraduccionDeCuestionario, Historico360, KpisDeCiclo, KpisDeDesempeno, ObjetivoDeDesarrollo, PanelDeCampana360, PlanDeDesarrollo, PreguntaDeEvaluacion } from './tipos-rendimiento'
-import type { Absence, AusenciaRevisada, CalendarioDeAusencias, CambioDeNivelDeSkill, Certificacion, CertificacionBorrada, ComentarioEnHilo, ComentarioEnHiloCreado, ComentarioResuelto, Curso, CursoCreado, FotoDeSalud, FotoDeSaludCreada, IdCreado, Imputacion, Inscripcion, LineaDeTimesheet, MatrizDeSkills, Mencion, MencionLeida, MencionesLeidas, PersonaPorSkills, PlanDeCapacidad, PlanDeCapacidadCreado, PlanDeCapacidadMovido, RespuestaNpsCreada, ResumenNps, ResumenSemanal, SaldoDeVacaciones, SaludDeClienteEnRanking, SesionDeCronometro, SkillAsignada, SkillCreada, SkillDePersona, SoloMensaje, Timesheet, TimesheetCambiado } from './tipos-personas'
+import type { Absence, AusenciaRevisada, CalendarioDeAusencias, CambioDeNivelDeSkill, Certificacion, CertificacionBorrada, ComentarioEnHilo, ComentarioEnHiloCreado, ComentarioResuelto, Curso, CursoCreado, FotoDeSalud, FotoDeSaludCreada, IdCreado, Imputacion, Inscripcion, LineaDeTimesheet, MatrizDeSkills, Mencion, MencionLeida, MencionesLeidas, PersonaPorSkills, PlanDeCapacidad, PlanDeCapacidadCreado, PlanDeCapacidadMovido, RespuestaNpsCreada, ResumenNps, ResumenSemanal, SaldoDeVacaciones, SaludDeClienteEnRanking, SesionDeCronometro, SkillAsignada, SkillCreada, SkillDePersona, SkillsPorPersona, SoloMensaje, Timesheet, TimesheetCambiado } from './tipos-personas'
 import type { AltaMfa, CambioDeMiembro, DetalleDeOrganizacion, EntradaComo, EstadoMfa, MetaDeLista, MfaActivado, OkConMensaje, Organizacion, OrganizacionCreada, PermisoDeProyecto } from './tipos-plataforma'
 import type { InstantaneasDeAgotamiento, MonitorDeAgotamiento } from './tipos-analitica'
 import api, { type PathId, type QueryParams } from './_core'
@@ -82,6 +82,7 @@ export const skillsApi = {
   createCatalog:  (data: unknown): Promise<AxiosResponse<SkillCreada>> => api.post('/skills/catalog', data),
   deleteCatalog:  (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/skills/catalog/${id}`),
   userSkills:     (userId: PathId): Promise<AxiosResponse<SkillDePersona[]>> => api.get(`/skills/users/${userId}`),
+  byUser:         (): Promise<AxiosResponse<SkillsPorPersona>> => api.get('/skills/users'),
   userHistory:    (userId: PathId): Promise<AxiosResponse<CambioDeNivelDeSkill[]>> => api.get(`/skills/users/${userId}/history`),
   addUserSkill:   (userId: PathId, data: unknown): Promise<AxiosResponse<SkillAsignada>> => api.post(`/skills/users/${userId}`, data),
   removeUserSkill:(userId: PathId, skillId: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/skills/users/${userId}/${skillId}`),

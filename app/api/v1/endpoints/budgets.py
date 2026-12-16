@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 import app.services.budgets_service as _budgets
 import app.services.presupuestos_seguir as _seguir
 from app.core.deps import requiere_capacidad
+from app.core.invalidacion_por_tablas import vigilar
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
@@ -35,6 +36,20 @@ router = APIRouter()
 # aprobación. Leer es de los responsables (`require_any_manager`); crear, editar
 # y aprobar lo deciden `BUDGET_MANAGER_ROLES` y `BUDGET_APPROVER_ROLES` dentro
 # del servicio. Ver `app/services/budgets_service.py`.
+
+
+# PENDIENTE 86 (16-12-2026): la lista, el resumen y el cuadro recorren todo lo imputado, gastado y facturado del
+# ejercicio: van a la caché del panel (`PANEL_CACHE_TTL_S`). Al confirmar un cambio en estas tablas se recalculan en el
+# acto; las horas y el uso de IA, que se escriben sin parar, se ven al caducar. La ficha de uno se calcula siempre.
+_CACHE = "presupuestos."
+vigilar(_CACHE, {"budgets", "budget_lines", "budget_campaigns", "budget_commitments", "budget_closes",
+                 "budget_variance_notes", "budget_transfers", "expenses", "expense_allocations", "invoices",
+                 "alm_licenses", "alm_contracts", "exchange_rates"})
+
+
+def _en_cache(nombre: str, db: Session, usuario: User, calcular, **filtros):
+    from app.services.dashboard_service import con_cache_del_panel
+    return con_cache_del_panel(_CACHE + nombre, db, getattr(usuario, "organization_id", None), calcular, **filtros)
 
 
 class PresupuestoIn(BaseModel):
@@ -100,21 +115,30 @@ class VinculoIn(BaseModel):
 
 @router.get("/budgets", summary="Presupuestos (última versión de cada uno) con plan, real y previsión")
 def list_budgets(year: Optional[int] = None, ambito: Optional[str] = None, estado: Optional[str] = None,
-                 db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
-    items = _budgets.listar(db, current_user, year=year, ambito=ambito, estado=estado)
+                 project_id: Optional[str] = None, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
+    items = _en_cache("lista", db, current_user,
+                      lambda: _budgets.listar(db, current_user, year=year, ambito=ambito, estado=estado,
+                                              proyecto=project_id),
+                      year=year, ambito=ambito, estado=estado, proyecto=project_id)
+    return APIListResponse.ok(items=items, total=len(items))
+
+
+@router.get("/budgets/names", summary="Presupuestos de todos los ejercicios, sin cifras: para elegir uno")
+def budget_names(db: Session = Depends(get_db), _rol: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
+    items = _budgets.nombres_de_vigentes(db)
     return APIListResponse.ok(items=items, total=len(items))
 
 
 @router.get("/budgets/summary", summary="Resumen del ejercicio: plan, real y previsión por mes")
 def budget_summary(year: Optional[int] = Query(default=None), db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
-    return APIResponse.ok(data=_budgets.resumen(db, current_user, year))
+    return APIResponse.ok(data=_en_cache("resumen", db, current_user, lambda: _budgets.resumen(db, current_user, year), year=year))
 
 
 @router.get("/budgets/control-board", summary="Cuadro de control: un renglón por presupuesto con su semáforo")
 def control_board(year: Optional[int] = Query(default=None), db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("presupuestos.gestionar"))):
-    items = _seguir.cuadro(db, current_user, year)
+    items = _en_cache("cuadro", db, current_user, lambda: _seguir.cuadro(db, current_user, year), year=year)
     return APIListResponse.ok(items=items, total=len(items))
 
 

@@ -2,7 +2,9 @@
 rate_card_service.py — Service layer for Rate Cards (RateTable / RateEntry / RateOverride).
 """
 import uuid
+from bisect import bisect_right
 from datetime import date
+from functools import cached_property
 from types import SimpleNamespace
 from typing import Optional
 
@@ -432,17 +434,23 @@ class TarifasPrecargadas:
         self._de_tablas: dict = {}
         self._por_perfil: dict = {}
 
+    @cached_property
+    def _cortes(self) -> list:
+        """Los días, en orden, en que alguna tarifa empieza o deja de valer: entre dos seguidos, y dentro del mismo año
+        (el escalado anual cambia el 1 de enero), la de una persona en un proyecto es la misma."""
+        from datetime import timedelta
+        cortes: set = set()
+        for x in [o for lista in self._exc.values() for o in lista] + [e for t in self._tablas for e in t.entries or []]:
+            if x.valid_from:
+                cortes.add(_fecha(x.valid_from))
+            if x.valid_to:
+                cortes.add(_fecha(x.valid_to) + timedelta(days=1))
+        return sorted(cortes)
+
     def meses_partidos(self) -> set:
         """``{(año, mes)}`` en los que alguna tarifa empieza o acaba a mitad: fuera de ellos, la de una persona en un
-        proyecto es la misma todo el mes (el escalado anual cambia el 1 de enero)."""
-        from datetime import timedelta
-        partidos: set = set()
-        for x in [o for lista in self._exc.values() for o in lista] + [e for t in self._tablas for e in t.entries or []]:
-            for corte in (_fecha(x.valid_from) if x.valid_from else None,
-                          _fecha(x.valid_to) + timedelta(days=1) if x.valid_to else None):
-                if corte and corte.day != 1:
-                    partidos.add((corte.year, corte.month))
-        return partidos
+        proyecto es la misma todo el mes."""
+        return {(c.year, c.month) for c in self._cortes if c.day != 1}
 
     def hay_tarifas(self, org_id) -> bool:
         """Como `profitability_service._hay_tarifas`: alguna tabla activa de esa empresa."""
@@ -480,7 +488,9 @@ class TarifasPrecargadas:
     def tarifa(self, usuario, project, fecha) -> float:
         perfil = (getattr(usuario, "job_title", None) or "").strip()
         if perfil:
-            clave = (perfil.lower(), project.id, str(fecha))
+            # Por tramo sin cambios de tarifa y no por día (PENDIENTE 86: 30.000 búsquedas al abrir la rentabilidad).
+            dia = _fecha(fecha)
+            clave = (perfil.lower(), project.id, dia.year, bisect_right(self._cortes, dia))
             if clave not in self._cache:
                 self._cache[clave] = self._efectiva(perfil, project, str(fecha))
             r = self._cache[clave]

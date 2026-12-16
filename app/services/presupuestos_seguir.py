@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session
 from app.core import timeutil
 from app.models.mfa import Budget, BudgetClose, BudgetCommitment, BudgetLine, BudgetTransfer, BudgetVarianceNote
 from app.services.audit import audit_log
+from app.services.presupuestos_real import RealEnLote, por_lotes
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto, texto_para
 
@@ -97,45 +98,7 @@ def origen(b: Budget) -> str:
 
 def tipo_de_gasto(db: Session, org, categoria: str) -> str:
     """El tipo de partida en el que cuenta una categoría de gasto (`BUDGET_EXPENSE_TYPE_MAP`)."""
-    from app.services.budgets_service import tipos
-    validos = set(tipos(db, org))
-    mapa = {}
-    for par in _aj(db, "BUDGET_EXPENSE_TYPE_MAP", org).split(","):
-        if ":" in par:
-            k, v = par.split(":", 1)
-            mapa[k.strip()] = v.strip()
-    t = mapa.get(categoria)
-    return t if t in validos else ("otros" if "otros" in validos else categoria)
-
-
-# ── Ámbito ────────────────────────────────────────────────────────────────────
-
-# Auditoria 2026-11-22 (A-MP8): las dos consultas iban por NOMBRE de
-# departamento y sin empresa; en el worker (sin filtro de tenant) un
-# departamento «Ventas» de otra empresa sumaba sus centros de coste al
-# presupuesto. Ahora, siempre acotadas a la empresa del presupuesto.
-
-def _departamentos_del_ambito(db: Session, b: Budget) -> list[str]:
-    from app.models.settings import Department
-    if b.ambito == "departamento":
-        return [b.department] if b.department else []
-    if b.ambito == "area" and b.area_id:
-        return [n for (n,) in db.query(Department.name).filter(
-            Department.area_id == b.area_id, Department.organization_id == b.organization_id).all()]
-    return []
-
-
-def _centros_de_coste(db: Session, b: Budget) -> list[str]:
-    from app.models.alm import ALMCostCenter
-    from app.models.settings import Department
-    nombres = _departamentos_del_ambito(db, b)
-    if not nombres:
-        return []
-    deps = [i for (i,) in db.query(Department.id).filter(
-        Department.name.in_(nombres), Department.organization_id == b.organization_id).all()]
-    return [i for (i,) in db.query(ALMCostCenter.id).filter(
-        ALMCostCenter.department_id.in_(deps or [""]),
-        ALMCostCenter.organization_id == b.organization_id).all()]
+    return RealEnLote(db, []).tipo_de_gasto(org, categoria)
 
 
 # ── Comprometido ──────────────────────────────────────────────────────────────
@@ -147,19 +110,20 @@ def _meses_restantes(b: Budget, inicio: Optional[date], fin: Optional[date]) -> 
     return [m for m in meses_de(b) if desde <= m <= hasta]
 
 
-def comprometido_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
+def comprometido_mensual(db: Session, b: Budget, lote: Optional[RealEnLote] = None) -> dict[str, dict[str, float]]:
     """{mes: {tipo: importe}}: pedidos comprometidos y contratos/licencias de ALM pendientes."""
-    from app.services.budgets_service import tipos
+    lote = lote or RealEnLote(db, [b])
     salida: dict[str, dict[str, float]] = {}
-    for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b),
-                                               BudgetCommitment.estado == PEDIDO_COMPROMETIDO).all():
+    for c in lote.pedidos(b, PEDIDO_COMPROMETIDO):
         _sumar(salida, c.mes, c.tipo, c.importe)
+    validos = lote.tipos_validos(b.organization_id)
     tipo_alm = _aj(db, "BUDGET_ALM_LINE_TYPE", b.organization_id).strip()
-    if tipo_alm not in set(tipos(db, b.organization_id)):
+    if tipo_alm not in validos:
         tipo_alm = "otros"
-    proyecto = b.project_id if b.ambito in ("proyecto", "proyecto_previsto") else None
-    centros = [] if proyecto else _centros_de_coste(db, b)
-    if not proyecto and not centros:
+    proyecto = lote.proyecto(b)
+    centros = [] if proyecto else lote.centros_de_coste(b)
+    meses = _meses_restantes(b, None, None)
+    if not meses or not (proyecto or centros):
         return salida
     # Fase 3 de licencias y hardware (16-11-2026): el comprometido de ALM sale del
     # reparto diario (`alm_costes`): cuenta también lo asignado al proyecto (bolsas,
@@ -167,30 +131,16 @@ def comprometido_mensual(db: Session, b: Budget) -> dict[str, dict[str, float]]:
     # contarlo dos veces y no cuenta un mes que ya tiene factura pagada con un gasto
     # (ese mes ya es real).
     # PENDIENTE 77: cada licencia en su partida (una suscripción de IA, en `ia`); las demás, en `tipo_alm`.
-    from app.services.alm_costes import por_mes_y_partida
-    validos = set(tipos(db, b.organization_id))
-    meses = _meses_restantes(b, None, None)
-    for m, por_tipo in por_mes_y_partida(db, meses, project_id=proyecto, cost_center_ids=centros,
-                                         moneda=b.currency or None, partida_por_defecto=tipo_alm).items():
+    with lote.tipos_de_cambio:
+        por_mes = lote.alm.de(meses, project_id=proyecto, cost_center_ids=centros, moneda=b.currency or None,
+                              partida_por_defecto=tipo_alm)
+    for m, por_tipo in por_mes.items():
         for tipo, importe in por_tipo.items():
             _sumar(salida, m, tipo if tipo in validos else tipo_alm, importe)
     return salida
 
 
-def real_de_pedidos(db: Session, b: Budget) -> dict[str, dict[str, float]]:
-    salida: dict[str, dict[str, float]] = {}
-    for c in db.query(BudgetCommitment).filter(BudgetCommitment.origen_id == origen(b),
-                                               BudgetCommitment.estado == PEDIDO_FACTURADO).all():
-        if c.fecha_factura:
-            _sumar(salida, _mes(c.fecha_factura), c.tipo, c.importe_facturado if c.importe_facturado is not None else c.importe)
-    return salida
-
-
 # ── Cierres, previsión y desviaciones ─────────────────────────────────────────
-
-def cierres(db: Session, b: Budget) -> dict[str, dict[str, float]]:
-    return {c.mes: json.loads(c.real or "{}") for c in db.query(BudgetClose).filter(BudgetClose.origen_id == origen(b)).all()}
-
 
 def prevision(b: Budget) -> dict:
     try:
@@ -233,12 +183,12 @@ def prevision_por_mes(b: Budget, meses: list[str], plan: dict, real: dict, cerra
     return salida
 
 
-def desviaciones_a_explicar(db: Session, b: Budget, mes: str, plan: dict, real: dict) -> list[dict]:
+def desviaciones_a_explicar(db: Session, b: Budget, mes: str, plan: dict, real: dict,
+                            lote: Optional[RealEnLote] = None) -> list[dict]:
     """Tipos de ese mes cuya desviación pasa los umbrales, con su explicación si la hay."""
     pct = _num(db, "BUDGET_VARIANCE_EXPLAIN_PCT", b.organization_id)
     minimo = _num(db, "BUDGET_VARIANCE_EXPLAIN_MIN_AMOUNT", b.organization_id)
-    notas = {n.tipo: n for n in db.query(BudgetVarianceNote).filter(BudgetVarianceNote.origen_id == origen(b),
-                                                                     BudgetVarianceNote.mes == mes).all()}
+    notas = (lote or RealEnLote(db, [b])).notas(b, mes)
     salida = []
     for t in sorted(set(plan.get(mes, {})) | set(real.get(mes, {}))):
         p, r = plan.get(mes, {}).get(t, 0.0), real.get(mes, {}).get(t, 0.0)
@@ -252,11 +202,12 @@ def desviaciones_a_explicar(db: Session, b: Budget, mes: str, plan: dict, real: 
     return salida
 
 
-def _informe_base(db: Session, b: Budget) -> tuple[list[str], dict, dict, set]:
+def _informe_base(db: Session, b: Budget, lote: Optional[RealEnLote] = None) -> tuple[list[str], dict, dict, set]:
     from app.services.budgets_service import _plan_mensual, _real_mensual
     from app.services.presupuestos_preparar import meses_de
-    plan, real = _plan_mensual(b), _real_mensual(db, b)   # ya trae pedidos facturados y meses cerrados
-    return meses_de(b), plan, real, {c for (c,) in db.query(BudgetClose.mes).filter(BudgetClose.origen_id == origen(b)).all()}
+    lote = lote or RealEnLote(db, [b])
+    plan, real = _plan_mensual(b), _real_mensual(db, b, lote)   # ya trae pedidos facturados y meses cerrados
+    return meses_de(b), plan, real, set(lote.cierres(b))
 
 
 def _exigir_gestor(db: Session, u) -> None:
@@ -335,10 +286,13 @@ def guardar_prevision(db: Session, u, budget_id: str, tipo: str, metodo: str, me
 
 # ── Informe de seguimiento ────────────────────────────────────────────────────
 
-def seguimiento(db: Session, b: Budget) -> dict:
-    """Plan, real (congelado en los meses cerrados), comprometido, disponible y previsión."""
-    meses, plan, real, cerrados = _informe_base(db, b)
-    comp = comprometido_mensual(db, b)
+def seguimiento(db: Session, b: Budget, lote: Optional[RealEnLote] = None) -> dict:
+    """Plan, real (congelado en los meses cerrados), comprometido, disponible y previsión.
+
+    Para varios presupuestos, un `lote` con todos (PENDIENTE 86)."""
+    lote = lote or RealEnLote(db, [b])
+    meses, plan, real, cerrados = _informe_base(db, b, lote)
+    comp = comprometido_mensual(db, b, lote)
     prev = prevision_por_mes(b, meses, plan, real, cerrados, metodos_por_defecto(db, b.organization_id))
     tipos = sorted({t for d in list(plan.values()) + list(real.values()) + list(comp.values()) for t in d})
     por_tipo = []
@@ -354,7 +308,7 @@ def seguimiento(db: Session, b: Budget) -> dict:
     pendientes = []
     for m in meses:
         if m < actual and m not in cerrados:
-            pendientes += [d for d in desviaciones_a_explicar(db, b, m, plan, real) if not d["explicacion"]]
+            pendientes += [d for d in desviaciones_a_explicar(db, b, m, plan, real, lote) if not d["explicacion"]]
     total = lambda campo: round(sum(x[campo] for x in por_tipo), 2)  # noqa: E731
     return {"por_tipo": por_tipo, "plan": total("plan"), "real": total("real"), "comprometido": total("comprometido"),
             "disponible": total("disponible"), "prevision": total("prevision"),
@@ -363,8 +317,7 @@ def seguimiento(db: Session, b: Budget) -> dict:
             "comprometido_por_mes": {m: round(sum(v.values()), 2) for m, v in comp.items()},
             "prevision_por_mes": {m: round(sum(v.values()), 2) for m, v in prev.items()},
             "desviaciones_sin_explicar": pendientes,
-            "traspasos_pendientes": db.query(BudgetTransfer).filter(BudgetTransfer.budget_id == b.id,
-                                                                    BudgetTransfer.estado == "pendiente").count()}
+            "traspasos_pendientes": lote.traspasos_pendientes(b)}
 
 
 def _detalle_de_imputaciones(db: Session, desde: date, hasta: date, proyecto: Optional[str],
@@ -751,8 +704,8 @@ def revisar_alertas(engine) -> int:
     for b in (db.query(Budget).filter(Budget.estado == APROBADO, Budget.escenario == "base")
               .order_by(Budget.version.asc(), Budget.created_at.asc()).all()):
         ultimas[origen(b)] = b
-    for b in ultimas.values():
-        s = seguimiento(db, b)
+    for b, lote in por_lotes(db, ultimas.values()):
+        s = seguimiento(db, b, lote)
         if not s["plan"]:
             continue
         consumo = (s["real"] + s["comprometido"]) / s["plan"] * 100
@@ -804,8 +757,8 @@ def cuadro(db: Session, u, year: Optional[int] = None) -> list[dict]:
     from app.services.budgets_service import _vigentes
     yr = year or timeutil.today().year
     salida = []
-    for b in _vigentes(db, yr, aprobada_primero=True):
-        s = seguimiento(db, b)
+    for b, lote in por_lotes(db, _vigentes(db, yr, aprobada_primero=True)):
+        s = seguimiento(db, b, lote)
         consumo = (s["real"] + s["comprometido"]) / s["plan"] * 100 if s["plan"] else None
         rojo = (consumo is not None and consumo >= 100) or s["prevision"] > s["plan"] + 0.005
         # Ronda 2 auditoría 2026-11-22 (§6 Umbrales): el aviso de la métrica

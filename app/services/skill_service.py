@@ -58,6 +58,18 @@ def get_user_skills(db: Session, user_id: str) -> List[UserSkill]:
     )
 
 
+def habilidades_por_persona(db: Session) -> dict[str, list[dict]]:
+    """{persona: [{skill_id, skill_name, level}]} de toda la empresa, por nombre y en una consulta.
+
+    PENDIENTE 86 (16-12-2026): los perfiles pedían las de cada persona por separado (una petición por tarjeta)."""
+    salida: dict[str, list[dict]] = {}
+    for persona, skill_id, nombre, nivel in db.query(
+            UserSkill.user_id, UserSkill.skill_id, Skill.name, UserSkill.level).join(
+            Skill, Skill.id == UserSkill.skill_id).order_by(Skill.name):
+        salida.setdefault(persona, []).append({"skill_id": skill_id, "skill_name": nombre, "level": nivel})
+    return salida
+
+
 def get_user_skill_by_skill_id(db: Session, user_id: str, skill_id: str) -> Optional[UserSkill]:
     return db.query(UserSkill).filter(
         UserSkill.user_id == user_id, UserSkill.skill_id == skill_id

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
+from app.db.precarga import precargar
 from app.models.alm import ALMAsignacion, ALMAsset
 from app.models.alm_integracion import ALMBaja, ALMDevolucion
 from app.models.user import User, UserStatus
@@ -427,7 +428,18 @@ def listar_devoluciones(db: Session, *, estado: Optional[str] = None, user_id: O
         q = q.filter(ALMDevolucion.estado == estado)
     if user_id:
         q = q.filter(ALMDevolucion.user_id == user_id)
-    return [serializar_devolucion(db, d) for d in q.order_by(ALMDevolucion.created_at.desc()).all()]
+    return serializar_devoluciones(db, q.order_by(ALMDevolucion.created_at.desc()).all())
+
+
+def serializar_devoluciones(db: Session, filas: list[ALMDevolucion]) -> list[dict]:
+    """`serializar_devolucion` de muchas, con su equipo, persona, ticket y acta leídos de una vez."""
+    from app.models.alm import ALMActa
+    from app.models.service_desk import Ticket
+    en_sesion = (precargar(db, ALMAsset, (d.asset_id for d in filas)), precargar(db, User, (d.user_id for d in filas)),
+                 precargar(db, Ticket, (d.ticket_id for d in filas)), precargar(db, ALMActa, (d.acta_id for d in filas)))
+    salida = [serializar_devolucion(db, d) for d in filas]
+    del en_sesion
+    return salida
 
 
 def serializar_devolucion(db: Session, d: ALMDevolucion) -> dict:
@@ -471,7 +483,7 @@ def serializar_baja(db: Session, baja: Optional[ALMBaja], detalle: bool = False)
         "cerrada_en": baja.cerrada_en.isoformat() if baja.cerrada_en else None,
     }
     if detalle:
-        salida["devoluciones"] = [serializar_devolucion(db, d) for d in devs]
+        salida["devoluciones"] = serializar_devoluciones(db, devs)
         salida["licencias_vigentes"] = [
             {"assignment_id": a.id, "license_id": a.license_id,
              "name": a.license.name if a.license is not None else None}

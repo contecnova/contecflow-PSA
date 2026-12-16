@@ -17,7 +17,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { skillsApi } from '../services/api'
 import type { SkillDelCatalogo } from '../services/api/tipos-alm'
-import type { CambioDeNivelDeSkill, MatrizDeSkills, PersonaPorSkills, SkillDePersona } from '../services/api/tipos-personas'
+import type { CambioDeNivelDeSkill, MatrizDeSkills, PersonaPorSkills, SkillDePersona, SkillsPorPersona } from '../services/api/tipos-personas'
 import { Button, Card, KpiCard, Modal, Section, Spinner, EmptyState, Tabs, IconButton, Select, Pulsable, TablaSimple, Checkbox, useErroresDeCampo, Input } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -165,17 +165,20 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
     enabled: modalTab === 'history',
   })
 
+  const refrescar = () => {
+    for (const queryKey of [['user-skills', user.id], ['skills-por-persona'], ['skills-matrix']]) qc.invalidateQueries({ queryKey })
+  }
   const campos = useErroresDeCampo()
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate: addSkill } = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: (data: Record<string, unknown>) => skillsApi.addUserSkill(user.id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['user-skills', user.id] }); qc.invalidateQueries({ queryKey: ['skills-matrix'] }); setForm({ skill_id: '', level: 'basic', years_experience: '', certified: false, cert_name: '', notes: '' }) },
+    onSuccess: () => { refrescar(); setForm({ skill_id: '', level: 'basic', years_experience: '', certified: false, cert_name: '', notes: '' }) },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   const { mutate: removeSkill } = useMutation({
     mutationFn: (skillId: string) => skillsApi.removeUserSkill(user.id, skillId),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['user-skills', user.id] }); qc.invalidateQueries({ queryKey: ['skills-matrix'] }) },
+    onSuccess: () => { refrescar() },
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
@@ -366,19 +369,15 @@ function StaffingSearch() {
   )
 }
 
-function UserSkillPreview({ userId }: { userId: string }) {
+function UserSkillPreview({ skills }: { skills: SkillsPorPersona[string] }) {
   const t = useAppT()
-  const { data: skills = [] } = useQuery<UserSkill[]>({
-    queryKey: ['user-skills-preview', userId],
-    queryFn: () => skillsApi.userSkills(userId).then(r => r.data),
-  })
   if (skills.length === 0) return <div className="u-text3-sm">{t('skills.sin_skills_registrados_haz_clic_para_anadir')}</div>
   return (
     <div className="skl-preview">
       {skills.slice(0, 6).map(s => {
-        const cfg = LEVEL_CFG[s.level || ''] || LEVEL_CFG.basic
+        const cfg = LEVEL_CFG[s.level] || LEVEL_CFG.basic
         return (
-          <span key={s.id} className="skl-preview__pill" style={colorVar(cfg.color)}>
+          <span key={s.skill_id} className="skl-preview__pill" style={colorVar(cfg.color)}>
             {s.skill_name}
           </span>
         )
@@ -414,6 +413,11 @@ export default function SkillsPage() {
 
   const { data: usersRaw = [] } = useListaDeUsuarios(undefined, { enabled: tab === 'profiles' })
   const users = usersRaw as unknown as DomainUser[]
+  const { data: porPersona } = useQuery<SkillsPorPersona>({
+    queryKey: ['skills-por-persona'],
+    queryFn: () => skillsApi.byUser().then(r => r.data),
+    enabled: tab === 'profiles',
+  })
 
   const { mutate: createSkill } = useMutation({
     mutationFn: (data: Record<string, unknown>) => skillsApi.createCatalog(data),
@@ -497,7 +501,7 @@ export default function SkillsPage() {
                     <Pencil size={14} aria-hidden />{t('skills.gestionar_skills')}
                   </span>
                 </div>
-                <UserSkillPreview userId={u.id} />
+                {porPersona && <UserSkillPreview skills={porPersona[u.id] ?? []} />}
               </Pulsable>
             ))}
           </div>

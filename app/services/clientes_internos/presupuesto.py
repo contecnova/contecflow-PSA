@@ -15,9 +15,17 @@ from app.core import timeutil, umbrales
 
 
 def presupuestos(db: Session, unidad, year: int) -> list:
+    return presupuestos_por_unidad(db, [unidad], year)[unidad.id]
+
+
+def presupuestos_por_unidad(db: Session, unidades: list, year: int) -> dict[str, list]:
+    """{unidad: sus presupuestos aprobados del año}, en una consulta para todas."""
     from app.models.mfa import Budget
-    return db.query(Budget).filter(Budget.cliente_id == unidad.id, Budget.year == year,
-                                   Budget.estado == "aprobado").all()
+    salida: dict = {u.id: [] for u in unidades}
+    for b in db.query(Budget).filter(Budget.cliente_id.in_(list(salida)), Budget.year == year,
+                                     Budget.estado == "aprobado"):
+        salida[b.cliente_id].append(b)
+    return salida
 
 
 def importe_presupuestado(db: Session, unidad, year: int) -> float:
@@ -25,14 +33,14 @@ def importe_presupuestado(db: Session, unidad, year: int) -> float:
 
 
 def estado(db: Session, unidad, year: Optional[int] = None, hasta: Optional[date] = None,
-           extra: float = 0.0, consumido: Optional[float] = None) -> dict:
-    """Presupuesto, consumo (+ `extra`), % y tono del año."""
+           extra: float = 0.0, consumido: Optional[float] = None, filas: Optional[list] = None) -> dict:
+    """Presupuesto, consumo (+ `extra`), % y tono del año. `filas`: sus presupuestos, si ya se han leído."""
     from app.services.clientes_internos.costes import coste
     from app.services.settings_service import por_empresa
     hoy = timeutil.today()
     year = year or hoy.year
     hasta = hasta or min(date(year, 12, 31), hoy)
-    filas = presupuestos(db, unidad, year)
+    filas = presupuestos(db, unidad, year) if filas is None else filas
     total = round(sum(float(b.total_amount or 0) for b in filas), 2)
     if consumido is None:
         consumido = coste(db, unidad, date(year, 1, 1), hasta)["total"] if hasta >= date(year, 1, 1) else 0.0

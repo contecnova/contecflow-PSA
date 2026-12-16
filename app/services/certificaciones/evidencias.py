@@ -38,6 +38,26 @@ def caducidad(ev: CertEvidencia, dias: int) -> Optional[date]:
     return base + timedelta(days=int(dias or 365)) if base else None
 
 
+def _valor(v):
+    return getattr(v, "value", v)
+
+
+def estados_de_lo_enlazado(db: Session, evidencias: list[CertEvidencia]) -> dict:
+    """La `cache` de `estado` para muchas evidencias: la aprobación de sus documentos y el estado de sus tareas,
+    en una consulta de cada (PENDIENTE 86, 16-12-2026; antes, cinco por documento al traerlo entero)."""
+    from app.models.documents import Document
+    from app.models.task import Task
+    cache: dict = {}
+    for clave, columna, ids in (
+            ("doc", Document.approval_status, {e.document_id for e in evidencias if e.document_id}),
+            ("task", Task.status, {e.task_id for e in evidencias if e.task_id and e.origen == "tarea"})):
+        if ids:
+            cache.update({(clave, i): None for i in ids})
+            cache.update({(clave, i): _valor(v) for i, v in db.query(columna.class_.id, columna).filter(
+                columna.class_.id.in_(ids)).all()})
+    return cache
+
+
 def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) -> str:
     """valida | caducada | pendiente_aprobacion | pendiente."""
     cache = cache if cache is not None else {}
@@ -46,8 +66,7 @@ def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) ->
         if clave not in cache:
             from app.models.documents import Document
             d = db.get(Document, ev.document_id)
-            cache[clave] = getattr(getattr(d, "approval_status", None), "value", getattr(d, "approval_status", None)) \
-                if d else None
+            cache[clave] = _valor(getattr(d, "approval_status", None))
         if cfg.exigir_evidencia_aprobada and cache[clave] != "approved":
             return "pendiente_aprobacion"
     if ev.task_id and ev.origen == "tarea":
@@ -55,7 +74,7 @@ def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) ->
         if clave not in cache:
             from app.models.task import Task
             t = db.get(Task, ev.task_id)
-            cache[clave] = getattr(getattr(t, "status", None), "value", getattr(t, "status", None)) if t else None
+            cache[clave] = _valor(getattr(t, "status", None))
         if cache[clave] != "done":
             return "pendiente"
     fin = caducidad(ev, cfg.caducidad_evidencia_dias)
@@ -84,14 +103,11 @@ def de_la_fila(db: Session, fila: CertAplicabilidad) -> list[CertEvidencia]:
             CertEvidencia.programa_id.is_(None))).order_by(CertEvidencia.created_at.desc()).all()
 
 
-def por_control(db: Session, org: str, programa_id: str) -> dict[str, list[CertEvidencia]]:
-    """Evidencias del programa y de la biblioteca agrupadas por control (para la matriz)."""
-    salida: dict[str, list] = {}
-    for ev in db.query(CertEvidencia).filter(
-            CertEvidencia.organization_id == org,
-            or_(CertEvidencia.programa_id == programa_id, CertEvidencia.programa_id.is_(None))).all():
-        salida.setdefault(ev.control_id, []).append(ev)
-    return salida
+def de_los_programas(db: Session, org: str, programas_ids: list[str]) -> list[CertEvidencia]:
+    """Las evidencias de los programas y las de la biblioteca."""
+    return db.query(CertEvidencia).filter(
+        CertEvidencia.organization_id == org,
+        or_(CertEvidencia.programa_id.in_(programas_ids), CertEvidencia.programa_id.is_(None))).all()
 
 
 def listar(db: Session, usuario, *, programa_id: Optional[str] = None, control_id: Optional[str] = None,

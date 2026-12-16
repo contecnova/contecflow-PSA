@@ -273,6 +273,19 @@ def _ultima(db: Session, origen: str) -> Optional[Budget]:
             .order_by(Budget.version.desc()).first())
 
 
+def ultimas(db: Session, origenes: list) -> dict:
+    """{origen: (id, nombre, ámbito) de su última versión}, en una consulta."""
+    origenes = {o for o in origenes if o}
+    if not origenes:
+        return {}
+    salida: dict = {}
+    for f in db.query(Budget.id, Budget.origen_id, Budget.name, Budget.ambito, Budget.version).filter(
+            Budget.origen_id.in_(origenes) | Budget.id.in_(origenes)).order_by(Budget.version).all():
+        for clave in {f.origen_id, f.id} & origenes:
+            salida[clave] = f
+    return salida
+
+
 def total_de_gasto(b: Budget) -> float:
     return round(sum(l.importe for l in b.lines if l.sentido != "ingreso"), 2)
 

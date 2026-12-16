@@ -24,9 +24,11 @@ from __future__ import annotations
 import re
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.certificaciones import (
     CertAccion, CertAuditor, CertAuditoria, CertControl, CertEntidad, CertHallazgo, CertMarco, CertPrograma,
 )
@@ -44,6 +46,7 @@ CONCLUSIONES = ("favorable", "con_condiciones", "desfavorable")
 TIPOS_HALLAZGO = ("nc_mayor", "nc_menor", "observacion", "oportunidad")
 ESTADOS_HALLAZGO = ("abierto", "en_correccion", "corregido", "cerrado")
 ESTADOS_ACCION = ("abierta", "en_curso", "hecha", "verificada", "no_eficaz")
+ESTADOS_SIN_HACER = ("abierta", "en_curso")
 #: PENDIENTE 39 (09-12-2026): estados de una muestra pedida por el auditor.
 ESTADOS_MUESTRA = ("pedida", "entregada", "revisada")
 #: Campos de cada elemento de la agenda y de cada muestra, con su longitud máxima (lo demás se descarta).
@@ -234,6 +237,15 @@ def hallazgos(db: Session, usuario, *, programa_id: Optional[str] = None, audito
     return [serializar_hallazgo(db, h, con_acciones=True) for h in q.order_by(CertHallazgo.created_at.desc()).all()]
 
 
+def abiertos_por_tipo(db: Session, org: str, programa_id: Optional[str] = None) -> dict[str, int]:
+    """{tipo: hallazgos sin cerrar}, contados por la base."""
+    q = db.query(CertHallazgo.tipo, func.count(CertHallazgo.id)).filter(
+        CertHallazgo.organization_id == org, CertHallazgo.estado != "cerrado")
+    if programa_id:
+        q = q.filter(CertHallazgo.programa_id == programa_id)
+    return dict(q.group_by(CertHallazgo.tipo).all())
+
+
 def crear_hallazgo(db: Session, usuario, auditoria_id: str, datos: dict) -> dict:
     a = propio(db, CertAuditoria, auditoria_id, usuario, "auditoria")
     org = a.organization_id
@@ -313,7 +325,7 @@ def serializar_accion(db: Session, x: CertAccion) -> dict:
         if t is not None:
             task = {"id": t.id, "code": t.code, "status": getattr(t.status, "value", t.status),
                     "project_id": t.project_id}
-    vencida = x.estado in ("abierta", "en_curso") and x.fecha_limite is not None and x.fecha_limite < hoy()
+    vencida = x.estado in ESTADOS_SIN_HACER and x.fecha_limite is not None and x.fecha_limite < hoy()
     return {"id": x.id, "hallazgo_id": x.hallazgo_id, "analisis_causa": x.analisis_causa, "plan": x.plan,
             "responsable_id": x.responsable_id, "responsable": nombre_de(db, x.responsable_id),
             "fecha_limite": iso(x.fecha_limite), "estado": x.estado, "vencida": vencida, "tarea": task,
@@ -328,8 +340,16 @@ def acciones(db: Session, usuario, *, programa_id: Optional[str] = None, solo_ve
         CertAccion.organization_id == org)
     if programa_id:
         q = q.filter(CertHallazgo.programa_id == programa_id)
-    filas = [serializar_accion(db, x) for x in q.order_by(CertAccion.fecha_limite.asc().nullslast()).all()]
-    return [f for f in filas if f["vencida"]] if solo_vencidas else filas
+    if solo_vencidas:
+        q = q.filter(CertAccion.estado.in_(ESTADOS_SIN_HACER), CertAccion.fecha_limite < hoy())
+    filas = q.order_by(CertAccion.fecha_limite.asc().nullslast()).all()
+    from app.models.task import Task
+    from app.models.user import User
+    en_sesion = (precargar(db, Task, (x.task_id for x in filas)),  # los `db.get` de cada acción ya no van a la base
+                 precargar(db, User, (u for x in filas for u in (x.responsable_id, x.hecho_por, x.verificado_por))))
+    salida = [serializar_accion(db, x) for x in filas]
+    del en_sesion
+    return salida
 
 
 def _crear_tarea(db: Session, usuario, h: CertHallazgo, x: CertAccion) -> Optional[str]:

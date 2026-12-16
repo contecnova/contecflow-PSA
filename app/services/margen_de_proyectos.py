@@ -49,10 +49,9 @@ class _Imp:
 
     __slots__ = ("project_id", "date", "hours", "is_billable", "user", "cost")
 
-    def __init__(self, fila, usuario) -> None:
-        (self.project_id, self.date, self.hours, self.is_billable, self.cost) = (
-            fila.project_id, fila.date, float(fila.hours or 0), bool(fila.is_billable), float(fila.cost or 0))
-        self.user = usuario
+    def __init__(self, project_id, fecha, horas, facturable, coste, usuario) -> None:
+        self.project_id, self.date, self.user = project_id, fecha, usuario
+        self.hours, self.is_billable, self.cost = float(horas or 0), bool(facturable), float(coste or 0)
 
 
 class _Persona:
@@ -116,9 +115,11 @@ def _imputaciones_y_personas(db: Session, proyectos: list, moneda: dict, desde: 
         de_moneda: dict = defaultdict(list)
         for pr in proyectos:
             de_moneda[moneda[pr.id]].append(pr.id)
-        convierte = [Imputation.project_id.in_([pr.id for pr in proyectos
-                                                if (pr.currency or moneda[pr.id]) != moneda[pr.id]])]
-        convierte += [and_(Imputation.project_id.in_(pids), User.currency.isnot(None), User.currency != mon)
+        # Cada condición se evalúa en todas las imputaciones: solo las que hacen falta (una empresa, una moneda).
+        en_divisa = [pr.id for pr in proyectos if (pr.currency or moneda[pr.id]) != moneda[pr.id]]
+        convierte = [Imputation.project_id.in_(en_divisa)] if en_divisa else []
+        convierte += [and_(User.currency.isnot(None), User.currency != mon,
+                           *([Imputation.project_id.in_(pids)] if len(de_moneda) > 1 else []))
                       for mon, pids in de_moneda.items()]
         por_dia = or_(*convierte, *[and_(anio == a, mes == m) for a, m in sorted(meses_partidos)])
     q = db.query(Imputation.project_id, Imputation.user_id, Imputation.is_billable,
@@ -153,19 +154,18 @@ def _sumar_imputaciones(db: Session, filas: list, personas: dict, por_id: dict, 
     from app.services.profitability_service import coste_de_imputacion_en_moneda
 
     imps_de: dict = defaultdict(list)
-    for f in filas:
-        pr = por_id[f.project_id]
-        imp = _Imp(f, personas.get(f.user_id))
-        k = clave(imp.date)
-        d = datos[pr.id][k]
+    moneda_del_proyecto = {pid: getattr(pr, "currency", None) or moneda[pid] for pid, pr in por_id.items()}
+    for pid, uid, facturable, fecha, horas, coste in filas:
+        imp = _Imp(pid, fecha, horas, facturable, coste, personas.get(uid))
+        k = clave(fecha)
+        d = datos[pid][k]
         d["hours"] += imp.hours
         if imp.is_billable:
             d["billable_hours"] += imp.hours
         d["internal_cost"] += coste_de_imputacion_en_moneda(
-            db, imp.cost, getattr(imp.user, "currency", None),
-            getattr(pr, "currency", None) or moneda[pr.id], moneda[pr.id], imp.date, fx)
-        activos[k].add(pr.id)
-        imps_de[pr.id].append(imp)
+            db, imp.cost, imp.user.currency if imp.user else None, moneda_del_proyecto[pid], moneda[pid], fecha, fx)
+        activos[k].add(pid)
+        imps_de[pid].append(imp)
     return imps_de
 
 
@@ -249,7 +249,7 @@ def cifras_por_tramo(
     ids = list(por_id)
     moneda = _monedas_de_proyectos(db, proyectos)
 
-    with TablaDeTipos(db):
+    with TablaDeTipos(db, desde):
         tarifas = TarifasPrecargadas(db, proyectos)
         filas, personas = _imputaciones_y_personas(db, proyectos, moneda, desde, hasta,
                                                    tarifas.meses_partidos() if por_meses else None)
@@ -449,7 +449,7 @@ def costes_y_equipos_en_bloque(db: Session, proyectos: list, desde: Optional[dat
     from app.services.resumen_de_imputaciones import empresa_con_resumen
     org_resumen = (empresa_con_resumen(db, {pr.organization_id for pr in proyectos})
                    if desde is None and hasta is None else None)
-    with TablaDeTipos(db):
+    with TablaDeTipos(db, desde):
         fx: dict = {}
         personal, personas = _coste_de_personal(db, por_id, moneda, desde, hasta, fx, org_resumen)
         for pid, importe in personal.items():

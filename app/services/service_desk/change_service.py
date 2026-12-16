@@ -104,6 +104,7 @@ def build_change_list_query(
     q = db.query(ITSMChangeRequest).options(
         joinedload(ITSMChangeRequest.requester),
         joinedload(ITSMChangeRequest.owner),
+        joinedload(ITSMChangeRequest.standard_model),
     )
     q = scope_change_query(q, db, current_user)
     if status:
@@ -134,7 +135,8 @@ def list_changes_payload(
         .limit(page_size)
         .all()
     )
-    return [serialize_change(c) for c in changes]
+    pir = _resumenes_pir(db, [c.id for c in changes])
+    return [serialize_change(c, pir=pir) for c in changes]
 
 
 def get_change_by_id(db: Session, current_user: User, change_id: str):
@@ -150,7 +152,8 @@ def get_change_payload(db: Session, current_user: User, change_id: str, full: bo
     return serialize_change(change, full=full)
 
 
-def serialize_change(change: ITSMChangeRequest, full: bool = False) -> dict:
+def serialize_change(change: ITSMChangeRequest, full: bool = False, pir: Optional[dict] = None) -> dict:
+    """`pir`: `_resumenes_pir` de la lista (sin él, se lee el de este cambio)."""
     base = {
         "id": change.id,
         "number": change.number,
@@ -173,7 +176,7 @@ def serialize_change(change: ITSMChangeRequest, full: bool = False) -> dict:
         "approved_at": str(change.approved_at) if change.approved_at else None,
         # Migración 206 (docs/PIR.md): la PIR vive en `pir_revisiones`; `pir_success`,
         # `pir_date` y `pir_notes` se mantienen en la respuesta por compatibilidad.
-        **_resumen_pir(change, full),
+        **_resumen_pir(change, full, pir),
         "downtime_minutes": change.downtime_minutes,
         "created_at": str(change.created_at),
         "affected_cis": _lista_json(change.affected_cis),
@@ -203,19 +206,26 @@ def serialize_change(change: ITSMChangeRequest, full: bool = False) -> dict:
     return base
 
 
-def _resumen_pir(change: ITSMChangeRequest, full: bool) -> dict:
-    """Estado de la PIR del cambio (`app/services/pir`). En la lista, solo lo compatible."""
-    from sqlalchemy.orm import object_session
-    vacio = {"pir_success": None, "pir_date": None, "pir_estado": None, "pir_obligatoria_pendiente": False}
-    db = object_session(change)
-    if db is None or not change.id:
-        return {**vacio, "pir_notes": None} if full else vacio
+def _resumenes_pir(db: Session, cambios_ids: list[str]) -> dict[str, dict]:
+    """{id del cambio: resumen de su PIR} (`app/services/pir`); vacío si no se puede leer."""
     try:
         with db.begin_nested():   # sin la migración 206 aplicada, la ficha sigue saliendo
-            from app.services.pir.servicio import resumen_de_cambio
-            r = resumen_de_cambio(db, change.id)
+            from app.services.pir.servicio import resumenes_de_cambios
+            return resumenes_de_cambios(db, cambios_ids)
     except Exception:
-        logging.getLogger(__name__).warning("_resumen_pir: sin tabla de PIR", exc_info=True)
+        logging.getLogger(__name__).warning("_resumenes_pir: sin tabla de PIR", exc_info=True)
+        return {}
+
+
+def _resumen_pir(change: ITSMChangeRequest, full: bool, resumenes: Optional[dict] = None) -> dict:
+    """Estado de la PIR del cambio. En la lista, solo lo compatible."""
+    from sqlalchemy.orm import object_session
+    db = object_session(change)
+    if resumenes is None and db is not None and change.id:
+        resumenes = _resumenes_pir(db, [change.id])
+    r = (resumenes or {}).get(change.id)
+    if r is None:
+        vacio = {"pir_success": None, "pir_date": None, "pir_estado": None, "pir_obligatoria_pendiente": False}
         return {**vacio, "pir_notes": None} if full else vacio
     salida = {k: r[k] for k in ("pir_success", "pir_date", "pir_estado", "pir_obligatoria_pendiente")}
     if full:

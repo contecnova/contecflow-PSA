@@ -61,6 +61,19 @@
     "/api/v1/settings/general",
     "/api/v1/settings/org-defaults",
     "/api/v1/settings/task-statuses",
-    "/api/v1/settings/project-types"
+    "/api/v1/settings/project-types",
+    "/api/v1/budgets?year=2026",
+    "/api/v1/budgets/summary?year=2026",
+    "/api/v1/budgets/control-board?year=2026",
+    "/api/v1/profitability/summary",
+    "/api/v1/analytics/olap/margin-evolution?months=12",
+    "/api/v1/internal-clients/overview",
+    "/api/v1/cmdb/software/dashboard",
+    "/api/v1/cmdb/software/analysis/eol",
+    "/api/v1/certificaciones/panel",
+    "/api/v1/sd/changes",
+    "/api/v1/pipeline",
+    "/api/v1/alm/integracion/mio",
+    "/api/v1/skills/users"
   ]
 }

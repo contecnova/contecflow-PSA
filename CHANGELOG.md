@@ -4,6 +4,23 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 16-12-2026 — Las pantallas lentas con 10 años de datos
+
+- **Mucho más rápidas**, con las mismas cifras: presupuestos (lista, resumen y cuadro de control), rentabilidad, evolución
+  del margen, clientes internos, software de la CMDB y fin de soporte, certificaciones, cambios, embudo comercial, mis
+  equipos y habilidades. Cada pantalla lee una vez lo de todas sus filas; antes, una o varias consultas por fila. Medidas:
+  [docs/RENDIMIENTO.md](docs/RENDIMIENTO.md) §7.
+- **Presupuestos y rentabilidad de la cartera** se guardan en la caché del panel (`PANEL_CACHE_TTL_S`, 60 s). Un cambio en
+  un presupuesto, un proyecto, un gasto, una factura, una tarifa o un tipo de cambio se ve en el acto; las horas y el uso
+  de IA recién registrados pueden tardar hasta ese plazo en las listas. La ficha de cada uno se calcula siempre.
+- **Habilidades**: los perfiles llegan en una petición (antes, una por persona), con las habilidades por orden alfabético, y
+  la tarjeta se actualiza al editarlas.
+- **Presupuestos** ya no calcula los 10 años para saber qué ejercicios hay ni para elegir uno del que copiar (nueva
+  `GET /budgets/names`); la pestaña de finanzas del planificador pide solo los del proyecto (`project_id`).
+- **Aviso al actualizar (API):** `GET /skills/matrix` envía de cada persona solo las habilidades que tiene; antes también
+  las que no, con valores vacíos. Nueva `GET /skills/users`.
+- Desglose del margen: un importe que acaba en medio céntimo exacto puede redondear al céntimo vecino respecto a antes.
+
 ## 16-12-2026 — Manual completo en tres idiomas y lo que destapó escribirlo
 
 - **Manual completo** (`/ayuda`): 73 páginas en castellano, inglés y chino para trabajadores internos y externos, jefes de proyecto, RR. HH., soporte,

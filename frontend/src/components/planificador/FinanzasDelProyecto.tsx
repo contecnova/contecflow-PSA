@@ -26,12 +26,11 @@ export default function FinanzasDelProyecto({ projectId }: { projectId: string }
     queryFn: () => profitabilityApi.get(projectId).then(r => r.data),
     retry: false,
   })
-  const { data: presupuestos = [] } = useQuery({
+  const { data: propios = [] } = useQuery({
     queryKey: ['presupuestos', 'proyecto', projectId],
-    queryFn: () => presupuestosApi.listar({ ambito: 'proyecto' }),
+    queryFn: () => presupuestosApi.listar({ ambito: 'proyecto', project_id: projectId }),
     retry: false,
   })
-  const propios = presupuestos.filter(p => p.project_id === projectId)
 
   if (isLoading) return <Spinner />
   if (isError || !pnl) return <EmptyState title={t('planificador.finanzas_sin_acceso')} description={extractErr(error, '')} />

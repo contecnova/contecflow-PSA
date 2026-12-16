@@ -12,7 +12,8 @@ from typing import Optional
 
 from sqlalchemy.orm import Session
 
-from app.models.alm import ALMActa, ALMAsignacion, ALMLicense
+from app.db.precarga import precargar
+from app.models.alm import ALMActa, ALMAsignacion, ALMAsset, ALMLicense
 from app.models.alm_integracion import ALMDevolucion
 from app.services.alm_integracion import _comun as c
 from app.services.alm_integracion import bajas, catalogo
@@ -33,10 +34,9 @@ def _licencia(a: ALMAsignacion) -> dict:
     }
 
 
-def _equipo(db: Session, a: ALMAsignacion, devoluciones: dict) -> dict:
+def _equipo(a: ALMAsignacion, devolucion: Optional[dict], tickets: list[dict], acta) -> dict:
     activo = a.asset
     hoy = c.hoy()
-    dev = devoluciones.get(a.asset_id)
     return {
         "assignment_id": a.id, "asset_id": a.asset_id, "name": activo.name if activo else None,
         "type": getattr(activo.type, "value", activo.type) if activo else None,
@@ -47,41 +47,50 @@ def _equipo(db: Session, a: ALMAsignacion, devoluciones: dict) -> dict:
         "valid_to": a.valid_to.isoformat() if a.valid_to else None,
         "overdue": bool(a.mode == "loan" and a.valid_to and a.valid_to < hoy),
         "days_to_due": (a.valid_to - hoy).days if a.valid_to else None,
-        "devolucion": bajas.serializar_devolucion(db, dev) if dev else None,
-        "averias_abiertas": [t for t in c.tickets_del_recurso(db, c.ENLACE_ACTIVO, a.asset_id, solo_abiertos=True)
-                             if t["ticket_type"] == "incident"],
-        "acta_entrega": c.serializar_acta(c.ultima_acta(db, a.id, "delivery")),
+        "devolucion": devolucion,
+        "averias_abiertas": [t for t in tickets if t["ticket_type"] == "incident"],
+        "acta_entrega": c.serializar_acta(acta),
     }
+
+
+def _equipos(db: Session, equipos: list[ALMAsignacion], devoluciones: list[ALMDevolucion]) -> list[dict]:
+    """Los equipos que la persona tiene, con su devolución abierta, sus averías y su acta de entrega."""
+    devs = {d["asset_id"]: d for d in bajas.serializar_devoluciones(db, devoluciones)}
+    tickets = c.tickets_de_recursos(db, c.ENLACE_ACTIVO, [a.asset_id for a in equipos], solo_abiertos=True)
+    actas = c.ultimas_actas(db, [a.id for a in equipos], "delivery")
+    return [_equipo(a, devs.get(a.asset_id), tickets[a.asset_id], actas.get(a.id)) for a in equipos]
 
 
 def mio(db: Session, user) -> dict:
     """La vista completa de la persona."""
-    servicio = c.asignaciones()
-    devoluciones = {d.asset_id: d for d in db.query(ALMDevolucion).filter(
-        ALMDevolucion.user_id == user.id, ALMDevolucion.estado.in_(bajas.DEVOLUCION_ABIERTA))}
-    for d in devoluciones.values():
+    abiertas = db.query(ALMDevolucion).filter(
+        ALMDevolucion.user_id == user.id, ALMDevolucion.estado.in_(bajas.DEVOLUCION_ABIERTA)).all()
+    for d in abiertas:
         bajas.sincronizar(db, d)
     db.commit()
-    licencias = [a for a in servicio.asignaciones_de_usuario(db, user.id) if a.resource_type == "license"]
-    equipos = servicio.equipos_de_usuario(db, user.id)
+    peticiones = catalogo.listar(db, user_id=user.id)   # puede confirmar: antes de leer lo demás
+    todas = c.asignaciones().asignaciones_de_usuario(db, user.id, incluir_cerradas=True)
     actas = db.query(ALMActa).filter(ALMActa.signer_user_id == user.id,
                                      ALMActa.status == "pending_signature").order_by(ALMActa.created_at).all()
-    return {
-        "licencias": [_licencia(a) for a in licencias],
-        "equipos": [_equipo(db, a, devoluciones) for a in equipos],
+    # PENDIENTE 86 (16-12-2026): `a.license` y `a.asset` salen de la sesión, no de una consulta por asignación.
+    en_sesion = (precargar(db, ALMLicense, (a.license_id for a in todas)),
+                 precargar(db, ALMAsset, (a.asset_id for a in [*todas, *actas])))
+    salida = {
+        "licencias": [_licencia(a) for a in todas if a.resource_type == "license" and a.status in ("active", "pending")],
+        "equipos": _equipos(db, [a for a in todas if a.resource_type == "asset" and a.status == "active"], abiertas),
         "actas_pendientes": [c.serializar_acta(a) for a in actas],
-        "peticiones": catalogo.listar(db, user_id=user.id),
-        "devoluciones": [bajas.serializar_devolucion(db, d) for d in db.query(ALMDevolucion)
-                         .filter(ALMDevolucion.user_id == user.id)
-                         .order_by(ALMDevolucion.created_at.desc()).all()],
+        "peticiones": peticiones,
+        "devoluciones": bajas.serializar_devoluciones(db, db.query(ALMDevolucion).filter(
+            ALMDevolucion.user_id == user.id).order_by(ALMDevolucion.created_at.desc()).all()),
         "historial": [_licencia(a) if a.resource_type == "license" else {
             "assignment_id": a.id, "asset_id": a.asset_id, "name": a.asset.name if a.asset else None,
             "status": a.status, "mode": a.mode, "end_kind": a.end_kind,
             "valid_from": a.valid_from.isoformat() if a.valid_from else None,
             "ended_on": a.ended_on.isoformat() if a.ended_on else None}
-            for a in servicio.asignaciones_de_usuario(db, user.id, incluir_cerradas=True)
-            if a.status in ("ended", "rejected", "cancelled")],
+            for a in todas if a.status in ("ended", "rejected", "cancelled")],
     }
+    del en_sesion
+    return salida
 
 
 def opciones_de_peticion(db: Session, usuario=None) -> dict:

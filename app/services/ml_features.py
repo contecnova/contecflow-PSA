@@ -64,7 +64,7 @@ def _tareas_por_proyecto(db: Session, ids: list, today) -> dict:
 
     Antes, por proyecto, todas sus tareas como objetos (y con ellas sus imputaciones y comentarios, que se cargan
     con `selectin`), dos veces. Vencida: con fecha anterior a `today` y sin terminar. El avance pondera cada estado
-    como `profitability_service._progreso_por_tareas` (`PESO_DE_PROGRESO_POR_ESTADO`).
+    como `evm_service.progresos_por_tareas` (`PESO_DE_PROGRESO_POR_ESTADO`).
     """
     from app.services.evm_service import PESO_DE_PROGRESO_POR_ESTADO as peso
 
@@ -129,7 +129,7 @@ def _features(project, today, tareas: Optional[tuple], actual_cost: float, equip
     # Auditoria 2026-11: el valor ganado contaba solo tareas terminadas, asi
     # que un proyecto recien empezado (nada en «done») daba CPI 0 y SPI 0 y
     # salia «critico». Ahora el avance pondera cada estado, igual que la
-    # rentabilidad y el EVM (`profitability_service._progreso_por_tareas`).
+    # rentabilidad y el EVM (`evm_service.progresos_por_tareas`).
     ev = budget * avance / 100 if budget > 0 else 0
     pv = budget * elapsed_pct / 100 if budget > 0 else 0
     ac = actual_cost

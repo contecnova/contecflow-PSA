@@ -286,6 +286,9 @@ export type SkillDePersona = {
   notes: string | null
 }
 
+/** Skills de cada persona, por su id (`GET /skills/users`). */
+export type SkillsPorPersona = Record<string, Pick<SkillDePersona, 'skill_id' | 'skill_name' | 'level'>[]>
+
 /** Cambio de nivel (`GET /skills/users/{id}/history`). */
 export type CambioDeNivelDeSkill = {
   id: string
@@ -305,8 +308,8 @@ export type MatrizDeSkills = {
     user_id: string
     user_name: string
     department: string | null
-    /** Por id de skill; `level` y `level_label` son `null` si no la tiene. */
-    skills: Record<string, { level: string | null; level_label: string | null; certified: boolean }>
+    /** Por id de skill; solo las que tiene. */
+    skills: Partial<Record<string, { level: string; level_label: string; certified: boolean }>>
   }[]
 }
 

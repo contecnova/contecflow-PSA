@@ -9,7 +9,7 @@ from datetime import date
 from typing import Optional
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, lazyload
 
 from app.services.settings_service import por_empresa as _pe
 from app.models.financial import ProjectMilestone
@@ -80,7 +80,7 @@ def get_fx_rate(
 # `test_la_tabla_de_pesos_cubre_todos_los_estados` lo comprueba para que un
 # estado nuevo no entre valiendo cero sin que nadie lo decida.
 # Rev. 173: la tabla de pesos es la del valor ganado (una sola).
-from app.services.evm_service import PESO_DE_PROGRESO_POR_ESTADO as _PESO_DE_PROGRESO  # noqa: E402
+from app.services.evm_service import progresos_por_tareas  # noqa: E402
 
 
 def coste_de_imputacion_en_moneda(db: Session, coste, moneda_usuario: Optional[str], moneda_proyecto: str,
@@ -138,20 +138,6 @@ def partidas_de_ingreso(db: Session, project: Project, imputaciones: list, hitos
     if project.contract_amount:
         return [(m.billed_at, float(m.billing_amount or 0)) for m in hitos if m.billed_at]
     return []
-
-
-def _progreso_por_tareas(project: Project) -> float:
-    """Progreso en porcentaje, ponderando cada tarea por su estado.
-
-    Sin tareas devuelve 0: no hay de donde deducir avance. Eso arrastra al EVM
-    —EV sale 0 y con el CPI y SPI— y es correcto, porque un proyecto sin tareas
-    no tiene valor ganado que medir.
-    """
-    tasks = project.tasks or []
-    if not tasks:
-        return 0
-    ponderado = sum(_PESO_DE_PROGRESO.get(t.status, 0.0) for t in tasks)
-    return (ponderado / len(tasks)) * 100
 
 
 def _coste_previsto(
@@ -271,7 +257,9 @@ def _calc_project_profitability(project: Project, db: Session, cifras: dict, pre
     if project.budget_amount and project.budget_amount > 0:
         budget_used_pct = (total_cost / project.budget_amount) * 100
 
-    progress = _progreso_por_tareas(project)
+    # Sin tareas, 0: un proyecto sin tareas no tiene avance que medir.
+    progresos = precarga.progresos if precarga is not None else progresos_por_tareas(db, [project.id])
+    progress = progresos.get(project.id, 0)
     forecast_cost = _coste_previsto(
         total_cost, progress, total_hours, project.budget_hours
     )
@@ -407,7 +395,8 @@ def delete_milestone(db: Session, m: ProjectMilestone) -> None:
 # ── Project queries ────────────────────────────────────────────────────────────
 
 def get_summary_projects(db: Session, status: Optional[str] = None) -> list:
-    q = db.query(Project).options(joinedload(Project.tasks))
+    # Sin las fases ni las tareas (el avance sale sumado de la base: `evm_service.progresos_por_tareas`).
+    q = db.query(Project).options(lazyload(Project.phases))
     if status:
         q = q.filter(Project.status == status)
     else:
@@ -415,10 +404,10 @@ def get_summary_projects(db: Session, status: Optional[str] = None) -> list:
     return q.all()
 
 
-def get_project_with_tasks(db: Session, project_id: str) -> Optional[Project]:
+def get_project(db: Session, project_id: str) -> Optional[Project]:
     return (
         db.query(Project)
-        .options(joinedload(Project.tasks), joinedload(Project.project_manager))
+        .options(joinedload(Project.project_manager))
         .filter(Project.id == project_id)
         .first()
     )

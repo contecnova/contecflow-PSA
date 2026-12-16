@@ -1017,3 +1017,9 @@ Ningún proceso cambia de responsables. Lo que se nota en cada uno:
 | Evaluación del desempeño | La persona evaluada consulta la suya; las opiniones de compañeros le llegan anónimas |
 | Informe ejecutivo del portal | publicado → retirado → borrador otra vez, con el mismo código |
 | Cierre de periodos | Cerrar un mes sin terminar pide confirmación |
+
+## 31. Pantallas más rápidas con 10 años de datos (16-12-2026, PENDIENTE 86)
+
+Ningún proceso cambia de pasos, responsables ni avisos. Las alertas de presupuesto (`budget_*`) se calculan con el mismo
+criterio, ahora por lotes. Quien aprueba o sigue un presupuesto ve sus cambios en el acto; las horas recién imputadas
+pueden tardar hasta un minuto en la lista y están siempre al día en la ficha.

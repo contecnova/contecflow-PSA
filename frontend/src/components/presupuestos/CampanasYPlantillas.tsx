@@ -79,7 +79,7 @@ export function PlantillasDePresupuesto() {
   const toast = useToast()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['presupuestos', 'plantillas'], queryFn: () => presupuestosApi.plantillas() })
-  const lista = useQuery({ queryKey: ['presupuestos', 'años'], queryFn: () => presupuestosApi.listar({}) })
+  const lista = useQuery({ queryKey: ['presupuestos', 'nombres'], queryFn: () => presupuestosApi.nombres() })
   const [nombre, setNombre] = useState('')
   const [desde, setDesde] = useState('')
   const [ocupado, setOcupado] = useState(false)

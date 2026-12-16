@@ -387,7 +387,7 @@ def test_la_tabla_de_pesos_cubre_todos_los_estados():
     """Que un estado de tarea nuevo no entre valiendo cero sin que nadie lo
     decida. En la cadena de `elif` original ese caso caía al final en silencio;
     ahora hay una tabla y esto la cruza con el enum."""
-    from app.services.profitability_service import _PESO_DE_PROGRESO
+    from app.services.evm_service import PESO_DE_PROGRESO_POR_ESTADO as _PESO_DE_PROGRESO
 
     faltan = set(TaskStatus) - set(_PESO_DE_PROGRESO)
     assert not faltan, f"estados sin peso definido: {[e.name for e in faltan]}"

@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 from datetime import date, datetime, timezone
 from app.core import timeutil
-from typing import Any, Optional
+from typing import Iterable, Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -474,18 +474,33 @@ def borrar_version(db: Session, v: SoftwareVersion, usuario=None) -> None:
     db.flush()
 
 
-def ciclo_de_vida(db: Session, org, product_id: str, texto: Optional[str]) -> Optional[SoftwareVersion]:
-    """La fila que da el ciclo de vida de una versión observada: la exacta, o la de su rama."""
+def ciclo_de_vida(con_fechas: list, texto: Optional[str]):
+    """La versión que da el ciclo de vida de una observada: la exacta, o la de su rama más concreta (o None).
+
+    `con_fechas`: las versiones del producto que dicen cuándo acaban (`con_fin_de_vida`)."""
     from app.services.cmdb_software.versiones import en_rama
     if not texto:
         return None
-    filas = _q(db, SoftwareVersion, org).filter(SoftwareVersion.product_id == product_id).all()
-    exacta = next((f for f in filas if f.version == texto and (f.eol_date or f.support_end)), None)
+    exacta = next((f for f in con_fechas if f.version == texto), None)
     if exacta:
         return exacta
-    ramas = [f for f in filas if (f.cycle and en_rama(texto, f.cycle)) and (f.eol_date or f.support_end)]
-    ramas.sort(key=lambda f: len(f.cycle or ""), reverse=True)
-    return ramas[0] if ramas else None
+    return max((f for f in con_fechas if f.cycle and en_rama(texto, f.cycle)), key=lambda f: len(f.cycle), default=None)
+
+
+def versiones_de(db: Session, org) -> list:
+    """Lo que hace falta de todas las versiones de la empresa para su ciclo de vida y saber de qué producto son,
+    en una consulta (PENDIENTE 86, 16-12-2026: antes, una por producto y versión observada)."""
+    V = SoftwareVersion
+    return _q(db, V, org).with_entities(V.id, V.product_id, V.version, V.cycle, V.eol_date, V.support_end).all()
+
+
+def con_fin_de_vida(versiones: Iterable) -> dict[str, list]:
+    """{producto: sus versiones con fin de vida o de soporte}."""
+    salida: dict[str, list] = {}
+    for v in versiones:
+        if v.eol_date or v.support_end:
+            salida.setdefault(v.product_id, []).append(v)
+    return salida
 
 
 # ── Componentes ──────────────────────────────────────────────────────────────

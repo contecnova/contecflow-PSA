@@ -171,21 +171,31 @@ def borrar(db: Session, usuario, programa_id: str) -> None:
 
 # ── Declaración de aplicabilidad ─────────────────────────────────────────────
 
-def controles_del_programa(db: Session, p: CertPrograma) -> dict[str, list[tuple[str, str, Optional[str]]]]:
+def correspondencias_por_marco(db: Session, org: str, programas_: list[CertPrograma]) -> dict[str, list]:
+    """{clave del marco: [(control_id, id_control, nivel)]} de los marcos que son objetivo de los programas."""
+    claves = {o.get("marco") for p in programas_ for o in json_de(p.objetivos, [])}
+    salida: dict[str, list] = {}
+    for clave, *fila in db.query(CertMarco.clave, CertCorrespondencia.control_id, CertCorrespondencia.id_control,
+                                 CertCorrespondencia.nivel).join(
+            CertCorrespondencia, CertCorrespondencia.marco_id == CertMarco.id).filter(
+            CertMarco.organization_id == org, CertCorrespondencia.organization_id == org,
+            CertMarco.clave.in_(claves)).all() if claves else ():
+        salida.setdefault(clave, []).append(tuple(fila))
+    return salida
+
+
+def controles_del_programa(db: Session, p: CertPrograma, correspondencias: Optional[dict] = None
+                           ) -> dict[str, list[tuple[str, str, Optional[str]]]]:
     """control_id → [(marco, id_control, nivel)] que exigen los objetivos del programa."""
-    org = p.organization_id
-    marcos = {m.clave: m for m in db.query(CertMarco).filter(CertMarco.organization_id == org).all()}
+    if correspondencias is None:
+        correspondencias = correspondencias_por_marco(db, p.organization_id, [p])
     salida: dict[str, list] = {}
     for o in json_de(p.objetivos, []):
-        m = marcos.get(o.get("marco"))
-        if m is None:
-            continue
         niveles = o.get("niveles")
-        for r in db.query(CertCorrespondencia).filter(CertCorrespondencia.organization_id == org,
-                                                       CertCorrespondencia.marco_id == m.id).all():
-            if niveles and r.nivel is not None and r.nivel not in niveles:
+        for control_id, id_control, nivel in correspondencias.get(o.get("marco"), ()):
+            if niveles and nivel is not None and nivel not in niveles:
                 continue
-            salida.setdefault(r.control_id, []).append((m.clave, r.id_control, r.nivel))
+            salida.setdefault(control_id, []).append((o["marco"], id_control, nivel))
     return salida
 
 
@@ -249,28 +259,41 @@ def estado_matriz(f: CertAplicabilidad, estados_evidencia: list[str]) -> str:
 def aplicabilidad(db: Session, usuario, programa_id: str, *, marco: Optional[str] = None,
                   sede: Optional[str] = None, estado: Optional[str] = None, q: Optional[str] = None) -> list[dict]:
     p = propio(db, CertPrograma, programa_id, usuario, "programa_de_certificacion")
-    exigidos = controles_del_programa(db, p)
-    cfg = config(db, p.organization_id)
-    evs = ev_svc.por_control(db, p.organization_id, p.id)
-    controles = {c.id: c for c in db.query(CertControl).filter(CertControl.organization_id == p.organization_id)}
-    cache: dict = {}
-    q_ = db.query(CertAplicabilidad).filter(CertAplicabilidad.programa_id == p.id)
+    filas = aplicabilidad_de(db, p.organization_id, [p], sede=sede)[p.id]
+    return [f for f in filas
+            if (not marco or any(x["marco"] == marco for x in f["marcos"]))
+            and (not q or f["control"] is None or q.lower() in (f["titulo"] + f["control"]).lower())
+            and (not estado or f["estado_matriz"] == estado)]
+
+
+def aplicabilidad_de(db: Session, org: str, programas_: list[CertPrograma], *, sede: Optional[str] = None,
+                     cfg=None) -> dict[str, list[dict]]:
+    """{programa_id: filas de su declaración} de varios programas de la empresa.
+
+    PENDIENTE 86 (16-12-2026): la biblioteca, las evidencias y lo que enlazan se leen una vez para todos; el panel
+    lo repetía por programa y por evidencia (1.499 consultas)."""
+    ids = [p.id for p in programas_]
+    correspondencias = correspondencias_por_marco(db, org, programas_)
+    exigidos = {p.id: controles_del_programa(db, p, correspondencias) for p in programas_}
+    cfg = cfg or config(db, org)
+    evidencias = ev_svc.de_los_programas(db, org, ids)
+    evs: dict[str, list[CertEvidencia]] = {}
+    for e in evidencias:
+        evs.setdefault(e.control_id, []).append(e)
+    cache = ev_svc.estados_de_lo_enlazado(db, evidencias)
+    controles = {c.id: c for c in db.query(CertControl).filter(CertControl.organization_id == org)}
+    filas = db.query(CertAplicabilidad).filter(CertAplicabilidad.programa_id.in_(ids))
     if sede is not None:
-        q_ = q_.filter(CertAplicabilidad.sede == sede)
-    salida = []
-    for f in q_.all():
-        ms = [{"marco": m, "id_control": i, "nivel": n} for m, i, n in exigidos.get(f.control_id, [])]
-        if marco and not any(x["marco"] == marco for x in ms):
-            continue
-        c = controles.get(f.control_id)
-        if q and c and q.lower() not in (c.titulo + c.clave_comun).lower():
-            continue
-        propias = [e for e in evs.get(f.control_id, []) if e.aplicabilidad_id in (None, f.id)]
-        fila = serializar_fila(db, f, c, ms, propias, cfg, cache)
-        if estado and fila["estado_matriz"] != estado:
-            continue
-        salida.append(fila)
-    salida.sort(key=lambda x: (x["dominio"] or "", x["control"] or "", x["sede"]))
+        filas = filas.filter(CertAplicabilidad.sede == sede)
+    salida: dict[str, list[dict]] = {i: [] for i in ids}
+    for f in filas.all():
+        marcos = [{"marco": m, "id_control": i, "nivel": n}
+                  for m, i, n in exigidos[f.programa_id].get(f.control_id, [])]
+        propias = [e for e in evs.get(f.control_id, ()) if e.programa_id in (None, f.programa_id)
+                   and e.aplicabilidad_id in (None, f.id)]
+        salida[f.programa_id].append(serializar_fila(db, f, controles.get(f.control_id), marcos, propias, cfg, cache))
+    for suyas in salida.values():
+        suyas.sort(key=lambda x: (x["dominio"] or "", x["control"] or "", x["sede"]))
     return salida
 
 

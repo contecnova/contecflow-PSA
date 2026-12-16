@@ -13,7 +13,7 @@ Convenciones: `BASE=http://localhost:8080`; las pruebas con `curl` se hacen con 
 | Diseño estándar | todas las pantallas | UAT-TRV-027 a UAT-TRV-038 (12) |
 | Adaptación a la pantalla | todas las pantallas | UAT-TRV-039 a UAT-TRV-044 (6) |
 | PWA y sin conexión | todas las pantallas | UAT-TRV-045 a UAT-TRV-048 (4) |
-| Rendimiento | todas las pantallas, API | UAT-TRV-049 a UAT-TRV-054 (6) |
+| Rendimiento | todas las pantallas, API | UAT-TRV-049 a UAT-TRV-054, UAT-TRV-076 (7) |
 | Errores | `/403`, rutas inexistentes, API | UAT-TRV-055 a UAT-TRV-061 (7) |
 | Aviso de actualización | cabecera | UAT-TRV-062 a UAT-TRV-064 (3) |
 | Atajos y búsqueda global | cabecera | UAT-TRV-065 a UAT-TRV-066 (2) |
@@ -660,6 +660,19 @@ Total: 72 casos.
   - Cada pantalla muestra contenido útil en menos de 2 s en la demo y las peticiones individuales tardan menos de 300 ms.
   - Una pantalla ya visitada se abre sin parpadeo de «Cargando…» largo.
   - Con CPU lenta sigue siendo usable.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-076 · Pantallas de dirección con 10 años de datos
+- **Ruta:** `/budgets`, `/profitability`, `/internal-clients`, `/certificaciones`, `/cmdb`, `/pipeline`, `/skills` · **Rol:** admin (usuario `admin`, superadmin) · **Tipo:** rendimiento
+- **Precondición:** Demo con historia (`setup.bat demo`).
+- **Pasos:**
+  1. Abrir cada pantalla y anotar cuánto tarda en enseñar las cifras; volver a abrirla.
+  2. En un presupuesto, cambiar el importe de una partida y volver a la lista.
+  3. En «Habilidades», pestaña de perfiles, mirar en la pestaña Red cuántas peticiones salen; añadir una habilidad a una persona.
+- **Esperado:**
+  - La primera vez, pocos segundos en presupuestos y rentabilidad y menos de 1 s en las demás; la segunda, al momento.
+  - El importe nuevo sale en la lista en el acto.
+  - Una sola petición para las habilidades de todas las personas, y la tarjeta enseña la habilidad añadida sin recargar.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-TRV-053 · Caché de la web y de la API

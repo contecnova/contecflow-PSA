@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import date, datetime, time, timezone
-from typing import Callable, Optional
+from typing import Callable
 
 from sqlalchemy.orm import Session
 
@@ -44,81 +44,13 @@ def _instante(d: date) -> datetime:
     return datetime.combine(d, time.min, tzinfo=timezone.utc)
 
 
-def _usos(db: Session, desde: date, hasta: date, *, proyecto: Optional[str] = None,
-          usuarios: Optional[list] = None, sin_proyecto_de: Optional[list] = None):
-    """`(fecha, coste_usd, user_id, project_id, task_id, module, model)` del periodo [desde, hasta)."""
+def _usos(db: Session, proyecto: str, desde: date, hasta: date) -> list:
+    """`(fecha, coste_usd, task_id, module, model)` del proyecto en el periodo [desde, hasta)."""
     from app.models.ai_providers import AIUsageLog
-    q = db.query(AIUsageLog.created_at, AIUsageLog.cost_usd, AIUsageLog.user_id, AIUsageLog.project_id,
-                 AIUsageLog.task_id, AIUsageLog.module, AIUsageLog.model).filter(
-        AIUsageLog.created_at >= _instante(desde), AIUsageLog.created_at < _instante(hasta))
-    if proyecto:
-        q = q.filter(AIUsageLog.project_id == proyecto)
-    elif sin_proyecto_de is not None:
-        q = q.filter(AIUsageLog.project_id.is_(None), AIUsageLog.user_id.in_(sin_proyecto_de or [""]))
-    else:
-        q = q.filter(AIUsageLog.user_id.in_(usuarios or [""]))
-    return [u for u in q.all() if u.created_at is not None and float(u.cost_usd or 0)]
-
-
-def _mes(d) -> str:
-    return f"{d.year}-{d.month:02d}"
-
-
-def _parte_por_horas(db: Session, proyecto: str, desde: date, hasta: date) -> dict:
-    """{(user_id, mes): fracción de sus horas del mes imputadas al proyecto}, de quien imputó al proyecto."""
-    from app.models.imputation import Imputation
-    personas = [u for (u,) in db.query(Imputation.user_id).filter(
-        Imputation.project_id == proyecto, Imputation.date >= desde, Imputation.date < hasta,
-        Imputation.is_active.is_(True)).distinct().all()]
-    if not personas:
-        return {}
-    total: dict = defaultdict(float)
-    del_proyecto: dict = defaultdict(float)
-    for uid, pid, dia, horas in db.query(Imputation.user_id, Imputation.project_id, Imputation.date,
-                                         Imputation.hours).filter(
-            Imputation.user_id.in_(personas), Imputation.date >= desde, Imputation.date < hasta,
-            Imputation.is_active.is_(True)).all():
-        clave = (uid, _mes(dia))
-        total[clave] += float(horas or 0)
-        if pid == proyecto:
-            del_proyecto[clave] += float(horas or 0)
-    return {k: del_proyecto[k] / v for k, v in total.items() if v and del_proyecto.get(k)}
-
-
-def sumar_real(db: Session, b: Budget, proyecto: Optional[str], usuarios: Optional[list], desde: date,
-               hasta: date, sumar: Callable, convertir: Callable, tipos_validos: set) -> None:
-    """Suma al real del presupuesto el uso de IA del ámbito (ver cabecera)."""
-    tipo = tipo_ia(db, b.organization_id)
-    if tipo not in tipos_validos:
-        return
-    for u in _usos(db, desde, hasta, proyecto=proyecto, usuarios=usuarios):
-        dia = u.created_at.date()
-        sumar(dia, tipo, convertir(u.cost_usd, "USD", dia))
-    if not proyecto or _aj(db, "BUDGET_AI_UNATTRIBUTED_RULE", b.organization_id) != "horas":
-        return
-    partes = _parte_por_horas(db, proyecto, desde, hasta)
-    personas = sorted({uid for uid, _ in partes})
-    for u in _usos(db, desde, hasta, sin_proyecto_de=personas):
-        dia = u.created_at.date()
-        parte = partes.get((u.user_id, _mes(dia)), 0.0)
-        if parte:
-            sumar(dia, tipo, convertir(float(u.cost_usd) * parte, "USD", dia))
-
-
-def sumar_alm_pasado(db: Session, b: Budget, proyecto: Optional[str], centros: list, meses: list[str],
-                     sumar_mes: Callable, tipos_validos: set) -> None:
-    """Lo que se pagó por licencias y contratos de ALM del ámbito en los meses ya pasados, como real."""
-    from app.services.alm_costes import por_mes_y_partida
-    from app.services.presupuestos_seguir import mes_actual
-    pasados = [m for m in meses if m < mes_actual()]
-    if not pasados or (not proyecto and not centros):
-        return
-    defecto = tipo_herramientas(db, b.organization_id)
-    defecto = defecto if defecto in tipos_validos else "otros"
-    for mes, por_tipo in por_mes_y_partida(db, pasados, project_id=proyecto, cost_center_ids=centros,
-                                           moneda=b.currency or None, partida_por_defecto=defecto).items():
-        for tipo, importe in por_tipo.items():
-            sumar_mes(mes, tipo if tipo in tipos_validos else defecto, importe)
+    q = db.query(AIUsageLog.created_at, AIUsageLog.cost_usd, AIUsageLog.task_id, AIUsageLog.module, AIUsageLog.model
+                 ).filter(AIUsageLog.project_id == proyecto, AIUsageLog.created_at >= _instante(desde),
+                          AIUsageLog.created_at < _instante(hasta))
+    return [u for u in q.all() if float(u.cost_usd or 0)]
 
 
 # ── Desglose para la ficha ────────────────────────────────────────────────────
@@ -139,8 +71,8 @@ def _desglose_de_usos(db: Session, b: Budget, convertir: Callable) -> dict:
     """Consumo de IA del proyecto por agente y modelo, y por tarea (las de más coste), en la moneda del presupuesto."""
     if not (b.project_id and b.periodo_desde and b.periodo_hasta):
         return {"por_agente": [], "por_tarea": [], "peticiones": 0}
-    from app.services.budgets_service import _primer_dia_tras
-    usos = _usos(db, b.periodo_desde, _primer_dia_tras(b.periodo_hasta), proyecto=b.project_id)
+    from app.services.presupuestos_real import primer_dia_tras
+    usos = _usos(db, b.project_id, b.periodo_desde, primer_dia_tras(b.periodo_hasta))
     por_agente: dict = defaultdict(lambda: {"coste": 0.0, "peticiones": 0})
     por_tarea: dict = defaultdict(float)
     for u in usos:

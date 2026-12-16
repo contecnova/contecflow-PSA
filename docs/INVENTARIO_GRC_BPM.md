@@ -1271,6 +1271,19 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **Mi departamento, reuniones, lecciones y avisos:** mismos datos, permisos y cifras con menos consultas.
 - **RGPD y retención:** sin datos personales nuevos ni plazos distintos.
 
+## 7.39 Pantallas lentas con 10 años de datos (PENDIENTE 86, 16-12-2026; sin migración)
+
+- **Cifras:** las mismas, comprobadas respuesta a respuesta; en el desglose del margen, hasta 1 céntimo en importes acabados en
+  medio céntimo exacto. **Riesgo tratado:** decisiones sin datos porque la pantalla no llegaba a abrirse.
+- **Datos guardados un rato:** las listas de presupuestos y la rentabilidad de la cartera van a la caché común con la
+  empresa en la clave y 60 s de vida (`PANEL_CACHE_TTL_S`); no salen de la empresa. Sin datos personales nuevos; la
+  retención no cambia.
+- **Privilegios:** las mismas guardas, antes de mirar la caché. `GET /skills/users` (lectura nueva) pide
+  `competencias.usar` y da, de cada persona, habilidad y nivel: lo que la pantalla ya pedía persona a persona.
+  `GET /budgets/names` pide `presupuestos.gestionar`, como la lista, y da menos campos.
+- **Multitenant:** las lecturas en lote siguen con el filtro de empresa y RLS; el vigilante, en verde.
+- **Auditoría y BPM:** solo lectura, sin escrituras ni pasos nuevos ([BPM.md](BPM.md) §31).
+
 ## 7.38 Manual de usuario y formularios con campos en blanco (PENDIENTE 82, 16-12-2026; sin migración)
 
 - **Manual (`/ayuda`):** contenido estático del frontend; sin rutas de API, tablas ni escrituras, así que no añade

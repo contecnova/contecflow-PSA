@@ -86,6 +86,14 @@ def delete_skill(
 
 # ── User skills ───────────────────────────────────────────────────────────────
 
+@router.get("/users", summary="Skills de todas las personas, para sus tarjetas")
+def get_skills_by_user(
+    db: Session = Depends(get_db),
+    _rol: User = Depends(requiere_capacidad("competencias.usar")),
+):
+    return APIResponse.ok(data=skill_service.habilidades_por_persona(db))
+
+
 @router.get("/users/{user_id}", response_model=APIListResponse[dict], summary="Skills de un usuario")
 def get_user_skills(
     user_id: str,
@@ -172,13 +180,18 @@ def get_skills_matrix(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("competencias.gestionar")),
 ):
-    """Returns a matrix of users × skills."""
+    """Personas × skills; de cada persona, solo las que tiene (PENDIENTE 86: las casillas vacías eran casi todo el peso)."""
     data = skill_service.get_skills_matrix(db)
     users = data["users"]
     skills = data["skills"]
     user_skills = data["user_skills"]
 
-    lookup = {(us.user_id, us.skill_id): us for us in user_skills}
+    en_catalogo = {s.id for s in skills}
+    por_persona: dict = {}
+    for us in user_skills:
+        if us.skill_id in en_catalogo:
+            por_persona.setdefault(us.user_id, {})[us.skill_id] = {
+                "level": us.level, "level_label": LEVEL_LABELS.get(us.level, ""), "certified": us.certified}
 
     return APIResponse.ok(data={
         "skills": [{"id": s.id, "name": s.name, "category": s.category, "category_label": CAT_LABELS.get(s.category, s.category)} for s in skills],
@@ -186,13 +199,7 @@ def get_skills_matrix(
             "user_id": u.id,
             "user_name": u.full_name,
             "department": u.department,
-            "skills": {
-                s.id: {
-                    "level": lookup[(u.id, s.id)].level if (u.id, s.id) in lookup else None,
-                    "level_label": LEVEL_LABELS.get(lookup[(u.id, s.id)].level, "") if (u.id, s.id) in lookup else None,
-                    "certified": lookup[(u.id, s.id)].certified if (u.id, s.id) in lookup else False,
-                } for s in skills
-            }
+            "skills": por_persona.get(u.id, {}),
         } for u in users]
     })
 

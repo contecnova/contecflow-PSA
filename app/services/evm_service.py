@@ -131,6 +131,18 @@ def _avance(t: Task) -> float:
     return PESO_DE_PROGRESO_POR_ESTADO.get(t.status, 0.0)
 
 
+def progresos_por_tareas(db: Session, ids: list[str]) -> dict[str, float]:
+    """``{proyecto: progreso en %}``, ponderando cada tarea por su estado (`PESO_DE_PROGRESO_POR_ESTADO`), en una
+    consulta para todos. Un proyecto sin tareas no está: no hay de dónde deducir avance."""
+    tareas: dict = {}
+    for trozo in _en_trozos(ids):
+        for pid, estado, n in db.query(Task.project_id, Task.status, func.count(Task.id)).filter(
+                Task.project_id.in_(trozo)).group_by(Task.project_id, Task.status):
+            hechas, total = tareas.get(pid, (0.0, 0))
+            tareas[pid] = (hechas + n * PESO_DE_PROGRESO_POR_ESTADO.get(estado, 0.0), total + n)
+    return {pid: hechas / total * 100 for pid, (hechas, total) in tareas.items()}
+
+
 def _partidas(db: Session, proyecto: Project, pre: Optional["PrecargaEVM"] = None
               ) -> tuple[list[_Partida], float, str, Optional[str]]:
     """Presupuesto por tarea, BAC, de dónde sale el PV y la línea base usada."""
@@ -214,6 +226,7 @@ class PrecargaEVM:
     bases: dict
     filas: dict
     tarifas: dict
+    progresos: dict
     calendarios: dict
 
     def calendario(self, db: Session, org_id: Optional[str]):
@@ -233,17 +246,20 @@ def precargar(db: Session, proyectos: list) -> PrecargaEVM:
     from collections import defaultdict
     from app.models.imputation import Imputation
 
-    # Solo las columnas: las imputaciones y los comentarios que el modelo carga con cada tarea no se usan aquí
-    # (15-12-2026: con la demo eran 65.000 objetos y más de la mitad del tiempo de la pantalla).
-    sin_relaciones = lazyload("*")
+    # Solo las columnas que usa el cálculo, como filas (PENDIENTE 86: con la demo de 10 años son 31.000 tareas y otras
+    # tantas de línea base; crear sus objetos era la mitad del tiempo de la pantalla).
+    de_tarea = (Task.id, Task.project_id, Task.status, Task.progress_pct, Task.estimated_hours, Task.start_date,
+                Task.due_date)
+    de_base = (GanttBaselineTask.baseline_id, GanttBaselineTask.task_id, GanttBaselineTask.planned_cost,
+               GanttBaselineTask.estimated_hours, GanttBaselineTask.start_date, GanttBaselineTask.end_date)
     ids = [p.id for p in proyectos]
     tareas, bases, filas, tarifas = defaultdict(list), {}, defaultdict(list), {}
     for trozo in _en_trozos(ids):
-        for t in db.query(Task).options(sin_relaciones).filter(Task.project_id.in_(trozo), Task.is_active.is_(True),
-                                       Task.status != TaskStatus.cancelled):
+        for t in db.query(*de_tarea).filter(Task.project_id.in_(trozo), Task.is_active.is_(True),
+                                            Task.status != TaskStatus.cancelled):
             tareas[t.project_id].append(t)
-        for b in db.query(GanttBaseline).options(sin_relaciones).filter(GanttBaseline.project_id.in_(trozo),
-                                                GanttBaseline.is_current.is_(True)):
+        for b in db.query(GanttBaseline).options(lazyload("*")).filter(GanttBaseline.project_id.in_(trozo),
+                                                                       GanttBaseline.is_current.is_(True)):
             bases.setdefault(b.project_id, b)  # una vigente por proyecto; si hubiera dos, la primera, como antes
         for pid, media in (db.query(Imputation.project_id, func.avg(Imputation.hourly_rate_snapshot))
                            .filter(Imputation.project_id.in_(trozo), Imputation.hourly_rate_snapshot.isnot(None))
@@ -251,9 +267,10 @@ def precargar(db: Session, proyectos: list) -> PrecargaEVM:
             tarifas[pid] = media
     ids_base = [b.id for b in bases.values()]
     for trozo in _en_trozos(ids_base):
-        for f in db.query(GanttBaselineTask).options(sin_relaciones).filter(GanttBaselineTask.baseline_id.in_(trozo)):
+        for f in db.query(*de_base).filter(GanttBaselineTask.baseline_id.in_(trozo)):
             filas[f.baseline_id].append(f)
-    return PrecargaEVM(tareas=dict(tareas), bases=bases, filas=dict(filas), tarifas=tarifas, calendarios={})
+    return PrecargaEVM(tareas=dict(tareas), bases=bases, filas=dict(filas), tarifas=tarifas,
+                       progresos=progresos_por_tareas(db, ids), calendarios={})
 
 
 def evm_de_proyecto(db: Session, proyecto: Project, *, dia: Optional[date] = None,

@@ -49,8 +49,17 @@ def scope_opportunity_query(q, db: Session, current_user: User):
     return q.filter(Opportunity.owner_id.in_(org_user_ids))
 
 
+def _para_serializar(db: Session):
+    """Las oportunidades activas con lo que `serialize_opportunity` enseña de su responsable y su proyecto
+    (PENDIENTE 86: eran dos consultas por oportunidad con proyecto)."""
+    proyecto = joinedload(Opportunity.project)
+    return db.query(Opportunity).options(
+        joinedload(Opportunity.owner), proyecto.load_only(Project.code, Project.name), proyecto.lazyload(Project.phases)
+    ).filter(Opportunity.is_active == True)
+
+
 def get_opportunities(db: Session, current_user: User, stage=None, owner_id=None):
-    q = db.query(Opportunity).options(joinedload(Opportunity.owner)).filter(Opportunity.is_active == True)
+    q = _para_serializar(db)
     q = scope_opportunity_query(q, db, current_user)
     if stage:
         q = q.filter(Opportunity.stage == stage)
@@ -60,7 +69,7 @@ def get_opportunities(db: Session, current_user: User, stage=None, owner_id=None
 
 
 def get_pipeline_opps(db: Session, current_user: User):
-    q = db.query(Opportunity).options(joinedload(Opportunity.owner)).filter(Opportunity.is_active == True)
+    q = _para_serializar(db)
     q = scope_opportunity_query(q, db, current_user)
     return q.all()
 

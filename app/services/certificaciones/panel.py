@@ -38,8 +38,10 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
     por_norma: dict[str, dict] = {}
     carencias = []
     cobertura = {"filas": 0, "con_evidencia_valida": 0}
-    for p in progs.all():
-        for f in programas.aplicabilidad(db, usuario, p.id):
+    progs = progs.all()
+    filas = programas.aplicabilidad_de(db, org, progs, cfg=cfg)
+    for p in progs:
+        for f in filas[p.id]:
             if f["sede"]:
                 continue
             if f["aplica"]:
@@ -58,7 +60,7 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
     por_vencer = [certificados.serializar(db, c) for c in db.query(CertCertificado).filter(
         CertCertificado.organization_id == org, CertCertificado.estado == "vigente",
         CertCertificado.valido_hasta.isnot(None), CertCertificado.valido_hasta <= limite).all()]
-    hallazgos = aud.hallazgos(db, usuario, programa_id=programa_id, solo_abiertos=True)
+    abiertos = aud.abiertos_por_tipo(db, org, programa_id)
     vencidas = aud.acciones(db, usuario, programa_id=programa_id, solo_vencidas=True)
     from app.services.certificaciones import nis2
     incidentes = [i for i in nis2.listar(db, usuario, solo_abiertos=True)
@@ -67,8 +69,8 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
             "cobertura_evidencias": {**cobertura, "porcentaje": round(100 * cobertura["con_evidencia_valida"]
                                                                        / cobertura["filas"], 1)
                                      if cobertura["filas"] else None},
-            "hallazgos_abiertos": len(hallazgos),
-            "hallazgos_por_tipo": {t: sum(1 for h in hallazgos if h["tipo"] == t) for t in aud.TIPOS_HALLAZGO},
+            "hallazgos_abiertos": sum(abiertos.values()),
+            "hallazgos_por_tipo": {t: abiertos.get(t, 0) for t in aud.TIPOS_HALLAZGO},
             "acciones_vencidas": vencidas, "certificados_por_vencer": por_vencer,
             "incidentes_nis2_abiertos": incidentes}
 
