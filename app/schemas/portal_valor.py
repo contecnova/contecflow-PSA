@@ -3,13 +3,14 @@
 servicio contra las tuplas de `app/models/portal_valor.py`."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.schemas._dinero import Dinero
 from app.schemas._enlaces import UrlHttpOpcional
+from app.schemas._fechas import FechaOpcional
 
 _ID = 36
 _CODIGO = 30
@@ -56,7 +57,7 @@ class AprobacionIn(_Base):
     descripcion: Optional[str] = Field(default=None, max_length=10000)
     importe: Optional[Dinero] = None
     moneda: Optional[str] = Field(default=None, min_length=3, max_length=3)
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
 
 
 class MantenimientoIn(_Base):

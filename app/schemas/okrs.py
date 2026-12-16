@@ -1,8 +1,8 @@
-from datetime import date
 from typing import Optional
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 
 class ObjectiveIn(BaseModel):
@@ -24,7 +24,7 @@ class KeyResultIn(BaseModel):
     current_value: float = Field(0, description="Valor actual del key result")
     unit: Optional[str] = Field(None, description="Unidad de medida del KR", max_length=largo_de_columna("okr_key_results.unit"))
     owner_id: Optional[str] = Field(None, description="ID del responsable del KR", max_length=largo_de_columna("okr_key_results.owner_id"))
-    due_date: Optional[date] = Field(None, description="Fecha límite del KR")
+    due_date: FechaOpcional = Field(None, description="Fecha límite del KR")
     notes: Optional[TextoLargo] = Field(None, description="Notas adicionales del KR")
 
 
@@ -46,7 +46,7 @@ class KeyResultUpdate(BaseModel):
     current_value: Optional[float] = Field(None, description="Nuevo valor actual")
     unit: Optional[str] = Field(None, description="Nueva unidad de medida", max_length=largo_de_columna("okr_key_results.unit"))
     owner_id: Optional[str] = Field(None, description="Nuevo responsable del KR", max_length=largo_de_columna("okr_key_results.owner_id"))
-    due_date: Optional[date] = Field(None, description="Nueva fecha límite")
+    due_date: FechaOpcional = Field(None, description="Nueva fecha límite")
     notes: Optional[TextoLargo] = Field(None, description="Nuevas notas")
 
 

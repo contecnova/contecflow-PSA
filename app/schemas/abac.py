@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 class AttributeDefinitionSchema(BaseModel):
     id: str = Field(max_length=largo_de_columna("abac_attribute_definitions.id"))
@@ -20,14 +21,14 @@ class UserAttributeAssignSchema(BaseModel):
     attribute_key: str = Field(..., description="e.g., 'project_ids', 'region'", max_length=largo_de_columna("user_attributes.attribute_key"))
     attribute_value: Any = Field(..., description="Value: string, list, or structured data")
     reason: Optional[TextoLargo] = Field(None, description="Audit reason")
-    expires_at: Optional[datetime] = Field(None, description="When attribute expires")
+    expires_at: MomentoOpcional = Field(None, description="When attribute expires")
 
 class UserAttributeSchema(BaseModel):
     id: str
     user_id: str
     attribute_key: str
     attribute_value: Any
-    expires_at: Optional[datetime]
+    expires_at: MomentoOpcional
     reason: Optional[str]
     created_at: datetime
     assigned_by: Optional[str]
@@ -61,7 +62,7 @@ class ABACPolicyCreateSchema(BaseModel):
         description="If specified, policy applies only to these users"
     )
     priority: int = Field(50, description="0-100, higher = evaluated first")
-    expires_at: Optional[datetime] = Field(None, description="When policy expires")
+    expires_at: MomentoOpcional = Field(None, description="When policy expires")
 
 class ABACPolicySchema(BaseModel):
     id: str
@@ -73,8 +74,8 @@ class ABACPolicySchema(BaseModel):
     applicable_roles: List[str]
     subject_users: List[str]
     priority: int
-    starts_at: Optional[datetime]
-    expires_at: Optional[datetime]
+    starts_at: MomentoOpcional
+    expires_at: MomentoOpcional
     is_active: bool
     created_at: datetime
     created_by: Optional[str]

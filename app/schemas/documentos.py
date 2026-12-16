@@ -1,11 +1,11 @@
 """Cuerpos de la API del gestor documental (F1, docs/DOCUMENTOS.md §10)."""
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoId
+from app.schemas._fechas import MomentoOpcional
 
 
 class CarpetaCrear(BaseModel):
@@ -41,7 +41,7 @@ class Concesion(BaseModel):
     team: Optional[TextoCodigo] = None
     access_level: TextoCodigo = Field(default="viewer", description="viewer, editor o admin")
     denegar: bool = Field(default=False, description="Excepción: deniega a este sujeto lo heredado")
-    expires_at: Optional[datetime] = None
+    expires_at: MomentoOpcional = None
 
 
 class TipoCrear(BaseModel):

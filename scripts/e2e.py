@@ -4,6 +4,7 @@
     python scripts/e2e.py -k ausencia        # lo que no reconoce se pasa a pytest
     python scripts/e2e.py --ver              # con el navegador visible (y más lento, para seguirlo)
     python scripts/e2e.py --historia         # siembra además la historia de 10 años (~7 min más)
+    python scripts/e2e.py --capturas         # recorridos del manual en es/en/zh, guardando sus capturas
     python scripts/e2e.py --abrir 60         # sin pruebas: la copia abierta 60 min (UAT manual o diagnóstico)
 
 Qué hace, sin tocar nunca nada del usuario (ni su base `contecflow-postgres`, ni su Redis, ni sus ficheros):
@@ -132,6 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--historia", action="store_true", help="siembra también la historia de 10 años")
     p.add_argument("--abrir", type=int, metavar="MIN", default=0,
                    help="no ejecuta pruebas: deja la copia abierta MIN minutos (UAT manual o diagnóstico) y la borra")
+    p.add_argument("--capturas", action="store_true",
+                   help="solo los recorridos del manual, en es/en/zh, y guarda sus capturas (frontend/public/manual)")
     p.add_argument("--imagen", default=os.environ.get("CONTECFLOW_TEST_PG_IMAGE", IMAGEN))
     a, resto = p.parse_known_args(argv)
 
@@ -201,6 +204,9 @@ def main(argv: list[str] | None = None) -> int:
         resultados = RAIZ / "e2e" / "resultados"
         args = ["-m", "pytest", "e2e", "-c", "e2e/pytest.ini", "--browser", "chromium",
                 "--screenshot", "only-on-failure", "--output", str(resultados / "capturas"), *resto]
+        if a.capturas:
+            env_pytest["E2E_CAPTURAS"] = "1"
+            args += ["-k", "manual"]
         if a.ver:
             args += ["--headed", "--slowmo", "300"]
         _log("pytest " + " ".join(args[2:]))

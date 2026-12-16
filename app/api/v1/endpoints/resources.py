@@ -23,6 +23,7 @@ from app.services.resource_analytics import (
 from pydantic import BaseModel
 
 from app.api.v1.ruta_rgpd import RutaConRgpd
+from app.schemas._fechas import MomentoOpcional
 router = APIRouter(tags=["resources"], route_class=RutaConRgpd)  # PENDIENTE 7b: sin las personas fuera de la analítica
 logger = logging.getLogger(__name__)
 
@@ -66,7 +67,7 @@ class ResourceAlertOut(BaseModel):
     context: Optional[str]
     severity: str
     triggered_at: datetime
-    acknowledged_at: Optional[datetime]
+    acknowledged_at: MomentoOpcional
 
     class Config:
         from_attributes = True

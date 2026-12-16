@@ -176,7 +176,7 @@ function ReviewModal({ timesheet, onClose }: { timesheet: TimesheetItem; onClose
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   return (
-    <Modal open title={t('timesheets.modal_revisar', { persona: timesheet.user_name ?? '', semana: timesheet.week_start })} onClose={onClose} size="sm">
+    <Modal open title={t('timesheets.modal_revisar', { persona: timesheet.user_name ?? '', semana: fmtDate(timesheet.week_start) })} onClose={onClose} size="sm">
       <div className="u-mb-16">
         <div className="ts-review-kpis">
           {[

@@ -1,4 +1,3 @@
-from datetime import date
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, Field
@@ -17,6 +16,7 @@ from app.services.psa_flows import build_invoice_preview_from_timesheets_flow
 from app.core.responses import APIListResponse, APIResponse
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoLargo
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter(tags=["Invoices"])
 
@@ -90,14 +90,14 @@ class EdicionDeFacturaIn(BaseModel):
     client_address: Optional[TextoLargo] = None
     client_vat: Optional[str] = Field(None, max_length=50)
     client_email: Optional[str] = Field(None, max_length=255)
-    issue_date: Optional[date] = None
-    due_date: Optional[date] = None
+    issue_date: FechaOpcional = None
+    due_date: FechaOpcional = None
     tax_rate: Optional[float] = Field(None, ge=0, le=100)
     currency: Optional[str] = Field(None, max_length=3)
     notes: Optional[TextoLargo] = None
     po_reference: Optional[str] = Field(None, max_length=100)
-    period_from: Optional[date] = None
-    period_to: Optional[date] = None
+    period_from: FechaOpcional = None
+    period_to: FechaOpcional = None
     lines: Optional[List[LineaDeFacturaIn]] = None
 
 

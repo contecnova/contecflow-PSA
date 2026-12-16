@@ -762,6 +762,12 @@ con borde del perfil en la barra superior desaparece y «Salir» es
   apenas se usa (2 ficheros). Las cabeceras fijas usan `--z-sticky`.
 - `ColVisibility` deja al usuario elegir las columnas.
 
+### 8.6 bis Páginas largas de texto: `DocumentoMarkdown` (16-12-2026)
+
+Para páginas que se leen de arriba abajo (el manual): títulos con ancla, listas numeradas, tablas, avisos con `Aviso`,
+capturas y el nombre real de los botones. Las respuestas cortas de la IA y los artículos siguen con `MarkdownText`.
+Ninguno admite HTML. Ver [MANUAL.md](MANUAL.md).
+
 ### 8.7 Selectores de entidad
 
 `ClientSelect`, `UserSelect`, `ProjectSelect`, `ContractSelect` y otros diez.

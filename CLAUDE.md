@@ -46,6 +46,8 @@ Da igual que trabaje un agente o mil: las reglas son las mismas y el resultado t
 - **UAT** ([`docs/uat/`](docs/uat/README.md)): todo cambio visible añade, cambia o retira sus casos en el fichero de su
   área y, si toca un flujo de negocio, su prueba extremo a extremo en `e2e/` (`python scripts/e2e.py`, copia aislada).
   Pantalla o permiso nuevo → `python scripts/uat_cobertura.py` (regenera la matriz rol × pantalla).
+- **Manual** ([`docs/MANUAL.md`](docs/MANUAL.md)): un cambio visible actualiza su página de `/ayuda` (castellano y
+  `python scripts/manual_traducir.py`) y, si cambia la pantalla de una captura, `python scripts/e2e.py --capturas`.
 - En cada cambio revisar: auditoría, RGPD (datos personales, retención, bloqueo legal `app/db/bloqueo_legal.py`) y
   privilegios (guardas y permisos).
 

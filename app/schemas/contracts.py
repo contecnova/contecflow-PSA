@@ -1,9 +1,9 @@
-from datetime import date
 from typing import Optional
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional
 
 
 class ContractIn(BaseModel):
@@ -15,9 +15,9 @@ class ContractIn(BaseModel):
     hourly_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria aplicada en el contrato")
     hours_bag: Optional[float] = Field(default=None, description="Bolsa de horas contratadas")
     monthly_retainer: Optional[Dinero] = Field(default=None, description="Cuota mensual del retainer en euros")
-    start_date: Optional[date] = Field(default=None, description="Fecha de inicio del contrato")
-    end_date: Optional[date] = Field(default=None, description="Fecha de fin del contrato")
-    signed_date: Optional[date] = Field(default=None, description="Fecha de firma del contrato")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio del contrato")
+    end_date: FechaOpcional = Field(default=None, description="Fecha de fin del contrato")
+    signed_date: FechaOpcional = Field(default=None, description="Fecha de firma del contrato")
     client_contact: Optional[str] = Field(default=None, description="Persona de contacto del cliente", max_length=largo_de_columna("contracts.client_contact"))
     payment_terms: Optional[str] = Field(default=None, description="Condiciones de pago acordadas", max_length=largo_de_columna("contracts.payment_terms"))
     notes: Optional[TextoLargo] = Field(default=None, description="Notas internas sobre el contrato")
@@ -32,8 +32,8 @@ class ContractUpdate(BaseModel):
     hourly_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria aplicada en el contrato")
     hours_bag: Optional[float] = Field(default=None, description="Bolsa de horas contratadas")
     monthly_retainer: Optional[Dinero] = Field(default=None, description="Cuota mensual del retainer en euros")
-    end_date: Optional[date] = Field(default=None, description="Fecha de fin del contrato")
-    signed_date: Optional[date] = Field(default=None, description="Fecha de firma del contrato")
+    end_date: FechaOpcional = Field(default=None, description="Fecha de fin del contrato")
+    signed_date: FechaOpcional = Field(default=None, description="Fecha de firma del contrato")
     payment_terms: Optional[str] = Field(default=None, description="Condiciones de pago acordadas", max_length=largo_de_columna("contracts.payment_terms"))
     notes: Optional[TextoLargo] = Field(default=None, description="Notas internas sobre el contrato")
     currency: Optional[str] = Field(default=None, min_length=3, max_length=3,
@@ -44,6 +44,6 @@ class WorkOrderIn(BaseModel):
     name: str = Field(..., description="Nombre de la orden de trabajo", max_length=largo_de_columna("work_orders.name"))
     amount: Optional[Dinero] = Field(default=None, description="Importe de la orden de trabajo en euros")
     hours: Optional[float] = Field(default=None, description="Horas estimadas de la orden de trabajo")
-    start_date: Optional[date] = Field(default=None, description="Fecha de inicio de la orden de trabajo")
-    end_date: Optional[date] = Field(default=None, description="Fecha de fin de la orden de trabajo")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio de la orden de trabajo")
+    end_date: FechaOpcional = Field(default=None, description="Fecha de fin de la orden de trabajo")
     description: Optional[TextoLargo] = Field(default=None, description="Descripción detallada del trabajo")

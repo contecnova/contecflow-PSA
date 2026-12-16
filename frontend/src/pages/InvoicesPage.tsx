@@ -332,7 +332,7 @@ function InvoicesTab() {
                   {t('invoices.generate_lines')}
                 </Button>
               </div>
-              {previewData && <div className="invs-box-7">{t('invoices.preview_success', { count: previewData.imputation_count, subtotal: previewData.subtotal, total: previewData.total })}</div>}
+              {previewData && <div className="invs-box-7">{t('invoices.preview_success', { count: previewData.imputation_count, subtotal: fmtMoneda(previewData.subtotal ?? 0, { moneda: previewData.currency }), total: fmtMoneda(previewData.total ?? 0, { moneda: previewData.currency }) })}</div>}
             </div>
 
             <div className="ui-rejilla-campos">

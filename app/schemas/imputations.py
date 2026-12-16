@@ -22,7 +22,8 @@ class ImputationCreate(BaseModel):
     @field_validator("hours")
     @classmethod
     def hours_precision(cls, v: float) -> float:
-        return round(v * 2) / 2
+        """Lo que la persona escribe, a centésimas como el cronómetro (antes, medias horas sin decirlo: 2,25 → 2)."""
+        return round(v, 2)
 
 
 class ImputationUpdate(BaseModel):

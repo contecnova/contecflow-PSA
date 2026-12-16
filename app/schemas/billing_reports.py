@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.config import settings
 from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoEmail, TextoLargo, TextoNombre, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional, MomentoOpcional
 
 
 # ── Invoice output schemas (replaces _invoice_out dict) ───────────────────────
@@ -43,18 +44,18 @@ class InvoiceOut(BaseModel):
     tax_amount: Optional[Dinero] = Field(default=None, description="Importe de impuestos en euros")
     total: Optional[Dinero] = Field(default=None, description="Importe total de la factura en euros")
     currency: Optional[str] = Field(default=None, description="Moneda de la factura")
-    issue_date: Optional[date] = Field(default=None, description="Fecha de emisión de la factura")
-    due_date: Optional[date] = Field(default=None, description="Fecha de vencimiento de la factura")
-    paid_date: Optional[date] = Field(default=None, description="Fecha de pago de la factura")
+    issue_date: FechaOpcional = Field(default=None, description="Fecha de emisión de la factura")
+    due_date: FechaOpcional = Field(default=None, description="Fecha de vencimiento de la factura")
+    paid_date: FechaOpcional = Field(default=None, description="Fecha de pago de la factura")
     status: Optional[str] = Field(default=None, description="Estado de la factura")
     importe_cobrado: Optional[Dinero] = Field(default=None, description="Lo cobrado (suma de sus cobros)")
     estado_cobro: Optional[str] = Field(default=None, description="pendiente | parcial | cobrada | vencida")
     notes: Optional[str] = Field(default=None, description="Notas internas de la factura")
     po_reference: Optional[str] = Field(default=None, description="Referencia de la orden de compra del cliente")
-    period_from: Optional[date] = Field(default=None, description="Inicio del periodo facturado")
-    period_to: Optional[date] = Field(default=None, description="Fin del periodo facturado")
+    period_from: FechaOpcional = Field(default=None, description="Inicio del periodo facturado")
+    period_to: FechaOpcional = Field(default=None, description="Fin del periodo facturado")
     lines: List[InvoiceLineOut] = Field(default=[], description="Lista de líneas de la factura")
-    created_at: Optional[datetime] = Field(default=None, description="Fecha de creación de la factura")
+    created_at: MomentoOpcional = Field(default=None, description="Fecha de creación de la factura")
 
 
 # ── Generic ────────────────────────────────────────────────────────────────────
@@ -344,14 +345,14 @@ class InvoiceCreate(BaseModel):
     client_vat: Optional[str] = Field(default=None, description="NIF/CIF del cliente", max_length=largo_de_columna("invoices.client_vat"))
     client_email: Optional[str] = Field(default=None, description="Email de contacto del cliente", max_length=largo_de_columna("invoices.client_email"))
     issue_date: date = Field(..., description="Fecha de emisión de la factura")
-    due_date: Optional[date] = Field(default=None, description="Fecha de vencimiento de la factura")
+    due_date: FechaOpcional = Field(default=None, description="Fecha de vencimiento de la factura")
     # 18-11-2026: sin valor, el servicio pone el IVA y la moneda de la empresa (antes, los globales del entorno).
     tax_rate: Optional[Tarifa] = Field(default=None, description="Tipo impositivo aplicado; sin él, el de la empresa")
     currency: Optional[str] = Field(default=None, description="Moneda de la factura; sin ella, la del proyecto o la de la empresa", max_length=largo_de_columna("invoices.currency"))
     notes: Optional[TextoLargo] = Field(default=None, description="Notas internas de la factura")
     po_reference: Optional[str] = Field(default=None, description="Referencia de la orden de compra del cliente", max_length=largo_de_columna("invoices.po_reference"))
-    period_from: Optional[date] = Field(default=None, description="Inicio del periodo facturado")
-    period_to: Optional[date] = Field(default=None, description="Fin del periodo facturado")
+    period_from: FechaOpcional = Field(default=None, description="Inicio del periodo facturado")
+    period_to: FechaOpcional = Field(default=None, description="Fin del periodo facturado")
     lines: List[dict] = Field(default=[], description="Líneas de la factura")
 
 

@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, date
 from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 
 # ── Timer Schemas ──────────────────────────────────────────────────────────
@@ -18,9 +19,9 @@ class TimerSessionOut(BaseModel):
     project_id: str = Field(..., description="ID del proyecto asociado al timer")
     project_name: Optional[str] = Field(None, description="Nombre del proyecto asociado")
     started_at: datetime = Field(..., description="Marca temporal de inicio del timer")
-    paused_at: Optional[datetime] = Field(None, description="Marca temporal de pausa actual")
+    paused_at: MomentoOpcional = Field(None, description="Marca temporal de pausa actual")
     paused_duration_secs: int = Field(..., description="Total de segundos acumulados en pausa")
-    ended_at: Optional[datetime] = Field(None, description="Marca temporal de fin del timer")
+    ended_at: MomentoOpcional = Field(None, description="Marca temporal de fin del timer")
     total_elapsed_seconds: Optional[int] = Field(None, description="Segundos transcurridos efectivos calculados")
 
     class Config:
@@ -49,7 +50,7 @@ class ImputationAlertOut(BaseModel):
     alert_date: date = Field(..., description="Fecha a la que hace referencia la alerta")
     alert_type: str = Field(..., description="Tipo de alerta de imputación")
     created_at: datetime
-    dismissed_at: Optional[datetime] = Field(None, description="Marca temporal en que el usuario descartó la alerta")
+    dismissed_at: MomentoOpcional = Field(None, description="Marca temporal en que el usuario descartó la alerta")
 
     class Config:
         from_attributes = True

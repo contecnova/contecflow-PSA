@@ -1,0 +1,66 @@
+{
+  "empezar-entrar": {
+    "en": [
+      "1be4ce03cf064617",
+      "c63def39a1d32ff7",
+      "d6e4c67d848f8b73",
+      "2d8db3a6d389c33f",
+      "512d379f4ac9e0e8",
+      "73d6f57fb936e582"
+    ],
+    "zh": [
+      "1be4ce03cf064617",
+      "c63def39a1d32ff7",
+      "d6e4c67d848f8b73",
+      "2d8db3a6d389c33f",
+      "512d379f4ac9e0e8",
+      "73d6f57fb936e582"
+    ]
+  },
+  "flujo-oportunidad-a-cobro": {
+    "en": [
+      "fb15c76bc1e056de",
+      "dbbbc4d6cd281764",
+      "d88bbef6d7cb002a",
+      "09593c1f45e9891b",
+      "bcf416f9e617f5d8",
+      "947a2438a329102e",
+      "c1512b10ef1bc178",
+      "c6a62dca455cea3b",
+      "6e0f47c873d9db20",
+      "67fd25a650b0dd7c",
+      "57eca1e413816c52",
+      "e66ead29eba4f228"
+    ],
+    "zh": [
+      "fb15c76bc1e056de",
+      "dbbbc4d6cd281764",
+      "d88bbef6d7cb002a",
+      "09593c1f45e9891b",
+      "bcf416f9e617f5d8",
+      "947a2438a329102e",
+      "c1512b10ef1bc178",
+      "c6a62dca455cea3b",
+      "6e0f47c873d9db20",
+      "67fd25a650b0dd7c",
+      "57eca1e413816c52",
+      "e66ead29eba4f228"
+    ]
+  },
+  "registrar-horas": {
+    "en": [
+      "135f33c57fbc9ea4",
+      "bf3e51c5b411e671",
+      "9e0edc7e4d723412",
+      "8a8fb6db3aa38981",
+      "8c137fc0d190eb36"
+    ],
+    "zh": [
+      "135f33c57fbc9ea4",
+      "bf3e51c5b411e671",
+      "9e0edc7e4d723412",
+      "8a8fb6db3aa38981",
+      "8c137fc0d190eb36"
+    ]
+  }
+}

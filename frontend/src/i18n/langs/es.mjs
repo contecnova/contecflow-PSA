@@ -1,5 +1,30 @@
 // Español
 const es = {
+  // PENDIENTE 82: manual de usuario (/ayuda; docs/MANUAL.md).
+  ayuda: {
+    titulo: "Ayuda",
+    subtitulo: "El manual de contecflow, paso a paso",
+    abrir: "Ayuda",
+    abrir_titulo: "Ayuda de esta pantalla (se abre en otra pestaña)",
+    buscar: "Buscar en el manual…",
+    indice: "Índice del manual",
+    en_esta_pagina: "En esta página",
+    sin_resultados: "No hay nada que coincida con «{texto}»",
+    sin_resultados_desc: "Prueba con otra palabra, por ejemplo el nombre de la pantalla.",
+    n_resultados: "Resultados: {n}",
+    anterior: "Anterior",
+    siguiente: "Siguiente",
+    no_existe: "Esta página no existe o no es para tu papel",
+    no_existe_desc: "Elige otra en el índice.",
+    sin_traducir: "Esta página todavía no está traducida. Se muestra en castellano.",
+    desfasada: "El original ha cambiado: puede que esta traducción no esté al día.",
+    sin_revisar: "Traducción automática, pendiente de revisar.",
+    imprimir: "Imprimir",
+    seccion_empezar: "Empezar",
+    seccion_flujos: "Flujos completos",
+    seccion_trabajador: "Tu día a día",
+    error: "No se pudo cargar esta página del manual",
+  },
   // PENDIENTE 79, pieza 7: nombre de las tablas en el panel de tamaño de la base (nunca el nombre técnico).
   tablasDeLaBase: {
     imputations: "Imputaciones de horas",
@@ -6354,7 +6379,7 @@ const es = {
     cancel: 'Cancelar',
     creating: 'Creando...',
     create_invoice: 'Crear factura',
-    preview_success: '{count} imputaciones · Subtotal: {subtotal}€ · Total: {total}€',
+    preview_success: 'Imputaciones: {count} · Subtotal: {subtotal} · Total: {total}',
     status_draft: 'Borrador',
     status_sent: 'Enviada',
     status_paid: 'Pagada',

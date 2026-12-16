@@ -50,6 +50,7 @@ from app.core.responses import APIResponse, APIListResponse
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
 from app.core.topes_de_texto import TextoId, TextoLargo, largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 router = APIRouter(prefix="/soc", tags=["Security Observability"])
 
@@ -92,9 +93,9 @@ class DetectionOut(BaseModel):
     event_count: int = 0
     status: str
     assigned_to: Optional[str] = None
-    first_seen_at: Optional[datetime] = None
-    detected_at: Optional[datetime] = None
-    resolved_at: Optional[datetime] = None
+    first_seen_at: MomentoOpcional = None
+    detected_at: MomentoOpcional = None
+    resolved_at: MomentoOpcional = None
     evidence: Optional[Dict[str, Any]] = None
 
     class Config:
@@ -110,10 +111,10 @@ class IncidentOut(BaseModel):
     lead_analyst: Optional[str] = None
     mttd_seconds: Optional[float] = None
     mttr_seconds: Optional[float] = None
-    started_at: Optional[datetime] = None
-    detected_at: Optional[datetime] = None
-    contained_at: Optional[datetime] = None
-    resolved_at: Optional[datetime] = None
+    started_at: MomentoOpcional = None
+    detected_at: MomentoOpcional = None
+    contained_at: MomentoOpcional = None
+    resolved_at: MomentoOpcional = None
     playbook_ref: Optional[str] = None
     root_cause: Optional[str] = None
     lessons_learned: Optional[str] = None

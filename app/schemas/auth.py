@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from app.schemas.users import UserPublic
 from app.core.topes_de_texto import TextoNombre, TextoSecreto, TextoToken, largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 
 class LoginRequest(BaseModel):
@@ -53,7 +54,7 @@ class ActiveSessionOut(BaseModel):
     risk_level: str = Field(default="low", description="Nivel de riesgo categorizado de la sesión")
     risk_reasons: List[str] = Field(default_factory=list, description="Motivos asociados al riesgo de la sesión")
     auth_method: Optional[str] = Field(default=None, description="Método de autenticación utilizado")
-    last_seen_at: Optional[datetime] = Field(default=None, description="Última actividad detectada en la sesión")
+    last_seen_at: MomentoOpcional = Field(default=None, description="Última actividad detectada en la sesión")
     expires_at: datetime = Field(..., description="Fecha y hora de expiración de la sesión")
-    created_at: Optional[datetime] = Field(default=None, description="Fecha y hora de creación de la sesión")
+    created_at: MomentoOpcional = Field(default=None, description="Fecha y hora de creación de la sesión")
     is_current: bool = Field(default=False, description="Indica si es la sesión actual del usuario")

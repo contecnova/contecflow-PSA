@@ -8,7 +8,6 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Optional
 from sqlalchemy import func, and_
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.services.settings_service.por_empresa import capacidad_semanal
 from app.core.timeutil import today_for_user
@@ -244,14 +243,7 @@ def _crear_imputacion(payload, current_user: User, db: Session) -> Imputation:
                                           project_id=payload.project_id),
     )
     db.add(imputation)
-    try:
-        db.flush()
-    # intentional: chained re-raise preserves context
-    except IntegrityError as exc:
-        # La ultima linea de defensa: el indice unico. Se llega aqui cuando dos
-        # peticiones simultaneas pasan los dos el control de duplicados.
-        db.rollback()
-        raise error(409, "imputacion_duplicada") from exc
+    db.flush()   # una clave ajena que no existe la explica el manejador general (409), no «duplicada»
     return imputation
 
 

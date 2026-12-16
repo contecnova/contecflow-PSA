@@ -1,15 +1,15 @@
-from datetime import date
 from typing import Optional, List
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 
 class ReviewCycleIn(BaseModel):
     name: str = Field(..., description="Nombre del ciclo de evaluación", max_length=largo_de_columna("review_cycles.name"))
     description: Optional[TextoLargo] = Field(None, description="Descripción del ciclo")
-    start_date: Optional[date] = Field(None, description="Fecha de inicio del ciclo")
-    end_date: Optional[date] = Field(None, description="Fecha de fin del ciclo")
+    start_date: FechaOpcional = Field(None, description="Fecha de inicio del ciclo")
+    end_date: FechaOpcional = Field(None, description="Fecha de fin del ciclo")
     include_self: bool = Field(True, description="Incluye autoevaluación del sujeto")
     include_peers: bool = Field(True, description="Incluye evaluación de iguales")
     include_manager: bool = Field(True, description="Incluye evaluación del manager")
@@ -79,7 +79,7 @@ class Campaign360In(BaseModel):
 class DevGoalIn(BaseModel):
     title: str = Field(..., min_length=1, max_length=200, description="Título del objetivo de desarrollo")
     description: Optional[TextoLargo] = Field(None, description="Descripción del objetivo")
-    due_date: Optional[date] = Field(None, description="Fecha objetivo del goal")
+    due_date: FechaOpcional = Field(None, description="Fecha objetivo del goal")
     order: Optional[int] = Field(None, description="Orden de visualización del goal")
 
 
@@ -89,7 +89,7 @@ class DevGoalUpdate(BaseModel):
     status: Optional[TextoCodigo] = Field(None,
         pattern="^(pending|in_progress|done|blocked|cancelled)$",
         description="Nuevo estado del goal")
-    due_date: Optional[date] = Field(None, description="Nueva fecha objetivo")
+    due_date: FechaOpcional = Field(None, description="Nueva fecha objetivo")
     progress: Optional[int] = Field(None, ge=0, le=100, description="Progreso porcentual del goal")
     order: Optional[int] = Field(None, description="Nuevo orden de visualización")
 
@@ -100,8 +100,8 @@ class DevPlanIn(BaseModel):
     summary: Optional[TextoLargo] = Field(None, description="Resumen ejecutivo del plan")
     campaign_id: Optional[TextoId] = Field(None, description="ID de la campaña 360 relacionada")
     cycle_id: Optional[TextoId] = Field(None, description="ID del ciclo de evaluación relacionado")
-    target_date: Optional[date] = Field(None, description="Fecha objetivo de completitud del plan")
-    next_review_at: Optional[date] = Field(None, description="Fecha de la próxima revisión")
+    target_date: FechaOpcional = Field(None, description="Fecha objetivo de completitud del plan")
+    next_review_at: FechaOpcional = Field(None, description="Fecha de la próxima revisión")
     goals: List[DevGoalIn] = Field(default_factory=list, description="Lista de goals del plan")
 
 
@@ -111,5 +111,5 @@ class DevPlanUpdate(BaseModel):
     status: Optional[TextoCodigo] = Field(None,
         pattern="^(draft|active|completed|archived)$",
         description="Nuevo estado del plan")
-    target_date: Optional[date] = Field(None, description="Nueva fecha objetivo de completitud")
-    next_review_at: Optional[date] = Field(None, description="Nueva fecha de próxima revisión")
+    target_date: FechaOpcional = Field(None, description="Nueva fecha objetivo de completitud")
+    next_review_at: FechaOpcional = Field(None, description="Nueva fecha de próxima revisión")

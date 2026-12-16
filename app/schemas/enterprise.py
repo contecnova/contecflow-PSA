@@ -1,10 +1,10 @@
 from typing import Literal, Optional, List
 from app.schemas._enlaces import UrlHttp, UrlHttpOpcional
-from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator
 from app.core.config import settings
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional, MomentoOpcional
 
 class PermissionCreate(BaseModel):
     user_id: str = Field(..., description="ID del usuario al que se otorga el permiso", max_length=largo_de_columna("project_permissions.user_id"))
@@ -12,7 +12,7 @@ class PermissionCreate(BaseModel):
     can_see_financials: bool = Field(False, description="Permiso para ver datos financieros")
     can_see_rates: bool = Field(False, description="Permiso para ver tarifas")
     can_export: bool = Field(True, description="Permiso para exportar datos")
-    expires_at: Optional[datetime] = Field(None, description="Fecha de expiración del permiso")
+    expires_at: MomentoOpcional = Field(None, description="Fecha de expiración del permiso")
     note: Optional[str] = Field(None, description="Nota explicativa del permiso concedido", max_length=largo_de_columna("project_permissions.note"))
 
 class PermissionUpdate(BaseModel):
@@ -20,7 +20,7 @@ class PermissionUpdate(BaseModel):
     can_see_financials: Optional[bool] = Field(None, description="Actualiza el permiso para ver financieros")
     can_see_rates: Optional[bool] = Field(None, description="Actualiza el permiso para ver tarifas")
     can_export: Optional[bool] = Field(None, description="Actualiza el permiso de exportación")
-    expires_at: Optional[datetime] = Field(None, description="Nueva fecha de expiración")
+    expires_at: MomentoOpcional = Field(None, description="Nueva fecha de expiración")
     note: Optional[str] = Field(None, description="Nueva nota explicativa", max_length=largo_de_columna("project_permissions.note"))
 
 class WebhookCreate(BaseModel):
@@ -142,8 +142,8 @@ class RateCreate(BaseModel):
     cost_rate: Tarifa = Field(..., description="Coste por hora del recurso")
     sell_rate: Optional[Tarifa] = Field(None, description="Tarifa de venta por hora")
     currency: str = Field(settings.DEFAULT_CURRENCY, description="Moneda de las tarifas", max_length=largo_de_columna("subcontractor_rates.currency"))
-    valid_from: Optional[date] = Field(None, description="Fecha desde la que aplica la tarifa")
-    valid_until: Optional[date] = Field(None, description="Fecha hasta la que aplica la tarifa")
+    valid_from: FechaOpcional = Field(None, description="Fecha desde la que aplica la tarifa")
+    valid_until: FechaOpcional = Field(None, description="Fecha hasta la que aplica la tarifa")
 
 class AssignmentCreate(BaseModel):
     project_id: TextoId = Field(..., description="ID del proyecto al que se asigna")
@@ -152,8 +152,8 @@ class AssignmentCreate(BaseModel):
     po_number: Optional[TextoCodigo] = Field(None, description="Número de orden de compra asociada")
     po_amount: Optional[Dinero] = Field(None, description="Importe de la orden de compra")
     hours_contracted: Optional[float] = Field(None, description="Horas contratadas en la asignación")
-    start_date: Optional[date] = Field(None, description="Fecha de inicio de la asignación")
-    end_date: Optional[date] = Field(None, description="Fecha de fin de la asignación")
+    start_date: FechaOpcional = Field(None, description="Fecha de inicio de la asignación")
+    end_date: FechaOpcional = Field(None, description="Fecha de fin de la asignación")
     notes: Optional[TextoLargo] = Field(None, description="Notas internas de la asignación")
     member_role: Optional[Literal["lead", "developer", "designer", "qa", "analyst", "devops", "stakeholder", "other"]] = Field(
         None, description="Papel en el proyecto (ProjectMember); por defecto developer")
@@ -161,7 +161,7 @@ class AssignmentCreate(BaseModel):
 
 
 class AssignmentEnd(BaseModel):
-    end_date: Optional[date] = Field(None, description="Último día de la asignación (por defecto hoy)")
+    end_date: FechaOpcional = Field(None, description="Último día de la asignación (por defecto hoy)")
 
 class WorkerCreate(BaseModel):
     name: str = Field(..., description="Nombre del recurso externo", max_length=largo_de_columna("subcontractor_workers.name"))
@@ -171,13 +171,13 @@ class WorkerCreate(BaseModel):
     cost_rate: Optional[Tarifa] = Field(None, description="Coste por hora del recurso")
     sell_rate: Optional[Tarifa] = Field(None, description="Tarifa de venta por hora")
     currency: str = Field(settings.DEFAULT_CURRENCY, description="Moneda de las tarifas", max_length=largo_de_columna("subcontractor_workers.currency"))
-    available_from: Optional[date] = Field(None, description="Fecha desde la que está disponible")
-    available_until: Optional[date] = Field(None, description="Fecha hasta la que está disponible")
+    available_from: FechaOpcional = Field(None, description="Fecha desde la que está disponible")
+    available_until: FechaOpcional = Field(None, description="Fecha hasta la que está disponible")
     weekly_capacity_hours: Optional[float] = Field(None, description="Horas semanales de capacidad")
     notes: Optional[TextoLargo] = Field(None, description="Notas internas sobre el recurso")
     internal_owner_id: Optional[str] = Field(None, description="Responsable interno (obligatorio)", max_length=largo_de_columna("subcontractor_workers.internal_owner_id"))
     has_access: bool = Field(True, description="Con acceso (login); sin él es un recurso planificable")
-    access_until: Optional[date] = Field(None, description="Fin del acceso (por defecto, disponible hasta)")
+    access_until: FechaOpcional = Field(None, description="Fin del acceso (por defecto, disponible hasta)")
 
 class WorkerUpdate(BaseModel):
     name: Optional[str] = Field(None, description="Nuevo nombre del recurso", max_length=largo_de_columna("subcontractor_workers.name"))
@@ -187,14 +187,14 @@ class WorkerUpdate(BaseModel):
     cost_rate: Optional[Tarifa] = Field(None, description="Nuevo coste por hora")
     sell_rate: Optional[Tarifa] = Field(None, description="Nueva tarifa de venta por hora")
     currency: Optional[str] = Field(None, description="Nueva moneda", max_length=largo_de_columna("subcontractor_workers.currency"))
-    available_from: Optional[date] = Field(None, description="Nueva fecha de inicio de disponibilidad")
-    available_until: Optional[date] = Field(None, description="Nueva fecha de fin de disponibilidad")
+    available_from: FechaOpcional = Field(None, description="Nueva fecha de inicio de disponibilidad")
+    available_until: FechaOpcional = Field(None, description="Nueva fecha de fin de disponibilidad")
     weekly_capacity_hours: Optional[float] = Field(None, description="Nueva capacidad semanal en horas")
     is_active: Optional[bool] = Field(None, description="Activa o desactiva el recurso")
     notes: Optional[TextoLargo] = Field(None, description="Nuevas notas internas")
     internal_owner_id: Optional[str] = Field(None, description="Nuevo responsable interno", max_length=largo_de_columna("subcontractor_workers.internal_owner_id"))
     has_access: Optional[bool] = Field(None, description="Da o quita el acceso (login)")
-    access_until: Optional[date] = Field(None, description="Nuevo fin del acceso")
+    access_until: FechaOpcional = Field(None, description="Nuevo fin del acceso")
 
 class WorkerSkillCreate(BaseModel):
     skill_id: TextoId = Field(..., description="ID de la skill asignada al recurso")

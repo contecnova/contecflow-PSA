@@ -39,6 +39,7 @@ from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
 from app.core.topes_de_texto import TextoId, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
 from pydantic import Field
+from app.schemas._fechas import MomentoOpcional
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -96,7 +97,7 @@ class SignerOut(BaseModel):
     email:         str
     routing_order: int
     signed:        bool
-    signed_at:     Optional[datetime]
+    signed_at:     MomentoOpcional
     signing_url:   Optional[str]
 
     class Config:
@@ -112,9 +113,9 @@ class EnvelopeOut(BaseModel):
     status:           str
     signing_url:      Optional[str]
     completed_pdf_path: Optional[str]
-    sent_at:          Optional[datetime]
-    completed_at:     Optional[datetime]
-    expires_at:       Optional[datetime]
+    sent_at:          MomentoOpcional
+    completed_at:     MomentoOpcional
+    expires_at:       MomentoOpcional
     created_at:       datetime
     signers:          List[SignerOut]
 

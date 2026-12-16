@@ -22,7 +22,7 @@ import { useSwipeGesture } from '../../hooks/useSwipeGesture'
 import { useAppLang, EVENTO_IDIOMA_ELEGIDO } from '../../i18n/AppLangContext'
 import {
   Calendar, MessageSquare, Brain, Search, LogOut, ChevronRight, ChevronLeft, Menu, X,
-  Timer, Keyboard, Plus, Inbox, Mic, SlidersHorizontal, RotateCcw, NotebookPen,
+  Timer, CircleHelp, Keyboard, Plus, Inbox, Mic, SlidersHorizontal, RotateCcw, NotebookPen,
 } from 'lucide-react'
 import { CLOCK_TICK_MS, DROPDOWN_DELAY_MS, POLL_DEFAULT_MS, STALE_5_MIN_MS, STALE_LIVE_MS } from '../../constants/timings'
 import './Layout.css'
@@ -35,6 +35,7 @@ import {
 import useMenuPersonal from '../../hooks/useMenuPersonal'
 import { aplicarMenu } from '../../permisos/menuPersonal'
 import { puedeAbrir } from '../../permisos/navegacion'
+import { paginaDeLaRuta } from '../../manual/indice'
 import { px } from '../../utils/estilos'
 // «Mi cuaderno» (migración 202): panel de notas rápidas; el editor se carga al abrirlo.
 const PanelRapido = lazy(() => import('../cuaderno/PanelRapido'))
@@ -530,6 +531,9 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
       return items
     }
 
+    // El manual: su página ya se llama como el título; la miga no repite el trozo de la dirección.
+    if (segments[0] === 'ayuda') return [{ label: t('ayuda', 'titulo'), to: segments.length > 1 ? '/ayuda' : null }]
+
     if (!segments.length) {
       items.push({ label: t ? t('layout_texto', 'inicio') : '/', to: null })
       return items
@@ -549,6 +553,8 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
     })
     return items
   }, [location.pathname, section, currentNavItem, t, breadcrumbProject])
+
+  const paginaDeAyuda = paginaDeLaRuta(location.pathname, p => !p.capacidad || puede(p.capacidad))
 
   return (
     <div className="app-topbar" role="banner">
@@ -590,6 +596,13 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         <BotonConContador icono={<MessageSquare aria-hidden />} contador={chatUnread} tono="acento" activo={chatOpen}
           onClick={onChatToggle} aria-pressed={chatOpen}
           ariaLabel={chatUnread > 0 ? traducir('layoutshell.abrir_chat_sin_leer', { n: chatUnread }) : traducir('layoutshell.abrir_chat')} />
+        {/* PENDIENTE 82: el manual por la página de la pantalla actual; en otra pestaña, para seguir los pasos al lado. */}
+        {user && (
+          <NavLink to={`/ayuda/${paginaDeAyuda ?? ''}`} target="_blank" rel="noreferrer" title={traducir('ayuda.abrir_titulo')} aria-label={traducir('ayuda.abrir_titulo')}
+            className="layo-row-19 layout-sx3 layout-e13 layout-m15">
+            <CircleHelp size={14} aria-hidden />
+          </NavLink>
+        )}
         {/* Campana de avisos sin leer (16-11-2026): contador y panel con los últimos. */}
         {user && <CampanaDeAvisos />}
         {/* 19-11-2026: Calendario y Chat salen del menú lateral y quedan como iconos

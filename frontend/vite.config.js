@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
+import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -49,6 +50,27 @@ function respaldosDeIdioma() {
   }
 }
 
+// PENDIENTE 82 (16-12-2026): el manual (src/manual/contenido/<idioma>/*.md). `virtual:manual-<idioma>` lleva todas las
+// páginas de un idioma para el índice y el buscador, en un solo fichero que se pide al abrir la ayuda.
+function manualDeUsuario() {
+  const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), 'src', 'manual', 'contenido')
+  const PREFIJO = 'virtual:manual-'
+  return {
+    name: 'manual-de-usuario',
+    resolveId: (id) => (id.startsWith(PREFIJO) ? '\0' + id : undefined),
+    async load(id) {
+      if (!id.startsWith('\0' + PREFIJO)) return undefined
+      const dir = path.join(raiz, id.slice(PREFIJO.length + 1))
+      const paginas = {}
+      for (const fichero of (await readdir(dir).catch(() => [])).filter(f => f.endsWith('.md')).sort()) {
+        this.addWatchFile(path.join(dir, fichero))
+        paginas[fichero.slice(0, -3)] = await readFile(path.join(dir, fichero), 'utf8')
+      }
+      return 'export default ' + JSON.stringify(paginas)
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const apiTarget = process.env.VITE_API_URL || process.env.API_URL || 'http://localhost:8000'
   let apiOrigin = 'http://localhost:8000'
@@ -62,6 +84,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       respaldosDeIdioma(),
+      manualDeUsuario(),
     ],
     server: {
       port: Number(process.env.VITE_PORT) || 3000,

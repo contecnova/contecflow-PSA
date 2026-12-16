@@ -13,7 +13,6 @@ Lógica en `app/services/cartera_service.py`.
 """
 from __future__ import annotations
 
-from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, Response
@@ -27,6 +26,7 @@ from app.models.user import User
 from app.services import cartera_service as svc
 from app.core.codigos_de_error import error
 from app.core.topes_de_texto import TextoId, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -63,8 +63,8 @@ class PropuestaIn(BaseModel):
     template_id: Optional[str] = Field(None, max_length=largo_de_columna("portfolio_proposals.template_id"))
     estimated_budget: Optional[float] = Field(default=None, ge=0)
     estimated_hours: Optional[float] = Field(default=None, ge=0)
-    wanted_start: Optional[date] = None
-    wanted_end: Optional[date] = None
+    wanted_start: FechaOpcional = None
+    wanted_end: FechaOpcional = None
     roles_needed: Optional[list[RolPedido]] = Field(default=None, max_length=50)
     scores: Optional[dict[str, float]] = None
 

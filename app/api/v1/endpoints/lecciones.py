@@ -1,7 +1,6 @@
 """Lecciones aprendidas (revisión 2026-11). La lógica está en `app/services/lecciones.py`."""
 from __future__ import annotations
 
-from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -14,6 +13,7 @@ from app.models.user import User
 from app.services import lecciones as svc
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.topes_de_texto import TextoLargo, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -60,14 +60,14 @@ class NuevoProyectoIn(BaseModel):
 class AccionIn(BaseModel):
     descripcion: str = Field(min_length=3, max_length=4000)
     responsable_id: Optional[str] = Field(None, max_length=largo_de_columna("leccion_acciones.responsable_id"))
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
 
 
 class AccionCambioIn(BaseModel):
     estado: Optional[str] = Field(None, max_length=largo_de_columna("leccion_acciones.estado"))
     resultado: Optional[str] = Field(None, max_length=4000)
     responsable_id: Optional[str] = Field(None, max_length=largo_de_columna("leccion_acciones.responsable_id"))
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
 
 
 @router.get("", summary="Lecciones aprendidas, con filtros")

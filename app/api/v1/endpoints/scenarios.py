@@ -17,7 +17,6 @@ from fastapi import APIRouter, Depends
 from app.core.codigos_de_error import error_http
 from sqlalchemy.orm import Session
 from typing import Optional, List
-from datetime import date
 from pydantic import BaseModel
 from app.db.session import get_db
 from app.core.deps import requiere_capacidad
@@ -27,6 +26,7 @@ from app.core.responses import APIListResponse, APIResponse
 import app.services.scenarios_service as _scenarios
 from app.core.topes_de_texto import TextoLargo, largo_de_columna
 from pydantic import Field
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -42,7 +42,7 @@ def list_scenarios(
 class ScenarioCreate(BaseModel):
     name: str = Field(max_length=largo_de_columna("scenario_models.name"))
     description: Optional[TextoLargo] = None
-    base_date: Optional[date] = None
+    base_date: FechaOpcional = None
     horizon_weeks: int = 12
     projects: Optional[List[dict]] = None
 

@@ -908,3 +908,42 @@ Total: 72 casos.
   - La salida lista rutas por plantilla (sin ids), su tiempo y su número de consultas, y coincide con lo medido en UAT-TRV-049.
   - Ninguna ruta de la lista supera el presupuesto sin una incidencia abierta.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+## Ayuda (manual de usuario)
+
+### UAT-TRV-073 · La ayuda de la pantalla en la que estoy
+- **Ruta:** `/ayuda`, `/ayuda/:pagina` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Sesión iniciada.
+- **Pasos:**
+  1. En «Facturas», pulsar el botón «Ayuda» de la barra superior.
+  2. Seguir un enlace a una pantalla y otro a otra página del manual.
+  3. Buscar «aprobar horas» y abrir el resultado.
+  4. Pulsar «Imprimir».
+- **Esperado:**
+  - Se abre en otra pestaña «De la oportunidad al cobro», con sus capturas y los nombres de los botones como en la aplicación.
+  - Los enlaces llevan a su sitio; el resultado abre su apartado.
+  - Se imprime solo la página, sin menús.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-074 · La ayuda según el papel y el idioma
+- **Ruta:** `/ayuda`, `/ayuda/:pagina` · **Rol:** employee (luis.vega) · **Tipo:** permisos
+- **Precondición:** Sesión iniciada.
+- **Pasos:**
+  1. Abrir «Ayuda» y mirar el índice.
+  2. Escribir en la dirección `/ayuda/flujo-oportunidad-a-cobro`.
+  3. Cambiar el idioma a inglés y a chino.
+- **Esperado:**
+  - El índice no lista páginas de finanzas y la dirección escrita a mano dice que la página no existe o no está disponible.
+  - Textos, botones y capturas salen en el idioma elegido.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-TRV-075 · Formularios con campos opcionales en blanco
+- **Ruta:** `/contracts`, `/deliverables`, `/risks`, `/training` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un proyecto y un cliente.
+- **Pasos:**
+  1. Crear un elemento en cada pantalla rellenando solo lo obligatorio, sin fechas opcionales.
+  2. Editar uno que tenga fecha de fin y borrarla.
+- **Esperado:**
+  - Todos se guardan; las fechas en blanco salen como «—».
+  - Al borrar una fecha, se queda sin fecha.
+- **Resultado:** ☐ OK ☐ KO — notas:

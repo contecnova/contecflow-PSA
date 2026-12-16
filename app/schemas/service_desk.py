@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.config import settings
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero
+from app.schemas._fechas import MomentoOpcional
 
 
 # ── Ticket ────────────────────────────────────────────────────────────────────
@@ -289,8 +290,8 @@ class AnnouncementIn(BaseModel):
     type: str = Field("info", description="Tipo del anuncio (info, warning, critical)", max_length=largo_de_columna("sd_announcements.type"))
     show_to_clients: bool = Field(True, description="Indica si es visible para clientes")
     ci_id: Optional[str] = Field(None, description="ID del CI afectado por el anuncio", max_length=largo_de_columna("sd_announcements.ci_id"))
-    starts_at: Optional[datetime] = Field(None, description="Inicio de la vigencia del anuncio")
-    ends_at: Optional[datetime] = Field(None, description="Fin de la vigencia del anuncio")
+    starts_at: MomentoOpcional = Field(None, description="Inicio de la vigencia del anuncio")
+    ends_at: MomentoOpcional = Field(None, description="Fin de la vigencia del anuncio")
 
 
 class AnnouncementUpdate(BaseModel):
@@ -300,8 +301,8 @@ class AnnouncementUpdate(BaseModel):
     type: Optional[str] = Field(None, max_length=20, description="Tipo del anuncio (info, warning, outage, maintenance)")
     show_to_clients: Optional[bool] = Field(None, description="Indica si es visible para clientes")
     ci_id: Optional[str] = Field(None, description="ID del CI afectado por el anuncio", max_length=largo_de_columna("sd_announcements.ci_id"))
-    starts_at: Optional[datetime] = Field(None, description="Inicio de la vigencia del anuncio")
-    ends_at: Optional[datetime] = Field(None, description="Fin de la vigencia del anuncio")
+    starts_at: MomentoOpcional = Field(None, description="Inicio de la vigencia del anuncio")
+    ends_at: MomentoOpcional = Field(None, description="Fin de la vigencia del anuncio")
 
 
 # ── Escalation Rules ──────────────────────────────────────────────────────────

@@ -71,6 +71,7 @@ const MilestoneBillingPage   = pantallaPerezosa(() => import('./pages/MilestoneB
 const ApprovalsPage          = pantallaPerezosa(() => import('./pages/ApprovalsPage'))
 const DocumentsPage          = pantallaPerezosa(() => import('./pages/DocumentsPage'))
 const TimerPage              = pantallaPerezosa(() => import('./pages/TimerPage'))
+const AyudaPage              = pantallaPerezosa(() => import('./pages/AyudaPage'))
 const GanttPage              = pantallaPerezosa(() => import('./pages/GanttPage'))
 const SubcontractorsPage     = pantallaPerezosa(() => import('./pages/SubcontractorsPage'))
 // Migración 191: portal del proveedor (externos contacto de su proveedor).
@@ -591,6 +592,8 @@ function AppRoutes() {
       {/* Revisión 2026-11: cualquier usuario interno puede ser aprobador (rol, grupo, departamento, responsable, delegado). */}
       <Route path="/approvals" element={<ProtectedRoute><Layout><ApprovalsPage mode="inbox" /></Layout></ProtectedRoute>} />
       <Route path="/documents" element={<ProtectedRoute><Layout><DocumentsPage /></Layout></ProtectedRoute>} />
+      <Route path="/ayuda" element={<ProtectedRoute><Layout><AyudaPage /></Layout></ProtectedRoute>} />
+      <Route path="/ayuda/:pagina" element={<ProtectedRoute><Layout><AyudaPage /></Layout></ProtectedRoute>} />
       <Route path="/timer" element={<ProtectedRoute><Layout><TimerPage /></Layout></ProtectedRoute>} />
       <Route path="/gantt" element={<ProtectedRoute><Layout><SafeGantt /></Layout></ProtectedRoute>} />
       {/* Nuevas rutas top-level (sustituyen al antiguo /bi) */}

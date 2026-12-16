@@ -20,6 +20,7 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.services.pir import ia as pir_ia, informes, plantillas, servicio
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -28,7 +29,7 @@ class ProgramarIn(BaseModel):
     origen_tipo: str = Field(pattern="^(change|project)$", max_length=largo_de_columna("pir_revisiones.origen_tipo"))
     origen_id: str = Field(min_length=1, max_length=36)
     milestone_id: Optional[str] = Field(None, max_length=36)
-    fecha_prevista: Optional[date] = None
+    fecha_prevista: FechaOpcional = None
     responsable_id: Optional[str] = Field(None, max_length=36)
     titulo: Optional[str] = Field(None, max_length=300)
 
@@ -36,7 +37,7 @@ class ProgramarIn(BaseModel):
 class PirIn(BaseModel):
     """Solo se aplica lo que llega (PATCH)."""
     titulo: Optional[str] = Field(None, max_length=300)
-    fecha_prevista: Optional[date] = None
+    fecha_prevista: FechaOpcional = None
     responsable_id: Optional[str] = Field(None, max_length=36)
     participantes: Optional[list[TextoNombre]] = None
     objetivos_cumplidos: Optional[str] = Field(None, max_length=largo_de_columna("pir_revisiones.objetivos_cumplidos"))
@@ -72,14 +73,14 @@ class MotivoIn(BaseModel):
 class AccionIn(BaseModel):
     descripcion: str = Field(min_length=3, max_length=4000)
     responsable_id: Optional[str] = Field(None, max_length=36)
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
     project_id: Optional[str] = Field(None, max_length=36)
 
 
 class AccionCambioIn(BaseModel):
     estado: Optional[str] = Field(None, max_length=largo_de_columna("pir_acciones.estado"))
     responsable_id: Optional[str] = Field(None, max_length=36)
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
 
 
 class LeccionIn(BaseModel):

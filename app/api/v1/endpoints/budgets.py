@@ -13,7 +13,6 @@ numero 1 de la auditoria.
 **Los paths no han cambiado.** ABAC y GRC derivan el modulo de la ruta, asi que
 tocarlos alteraria los permisos en silencio.
 """
-from datetime import date
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -28,6 +27,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.core.topes_de_texto import TextoId, TextoLargo, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -45,8 +45,8 @@ class PresupuestoIn(BaseModel):
     project_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.project_id"))
     cliente_id: Optional[str] = Field(None, max_length=largo_de_columna("budgets.cliente_id"))
     tipo_proyecto: Optional[str] = Field(None, max_length=30)
-    periodo_desde: Optional[date] = None
-    periodo_hasta: Optional[date] = None
+    periodo_desde: FechaOpcional = None
+    periodo_hasta: FechaOpcional = None
     currency: Optional[str] = Field(None, max_length=3)
     notes: Optional[TextoLargo] = None
     # Revisión 2026-11 (preparar a fondo)
@@ -83,7 +83,7 @@ class PartidaIn(BaseModel):
     mes_desde: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_lines.mes_desde"))
     mes_hasta: Optional[str] = Field(None, pattern=r"^\d{4}-\d{2}$", max_length=largo_de_columna("budget_lines.mes_hasta"))
     dedicacion_pct: Optional[float] = Field(None, gt=0, le=100)
-    fecha_alta: Optional[date] = None
+    fecha_alta: FechaOpcional = None
     pais: Optional[str] = Field(None, min_length=2, max_length=2)
     salario_anual: Optional[float] = Field(None, ge=0)
     justificacion: Optional[str] = Field(None, max_length=4000)
@@ -197,7 +197,7 @@ class PlantillaIn(BaseModel):
 class CampanaIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=200)
     year: Optional[int] = Field(None, ge=2000, le=2100)
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
     abierta: Optional[bool] = None
     instrucciones: Optional[str] = Field(None, max_length=4000)
 
@@ -281,7 +281,7 @@ class PedidoIn(BaseModel):
 
 class PedidoEstadoIn(BaseModel):
     estado: str = Field(..., max_length=largo_de_columna("budget_commitments.estado"))
-    fecha_factura: Optional[date] = None
+    fecha_factura: FechaOpcional = None
     importe_facturado: Optional[float] = Field(None, ge=0)
 
 

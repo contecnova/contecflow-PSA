@@ -45,6 +45,7 @@ from app.services.git_service import (
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
+from app.schemas._fechas import MomentoOpcional
 
 router = APIRouter()
 _logger = logging.getLogger(__name__)
@@ -177,7 +178,7 @@ class PROut(BaseModel):
     # Sin ids a la vista (30-11-2026): el código de la tarea vinculada (TSK-00042).
     task_code: Optional[str] = None
     project_id: Optional[str]
-    merged_at: Optional[datetime]
+    merged_at: MomentoOpcional
     created_at: datetime
 
     class Config:
@@ -194,7 +195,7 @@ class DeployOut(BaseModel):
     sha: Optional[str]
     task_id: Optional[str]
     task_code: Optional[str] = None
-    deployed_at: Optional[datetime]
+    deployed_at: MomentoOpcional
     created_at: datetime
 
     class Config:

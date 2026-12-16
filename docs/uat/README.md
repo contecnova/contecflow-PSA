@@ -87,6 +87,7 @@ Flujos que hay hoy (15-12-2026):
 | `test_14_flujo_demanda_a_cartera.py` | Una persona propone una iniciativa → la PMO la evalúa → dirección la aprueba → queda en Cartera. Comprueba además que solo la ven quien la pidió y quien interviene (15-12-2026) | direccion, employee, employee2, pm | UAT-PRY-067, UAT-PRY-068, UAT-PRY-069, UAT-PRY-070 |
 | `test_15_flujo_auditoria_con_hallazgo.py` | Auditoría con formulario propio → no conformidad mayor → acción correctiva verificada por otra persona → cierre favorable; antes, la empresa cambia sus reglas | dirección, employee, employee2 | UAT-AUD-003, UAT-AUD-006, UAT-AUD-008, UAT-AUD-022, UAT-AUD-024, UAT-AUD-041, UAT-AUD-066 |
 | `test_16_flujo_documento_con_permisos.py` | Carpeta reservada con un PDF → nadie más la ve → lectura a una persona, que no puede cambiar ni compartir → se retira y deja de verlo | pm, employee | UAT-MIT-171, UAT-MIT-175, UAT-MIT-177, UAT-MIT-178, UAT-MIT-180 |
+| `test_20_manual_oportunidad_a_cobro.py` | El manual «De la oportunidad al cobro», botón a botón por la pantalla, sin preparar nada por la API. Con `--capturas`, en es/en/zh y guardando las imágenes del manual | pm, employee | UAT-CLI-058, UAT-CLI-063, UAT-CLI-068, UAT-CLI-076, UAT-CLI-077, UAT-MIT-050 |
 | `test_17_flujo_proceso.py` | La PM publica y arranca un proceso → quien toca lo completa desde su ficha → sigue con la PM y termina; quien no interviene no lo ve | pm, employee, employee2 | UAT-MIT-013, UAT-MIT-248, UAT-IA-064, UAT-IA-068, UAT-IA-069, UAT-IA-070 |
 
 ## Cómo se mantiene al día

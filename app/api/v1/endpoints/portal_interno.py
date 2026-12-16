@@ -18,6 +18,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
 from app.models.user import User
 from app.services.clientes_internos import portal
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -38,8 +39,8 @@ class PeticionIn(BaseModel):
     description: Optional[str] = Field(default=None, max_length=10000)
     kind: Literal["proyecto", "servicio"] = "proyecto"
     estimated_budget: Optional[float] = Field(default=None, ge=0)
-    wanted_start: Optional[date] = None
-    wanted_end: Optional[date] = None
+    wanted_start: FechaOpcional = None
+    wanted_end: FechaOpcional = None
 
 
 class ValoracionIn(BaseModel):

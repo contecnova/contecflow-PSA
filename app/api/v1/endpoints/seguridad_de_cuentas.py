@@ -11,7 +11,6 @@ guarda, la empresa activa y el origen de la petición.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
@@ -24,6 +23,7 @@ from app.db.session import get_db
 from app.models.user import User
 from app.services.seguridad_de_cuentas import administracion as adm, mfa as _mfa
 from app.services.seguridad_de_cuentas.auditoria import Origen
+from app.schemas._fechas import MomentoOpcional
 
 router = APIRouter()
 
@@ -171,7 +171,7 @@ def reject_change_request(request_id: str, request: Request, payload: DecisionIn
 
 class CampanaIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
-    due_at: Optional[datetime] = None
+    due_at: MomentoOpcional = None
 
 
 @router.get("/access-reviews", summary="Campañas de recertificación de accesos")

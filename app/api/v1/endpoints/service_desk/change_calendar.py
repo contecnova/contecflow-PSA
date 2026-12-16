@@ -17,6 +17,7 @@ from app.models.user import User
 from app.services.service_desk import change_calendar_service as svc
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.core.topes_de_texto import largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 router = APIRouter(tags=["Service Desk - Calendario de cambios"])
 
@@ -32,7 +33,7 @@ class VersionIn(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     version: Optional[str] = Field(None, max_length=50)
     status: str = Field("planned", max_length=largo_de_columna("sd_releases.status"))
-    planned_date: Optional[datetime] = None
+    planned_date: MomentoOpcional = None
     notes: Optional[str] = Field(None, max_length=5000)
     owner_id: Optional[str] = Field(None, max_length=largo_de_columna("sd_releases.owner_id"))
 

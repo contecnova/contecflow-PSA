@@ -7,6 +7,7 @@ from app.schemas.common_enums import UserStatus
 from app.core.config import settings
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoNombre, TextoSecreto, largo_de_columna
 from app.schemas._dinero import Tarifa
+from app.schemas._fechas import MomentoOpcional
 
 
 def _url_de_avatar(valor: Optional[str]) -> Optional[str]:
@@ -109,7 +110,7 @@ class UserPublic(UserBase):
     external_company: Optional[str] = Field(default=None, description="Proveedor, si es externo (marca «Externo · proveedor»)")
     is_active: bool = Field(default=True, description="Indica si el usuario está activo")
     avatar_url: Optional[str] = Field(default=None, description="URL del avatar del usuario")
-    last_login: Optional[datetime] = Field(default=None, description="Fecha y hora del último inicio de sesión")
+    last_login: MomentoOpcional = Field(default=None, description="Fecha y hora del último inicio de sesión")
     created_at: datetime = Field(..., description="Fecha y hora de creación del usuario")
     manager_id: Optional[str] = Field(default=None, description="ID del manager del usuario")
     manager_name: Optional[str] = Field(default=None, description="Nombre del manager del usuario")

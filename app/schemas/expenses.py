@@ -7,6 +7,7 @@ from app.core.config import settings
 from app.schemas._enlaces import EnlaceSeguro  # auditoría 22-11-2026: solo http(s)
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero
+from app.schemas._fechas import FechaOpcional
 
 
 def _vacio_es_ninguno(v):
@@ -24,7 +25,7 @@ class ExpenseIn(BaseModel):
     category: Optional[str] = Field(None, description="Categoría del gasto", max_length=largo_de_columna("expenses.category"))
     amount: Optional[Dinero] = Field(None, description="Importe del gasto")
     currency: Optional[str] = Field(None, description="Moneda en formato ISO 4217", max_length=largo_de_columna("expenses.currency"))
-    expense_date: Optional[date] = Field(None, description="Fecha en la que se produjo el gasto")
+    expense_date: FechaOpcional = Field(None, description="Fecha en la que se produjo el gasto")
     description: Optional[str] = Field(None, description="Descripción breve del gasto", max_length=largo_de_columna("expenses.description"))
     notes: Optional[TextoLargo] = Field(None, description="Notas internas adicionales")
     km: Optional[float] = Field(None, gt=0, description="Kilómetros: con ellos el importe lo calcula el servidor")
@@ -69,7 +70,7 @@ class ExpenseUpdate(BaseModel):
     category: Optional[str] = Field(None, description="Nueva categoría del gasto", max_length=largo_de_columna("expenses.category"))
     description: Optional[str] = Field(None, description="Nueva descripción del gasto", max_length=largo_de_columna("expenses.description"))
     amount: Optional[Dinero] = Field(None, description="Nuevo importe del gasto")
-    expense_date: Optional[date] = Field(None, description="Nueva fecha del gasto")
+    expense_date: FechaOpcional = Field(None, description="Nueva fecha del gasto")
     is_billable: Optional[bool] = Field(None, description="Actualiza si es facturable al cliente")
     notes: Optional[TextoLargo] = Field(None, description="Nuevas notas internas")
     km: Optional[float] = Field(None, gt=0, description="Kilómetros: con ellos el importe lo calcula el servidor")

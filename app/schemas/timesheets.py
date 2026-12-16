@@ -4,6 +4,7 @@ from typing import Optional
 from pydantic import BaseModel, Field, field_validator
 from app.core.topes_de_texto import TextoLargo
 from app.schemas._dinero import Dinero
+from app.schemas._fechas import FechaOpcional
 
 
 class TimesheetOut(BaseModel):
@@ -15,8 +16,8 @@ class TimesheetOut(BaseModel):
     total_hours: float = Field(..., description="Total de horas imputadas en la semana")
     billable_hours: float = Field(..., description="Total de horas facturables en la semana")
     total_cost: Dinero = Field(..., description="Coste total calculado del timesheet")
-    submitted_at: Optional[date] = Field(None, description="Fecha en que se envió el timesheet a revisión")
-    reviewed_at: Optional[date] = Field(None, description="Fecha en que se revisó el timesheet")
+    submitted_at: FechaOpcional = Field(None, description="Fecha en que se envió el timesheet a revisión")
+    reviewed_at: FechaOpcional = Field(None, description="Fecha en que se revisó el timesheet")
     review_notes: Optional[str] = Field(None, description="Notas del revisor sobre el timesheet")
     user_name: Optional[str] = Field(None, description="Nombre del usuario propietario")
     reviewer_name: Optional[str] = Field(None, description="Nombre del usuario revisor")

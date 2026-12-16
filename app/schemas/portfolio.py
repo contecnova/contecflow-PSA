@@ -1,9 +1,9 @@
-from datetime import date
 from typing import Optional
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero
+from app.schemas._fechas import FechaOpcional
 
 
 class PortfolioIn(BaseModel):
@@ -11,8 +11,8 @@ class PortfolioIn(BaseModel):
     description: Optional[TextoLargo] = Field(None, description="Descripción del portfolio")
     status: Optional[TextoCodigo] = Field("active", description="Estado del portfolio (active, archived, etc.)")
     budget_total: Optional[Dinero] = Field(None, description="Presupuesto total agregado del portfolio")
-    start_date: Optional[date] = Field(None, description="Fecha de inicio del portfolio")
-    end_date: Optional[date] = Field(None, description="Fecha de fin del portfolio")
+    start_date: FechaOpcional = Field(None, description="Fecha de inicio del portfolio")
+    end_date: FechaOpcional = Field(None, description="Fecha de fin del portfolio")
 
 
 class PortfolioProjectIn(BaseModel):

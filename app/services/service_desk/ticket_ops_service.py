@@ -78,11 +78,12 @@ def _a_partes(db: Session, ticket: Ticket, user, minutos: int, descripcion: Opti
         return {"timesheet": "off"}
     if not ticket.project_id:
         return {"timesheet": "skipped", "reason": texto("parte.ticket.sin_proyecto")}
-    entrada = ImputationCreate(project_id=ticket.project_id, date=timeutil.today(), hours=minutos / 60,
+    horas = round(minutos / 60 * 2) / 2
+    if horas <= 0:
+        return {"timesheet": "skipped", "reason": texto("parte.ticket.minimo")}
+    entrada = ImputationCreate(project_id=ticket.project_id, date=timeutil.today(), hours=horas,
                                description=f"{ticket.number} · {descripcion or ticket.title}"[:2000],
                                is_billable=facturable)
-    if entrada.hours <= 0:
-        return {"timesheet": "skipped", "reason": texto("parte.ticket.minimo")}
     try:
         imputacion = validate_and_create_imputation(entrada, user, db)
     except ErrorDeDominio as exc:

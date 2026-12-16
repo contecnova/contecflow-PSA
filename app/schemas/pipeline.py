@@ -1,9 +1,9 @@
-from datetime import date
 from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoDocumento, TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional
 
 
 class OpportunityIn(BaseModel):
@@ -14,8 +14,8 @@ class OpportunityIn(BaseModel):
     expected_revenue: Optional[Dinero] = Field(None, description="Ingresos esperados de la oportunidad")
     expected_margin_pct: Optional[float] = Field(None, description="Margen esperado en porcentaje")
     expected_hours: Optional[float] = Field(None, description="Horas estimadas de ejecución")
-    expected_close_date: Optional[date] = Field(None, description="Fecha estimada de cierre")
-    expected_start_date: Optional[date] = Field(None, description="Fecha estimada de inicio")
+    expected_close_date: FechaOpcional = Field(None, description="Fecha estimada de cierre")
+    expected_start_date: FechaOpcional = Field(None, description="Fecha estimada de inicio")
     expected_duration_weeks: Optional[int] = Field(None, description="Duración estimada en semanas")
     description: Optional[TextoLargo] = Field(None, description="Descripción del alcance de la oportunidad")
     contact_name: Optional[str] = Field(None, description="Nombre del contacto principal", max_length=largo_de_columna("opportunities.contact_name"))

@@ -5,7 +5,7 @@ evento…) los valida el servicio contra las tuplas de `app/models/portal_*.py` 
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import datetime
 from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoNombre
 from app.schemas._dinero import Dinero
 from app.schemas._enlaces import UrlHttp, UrlHttpOpcional
+from app.schemas._fechas import FechaOpcional, MomentoOpcional
 
 _ID = 36
 _CODIGO = 30
@@ -53,8 +54,8 @@ class AlertaIn(_Base):
     fuente: Optional[str] = Field(default=None, max_length=20)
     fuente_ref: Optional[str] = Field(default=None, max_length=80)
     fuente_url: UrlHttpOpcional = Field(default=None, max_length=500)
-    vigente_desde: Optional[datetime] = None
-    vigente_hasta: Optional[datetime] = None
+    vigente_desde: MomentoOpcional = None
+    vigente_hasta: MomentoOpcional = None
     pide_medida: Optional[bool] = None
     destino: Optional[DestinoIn] = None
     curso: Optional[str] = Field(default=None, max_length=_CODIGO)
@@ -114,7 +115,7 @@ class CursoIn(_Base):
     idioma: Optional[str] = Field(default=None, max_length=5)
     nivel: Optional[str] = Field(default=None, max_length=20)
     etiquetas: Optional[list[TextoNombre]] = Field(default=None, max_length=30)
-    caduca_el: Optional[date] = None
+    caduca_el: FechaOpcional = None
     cuestionario: Optional[CuestionarioIn] = None
     ruta: Optional[list[TextoCodigo]] = Field(default=None, max_length=50)
     con_certificado: Optional[bool] = None
@@ -134,7 +135,7 @@ class AsignacionIn(_Base):
     client_user_id: Optional[str] = Field(default=None, max_length=_ID)
     obligatoria: bool = False
     plazo_dias: Optional[int] = Field(default=None, ge=1, le=3650)
-    plazo: Optional[date] = None
+    plazo: FechaOpcional = None
 
 
 class ReglaIn(_Base):

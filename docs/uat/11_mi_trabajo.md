@@ -626,6 +626,18 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
+### UAT-MIT-254 · Registrar horas sin tarea y con decimales
+- **Ruta:** `/time` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Luis es miembro de un proyecto activo y hoy no ha imputado en él.
+- **Pasos:**
+  1. Elegir «Proyecto» y dejar «Tarea» sin elegir.
+  2. Escribir 2,25 en «Otra cantidad», activar «Horas facturables» y pulsar «Registrar horas».
+  3. Repetir lo mismo con el mismo proyecto y día.
+- **Esperado:**
+  - La primera vez se guarda y en «Entradas de hoy» sale con 2,25 h, sin redondear.
+  - La segunda avisa de que ya existe una imputación y ofrece permitir el duplicado.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
 ### UAT-MIT-051 · Horas fuera de rango
 - **Ruta:** `/time` · **Rol:** employee (luis.vega) · **Tipo:** negativo
 - **Precondición:** Formulario abierto.

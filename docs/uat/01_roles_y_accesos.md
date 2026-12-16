@@ -43,6 +43,8 @@ datos dentro de cada pantalla (p. ej. un empleado solo ve sus imputaciones).
 | `/my-equipment` | — (con sesión) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/settings` | — (con sesión) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/settings/:seccion` | — (con sesión) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `/ayuda` | — (con sesión) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `/ayuda/:pagina` | — (con sesión) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/projects` | proyectos.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/projects/:id` | proyectos.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `/chat` | colaboracion.ver | ✅ | ✅ | ✅ | ✅ | ✅ | ⛔ | ✅ |

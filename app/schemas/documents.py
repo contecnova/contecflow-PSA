@@ -6,6 +6,7 @@ from typing import Optional, List
 from datetime import datetime
 from enum import Enum
 from app.core.topes_de_texto import TextoId, TextoLargo, largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 
 class DocumentCategory(str, Enum):
@@ -49,7 +50,7 @@ class DocumentVersionOut(BaseModel):
     s3_url: Optional[str] = Field(default=None, description="URL S3 mantenida por compatibilidad")
     # Gestor documental F1 (docs/DOCUMENTOS.md §5): estado de la versión.
     estado: Optional[str] = Field(default=None, description="borrador, en_aprobacion, vigente u obsoleto")
-    vigente_desde: Optional[datetime] = Field(default=None, description="Desde cuándo es la versión vigente")
+    vigente_desde: MomentoOpcional = Field(default=None, description="Desde cuándo es la versión vigente")
     huella: Optional[str] = Field(default=None, description="SHA-256 del fichero")
 
     class Config:
@@ -70,7 +71,7 @@ class DocumentPermissionOut(BaseModel):
     access_level: DocumentAccessLevel = Field(..., description="Nivel de acceso concedido")
     granted_by_name: Optional[str] = Field(default=None, description="Nombre de quien concedió el permiso")
     granted_at: datetime = Field(..., description="Fecha en que se concedió el permiso")
-    expires_at: Optional[datetime] = Field(default=None, description="Fecha de expiración del permiso")
+    expires_at: MomentoOpcional = Field(default=None, description="Fecha de expiración del permiso")
 
     class Config:
         from_attributes = True
@@ -84,7 +85,7 @@ class DocumentPermissionCreate(BaseModel):
     team: Optional[str] = Field(default=None, description="Equipo (users.team) al que se concede acceso", max_length=largo_de_columna("document_permissions.team"))
     denegar: bool = Field(default=False, description="Excepción: deniega a este sujeto aunque herede acceso")
     access_level: DocumentAccessLevel = Field(..., description="Nivel de acceso a otorgar")
-    expires_at: Optional[datetime] = Field(default=None, description="Fecha de expiración del permiso")
+    expires_at: MomentoOpcional = Field(default=None, description="Fecha de expiración del permiso")
 
 
 # ── Main Document Schemas ──────────────────────────────────────────────────
@@ -134,9 +135,9 @@ class DocumentOut(DocumentBase):
     updated_by_name: Optional[str] = Field(default=None, description="Nombre del último usuario que actualizó el documento")
     approved_by: Optional[str] = Field(default=None, description="ID del usuario que aprobó el documento")
     approved_by_name: Optional[str] = Field(default=None, description="Nombre del usuario que aprobó el documento")
-    approved_at: Optional[datetime] = Field(default=None, description="Fecha de aprobación del documento")
+    approved_at: MomentoOpcional = Field(default=None, description="Fecha de aprobación del documento")
     created_at: datetime = Field(..., description="Fecha de creación del documento")
-    updated_at: Optional[datetime] = Field(default=None, description="Fecha de la última actualización")
+    updated_at: MomentoOpcional = Field(default=None, description="Fecha de la última actualización")
     ai_summary: Optional[str] = Field(default=None, description="Resumen generado por IA del documento")
     versions: List[DocumentVersionOut] = Field(default=[], description="Lista de versiones del documento")
     permissions: List[DocumentPermissionOut] = Field(default=[], description="Lista de permisos sobre el documento")
@@ -150,7 +151,7 @@ class DocumentOut(DocumentBase):
     clasificacion_efectiva: Optional[str] = Field(default=None, description="La más alta de la propia, la de la carpeta, la mínima del tipo y la de la empresa")
     metadatos: dict = Field(default_factory=dict, description="Metadatos del tipo")
     version_vigente: Optional[int] = Field(default=None, description="Número de la versión vigente")
-    eliminado_en: Optional[datetime] = Field(default=None, description="En la papelera desde")
+    eliminado_en: MomentoOpcional = Field(default=None, description="En la papelera desde")
     estado_indice: Optional[str] = Field(default=None, description="Estado en el índice de conocimiento (F2)")
     proxima_revision: Optional[str] = Field(default=None, description="Próxima revisión periódica (AAAA-MM-DD)")
     requiere_marca: bool = Field(default=False, description="F5: va con marca de agua; sin URL directa (descarga marcada)")
@@ -169,7 +170,7 @@ class DocumentListOut(BaseModel):
     approval_status: Optional[ApprovalStatus] = Field(default=None, description="Estado de aprobación del documento")
     created_by_name: str = Field(..., description="Nombre del usuario que creó el documento")
     created_at: datetime = Field(..., description="Fecha de creación del documento")
-    updated_at: Optional[datetime] = Field(default=None, description="Fecha de la última actualización")
+    updated_at: MomentoOpcional = Field(default=None, description="Fecha de la última actualización")
     latest_version: Optional[DocumentVersionOut] = Field(default=None, description="Última versión disponible del documento")
     checkout: Optional[dict] = Field(default=None, description="Reserva para editar vigente (quién y hasta cuándo)")
     # Auditoria 2026-11: los serializadores del listado los calculaban y el esquema los
@@ -183,7 +184,7 @@ class DocumentListOut(BaseModel):
     clasificacion_efectiva: Optional[str] = Field(default=None, description="La más alta de la propia, la de la carpeta, la mínima del tipo y la de la empresa")
     metadatos: dict = Field(default_factory=dict, description="Metadatos del tipo")
     version_vigente: Optional[int] = Field(default=None, description="Número de la versión vigente")
-    eliminado_en: Optional[datetime] = Field(default=None, description="En la papelera desde")
+    eliminado_en: MomentoOpcional = Field(default=None, description="En la papelera desde")
     estado_indice: Optional[str] = Field(default=None, description="Estado en el índice de conocimiento (F2)")
     proxima_revision: Optional[str] = Field(default=None, description="Próxima revisión periódica (AAAA-MM-DD)")
     requiere_marca: bool = Field(default=False, description="F5: va con marca de agua; sin URL directa (descarga marcada)")

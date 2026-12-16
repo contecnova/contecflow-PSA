@@ -1271,6 +1271,19 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **Mi departamento, reuniones, lecciones y avisos:** mismos datos, permisos y cifras con menos consultas.
 - **RGPD y retención:** sin datos personales nuevos ni plazos distintos.
 
+## 7.38 Manual de usuario y formularios con campos en blanco (PENDIENTE 82, 16-12-2026; sin migración)
+
+- **Manual (`/ayuda`):** contenido estático del frontend; sin rutas de API, tablas ni escrituras, así que no añade
+  auditoría ni proceso. **Privilegios:** cada página sigue la capacidad de su pantalla; el texto no contiene datos.
+  **RGPD:** las capturas salen de la demo (personas ficticias). La traducción envía al proveedor elegido solo el texto
+  del manual; sin datos personales, clientes ni secretos.
+- **Referencias opcionales en blanco** (`app/db/referencias_vacias.py`): se guardan como «sin referencia» en todos los
+  modelos. No relaja ninguna regla: las obligatorias siguen fallando y las que no existen dan 409.
+- **Horas:** se guarda lo escrito (centésimas). **Riesgo tratado:** horas perdidas o no registradas sin saberlo, con
+  efecto en nómina, coste y factura. Los controles (tope diario y semanal, cierre de periodo, horas extra, aprobación por
+  otra persona) no cambian; la auditoría del alta, tampoco.
+- **BPM:** [BPM.md](BPM.md) §30.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

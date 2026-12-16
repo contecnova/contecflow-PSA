@@ -17,6 +17,8 @@ from pathlib import Path
 
 import pytest
 
+from recorrido import CAPTURAS, IDIOMAS, Recorrido
+
 URL = os.environ.get("E2E_URL", "")
 CLAVE = os.environ.get("E2E_CLAVE", "")
 RESULTADOS = Path(os.environ.get("E2E_RESULTADOS", Path(__file__).parent / "resultados"))
@@ -123,9 +125,16 @@ def api(playwright):
 @pytest.fixture
 def como(browser, api, errores_de_consola_globales):
     """`como("employee")` → página del navegador ya dentro con esa persona (reutiliza su sesión de `api`)."""
-    abiertos = []
+    abiertos, en_otro_idioma = [], []
+
+    def _idioma_del_perfil(usuario: str, idioma: str) -> None:
+        r = api(usuario).patch("/api/v1/users/me/preferences", data={"language": idioma})
+        assert r.ok, r.text()
 
     def _como(usuario: str, idioma: str = "es"):
+        if idioma != "es":   # el idioma guardado en el perfil manda sobre el del navegador
+            en_otro_idioma.append(usuario)
+            _idioma_del_perfil(usuario, idioma)
         ctx = browser.new_context(storage_state=api(usuario).storage_state(), locale="es-ES",
                                   viewport={"width": 1440, "height": 900})
         # `cf_authed`: la marca con la que el frontend sabe que hay sesión y pide `/auth/me` (AuthContext.tsx);
@@ -140,6 +149,14 @@ def como(browser, api, errores_de_consola_globales):
     yield _como
     for ctx in abiertos:
         ctx.close()
+    for usuario in en_otro_idioma:
+        _idioma_del_perfil(usuario, "es")
+
+
+@pytest.fixture(params=IDIOMAS if CAPTURAS else IDIOMAS[:1])
+def recorrido(request) -> Recorrido:
+    """Una persona siguiendo el manual (en castellano; en los tres idiomas al sacar las capturas)."""
+    return Recorrido(request.param)
 
 
 def _vigilar(page, vistos: list[str]) -> None:

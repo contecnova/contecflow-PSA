@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import datetime
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
@@ -7,6 +7,7 @@ from app.schemas.common_enums import ProjectRisk, ProjectStatus, ProjectType
 from app.schemas.users import UserPublic
 from app.core.topes_de_texto import TextoLargo, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional
 
 
 class ProjectPhaseBase(BaseModel):
@@ -14,8 +15,8 @@ class ProjectPhaseBase(BaseModel):
     description: Optional[TextoLargo] = Field(default=None, description="Descripción de la fase")
     order: int = Field(default=0, description="Orden de la fase dentro del proyecto")
     budget_hours: Optional[float] = Field(default=None, description="Horas presupuestadas para la fase")
-    start_date: Optional[date] = Field(default=None, description="Fecha de inicio planificada")
-    end_date: Optional[date] = Field(default=None, description="Fecha de fin planificada")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio planificada")
+    end_date: FechaOpcional = Field(default=None, description="Fecha de fin planificada")
     status: ProjectStatus = Field(default=ProjectStatus.planning, description="Estado actual de la fase")
 
 
@@ -62,8 +63,8 @@ class ProjectBase(BaseModel):
     # 23-11-2026 (A-MP10): importe del contrato en la moneda de la empresa; base
     # de los hitos por % cuando el proyecto no tiene contratos.
     contract_amount: Optional[Dinero] = Field(default=None, ge=0, description="Importe del contrato (moneda de la empresa)")
-    start_date: Optional[date] = Field(default=None, description="Fecha de inicio del proyecto")
-    end_date_planned: Optional[date] = Field(default=None, description="Fecha de fin planificada")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio del proyecto")
+    end_date_planned: FechaOpcional = Field(default=None, description="Fecha de fin planificada")
     tags: Optional[str] = Field(default=None, description="Etiquetas separadas por comas", max_length=largo_de_columna("projects.tags"))
     jira_project_key: Optional[str] = Field(default=None, description="Clave del proyecto en Jira", max_length=largo_de_columna("projects.jira_project_key"))
 
@@ -97,9 +98,9 @@ class ProjectUpdate(BaseModel):
     budget_amount: Optional[Dinero] = Field(default=None, description="Importe presupuestado en euros")
     contract_amount: Optional[Dinero] = Field(default=None, ge=0, description="Importe del contrato (moneda de la empresa)")
     billing_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria de facturación")
-    start_date: Optional[date] = Field(default=None, description="Fecha de inicio del proyecto")
-    end_date_planned: Optional[date] = Field(default=None, description="Fecha de fin planificada")
-    end_date_real: Optional[date] = Field(default=None, description="Fecha de fin real")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio del proyecto")
+    end_date_planned: FechaOpcional = Field(default=None, description="Fecha de fin planificada")
+    end_date_real: FechaOpcional = Field(default=None, description="Fecha de fin real")
     tags: Optional[str] = Field(default=None, description="Etiquetas separadas por comas", max_length=largo_de_columna("projects.tags"))
     jira_project_key: Optional[str] = Field(default=None, description="Clave del proyecto en Jira", max_length=largo_de_columna("projects.jira_project_key"))
     # Auditoria 2026-11 (#25): sin ellos la facturacion recurrente no se podia configurar desde la UI.
@@ -164,5 +165,5 @@ class ProjectSummary(BaseModel):
     budget_used_pct: Optional[float] = Field(default=0, description="Porcentaje de presupuesto consumido")
     progress_pct: Optional[float] = Field(default=0, description="Porcentaje de avance del proyecto")
     team_size: int = Field(default=0, description="Tamaño del equipo asignado")
-    start_date: Optional[date] = Field(default=None, description="Fecha de inicio del proyecto")
-    end_date_planned: Optional[date] = Field(default=None, description="Fecha de fin planificada")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio del proyecto")
+    end_date_planned: FechaOpcional = Field(default=None, description="Fecha de fin planificada")

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from app.core.config import settings
 from app.core.topes_de_texto import TextoCodigo, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional, MomentoOpcional
 
 
 class BookingCreate(BaseModel):
@@ -20,8 +21,8 @@ class BookingCreate(BaseModel):
 
 
 class BookingUpdate(BaseModel):
-    start_date: Optional[date] = Field(None, description="Nueva fecha de inicio")
-    end_date: Optional[date] = Field(None, description="Nueva fecha de fin")
+    start_date: FechaOpcional = Field(None, description="Nueva fecha de inicio")
+    end_date: FechaOpcional = Field(None, description="Nueva fecha de fin")
     hours_per_day: Optional[float] = Field(None, description="Nuevas horas diarias reservadas")
     project_id: Optional[str] = Field(None, description="Nuevo proyecto asociado", max_length=largo_de_columna("resource_bookings.project_id"))
     task_id: Optional[str] = Field(None, description="Nueva tarea asociada", max_length=largo_de_columna("resource_bookings.task_id"))
@@ -43,7 +44,7 @@ class ApiKeyCreate(BaseModel):
     scopes: List[TextoCodigo] = Field(["read"], description="Lista de scopes/permisos concedidos a la clave")
     rate_limit_per_hour: int = Field(1000, description="Límite máximo de peticiones por hora")
     rate_limit_per_day: int = Field(10000, description="Límite máximo de peticiones por día")
-    expires_at: Optional[datetime] = Field(None, description="Fecha de expiración de la clave")
+    expires_at: MomentoOpcional = Field(None, description="Fecha de expiración de la clave")
 
 
 class RecurringCreate(BaseModel):
@@ -52,7 +53,7 @@ class RecurringCreate(BaseModel):
     contract_id: Optional[str] = Field(None, description="ID del contrato asociado", max_length=largo_de_columna("recurring_invoices.contract_id"))
     frequency: TextoCodigo = Field("monthly", description="Frecuencia (weekly, monthly, quarterly, yearly)")
     next_date: date = Field(..., description="Próxima fecha de emisión")
-    end_date: Optional[date] = Field(None, description="Fecha de fin de la recurrencia")
+    end_date: FechaOpcional = Field(None, description="Fecha de fin de la recurrencia")
     client_name: Optional[str] = Field(None, description="Nombre del cliente facturado", max_length=largo_de_columna("recurring_invoices.client_name"))
     client_email: Optional[str] = Field(None, description="Email del cliente para envío", max_length=largo_de_columna("recurring_invoices.client_email"))
     client_vat: Optional[str] = Field(None, description="NIF/VAT del cliente", max_length=largo_de_columna("recurring_invoices.client_vat"))

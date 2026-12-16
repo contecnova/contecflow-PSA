@@ -2,6 +2,7 @@ from typing import Optional, List, Literal
 from datetime import date
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 class RACIEntryIn(BaseModel):
     item_type: str = Field(..., description="Tipo de elemento RACI (task, milestone, deliverable, etc.)", max_length=largo_de_columna("raci_entries.item_type"))
@@ -26,7 +27,7 @@ class ChangelogEntryIn(BaseModel):
 
 class ChangelogEntryPatch(BaseModel):
     version_tag: Optional[str] = Field(None, description="Nueva etiqueta de versión", max_length=largo_de_columna("project_changelog_entries.version_tag"))
-    entry_date: Optional[date] = Field(None, description="Nueva fecha de la entrada")
+    entry_date: FechaOpcional = Field(None, description="Nueva fecha de la entrada")
     entry_type: Optional[TextoCodigo] = Field(None, description="Nuevo tipo de entrada")
     title: Optional[str] = Field(None, description="Nuevo título de la entrada", max_length=largo_de_columna("project_changelog_entries.title"))
     description: Optional[TextoLargo] = Field(None, description="Nueva descripción del cambio")

@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
+from app.schemas._fechas import MomentoOpcional
 
 
 # ── Common ───────────────────────────────────────────────────────────────────
@@ -60,7 +61,7 @@ class TeamOut(BaseModel):
     is_archived: bool = Field(..., description="Indica si el equipo está archivado")
     member_count: int = Field(0, description="Número de miembros del equipo")
     channel_count: int = Field(0, description="Número de canales del equipo")
-    created_at: Optional[datetime] = None
+    created_at: MomentoOpcional = None
 
 
 class TeamMemberOut(BaseModel):
@@ -69,7 +70,7 @@ class TeamMemberOut(BaseModel):
     user_name: Optional[str] = Field(None, description="Nombre del usuario")
     user_email: Optional[str] = Field(None, description="Email del usuario")
     role: str = Field("member", description="Rol del usuario en el equipo")
-    joined_at: Optional[datetime] = Field(None, description="Fecha en que se unió al equipo")
+    joined_at: MomentoOpcional = Field(None, description="Fecha en que se unió al equipo")
 
 
 class TeamMemberUpsert(BaseModel):
@@ -112,7 +113,7 @@ class ChannelOut(BaseModel):
     project_id: Optional[str] = Field(None, description="ID del proyecto asociado")
     member_count: int = Field(0, description="Número de miembros del canal")
     unread_count: int = Field(0, description="Mensajes sin leer del usuario actual")
-    last_activity_at: Optional[datetime] = Field(None, description="Marca temporal de la última actividad")
+    last_activity_at: MomentoOpcional = Field(None, description="Marca temporal de la última actividad")
 
 
 class ChannelMemberOut(BaseModel):
@@ -123,7 +124,7 @@ class ChannelMemberOut(BaseModel):
     notify_level: str = Field("all", description="Nivel de notificaciones (all, mentions, none)")
     is_starred: bool = Field(False, description="Indica si el canal está destacado por el usuario")
     is_muted: bool = Field(False, description="Indica si el canal está silenciado")
-    last_read_at: Optional[datetime] = Field(None, description="Marca temporal de la última lectura")
+    last_read_at: MomentoOpcional = Field(None, description="Marca temporal de la última lectura")
 
 
 # ── Direct + Group Conversations ─────────────────────────────────────────────
@@ -142,7 +143,7 @@ class ConversationOut(BaseModel):
     id: str
     kind: str = Field(..., description="Tipo de conversación (channel, direct, group)")
     workspace_id: str = Field(..., description="ID del workspace al que pertenece")
-    last_activity_at: Optional[datetime] = Field(None, description="Marca temporal de la última actividad")
+    last_activity_at: MomentoOpcional = Field(None, description="Marca temporal de la última actividad")
     last_message_id: Optional[str] = Field(None, description="ID del último mensaje enviado")
     is_archived: bool = Field(..., description="Indica si la conversación está archivada")
     title: Optional[str] = Field(None, description="Título de la conversación")
@@ -165,7 +166,7 @@ class MessageCreate(BaseModel):
     mention_user_ids: List[TextoId] = Field([], description="IDs de usuarios mencionados")
     mention_client_ids: List[TextoId] = Field([], description="IDs de usuarios cliente mencionados")
     is_everyone: bool = Field(False, description="Indica si menciona a @everyone")
-    scheduled_for: Optional[datetime] = Field(None, description="Marca temporal para envío programado")
+    scheduled_for: MomentoOpcional = Field(None, description="Marca temporal para envío programado")
     linked_task_id: Optional[str] = Field(None, description="ID de tarea vinculada al mensaje", max_length=largo_de_columna("collaboration_messages.linked_task_id"))
     linked_ticket_id: Optional[str] = Field(None, description="ID de ticket vinculado al mensaje", max_length=largo_de_columna("collaboration_messages.linked_ticket_id"))
     linked_deliverable_id: Optional[str] = Field(None, description="ID de entregable vinculado al mensaje", max_length=largo_de_columna("collaboration_messages.linked_deliverable_id"))
@@ -201,8 +202,8 @@ class MessageOut(BaseModel):
     linked_ticket_id: Optional[str] = Field(None, description="ID de ticket vinculado")
     linked_deliverable_id: Optional[str] = Field(None, description="ID de entregable vinculado")
     linked_risk_id: Optional[str] = Field(None, description="ID de riesgo vinculado")
-    edited_at: Optional[datetime] = Field(None, description="Marca temporal de la última edición")
-    deleted_at: Optional[datetime] = None
+    edited_at: MomentoOpcional = Field(None, description="Marca temporal de la última edición")
+    deleted_at: MomentoOpcional = None
     sent_at: datetime = Field(..., description="Marca temporal de envío")
     # 24-11-2026 (chat del portal): el mensaje citado (id, autor, trozo, borrado).
     reply_to: Optional[dict] = Field(None, description="Mensaje al que responde")
@@ -295,8 +296,8 @@ class CallSummaryOut(BaseModel):
     conversation_id: str = Field(..., description="ID de la conversación de la llamada")
     kind: str = Field(..., description="Tipo de llamada")
     status: str = Field(..., description="Estado de la llamada")
-    started_at: Optional[datetime] = Field(None, description="Marca temporal de inicio")
-    ended_at: Optional[datetime] = Field(None, description="Marca temporal de fin")
+    started_at: MomentoOpcional = Field(None, description="Marca temporal de inicio")
+    ended_at: MomentoOpcional = Field(None, description="Marca temporal de fin")
     duration_seconds: int = Field(..., description="Duración total en segundos")
     is_recorded: bool = Field(..., description="Indica si la llamada fue grabada")
     has_transcript: bool = Field(..., description="Indica si hay transcripción disponible")
@@ -369,7 +370,7 @@ class WebhookOut(BaseModel):
     target_channel_id: Optional[str] = Field(None, description="Canal destino para webhooks entrantes")
     events: List[str] = Field([], description="Eventos a los que se suscribe")
     is_active: bool = Field(..., description="Indica si el webhook está activo")
-    last_called_at: Optional[datetime] = Field(None, description="Marca temporal de la última invocación")
+    last_called_at: MomentoOpcional = Field(None, description="Marca temporal de la última invocación")
     failure_count: int = Field(0, description="Número de fallos consecutivos")
 
 
@@ -399,7 +400,7 @@ class LegalHoldIn(BaseModel):
 class LegalHoldOut(LegalHoldIn):
     id: str
     started_at: datetime = Field(..., description="Marca temporal de inicio del hold")
-    ended_at: Optional[datetime] = Field(None, description="Marca temporal de fin del hold")
+    ended_at: MomentoOpcional = Field(None, description="Marca temporal de fin del hold")
     is_active: bool = Field(..., description="Indica si el legal hold está activo")
 
 
@@ -407,8 +408,8 @@ class EDiscoveryRequest(BaseModel):
     case_reference: Optional[TextoNombre] = Field(None, description="Referencia del caso de eDiscovery")
     user_ids: List[TextoId] = Field([], description="Usuarios a incluir en la búsqueda")
     keywords: List[TextoNombre] = Field([], description="Palabras clave de búsqueda")
-    date_from: Optional[datetime] = Field(None, description="Fecha desde la que buscar")
-    date_to: Optional[datetime] = Field(None, description="Fecha hasta la que buscar")
+    date_from: MomentoOpcional = Field(None, description="Fecha desde la que buscar")
+    date_to: MomentoOpcional = Field(None, description="Fecha hasta la que buscar")
     include_attachments: bool = Field(True, description="Indica si se incluyen archivos adjuntos")
 
 
@@ -419,7 +420,7 @@ class SearchHit(BaseModel):
     title: Optional[str] = Field(None, description="Título o nombre del resultado")
     snippet: Optional[str] = Field(None, description="Fragmento con la coincidencia destacada")
     conversation_id: Optional[str] = Field(None, description="ID de la conversación si aplica")
-    sent_at: Optional[datetime] = Field(None, description="Marca temporal del recurso")
+    sent_at: MomentoOpcional = Field(None, description="Marca temporal del recurso")
     score: float = Field(0.0, description="Puntuación de relevancia del resultado")
     extra: dict = Field({}, description="Metadatos extra del resultado")
 

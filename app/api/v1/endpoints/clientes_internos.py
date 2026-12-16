@@ -26,6 +26,7 @@ from app.services.clientes_internos import paneles
 from app.services.clientes_internos import unidades as U
 from app.services.clientes_internos.presupuesto import estado as estado_de_presupuesto
 from app.core.topes_de_texto import largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 router = APIRouter()
 
@@ -60,7 +61,7 @@ class ServicioIn(BaseModel):
 class AdopcionIn(BaseModel):
     kind: Optional[str] = Field(None, max_length=largo_de_columna("internal_adoption_items.kind"))
     title: Optional[str] = Field(default=None, max_length=200)
-    due_date: Optional[date] = None
+    due_date: FechaOpcional = None
     status: Optional[str] = Field(None, max_length=largo_de_columna("internal_adoption_items.status"))
     target_users: Optional[int] = Field(default=None, ge=0)
     reached_users: Optional[int] = Field(default=None, ge=0)
@@ -75,8 +76,8 @@ class BeneficioIn(BaseModel):
     baseline: Optional[float] = None
     target: Optional[float] = None
     actual: Optional[float] = None
-    target_date: Optional[date] = None
-    measured_at: Optional[date] = None
+    target_date: FechaOpcional = None
+    measured_at: FechaOpcional = None
     owner_id: Optional[str] = Field(None, max_length=largo_de_columna("project_benefits.owner_id"))
     notes: Optional[str] = Field(default=None, max_length=4000)
 

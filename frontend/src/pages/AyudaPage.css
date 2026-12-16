@@ -1,0 +1,33 @@
+#ayuda-inicio { scroll-margin-top: 200px; }
+.ayuda { display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; gap: var(--space-8); align-items: start; }
+.ayuda__lado { position: sticky; top: var(--space-4); max-height: calc(100vh - 120px); overflow-y: auto; display: grid; gap: var(--space-4); }
+.ayuda__lado h2 { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: var(--space-1-5); }
+.ayuda__lado section + section { margin-top: var(--space-4); }
+.ayuda__lado ul { display: grid; gap: var(--space-0-5); }
+a.ayuda__enlace, a.ayuda__resultado { text-decoration: none; }
+.ayuda__enlace { display: block; padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-sm); color: var(--text-1); font-size: 14px; line-height: 1.35; }
+.ayuda__enlace:hover { background: var(--surface-3); }
+.ayuda__enlace--activa { background: var(--accent-muted); color: var(--accent); font-weight: 600; }
+.ayuda__enlace--sub { padding-left: var(--space-5); color: var(--text-2); font-size: 13px; }
+.ayuda__resultado { display: block; padding: var(--space-3); border-radius: var(--radius-md); }
+.ayuda__resultado:hover { background: var(--surface-3); }
+.ayuda__resultado strong { color: var(--accent); font-weight: 600; }
+.ayuda__resultado p { color: var(--text-2); font-size: 14px; margin-top: var(--space-1); }
+.ayuda__resumen { color: var(--text-2); font-size: 16px; margin: 0 0 var(--space-6); max-width: 780px; }
+.ayuda__pie { display: flex; justify-content: space-between; gap: var(--space-4); max-width: 780px; margin-top: var(--space-10); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.ayuda__aviso { max-width: 780px; margin-bottom: var(--space-5); }
+
+@media (width <= 1280px) {
+  .ayuda { grid-template-columns: 230px minmax(0, 1fr); }
+  .ayuda__lado--secciones { display: none; }
+}
+
+@media (width <= 820px) {
+  .ayuda { grid-template-columns: minmax(0, 1fr); }
+  .ayuda__lado { position: static; max-height: none; }
+}
+
+@media print {
+  .ayuda { display: block; }
+  .ayuda__lado, .ayuda__pie { display: none; }
+}

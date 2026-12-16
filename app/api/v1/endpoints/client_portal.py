@@ -13,12 +13,12 @@ Authentication uses separate JWT tokens for ClientUser entities.
 from fastapi import APIRouter, Depends, Query, Header, Body, Request, Response, Cookie
 from sqlalchemy.orm import Session
 from typing import Optional, List
-from datetime import date
 from pydantic import BaseModel
 import jwt
 import logging
 from app.core.codigos_de_error import error_http
 from app.core.network import ip_del_cliente
+from app.schemas._fechas import FechaOpcional
 
 logger = logging.getLogger("contecflow.client_portal")
 
@@ -159,8 +159,8 @@ class UATSessionIn(BaseModel):
     test_environment: EnlaceSeguro = Field(None, max_length=200)
     test_credentials: Optional[str] = Field(None, max_length=200)
     test_guide_url: EnlaceSeguro = Field(None, max_length=200)
-    available_from: Optional[date] = None
-    deadline: Optional[date] = None
+    available_from: FechaOpcional = None
+    deadline: FechaOpcional = None
 
 class UATTestCaseIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)

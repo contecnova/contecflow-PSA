@@ -1,14 +1,14 @@
-from datetime import date
 from typing import List, Optional
 
 from pydantic import BaseModel, Field
+from app.schemas._fechas import FechaOpcional
 
 
 class ExportRequest(BaseModel):
     project_ids: Optional[List[str]] = Field(None, description="Lista de IDs de proyectos a exportar")
     user_ids: Optional[List[str]] = Field(None, description="Lista de IDs de usuarios a exportar")
-    date_from: Optional[date] = Field(None, description="Fecha desde la que filtrar los datos")
-    date_to: Optional[date] = Field(None, description="Fecha hasta la que filtrar los datos")
+    date_from: FechaOpcional = Field(None, description="Fecha desde la que filtrar los datos")
+    date_to: FechaOpcional = Field(None, description="Fecha hasta la que filtrar los datos")
     include_costs: bool = Field(False, description="Indica si se incluyen costes en la exportación")
     format: str = Field("xlsx", description="Formato de la exportación (xlsx, csv, json)")
 

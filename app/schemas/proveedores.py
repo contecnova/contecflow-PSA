@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoId, TextoLargo, TextoNombre, largo_de_columna
 from app.schemas._dinero import Dinero, Tarifa
+from app.schemas._fechas import FechaOpcional
 
 Tipo = Literal["freelance", "company"]
 Modo = Literal["staff_augmentation", "outsourcing", "managed_services"]
@@ -61,11 +62,11 @@ class AltaDeFreelance(BaseModel):
     cost_rate: Optional[Tarifa] = Field(None, ge=0, description="Coste por hora")
     sell_rate: Optional[Tarifa] = Field(None, ge=0, description="Venta por hora")
     weekly_capacity_hours: Optional[float] = Field(None, gt=0, description="Horas semanales")
-    available_from: Optional[date] = Field(None, description="Disponible desde")
-    available_until: Optional[date] = Field(None, description="Disponible hasta")
+    available_from: FechaOpcional = Field(None, description="Disponible desde")
+    available_until: FechaOpcional = Field(None, description="Disponible hasta")
     internal_owner_id: TextoId = Field(..., description="Responsable interno (obligatorio)")
     has_access: bool = Field(True, description="Con acceso (login)")
-    access_until: Optional[date] = Field(None, description="Fin del acceso")
+    access_until: FechaOpcional = Field(None, description="Fin del acceso")
     engagement_modes: Optional[List[Modo]] = Field(None, description="Por defecto staff_augmentation")
     training_enabled: bool = Field(False, description="Formación y evaluaciones internas")
     notes: Optional[TextoLargo] = Field(None, description="Notas")
@@ -80,8 +81,8 @@ class ContratoIn(BaseModel):
     code: Optional[str] = Field(None, max_length=30, description="Referencia")
     contract_type: Optional[TipoDeContrato] = Field(None, description="Tipo de contrato")
     modes: Optional[List[Modo]] = Field(None, description="Modos que cubre")
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
+    start_date: FechaOpcional = None
+    end_date: FechaOpcional = None
     auto_renew: Optional[bool] = None
     notice_days: Optional[int] = Field(None, ge=0)
     currency: Optional[str] = Field(None, max_length=3)
@@ -122,8 +123,8 @@ class LineaIn(BaseModel):
     tiers: Optional[List[Tramo]] = None
     min_amount: Optional[Dinero] = Field(None, ge=0)
     max_amount: Optional[Dinero] = Field(None, ge=0)
-    valid_from: Optional[date] = None
-    valid_until: Optional[date] = None
+    valid_from: FechaOpcional = None
+    valid_until: FechaOpcional = None
     is_active: Optional[bool] = None
 
 
@@ -150,8 +151,8 @@ class ServicioIn(BaseModel):
     name: Optional[TextoNombre] = None
     scope: Optional[TextoCodigo] = None
     contract_id: Optional[TextoId] = None
-    start_date: Optional[date] = None
-    end_date: Optional[date] = None
+    start_date: FechaOpcional = None
+    end_date: FechaOpcional = None
     agent_group_id: Optional[TextoId] = Field(None, description="Cola del service desk del proveedor")
     service_item_id: Optional[TextoId] = None
     alm_contract_id: Optional[TextoId] = None
@@ -186,8 +187,8 @@ class PaqueteIn(BaseModel):
     title: Optional[TextoNombre] = None
     description: Optional[TextoLargo] = None
     acceptance_criteria: Optional[TextoLargo] = None
-    planned_start: Optional[date] = None
-    planned_end: Optional[date] = None
+    planned_start: FechaOpcional = None
+    planned_end: FechaOpcional = None
     price: Optional[Dinero] = Field(None, ge=0)
     currency: Optional[str] = Field(None, max_length=3)
     progress_pct: Optional[float] = Field(None, ge=0, le=100)
@@ -208,8 +209,8 @@ class InformeIn(BaseModel):
     service_id: Optional[str] = Field(None, max_length=largo_de_columna("supplier_reports.service_id"))
     report_type: Optional[TipoDeInforme] = Field(
         None, description="progress (paquete), periodic, service_log o sla_evidence (servicio)")
-    period_start: Optional[date] = None
-    period_end: Optional[date] = None
+    period_start: FechaOpcional = None
+    period_end: FechaOpcional = None
     progress_pct: Optional[float] = Field(None, ge=0, le=100)
     summary: str = Field(..., min_length=1, max_length=20000)
     kpi_values: Optional[dict[str, Any]] = None
@@ -226,7 +227,7 @@ class RecuentoIn(BaseModel):
     quantity: Optional[float] = Field(None, ge=0, description="Dispositivos o usuarios contados")
     items: Optional[List[TextoNombre]] = Field(None, max_length=200000,
                                        description="Identificadores a contar sin duplicados (no se guardan)")
-    as_of: Optional[date] = Field(None, description="Fecha del recuento (hoy por defecto)")
+    as_of: FechaOpcional = Field(None, description="Fecha del recuento (hoy por defecto)")
     system: Optional[str] = Field(None, max_length=100, description="Sistema de origen")
 
 
@@ -275,8 +276,8 @@ class DocumentoIn(BaseModel):
     doc_type: Optional[TipoDeDocumento] = None
     reference: Optional[TextoNombre] = None
     issuer: Optional[TextoNombre] = None
-    issued_at: Optional[date] = None
-    expires_at: Optional[date] = None
+    issued_at: FechaOpcional = None
+    expires_at: FechaOpcional = None
     coverage_amount: Optional[Dinero] = Field(None, ge=0)
     document_url: EnlaceSeguro = None
     notes: Optional[TextoLargo] = None
@@ -288,7 +289,7 @@ class EvaluacionIn(BaseModel):
                                                        "financial, location, security")
     due_diligence_done: bool = False
     notes: Optional[TextoLargo] = None
-    assessed_at: Optional[date] = None
+    assessed_at: FechaOpcional = None
 
 
 class AccesoIn(BaseModel):
@@ -298,5 +299,5 @@ class AccesoIn(BaseModel):
     access_level: Literal["read", "write", "admin"] = "read"
     personal_data: bool = False
     justification: Optional[TextoLargo] = None
-    granted_at: Optional[date] = None
-    expires_at: Optional[date] = None
+    granted_at: FechaOpcional = None
+    expires_at: FechaOpcional = None

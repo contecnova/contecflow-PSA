@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends, Query, Header, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional
-from datetime import date
 
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
@@ -28,6 +27,7 @@ router = APIRouter()
 from app.core.deps import get_portal_client_or_user as lector_de_la_kb  # noqa: E402
 from app.services.service_desk.portal_auth_service import Lector  # noqa: E402
 from app.core.topes_de_texto import TextoId
+from app.schemas._fechas import FechaOpcional
 
 
 def _lector_externo(lector: Lector) -> bool:
@@ -155,14 +155,14 @@ def estado_hueco(gap_id: str, payload: EstadoIn, db: Session = Depends(get_db),
 
 class SeguimientoIn(BaseModel):
     owner_id: Optional[str] = Field(None, max_length=36)
-    due_date: Optional[date] = None
+    due_date: FechaOpcional = None
     follow_status: Optional[str] = Field(None, max_length=20)
 
 
 class TareaDeHuecoIn(BaseModel):
     project_id: str = Field(..., min_length=1, max_length=36)
     owner_id: Optional[str] = Field(None, max_length=36)
-    due_date: Optional[date] = None
+    due_date: FechaOpcional = None
 
 
 class ArticuloDeHuecoIn(BaseModel):

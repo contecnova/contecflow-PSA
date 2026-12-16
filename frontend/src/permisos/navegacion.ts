@@ -33,6 +33,8 @@ export const RUTAS: RutaDeclarada[] = [
   ...con(undefined, [
     '/', '/403', '/work-dashboard', '/tasks', '/time', '/imputar', '/timer', '/timesheets', '/absences', '/overtime',
     '/inbox', '/my-equipment', '/settings', '/settings/:seccion',
+    // El manual (docs/MANUAL.md): cada página filtra por la capacidad de lo que explica.
+    '/ayuda', '/ayuda/:pagina',
   ]),
   ...con('proyectos.ver', ['/projects', '/projects/:id']),
   ...con('colaboracion.ver', [

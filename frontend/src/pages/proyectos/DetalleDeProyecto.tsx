@@ -25,6 +25,7 @@ import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { makeProjectMemberSchema, MEMBER_ROLES } from './compartido'
 import type { CambioDeCampo, ProjectSummary, ProjectDetail, ProjectMember, FeatureRequest, RespondForm, RespondBody } from './compartido'
 import { etiquetaDeCodigo } from '../../lib/legible'
+import { EtiquetaDeCatalogo } from '../../components/catalogos/Catalogo'
 
 export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: { project: ProjectSummary | null; detail: ProjectDetail | undefined; open: boolean; onClose: () => void; onEdit: (p: ProjectSummary) => void }) {
   const fmtMoneda = useFormatoMoneda()
@@ -113,7 +114,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
     <Modal open={open} onClose={onClose} title={detail.name} size="lg">
       {/* Badges */}
       <div className="prj-row-4">
-        <Badge label={detail.status} display={undefined} _color={undefined} /><Badge label={detail.risk_level} display={undefined} _color={undefined} /><Badge label={detail.project_type} display={undefined} _color={undefined} />
+        <Badge label={detail.status} display={undefined} _color={undefined} /><Badge label={detail.risk_level} display={undefined} _color={undefined} /><Badge label={detail.project_type}><EtiquetaDeCatalogo catalogo="project-types" clave={detail.project_type} /></Badge>
       </div>
 
       {/* Tab bar */}

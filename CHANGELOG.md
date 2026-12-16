@@ -4,6 +4,28 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 16-12-2026 — Manual de usuario dentro de la aplicación; horas y contratos que no se guardaban
+
+- **Ayuda** (`/ayuda`, primera fase): manual paso a paso en castellano, inglés y chino, con buscador, capturas y los
+  nombres reales de los botones. El botón «Ayuda» de la barra superior abre la página de la pantalla en la que estás.
+  Cada persona ve solo la ayuda de lo que puede usar. De momento tres páginas: entrar y orientarse, registrar tus horas
+  y «De la oportunidad al cobro». Cómo se escribe y se traduce: [docs/MANUAL.md](docs/MANUAL.md).
+- **Registrar horas sin elegir tarea** fallaba en PostgreSQL con «Ya existe una imputación», que no era cierto.
+  Arreglado para cualquier referencia opcional que se deje en blanco, en todos los formularios.
+- **Fechas opcionales en blanco**: contratos, entregables, épicas, riesgos y formación daban «Fecha no válida» y no se
+  guardaban. Ahora una fecha en blanco es «sin fecha».
+- **Horas con decimales**: el formulario admite 2,25 y se guardaban 2 sin avisar. Ahora se guarda lo escrito, a
+  centésimas, igual que el cronómetro. El tiempo que llega desde un ticket sigue redondeándose a medias horas.
+  **Aviso al actualizar:** las horas ya registradas no se recalculan.
+- La ficha del proyecto enseña el tipo con su nombre («Consultoría») y no su código.
+
+## 16-12-2026 — `setup.sh` y `setup.bat` hacen lo mismo
+
+- **Docker sin instalar**: `setup.sh` lo instala, como ya hacía `setup.bat`: Homebrew en macOS y el gestor de paquetes en
+  Linux (apt, dnf, pacman, zypper, apk; pide la contraseña de administrador). Si no puede, dice cómo hacerlo.
+- `setup.bat prueba-recuperacion` y `pruebas-intrusion` pasan todos sus argumentos (antes, solo el primero).
+- `setup.sh dev` libera los puertos también con el `xargs` de los macOS antiguos.
+
 ## 16-12-2026 — «Mi departamento», Gantt y reuniones rápidos; un ticket de vulnerabilidad por versión
 
 - **Ticket automático de vulnerabilidades**: uno por **producto y versión** que hay que actualizar, no uno por

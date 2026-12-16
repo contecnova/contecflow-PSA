@@ -3,7 +3,6 @@ columnas), dinero en `Dinero` (decimal exacto), indicadores finitos. Los valores
 valida el servicio contra las tuplas de `app/models/fde.py` (422 `fde_valor_no_permitido`)."""
 from __future__ import annotations
 
-from datetime import date
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.topes_de_texto import TextoCodigo, TextoId
 from app.schemas._dinero import Dinero
 from app.schemas._enlaces import UrlHttpOpcional
+from app.schemas._fechas import FechaOpcional
 
 _ID = 36
 _CODIGO = 30
@@ -24,12 +24,12 @@ class AsignacionIn(_Base):
     user_id: str = Field(max_length=_ID)
     client_id: str = Field(max_length=_ID)
     papel: Optional[str] = Field(default=None, max_length=10)
-    desde: Optional[date] = None
-    hasta: Optional[date] = None
+    desde: FechaOpcional = None
+    hasta: FechaOpcional = None
 
 
 class TerminarAsignacionIn(_Base):
-    hasta: Optional[date] = None
+    hasta: FechaOpcional = None
 
 
 class DespliegueIn(_Base):
@@ -58,7 +58,7 @@ class ResultadoIn(_Base):
     unidad: Optional[str] = Field(default=None, max_length=30)
     valor_partida: Optional[float] = Field(default=None, allow_inf_nan=False, ge=-1e13, le=1e13)
     objetivo: Optional[float] = Field(default=None, allow_inf_nan=False, ge=-1e13, le=1e13)
-    fecha_comprometida: Optional[date] = None
+    fecha_comprometida: FechaOpcional = None
     estado: Optional[str] = Field(default=None, max_length=15)
     responsable_contacto_id: Optional[str] = Field(default=None, max_length=_ID)
     ahorro_anual: Optional[Dinero] = None
@@ -66,7 +66,7 @@ class ResultadoIn(_Base):
 
 
 class MedicionIn(_Base):
-    fecha: Optional[date] = None
+    fecha: FechaOpcional = None
     valor: float = Field(allow_inf_nan=False, ge=-1e13, le=1e13)
     fuente: Optional[str] = Field(default=None, max_length=12)
     nota: Optional[str] = Field(default=None, max_length=500)
@@ -112,7 +112,7 @@ class UsoIn(_Base):
     client_id: str = Field(max_length=_ID)
     despliegue: Optional[str] = Field(default=None, max_length=_CODIGO)
     version_usada: Optional[str] = Field(default=None, max_length=60)
-    desde: Optional[date] = None
+    desde: FechaOpcional = None
 
 
 class FuenteIn(_Base):
@@ -124,7 +124,7 @@ class FuenteIn(_Base):
 
 class FaseIn(_Base):
     fase: str = Field(max_length=20)
-    fecha: Optional[date] = None
+    fecha: FechaOpcional = None
     resultado: Optional[str] = Field(default=None, max_length=15)
     contacto_id: Optional[str] = Field(default=None, max_length=_ID)
     notas: Optional[str] = Field(default=None, max_length=2000)
@@ -134,8 +134,8 @@ class FaseIn(_Base):
 class EstanciaIn(_Base):
     user_id: Optional[str] = Field(default=None, max_length=_ID)
     client_id: Optional[str] = Field(default=None, max_length=_ID)
-    desde: Optional[date] = None
-    hasta: Optional[date] = None
+    desde: FechaOpcional = None
+    hasta: FechaOpcional = None
     modalidad: Optional[str] = Field(default=None, max_length=10)
     ubicacion: Optional[str] = Field(default=None, max_length=255)
     notas: Optional[str] = Field(default=None, max_length=4000)

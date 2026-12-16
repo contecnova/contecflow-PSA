@@ -15,7 +15,6 @@ consulta queda registrada). Ver docs/seguridad/rutas_anonimas.md.
 """
 from __future__ import annotations
 
-from datetime import date
 from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
@@ -34,6 +33,7 @@ from app.services.certificaciones import (
 )
 from app.services.certificaciones.traduccion import idioma_de_cabeceras, traducir_cuerpo_json
 from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre
+from app.schemas._fechas import FechaOpcional
 
 
 def idioma_de_peticion(request: Request) -> str:
@@ -94,8 +94,8 @@ class ProgramaIn(BaseModel):
     objetivos: Optional[list[ObjetivoIn]] = None
     responsable_id: Optional[str] = Field(None, max_length=36)
     patrocinador_id: Optional[str] = Field(None, max_length=36)
-    fecha_inicio: Optional[date] = None
-    fecha_objetivo: Optional[date] = None
+    fecha_inicio: FechaOpcional = None
+    fecha_objetivo: FechaOpcional = None
 
 
 class DesdePlantillaIn(BaseModel):
@@ -106,8 +106,8 @@ class DesdePlantillaIn(BaseModel):
     empresa: Optional[str] = Field(None, max_length=200)
     responsable_id: Optional[str] = Field(None, max_length=36)
     patrocinador_id: Optional[str] = Field(None, max_length=36)
-    fecha_inicio: Optional[date] = None
-    fecha_objetivo: Optional[date] = None
+    fecha_inicio: FechaOpcional = None
+    fecha_objetivo: FechaOpcional = None
 
 
 class FilaIn(BaseModel):
@@ -132,8 +132,8 @@ class TareaIn(BaseModel):
 
 class PruebaIn(BaseModel):
     tipo: str = Field(max_length=20)
-    periodo_desde: Optional[date] = None
-    periodo_hasta: Optional[date] = None
+    periodo_desde: FechaOpcional = None
+    periodo_hasta: FechaOpcional = None
     poblacion: Optional[int] = Field(None, ge=0)
     muestra: Optional[int] = Field(None, ge=0)
     metodo: Optional[str] = Field(None, max_length=8000)
@@ -152,8 +152,8 @@ class EvidenciaIn(BaseModel):
     task_id: Optional[str] = Field(None, max_length=36)
     uri: Optional[str] = Field(None, max_length=1000)
     sha256: Optional[str] = Field(None, max_length=64)
-    valida_desde: Optional[date] = None
-    caduca_el: Optional[date] = None
+    valida_desde: FechaOpcional = None
+    caduca_el: FechaOpcional = None
 
 
 class ControlIn(BaseModel):
@@ -205,8 +205,8 @@ class AuditoriaIn(BaseModel):
     tipo: Optional[str] = Field(None, max_length=25)
     marco: Optional[str] = Field(None, max_length=60)
     estado: Optional[str] = Field(None, max_length=15)
-    fecha_inicio: Optional[date] = None
-    fecha_fin: Optional[date] = None
+    fecha_inicio: FechaOpcional = None
+    fecha_fin: FechaOpcional = None
     entidad_id: Optional[str] = Field(None, max_length=36)
     auditor_id: Optional[str] = Field(None, max_length=36)
     responsable_id: Optional[str] = Field(None, max_length=36)
@@ -222,7 +222,7 @@ class HallazgoIn(BaseModel):
     control_id: Optional[str] = Field(None, max_length=36)
     titulo: Optional[str] = Field(None, max_length=300)
     descripcion: Optional[str] = Field(None, max_length=20000)
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
     estado: Optional[str] = Field(None, max_length=15)
 
 
@@ -230,7 +230,7 @@ class AccionIn(BaseModel):
     analisis_causa: Optional[str] = Field(None, max_length=20000)
     plan: Optional[str] = Field(None, max_length=20000)
     responsable_id: Optional[str] = Field(None, max_length=36)
-    fecha_limite: Optional[date] = None
+    fecha_limite: FechaOpcional = None
     estado: Optional[str] = Field(None, max_length=15)
 
 
@@ -261,10 +261,10 @@ class AuditorIn(BaseModel):
     cualificaciones: Optional[list[TextoNombre]] = None
     independencia_declarada: Optional[bool] = None
     conflictos_interes: Optional[str] = Field(None, max_length=8000)
-    nda_firmado_el: Optional[date] = None
+    nda_firmado_el: FechaOpcional = None
     nda_document_id: Optional[str] = Field(None, max_length=36)
-    desde: Optional[date] = None
-    hasta: Optional[date] = None
+    desde: FechaOpcional = None
+    hasta: FechaOpcional = None
     activo: Optional[bool] = None
 
 
@@ -281,12 +281,12 @@ class CertificadoIn(BaseModel):
     entidad_id: Optional[str] = Field(None, max_length=36)
     alcance: Optional[str] = Field(None, max_length=8000)
     nivel: Optional[str] = Field(None, max_length=30)
-    emitido_el: Optional[date] = None
-    valido_hasta: Optional[date] = None
+    emitido_el: FechaOpcional = None
+    valido_hasta: FechaOpcional = None
     estado: Optional[str] = Field(None, max_length=15)
     enx_id: Optional[str] = Field(None, max_length=60)
     enx_ambito: Optional[str] = Field(None, max_length=200)
-    proxima_auditoria: Optional[date] = None
+    proxima_auditoria: FechaOpcional = None
     tipo_proxima: Optional[str] = Field(None, max_length=20)
     document_id: Optional[str] = Field(None, max_length=36)
 
@@ -322,7 +322,7 @@ class ProveedorIn(BaseModel):
     servicios: Optional[str] = Field(None, max_length=8000)
     resultado: Optional[str] = Field(None, max_length=20)
     riesgo: Optional[str] = Field(None, max_length=8000)
-    proxima_evaluacion: Optional[date] = None
+    proxima_evaluacion: FechaOpcional = None
     notas: Optional[str] = Field(None, max_length=8000)
 
 

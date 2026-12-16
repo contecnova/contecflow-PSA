@@ -1002,3 +1002,12 @@ cambian: el ticket va al responsable del producto, los hallazgos pasan a «En cu
 | Lo nuevo es más grave que el ticket abierto | abre otro con su prioridad |
 
 El resto del PENDIENTE 81 (Mi departamento, Gantt, reuniones, lecciones, avisos) es rendimiento: ningún proceso cambia.
+
+## 30. Manual de usuario y registro de horas (16-12-2026, PENDIENTE 82)
+
+Ningún proceso cambia de pasos ni de responsables.
+
+| Proceso | Qué se nota |
+|---|---|
+| `timesheet_approval` | Las horas sin tarea vuelven a poder registrarse y lo escrito (2,25 h) llega tal cual a la semana que se aprueba |
+| Oportunidad → proyecto → contrato → horas → factura → cobro | El manual lo cuenta paso a paso y `e2e/test_20_manual_oportunidad_a_cobro.py` lo recorre por la pantalla |

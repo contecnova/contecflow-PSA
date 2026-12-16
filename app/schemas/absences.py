@@ -3,6 +3,7 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field, model_validator
 from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, largo_de_columna
+from app.schemas._fechas import FechaOpcional
 
 
 class AbsenceIn(BaseModel):
@@ -94,7 +95,7 @@ class TurnoIn(BaseModel):
 class MiembroIn(BaseModel):
     user_id: str = Field(max_length=largo_de_columna("miembros_de_patron.user_id"))
     desde: date
-    hasta: Optional[date] = None
+    hasta: FechaOpcional = None
     desfase: int = 0
 
 
@@ -153,8 +154,8 @@ class AsignacionDeJornadaIn(BaseModel):
     jornada_id: str = Field(max_length=largo_de_columna("asignaciones_de_jornada.jornada_id"))
     ambito: str = Field("empresa", description="empresa | sede | departamento | equipo | grupo | persona", max_length=largo_de_columna("asignaciones_de_jornada.ambito"))
     valor: Optional[str] = Field(None, max_length=largo_de_columna("asignaciones_de_jornada.valor"))
-    desde: Optional[date] = None
-    hasta: Optional[date] = None
+    desde: FechaOpcional = None
+    hasta: FechaOpcional = None
     recurrente_anual: bool = False
     prioridad: int = 0
     nota: Optional[str] = Field(None, max_length=largo_de_columna("asignaciones_de_jornada.nota"))
@@ -162,7 +163,7 @@ class AsignacionDeJornadaIn(BaseModel):
 
 class FichaLaboralIn(BaseModel):
     office_id: Optional[TextoId] = None
-    hire_date: Optional[date] = None
+    hire_date: FechaOpcional = None
     employment_type: Optional[str] = Field(None, max_length=40)
 
 
@@ -171,8 +172,8 @@ class MovimientoDeSaldoIn(BaseModel):
     saldo_clave: str = Field(..., description="«vacaciones» o el id del tipo con saldo propio o bolsa", max_length=largo_de_columna("movimientos_de_saldo.saldo_clave"))
     cantidad: float
     unidad: Optional[str] = Field(None, max_length=largo_de_columna("movimientos_de_saldo.unidad"))
-    fecha: Optional[date] = None
-    caduca: Optional[date] = None
+    fecha: FechaOpcional = None
+    caduca: FechaOpcional = None
     nota: str = Field(..., min_length=1, max_length=500)
 
 

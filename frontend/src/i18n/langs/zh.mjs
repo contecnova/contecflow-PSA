@@ -1,5 +1,30 @@
 // 中文 (自动翻译)
 const zh = {
+  // PENDIENTE 82: manual de usuario (/ayuda; docs/MANUAL.md).
+  ayuda: {
+    titulo: "帮助",
+    subtitulo: "contecflow 使用手册，分步讲解",
+    abrir: "帮助",
+    abrir_titulo: "查看当前页面的帮助（在新标签页中打开）",
+    buscar: "搜索手册…",
+    indice: "手册目录",
+    en_esta_pagina: "本页内容",
+    sin_resultados: "没有与“{texto}”匹配的内容",
+    sin_resultados_desc: "请尝试其他词语，例如页面名称。",
+    n_resultados: "结果：{n}",
+    anterior: "上一页",
+    siguiente: "下一页",
+    no_existe: "此页面不存在，或不适用于您的角色",
+    no_existe_desc: "请从目录中选择其他页面。",
+    sin_traducir: "此页面尚未翻译，现以西班牙语显示。",
+    desfasada: "原文已更新：此译文可能不是最新版本。",
+    sin_revisar: "自动翻译，待审核。",
+    imprimir: "打印",
+    seccion_empezar: "入门",
+    seccion_flujos: "完整业务流程",
+    seccion_trabajador: "日常工作",
+    error: "无法加载此手册页面",
+  },
   // PENDIENTE 79, pieza 7: nombre de las tablas en el panel de tamaño de la base (nunca el nombre técnico).
   tablasDeLaBase: {
     imputations: "工时记录",
@@ -5948,7 +5973,7 @@ const zh = {
     cancel: "取消",
     creating: "创建中…",
     create_invoice: "创建发票",
-    preview_success: "{count} 条工时记录 · 小计: {subtotal}€ · 总计: {total}€",
+    preview_success: "工时记录：{count} · 小计：{subtotal} · 总计：{total}",
     status_draft: "草稿",
     status_sent: "已发送",
     status_paid: "已付款",
