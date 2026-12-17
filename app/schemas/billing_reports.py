@@ -26,6 +26,14 @@ class InvoiceLineOut(BaseModel):
     source_ids: Optional[str] = Field(default=None, description="JSON con los ids de origen (imputaciones si es timesheet): la edición del borrador lo reenvía")
 
 
+class RectificativaOut(BaseModel):
+    id: str = Field(..., description="Identificador de la rectificativa")
+    number: str = Field(..., description="Número de la rectificativa")
+    status: str = Field(..., description="Estado de la rectificativa")
+    total: Optional[Dinero] = Field(default=None, description="Importe (negativo)")
+    issue_date: FechaOpcional = Field(default=None, description="Fecha de emisión")
+
+
 class InvoiceOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -50,6 +58,13 @@ class InvoiceOut(BaseModel):
     status: Optional[str] = Field(default=None, description="Estado de la factura")
     importe_cobrado: Optional[Dinero] = Field(default=None, description="Lo cobrado (suma de sus cobros)")
     estado_cobro: Optional[str] = Field(default=None, description="pendiente | parcial | cobrada | vencida")
+    rectifica_id: Optional[str] = Field(default=None, description="Factura a la que rectifica (vacío: no es rectificativa)")
+    rectifica_numero: Optional[str] = Field(default=None, description="Número de la factura a la que rectifica")
+    motivo_rectificacion: Optional[str] = Field(default=None, description="Clave del motivo de la rectificación")
+    volver_a_facturar: bool = Field(default=False, description="Al emitirla, horas e hitos de la original vuelven a estar por facturar")
+    importe_rectificado: Optional[Dinero] = Field(default=None, description="Lo ya rectificado de esta factura")
+    rectificable: bool = Field(default=False, description="Se puede rectificar (emitida y con importe por rectificar)")
+    rectificativas: List[RectificativaOut] = Field(default=[], description="Sus rectificativas (solo en la ficha)")
     notes: Optional[str] = Field(default=None, description="Notas internas de la factura")
     po_reference: Optional[str] = Field(default=None, description="Referencia de la orden de compra del cliente")
     period_from: FechaOpcional = Field(default=None, description="Inicio del periodo facturado")

@@ -6,7 +6,7 @@ import type { PagosDeFactura } from '../../services/api/tipos-alm'
 export interface FuenteDeCobros {
   clave: string
   /** Módulo de los textos que cambian entre cobrar y pagar. */
-  textos: 'cobros' | 'pagos88'
+  textos: 'cobros' | 'pagos88' | 'devoluciones85'
   listar: (id: string) => Promise<CobrosDeFactura>
   registrar: (id: string, d: NuevoCobro) => Promise<CobrosDeFactura>
   conciliar: (id: string, movimiento: string, valor: boolean) => Promise<CobrosDeFactura>

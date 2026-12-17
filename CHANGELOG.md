@@ -4,6 +4,24 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 17-12-2026 — Facturas rectificativas (migración 377) e instalación en Linux
+
+- **Rectificar** en la ficha de una factura emitida, tenga o no cobros: se elige el motivo y sale un borrador con todo en
+  negativo, con serie propia (`REC-2026-0001`, configurable en Numeración). Se emite entera o se deja solo lo que se
+  corrige. Lo que no se había cobrado se compensa solo; lo cobrado de más queda **pendiente de devolver** y se apunta la
+  devolución en la misma ficha. Se puede pedir que las horas e hitos vuelvan a estar por facturar.
+- El PDF dice a qué factura rectifica y por qué, en los 8 idiomas. El cliente la ve en su portal. A Xero va como nota de
+  crédito y a QuickBooks como `CreditMemo` (hecho según su documentación; sin probar con una cuenta real).
+- Presupuestos, rentabilidad, paneles y analítica dan el neto.
+- **Arreglado:** con el mes de la factura cerrado no se podía apuntar un cobro ni llegaba el de la pasarela.
+- **Arreglado:** lo pendiente de cobro en el panel, el asistente, el portal y los enlaces de pago contaba la factura entera
+  aunque tuviera cobros a cuenta. Ahora es lo que falta.
+- **Arreglado:** el PDF de factura escribía los importes a la inglesa (`1,234.50 €`) en todos los idiomas y partía palabras en
+  el título y en las cabeceras. Ahora usa los separadores del idioma y cada columna mide lo que necesita.
+- **Arreglado:** seis métricas de alerta salían con «Timesheets» en castellano; ahora dicen «Hojas de horas».
+- **`./setup.sh demo` en un Linux limpio:** si falta Docker lo instala y sigue en la misma orden; antes pedía cerrar la
+  sesión y, si no se hacía, esperaba 3 minutos y decía que Docker no arrancaba. El resumen final dice con qué usuario se entra.
+
 ## 17-12-2026 — Paneles al instante mientras nada cambie (migración 376)
 
 - **Presupuestos, rentabilidad, margen, valor ganado, inicio de dirección, previsión de recursos y clientes internos** ya no

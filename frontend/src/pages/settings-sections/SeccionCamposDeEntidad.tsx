@@ -22,6 +22,7 @@ export const ENTITY_KEYS: Record<string, string> = {
   client: 'settings_sections.ent_cliente',
   contract: 'settings_sections.ent_contrato',
   invoice: 'settings_sections.ent_factura',
+  credit_note: 'settings_sections.ent_rectificativa',
   absence: 'settings_sections.ent_ausencia',
   document: 'settings_sections.ent_documento',
   risk: 'settings_sections.ent_riesgo',

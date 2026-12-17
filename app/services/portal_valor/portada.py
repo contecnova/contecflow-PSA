@@ -88,7 +88,7 @@ def _pendiente(db, cliente, client_id: str) -> dict:
     facturas = None
     if getattr(cliente, "can_view_budget", False):
         facturas = db.query(Invoice.id).filter(Invoice.organization_id == org, Invoice.client_id == client_id,
-                                               Invoice.status.in_((InvoiceStatus.sent, InvoiceStatus.overdue))).count()
+                                               Invoice.total > 0, Invoice.status.in_((InvoiceStatus.sent, InvoiceStatus.overdue))).count()
     ultimo = (db.query(I).filter(I.organization_id == org, I.client_id == client_id, I.estado == "publicado")
               .order_by(I.periodo.desc()).first())
     return {

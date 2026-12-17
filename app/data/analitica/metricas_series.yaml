@@ -660,9 +660,9 @@ metricas:
     alerta: pending_timesheets
     grano: month
     grafico_defecto: timeseries_line
-    etiqueta: {es: "Timesheets pendientes (nº)", en: "Pending timesheets (no.)", zh: "待处理工时单（数量）"}
+    etiqueta: {es: "Hojas de horas pendientes (nº)", en: "Pending timesheets (no.)", zh: "待处理工时单（数量）"}
     descripcion:
-      es: "Serie mensual de: Timesheets pendientes (nº)"
+      es: "Serie mensual de: Hojas de horas pendientes (nº)"
       en: "Monthly series of: Pending timesheets (no.)"
       zh: "月度序列：待处理工时单（数量）"
 
@@ -673,9 +673,9 @@ metricas:
     alerta: timesheets_draft_count
     grano: month
     grafico_defecto: timeseries_line
-    etiqueta: {es: "Timesheets borrador (nº)", en: "Draft timesheets (no.)", zh: "草稿工时单（数量）"}
+    etiqueta: {es: "Hojas de horas en borrador (nº)", en: "Draft timesheets (no.)", zh: "草稿工时单（数量）"}
     descripcion:
-      es: "Serie mensual de: Timesheets borrador (nº)"
+      es: "Serie mensual de: Hojas de horas en borrador (nº)"
       en: "Monthly series of: Draft timesheets (no.)"
       zh: "月度序列：草稿工时单（数量）"
 
@@ -686,9 +686,9 @@ metricas:
     alerta: timesheets_submitted_count
     grano: month
     grafico_defecto: timeseries_line
-    etiqueta: {es: "Timesheets submitted (nº)", en: "Submitted timesheets (no.)", zh: "已提交工时单（数量）"}
+    etiqueta: {es: "Hojas de horas enviadas (nº)", en: "Submitted timesheets (no.)", zh: "已提交工时单（数量）"}
     descripcion:
-      es: "Serie mensual de: Timesheets submitted (nº)"
+      es: "Serie mensual de: Hojas de horas enviadas (nº)"
       en: "Monthly series of: Submitted timesheets (no.)"
       zh: "月度序列：已提交工时单（数量）"
 
@@ -699,9 +699,9 @@ metricas:
     alerta: timesheets_rejected_count
     grano: month
     grafico_defecto: timeseries_line
-    etiqueta: {es: "Timesheets rechazados (nº)", en: "Rejected timesheets (no.)", zh: "已驳回工时单（数量）"}
+    etiqueta: {es: "Hojas de horas rechazadas (nº)", en: "Rejected timesheets (no.)", zh: "已驳回工时单（数量）"}
     descripcion:
-      es: "Serie mensual de: Timesheets rechazados (nº)"
+      es: "Serie mensual de: Hojas de horas rechazadas (nº)"
       en: "Monthly series of: Rejected timesheets (no.)"
       zh: "月度序列：已驳回工时单（数量）"
 
@@ -713,9 +713,9 @@ metricas:
     grano: month
     grafico_defecto: timeseries_line
     capacidad_requerida: costes.ver
-    etiqueta: {es: "Coste timesheets (¤)", en: "Timesheets cost (¤)", zh: "工时单成本（¤）"}
+    etiqueta: {es: "Coste de las hojas de horas (¤)", en: "Timesheets cost (¤)", zh: "工时单成本（¤）"}
     descripcion:
-      es: "Serie mensual de: Coste timesheets (¤)"
+      es: "Serie mensual de: Coste de las hojas de horas (¤)"
       en: "Monthly series of: Timesheets cost (¤)"
       zh: "月度序列：工时单成本（¤）"
 
@@ -726,9 +726,9 @@ metricas:
     alerta: timesheet_avg_hours
     grano: month
     grafico_defecto: timeseries_line
-    etiqueta: {es: "Horas media por timesheet", en: "Average hours per timesheet", zh: "每张工时单平均工时"}
+    etiqueta: {es: "Horas media por hoja de horas", en: "Average hours per timesheet", zh: "每张工时单平均工时"}
     descripcion:
-      es: "Serie mensual de: Horas media por timesheet"
+      es: "Serie mensual de: Horas media por hoja de horas"
       en: "Monthly series of: Average hours per timesheet"
       zh: "月度序列：每张工时单平均工时"
 

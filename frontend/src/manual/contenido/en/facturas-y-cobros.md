@@ -64,7 +64,23 @@ Press the name of a milestone to open and correct it. The amount is fixed from t
 | It is a draft | Correct it, or open it and press {{invoices.ficha_borrar}} |
 | It is sent and has no payments | Open it and press {{invoices.ficha_anular}}. Its hours are freed up for another invoice. It cannot be undone |
 | It has a wrongly recorded payment | Open it, press {{cobros.quitar}} and, if needed, cancel it |
-| It has a genuine payment | It cannot be cancelled. Issue the corrective invoice in the accounting software: they are not issued from here |
+| It has a genuine payment | It cannot be cancelled: correct it |
+
+## Correcting an invoice
+
+Use this to correct an invoice that has already been sent, whether or not it has been paid. The original is not touched: a credit note takes the amount off.
+
+1. Open the invoice and press {{rectificativas.rectificar}}.
+2. Choose the {{rectificativas.motivo}}. If you are going to invoice it again, tick {{rectificativas.volver_a_facturar}}.
+3. Press {{rectificativas.crear}}. A draft opens with every amount negative.
+4. If you are only correcting part of it, press {{invoices.ficha_editar}}, remove the lines that were right and lower the quantities. Keep the minus sign.
+5. Press {{invoices.send}}. After that it cannot be changed or cancelled.
+
+Example: you invoiced Acme Industries for 10 hours and it was 8. Correct the invoice and leave the line at **-2** hours.
+
+Anything the client had not paid yet is taken off automatically. If they had already paid, the credit note shows how much is {{devoluciones85.saldo}}. When you make the transfer, press {{devoluciones85.registrar}}.
+
+> [!importante] The program does not send the credit note to the tax authority. Ask your accountant what your country requires.
 
 ## If something goes wrong
 

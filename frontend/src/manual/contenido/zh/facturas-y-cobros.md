@@ -64,7 +64,23 @@ resumen: 按工时或里程碑开票，发送发票，并在款项到账时登�
 | 处于草稿 | 更正它，或打开后点击 {{invoices.ficha_borrar}} |
 | 已发送且没有收款 | 打开后点击 {{invoices.ficha_anular}}。其工时会释放，可用于其他发票。无法撤销 |
 | 有一笔登记错误的收款 | 打开后点击 {{cobros.quitar}}，必要时再作废 |
-| 有一笔真实的收款 | 无法作废。请在会计软件中开具红字发票：此处不能开具 |
+| 有一笔真实的收款 | 无法作废：请更正该发票 |
+
+## 更正发票
+
+用于更正已发送的发票，无论是否已收款。原发票保持不变，另开一张红字发票来抵减。
+
+1. 打开发票，点击 {{rectificativas.rectificar}}。
+2. 选择{{rectificativas.motivo}}。如果要重新开票，请勾选 {{rectificativas.volver_a_facturar}}。
+3. 点击 {{rectificativas.crear}}。系统会打开一张草稿，所有金额均为负数。
+4. 如果只更正一部分，点击 {{invoices.ficha_editar}}，删除正确的明细行，并减少数量。请保留负号。
+5. 点击 {{invoices.send}}。之后不能再修改或作废。
+
+示例：您给 Acme Industries 开了 10 小时，实际是 8 小时。更正该发票，将明细行保留为 **-2** 小时。
+
+客户尚未支付的部分会自动抵减。如果客户已付款，红字发票会显示{{devoluciones85.saldo}}的金额。转账后，点击 {{devoluciones85.registrar}}。
+
+> [!importante] 系统不会将红字发票发送给税务机关。请向您的会计师确认所在国家的要求。
 
 ## 遇到问题时
 

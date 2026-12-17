@@ -122,7 +122,7 @@ def metric_panel_facturas_pendientes(db, d_from: date, d_to: date, top_n: int, p
     from app.services.billing_reports_service.facturas import query_invoices
     q, _ = query_invoices(db)
     pendientes = q.filter(Invoice.status.in_(("sent", "overdue"))).all()
-    importe = sum(float(f.total or 0) for f in pendientes)
+    importe = sum(float(f.total or 0) - float(f.importe_cobrado or 0) for f in pendientes)
     return _fila("facturas_pendientes", importe), {"chart_type": "kpi", "facturas": len(pendientes)}
 
 

@@ -37,9 +37,10 @@ class PasarelaStripe(Pasarela):
 
     def iniciar(self, db, factura, pago, *, volver: str) -> str:
         from app.services import stripe_service
+        from app.services.cobros_service import por_cobrar
         try:
             sesion = stripe_service.create_checkout_session(
-                invoice_id=factura.id, invoice_number=factura.number, amount=float(factura.total or 0),
+                invoice_id=factura.id, invoice_number=factura.number, amount=float(por_cobrar(factura)),
                 currency=factura.currency, success_url=f"{volver}&pago=ok", cancel_url=f"{volver}&pago=cancelado",
                 customer_email=factura.client_email, db=db, org_id=factura.organization_id)
         except stripe_service.StripeError:

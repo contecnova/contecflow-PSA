@@ -148,14 +148,14 @@ def metric_invoice_overdue_amount(
         q = db.query(Invoice).filter(
             Invoice.status.in_(["sent", "overdue"]),
             Invoice.due_date < today,
-        ).order_by(Invoice.total.desc()).limit(top_n)
+        ).order_by((Invoice.total - Invoice.importe_cobrado).desc()).limit(top_n)
 
         rows = []
         for inv in q.all():
             days_late = (today - inv.due_date).days if inv.due_date else 0
             rows.append({
                 "label": inv.client_name or etiqueta_de_metrica("desconocido"),
-                "value": round(float(inv.total or 0), 2),
+                "value": round(float(inv.total or 0) - float(inv.importe_cobrado or 0), 2),
                 "days_late": days_late,
                 "invoice_number": inv.number,
             })

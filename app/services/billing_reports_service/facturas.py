@@ -59,17 +59,21 @@ def crear_enlace_de_pago(db: Session, invoice_id: str) -> dict:
         raise error(501, "integracion_no_configurada", detail="El cobro con Stripe no está disponible: configura STRIPE_SECRET_KEY.", nombre="Stripe")
     if invoice.status == InvoiceStatus.paid:
         raise error(409, "factura_ya_pagada")
+    from app.services.cobros_service import por_cobrar
+    pendiente = float(por_cobrar(invoice))   # con cobros a cuenta o rectificada en parte, solo lo que falta
+    if pendiente <= 0:
+        raise error(409, "factura_sin_nada_por_cobrar")
     moneda_factura = invoice.currency or moneda_de_empresa(db, registro=invoice)
     # 23-11-2026 (A-RZ6): solo si la sesion sigue abierta y cobra el total actual.
     if invoice.stripe_payment_link_url and stripe_service.sesion_reutilizable(
-            invoice.stripe_payment_link_id, amount=invoice.total or 0, currency=moneda_factura,
+            invoice.stripe_payment_link_id, amount=pendiente, currency=moneda_factura,
             db=db, org_id=org_factura):
         return {"url": invoice.stripe_payment_link_url, "id": invoice.stripe_payment_link_id, "reused": True}
     try:
         session = stripe_service.create_checkout_session(
             invoice_id=invoice.id,
             invoice_number=invoice.number,
-            amount=invoice.total or 0,
+            amount=pendiente,
             currency=invoice.currency or moneda_de_empresa(db, registro=invoice),  # 18-11-2026: la de su empresa
             success_url=f"{settings.FRONTEND_URL}/invoices?id={invoice.id}&paid=1",
             cancel_url=f"{settings.FRONTEND_URL}/invoices?id={invoice.id}&canceled=1",
@@ -93,7 +97,8 @@ def crear_enlace_de_pago(db: Session, invoice_id: str) -> dict:
 def query_invoices(db: Session, project_id=None, status=None):
     # Segunda auditoria 2026-11 (N+1): `invoice_out` lee el proyecto y las
     # lineas de cada factura; sin cargarlos aqui eran consultas por fila.
-    q = _scope_invoice_query(db).options(joinedload(Invoice.project), selectinload(Invoice.lines))
+    q = _scope_invoice_query(db).options(joinedload(Invoice.project), joinedload(Invoice.rectificada),
+                                             selectinload(Invoice.lines))
     if project_id:
         q = q.filter(Invoice.project_id == project_id)
     if status:
@@ -119,6 +124,7 @@ def next_invoice_number(db: Session) -> str:
 
 
 def invoice_out(inv: Invoice) -> dict:
+    from app.services.rectificativas_service import se_puede_rectificar
     return InvoiceOut(
         id=inv.id,
         number=inv.number,
@@ -141,6 +147,12 @@ def invoice_out(inv: Invoice) -> dict:
         status=inv.status,
         importe_cobrado=inv.importe_cobrado or 0,
         estado_cobro=_estado_de_cobro_vigente(inv),
+        rectifica_id=inv.rectifica_id,
+        rectifica_numero=inv.rectificada.number if inv.rectificada else None,
+        motivo_rectificacion=inv.motivo_rectificacion,
+        volver_a_facturar=bool(inv.rectificacion_libera),
+        importe_rectificado=inv.importe_rectificado or 0,
+        rectificable=se_puede_rectificar(inv),
         notes=pintar_campo(inv, "notes"),
         po_reference=inv.po_reference,
         period_from=inv.period_from,
@@ -327,13 +339,22 @@ def _imputaciones_de(lineas: list) -> set:
 
 
 def obtener_factura(db: Session, invoice_id: str) -> dict:
-    return invoice_out(_factura(db, invoice_id))
+    from app.services import rectificativas_service as rectificativas
+    inv = _factura(db, invoice_id)
+    return {**invoice_out(inv), "rectificativas": [] if rectificativas.es_rectificativa(inv)
+            else [rectificativas.resumen(r) for r in rectificativas.de_la_factura(db, inv)]}
 
 
 def editar_factura(db: Session, current_user: User, invoice_id: str, datos: dict) -> dict:
     """Cabecera y/o líneas de un borrador; los totales se recalculan."""
     inv = _factura(db, invoice_id, bloquear=True)
     _exigir_borrador(inv)
+    from app.services import rectificativas_service as rectificativas
+    rectificativa = rectificativas.es_rectificativa(inv)
+    if rectificativa:   # el impuesto y la moneda son los de la original, y no vence
+        datos = {k: v for k, v in datos.items() if k not in ("tax_rate", "currency", "due_date")}
+    elif any(float(l.get("quantity", 1) or 0) < 0 for l in datos.get("lines") or []):
+        raise error(422, "factura_cantidad_negativa")
     antes = {"total": float(inv.total or 0), "lines": len(inv.lines)}
     for campo in _CABECERA_EDITABLE:
         if campo in datos:
@@ -363,6 +384,10 @@ def editar_factura(db: Session, current_user: User, invoice_id: str, datos: dict
     inv.subtotal = subtotal
     inv.tax_amount = round(subtotal * float(inv.tax_rate or 0) / 100, 2)
     inv.total = round(subtotal + float(inv.tax_amount), 2)
+    if rectificativa:
+        db.flush()
+        db.expire(inv, ["lines"])
+        rectificativas.validar_borrador(db, inv)
     audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number, old_values=antes,
               new_values={"total": float(inv.total), "lines": len(datos.get("lines", inv.lines))})
     db.commit()
@@ -405,7 +430,8 @@ def _aprobacion_antes_de_enviar(inv, current_user: User, db: Session) -> None:
     """
     from app.services.approval_engine import fuentes
     from app.services.approval_engine._base import elegir_flujo
-    if not elegir_flujo(db, "invoice", {"amount": float(inv.total or 0),
+    # Una rectificativa se aprueba por su importe, sin signo.
+    if not elegir_flujo(db, "invoice", {"amount": abs(float(inv.total or 0)),
                                         "department": getattr(current_user, "department", None)}):
         return
     estado = fuentes.estado(db, "invoice", inv.id)
@@ -415,7 +441,7 @@ def _aprobacion_antes_de_enviar(inv, current_user: User, db: Session) -> None:
         raise error(409, "factura_pendiente_aprobacion")
     db.rollback()
     fuentes.abrir(db, "invoice", inv.id, f"Factura {inv.number} — {inv.client_name or ''}".strip(" —"),
-                  current_user.id, {"amount": float(inv.total or 0), "project_id": inv.project_id})
+                  current_user.id, {"amount": abs(float(inv.total or 0)), "project_id": inv.project_id})
     raise error(409, "factura_enviada_a_aprobacion")
 
 
@@ -470,7 +496,13 @@ def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db
         return invoice_out(inv)
     if new_status not in TRANSICIONES_DE_FACTURA.get(old_status, []):
         raise error(400, "transicion_no_permitida", detail=f"Transición de estado no permitida: {old_status} → {new_status}", desde=old_status, hasta=new_status)
+    from app.services import rectificativas_service as rectificativas
+    rectificativa = rectificativas.es_rectificativa(inv)
+    if rectificativa and new_status == "cancelled" and old_status != "draft":
+        raise error(409, "rectificativa_emitida_no_se_anula")
     if old_status == "draft" and new_status == "sent":
+        if rectificativa:
+            rectificativas.validar_borrador(db, inv)
         _aprobacion_antes_de_enviar(inv, current_user, db)
     # PENDIENTE 74: lo cobrado manda. «Pagada» sin detalle = un cobro por lo pendiente (queda en `cobros`);
     # una factura con cobros no se anula (se rectifica); el resto recalcula el estado de cobro.
@@ -482,7 +514,9 @@ def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db
     else:
         _poner_estado(inv, new_status)
         cobros_service.recalcular_factura(db, inv)
-    if new_status == "cancelled":
+        if rectificativa and new_status == "sent":
+            rectificativas.al_emitir(db, inv, current_user)
+    if new_status == "cancelled" and not rectificativa:
         liberar_lo_facturado(db, inv)
     audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number,
               old_values={"status": old_status}, new_values={"status": _estado(inv)})

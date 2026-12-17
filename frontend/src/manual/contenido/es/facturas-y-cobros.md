@@ -64,7 +64,23 @@ Pulsa el nombre de un hito para abrirlo y corregirlo. El importe se queda fijo d
 | Está en borrador | Corrígela, o ábrela y pulsa {{invoices.ficha_borrar}} |
 | Está enviada y sin cobros | Ábrela y pulsa {{invoices.ficha_anular}}. Sus horas quedan libres para otra factura. No se puede deshacer |
 | Tiene un cobro mal apuntado | Ábrela, pulsa {{cobros.quitar}} y, si hace falta, anúlala |
-| Tiene un cobro de verdad | No se puede anular. Haz la factura rectificativa en el programa de contabilidad: desde aquí no se emiten |
+| Tiene un cobro de verdad | No se puede anular: rectifícala |
+
+## Rectificar una factura
+
+Sirve para corregir una factura ya enviada, esté cobrada o no. La original no se toca: se hace otra que la descuenta.
+
+1. Abre la factura y pulsa {{rectificativas.rectificar}}.
+2. Elige el {{rectificativas.motivo}}. Si vas a hacer la factura de nuevo, marca {{rectificativas.volver_a_facturar}}.
+3. Pulsa {{rectificativas.crear}}. Se abre un borrador con todo en negativo.
+4. Si solo corriges una parte, pulsa {{invoices.ficha_editar}}, quita las líneas que estaban bien y baja las cantidades. Deja el signo menos.
+5. Pulsa {{invoices.send}}. Ya no se podrá cambiar ni anular.
+
+Ejemplo: a Acme Industries le facturaste 10 horas y eran 8. Rectifica la factura y deja la línea en **-2** horas.
+
+Lo que el cliente aún no había pagado se descuenta solo. Si ya había pagado, la rectificativa dice cuánto falta en {{devoluciones85.saldo}}. Cuando le hagas la transferencia, pulsa {{devoluciones85.registrar}}.
+
+> [!importante] El programa no envía la rectificativa a Hacienda. Pregunta a tu asesoría qué necesita tu país.
 
 ## Si algo no sale
 

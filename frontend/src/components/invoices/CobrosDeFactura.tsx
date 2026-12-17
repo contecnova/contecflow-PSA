@@ -14,6 +14,7 @@ import type { Cobro, CobrosDeFactura as Datos, EstadoDeCobro, MedioDeCobro, Nuev
 import { Button, IconButton, Input, KpiCard, Section, Select, Spinner, StatusBadge, Tabla, useErroresDeCampo } from '../ui'
 import type { ColumnaTabla, StatusBadgeKind } from '../ui'
 import DateInput from '../ui/DateInput'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
@@ -28,14 +29,16 @@ const hoy = () => new Date().toISOString().slice(0, 10)
 /** `fuente`: cobros de una factura nuestra (por defecto) o pagos de una recibida (`pagosDeProveedor`). */
 export default function CobrosDeFactura({ id, onCambio, fuente = COBROS }: { id: string; onCambio: () => void; fuente?: FuenteDeCobros }) {
   const t = useAppT()
-  const tt = (clave: string, p?: Record<string, string | number>) => t(`${fuente.textos}.${clave}`, p)
   const toast = useToast()
   const qc = useQueryClient()
   const campos = useErroresDeCampo()
   const { data, isLoading } = useQuery<Datos>({ queryKey: [fuente.clave, id], queryFn: () => fuente.listar(id) })
+  // PENDIENTE 85: en una rectificativa el dinero va al cliente; se enseña y se escribe en positivo.
+  const textos = data?.devolucion ? 'devoluciones85' : fuente.textos
+  const tt = (clave: string, p?: Record<string, string | number>) => t(`${textos}.${clave}`, p)
   const [abierto, setAbierto] = useState(false)
   const [form, setForm] = useState({ importe: '', fecha: hoy(), medio: 'transferencia' as MedioDeCobro, referencia: '', nota: '' })
-  useEffect(() => { if (data && !abierto) setForm(f => ({ ...f, importe: String(data.saldo || '') })) }, [data, abierto])
+  useEffect(() => { if (data && !abierto) setForm(f => ({ ...f, importe: String(Math.abs(data.saldo) || '') })) }, [data, abierto])
 
   const listo = (d: Datos) => { qc.setQueryData([fuente.clave, id], d); onCambio() }
   const registrar = useMutation({
@@ -50,7 +53,7 @@ export default function CobrosDeFactura({ id, onCambio, fuente = COBROS }: { id:
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const quitar = (c: Cobro) => openConfirmGlobal({
-    title: tt('quitar_titulo'), message: tt('quitar_msg', { fecha: fmtDate(c.fecha), importe: formatearMoneda(c.importe, c.moneda) }),
+    title: tt('quitar_titulo'), message: tt('quitar_msg', { fecha: fmtDate(c.fecha), importe: formatearMoneda(Math.abs(c.importe), c.moneda) }),
     confirmLabel: t('cobros.quitar'), danger: true,
     onConfirm: async () => {
       try { listo(await fuente.quitar(id, c.id)); toast.success(tt('quitado')) }
@@ -60,17 +63,18 @@ export default function CobrosDeFactura({ id, onCambio, fuente = COBROS }: { id:
 
   if (isLoading || !data) return <Spinner />
   const moneda = data.moneda || 'EUR'
-  const dinero = (n: number) => formatearMoneda(n, moneda)
+  const dinero = (n: number) => formatearMoneda(data.devolucion ? Math.abs(n) : n, moneda)
   const columnas: Array<ColumnaTabla<Cobro>> = [
     { key: 'fecha', label: t('cobros.fecha'), render: (_v, c) => fmtDate(c.fecha) },
     { key: 'importe', label: t('cobros.importe'), alinear: 'derecha', render: (_v, c) => dinero(c.importe) },
     { key: 'medio', label: t('cobros.medio'), render: (_v, c) => t(`cobros.medio_${c.medio}`) },
-    { key: 'referencia', label: t('cobros.referencia'), render: (_v, c) => c.referencia || '—' },
+    { key: 'referencia', label: t('cobros.referencia'), render: (_v, c) => c.factura_relacionada_id
+      ? <EnlaceAFicha tipo="factura" id={c.factura_relacionada_id} nombre={c.referencia} /> : c.referencia || '—' },
     { key: 'registrado_por', label: t('cobros.registrado_por'), render: (_v, c) => c.registrado_por || t('cobros.sistema') },
-    { key: 'conciliado', label: t('cobros.conciliacion'), render: (_v, c) => c.conciliado
+    { key: 'conciliado', label: t('cobros.conciliacion'), render: (_v, c) => c.factura_relacionada_id ? '—' : c.conciliado
       ? <StatusBadge kind="success" caps={false} title={c.conciliado_por ? t('cobros.conciliado_por', { quien: c.conciliado_por, fecha: fmtDate(c.conciliado_en ?? '') }) : undefined}>{t('cobros.conciliado')}</StatusBadge>
       : <StatusBadge kind="neutral" caps={false}>{t('cobros.sin_conciliar')}</StatusBadge> },
-    { key: 'acciones', label: <span className="u-sr-only">{t('cobros.acciones')}</span>, alinear: 'derecha', render: (_v, c) => (
+    { key: 'acciones', label: <span className="u-sr-only">{t('cobros.acciones')}</span>, alinear: 'derecha', render: (_v, c) => c.factura_relacionada_id ? null : (
       <span className="u-row-6">
         <Button size="sm" variant="ghost" icon={c.conciliado ? <Undo2 /> : <Landmark />} loading={conciliar.isPending && conciliar.variables?.c.id === c.id}
           onClick={() => conciliar.mutate({ c, valor: !c.conciliado })}>{c.conciliado ? t('cobros.desconciliar') : t('cobros.conciliar')}</Button>
@@ -84,8 +88,8 @@ export default function CobrosDeFactura({ id, onCambio, fuente = COBROS }: { id:
       <div className="ds-grid-stats">
         <KpiCard icon={<Banknote />} label={t('cobros.total')} value={dinero(data.total)} />
         <KpiCard icon={<CheckCircle2 />} label={tt('cobrado')} value={dinero(data.cobrado)} />
-        <KpiCard icon={<Hourglass />} label={t('cobros.saldo')} value={dinero(data.saldo)} warning={data.saldo > 0 && estado !== 'vencida'} danger={estado === 'vencida'}
-          sub={estado ? <StatusBadge kind={TONO_DE_COBRO[estado]} caps={false}>{t(`cobros.estado_${estado}`)}</StatusBadge> : undefined} />
+        <KpiCard icon={<Hourglass />} label={data.devolucion ? tt('saldo') : t('cobros.saldo')} value={dinero(data.saldo)} warning={data.saldo !== 0 && estado !== 'vencida'} danger={estado === 'vencida'}
+          sub={estado ? <StatusBadge kind={TONO_DE_COBRO[estado]} caps={false}>{data.devolucion ? tt(`estado_${estado}`) : t(`cobros.estado_${estado}`)}</StatusBadge> : undefined} />
       </div>
       {abierto && (
         <form className="ds-stack-sm" onSubmit={e => { e.preventDefault(); registrar.mutate({ importe: Number(form.importe), fecha: form.fecha, medio: form.medio, referencia: form.referencia || undefined, nota: form.nota || undefined }) }}>

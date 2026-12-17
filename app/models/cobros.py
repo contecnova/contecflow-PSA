@@ -38,7 +38,7 @@ def _org():
 class _Movimiento:
     """Columnas comunes de un cobro o un pago."""
     fecha = Column(Date, nullable=False, index=True)
-    importe = Column(Numeric(18, 2), nullable=False)          # Decimal exacto, siempre > 0
+    importe = Column(Numeric(18, 2), nullable=False)          # Decimal exacto; < 0 solo en una rectificativa
     moneda = Column(String(3), nullable=False)                # la de la factura
     medio = Column(String(20), nullable=False, default="transferencia")
     referencia = Column(String(120), nullable=True)           # referencia bancaria o de la pasarela
@@ -57,6 +57,8 @@ class Cobro(_Movimiento, Base):
     invoice_id = Column(String(36), ForeignKey("invoices.id", ondelete="CASCADE"), nullable=False, index=True)
     conciliado_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     registrado_por = Column(String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    # PENDIENTE 85: compensación entre una factura y su rectificativa; la otra factura. No se quita ni se concilia.
+    factura_relacionada_id = Column(String(36), ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True, index=True)
 
 
 class Pago(_Movimiento, Base):

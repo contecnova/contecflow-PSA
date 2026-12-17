@@ -103,6 +103,7 @@ def push_invoice(
         "tax_rate":     inv.tax_rate if inv.tax_rate is not None else _pe.iva_de_empresa(db, registro=inv),
         "total":        inv.total     or 0,
         "notes":        inv.notes     or "",
+        "rectificativa": bool(inv.motivo_rectificacion),
         "lines": [
             {
                 "description": l.description,

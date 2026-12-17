@@ -1,7 +1,7 @@
 // Dividido desde `_core.ts` (PENDIENTE 72, propuesta G): cliente por dominio, cargable aparte del arranque.
 import type { AxiosRequestConfig, AxiosResponse } from 'axios'
 import type { DisponibilidadDeRecursos, MapaDeCarga, ProyeccionDePersona, ResumenDeCapacidad } from './tipos-personas'
-import type { AnalisisDeContratoIa, AnalisisDelOraculo, BorradorDeFacturaDesdePartes, CargaDePresetsDePais, CierreAsc606, ConfigDeFirma, ContratoAsc606, ContratoDeServicio, ContratoIa, ContratoIaDetalle, CobrosDeFactura, EntradaAsc606, EntradaAsc606DelDiario, EscenarioCreado, EscenarioDetalle, EscenarioResumen, EstadoDeSincronizacionContable, Factura, FinOk, FinOkConMensaje, Gasto, GastosDelEquipo, HitoConMensaje, HitoDeFacturacion, HitoDeRentabilidad, HitoFacturado, HitoPendiente, NuevoCobro, ObligacionAsc606, OrdenDeTrabajoCreada, PanelAsc606, PerfilDeCoste, PrediccionDelOraculo, PresetDePais, ReciboEscaneado, ReconocimientoMensual, RentabilidadCalculada, RentabilidadDetallada, ResultadoDeEscenario, ResultadoSmartMatch, ResumenDeCostes, ResumenDeFacturas, ResumenDeRentabilidad, RevisionDeGasto, SincronizacionContableEnLote, TablaDeTarifas, TarifaEfectiva, TarifaEntrada, TarifaExcepcion, TipoDeCambio, TipoDeCambioGuardado } from './tipos-finanzas'
+import type { AnalisisDeContratoIa, AnalisisDelOraculo, BorradorDeFacturaDesdePartes, CargaDePresetsDePais, CierreAsc606, ConfigDeFirma, ContratoAsc606, ContratoDeServicio, ContratoIa, ContratoIaDetalle, CobrosDeFactura, EntradaAsc606, EntradaAsc606DelDiario, EscenarioCreado, EscenarioDetalle, EscenarioResumen, EstadoDeSincronizacionContable, Factura, FinOk, FinOkConMensaje, Gasto, GastosDelEquipo, HitoConMensaje, HitoDeFacturacion, HitoDeRentabilidad, HitoFacturado, HitoPendiente, NuevaRectificativa, NuevoCobro, ObligacionAsc606, OrdenDeTrabajoCreada, PanelAsc606, PerfilDeCoste, PrediccionDelOraculo, PresetDePais, ReciboEscaneado, ReconocimientoMensual, RentabilidadCalculada, RentabilidadDetallada, ResultadoDeEscenario, ResultadoSmartMatch, ResumenDeCostes, ResumenDeFacturas, ResumenDeRentabilidad, RevisionDeGasto, SincronizacionContableEnLote, TablaDeTarifas, TarifaEfectiva, TarifaEntrada, TarifaExcepcion, TipoDeCambio, TipoDeCambioGuardado } from './tipos-finanzas'
 import api, { type PathId, type QueryParams } from './_core'
 
 // ── Rate Cards ────────────────────────────────────────────────────────────────
@@ -78,6 +78,8 @@ export const invoicesApi = {
   get:           (id: PathId): Promise<AxiosResponse<Factura>> => api.get(`/invoices/${id}`),
   update:        (id: PathId, data: unknown): Promise<AxiosResponse<Factura>> => api.patch(`/invoices/${id}`, data),
   remove:        (id: PathId): Promise<AxiosResponse<{ deleted: string }>> => api.delete(`/invoices/${id}`),
+  /** PENDIENTE 85: borrador de la factura rectificativa, con todo lo que le queda por rectificar. */
+  rectificar:    (id: PathId, data: NuevaRectificativa): Promise<AxiosResponse<Factura>> => api.post(`/invoices/${id}/rectificar`, data),
   fromTimesheets:(data: unknown): Promise<AxiosResponse<BorradorDeFacturaDesdePartes>> => api.post('/invoices/from-timesheets', data),
   // PENDIENTE 74: cobros (totales o parciales), conciliación con el banco y quitar uno mal apuntado.
   cobros:        (id: PathId): Promise<AxiosResponse<CobrosDeFactura>> => api.get(`/invoices/${id}/cobros`),

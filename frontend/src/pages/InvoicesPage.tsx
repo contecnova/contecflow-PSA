@@ -67,6 +67,7 @@ type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled'
 
 /** Lo que filtra cada indicador, con la misma cuenta que el resumen del servidor. */
 type FiltroDeCobro = 'cobradas' | 'pendientes' | 'vencidas'
+const rectificadaEntera = (f: Factura) => (f.importe_rectificado ?? 0) > 0 && !f.rectificable
 const abiertaAlCobro = (f: Factura) => f.status === 'sent' || f.status === 'overdue'
 const CUMPLE_COBRO: Record<FiltroDeCobro, (f: Factura) => boolean> = {
   cobradas: f => f.status === 'paid' || (f.importe_cobrado ?? 0) > 0,
@@ -146,10 +147,11 @@ function InvoicesTab() {
   })
   const { mutate: updateStatus } = useMutation({
     mutationFn: ({ id, status }: { id: string | number; status: InvoiceStatus }) => invoicesApi.updateStatus(id, status),
-    onSuccess: (_r, { id }) => {
+    onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['invoices'] }); qc.invalidateQueries({ queryKey: ['invoice-summary'] })
       // PENDIENTE 74: «Pagada» apunta un cobro por lo pendiente: la ficha y sus cobros se recargan.
-      qc.invalidateQueries({ queryKey: ['invoice', String(id)] }); qc.invalidateQueries({ queryKey: ['invoice-cobros', String(id)] })
+      // PENDIENTE 85: emitir una rectificativa cambia también la original, así que se recargan todas las fichas.
+      qc.invalidateQueries({ queryKey: ['invoice'] }); qc.invalidateQueries({ queryKey: ['invoice-cobros'] })
     },
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
@@ -254,7 +256,7 @@ function InvoicesTab() {
       </Toolbar>
 
       {abierta && (
-        <FichaDeFactura id={abierta} onClose={cerrarFicha}
+        <FichaDeFactura id={abierta} onClose={cerrarFicha} onAbrir={setAbierta}
           onPdf={downloadPdf}
           onEstado={st => {
             // 23-11-2026: anular una factura es un cambio fiscal que no se deshace: pide confirmación.
@@ -293,7 +295,10 @@ function InvoicesTab() {
             const isOverdue = inv.status === 'sent' && inv.due_date && new Date(inv.due_date) < new Date()
             return (
               <div key={inv.id} className="invs-grid-3 invoices-page-e8" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
-                <Pulsable type="button" onClick={() => setAbierta(String(inv.id))} title={t('invoices.ficha_abrir')} className="invs-btn-2">{inv.number}</Pulsable>
+                <Pulsable type="button" onClick={() => setAbierta(String(inv.id))} title={t('invoices.ficha_abrir')} className="invs-btn-2">
+                  {inv.number}
+                  {inv.rectifica_numero && <span className="u-text3-xs invs-rectifica">{t('rectificativas.rectifica_a')} {inv.rectifica_numero}</span>}
+                </Pulsable>
                 <span className="u-text2-xs"><EnlaceAFicha tipo="proyecto" id={inv.project_id} codigo={inv.project_code} ariaLabel={inv.project_name ?? undefined} /></span>
                 <div>
                   <div className="u-base-600"><EnlaceAFicha tipo="cliente" id={inv.client_id} nombre={inv.client_name} /></div>
@@ -303,7 +308,7 @@ function InvoicesTab() {
                 <span className={`u-sm invs-vence ${isOverdue ? 'invoices-sx6' : 'invoices-sx7'}`}>{fmtDate(inv.due_date)}{isOverdue && <AlertTriangle size={12} aria-label={t('invoices.status_overdue')} />}</span>
                 <span className="invs-label-2">{fmtMoneda(inv.total||0, { moneda: inv.currency })}</span>
                 <span>
-                  <StatusBadge color={cfg.color} caps={false}>{cfg.label}</StatusBadge>
+                  <StatusBadge color={cfg.color} caps={false}>{rectificadaEntera(inv) ? t('rectificativas.estado_rectificada') : inv.motivo_rectificacion && inv.status === 'paid' ? t('rectificativas.estado_saldada') : cfg.label}</StatusBadge>
                   {/* PENDIENTE 74: cobrada en parte (vencida o no): cuánto lleva cobrado. */}
                   {inv.status !== 'paid' && (inv.importe_cobrado ?? 0) > 0 && (
                     <div className="u-text3-xs">{t('cobros.cobrado_en_parte', { importe: fmtMoneda(inv.importe_cobrado ?? 0, { moneda: inv.currency }) })}</div>
@@ -312,7 +317,7 @@ function InvoicesTab() {
                 <div className="u-row-6">
                   {inv.status === 'draft' && <Button size="sm" variant="secondary" onClick={() => updateStatus({id:inv.id,status:'sent'})}>{t('invoices.send')}</Button>}
                   {inv.status === 'draft' && <Button size="sm" variant="ghost" onClick={() => setAbierta(String(inv.id))}>{t('invoices.ficha_editar')}</Button>}
-                  {inv.status === 'sent' && <Button size="sm" variant="secondary" onClick={() => updateStatus({id:inv.id,status:'paid'})}>{t('invoices.paid')}</Button>}
+                  {inv.status === 'sent' && <Button size="sm" variant="secondary" onClick={() => updateStatus({id:inv.id,status:'paid'})}>{t(inv.motivo_rectificacion ? 'rectificativas.marcar_devuelta' : 'invoices.paid')}</Button>}
                 </div>
                 <IconButton onClick={() => downloadPdf(inv)} ariaLabel={t('invoices.download_pdf')} disabled={pdfLoadingId === inv.id}>
                   {pdfLoadingId === inv.id ? <Loader2 size={14} className="invs-girando" /> : <Download size={14} />}

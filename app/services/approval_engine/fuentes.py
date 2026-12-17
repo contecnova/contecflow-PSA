@@ -231,6 +231,9 @@ def _aplicar_factura(req, decision, aprobado, nota, actor, db) -> None:
     inv = db.query(Invoice).filter(Invoice.id == req.entity_id).first()
     if aprobado and inv and getattr(inv.status, "value", inv.status) == "draft":
         inv.status = InvoiceStatus.sent
+        from app.services import rectificativas_service as rectificativas
+        if rectificativas.es_rectificativa(inv):
+            rectificativas.al_emitir(db, inv, actor)
         db.commit()
 
 

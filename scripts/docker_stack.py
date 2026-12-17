@@ -111,10 +111,49 @@ def _daemon_vivo() -> bool:
     return subprocess.run(["docker", "info"], capture_output=True).returncode == 0
 
 
+def _usuario() -> str:
+    """Quién ejecuta esto, por el sistema: la variable USER falta en cron, systemd y algunos `su`."""
+    import pwd
+    return pwd.getpwuid(os.geteuid()).pw_name
+
+
+def _sin_permiso_de_docker() -> bool:
+    """Linux: el daemon está en marcha, pero esta sesión no puede hablar con él (falta el grupo docker)."""
+    if platform.system() != "Linux" or os.geteuid() == 0:
+        return False
+    r = subprocess.run(["docker", "info"], capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    return r.returncode != 0 and "permission denied" in (r.stdout + r.stderr).lower()
+
+
+def _seguir_con_el_grupo_docker() -> None:
+    """17-12-2026: el grupo docker recién concedido no vale en la sesión abierta. En vez de pedir que se cierre,
+    se relanza esta misma orden con `sg docker`. No vuelve si lo consigue; si no puede, lo explica y para."""
+    import grp
+    import shlex
+    try:
+        miembro = _usuario() in grp.getgrnam("docker").gr_mem
+    except KeyError:
+        miembro = False
+    if miembro and shutil.which("sg") and not os.environ.get("CONTECFLOW_CON_GRUPO_DOCKER"):
+        info("Tu usuario ya está en el grupo docker, pero esta sesión aún no: se sigue con el grupo activado.")
+        sys.stdout.flush()
+        os.environ["CONTECFLOW_CON_GRUPO_DOCKER"] = "1"
+        os.execvp("sg", ["sg", "docker", "-c", shlex.join([sys.executable, *sys.argv])])
+    if miembro:
+        fallo("Tu usuario ya está en el grupo docker, pero esta sesión aún no. Cierra la sesión, vuelve a entrar y "
+              "repite este comando.")
+    else:
+        fallo("Docker está en marcha, pero tu usuario no tiene permiso para usarlo. Ejecuta "
+              "`sudo usermod -aG docker $USER`, cierra la sesión, vuelve a entrar y repite este comando.")
+    raise SystemExit(1)
+
+
 def asegurar_docker() -> None:
     if not shutil.which("docker"):
         fallo("Docker no está instalado. Instala Docker Desktop (Windows/macOS) o Docker Engine (Linux).")
         raise SystemExit(1)
+    if _sin_permiso_de_docker():
+        _seguir_con_el_grupo_docker()
     if not _daemon_vivo():
         aviso("El daemon de Docker no responde; intentando arrancarlo (hasta 3 min)...")
         sistema = platform.system()
@@ -127,11 +166,14 @@ def asegurar_docker() -> None:
             elif sistema == "Darwin":
                 subprocess.run(["open", "-ga", "Docker"], capture_output=True)
             elif shutil.which("systemctl"):
-                subprocess.run(["systemctl", "start", "docker"], capture_output=True)
+                sudo = ["sudo"] if os.geteuid() != 0 and shutil.which("sudo") else []
+                subprocess.run([*sudo, "systemctl", "start", "docker"], stdout=subprocess.DEVNULL)
         except OSError:
             pass
         limite = time.time() + 180
         while not _daemon_vivo():
+            if _sin_permiso_de_docker():
+                _seguir_con_el_grupo_docker()
             if time.time() > limite:
                 fallo("Docker no arrancó en 3 min. Ábrelo a mano y repite.")
                 raise SystemExit(1)
@@ -406,6 +448,11 @@ def _hay_usuarios() -> bool:
         return True  # si no se sabe, no se asusta a nadie
 
 
+def orden(nombre: str) -> str:
+    """Cómo se escribe una orden del lanzador en este sistema."""
+    return f"setup.bat {nombre}" if sys.platform == "win32" else f"./setup.sh {nombre}"
+
+
 def urls(env: Env) -> None:
     web = _puerto(env.leer("WEB_PORT"), "127.0.0.1:8080")
     graf = _puerto(env.leer("GRAFANA_PORT"), "127.0.0.1:3001")
@@ -416,6 +463,7 @@ def urls(env: Env) -> None:
     print("  Contecflow en Docker")
     print("============================================")
     print(f"  App:           http://{web[0]}:{web[1]}")
+    print(f"  Entrar:        {env.leer('SUPERADMIN_EMAIL') or 'admin'}   (contraseña: SUPERADMIN_PASSWORD en .env)")
     print(f"  API (docs):    http://{web[0]}:{web[1]}/api/v1/docs")
     print(f"  Grafana:       http://{graf[0]}:{graf[1]}   (usuario: {env.leer('GRAFANA_ADMIN_USER') or 'admin'};"
           " contraseña: GRAFANA_ADMIN_PASSWORD en .env)")
@@ -423,7 +471,7 @@ def urls(env: Env) -> None:
     print(f"  Alertmanager:  http://{alm[0]}:{alm[1]}")
     print("")
     print("  Logs:  docker compose logs -f api worker beat")
-    print("  Parar: setup stop   (conserva los datos)")
+    print(f"  Parar: {orden('stop')}   (conserva los datos)")
     print("")
 
 
@@ -585,7 +633,7 @@ def _instalar_docker_en_linux() -> bool:
     if shutil.which("systemctl"):
         subprocess.run([*sudo, "systemctl", "enable", "--now", "docker"], capture_output=True)
     if sudo:
-        subprocess.run([*sudo, "usermod", "-aG", "docker", os.environ.get("USER", "")], capture_output=True)
+        subprocess.run([*sudo, "usermod", "-aG", "docker", _usuario()], capture_output=True)
     return bool(shutil.which("docker"))
 
 
@@ -613,8 +661,8 @@ def _instalar_docker() -> None:
         fallo("Instala Docker Desktop: https://docs.docker.com/desktop/setup/install/mac-install/ "
               "(o Homebrew, https://brew.sh, y repite: este comando lo instalará).")
     elif sistema == "Linux" and _instalar_docker_en_linux():
-        ok("Docker instalado. Cierra la sesión y vuelve a entrar (tu usuario ya está en el grupo docker) y repite "
-           "este comando.")
+        ok("Docker instalado.")
+        return   # sigue: asegurar_docker activa el grupo docker en esta misma orden
     else:
         fallo("Instala Docker Engine y el plugin compose: https://docs.docker.com/engine/install/ "
               "(y añade tu usuario al grupo docker).")
@@ -892,7 +940,7 @@ def arrancar(modo: str = "", reconstruir: bool = False, controles: bool = True) 
     if modo in ("demo", "clean"):
         _sembrar(modo)
     elif not _hay_usuarios():
-        aviso("La base no tiene usuarios todavía. Siembra con:  setup demo   o   setup clean")
+        aviso(f"La base no tiene usuarios todavía. Siembra con:  {orden('demo')}   o   {orden('clean')}")
     urls(env)
 
 

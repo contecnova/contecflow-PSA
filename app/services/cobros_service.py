@@ -50,11 +50,18 @@ def _estado(inv) -> str:
 def estado_de_cobro(total, cobrado, vence: Optional[date], hoy: Optional[date] = None) -> str:
     """pendiente | parcial | cobrada | vencida (vencida: plazo pasado y algo por cobrar, aunque sea en parte)."""
     total, cobrado = dinero(total), dinero(cobrado)
+    if total < 0:   # rectificativa: «cobrada» es devuelta o compensada del todo; no vence
+        return "cobrada" if cobrado <= total else "parcial" if cobrado < 0 else "pendiente"
     if total > 0 and cobrado >= total:
         return "cobrada"
     if vence and vence < (hoy or timeutil.today()):
         return "vencida"
     return "parcial" if cobrado > 0 else "pendiente"
+
+
+def por_cobrar(inv: Invoice) -> Decimal:
+    """Lo que el cliente aún debe de la factura (sin cobros ni compensaciones); en una rectificativa, 0."""
+    return max(dinero(inv.total) - dinero(inv.importe_cobrado), Decimal(0))
 
 
 def _bloquear(q):
@@ -99,7 +106,8 @@ def _cobro_out(c: Cobro, nombres: dict) -> dict:
     return {"id": c.id, "fecha": c.fecha, "importe": float(c.importe), "moneda": c.moneda, "medio": c.medio,
             "referencia": c.referencia, "conciliado": bool(c.conciliado), "conciliado_en": c.conciliado_en,
             "conciliado_por": nombres.get(c.conciliado_por), "registrado_por": nombres.get(c.registrado_por),
-            "nota": c.nota, "created_at": c.created_at}
+            "nota": c.nota, "created_at": c.created_at,
+            "factura_relacionada_id": getattr(c, "factura_relacionada_id", None)}
 
 
 def _nombres(db: Session, ids) -> dict:
@@ -113,7 +121,9 @@ def _nombres(db: Session, ids) -> dict:
 
 def _resumen(inv, movimientos: list, cobrado: Decimal, clave: str = "cobros") -> dict:
     total = dinero(inv.total)
-    return {"total": float(total), "cobrado": float(cobrado), "saldo": float(max(total - cobrado, Decimal(0))),
+    saldo = total - cobrado
+    saldo = min(saldo, Decimal(0)) if total < 0 else max(saldo, Decimal(0))   # rectificativa: por devolver, negativo
+    return {"total": float(total), "cobrado": float(cobrado), "saldo": float(saldo),
             "moneda": inv.currency, clave: movimientos}
 
 
@@ -125,7 +135,9 @@ def listar_cobros(db: Session, invoice_id: str) -> dict:
     return {**_resumen(inv, [_cobro_out(c, nombres) for c in cobros], cobrado),
             "estado_cobro": None if _estado(inv) in ("draft", "cancelled")
             else estado_de_cobro(inv.total, cobrado, inv.due_date),
-            "cobrable": _estado(inv) in COBRABLES and cobrado < dinero(inv.total)}
+            "devolucion": dinero(inv.total) < 0,
+            "cobrable": _estado(inv) in COBRABLES and (cobrado > dinero(inv.total) if dinero(inv.total) < 0
+                                                       else cobrado < dinero(inv.total))}
 
 
 def _validar(datos: dict, saldo: Decimal, emitida: Optional[date], codigo_saldo: str) -> tuple[Decimal, date, str]:
@@ -149,12 +161,15 @@ def _validar(datos: dict, saldo: Decimal, emitida: Optional[date], codigo_saldo:
 
 
 def registrar_cobro(db: Session, user, invoice_id: str, datos: dict, *, confirmar: bool = True) -> dict:
-    """Apunta un cobro (total o parcial) y recalcula la factura."""
+    """Apunta un cobro (total o parcial) y recalcula la factura. En una rectificativa, una devolución al cliente:
+    el importe llega en positivo y se guarda en negativo."""
     inv = _factura(db, invoice_id, bloquear=True)
     if _estado(inv) not in COBRABLES:
         raise error(409, "cobro_factura_no_cobrable", estado=_estado(inv))
     cobrado = dinero(db.query(func.coalesce(func.sum(Cobro.importe), 0)).filter(Cobro.invoice_id == inv.id).scalar())
-    importe, fecha, medio = _validar(datos, dinero(inv.total) - cobrado, inv.issue_date, "cobro_supera_saldo")
+    signo = -1 if dinero(inv.total) < 0 else 1
+    importe, fecha, medio = _validar(datos, signo * (dinero(inv.total) - cobrado), inv.issue_date, "cobro_supera_saldo")
+    importe *= signo
     c = Cobro(organization_id=inv.organization_id, invoice_id=inv.id, fecha=fecha, importe=importe,
               moneda=(inv.currency or "EUR")[:3], medio=medio, referencia=(datos.get("referencia") or None),
               nota=(datos.get("nota") or None), registrado_por=getattr(user, "id", None))
@@ -178,7 +193,7 @@ def cobro_de_sistema(db: Session, inv: Invoice, *, medio: str, referencia: Optio
     No confirma: lo hace quien llama (webhook o cambio de estado). Devuelve None si no quedaba nada por cobrar."""
     cobrado = dinero(db.query(func.coalesce(func.sum(Cobro.importe), 0)).filter(Cobro.invoice_id == inv.id).scalar())
     saldo = dinero(inv.total) - cobrado
-    if saldo <= 0:
+    if saldo == 0 or (saldo < 0) != (dinero(inv.total) < 0):   # nada por cobrar (ni por devolver)
         recalcular_factura(db, inv)
         return None
     c = Cobro(organization_id=inv.organization_id, invoice_id=inv.id, fecha=fecha or timeutil.today(), importe=saldo,
@@ -204,6 +219,8 @@ def conciliar_cobro(db: Session, user, invoice_id: str, cobro_id: str, conciliad
     """Marca (o desmarca) el cobro como conciliado con el extracto bancario."""
     inv = _factura(db, invoice_id, bloquear=True)
     c = _cobro(db, inv, cobro_id)
+    if c.factura_relacionada_id:
+        raise error(409, "cobro_de_rectificativa")
     if bool(c.conciliado) != conciliado:
         c.conciliado = conciliado
         c.conciliado_en = datetime.now(timezone.utc) if conciliado else None
@@ -219,12 +236,17 @@ def quitar_cobro(db: Session, user, invoice_id: str, cobro_id: str) -> dict:
     """Quita un cobro mal apuntado (nunca uno conciliado) y recalcula la factura."""
     inv = _factura(db, invoice_id, bloquear=True)
     c = _cobro(db, inv, cobro_id)
+    if c.factura_relacionada_id:
+        raise error(409, "cobro_de_rectificativa")
     if c.conciliado:
         raise error(409, "cobro_conciliado_no_se_quita")
     antes = {"factura": inv.number, "importe": float(c.importe), "fecha": str(c.fecha), "medio": c.medio,
              "referencia": c.referencia}
     db.delete(c)
     recalcular_factura(db, inv)
+    if dinero(inv.importe_rectificado) > 0:   # lo que vuelve a quedar por cobrar se cruza con su rectificativa
+        from app.services.rectificativas_service import compensar
+        compensar(db, inv, user)
     audit_log(db, user, "DELETE", "cobros", cobro_id, inv.number, old_values=antes,
               new_values={"estado": _estado(inv), "estado_cobro": inv.estado_cobro, "cobrado": inv.importe_cobrado},
               organization_id=inv.organization_id)

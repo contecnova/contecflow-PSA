@@ -53,6 +53,7 @@ def sembrar(db, ctx) -> dict[str, int]:
     db.execute(text(
         "UPDATE invoices SET estado_cobro = e.estado FROM (SELECT id, CASE "
         "WHEN status IN ('draft', 'cancelled') THEN NULL "
+        "WHEN total < 0 THEN CASE WHEN importe_cobrado <= total THEN 'cobrada' WHEN importe_cobrado < 0 THEN 'parcial' ELSE 'pendiente' END "
         "WHEN total > 0 AND importe_cobrado >= total THEN 'cobrada' "
         "WHEN due_date < :hoy THEN 'vencida' WHEN importe_cobrado > 0 THEN 'parcial' ELSE 'pendiente' END AS estado "
         "FROM invoices) e WHERE e.id = invoices.id AND invoices.estado_cobro IS DISTINCT FROM e.estado"), {"hoy": hoy})

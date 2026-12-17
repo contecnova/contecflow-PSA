@@ -240,7 +240,7 @@ def _seccion_finanzas(ctx: _Alcance):
     pipeline_count = 0
     if can_see_financials:
         q_inv = db.query(func.count(Invoice.id)).filter(Invoice.status.in_(["sent", "overdue"]))
-        q_inv_amt = db.query(func.sum(Invoice.total)).filter(Invoice.status.in_(["sent", "overdue"]))
+        q_inv_amt = db.query(func.sum(Invoice.total - Invoice.importe_cobrado)).filter(Invoice.status.in_(["sent", "overdue"]))
         q_overdue = db.query(func.count(Invoice.id)).filter(Invoice.status == "overdue")
         q_pipe = db.query(func.count(Opportunity.id)).filter(Opportunity.stage.notin_(ETAPAS_CERRADAS))  # auditoria 04b M9: sin canceladas
         q_inv = _filter_by_org(q_inv, Invoice, org_id)

@@ -52,7 +52,7 @@ def list_client_invoices(status: Optional[str], current_client, db: Session) -> 
         # Auditoria 2026-11: la pantalla mostraba Aprobar/Rechazar solo con este
         # campo en «pending», y no existia: los botones no salian nunca.
         "client_approval_status": i.client_approval_status or (
-            "pending" if getattr(i.status, "value", i.status) in ("sent", "overdue") else None),
+            "pending" if getattr(i.status, "value", i.status) in ("sent", "overdue") and (i.total or 0) >= 0 else None),
     } for i in invoices]
 
 
@@ -66,7 +66,7 @@ def approve_client_invoice(invoice_id: str, approved: bool, reason: str, current
         Invoice.project_id.in_(accessible),
         Invoice.status.in_((InvoiceStatus.sent, InvoiceStatus.overdue)),
     ).first()
-    if not inv or not current_client.can_view_budget:
+    if not inv or not current_client.can_view_budget or (inv.total or 0) < 0:   # una rectificativa no se decide
         raise ErrorConCodigo("factura_no_encontrada")
 
     action = "APROBADA" if approved else "RECHAZADA"

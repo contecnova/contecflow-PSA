@@ -35,19 +35,25 @@ def _consulta(db, cliente):
 
 def _estado_de_cobro(inv, hoy) -> tuple[str, int]:
     estado = getattr(inv.status, "value", inv.status)
-    if estado == "paid":
-        return "pagada", 0
+    if estado == "paid":   # saldada entre la original y su rectificativa: el cliente no ha «pagado» nada
+        if (inv.total or 0) < 0:
+            return "saldada", 0
+        return ("rectificada" if (inv.importe_rectificado or 0) >= (inv.total or 0) > 0 else "pagada"), 0
+    if (inv.total or 0) < 0:   # rectificativa con dinero por devolver al cliente
+        return "por_devolver", 0
     if estado == "overdue" or (inv.due_date and inv.due_date < hoy):
         return "vencida", (hoy - inv.due_date).days if inv.due_date else 0
     return "pendiente", 0
 
 
 def _ver(inv, hoy, proyectos: dict, en_curso: set) -> dict:
+    from app.services.cobros_service import por_cobrar
     cobro, dias = _estado_de_cobro(inv, hoy)
     return {"numero": inv.number, "proyecto": proyectos.get(inv.project_id), "total": comun.num(inv.total),
             "impuestos": comun.num(inv.tax_amount), "base": comun.num(inv.subtotal), "moneda": inv.currency,
             "emitida": comun.iso(inv.issue_date), "vence": comun.iso(inv.due_date), "pagada": comun.iso(inv.paid_date),
-            "cobro": cobro, "dias_vencida": dias, "pago_en_curso": inv.id in en_curso}
+            "cobro": cobro, "dias_vencida": dias, "por_cobrar": comun.num(por_cobrar(inv)),
+            "rectifica": inv.rectificada.number if inv.rectificada else None, "pago_en_curso": inv.id in en_curso}
 
 
 def _prevision(db, cliente, client_id: str) -> list[dict]:
@@ -68,10 +74,11 @@ def _prevision(db, cliente, client_id: str) -> list[dict]:
 
 
 def listar(db, cliente) -> dict:
+    from sqlalchemy.orm import joinedload
     from app.models.billing_reports import Invoice
     from app.models.portal_valor import PagoDelPortal as P
     from app.services.portal_valor import pasarelas
-    facturas = _consulta(db, cliente).order_by(Invoice.issue_date.desc()).limit(200).all()
+    facturas = _consulta(db, cliente).options(joinedload(Invoice.rectificada)).order_by(Invoice.issue_date.desc()).limit(200).all()
     hoy = comun.hoy()
     proyectos = comun.nombres_de_proyectos(db, cliente.organization_id, [f.project_id for f in facturas])
     en_curso = {i for (i,) in db.query(P.invoice_id).filter(P.organization_id == cliente.organization_id,
@@ -82,13 +89,13 @@ def listar(db, cliente) -> dict:
     for f in filas:
         r = resumen.setdefault(f["moneda"] or "", {"moneda": f["moneda"], "pendiente": 0.0, "vencido": 0.0,
                                                     "pagado_anio": 0.0})
-        if f["cobro"] == "pagada":
+        if f["cobro"] in ("pagada", "rectificada", "saldada"):   # entre original y rectificativa, el neto
             if (f["pagada"] or "")[:4] == str(hoy.year):
                 r["pagado_anio"] += f["total"] or 0
         else:
-            r["pendiente"] += f["total"] or 0
+            r["pendiente"] += f["por_cobrar"] or 0
             if f["cobro"] == "vencida":
-                r["vencido"] += f["total"] or 0
+                r["vencido"] += f["por_cobrar"] or 0
     pasarela = pasarelas.elegida(db, cliente.organization_id)
     return {"facturas": filas, "resumen": list(resumen.values()),
             "prevision": _prevision(db, cliente, comun.cliente_de(db, cliente)),
@@ -125,19 +132,22 @@ def pagar(db, cliente, numero: str) -> dict:
     inv = _factura(db, cliente, numero)
     if getattr(inv.status, "value", inv.status) == "paid":
         raise error(409, "factura_ya_pagada")
+    from app.services.cobros_service import por_cobrar
+    if por_cobrar(inv) <= 0:
+        raise error(409, "factura_sin_nada_por_cobrar")
     pasarela = pasarelas.elegida(db, cliente.organization_id)
     if pasarela is None:
         raise error(501, "portal_sin_pasarela")
     pago = P(organization_id=cliente.organization_id, codigo=comun.codigo_nuevo(db, "portal_pago",
                                                                                cliente.organization_id),
              client_id=comun.cliente_de(db, cliente), invoice_id=inv.id, client_user_id=cliente.id,
-             pasarela=pasarela.clave, importe=inv.total, moneda=inv.currency, estado="iniciado")
+             pasarela=pasarela.clave, importe=por_cobrar(inv), moneda=inv.currency, estado="iniciado")
     db.add(pago)
     db.flush()
     volver = f"{settings.FRONTEND_URL.rstrip('/')}/portal?seccion=invoices"
     pago.url_pago = pasarela.iniciar(db, inv, pago, volver=volver)
     comun.auditar_cliente(db, cliente, "create", "portal_pago", pago.id, pago.codigo,
-                          {"factura": inv.number, "pasarela": pasarela.clave, "importe": comun.num(inv.total)})
+                          {"factura": inv.number, "pasarela": pasarela.clave, "importe": comun.num(pago.importe)})
     db.commit()
     return {"codigo": pago.codigo, "url": pago.url_pago, "pasarela": pasarela.clave}
 

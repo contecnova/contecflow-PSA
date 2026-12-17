@@ -278,3 +278,6 @@
 .invs-vence { display: inline-flex; align-items: center; gap: var(--space-1); }
 .invs-girando { animation: invs-giro 0.9s linear infinite; }
 @keyframes invs-giro { to { transform: rotate(360deg); } }
+
+/* PENDIENTE 85: bajo el número de una rectificativa, la factura que corrige. */
+.invs-rectifica { display: block; }

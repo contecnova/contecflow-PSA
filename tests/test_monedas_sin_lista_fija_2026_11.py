@@ -25,7 +25,7 @@ def test_el_simbolo_del_pdf_sale_del_ajuste_de_la_empresa(db, monkeypatch):
     _ajuste(db, "CURRENCY_SYMBOLS", "EUR:€,CHF:Fr.")
     assert settings_service.simbolos_de_moneda(db, "1") == {"EUR": "€", "CHF": "Fr."}
     vistos = []
-    monkeypatch.setattr(invoice_pdf, "_importe", lambda v, etiqueta: vistos.append(etiqueta) or f"{v} {etiqueta}")
+    monkeypatch.setattr(invoice_pdf, "_importe", lambda v, etiqueta, _idioma=None: vistos.append(etiqueta) or f"{v} {etiqueta}")
     invoice_pdf.generate_invoice_pdf("F-1", None, None, "Cliente", None, None, None,
                                      [{"description": "x", "unit": "h", "quantity": 1, "unit_price": 10, "amount": 10}],
                                      10, 21, 2.1, 12.1, currency="CHF",

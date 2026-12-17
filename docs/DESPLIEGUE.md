@@ -386,6 +386,10 @@ semanal. Quien lance `alembic upgrade` a mano no tiene ese límite: usar `script
 `PGOPTIONS="-c lock_timeout=5000"`. Medido a ×10 (demo de 10 años multiplicada, 2,9 GB): de la 340 a la cabeza, 47-97 s (caché caliente / fría), de
 los que solo ~3 s bloquean escrituras (docs/RENDIMIENTO.md «Migraciones seguras con volumen»).
 
+La migración 377 (facturas rectificativas) añade columnas a `invoices` y `cobros` sin reescribirlas y crea sus dos índices
+con `CONCURRENTLY`; solo hay un bloqueo breve al añadir las dos claves ajenas. `downgrade` quita las columnas; las rectificativas ya emitidas quedan como
+facturas negativas sin enlace con su original, así que haz copia antes.
+
 La migración 374 pone autovacuum propio a las tablas grandes (`AUTOVACUUM_*`; solo catálogo, no bloquea). Si se
 cambian esos ajustes después: `python -m app.db.mantenimiento autovacuum`. Comprobar:
 `SELECT relname, reloptions FROM pg_class WHERE reloptions::text LIKE '%autovacuum%';`. Tamaño por tabla:
@@ -768,6 +772,13 @@ arrancar. Instalar la CA de la empresa en el equipo es requisito: lo que el equi
 **Saltos de línea.** `setup.bat` y cualquier `.bat`/`.cmd` deben ir en CRLF: con LF, `cmd.exe` deja de encontrar sus
 etiquetas («El sistema no encuentra la etiqueta por lotes especificada: wait_backend»). Los `.sh`, en LF.
 `.gitattributes` lo fija al hacer checkout, y `tests/test_finales_de_linea_setup.py` lo vigila en la copia de trabajo.
+
+### Linux limpio con `./setup.sh demo` (comprobado el 17-12-2026)
+
+Ubuntu 24.04 sin Docker, 12 núcleos y 6,3 GB para la prueba: una orden, 22 min 49 s hasta tener los 14 contenedores y la demo
+de 10 años. Después, `status`, `backup`, `stop` y `start` (3 min 14 s) también correctos. Hace falta Python 3 y `sudo`; Docker lo
+instala el propio script. El grupo `docker` recién concedido no vale en la sesión abierta, así que la orden se relanza
+con `sg docker`. **Sin probar:** un Mac real y otras distribuciones.
 
 ### Lanzadores `setup.bat` y `setup.sh`: iguales (01-12-2026, cierre 3k)
 

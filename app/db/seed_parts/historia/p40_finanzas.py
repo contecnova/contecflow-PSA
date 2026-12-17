@@ -136,7 +136,7 @@ class _Facturacion:
         abierta = "overdue" if vence < hoy else "sent"
         suerte = rng.random()
         if suerte < 0.02:
-            return "cancelled", None, "Anulada y sustituida por factura rectificativa", []
+            return "cancelled", None, "Anulada antes de cobrarse: emitida por error", []
         if suerte < 0.72:
             pago = vence + timedelta(days=rng.randint(-10, 5))
         elif suerte < 0.90:

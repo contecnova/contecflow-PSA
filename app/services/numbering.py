@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 #: cada llamante.
 PREFIJO_PROYECTO = "PRJ"
 PREFIJO_FACTURA = "INV"
+PREFIJO_RECTIFICATIVA = "REC"
 
 def _current_year(db: Optional[Session] = None, org_id: Optional[str] = None) -> int:
     """El año en la zona horaria de la empresa (`DEFAULT_TIMEZONE`).
@@ -104,6 +105,7 @@ CODIGO_DE_ENTIDAD: dict[str, tuple[str, str, str]] = {
     "project": ("app.models.project", "Project", "code"),
     "task": ("app.models.task", "Task", "code"),
     "invoice": ("app.models.billing_reports", "Invoice", "number"),
+    "credit_note": ("app.models.billing_reports", "Invoice", "number"),   # facturas rectificativas (PENDIENTE 85)
     "change_request": ("app.models.resources", "ChangeRequest", "code"),
     "deliverable": ("app.models.resources", "Deliverable", "code"),
     "contract": ("app.models.pipeline", "Contract", "code"),

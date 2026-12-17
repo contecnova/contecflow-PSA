@@ -233,15 +233,22 @@ def test_una_factura_sin_lineas_se_genera():
 def test_el_simbolo_de_las_monedas_conocidas(moneda, simbolo):
     """Los símbolos salen de `CURRENCY_SYMBOLS` (Admin → Locale), no de una lista en el código."""
     from app.services.settings_service import simbolos_de_moneda
-    assert _importe(1234.5, simbolos_de_moneda()[moneda]) == f"1,234.50 {simbolo}"
+    assert _importe(1234.5, simbolos_de_moneda()[moneda], "es") == f"1.234,50 {simbolo}"
 
 
 def test_una_moneda_no_listada_usa_su_codigo():
-    """«1,234.50 CHF» es correcto y legible. Inventar un símbolo o dejarlo en
+    """«1.234,50 CHF» es correcto y legible. Inventar un símbolo o dejarlo en
     blanco sería peor."""
     from app.services.settings_service import simbolos_de_moneda
     assert "CHF" not in simbolos_de_moneda()
-    assert _importe(1234.5, simbolos_de_moneda().get("CHF", "CHF")) == "1,234.50 CHF"
+    assert _importe(1234.5, simbolos_de_moneda().get("CHF", "CHF"), "es") == "1.234,50 CHF"
+
+
+@pytest.mark.parametrize(("idioma", "esperado"), [("es", "-1.234,50 €"), ("de", "-1.234,50 €"), ("en", "-1,234.50 €"),
+                                                  ("zh", "-1,234.50 €")])
+def test_los_importes_llevan_los_separadores_del_idioma_de_la_factura(idioma, esperado):
+    """17-12-2026: la factura en castellano salía con «1,234.50 €», el formato de EE. UU."""
+    assert _importe(-1234.5, "€", idioma) == esperado
 
 
 def test_las_fechas_van_en_formato_espanol():

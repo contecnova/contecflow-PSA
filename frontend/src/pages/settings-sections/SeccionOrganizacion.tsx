@@ -85,7 +85,8 @@ export function NumberingSection() {
   const { data: seqs = [], isLoading } = useQuery<NumberingSeq[]>({ queryKey: ['numbering-seqs'], queryFn: () => advancedConfigApi.getNumbering().then(r => r.data) })
   const { mutate: update } = useMutation({ mutationFn: ({ entity, data }: { entity: string; data: NumberingSeq }) => advancedConfigApi.updateNumbering(entity, data), onSuccess: () => qc.invalidateQueries({ queryKey: ['numbering-seqs'] }) , onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))})
   const { mutate: reset } = useMutation({ mutationFn: advancedConfigApi.resetNumbering, onSuccess: () => qc.invalidateQueries({ queryKey: ['numbering-seqs'] }) , onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))})
-  const entityLabel = (e: string) => (ENTITY_KEYS[e] ? t(ENTITY_KEYS[e]) : e)
+  // Una serie sin nombre propio se presenta por cómo son sus códigos, nunca por su clave interna.
+  const nombreDeSerie = (s: NumberingSeq) => (ENTITY_KEYS[s.entity] ? t(ENTITY_KEYS[s.entity]) : t('settings_sections.serie_de', { codigo: s.next_preview }))
 
   return (
     <SeccionDeAjustes icon={<Hash size={18} />} title={t('settings_sections.numeracion_titulo')} description={t('settings_sections.numeracion_desc')}>
@@ -94,7 +95,7 @@ export function NumberingSection() {
           {seqs.map(s => (
             <div key={s.entity} className="ds-card ds-card--compacto set-item set-seq">
               <div className="set-seq-name">
-                <div className="set-seq-title">{entityLabel(s.entity)}</div>
+                <div className="set-seq-title">{nombreDeSerie(s)}</div>
                 <div className="set-seq-preview">{s.next_preview}</div>
               </div>
               <div className="set-seq-fields">
@@ -105,7 +106,7 @@ export function NumberingSection() {
               </div>
               <div className="set-shrink0">
                 <div className="u-text2-xs-mb4">{t('settings_sections.contador', { valor: s.current_value })}</div>
-                <Button variant="danger" size="sm" onClick={() => { openConfirmGlobal({ message: t('settings_sections.confirmar_resetear', { entidad: entityLabel(s.entity) }), onConfirm: () => reset(s.entity), danger: true }) }}>{t('settings_sections.resetear')}</Button>
+                <Button variant="danger" size="sm" onClick={() => { openConfirmGlobal({ message: t('settings_sections.confirmar_resetear', { entidad: nombreDeSerie(s) }), onConfirm: () => reset(s.entity), danger: true }) }}>{t('settings_sections.resetear')}</Button>
               </div>
             </div>
           ))}

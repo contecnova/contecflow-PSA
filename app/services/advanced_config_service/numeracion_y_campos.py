@@ -24,7 +24,8 @@ from app.core.codigos_de_error import ErrorConCodigo
 
 def list_numbering(db: Session) -> list:
     seed_numbering(db)
-    seqs = db.query(NumberingSequence).order_by(NumberingSequence.entity).all()
+    # Los contadores internos de cada proyecto (sprints) no son series que se configuren: llevaban el id en el nombre.
+    seqs = db.query(NumberingSequence).filter(~NumberingSequence.entity.like("sprint:%")).order_by(NumberingSequence.entity).all()
     result = []
     for s in seqs:
         year = datetime.now().year

@@ -77,7 +77,7 @@ def invoice_summary(
 # ── Ficha, edición y borrado (revisión 2026-11) ─────────────────────────────
 class LineaDeFacturaIn(BaseModel):
     description: str = Field(..., min_length=1, max_length=500)
-    quantity: float = Field(1, ge=0)
+    quantity: float = 1   # negativa solo en una rectificativa (lo comprueba el servicio)
     unit: str = Field("h", max_length=20)
     unit_price: float = Field(..., ge=0)
     discount_pct: float = Field(0, ge=0, le=100)
@@ -121,6 +121,23 @@ def delete_invoice(invoice_id: str, db: Session = Depends(get_db), current_user:
                    _rol: User = Depends(requiere_capacidad("facturacion.gestionar"))):
     billing_reports_service.borrar_factura(db, current_user, invoice_id)
     return APIResponse.ok(data={"deleted": invoice_id})
+
+
+# ── Rectificativas (PENDIENTE 85, docs/FACTURACION_COBROS.md) ────────────────
+class RectificacionIn(BaseModel):
+    motivo: str = Field(..., max_length=40, description="Clave del motivo (MOTIVOS_DE_RECTIFICACION)")
+    issue_date: FechaOpcional = Field(None, description="Fecha de emisión; sin ella, hoy")
+    notes: Optional[TextoLargo] = None
+    volver_a_facturar: bool = Field(False, description="Al emitirla, horas e hitos vuelven a estar por facturar")
+
+
+@router.post("/{invoice_id}/rectificar", response_model=APIResponse[InvoiceOut], status_code=201,
+             summary="Crear el borrador de la factura rectificativa")
+def rectificar_factura(invoice_id: str, payload: RectificacionIn, db: Session = Depends(get_db),
+                       current_user: User = Depends(requiere_capacidad("facturacion.gestionar"))):
+    from app.services import rectificativas_service
+    return APIResponse.ok(data=rectificativas_service.crear(db, current_user, invoice_id, payload.model_dump()))
+
 
 # ── Cobros (PENDIENTE 74, docs/FACTURACION_COBROS.md) ───────────────────────
 

@@ -13,7 +13,7 @@ from sqlalchemy import (
     Boolean, Integer, Enum, Date
 )
 from sqlalchemy.orm import relationship
-from sqlalchemy.sql import func
+from sqlalchemy.sql import false, func
 from app.models.money import Money, Rate
 import enum
 import uuid
@@ -176,6 +176,11 @@ class InvoiceStatus(str, enum.Enum):
     cancelled = "cancelled"
 
 
+#: Por qué se rectifica una factura (claves; el rótulo lo pintan la pantalla y el PDF en su idioma).
+MOTIVOS_DE_RECTIFICACION = ("datos_erroneos", "importe_erroneo", "devolucion", "descuento_posterior",
+                            "operacion_anulada", "impagada", "otro")
+
+
 class Invoice(Base):
     """Client invoice generated from timesheets/expenses/milestones."""
     __tablename__ = "invoices"
@@ -218,6 +223,12 @@ class Invoice(Base):
     # (pendiente | parcial | cobrada | vencida); los mantiene `app/services/cobros_service.py`.
     importe_cobrado = Column(Money, nullable=False, default=0, server_default="0")
     estado_cobro = Column(String(12), nullable=True, index=True)
+    # PENDIENTE 85 (migración 377): una rectificativa es una factura con importes negativos que apunta a la
+    # original; `importe_rectificado` es lo que la original lleva ya rectificado (`rectificativas_service`).
+    rectifica_id = Column(String(36), ForeignKey("invoices.id", ondelete="SET NULL"), nullable=True, index=True)
+    motivo_rectificacion = Column(String(40), nullable=True)
+    rectificacion_libera = Column(Boolean, nullable=False, default=False, server_default=false())
+    importe_rectificado = Column(Money, nullable=False, default=0, server_default="0")
     # Decision del cliente en el portal: None, approved o rejected (auditoria 2026-11).
     client_approval_status = Column(String(20), nullable=True)
     po_reference = Column(String(100), nullable=True)
@@ -238,6 +249,7 @@ class Invoice(Base):
     project  = relationship("Project")
     contract = relationship("Contract")
     creator  = relationship("User", foreign_keys=[created_by])
+    rectificada = relationship("Invoice", remote_side=[id], foreign_keys=[rectifica_id])
     lines    = relationship("InvoiceLine", back_populates="invoice",
                             cascade="all, delete-orphan",
                             order_by="InvoiceLine.order")

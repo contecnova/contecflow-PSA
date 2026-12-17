@@ -56,7 +56,8 @@ export interface DecisionIn { decision: 'aprobar' | 'rechazar'; nombre: string; 
 export interface Factura {
   numero: string; proyecto: ProyectoRef | null; total: number | null; impuestos: number | null; base: number | null
   moneda: string | null; emitida: string | null; vence: string | null; pagada: string | null
-  cobro: 'pendiente' | 'vencida' | 'pagada'; dias_vencida: number; pago_en_curso: boolean
+  cobro: 'pendiente' | 'vencida' | 'pagada' | 'rectificada' | 'saldada' | 'por_devolver'; dias_vencida: number; pago_en_curso: boolean
+  por_cobrar: number | null; rectifica: string | null
 }
 export interface Facturas {
   facturas: Factura[]

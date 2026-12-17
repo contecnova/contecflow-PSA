@@ -1,0 +1,200 @@
+"""Facturas rectificativas (PENDIENTE 85, 17-12-2026; docs/FACTURACION_COBROS.md §Rectificativas).
+
+Una rectificativa es una `Invoice` con importes NEGATIVOS, serie propia (`credit_note`) y `rectifica_id` apuntando a la
+original. Así todo lo que suma facturas (panel, presupuestos, rentabilidad, analítica, portal) da el neto sin saber
+nada de rectificativas.
+
+- Nace en borrador con las líneas de la original en negativo; quitando líneas o bajando cantidades es parcial.
+- Entre todas no rectifican más que el total de la original (`rectificativa_supera_original`).
+- Al emitirla se COMPENSA con lo que la original tenga por cobrar (un cobro en cada una, con signo contrario). Si ya
+  se había cobrado, lo que queda en la rectificativa es dinero por devolver: se apunta como devolución en sus cobros.
+- Emitida no se modifica ni se anula: es un documento fiscal.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy.orm import Session
+
+from app.core import timeutil
+from app.core.codigos_de_error import error
+from app.db.session import is_postgres
+from app.models.billing_reports import MOTIVOS_DE_RECTIFICACION, Invoice, InvoiceLine
+from app.models.cobros import Cobro
+from app.services.audit import audit_log
+from app.services.cobros_service import dinero, recalcular_factura
+
+ORIGEN_DE_LINEA = "rectificacion"
+#: Estados en los que una factura está emitida y se puede rectificar.
+EMITIDAS = ("sent", "overdue", "paid")
+#: Diferencia de redondeo que se admite entre la suma de las líneas y el total de la original.
+REDONDEO = Decimal("0.02")
+
+
+def _estado(inv: Invoice) -> str:
+    return getattr(inv.status, "value", inv.status) or ""
+
+
+def es_rectificativa(inv: Invoice) -> bool:
+    """Por su serie y motivo: el enlace se vacía si la original se borra al vencer su conservación."""
+    return bool(inv.rectifica_id or inv.motivo_rectificacion)
+
+
+def por_rectificar(inv: Invoice) -> Decimal:
+    return dinero(inv.total) - dinero(inv.importe_rectificado)
+
+
+def se_puede_rectificar(inv: Invoice) -> bool:
+    return not es_rectificativa(inv) and _estado(inv) in EMITIDAS and por_rectificar(inv) > 0
+
+
+def de_la_factura(db: Session, inv: Invoice) -> list[Invoice]:
+    """Las rectificativas de una factura, sin las anuladas."""
+    return [r for r in db.query(Invoice).filter(Invoice.rectifica_id == inv.id).order_by(Invoice.issue_date, Invoice.number)
+            if _estado(r) != "cancelled"]
+
+
+def resumen(inv: Invoice) -> dict:
+    return {"id": inv.id, "number": inv.number, "status": _estado(inv), "total": inv.total, "issue_date": inv.issue_date}
+
+
+def _numero(db: Session) -> str:
+    from app.services import numbering
+    return numbering.next_numbered_code(db, "credit_note", prefix=numbering.PREFIJO_RECTIFICATIVA, padding=4,
+                                        include_year=True, reset_yearly=True, year_separator="-")
+
+
+def _lineas_por_rectificar(original: Invoice, previas: list[Invoice]) -> list[dict]:
+    """Las líneas de la original con la cantidad que les queda por rectificar, en negativo."""
+    hechas: dict = {}
+    for r in previas:
+        for linea in r.lines:
+            if linea.source_type == ORIGEN_DE_LINEA:
+                for origen in json.loads(linea.source_ids or "[]"):
+                    hechas[origen] = hechas.get(origen, 0) + abs(float(linea.quantity or 0))
+    filas = []
+    for linea in original.lines:
+        queda = round(float(linea.quantity or 0) - hechas.get(linea.id, 0), 4)
+        if queda > 0:
+            filas.append({"description": linea.description, "quantity": -queda, "unit": linea.unit,
+                          "unit_price": linea.unit_price, "discount_pct": linea.discount_pct,
+                          "amount": None if hechas.get(linea.id) else -float(linea.amount or 0), "origen": [linea.id]})
+    if filas:
+        return filas
+    # Sin líneas (factura importada) o rectificadas por importe y no por cantidad: lo que falta, en una línea.
+    proporcion = float(por_rectificar(original)) / float(original.total)
+    return [{"description": original.number, "quantity": -1, "unit": "ud", "discount_pct": 0, "amount": None,
+             "unit_price": round(float(original.subtotal or 0) * proporcion, 2), "origen": []}]
+
+
+def _fecha_valida(original: Invoice, fecha: date) -> date:
+    if fecha > timeutil.today() or (original.issue_date and fecha < original.issue_date):
+        raise error(422, "rectificativa_fecha_no_valida")
+    return fecha
+
+
+def crear(db: Session, user, invoice_id: str, datos: dict) -> dict:
+    """Borrador de rectificativa con todo lo que le queda por rectificar a la factura."""
+    from app.services.billing_reports_service import facturas
+    from app.services.billing_reports_service._comun import _set_serializable_if_postgres
+    _set_serializable_if_postgres(db)
+    original = facturas._factura(db, invoice_id, bloquear=True)
+    if not se_puede_rectificar(original):
+        raise error(409, "factura_no_rectificable")
+    motivo = datos.get("motivo")
+    if motivo not in MOTIVOS_DE_RECTIFICACION:
+        raise error(422, "rectificativa_motivo_no_valido")
+    previas = de_la_factura(db, original)
+    en_borrador = next((r for r in previas if _estado(r) == "draft"), None)
+    if en_borrador:
+        raise error(409, "rectificativa_ya_en_borrador", numero=en_borrador.number)
+    lineas = _lineas_por_rectificar(original, previas)
+    for linea in lineas:
+        if linea["amount"] is None:
+            linea["amount"] = facturas.importe_de_linea(linea)
+    inv = Invoice(
+        number=_numero(db), organization_id=original.organization_id, rectifica_id=original.id,
+        motivo_rectificacion=motivo, rectificacion_libera=bool(datos.get("volver_a_facturar")),
+        project_id=original.project_id, client_id=original.client_id, contract_id=original.contract_id,
+        client_name=original.client_name, client_address=original.client_address, client_vat=original.client_vat,
+        client_email=original.client_email, currency=original.currency, tax_rate=original.tax_rate,
+        po_reference=original.po_reference, period_from=original.period_from, period_to=original.period_to,
+        issue_date=_fecha_valida(original, datos.get("issue_date") or timeutil.today()), due_date=None,
+        notes=datos.get("notes") or None, created_by=getattr(user, "id", None))
+    if previas:
+        inv.subtotal = round(sum(float(linea["amount"]) for linea in lineas), 2)
+        inv.tax_amount = round(inv.subtotal * float(inv.tax_rate or 0) / 100, 2)
+        inv.total = round(inv.subtotal + inv.tax_amount, 2)
+    else:   # entera: los importes de la original tal cual, sin redondear otra vez
+        inv.subtotal, inv.tax_amount, inv.total = (-float(v or 0) for v in
+                                                   (original.subtotal, original.tax_amount, original.total))
+    db.add(inv)
+    db.flush()
+    for orden, linea in enumerate(lineas):
+        db.add(InvoiceLine(invoice_id=inv.id, organization_id=inv.organization_id, order=orden,
+                           source_type=ORIGEN_DE_LINEA, source_ids=json.dumps(linea.pop("origen")), **linea))
+    audit_log(db, user, "CREATE", "invoices", inv.id, inv.number,
+              new_values={"rectifica": original.number, "motivo": motivo, "total": float(inv.total),
+                          "volver_a_facturar": inv.rectificacion_libera}, organization_id=inv.organization_id)
+    facturas._commit_financiero(db)
+    db.expire_all()
+    return facturas.obtener_factura(db, inv.id)
+
+
+def validar_borrador(db: Session, inv: Invoice) -> Invoice:
+    """Comprueba un borrador de rectificativa contra su original (al guardarlo y al emitirlo); devuelve la original."""
+    q = db.query(Invoice).filter(Invoice.id == inv.rectifica_id)
+    original = (q.with_for_update() if is_postgres() else q).populate_existing().first()
+    if original is None or not se_puede_rectificar(original):
+        raise error(409, "factura_no_rectificable")
+    if dinero(inv.total) >= 0 or any(float(linea.quantity or 0) > 0 for linea in inv.lines):
+        raise error(422, "rectificativa_en_negativo")
+    if -dinero(inv.total) > por_rectificar(original) + REDONDEO:
+        raise error(422, "rectificativa_supera_original", importe=str(-dinero(inv.total)),
+                    maximo=str(por_rectificar(original)))
+    _fecha_valida(original, inv.issue_date)
+    return original
+
+
+def al_emitir(db: Session, inv: Invoice, user) -> None:
+    """La rectificativa pasa a emitida: descuenta de la original, compensa y, si se pidió, libera lo facturado.
+
+    La llaman el cambio de estado y la bandeja de aprobaciones, en su misma transacción."""
+    original = validar_borrador(db, inv)
+    inv.due_date = None
+    original.importe_rectificado = float(min(dinero(original.importe_rectificado) - dinero(inv.total),
+                                             dinero(original.total)))
+    compensar(db, original, user)
+    recalcular_factura(db, inv)
+    if inv.rectificacion_libera:
+        from app.services.billing_reports_service.facturas import liberar_lo_facturado
+        liberar_lo_facturado(db, original)
+    audit_log(db, user, "UPDATE", "invoices", original.id, original.number,
+              new_values={"rectificada_por": inv.number, "motivo": inv.motivo_rectificacion,
+                          "importe_rectificado": original.importe_rectificado, "estado": _estado(original)},
+              organization_id=original.organization_id)
+
+
+def compensar(db: Session, original: Invoice, user=None) -> None:
+    """Cruza lo que la original tenga por cobrar con lo que sus rectificativas emitidas tengan por devolver."""
+    recalcular_factura(db, original)
+    hoy = timeutil.today()
+    for r in de_la_factura(db, original):
+        if _estado(r) not in EMITIDAS:
+            continue
+        recalcular_factura(db, r)
+        importe = min(dinero(original.total) - dinero(original.importe_cobrado),
+                      dinero(r.importe_cobrado) - dinero(r.total))
+        if importe <= 0:
+            continue
+        for factura, otra, signo in ((original, r, 1), (r, original, -1)):
+            db.add(Cobro(organization_id=factura.organization_id, invoice_id=factura.id, fecha=hoy,
+                         importe=signo * importe, moneda=factura.currency, medio="compensacion",
+                         referencia=otra.number, factura_relacionada_id=otra.id,
+                         registrado_por=getattr(user, "id", None)))
+            recalcular_factura(db, factura)
+        audit_log(db, user, "CREATE", "cobros", original.id, original.number,
+                  new_values={"factura": original.number, "compensada_con": r.number, "importe": float(importe)},
+                  organization_id=original.organization_id)

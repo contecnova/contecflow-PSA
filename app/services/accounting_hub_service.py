@@ -7,7 +7,7 @@ import logging
 import uuid as _uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 from app.models.billing_reports import Invoice, InvoiceLine
 from app.models.cab import IntegrationConfig
@@ -74,7 +74,11 @@ def mark_invoice_synced(db: Session, inv, provider: str, sync_id: str = "") -> N
 def get_unsent_invoices(db: Session, limit: int = 50):
     """Return sent invoices that may not yet have been pushed to accounting."""
 
-    return db.query(Invoice).filter(Invoice.status == "sent").limit(limit).all()
+    # PENDIENTE 85: una rectificativa compensada queda saldada al emitirse y también hay que enviarla.
+    sin_enviar = or_(Invoice.internal_notes.is_(None), ~Invoice.internal_notes.like("% sync %"))
+    return db.query(Invoice).filter(or_(
+        Invoice.status == "sent",
+        and_(Invoice.status == "paid", Invoice.motivo_rectificacion.isnot(None), sin_enviar))).limit(limit).all()
 
 
 def append_bulk_sync_note(inv, provider: str) -> None:
@@ -192,6 +196,7 @@ def enviar_facturas_pendientes(db: Session, provider: str, cfg: dict, limit: int
             "subtotal":     inv.subtotal or 0,
             "total":        inv.total    or 0,
             "notes":        inv.notes    or "",
+            "rectificativa": bool(inv.motivo_rectificacion),
             "lines": [{"description": li.description, "quantity": li.quantity or 1,
                        "unit_price": round(float(li.amount or 0) / float(li.quantity or 1), 2)
                        if li.amount is not None else (li.unit_price or 0)} for li in lineas],

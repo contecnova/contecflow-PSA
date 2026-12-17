@@ -953,7 +953,9 @@ nuevo. Cada paso deja rastro en la cadena (`cobros` / `pagos`).
 | 2. Vencimiento | con saldo y vencimiento pasado la factura queda `vencida` (`overdue`) al recalcular | automático |
 | 3. Pago a proveedor | sobre una factura de subcontrata aprobada; nunca quien la aprobó (segregación); al saldarla pasa a `paid` | administración (`empresa.gestionar`) |
 | 4. Conciliación | se marca el cobro o pago como conciliado con el extracto (fecha y persona); un conciliado no se quita sin deshacer antes la conciliación | facturación / administración |
-| 5. Corrección | quitar un cobro o pago no conciliado recalcula la factura; una factura con cobros no se anula (rectificativa) | facturación |
+| 5. Corrección | quitar un cobro o pago no conciliado recalcula la factura; una factura con cobros no se anula: se rectifica | facturación |
+| 6. Rectificación (PENDIENTE 85) | «Rectificar» con motivo → borrador en negativo → revisión (entera o parcial) → aprobación si hay flujo para facturas, por el importe sin signo → emisión: compensa lo pendiente y, si se pidió, libera horas e hitos | facturación; aprueba la bandeja |
+| 7. Devolución | lo cobrado de más queda por devolver en la rectificativa; se apunta la devolución y se concilia | facturación |
 
 ## 27. Portal de servicio: alertas, formación, autoservicio y almacén local (13-12-2026, PENDIENTE 76, bloques 5-7)
 

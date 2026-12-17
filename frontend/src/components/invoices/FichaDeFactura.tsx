@@ -24,6 +24,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { redondear2 } from '../../utils/redondeo'
 import CobrosDeFactura from './CobrosDeFactura'
+import RectificarFactura from './RectificarFactura'
 import './FichaDeFactura.css'
 /** Línea del formulario: la de la ficha (InvoiceLineOut) o una nueva, sin id ni importe. `source_ids` se reenvía tal cual
  *  para que el servidor no libere las horas facturadas al guardar. */
@@ -34,8 +35,8 @@ const CABECERA = ['client_name', 'client_vat', 'client_email', 'client_address',
 const dinero = (n: number | undefined, moneda: string) => formatearMoneda(n ?? 0, moneda)
 const importe = (l: Linea) => Math.round((Number(l.quantity) || 0) * (Number(l.unit_price) || 0) * (1 - (Number(l.discount_pct) || 0) / 100) * 100) / 100
 
-export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaDeEstado }: {
-  id: string; onClose: () => void; onPdf: (f: Factura) => void; onEstado: (status: string) => void
+export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, etiquetaDeEstado }: {
+  id: string; onClose: () => void; onAbrir: (id: string) => void; onPdf: (f: Factura) => void; onEstado: (status: string) => void
   etiquetaDeEstado: (status: string) => { label: string; color: string }
 }) {
   const fmtMoneda = useFormatoMoneda()
@@ -48,6 +49,7 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
   const [lineas, setLineas] = useState<Linea[]>([])
   const [guardando, setGuardando] = useState(false)
   const [enlace, setEnlace] = useState<string | null>(null)
+  const [rectificando, setRectificando] = useState(false)
   useEffect(() => {
     if (!f) return
     setForm({ ...Object.fromEntries(CABECERA.map(c => [c, (f[c] as string) || ''])), tax_rate: f.tax_rate ?? 0 })
@@ -80,6 +82,8 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
   if (isError) return <Modal open onClose={onClose} title={t('invoices.ficha_abrir')} size="lg"><EstadoDeError error={error} onReintentar={() => void refetch()} /></Modal>
   if (isLoading || !f) return <Modal open onClose={onClose} title={t('invoices.ficha_abrir')} size="lg"><Spinner /></Modal>
   const borrador = f.status === 'draft'
+  const rectificativa = !!f.motivo_rectificacion
+  if (rectificando) return <RectificarFactura factura={f} onClose={() => setRectificando(false)} onCreada={nueva => { setRectificando(false); onAbrir(nueva) }} />
   const estado = etiquetaDeEstado(f.status)
   const subtotal = editando ? lineas.reduce((a, l) => a + importe(l), 0) : (f.subtotal ?? 0)
   const impuestos = editando ? redondear2(subtotal * (Number(form.tax_rate) || 0) / 100) : (f.tax_amount ?? 0) // 18-11-2026: vista previa al editar, mismo redondeo que el backend; al guardar manda el servidor
@@ -91,9 +95,24 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
         <StatusBadge color={estado.color} caps={false}>{estado.label}</StatusBadge>
       </span>}>
       <div className="fidefa-grid-1">
-        {!borrador && <div role="status" className="u-text2-sm">{t('invoices.ficha_emitida')}</div>}
+        {!borrador && <div role="status" className="u-text2-sm">{t(rectificativa ? 'rectificativas.emitida' : 'invoices.ficha_emitida')}</div>}
+        {rectificativa && (
+          <div className="u-sm">
+            {t('rectificativas.rectifica_a')} <EnlaceAFicha tipo="factura" id={f.rectifica_id} nombre={f.rectifica_numero} />
+            {' · '}{t(`rectificativas.motivo_${f.motivo_rectificacion}`)}{f.volver_a_facturar && ` · ${t('rectificativas.libera')}`}
+            {borrador && <div className="u-text2-sm">{t('rectificativas.ayuda_borrador')}</div>}
+          </div>
+        )}
+        {(f.rectificativas ?? []).length > 0 && (
+          <div className="u-sm">
+            {t('rectificativas.rectificada_por')}{' '}
+            {(f.rectificativas ?? []).map((r, i) => (
+              <span key={r.id}>{i > 0 && ', '}<EnlaceAFicha tipo="factura" id={r.id} nombre={r.number} /> ({dinero(r.total ?? 0, f.currency || fmtMoneda.moneda)}{r.status === 'draft' && `, ${etiquetaDeEstado('draft').label}`})</span>
+            ))}
+          </div>
+        )}
         <div className="fidefa-grid-2">
-          {CABECERA.filter(c => c !== 'notes' && c !== 'client_address').map(c => (
+          {CABECERA.filter(c => c !== 'notes' && c !== 'client_address' && !(rectificativa && c === 'due_date')).map(c => (
             <label key={c}>
               <div className="fidefa-etiqueta">{t(`invoices.campo_${c}`)}</div>
               {editando
@@ -146,7 +165,7 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
             ))}
           </tbody>
         </TablaSimple>
-        {editando && (
+        {editando && !rectificativa && (
           <div>
             <Button size="sm" variant="ghost" icon={<Plus />} onClick={() => setLineas(v => [...v, { description: '', quantity: 1, unit: 'h', unit_price: 0, discount_pct: 0 }])}>
               {t('invoices.ficha_anadir_linea')}
@@ -156,7 +175,7 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
         <div className="fidefa-grid-3">
           <span className="u-text3">{t('invoices.ficha_subtotal')}</span><span className="fidefa-txt-3">{dinero(subtotal, f.currency || fmtMoneda.moneda)}</span>
           <span className="u-text3">
-            {t('invoices.ficha_impuestos')} {editando
+            {t('invoices.ficha_impuestos')} {editando && !rectificativa
               ? <Input aria-label={t('invoices.ficha_impuestos')} type="number" value={String(form.tax_rate ?? 0)} onChange={e => setForm(v => ({ ...v, tax_rate: e.target.value }))} />
               : `(${f.tax_rate ?? 0}%)`}
           </span><span className="fidefa-txt-3">{dinero(impuestos, f.currency || fmtMoneda.moneda)}</span>
@@ -177,9 +196,10 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
           </>) : (<>
             {borrador && <Button onClick={() => setEditando(true)}>{t('invoices.ficha_editar')}</Button>}
             {borrador && <Button variant="secondary" onClick={() => onEstado('sent')}>{t('invoices.send')}</Button>}
-            {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t('invoices.paid')}</Button>}
-            {['draft', 'sent', 'overdue'].includes(f.status) && !(Number(f.importe_cobrado) > 0) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
-            {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" icon={<Link2 />} onClick={() => void enlaceDePago()}>{t('facturas88.enlace_de_pago')}</Button>}
+            {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t(rectificativa ? 'rectificativas.marcar_devuelta' : 'invoices.paid')}</Button>}
+            {f.rectificable && <Button variant="secondary" onClick={() => setRectificando(true)}>{t('rectificativas.rectificar')}</Button>}
+            {['draft', 'sent', 'overdue'].includes(f.status) && !(Number(f.importe_cobrado) > 0) && !(rectificativa && !borrador) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
+            {(f.status === 'sent' || f.status === 'overdue') && !rectificativa && <Button variant="secondary" icon={<Link2 />} onClick={() => void enlaceDePago()}>{t('facturas88.enlace_de_pago')}</Button>}
             <Button variant="secondary" icon={<Download />} onClick={() => onPdf(f)}>{t('invoices.download_pdf')}</Button>
             {borrador && <Button variant="danger" icon={<Trash2 />} onClick={borrar}>{t('invoices.ficha_borrar')}</Button>}
           </>)}

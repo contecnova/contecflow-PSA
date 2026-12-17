@@ -31,6 +31,7 @@
 | Idioma y rendimiento del grupo | UAT-CLI-134 a UAT-CLI-135 |
 | Todo se abre, se edita y se enlaza | UAT-CLI-136 a UAT-CLI-147 |
 | Paneles al instante y cifras al día | UAT-CLI-148 |
+| Facturas rectificativas | UAT-CLI-149 a 152 |
 
 Total de casos: 147.
 
@@ -925,7 +926,7 @@ Total de casos: 147.
   1. Abrir la primera y pulsar «Anular»; leer «La factura pasará a «anulada». Es un cambio contable que no se deshace desde aquí.» y cancelar; repetir y confirmar «Anular».
   2. Abrir la segunda y buscar «Anular».
 - **Esperado:**
-  - La primera queda «Cancelada». La que tiene cobros no ofrece anular; si se intenta por la API, el mensaje dice que se quite antes el cobro si está mal apuntado o que la rectificativa se haga en el programa de contabilidad (aquí no se emiten). Auditoría de la anulación.
+  - La primera queda «Cancelada». La que tiene cobros no ofrece anular; si se intenta por la API, el mensaje dice que se quite antes el cobro si está mal apuntado o que se use «Rectificar». Auditoría de la anulación.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-082 · Borrar un borrador
@@ -1711,4 +1712,57 @@ Total de casos: 147.
   - La segunda apertura es inmediata y con las mismas cifras.
   - Las horas suman en el real pasado un minuto como mucho.
   - El gasto aparece en el acto.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-149 · Rectificar entera una factura sin cobrar
+- **Ruta:** `/invoices` · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** Una factura enviada, sin cobros, con horas facturadas.
+- **Pasos:**
+  1. Abrirla, pulsar «Rectificar», elegir «Importe erróneo», marcar «Volver a facturar las horas y los hitos de esta factura» y pulsar «Crear borrador».
+  2. En el borrador que se abre, comprobar las líneas y el total en negativo y pulsar «Enviar».
+  3. Abrir la original desde «Rectifica a». Descargar el PDF de la rectificativa.
+  4. Crear una factura del mismo proyecto y periodo y pulsar «Generar líneas».
+- **Esperado:**
+  - La rectificativa tiene número `REC-` y queda «Saldada»; la original, «Rectificada», sin nada por cobrar y con un cobro «Compensación» que no se puede quitar ni conciliar.
+  - El indicador «Pendiente» baja en el importe de la original.
+  - El PDF dice «Factura rectificativa», a cuál rectifica, su fecha y el motivo.
+  - Las horas vuelven a salir para facturar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-150 · Rectificar una parte de una factura cobrada y devolver el dinero
+- **Ruta:** `/invoices` · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** Una factura cobrada del todo con dos líneas.
+- **Pasos:**
+  1. Pulsar «Rectificar» con motivo «Devolución»; en el borrador pulsar «Editar», quitar una línea, dejar la otra en una cantidad menor y guardar.
+  2. Emitirla y mirar «Devoluciones al cliente».
+  3. Pulsar «Registrar devolución», intentar un importe mayor que lo pendiente, corregirlo, guardar y conciliar.
+  4. Volver a la original y pulsar «Rectificar» otra vez.
+- **Esperado:**
+  - Queda «Pendiente de devolver» el importe de la rectificativa. Pasarse da un mensaje claro. Con la devolución queda «Saldada».
+  - La segunda rectificativa propone solo lo que falta por rectificar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-151 · Lo que no se puede hacer con una rectificativa
+- **Ruta:** `/invoices` · **Rol:** pm · **Tipo:** negativo
+- **Precondición:** Una factura con una rectificativa en borrador y otra rectificativa ya emitida.
+- **Pasos:**
+  1. Pulsar «Rectificar» en la que ya tiene borrador.
+  2. En el borrador, poner una cantidad mayor que la original y guardar; poner una cantidad positiva y guardar.
+  3. Abrir la emitida y buscar «Anular», «Rectificar», «Editar» y «Enlace de pago».
+- **Esperado:**
+  - Dice el número del borrador que hay que terminar o borrar.
+  - No deja pasar del total de la original ni usar cantidades positivas; lo rechazado no se guarda.
+  - La emitida no tiene ninguna de esas acciones.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-152 · Cobrar y rectificar con el mes cerrado, y verlo en el portal
+- **Ruta:** `/settings/cierre-de-periodos`, `/invoices`, `/portal` · **Rol:** admin y cliente · **Tipo:** funcional
+- **Precondición:** Una factura enviada del mes anterior de un cliente con acceso al portal.
+- **Pasos:**
+  1. Cerrar las facturas de ese mes. Apuntar un cobro parcial en la factura.
+  2. Rectificarla y emitir la rectificativa con fecha de hoy. Intentar otra con fecha del mes cerrado.
+  3. Entrar en el portal como el cliente y abrir «Facturas».
+- **Esperado:**
+  - El cobro y la rectificación se guardan sin reabrir el mes. Con fecha del mes cerrado no deja.
+  - El cliente ve la original «Rectificada» y la rectificativa «Pendiente de devolver», con la factura que corrige, sin botón de pagar, y descarga su PDF.
 - **Resultado:** ☐ OK ☐ KO — notas:

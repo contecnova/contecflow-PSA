@@ -305,6 +305,15 @@ export type Factura = {
   /** PENDIENTE 74: lo cobrado (suma de sus cobros) y el estado de cobro. */
   importe_cobrado?: number | null
   estado_cobro?: EstadoDeCobro | null
+  /** PENDIENTE 85: rectificativas (importes negativos) y su enlace con la original. */
+  rectifica_id?: string | null
+  rectifica_numero?: string | null
+  motivo_rectificacion?: MotivoDeRectificacion | null
+  volver_a_facturar?: boolean
+  importe_rectificado?: number | null
+  rectificable?: boolean
+  /** Solo en la ficha. */
+  rectificativas?: Array<{ id: string; number: string; status: string; total: number | null; issue_date: string | null }>
   notes: string | null
   po_reference: string | null
   period_from: string | null
@@ -314,6 +323,8 @@ export type Factura = {
 }
 
 /** PENDIENTE 74 (docs/FACTURACION_COBROS.md): cobros de una factura y pagos a proveedores. */
+export type MotivoDeRectificacion = 'datos_erroneos' | 'importe_erroneo' | 'devolucion' | 'descuento_posterior' | 'operacion_anulada' | 'impagada' | 'otro'
+export type NuevaRectificativa = { motivo: MotivoDeRectificacion; issue_date?: string; notes?: string | null; volver_a_facturar: boolean }
 export type EstadoDeCobro = 'pendiente' | 'parcial' | 'cobrada' | 'vencida'
 export type MedioDeCobro = 'transferencia' | 'domiciliacion' | 'tarjeta' | 'pasarela' | 'cheque' | 'efectivo' | 'compensacion' | 'otro'
 export type Cobro = {
@@ -330,6 +341,8 @@ export type Cobro = {
   registrado_por: string | null
   nota: string | null
   created_at: string | null
+  /** Compensación con una rectificativa (o con su original): la otra factura. */
+  factura_relacionada_id?: string | null
 }
 export type CobrosDeFactura = {
   total: number
@@ -338,6 +351,8 @@ export type CobrosDeFactura = {
   moneda: string | null
   estado_cobro: EstadoDeCobro | null
   cobrable: boolean
+  /** Rectificativa: lo que se apunta es dinero que se devuelve al cliente. */
+  devolucion?: boolean
   cobros: Cobro[]
 }
 export type NuevoCobro = { importe: number; fecha?: string; medio: MedioDeCobro; referencia?: string; nota?: string }

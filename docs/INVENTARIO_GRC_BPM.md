@@ -1388,6 +1388,18 @@ Fichas y edición en pantalla de lo que ya se guardaba. Rutas nuevas (`/api/v1`)
 - **Migración 376:** vacía y rehace datos derivados; no toca imputaciones. Reversible.
 - **Auditoría, retención y BPM:** sin escrituras de negocio, plazos ni pasos nuevos.
 
+## 7.42 Facturas rectificativas (PENDIENTE 85, 17-12-2026; migración 377)
+
+- **Proceso:** pasos 6 y 7 de [BPM.md §26](BPM.md), dentro de `invoice_workflow`. Detalle: [FACTURACION_COBROS.md](FACTURACION_COBROS.md).
+- **Control:** una factura emitida no se toca; se corrige con otro documento enlazado, con motivo y serie propia. No se
+  rectifica más de lo facturado, ni dos veces a la vez, ni con fecha de un mes cerrado.
+- **Privilegios:** `facturacion.gestionar`, como el resto de la factura. La aprobación de facturas se aplica también aquí.
+- **Auditoría:** alta, cambios, emisión, compensación y devolución en la cadena HMAC.
+- **RGPD y retención:** copia los datos del cliente que ya están en la original, sin datos nuevos; misma conservación fiscal.
+- **Terceros:** a Xero y QuickBooks, los mismos datos que una factura, como nota de abono.
+- **Riesgo abierto:** la validez fiscal en cada país la confirma la asesoría; no hay envío a la Agencia Tributaria.
+- **Cierre de periodos:** apuntar cobros y rectificar no exige reabrir el mes; importes, fechas y líneas siguen cerrados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

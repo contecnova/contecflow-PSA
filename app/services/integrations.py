@@ -644,6 +644,12 @@ def _qb_request(config_dict: dict, method: str, path: str, body=None) -> dict:
         return {"ok": False, "error": texto("int.externa.sin_conexion", servicio="QuickBooks")}
 
 
+def _en_positivo(factura: dict) -> dict:
+    """PENDIENTE 85: Xero y QuickBooks reciben la rectificativa como nota de abono, con las cantidades en positivo."""
+    return {**factura, "subtotal": abs(float(factura.get("subtotal") or 0)),
+            "lines": [{**linea, "quantity": abs(float(linea.get("quantity") or 0))} for linea in factura.get("lines") or []]}
+
+
 def push_invoice_to_xero(config_dict: dict, invoice: dict) -> dict:
     """
     Empuja una factura de Contecflow a Xero.
@@ -657,6 +663,8 @@ def push_invoice_to_xero(config_dict: dict, invoice: dict) -> dict:
     if not invoice.get("client_name"):
         return {"ok": False, "error": texto("int.externa.factura_sin_cliente")}
     tax_type = config_dict.get("tax_type")
+    rectificativa = bool(invoice.get("rectificativa"))
+    invoice = _en_positivo(invoice) if rectificativa else invoice
     xero_invoice = {
         "Type":         "ACCREC",
         "Contact":      {"Name": invoice["client_name"]},
@@ -677,6 +685,13 @@ def push_invoice_to_xero(config_dict: dict, invoice: dict) -> dict:
         ],
     }
     xero_invoice = {k: v for k, v in xero_invoice.items() if v is not None}
+    if rectificativa:
+        nota = {k: v for k, v in xero_invoice.items() if k not in ("InvoiceNumber", "DueDate")}
+        nota.update({"Type": "ACCRECCREDIT", "CreditNoteNumber": invoice.get("number", "")})
+        result = _xero_request(config_dict, "POST", "/CreditNotes", {"CreditNotes": [nota]})
+        if result["ok"]:
+            return {"ok": True, "xero_invoice_id": result["data"].get("CreditNotes", [{}])[0].get("CreditNoteID")}
+        return result
     result = _xero_request(config_dict, "POST", "/Invoices", {"Invoices": [xero_invoice]})
     if result["ok"]:
         xero_id = result["data"].get("Invoices", [{}])[0].get("InvoiceID")
@@ -723,6 +738,8 @@ def push_invoice_to_quickbooks(config_dict: dict, invoice: dict) -> dict:
         return cliente
     if not config_dict.get("default_item_id"):
         return {"ok": False, "error": texto("int.externa.qb_sin_articulo")}
+    rectificativa = bool(invoice.get("rectificativa"))
+    invoice = _en_positivo(invoice) if rectificativa else invoice
     qb_invoice = {
         "CustomerRef":   {"value": cliente["id"]},
         **({"CurrencyRef": {"value": invoice["currency"].upper()}} if invoice.get("currency") else {}),
@@ -743,9 +760,11 @@ def push_invoice_to_quickbooks(config_dict: dict, invoice: dict) -> dict:
             for l in (invoice.get("lines") or [{"description": invoice.get("notes", "Servicios"), "quantity": 1, "unit_price": invoice.get("subtotal", 0)}])
         ],
     }
-    result = _qb_request(config_dict, "POST", "/invoice", qb_invoice)
+    if rectificativa:
+        qb_invoice.pop("DueDate")
+    result = _qb_request(config_dict, "POST", "/creditmemo" if rectificativa else "/invoice", qb_invoice)
     if result["ok"]:
-        qb_id = result["data"].get("Invoice", {}).get("Id")
+        qb_id = result["data"].get("CreditMemo" if rectificativa else "Invoice", {}).get("Id")
         return {"ok": True, "qb_invoice_id": qb_id}
     return result
 

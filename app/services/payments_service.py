@@ -130,7 +130,11 @@ def _aplicar_evento(db: Session, event: dict) -> dict:
     # su moneda; antes se marcaba pagada con cualquier importe.
     from app.services.stripe_service import to_minor_units
     moneda = (inv.currency or "").lower()
-    if (data.get("amount_total") != to_minor_units(inv.total or 0, moneda)
+    # PENDIENTE 85: se cobra lo que falta (cobros a cuenta o rectificación parcial); si ya está cobrada, el aviso
+    # repetido se compara con el total, como siempre.
+    from app.services.cobros_service import por_cobrar
+    esperado = por_cobrar(inv) or inv.total or 0
+    if (data.get("amount_total") not in (to_minor_units(esperado, moneda), to_minor_units(inv.total or 0, moneda))
             or (data.get("currency") or "").lower() != moneda):
         logger.warning("Stripe webhook: importe o moneda de la sesion %s no cuadran con la factura %s",
                        data.get("id"), invoice_id)

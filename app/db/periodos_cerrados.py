@@ -4,7 +4,8 @@ Docs: docs/CIERRE_DE_PERIODOS.md. Enganche de `before_flush` que mira las filas 
 imputaciones (`imputations.date`), gastos (`expenses.expense_date`), facturas (`invoices.issue_date`) y líneas de
 factura (la fecha de su factura). Si el mes (el de antes o el de después del cambio) está cerrado en
 `periodos_cerrados` para su ámbito, corta con 409 `periodo_cerrado`. En una factura de periodo cerrado se dejan los
-campos de `CIERRE_FACTURAS_CAMPOS_LIBRES` (el cobro: estado y fecha de pago).
+campos de `CIERRE_FACTURAS_CAMPOS_LIBRES` (el cobro: estado y fecha de pago) y los que mantiene el propio programa
+(`MANTENIDOS_POR_EL_PROGRAMA`: lo cobrado, lo rectificado, la pasarela y las notas internas).
 
 Lo que no ve (un `UPDATE` masivo con `query().update()`, SQL a mano) queda fuera, como en la guarda de formularios
 congelados; los servicios de estos módulos escriben por el ORM. La reapertura con SoD (`cierre_de_periodos.decidir`)
@@ -20,6 +21,14 @@ from sqlalchemy import event, inspect
 from sqlalchemy.orm import Session
 
 _CACHE = "periodos_cerrados_flush"
+
+#: Lo que mantiene el propio programa en una factura ya emitida y no es su contenido fiscal: lo cobrado y lo rectificado
+#: (derivados de sus cobros y rectificativas), la pasarela, la decisión del cliente y las notas internas. Siempre libre:
+#: se cobra y se rectifica sobre todo cuando el mes de la factura ya está cerrado (17-12-2026, PENDIENTE 85; antes
+#: apuntar un cobro de un mes cerrado daba 409).
+MANTENIDOS_POR_EL_PROGRAMA = frozenset({
+    "importe_cobrado", "estado_cobro", "importe_rectificado", "stripe_payment_intent_id", "stripe_payment_link_url",
+    "stripe_payment_link_id", "stripe_paid_at", "client_approval_status", "internal_notes"})
 
 
 def _modelos():
@@ -58,7 +67,8 @@ def _campos_libres(session: Session, org) -> set[str]:
 
 def _solo_libres(session: Session, obj) -> bool:
     cambiados = {a.key for a in inspect(obj).attrs if a.history.has_changes()}
-    return bool(cambiados) and cambiados <= _campos_libres(session, getattr(obj, "organization_id", None))
+    libres = _campos_libres(session, getattr(obj, "organization_id", None)) | MANTENIDOS_POR_EL_PROGRAMA
+    return bool(cambiados) and cambiados <= libres
 
 
 def _cerrados(session: Session, org: str, ambito: str) -> set:

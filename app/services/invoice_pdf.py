@@ -24,6 +24,7 @@ from reportlab.lib.enums import TA_RIGHT, TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
 
 from app.services.formato_regional import IDIOMA_DE_RESPALDO
@@ -93,6 +94,50 @@ ETIQUETAS: dict[str, dict[str, str]] = {
 }
 
 
+#: Textos propios de la factura rectificativa (PENDIENTE 85), por idioma; los motivos, por su clave.
+RECTIFICATIVA: dict[str, dict[str, str]] = {
+    "es": {"factura": "FACTURA RECTIFICATIVA", "rectifica": "Rectifica a:", "motivo": "Motivo:",
+           "rectifica_a": "{numero} del {fecha}", "motivo_datos_erroneos": "Datos erróneos",
+           "motivo_importe_erroneo": "Importe erróneo", "motivo_devolucion": "Devolución",
+           "motivo_descuento_posterior": "Descuento posterior", "motivo_operacion_anulada": "Operación anulada",
+           "motivo_impagada": "Factura impagada", "motivo_otro": "Otro"},
+    "en": {"factura": "CREDIT NOTE", "rectifica": "Corrects invoice:", "motivo": "Reason:",
+           "rectifica_a": "{numero} dated {fecha}", "motivo_datos_erroneos": "Wrong details",
+           "motivo_importe_erroneo": "Wrong amount", "motivo_devolucion": "Return",
+           "motivo_descuento_posterior": "Later discount", "motivo_operacion_anulada": "Cancelled transaction",
+           "motivo_impagada": "Unpaid invoice", "motivo_otro": "Other"},
+    "fr": {"factura": "FACTURE D'AVOIR", "rectifica": "Rectifie la facture :", "motivo": "Motif :",
+           "rectifica_a": "{numero} du {fecha}", "motivo_datos_erroneos": "Données erronées",
+           "motivo_importe_erroneo": "Montant erroné", "motivo_devolucion": "Retour",
+           "motivo_descuento_posterior": "Remise ultérieure", "motivo_operacion_anulada": "Opération annulée",
+           "motivo_impagada": "Facture impayée", "motivo_otro": "Autre"},
+    "de": {"factura": "RECHNUNGSKORREKTUR", "rectifica": "Korrigiert Rechnung:", "motivo": "Grund:",
+           "rectifica_a": "{numero} vom {fecha}", "motivo_datos_erroneos": "Falsche Angaben",
+           "motivo_importe_erroneo": "Falscher Betrag", "motivo_devolucion": "Rückgabe",
+           "motivo_descuento_posterior": "Nachträglicher Rabatt", "motivo_operacion_anulada": "Stornierter Vorgang",
+           "motivo_impagada": "Unbezahlte Rechnung", "motivo_otro": "Sonstiges"},
+    "it": {"factura": "NOTA DI CREDITO", "rectifica": "Rettifica la fattura:", "motivo": "Motivo:",
+           "rectifica_a": "{numero} del {fecha}", "motivo_datos_erroneos": "Dati errati",
+           "motivo_importe_erroneo": "Importo errato", "motivo_devolucion": "Reso",
+           "motivo_descuento_posterior": "Sconto successivo", "motivo_operacion_anulada": "Operazione annullata",
+           "motivo_impagada": "Fattura insoluta", "motivo_otro": "Altro"},
+    "pt": {"factura": "NOTA DE CRÉDITO", "rectifica": "Retifica a fatura:", "motivo": "Motivo:",
+           "rectifica_a": "{numero} de {fecha}", "motivo_datos_erroneos": "Dados errados",
+           "motivo_importe_erroneo": "Valor errado", "motivo_devolucion": "Devolução",
+           "motivo_descuento_posterior": "Desconto posterior", "motivo_operacion_anulada": "Operação anulada",
+           "motivo_impagada": "Fatura não paga", "motivo_otro": "Outro"},
+    "pl": {"factura": "FAKTURA KORYGUJĄCA", "rectifica": "Koryguje fakturę:", "motivo": "Przyczyna:",
+           "rectifica_a": "{numero} z dnia {fecha}", "motivo_datos_erroneos": "Błędne dane",
+           "motivo_importe_erroneo": "Błędna kwota", "motivo_devolucion": "Zwrot",
+           "motivo_descuento_posterior": "Późniejszy rabat", "motivo_operacion_anulada": "Anulowana transakcja",
+           "motivo_impagada": "Niezapłacona faktura", "motivo_otro": "Inna"},
+    "zh": {"factura": "红字发票", "rectifica": "更正的发票：", "motivo": "原因：", "rectifica_a": "{numero}（{fecha}）",
+           "motivo_datos_erroneos": "信息有误", "motivo_importe_erroneo": "金额有误", "motivo_devolucion": "退货",
+           "motivo_descuento_posterior": "事后折扣", "motivo_operacion_anulada": "交易取消", "motivo_impagada": "发票未付",
+           "motivo_otro": "其他"},
+}
+
+
 def etiquetas(idioma: Optional[str]) -> dict[str, str]:
     """Las etiquetas de la factura en `idioma` (castellano para lo que falte)."""
     from app.services.traduccion.idiomas import normalizar
@@ -127,9 +172,23 @@ def idioma_de_la_factura(db, inv, org_id: Optional[str] = None) -> str:
     return idioma_de_salida(db, org_id=org_id, preferido=preferido)
 
 
-def _importe(valor, etiqueta: str) -> str:
-    """Importe con la etiqueta de la moneda (su símbolo de `CURRENCY_SYMBOLS`, o su código: «1.234,00 CHF»)."""
-    return f"{valor:,.2f} {etiqueta}"
+#: Medidas comunes de la cabecera y la tabla de líneas.
+_ANCHO_DE_TABLA = 17 * cm
+_RELLENO_DE_CELDA = 6
+_ANCHO_MAXIMO_DE_UNIDAD = 2.5 * cm   # la unidad es texto libre: a partir de aquí, en varias líneas
+
+
+def _importe(valor, etiqueta: str, idioma: Optional[str] = None) -> str:
+    """Importe con la etiqueta de la moneda (su símbolo de `CURRENCY_SYMBOLS`, o su código: «1.234,00 CHF») y los
+    separadores del idioma de la factura."""
+    from app.services.formato_regional import formatear_importe
+    return formatear_importe(valor, etiqueta, 2, idioma)
+
+
+def _numero(valor, idioma: Optional[str] = None) -> str:
+    """Cantidad o porcentaje sin decimales sobrantes («2» y no «2.0»), con la coma decimal del idioma."""
+    from app.services.formato_regional import separador_decimal
+    return f"{float(valor):.10g}".replace(".", separador_decimal(idioma))
 
 
 def _fecha(d, idioma: Optional[str] = None) -> str:
@@ -216,9 +275,17 @@ def _estilos_de_factura(paleta, idioma: Optional[str] = None):
 
 
 def _cabecera_de_factura(company_name: str, est: dict, paleta) -> list:
+    ancho = 8 * cm
+    titulo, estilo = est["et"]["factura"], est["h1"]
+    # La palabra más larga entera en su línea: «RECHNUNGSKORREKTUR» salía partida por la mitad.
+    necesario = max(stringWidth(palabra, estilo.fontName, estilo.fontSize) for palabra in titulo.split())
+    hueco = ancho - 2 * _RELLENO_DE_CELDA
+    if necesario > hueco:
+        estilo = est["PS"]("H1Ajustado", fontSize=estilo.fontSize * hueco / necesario * 0.99, fontName=estilo.fontName,
+                           textColor=estilo.textColor, spaceAfter=estilo.spaceAfter, leading=estilo.leading)
     tabla = Table(
-        [[Paragraph(_esc(company_name), est["marca"]), Paragraph(est["et"]["factura"], est["h1"])]],
-        colWidths=[9 * cm, 8 * cm],
+        [[Paragraph(_esc(company_name), est["marca"]), Paragraph(titulo, estilo)]],
+        colWidths=[_ANCHO_DE_TABLA - ancho, ancho],
     )
     tabla.setStyle(TableStyle([
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -232,14 +299,19 @@ def _cabecera_de_factura(company_name: str, est: dict, paleta) -> list:
 
 
 def _metadatos(invoice_number, issue_date, due_date, po_reference,
-               period_from, period_to, est: dict) -> list:
+               period_from, period_to, est: dict, rectifica: Optional[dict] = None) -> list:
     """Los datos identificativos. Los opcionales solo aparecen si vienen."""
     et, idioma = est["et"], est["idioma"]
     filas = [
         (et["numero"], invoice_number),
         (et["emision"], _fecha(issue_date, idioma)),
-        (et["vencimiento"], _fecha(due_date, idioma)),
     ]
+    if rectifica:
+        filas.append((et["rectifica"], et["rectifica_a"].format(numero=rectifica.get("numero") or "—",
+                                                                  fecha=_fecha(rectifica.get("fecha"), idioma))))
+        filas.append((et["motivo"], et.get(f"motivo_{rectifica.get('motivo')}") or et["motivo_otro"]))
+    else:
+        filas.append((et["vencimiento"], _fecha(due_date, idioma)))
     if po_reference:
         filas.append((et["po"], po_reference))
     if period_from or period_to:
@@ -342,7 +414,15 @@ def _tabla_de_lineas(lines: list, currency: str, subtotal, tax_rate, tax_amount,
             textColor=secundario, alignment=TA_CENTER,
         ))
 
-    et = est["et"]
+    et, idioma = est["et"], est["idioma"]
+    anchos = [0.0] * 4   # unidad, cantidad, precio e importe: lo que pida su texto más largo
+
+    def medir(columna: int, texto: str, fuente: str, cuerpo: float = 9) -> str:
+        anchos[columna] = max(anchos[columna], stringWidth(texto, fuente, cuerpo) + 2 * _RELLENO_DE_CELDA + 1)
+        return texto
+
+    for i, clave in enumerate(("ud", "cant", "precio", "importe")):
+        medir(i, et[clave], est["fb"])
     filas = [[
         cabecera(et["descripcion"]),
         cabecera(et["ud"], TA_CENTER),
@@ -358,11 +438,11 @@ def _tabla_de_lineas(lines: list, currency: str, subtotal, tax_rate, tax_amount,
                 textColor=principal, leading=13,
             )),
             centrado(_esc(line.get("unit") or "h")),
-            # `:g` quita los decimales sobrantes: «2» y no «2.0» (sin cantidad, 1).
-            derecha(f"{float(line.get('quantity') if line.get('quantity') is not None else 1):g}"
-                    + (f" (-{float(line['discount_pct']):g}%)" if line.get("discount_pct") else "")),
-            derecha(_importe(line.get("unit_price", 0), currency)),
-            derecha(_importe(line.get("amount", 0), currency), negrita=True),
+            # Sin cantidad, 1.
+            derecha(medir(1, _numero(line.get("quantity") if line.get("quantity") is not None else 1, idioma), est["fn"])
+                    + (f" (-{_numero(line['discount_pct'], idioma)}%)" if line.get("discount_pct") else "")),
+            derecha(medir(2, _importe(line.get("unit_price", 0), currency, idioma), est["fn"])),
+            derecha(medir(3, _importe(line.get("amount", 0), currency, idioma), est["fb"]), negrita=True),
         ])
 
     def fila_de_total(etiqueta, valor, negrita=False):
@@ -379,13 +459,18 @@ def _tabla_de_lineas(lines: list, currency: str, subtotal, tax_rate, tax_amount,
             textColor=principal, alignment=TA_RIGHT,
         ))]
 
-    filas.append(fila_de_total(et["subtotal"], _importe(subtotal, currency)))
-    # `:g` y no `:.0f`: un IVA del 7,5 % salía como «8 %».
-    filas.append(fila_de_total(f"{_esc(est['impuesto'])} ({float(tax_rate or 0):g}%):", _importe(tax_amount, currency)))
-    filas.append(fila_de_total(et["total"], _importe(total, currency), negrita=True))
+    filas.append(fila_de_total(et["subtotal"], medir(3, _importe(subtotal, currency, idioma), est["fn"])))
+    # Con decimales si los tiene: un IVA del 7,5 % salía como «8 %».
+    filas.append(fila_de_total(f"{_esc(est['impuesto'])} ({_numero(tax_rate or 0, idioma)}%):",
+                               medir(3, _importe(tax_amount, currency, idioma), est["fn"])))
+    filas.append(fila_de_total(et["total"], medir(3, _importe(total, currency, idioma), est["fb"], 10), negrita=True))
+
+    for line in lines:
+        medir(0, str(line.get("unit") or "h"), est["fn"])
+    anchos[0] = min(anchos[0], _ANCHO_MAXIMO_DE_UNIDAD)
 
     n = len(lines)
-    tabla = Table(filas, colWidths=[9.5 * cm, 1.5 * cm, 1.5 * cm, 2 * cm, 2.5 * cm],
+    tabla = Table(filas, colWidths=[_ANCHO_DE_TABLA - sum(anchos), *anchos],
                   repeatRows=1)
     tabla.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), paleta.color("fondo_de_cabecera")),
@@ -395,8 +480,8 @@ def _tabla_de_lineas(lines: list, currency: str, subtotal, tax_rate, tax_amount,
         ("LINEBELOW", (0, 0), (-1, 0), 1, paleta.color("acento")),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ("LEFTPADDING", (0, 0), (-1, -1), 6),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), _RELLENO_DE_CELDA),
+        ("RIGHTPADDING", (0, 0), (-1, -1), _RELLENO_DE_CELDA),
         ("SPAN", (0, n + 1), (3, n + 1)),
         ("SPAN", (0, n + 2), (3, n + 2)),
         ("SPAN", (0, n + 3), (3, n + 3)),
@@ -482,6 +567,7 @@ def generate_invoice_pdf(
     nombre_de_impuesto: Optional[str] = None,
     generado_el: Optional[str] = None,
     emisor: Optional[dict] = None,
+    rectifica: Optional[dict] = None,
 ) -> bytes:
     """
     Genera un PDF de factura y devuelve los bytes en formato PDF.
@@ -504,6 +590,8 @@ def generate_invoice_pdf(
     est = _estilos_de_factura(paleta, idioma)
     est["idioma"] = idioma or IDIOMA_DE_RESPALDO
     est["et"] = etiquetas(est["idioma"])
+    if rectifica:
+        est["et"].update(RECTIFICATIVA[IDIOMA_DE_RESPALDO] | RECTIFICATIVA.get(est["idioma"], {}))
     est["impuesto"] = nombre_de_impuesto or est["et"]["impuesto"]
 
     buffer = io.BytesIO()
@@ -517,7 +605,7 @@ def generate_invoice_pdf(
     elements = (
         _cabecera_de_factura(company_name, est, paleta)
         + _metadatos(invoice_number, issue_date, due_date, po_reference,
-                     period_from, period_to, est)
+                     period_from, period_to, est, rectifica)
         + _bloque_de_emisor(emisor, est)
         + _bloque_de_cliente(client_name, client_address, client_vat,
                              client_email, est, paleta)
@@ -557,6 +645,9 @@ def pdf_de_factura(db, inv, lineas=None, *, org_id=None, company_name: str = NOM
         nombre_de_impuesto=nombre_del_impuesto(db, org, idioma),
         generado_el=sello_de_hora(db, org, idioma),
         emisor=datos_del_emisor(db, org),
+        rectifica={"numero": inv.rectificada.number if inv.rectificada else None,
+                   "fecha": inv.rectificada.issue_date if inv.rectificada else None,
+                   "motivo": inv.motivo_rectificacion} if getattr(inv, "motivo_rectificacion", None) else None,
         invoice_number=inv.number,
         issue_date=inv.issue_date,
         due_date=inv.due_date,

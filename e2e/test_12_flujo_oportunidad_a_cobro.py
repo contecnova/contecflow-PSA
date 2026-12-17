@@ -1,4 +1,5 @@
-"""Flujo de negocio: oportunidad ganada → proyecto y contrato → horas imputadas y aprobadas → factura → cobro.
+"""Flujo de negocio: oportunidad ganada → proyecto y contrato → horas imputadas y aprobadas → factura → cobro →
+rectificativa y devolución.
 
 Los datos se encadenan por la API con la sesión de cada persona (sus permisos reales) y cada resultado se comprueba en
 la pantalla donde esa persona lo mira.
@@ -14,7 +15,8 @@ from conftest import URL, datos, rechazado
 TARIFA, HORAS = 80, 4
 
 
-@pytest.mark.uat("UAT-CLI-058", "UAT-CLI-063", "UAT-CLI-068", "UAT-CLI-076", "UAT-CLI-077", "UAT-CLI-078", "UAT-CLI-086")
+@pytest.mark.uat("UAT-CLI-058", "UAT-CLI-063", "UAT-CLI-068", "UAT-CLI-076", "UAT-CLI-077", "UAT-CLI-078", "UAT-CLI-086",
+                 "UAT-CLI-150")
 def test_de_la_oportunidad_al_cobro(como, api):
     pm, empleado = api("pm"), api("employee")
     marca = uuid.uuid4().hex[:6]
@@ -66,5 +68,22 @@ def test_de_la_oportunidad_al_cobro(como, api):
     pagina.goto(f"{URL}/invoices")
     expect(pagina.get_by_text(f"Cliente {marca}").first).to_be_visible(timeout=20_000)
 
-    # 6. Quien imputa no ve la facturación.
+    # 6. Se rectifica en pantalla una factura ya cobrada: queda por devolver y se apunta la devolución.
+    pagina.goto(f"{URL}/invoices?id={factura['id']}")
+    pagina.get_by_role("button", name="Rectificar", exact=True).click()
+    pagina.get_by_label("Motivo").select_option(label="Devolución")
+    pagina.get_by_role("button", name="Crear borrador").click()
+    ficha = pagina.get_by_role("dialog")
+    expect(ficha.get_by_text("Rectifica a")).to_be_visible(timeout=20_000)
+    ficha.get_by_role("button", name="Enviar", exact=True).click()
+    ficha.get_by_role("button", name="Registrar devolución").click(timeout=20_000)
+    ficha.get_by_role("button", name="Guardar devolución").click()
+    expect(ficha.get_by_text("Saldada").first).to_be_visible(timeout=20_000)
+    original = datos(pm.get(f"/api/v1/invoices/{factura['id']}"))
+    assert original["importe_rectificado"] == previa["total"] and original["rectificable"] is False, original
+    rectificativa = datos(pm.get(f"/api/v1/invoices/{original['rectificativas'][0]['id']}"))
+    assert (rectificativa["total"], rectificativa["status"]) == (-previa["total"], "paid")
+    rechazado(pm.post(f"/api/v1/invoices/{factura['id']}/rectificar", data={"motivo": "otro"}), 409)
+
+    # 7. Quien imputa no ve la facturación.
     rechazado(empleado.get("/api/v1/invoices"), 403)
